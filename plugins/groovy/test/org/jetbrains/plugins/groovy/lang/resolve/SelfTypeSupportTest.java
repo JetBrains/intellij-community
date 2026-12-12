@@ -3,7 +3,6 @@ package org.jetbrains.plugins.groovy.lang.resolve;
 
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.PsiElement;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -111,9 +110,7 @@ public class SelfTypeSupportTest {
   public void doTestHighlighting(String text) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("_.groovy", getDefaultImports() + text);
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.checkHighlighting();
-    });
+    myFixture.checkHighlighting();
   }
 
   @Test

@@ -51,12 +51,12 @@ class GroovySliceFixture internal constructor(
 ) {
   /**
    * Configures the test files that [getTestFiles] gives for the test name, and checks the slice tree of the expression at the caret.
-   * The slicer and the highlighting run on the EDT, from the configuration to the last check.
+   * The slicer runs on the EDT.
    */
   fun doTest(getTestFiles: (baseName: String) -> List<String> = { listOf("$it.groovy") }) {
     timeoutRunBlocking {
-      withContext(Dispatchers.EDT) {
-        val project = fixture.project
+      val project = fixture.project
+      val sliceUsageName2Offset = withContext(Dispatchers.EDT) {
         val psiManager = PsiManager.getInstance(project)
         val psiDocumentManager = PsiDocumentManager.getInstance(project)
 
@@ -73,12 +73,15 @@ class GroovySliceFixture internal constructor(
         val sliceUsageName2Offset = SliceTestUtil.extractSliceOffsetsFromDocuments(documents)
 
         psiDocumentManager.commitAllDocuments()
+        sliceUsageName2Offset
+      }
 
+      val errors = fixture.doHighlighting(HighlightSeverity.ERROR)
+      assertTrue(errors.isEmpty(), errors.toString())
+
+      withContext(Dispatchers.EDT) {
         val element = SliceHandler.create(isDataFlowToThis).getExpressionAtCaret(fixture.editor, fixture.file)!!
         val tree = SliceTestUtil.buildTree(element, sliceUsageName2Offset)
-
-        val errors = fixture.doHighlighting(HighlightSeverity.ERROR)
-        assertTrue(errors.isEmpty(), errors.toString())
 
         val params = SliceAnalysisParams().apply {
           scope = AnalysisScope(project)

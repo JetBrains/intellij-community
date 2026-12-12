@@ -41,16 +41,18 @@ class GroovySliceTreeGroupingTest {
     myFixture.testDataPath = TestUtils.getAbsoluteTestDataPath() + "slicer/tree/"
   }
 
-  private suspend fun loadTreeStructure(getTestFiles: (baseName: String) -> List<String> = { listOf("$it.groovy") }): SliceTreeStructure =
+  private suspend fun loadTreeStructure(getTestFiles: (baseName: String) -> List<String> = { listOf("$it.groovy") }): SliceTreeStructure {
+    val project = myFixture.project
     withContext(Dispatchers.EDT) {
-      val project = myFixture.project
       myFixture.configureByFiles(*getTestFiles(myFixture.getTestName(false)).toTypedArray())
       PsiDocumentManager.getInstance(project).commitAllDocuments()
+    }
 
+    val errors = myFixture.doHighlighting(HighlightSeverity.ERROR)
+    assertTrue(errors.isEmpty(), errors.toString())
+
+    return withContext(Dispatchers.EDT) {
       val element = SliceHandler.create(true).getExpressionAtCaret(myFixture.editor, myFixture.file)!!
-
-      val errors = myFixture.doHighlighting(HighlightSeverity.ERROR)
-      assertTrue(errors.isEmpty(), errors.toString())
 
       val params = SliceAnalysisParams().apply {
         scope = AnalysisScope(project)
@@ -75,6 +77,7 @@ class GroovySliceTreeGroupingTest {
 
       panel.builder.treeStructure
     }
+  }
 
   @Test
   fun testSimple() = timeoutRunBlocking {

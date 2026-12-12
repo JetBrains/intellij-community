@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.groovy.lang.highlighting;
 
 import com.intellij.analysis.AnalysisBundle;
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
@@ -33,7 +34,8 @@ public class GrSuppressionTest implements HighlightingTest {
     fixture.enableInspections(GrazieSpellCheckingInspection.class);
     configureByText(before);
     fixture.checkHighlighting();
-    runInEdtAndWait(() -> fixture.launchAction(fixture.getAvailableIntention(AnalysisBundle.message("suppress.inspection.file"))));
+    IntentionAction action = fixture.getAvailableIntention(AnalysisBundle.message("suppress.inspection.file"));
+    runInEdtAndWait(() -> fixture.launchAction(action));
     fixture.checkResult(after);
   }
 

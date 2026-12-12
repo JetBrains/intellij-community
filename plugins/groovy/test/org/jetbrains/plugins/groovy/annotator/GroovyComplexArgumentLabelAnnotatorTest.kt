@@ -1,13 +1,10 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.annotator
 
-import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.CodeInsightTestUtil
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.groovy.GroovyBundle
 import org.jetbrains.plugins.groovy.GroovyProjectDescriptors
 import org.jetbrains.plugins.groovy.lightGroovyFixture
@@ -284,9 +281,7 @@ class GroovyComplexArgumentLabelAnnotatorTest {
   @Test
   fun `test quickfix`(): Unit = timeoutRunBlocking {
     val testName = myFixture.getTestName(true).trim()
-    withContext(Dispatchers.EDT) {
-      CodeInsightTestUtil.doIntentionTest(myFixture, GroovyBundle.message("groovy.complex.argument.label.quick.fix.message"), "${testName}_before.groovy", "${testName}_after.groovy")
-      myFixture.availableIntentions
-    }
+    CodeInsightTestUtil.doIntentionTest(myFixture, GroovyBundle.message("groovy.complex.argument.label.quick.fix.message"), "${testName}_before.groovy", "${testName}_after.groovy")
+    myFixture.availableIntentions
   }
 }

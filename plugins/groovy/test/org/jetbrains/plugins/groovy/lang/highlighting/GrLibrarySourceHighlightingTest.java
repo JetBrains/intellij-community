@@ -16,7 +16,6 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.impl.compiled.ClsClassImpl;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.LightProjectDescriptor;
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
@@ -60,8 +59,6 @@ public class GrLibrarySourceHighlightingTest {
       return (DefaultGroovyMethods.asType(clazz, ClsClassImpl.class)).getSourceMirrorClass().getContainingFile();
     });
     myFixture.configureFromExistingVirtualFile(psiFile.getVirtualFile());
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.testHighlighting();
-    });
+    myFixture.testHighlighting();
   }
 }

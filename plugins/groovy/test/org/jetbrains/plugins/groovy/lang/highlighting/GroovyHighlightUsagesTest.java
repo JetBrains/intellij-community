@@ -42,21 +42,23 @@ public class GroovyHighlightUsagesTest {
 
   private void doTest(boolean directoryTest) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() ->
+      SeveritiesProvider.EP_NAME.getPoint().registerExtension(SEVERITIES_PROVIDER, myFixture.getTestRootDisposable()));
     EdtTestUtil.runInEdtAndWait(() -> {
-      SeveritiesProvider.EP_NAME.getPoint().registerExtension(SEVERITIES_PROVIDER, myFixture.getTestRootDisposable());
       IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.getProject(), () -> {
-        String name = LightGroovyFixtures.groovyTestName(myFixture);
-        if (directoryTest) {
-          myFixture.copyDirectoryToProject(name, "");
-          myFixture.configureByFile(name + "/test.groovy");
-        }
-        else {
-          myFixture.configureByFile(name + ".groovy");
-        }
-
+        EdtTestUtil.runInEdtAndWait(() -> {
+          String name = LightGroovyFixtures.groovyTestName(myFixture);
+          if (directoryTest) {
+            myFixture.copyDirectoryToProject(name, "");
+            myFixture.configureByFile(name + "/test.groovy");
+          }
+          else {
+            myFixture.configureByFile(name + ".groovy");
+          }
+        });
         myFixture.checkHighlighting();
       });
-    });
+    }, false);
   }
 
   private void doTest() {

@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.refactoring.covertToStatic;
 
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
@@ -36,8 +37,9 @@ public class ConvertTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     final String testName = myFixture.getTestName(true);
     myFixture.configureByFile(testName + ".groovy");
+    IntentionAction intention = myFixture.findSingleIntention(GroovyRefactoringBundle.message("intention.converting.to.static"));
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention(GroovyRefactoringBundle.message("intention.converting.to.static")));
+      myFixture.launchAction(intention);
       myFixture.checkResultByFile(testName + "_after.groovy");
     });
   }

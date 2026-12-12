@@ -73,8 +73,8 @@ public class MiscBuilderTransformationTest {
           }
       }
       """);
+    myFixture.checkHighlighting();
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.checkHighlighting();
 
       PsiClass clazz = myFixture.findClass("sample.Bean.BeanBuilder");
 

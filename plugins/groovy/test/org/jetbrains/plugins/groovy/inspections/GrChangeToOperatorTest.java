@@ -19,8 +19,6 @@ import org.jetbrains.plugins.groovy.lang.psi.api.statements.expressions.GrUnaryE
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.Closeable;
-import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 
@@ -380,24 +378,25 @@ public class GrChangeToOperatorTest {
   private void doTest(String before, String after) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
-      try (Closeable ignored = () -> myFixture.getEditor().getCaretModel().moveToOffset(0)) {
-        myFixture.configureByText("_.groovy", "def (Operators a, Operators b) = [null, null]\n" + before);
-        moveCaret();
-        List<IntentionAction> intentions = myFixture.filterAvailableIntentions("Replace ");
-
-        if (after != null) {
-          assertNotNull(intentions, "Intentions should not be null for: " + before);
+      myFixture.configureByText("_.groovy", "def (Operators a, Operators b) = [null, null]\n" + before);
+      moveCaret();
+    });
+    try {
+      List<IntentionAction> intentions = myFixture.filterAvailableIntentions("Replace ");
+      if (after != null) {
+        assertNotNull(intentions, "Intentions should not be null for: " + before);
+        EdtTestUtil.runInEdtAndWait(() -> {
           myFixture.launchAction(intentions.get(0));
           myFixture.checkResult("def (Operators a, Operators b) = [null, null]\n" + after);
-        }
-        else {
-          assertThat(intentions).isNullOrEmpty();
-        }
+        });
       }
-      catch (IOException e) {
-        throw new RuntimeException(e);
+      else {
+        assertThat(intentions).isNullOrEmpty();
       }
-    });
+    }
+    finally {
+      EdtTestUtil.runInEdtAndWait(() -> myFixture.getEditor().getCaretModel().moveToOffset(0));
+    }
   }
 
   private void doTest(String before) {

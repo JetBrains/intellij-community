@@ -92,8 +92,8 @@ public class IntroduceLocalVariableTest {
   protected void doTest() {
     LightJavaCodeInsightTestFixture myFixture = grIntention.get().getFixture();
     myFixture.configureByFile(myFixture.getTestName(false) + ".groovy");
+    IntentionAction intention = myFixture.getAvailableIntention("Introduce local variable");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction intention = myFixture.getAvailableIntention("Introduce local variable");
       if (intention != null) {
         new MockGrIntroduceLocalVariableIntention().invoke(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile());
       }

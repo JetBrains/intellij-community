@@ -33,9 +33,9 @@ public class MakeClosureCallExplicitIntentionTest implements BaseTest {
 
   private void doTest(String before, String after) {
     configureByText(before);
+    List<IntentionAction> intentions =
+      getFixture().filterAvailableIntentions(GroovyIntentionsBundle.message("make.closure.call.explicit.intention.name"));
     runInEdtAndWait(() -> {
-      List<IntentionAction> intentions =
-        getFixture().filterAvailableIntentions(GroovyIntentionsBundle.message("make.closure.call.explicit.intention.name"));
       if (after == null) {
         assertTrue(intentions.isEmpty());
       }

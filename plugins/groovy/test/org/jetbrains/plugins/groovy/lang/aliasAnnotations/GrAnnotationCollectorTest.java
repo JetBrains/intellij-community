@@ -157,8 +157,8 @@ public class GrAnnotationCollectorTest {
       @Alias
       class <caret>Usage {}
       """);
+    myFixture.checkHighlighting();
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.checkHighlighting();
       assertThat(getActualAnnotations((GrTypeDefinition)myFixture.findClass("Usage"))).isNullOrEmpty();
     });
   }

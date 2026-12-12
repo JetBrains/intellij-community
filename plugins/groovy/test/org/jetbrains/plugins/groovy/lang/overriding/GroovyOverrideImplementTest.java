@@ -258,8 +258,9 @@ public class GroovyOverrideImplementTest {
       class <caret>A implements T {
       }
       """);
+    IntentionAction intention = myFixture.findSingleIntention("Implement methods");
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention("Implement methods"));
+      myFixture.launchAction(intention);
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
       myFixture.checkResult("""
                               class A implements T {

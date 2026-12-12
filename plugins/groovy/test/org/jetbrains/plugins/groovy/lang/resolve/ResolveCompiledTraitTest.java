@@ -440,9 +440,7 @@ public class ResolveCompiledTraitTest {
   private void testHighlighting(String text) {
     LightJavaCodeInsightTestFixture myFixture = resolve.get().getFixture();
     myFixture.configureByText(GroovyFileType.GROOVY_FILE_TYPE, text);
-    EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.testHighlighting(true, false, true);
-    });
+    myFixture.testHighlighting(true, false, true);
   }
 
   @Test

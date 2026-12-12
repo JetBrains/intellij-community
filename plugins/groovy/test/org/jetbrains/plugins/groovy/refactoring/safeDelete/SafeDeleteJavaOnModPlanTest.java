@@ -90,8 +90,8 @@ public class SafeDeleteJavaOnModPlanTest extends SafeDeleteJavaTest {
       }
       """);
 
+    IntentionAction fix = myFixture.findSingleIntention("Safe delete");
     EdtTestUtil.runInEdtAndWait(() -> {
-      IntentionAction fix = myFixture.findSingleIntention("Safe delete");
       assertInstanceOf(ModPlanCommandAction.class, IntentionActionDelegate.unwrap(fix).asModCommandAction());
       myFixture.launchAction(fix);
 

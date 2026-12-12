@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.codeInspection.style;
 
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
@@ -637,8 +638,9 @@ public class GrUnnecessarySemicolonInspectionTest {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(GrUnnecessarySemicolonInspection.class);
     myFixture.configureByText("_.groovy", before);
+    IntentionAction intention = myFixture.findSingleIntention("Fix all 'Unnecessary semicolon'");
     EdtTestUtil.runInEdtAndWait(() -> {
-      myFixture.launchAction(myFixture.findSingleIntention("Fix all 'Unnecessary semicolon'"));
+      myFixture.launchAction(intention);
       myFixture.checkResult(after);
     });
   }

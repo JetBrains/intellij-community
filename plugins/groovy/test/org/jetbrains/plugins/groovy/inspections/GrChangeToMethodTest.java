@@ -145,9 +145,9 @@ public class GrChangeToMethodTest {
   private void doTest(String before, String after) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("_.groovy", getDECLARATIONS() + before);
+    EdtTestUtil.runInEdtAndWait(() -> moveCaret());
+    List<IntentionAction> intentions = myFixture.filterAvailableIntentions("Replace with");
     EdtTestUtil.runInEdtAndWait(() -> {
-      moveCaret();
-      List<IntentionAction> intentions = myFixture.filterAvailableIntentions("Replace with");
       if (after != null) {
         assertNotNull(intentions, before);
         myFixture.launchAction(intentions.get(0));
