@@ -1,0 +1,8 @@
+// COMPILER_ARGUMENTS: -Xname-based-destructuring=only-syntax -XXLanguage:+FullValueClasses
+
+value class Box<T>(val first: T, val second: T)
+
+fun test(b: Box<*>) {
+    val (first: Any?, second: Any?) = b
+    println(first)
+}

@@ -25,7 +25,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.getDestructuredClassType
 import org.jetbrains.kotlin.idea.codeinsight.utils.isFullValueClassDestructuring
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.applicators.ApplicabilityRanges
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.extractionEngine.KotlinNameSuggester
-import org.jetbrains.kotlin.idea.util.withShortDenotableSubtypes
+import org.jetbrains.kotlin.idea.util.withShortDenotableSupertypes
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.render
@@ -207,6 +207,6 @@ private fun generateTypesIfNeeded(
         val propertyType = typeScope
             ?.getCallableSignatures { it == parameter.name }
             ?.firstNotNullOfOrNull { (it as? KaVariableSignature<*>)?.returnType }
-        KaRenderer.withShortDenotableSubtypes.renderToString(propertyType ?: parameter.returnType)
+        KaRenderer.withShortDenotableSupertypes.renderToString(propertyType ?: parameter.returnType)
     }
 }
