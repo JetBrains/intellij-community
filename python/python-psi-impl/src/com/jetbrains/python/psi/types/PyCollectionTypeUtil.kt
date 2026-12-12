@@ -47,6 +47,16 @@ object PyCollectionTypeUtil {
     return concreteType
   }
 
+  /**
+   * The substitutions of a list, set or tuple literal, computed from its element types alone.
+   * [PyTypeInferenceCspFactory.unifySequenceExpression] uses them when the constraint solver gives no solution,
+   * for example when the literal does not match its expected type.
+   *
+   * For a list or set, the type parameter becomes the union of the element types, with literal and numeric types widened
+   * because `list` and `set` are invariant. An empty literal gets `Unknown`.
+   * For a tuple, each type parameter becomes the narrowed type of the element at the same position.
+   * Only the first [MAX_ANALYZED_ELEMENTS_OF_LITERALS] elements are analyzed, after starred list and tuple literals are spliced in.
+   */
   internal fun getSequenceSubstitutionsFallback(sequence: PySequenceExpression, context: TypeEvalContext) : GenericSubstitutions {
     val genericType = findGenericDefinitionTypeOfSequence(sequence, context) ?: return GenericSubstitutions()
     when (sequence) {

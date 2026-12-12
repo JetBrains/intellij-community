@@ -1001,6 +1001,8 @@
                  description="Enable Any and Unknown support"/>
     <registryKey key="python.use.csp.type.inference" defaultValue="true"
                  description="Enable CSP engine for type inference"/>
+    <registryKey key="python.disable.legacy.type.var.solver" defaultValue="false"
+                 description="Solve the type variables of a generic call with the CSP engine, with no fallback to the legacy solver"/>
     <registryKey key="python.subtypechecks.respect.variance" defaultValue="true"
                  description="Enable variance in subtype checks"/>
     <registryKey key="python.skeleton.generator.use.process.pool" defaultValue="true"

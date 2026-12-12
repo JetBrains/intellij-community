@@ -3406,9 +3406,11 @@ object PyTypeChecker {
 
   /**
    * Solves the type variables of [arguments] with the legacy solver (see [PyTypeChecker]).
-   * Returns `null` when an argument does not match its parameter. The overload choice uses this result to check the arguments.
-   * For a call site, use [PyTypeInferenceCspFactory.unifyGenericCall], which falls back to this function.
+   * Returns `null` when an argument does not match its parameter.
+   * Call [PyTypeInferenceCspFactory.unifyGenericCall] or [PyTypeInferenceCspFactory.unifyGenericCallWithLegacySolver] instead.
+   * They choose between the constraint solver and this function.
    */
+  @Deprecated("PyTypeChecker.unifyGenericCall is legacy, use PyTypeInferenceCspFactory where possible", ReplaceWith("PyTypeInferenceCspFactory.unifyGenericCall", "com.jetbrains.python.psi.types.PyTypeInferenceCspFactory"))
   @JvmStatic
   fun unifyGenericCall(arguments: Map<PyCallableArgument, PyCallableParameter>, context: TypeEvalContext): GenericSubstitutions? {
     val substitutions = GenericSubstitutions()

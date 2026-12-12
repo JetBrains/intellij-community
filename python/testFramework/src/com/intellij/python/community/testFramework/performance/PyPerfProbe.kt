@@ -385,6 +385,7 @@ class PyPerfProbe(private val project: Project, private val editor: Editor, priv
       "python.use.separated.libraries.type.cache" to "true",
       "python.optimized.type.eval.context" to "true",
       "python.use.csp.type.inference" to "true",
+      "python.disable.legacy.type.var.solver" to "false",
       "python.typing.weak.keys.type.eval.context" to "true",
       "python.strict.type.narrow" to "true",
     )

@@ -13,6 +13,7 @@ import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyTupleExpression
 import com.jetbrains.python.psi.resolve.PyResolveContext
 import com.jetbrains.python.psi.types.CspBuilder
+import com.jetbrains.python.psi.types.PyCallableTypeImpl
 import com.jetbrains.python.psi.types.PyTypeInferenceCspFactory
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -1175,5 +1176,70 @@ class PyTypeInferenceCspTest : PyCodeInsightTestCase() {
         def __init__(self, steps: list[AbstractStep] | None = None): ...
 
     Sequence([MyStep(t=EnumType(1))]) # no issues here
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyCallableTypeImpl::class], issues = ["PY-89565"])
+  fun `call through a Callable value solves its type variable`() = test("""
+    from typing import Callable
+
+    class A: ...
+
+    def make[T]() -> Callable[[T], list[T]]: ...
+
+    g = make()
+    r1 = g(A())
+    #└ TYPE list[A]
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyCallableTypeImpl::class], issues = ["PY-89565"])
+  @RegistryKey("python.disable.legacy.type.var.solver", "true")
+  fun `disabled legacy solver gives a call through a Callable value to the constraint solver`() = test("""
+    from typing import Callable
+
+    class A: ...
+
+    def make[T]() -> Callable[[T], list[T]]: ...
+
+    g = make()
+    r1 = g(A())
+    #└ TYPE list[A]
+    """.trimIndent())
+
+  @Test
+  @TestFor(issues = ["PY-89565"])
+  @RegistryKey("python.disable.legacy.type.var.solver", "true")
+  fun `disabled legacy solver keeps the solution of the constraint solver`() = test("""
+    class A: ...
+
+    def f[T](x: T) -> list[T]: ...
+
+    r1 = f(A())
+    #└ TYPE list[A]
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyTypeInferenceCspFactory::class], issues = ["PY-89565"])
+  @RegistryKey("python.disable.legacy.type.var.solver", "true")
+  fun `disabled legacy solver gives no solution where the constraint solver gives none`() = test("""
+    from typing import Callable
+
+    def deco[**P, R](f: Callable[P, R]) -> Callable[P, list[R]]: ...
+    def g(x: int) -> str: ...
+
+    r1 = deco(g)
+    #└ TYPE Unknown
+    """.trimIndent())
+
+  @Test
+  @TestFor(classes = [PyCallableTypeImpl::class], issues = ["PY-89565"])
+  @RegistryKey("python.disable.legacy.type.var.solver", "true")
+  fun `disabled legacy solver gives a Callable parameter of a generic function to the constraint solver`() = test("""
+    from typing import Callable
+
+    def apply[T](f: Callable[[T], list[T]], x: T) -> None:
+        r1 = f(x)
+        #└ TYPE list[T]
     """.trimIndent())
 }

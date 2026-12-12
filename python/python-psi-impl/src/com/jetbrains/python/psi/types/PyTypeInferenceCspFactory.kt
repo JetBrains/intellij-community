@@ -37,6 +37,12 @@ import org.jetbrains.annotations.ApiStatus
 object PyTypeInferenceCspFactory {
   private val recursionGuard = RecursionManager.createGuard<PyExpression>("PyTypeInferenceCsp")
 
+  /**
+   * Whether the registry key `python.disable.legacy.type.var.solver` is true.
+   * Then [unifyGenericCall] does not use the legacy solver.
+   */
+  private fun isLegacyTypeVarSolverDisabled(): Boolean = Registry.`is`("python.disable.legacy.type.var.solver")
+
   @JvmStatic
   fun unifySequenceExpression(expression: PySequenceExpression, context: TypeEvalContext): GenericSubstitutions {
     val solution = enterCsp(SubstitutionsIdentifier(expression), context )
@@ -53,6 +59,12 @@ object PyTypeInferenceCspFactory {
     return solution ?: GenericSubstitutions()
   }
 
+  /**
+   * Solves the type variables of a generic call. It tries the constraint solver first.
+   * When the constraint solver gives no solution, the legacy solver [PyTypeChecker.unifyGenericCall] solves the call,
+   * unless the registry key `python.disable.legacy.type.var.solver` is true.
+   * Returns `null` when no solver gives a solution.
+   */
   @JvmStatic
   fun unifyGenericCall(
     callSite: PyElement?,
@@ -63,7 +75,8 @@ object PyTypeInferenceCspFactory {
     val callSiteExpression = callSite as? PyExpression
     val si = if (callSiteExpression == null) null else SubstitutionsIdentifier(callSiteExpression, callableType)
     val solution = enterCsp(si, context)
-    return solution ?: PyTypeChecker.unifyGenericCall(mappedParameters, context)
+    @Suppress("DEPRECATION") // The legacy solver solves a call that the constraint solver does not solve, until PY-89565 removes this fallback.
+    return solution ?: if (isLegacyTypeVarSolverDisabled()) null else PyTypeChecker.unifyGenericCall(mappedParameters, context)
   }
 
   /**
