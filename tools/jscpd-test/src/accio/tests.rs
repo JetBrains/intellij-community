@@ -133,37 +133,52 @@ fn a_command_of_the_prebuilt_index_names_its_closure_and_its_gate_or_neither() {
     );
 }
 
+/// A wrapper whose `accio stats` answers `stats`, for the choice of the index of the copy-paste check.
+#[cfg(unix)]
+fn stats_wrapper(root: &Path, stats: &str) -> std::path::PathBuf {
+    let wrapper = root.join("accio.cmd");
+    fs::write(&wrapper, format!("echo '{stats}'\n")).expect("the wrapper");
+    wrapper
+}
+
+#[cfg(unix)]
 #[test]
-fn the_copy_paste_check_on_the_shared_index_reads_an_index_of_its_scope_alone() {
+fn the_copy_paste_check_reads_the_index_of_the_checkout_or_else_an_index_of_its_scope_alone() {
     let facts = crate::facts::Facts::parse(
         r#"{"duplicateLanguages": ["kotlin", "rust"], "unusedLanguages": ["kotlin"], "index": {"closure": "plugins/air/"}}"#,
     )
     .expect("facts");
-    let wrapper = Path::new("accio.cmd");
-    let shared = Accio::of_duplicates(wrapper, Path::new("."), IndexSource::Shared, &facts, "a/,b/".to_owned());
-    assert_eq!((shared.closure.as_str(), shared.gate.as_str()), ("a/,b/", "duplicates:kotlin,rust"));
-    let names: Vec<String> = shared
-        .command()
-        .get_envs()
-        .filter(|(_, value)| value.is_some())
-        .map(|(name, _)| name.to_string_lossy().into_owned())
-        .filter(|name| name.starts_with("ACCIO_"))
-        .collect();
-    assert!(
-        !names.iter().any(|name| name == "ACCIO_NO_BUILD" || name == "ACCIO_TRUST_CHECKOUT"),
-        "{names:?}"
-    );
-    let prebuilt = Accio::of_duplicates(wrapper, Path::new("."), IndexSource::Prebuilt, &facts, "a/,b/".to_owned());
+    let root = tempfile::tempdir().expect("a checkout");
+    let duplicates = |stats: &str, index| {
+        let wrapper = stats_wrapper(root.path(), stats);
+        let accio = Accio::of_duplicates(&wrapper, root.path(), index, &facts, "a/,b/".to_owned());
+        (accio.closure, accio.gate)
+    };
+    let pair = |closure: &str, gate: &str| (closure.to_owned(), gate.to_owned());
+    assert_eq!(duplicates(r#"{"indexed": true}"#, IndexSource::Shared), pair("", ""));
     assert_eq!(
-        (prebuilt.closure.as_str(), prebuilt.gate.as_str()),
-        ("plugins/air/", "check duplicates:kotlin,rust unused:kotlin")
+        duplicates(r#"{"indexed": false}"#, IndexSource::Shared),
+        pair("a/,b/", "duplicates:kotlin,rust")
     );
-    let other = Accio::of_system(wrapper, Path::new("."), IndexSource::Shared, &facts);
     assert_eq!(
-        (other.closure.as_str(), other.gate.as_str()),
-        ("", ""),
-        "the other checks read the whole checkout"
+        duplicates(r#"{"indexed": true}"#, IndexSource::Prebuilt),
+        pair("plugins/air/", "check duplicates:kotlin,rust unused:kotlin")
     );
+}
+
+#[test]
+fn an_answer_of_stats_states_an_index_only_with_indexed_true() {
+    assert!(super::is_indexed(r#"{"indexed": true, "files": 3}"#));
+    assert!(!super::is_indexed(r#"{"indexed": false}"#));
+    assert!(!super::is_indexed(r#"{"available": false}"#));
+    assert!(!super::is_indexed("not json"));
+}
+
+#[test]
+fn the_other_checks_read_the_index_of_the_whole_checkout_on_the_shared_index() {
+    let facts = crate::facts::Facts::parse(r#"{"index": {"closure": "plugins/air/"}}"#).expect("facts");
+    let other = Accio::of_system(Path::new("accio.cmd"), Path::new("."), IndexSource::Shared, &facts);
+    assert_eq!((other.closure.as_str(), other.gate.as_str()), ("", ""));
 }
 
 #[cfg(unix)]

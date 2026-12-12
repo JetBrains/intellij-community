@@ -21,14 +21,14 @@ system: the guide sentences, the scopes and the languages of the copy-paste and 
 the gate of the CI index. `community/tools/code-gates.cmd` runs the same binary on the command line with the same file,
 and with no Bazel.
 
-An accio test reads the index home of the user by default. The copy-paste test reads an index of its scope alone
-there, so it needs no index of the whole checkout. On CI, `code-gates.cmd <system> --index` first builds one index in
+An accio test reads the index home of the user by default. Without an index of the whole checkout there, the copy-paste
+test builds and reads an index of its scope alone. On CI, `code-gates.cmd <system> --index` first builds one index in
 the `ACCIO_HOME` of the build, and the Bazel step passes `--test_env=ACCIO_HOME=<home>` and
 `--test_env=ACCIO_GATE_INDEX=prebuilt`. The step also passes the `CARGO_HOME` and the `RUST_SRC_PATH` of the index
 build, because accio opens an index with the library environment of its process. The test then reads that index and
 builds none. The runner itself sets `ACCIO_CLOSURE`, `ACCIO_GATE` and `ACCIO_TRUST_CHECKOUT` for each accio command of
-that index, so the step passes none of them. The module documentation of `src/main.rs`, `src/unused.rs`,
-`src/check.rs`, `src/accio.rs`, `src/index.rs` and `src/cli.rs` describes the runs.
+that index, so the step passes none of them. The module documentation of `src/main.rs`, `src/unused.rs`, `src/check.rs`,
+`src/accio.rs`, `src/index.rs` and `src/cli.rs` describes the runs.
 """
 
 # A `Label` resolves each target in the community module, so a caller of another module gets the same files.
@@ -154,8 +154,8 @@ def accio_duplicates_test(
 
     The test reads the checkout that holds `anchor` and an accio index outside the sandbox, so it gets the tags
     `external` and `no-sandbox`, and Bazel never caches it. It also sees the files of other sessions that a shared
-    checkout holds. There is no baseline, so each clone fails the test. On the index home of the user, the test builds
-    and reads an index of its scope alone.
+    checkout holds. There is no baseline, so each clone fails the test. On the index home of the user without an index
+    of the whole checkout, the test builds and reads an index of its scope alone.
 
     Args:
       name: the name of the test target.

@@ -7,8 +7,8 @@
 //! without an answer builds the index and asks again. With `ACCIO_GATE_INDEX=prebuilt`, it reads the index that
 //! `code-gates.cmd <system> --index` built before, see the `index` module, and it never builds an index. The closure
 //! and the gate of the facts name that index, and the runner sets both variables of accio for each command that it
-//! starts, see [`Accio::command`]. The copy-paste check on the index home of the user reads an index of its scope
-//! alone, see [`Accio::of_duplicates`]: it needs no index of the whole checkout.
+//! starts, see [`Accio::command`]. On the index home of the user, the copy-paste check reads the index of the whole
+//! checkout when there is one, and an index of its scope alone otherwise, see [`Accio::of_duplicates`].
 
 use crate::facts::Facts;
 use crate::{env_var, resolve, root_of, rule_facts, wrapper_command};
@@ -151,18 +151,34 @@ impl Accio {
     }
 
     /// The accio of the copy-paste check of a system. A prebuilt index is the index of the facts, as for the other
-    /// checks. On the index home of the user, the closure is `closure`, the directories of the scope of the check, and
-    /// the gate is the query of the check alone, see `Facts::duplicates_gate`. That index holds only the files of the
-    /// scope, so its first build takes seconds, not the minutes of the index of the whole checkout.
+    /// checks. On the index home of the user, the check reads the index of the whole checkout when accio has one, as
+    /// the other checks do: a developer keeps that index, and accio refreshes it for the query. Without it, such as on
+    /// a CI agent of a broad Bazel run, the closure is `closure`, the directories of the scope of the check, and the
+    /// gate is the query of the check alone, see `Facts::duplicates_gate`. That index holds only the files of the scope
+    /// and the build files, so its build takes seconds of CPU, not the minutes of the index of the whole checkout.
     pub(crate) fn of_duplicates(wrapper: &Path, root: &Path, index: IndexSource, facts: &Facts, closure: String) -> Self {
         if index == IndexSource::Prebuilt {
             return Self::of_system(wrapper, root, index, facts);
         }
+        let shared = Self::shared(wrapper, root);
+        if shared.has_index() {
+            return shared;
+        }
         Self {
             closure,
             gate: facts.duplicates_gate(),
-            ..Self::shared(wrapper, root)
+            ..shared
         }
+    }
+
+    /// Whether accio has an index of the checkout, by `accio stats`, which builds none under `ACCIO_NO_BUILD`. A
+    /// failed probe answers false, so the check builds the small index of its scope.
+    fn has_index(&self) -> bool {
+        self.command()
+            .env(NO_BUILD_ENV_VAR, "1")
+            .args(["stats", "--format", "json"])
+            .output()
+            .is_ok_and(|output| output.status.success() && is_indexed(&String::from_utf8_lossy(&output.stdout)))
     }
 
     /// A command of the wrapper, without arguments. A command of a closure index names its closure and its gate, and
@@ -219,6 +235,11 @@ impl Accio {
         }
         Ok(String::from_utf8(second.stdout)?)
     }
+}
+
+/// Whether an answer of `accio stats --format json` states an index: `"indexed": true`.
+pub(crate) fn is_indexed(json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(json).is_ok_and(|stats| stats["indexed"] == serde_json::Value::Bool(true))
 }
 
 fn failed(what: &str, output: &Output) -> io::Error {
