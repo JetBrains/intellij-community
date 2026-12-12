@@ -211,4 +211,6 @@ internal data class ResourceAccessorItem(
   val path: Path,
   val offset: Long = -1,
   val size: Long = -1,
-)
+) {
+  val qualifierText: String = buildQualifierText()
+}

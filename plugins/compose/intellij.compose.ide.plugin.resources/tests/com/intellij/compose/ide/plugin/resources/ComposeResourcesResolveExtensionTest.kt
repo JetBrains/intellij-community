@@ -25,7 +25,9 @@ import kotlin.io.path.createDirectory
 import kotlin.io.path.createFile
 import kotlin.io.path.deleteExisting
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @TestApplication
@@ -48,6 +50,17 @@ internal class ComposeResourcesResolveExtensionTest {
     val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
     val file = cache.getComposeResourcesDirectoryFiles(requireNotNull(data.sourceModule)).orEmpty().single()
     assertEquals("light_Drawable0.commonMain.kt", file.getFileName())
+  }
+
+  @Test
+  fun `reject conflicting qualifiers before publishing an accessor`() = timeoutRunBlocking {
+    val data = createResources()
+    directory.resolve("drawable-light-dark").createDirectory().resolve("icon.png").createFile()
+
+    val error = assertFailsWith<IllegalStateException> { project.generateAccessorsFrom(setOf(data)) }
+    assertTrue(error.message.orEmpty().contains("repetitive qualifiers"))
+    val cache = project.service<ComposeResourcesResolveExtensionFileCacheService>()
+    assertNull(cache.getComposeResourcesDirectoryFiles(requireNotNull(data.sourceModule)))
   }
 
   @Test

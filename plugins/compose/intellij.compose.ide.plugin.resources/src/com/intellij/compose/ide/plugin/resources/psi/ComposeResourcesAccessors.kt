@@ -106,7 +106,7 @@ private fun StringBuilder.appendAccessor(
   append("$visibilityModifier val $nameOfResClass.${type.accessorName}.${resourceName}: ${type.resourceName} by lazy { ")
   append("${type.resourceName}(\"${type.typeName}:${resourceName}\", ${if (type.isStringType) "\"$resourceName\", " else ""}")
   items.joinTo(buffer = this, prefix = "setOf(", postfix = ")) }") { item ->
-    "$RESOURCE_ITEM_CLASS(setOf(${item.addQualifiers()}),\"${item.path.invariantSeparatorsPathString}\",${item.offset},${item.size})"
+    "$RESOURCE_ITEM_CLASS(setOf(${item.qualifierText}),\"${item.path.invariantSeparatorsPathString}\",${item.offset},${item.size})"
   }
   appendLine()
 }
@@ -171,7 +171,7 @@ private inline fun String.transformFirstCharIfNeeded(
   return this
 }
 
-private fun ResourceAccessorItem.addQualifiers(): String = buildString {
+internal fun ResourceAccessorItem.buildQualifierText(): String = buildString {
   val languageRegex = Regex("[a-z]{2,3}")
   val regionRegex = Regex("r[A-Z]{2}")
 
