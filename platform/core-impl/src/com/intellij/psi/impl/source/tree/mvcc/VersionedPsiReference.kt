@@ -110,9 +110,7 @@ class VersionedPsiReference<T: Any> : PsiVersionCleanable {
     return getMap().toString()
   }
 
-  private fun getMap(): VersionedPayloadMap {
-    return ACCESSOR.getVolatile(this) as VersionedPayloadMap
-  }
+  private fun getMap(): VersionedPayloadMap = payloadMap
 
   private fun VersionedPayloadMap.getValue(version: Long): T? {
     val payload = lowerBound(version) ?: return null
