@@ -18,6 +18,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.references.KtSimpleNameReference
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -114,7 +115,7 @@ internal class ComposeResourcesUnresolvedStringReferenceQuickFixProviderTest : C
         }
         codeInsightFixture.editor.caretModel.moveToOffset(document.textLength)
 
-        codeInsightFixture.doHighlighting()
+        withContext(Dispatchers.Default) { codeInsightFixture.doHighlighting() }
 
         val quickFixes = collectQuickFixesViaProvider()
 

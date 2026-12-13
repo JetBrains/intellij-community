@@ -7,6 +7,7 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -40,9 +41,9 @@ internal class ComposeResourcesErrorsHighlightingTest : ComposeResourcesCodeInsi
   private fun assertNoHighlightingErrors(files: List<VirtualFile>) {
     val errorsByFileName = mutableMapOf<String, List<String>>()
 
-    timeoutRunBlocking(context = Dispatchers.EDT) {
+    timeoutRunBlocking {
       for (file in files) {
-        codeInsightFixture.configureFromExistingVirtualFile(file)
+        withContext(Dispatchers.EDT) { codeInsightFixture.configureFromExistingVirtualFile(file) }
 
         val errors = codeInsightFixture
           .doHighlighting()
