@@ -7,6 +7,7 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.terminal.frontend.session.TransferableTerminalLifetime
+import com.intellij.terminal.frontend.session.TransferableTerminalSession
 import com.intellij.terminal.frontend.session.createStandardStateAwareTerminalSession
 import com.intellij.terminal.frontend.session.createTransferableTerminalSessionForTest
 import com.intellij.terminal.frontend.view.TerminalViewSessionState
@@ -107,24 +108,12 @@ class TransferableTerminalLifetimeTest {
   @Test
   fun startupFailureClosesRuntimeBeforeReturning() = runBlocking {
     val applicationScope = childScope("test application")
-    val transitions = mutableListOf<TerminalViewSessionState>()
-    lateinit var runtimeScope: CoroutineScope
     try {
-      val result = runCatching {
-        createTransferableTerminalSessionForTest(
-          parentScope = applicationScope,
-          initialProject = project,
-          sessionStarter = { _, startedScope ->
-            runtimeScope = startedScope
-            error("runtime startup failed")
-          },
-          stateTransitionObserver = transitions::add,
-        )
-      }
+      val start = startSession(applicationScope) { error("runtime startup failed") }
 
-      assertThat(result.exceptionOrNull()).hasMessage("runtime startup failed")
-      assertThat(runtimeScope.isActive).isFalse()
-      assertThat(transitions).containsExactly(TerminalViewSessionState.NotStarted, TerminalViewSessionState.Terminated)
+      assertThat(start.result.exceptionOrNull()).hasMessage("runtime startup failed")
+      assertThat(start.runtimeScope.isActive).isFalse()
+      assertThat(start.transitions).containsExactly(TerminalViewSessionState.NotStarted, TerminalViewSessionState.Terminated)
     }
     finally {
       applicationScope.cancel()
@@ -189,26 +178,16 @@ class TransferableTerminalLifetimeTest {
   @Test
   fun immediatelyCompletedRuntimeCannotRegressTerminationOrEscapeConstructor() = runBlocking(Dispatchers.Unconfined) {
     val applicationScope = childScope("test application")
-    val transitions = mutableListOf<TerminalViewSessionState>()
-    lateinit var runtimeScope: CoroutineScope
     try {
-      val result = runCatching {
-        createTransferableTerminalSessionForTest(
-          parentScope = applicationScope,
-          initialProject = project,
-          sessionStarter = { _, startedScope ->
-            runtimeScope = startedScope
-            startedScope.cancel()
-            TestRawTerminalSession(startedScope)
-          },
-          stateTransitionObserver = transitions::add,
-        )
+      val start = startSession(applicationScope) { startedScope ->
+        startedScope.cancel()
+        TestRawTerminalSession(startedScope)
       }
 
-      assertThat(result.exceptionOrNull()).hasMessage("Transferable terminal runtime terminated during startup")
-      assertThat(result.getOrNull()).isNull()
-      assertThat(runtimeScope.isActive).isFalse()
-      assertThat(transitions).containsExactly(
+      assertThat(start.result.exceptionOrNull()).hasMessage("Transferable terminal runtime terminated during startup")
+      assertThat(start.result.getOrNull()).isNull()
+      assertThat(start.runtimeScope.isActive).isFalse()
+      assertThat(start.transitions).containsExactly(
         TerminalViewSessionState.NotStarted,
         TerminalViewSessionState.Terminated,
       )
@@ -291,6 +270,34 @@ class TransferableTerminalLifetimeTest {
     }
     Unit
   }
+
+  /**
+   * Creates a session in [applicationScope] and catches the failure of the creation.
+   * The runtime starts with [startRuntime], which gets the runtime scope.
+   */
+  private suspend fun startSession(applicationScope: CoroutineScope, startRuntime: (CoroutineScope) -> TerminalSession): SessionStart {
+    val transitions = mutableListOf<TerminalViewSessionState>()
+    lateinit var runtimeScope: CoroutineScope
+    val result = runCatching {
+      createTransferableTerminalSessionForTest(
+        parentScope = applicationScope,
+        initialProject = project,
+        sessionStarter = { _, startedScope ->
+          runtimeScope = startedScope
+          startRuntime(startedScope)
+        },
+        stateTransitionObserver = transitions::add,
+      )
+    }
+    return SessionStart(result, runtimeScope, transitions)
+  }
+
+  /** The result of [startSession], the runtime scope and each state transition of the session. */
+  private class SessionStart(
+    val result: Result<TransferableTerminalSession>,
+    val runtimeScope: CoroutineScope,
+    val transitions: List<TerminalViewSessionState>,
+  )
 }
 
 private class TestRawTerminalSession(

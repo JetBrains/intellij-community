@@ -124,24 +124,19 @@ internal class AgentWorkbenchTerminalPromotionNotifierTest {
 
   @Test
   fun `controller does not touch gate when plugin is installed`() {
-    val gate = TestPromotionGate()
-    val tracker = TestPromotionTracker()
-    val controller = AgentWorkbenchTerminalPromotionController(
-      gate = gate,
-      presentationTracker = tracker,
-      shouldCheckGate = { false },
-    )
-
-    val acquired = controller.tryAcquirePromotion()
-
-    assertThat(controller.isPromotionAvailable()).isFalse()
-    assertThat(acquired).isSameAs(AgentWorkbenchTerminalPromotionAcquireResult.Unavailable)
-    assertThat(gate.isDismissedCalls).isZero()
-    assertThat(tracker.tryAcquireCalls).isZero()
+    assertControllerDoesNotTouchGateWhenGateCheckIsOff()
   }
 
   @Test
   fun `controller does not touch gate when registry disables promotion`() {
+    assertControllerDoesNotTouchGateWhenGateCheckIsOff()
+  }
+
+  /**
+   * An installed plugin and a disabled registry key both make `shouldCheckGate` return false.
+   * Then the controller reads neither the gate nor the tracker.
+   */
+  private fun assertControllerDoesNotTouchGateWhenGateCheckIsOff() {
     val gate = TestPromotionGate()
     val tracker = TestPromotionTracker()
     val controller = AgentWorkbenchTerminalPromotionController(

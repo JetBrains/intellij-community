@@ -130,11 +130,7 @@ internal class TerminalSessionColorSchemeUpdatingTest(emulatorType: TerminalEmul
 
   @Test
   fun `ANSI color queries report the foreground of the terminal ANSI colors of the global color scheme`() {
-    setGlobalSchemeColorsForTest(
-      foreground = Color(0x10, 0x0F, 0x0E),
-      background = Color(0x01, 0x02, 0x03),
-      ansiColors = mapOf(BlockTerminalColors.RED to textAttributes(foreground = Color(0xC0, 0x10, 0x20), background = Color(0xD0, 0x30, 0x40))),
-    )
+    setGlobalSchemeColorsWithAnsiRedForTest(redForeground = Color(0xC0, 0x10, 0x20))
 
     doTest { fixture ->
       assertThat(fixture.queryColor(osc("4;1;?")))
@@ -145,24 +141,14 @@ internal class TerminalSessionColorSchemeUpdatingTest(emulatorType: TerminalEmul
 
   @Test
   fun `a change of a terminal ANSI color mid-session updates the reply and sends the color scheme report`() {
-    setGlobalSchemeColorsForTest(
-      foreground = Color(0x10, 0x0F, 0x0E),
-      background = Color(0x01, 0x02, 0x03),
-      ansiColors = mapOf(BlockTerminalColors.RED to textAttributes(foreground = Color(0xC0, 0x10, 0x20), background = Color(0xD0, 0x30, 0x40))),
-    )
+    setGlobalSchemeColorsWithAnsiRedForTest(redForeground = Color(0xC0, 0x10, 0x20))
 
     doTest { fixture ->
       // The reply proves that the session enabled the color scheme reports (mode 2031) before the change below.
       assertThat(fixture.queryColor(csi("?2031h") + osc("4;1;?"))).isEqualTo(osc("4;1;rgb:c0c0/1010/2020"))
 
       assertThat(fixture.awaitInputEventsHandled {
-        setGlobalSchemeColorsForTest(
-          foreground = Color(0x10, 0x0F, 0x0E),
-          background = Color(0x01, 0x02, 0x03),
-          ansiColors = mapOf(
-            BlockTerminalColors.RED to textAttributes(foreground = Color(0xA0, 0x20, 0x30), background = Color(0xD0, 0x30, 0x40)),
-          ),
-        )
+        setGlobalSchemeColorsWithAnsiRedForTest(redForeground = Color(0xA0, 0x20, 0x30))
       })
         .describedAs("a change of an ANSI color only: the program must query the new colors")
         .containsExactly(csi("?997;1n"))
@@ -207,6 +193,18 @@ internal class TerminalSessionColorSchemeUpdatingTest(emulatorType: TerminalEmul
       runInEdtAndWait { manager.setGlobalScheme(originalScheme, processChangeSynchronously = true) }
       manager.schemeManager.removeScheme(scheme)
     }
+  }
+
+  /**
+   * Sets the foreground 0x100F0E and the background 0x010203 with [setGlobalSchemeColorsForTest].
+   * ANSI red gets [redForeground] and the background 0xD03040.
+   */
+  private fun setGlobalSchemeColorsWithAnsiRedForTest(redForeground: Color) {
+    setGlobalSchemeColorsForTest(
+      foreground = Color(0x10, 0x0F, 0x0E),
+      background = Color(0x01, 0x02, 0x03),
+      ansiColors = mapOf(BlockTerminalColors.RED to textAttributes(foreground = redForeground, background = Color(0xD0, 0x30, 0x40))),
+    )
   }
 
   private fun osc(body: String): String = "$ESC]$body$BEL"

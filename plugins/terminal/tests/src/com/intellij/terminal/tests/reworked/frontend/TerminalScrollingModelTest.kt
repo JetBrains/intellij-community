@@ -374,14 +374,7 @@ internal class TerminalScrollingModelTest {
     // the new output below must not pull it back down.
     val expected = TerminalUi.blockTopInset + 2 * editor.lineHeight
     doTest(editor, expected) {
-      updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6<cursor>
-      """.trimIndent()), screenTopLine = 3)
+      printNumberedLines(count = 6, screenTopLine = 3)
 
       invokeAction("Terminal.LineUp")
 
@@ -396,14 +389,7 @@ internal class TerminalScrollingModelTest {
     // Scrolled back down to the exact bottom by the same kind of action, so following resumes for the new output.
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 4 * editor.lineHeight
     doTest(editor, expected) {
-      updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6<cursor>
-      """.trimIndent()), screenTopLine = 3)
+      printNumberedLines(count = 6, screenTopLine = 3)
 
       invokeAction("Terminal.LineUp")
       invokeAction("Terminal.LineDown")
@@ -417,14 +403,7 @@ internal class TerminalScrollingModelTest {
     val editor = createEditor(rows = 3)
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 4 * editor.lineHeight
     doTest(editor, expected) {
-      updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6<cursor>
-      """.trimIndent()), screenTopLine = 3)
+      printNumberedLines(count = 6, screenTopLine = 3)
 
       scrollWithoutUserAction(TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 2 * editor.lineHeight)
 
@@ -439,14 +418,7 @@ internal class TerminalScrollingModelTest {
     // scrollToCursor(force = true) directly, and following must resume for the subsequent output too.
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 4 * editor.lineHeight
     doTest(editor, expected) {
-      updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6<cursor>
-      """.trimIndent()), screenTopLine = 3)
+      printNumberedLines(count = 6, screenTopLine = 3)
 
       invokeAction("Terminal.LineUp")
       scrollToCursor(true)
@@ -462,14 +434,7 @@ internal class TerminalScrollingModelTest {
     // back to the bottom. Following stays off, so the position after the line-up is preserved for the later output.
     val expected = TerminalUi.blockTopInset + 2 * editor.lineHeight
     doTest(editor, expected) {
-      updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6<cursor>
-      """.trimIndent()), screenTopLine = 3)
+      printNumberedLines(count = 6, screenTopLine = 3)
 
       invokeAction("Terminal.LineUp")
       scrollToCursor(false)
@@ -484,16 +449,7 @@ internal class TerminalScrollingModelTest {
     // Two line-ups from the followed bottom must land exactly on a whole line's top (no bottom inset remainder).
     val expected = TerminalUi.blockTopInset + 3 * editor.lineHeight
     doTest(editor, expected) {
-      updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6
-        7
-        8<cursor>
-      """.trimIndent()), screenTopLine = 5)
+      printNumberedLines(count = 8, screenTopLine = 5)
 
       invokeAction("Terminal.LineUp")
       invokeAction("Terminal.LineUp")
@@ -506,16 +462,7 @@ internal class TerminalScrollingModelTest {
     // Stepping up more times than there are hidden lines must rest exactly at the top (offset 0, revealing the top inset)
     // without over-scrolling, and following must stay off there (the new output does not pull it back down).
     doTest(editor, expectedScrollOffset = 0) {
-      updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6
-        7
-        8<cursor>
-      """.trimIndent()), screenTopLine = 5)
+      printNumberedLines(count = 8, screenTopLine = 5)
 
       repeat(10) { invokeAction("Terminal.LineUp") }
 
@@ -534,14 +481,7 @@ internal class TerminalScrollingModelTest {
       // Exactly the length of the initial fill ("1\n2\n3\n4\n5\n6", 11 chars), so appending "\n7" trims exactly "1\n":
       // one whole line removed from the top, cleanly, with nothing left over from a partially trimmed line.
       doTest(editor, expected, maxOutputLength = 11) {
-        updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6<cursor>
-      """.trimIndent()), screenTopLine = 3)
+        printNumberedLines(count = 6, screenTopLine = 3)
 
         // The platform only keeps the scroll position stable across this trim if the real editor caret sits past the
         // trimmed range (TerminalKeyilEventsHandlerImpl.syncEditorCaretWithModel does this on every keystroke); simulate
@@ -559,14 +499,7 @@ internal class TerminalScrollingModelTest {
     // Appending "\n777" trims "1\n2\n": two lines go away from the top, and only one line is added to the bottom.
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 2 * editor.lineHeight
     doTest(editor, expected, maxOutputLength = 11) {
-      updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6<cursor>
-      """.trimIndent()), screenTopLine = 3)
+      printNumberedLines(count = 6, screenTopLine = 3)
 
       updateText(6, outputPattern("777<cursor>"), screenTopLine = 4)
     }
@@ -578,16 +511,7 @@ internal class TerminalScrollingModelTest {
     // Page up unsticks, paging back down to the bottom resumes following, so the later output is followed again.
     val expected = TerminalUi.blockTopInset + TerminalUi.blockBottomInset + 6 * editor.lineHeight
     doTest(editor, expected) {
-      updateText(0, outputPattern("""
-        1
-        2
-        3
-        4
-        5
-        6
-        7
-        8<cursor>
-      """.trimIndent()), screenTopLine = 5)
+      printNumberedLines(count = 8, screenTopLine = 5)
 
       invokeAction("Terminal.PageUp")
       invokeAction("Terminal.PageDown")
@@ -803,6 +727,11 @@ internal class TerminalScrollingModelTest {
         outputModel.updateScreenTopPosition(screenTopLine, screenTopColumn)
       }
       scrollingModel.awaitEventProcessing()
+    }
+
+    /** Prints the lines "1" to "[count]" from the first line, with the cursor after the last line. */
+    suspend fun printNumberedLines(count: Int, screenTopLine: Long) {
+      updateText(0, outputPattern((1..count).joinToString("\n") + "<cursor>"), screenTopLine = screenTopLine)
     }
 
     fun syncCaretWithCursor() {

@@ -426,11 +426,7 @@ internal class TerminalToolWindowTabsPersistenceTest {
     val toolWindow = initializeToolWindow()
 
     withTerminalToolWindowManager(project) { manager ->
-      // The first show creates the default tab, because there are no stored tabs.
-      showToolWindow(toolWindow)
-      val tab = manager.createTabBuilder().tabName("New").requestFocus(false).createTab()
-
-      awaitCondition("the new tab should be persisted") { storage.getStoredTabs().size == 2 }
+      val tab = showToolWindowAndCreateNewTab(toolWindow, manager)
       val id = requireNotNull(tab.processOptions.persistentSessionId) { "A new tab should have an id" }
       assertThat(storage.getStoredTabs().last().persistentSessionId).isEqualTo(id.uid)
     }
@@ -528,11 +524,7 @@ internal class TerminalToolWindowTabsPersistenceTest {
     val toolWindow = initializeToolWindow()
 
     withTerminalToolWindowManager(project) { manager ->
-      // The first show creates the default tab, because there are no stored tabs.
-      showToolWindow(toolWindow)
-      val tab = manager.createTabBuilder().tabName("New").requestFocus(false).createTab()
-
-      awaitCondition("the new tab should be persisted") { storage.getStoredTabs().size == 2 }
+      val tab = showToolWindowAndCreateNewTab(toolWindow, manager)
       assertThat(tab.processOptions.persistentSessionId).isNull()
       assertThat(storage.getStoredTabs().map { it.persistentSessionId }).containsExactly(null, null)
     }
@@ -582,6 +574,18 @@ internal class TerminalToolWindowTabsPersistenceTest {
     val toolWindow = initializeToolWindow(*tabs)
     showToolWindow(toolWindow)
     return toolWindow
+  }
+
+  /**
+   * Shows [toolWindow] with no stored tab, so the first show creates the default tab.
+   * Then creates the tab "New" and waits until the storage has the two tabs.
+   */
+  private suspend fun showToolWindowAndCreateNewTab(toolWindow: ToolWindow, manager: TerminalToolWindowTabsManager): TerminalToolWindowTab {
+    showToolWindow(toolWindow)
+    val tab = manager.createTabBuilder().tabName("New").requestFocus(false).createTab()
+
+    awaitCondition("the new tab should be persisted") { TerminalTabsStorage.getInstance(project).getStoredTabs().size == 2 }
+    return tab
   }
 
   /**
