@@ -41,7 +41,7 @@ internal data class InstallerZkmPlan(
   @JvmField val scriptStub: String,
   /** The `coScrambleZkmScriptInclude` files of the plugins that scramble with the platform, in their order. */
   @JvmField val coScrambleScriptIncludes: List<String>,
-  /** The published plugins with a run of their own, keyed by main module and sorted. */
+  /** The bundled and the published plugins with a run of their own, keyed by main module and sorted. */
   @JvmField val plugins: Map<String, InstallerZkmPlugin>,
 )
 
@@ -55,14 +55,17 @@ internal data class InstallerZkmPlugin(
   @JvmField val scriptStub: String?,
   /** The main modules of `scrambleClasspathPlugin`, whose jars join the classpath of the run. */
   @JvmField val classpathPlugins: List<String>,
+  /** Whether the home holds the plugin. Else the installers publish it. */
+  @JvmField val bundled: Boolean,
 )
 
 /**
  * The ZKM runs of an installer product, as `ZkmScrambleTool` of the build scripts runs them.
  *
  * The platform run scrambles each jar of [DistZkmSupport.platformJarNamesToScramble] that [layout] places in `lib/`, then
- * the jars of the bundled plugins that scramble with the platform, see [collectCoScramblePluginLayouts]. Each published
- * plugin with `pathsToScramble` gets a run of its own. A published plugin never scrambles with the platform, as
+ * the jars of the bundled plugins that scramble with the platform, see [collectCoScramblePluginLayouts]. Each other
+ * bundled or published plugin with `pathsToScramble` gets a run of its own, as `scrambleAlreadyLaidOutPlugins` gives it.
+ * A published plugin never scrambles with the platform, as
  * `validateCoScramblePluginsAreNotPublished` states. [communityRoot] resolves the community-relative paths of a layout,
  * and [label] gives the label of a checkout file.
  */
@@ -93,8 +96,9 @@ internal fun installerZkmPlan(
     error("$product: the installers publish '${it.mainModule}', which scrambles with the platform. A published zip of it would hold unscrambled jars.")
   }
   val plugins = TreeMap<String, InstallerZkmPlugin>()
-  for (plugin in publishedPluginLayouts) {
-    if (plugin.pathsToScramble.isEmpty()) {
+  val runs = bundledPluginLayouts.asSequence().map { it to true } + publishedPluginLayouts.asSequence().map { it to false }
+  for ((plugin, bundled) in runs) {
+    if (plugin.scrambleWithPlatform || plugin.pathsToScramble.isEmpty()) {
       continue
     }
     val classpathPlugins = plugin.scrambleClasspathPlugins.map { entry ->
@@ -108,6 +112,7 @@ internal fun installerZkmPlan(
       jars = plugin.pathsToScramble.map { "plugins/${plugin.directoryName}/$it" },
       scriptStub = plugin.zkmScriptStub?.let { label(communityRoot.resolve(it).normalize()) },
       classpathPlugins = classpathPlugins,
+      bundled = bundled,
     )
     val other = plugins.putIfAbsent(plugin.mainModule, run)
     check(other == null || other == run) {
@@ -205,6 +210,7 @@ internal fun renderInstallerPlanFields(zkm: InstallerZkmPlan?, zips: InstallerPl
         append(indent).append("            script_stub = ").append(plugin.scriptStub?.let(::quoteStarlarkString) ?: "None").append(",\n")
         appendList("$indent            classpath_plugins = ", plugin.classpathPlugins, "$indent            ")
         append(",\n")
+        append(indent).append("            bundled = ").append(if (plugin.bundled) "True" else "False").append(",\n")
         append(indent).append("        ),\n")
       }
       append(indent).append("    },\n")

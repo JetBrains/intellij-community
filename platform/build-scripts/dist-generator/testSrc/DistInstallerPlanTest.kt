@@ -23,7 +23,7 @@ class DistInstallerPlanTest {
   }
 
   @Test
-  fun `the platform run scrambles the placed jars and the co-scrambled jars, and a published plugin has a run of its own`() {
+  fun `the platform run scrambles the placed jars and the co-scrambled jars, and each other scrambled plugin has a run of its own`() {
     val layout = PlatformLayout().apply {
       withModule("intellij.closed", "intellij.closed.jar")
       withModule("intellij.other", "app.jar")
@@ -57,12 +57,26 @@ class DistInstallerPlanTest {
       scriptStub = "//build/conf:script.zkm.stub",
       coScrambleScriptIncludes = listOf("//remote:script.zkm.include"),
       plugins = mapOf(
-        "intellij.other" to InstallerZkmPlugin(directory = "other", jars = listOf("plugins/other/lib/other.jar"), scriptStub = null, classpathPlugins = emptyList()),
+        "intellij.bundled" to InstallerZkmPlugin(
+          directory = "bundled",
+          jars = listOf("plugins/bundled/lib/modules/intellij.bundled.impl.jar"),
+          scriptStub = null,
+          classpathPlugins = emptyList(),
+          bundled = true,
+        ),
+        "intellij.other" to InstallerZkmPlugin(
+          directory = "other",
+          jars = listOf("plugins/other/lib/other.jar"),
+          scriptStub = null,
+          classpathPlugins = emptyList(),
+          bundled = false,
+        ),
         "intellij.published" to InstallerZkmPlugin(
           directory = "published",
           jars = listOf("plugins/published/lib/published.jar"),
           scriptStub = "//published:script.zkm.stub",
           classpathPlugins = listOf("intellij.base"),
+          bundled = false,
         ),
       ),
     ))
@@ -81,6 +95,15 @@ class DistInstallerPlanTest {
         |            "//remote:script.zkm.include",
         |        ],
         |        plugins = {
+        |            "intellij.bundled": struct(
+        |                directory = "bundled",
+        |                jars = [
+        |                    "plugins/bundled/lib/modules/intellij.bundled.impl.jar",
+        |                ],
+        |                script_stub = None,
+        |                classpath_plugins = [],
+        |                bundled = True,
+        |            ),
         |            "intellij.other": struct(
         |                directory = "other",
         |                jars = [
@@ -88,6 +111,7 @@ class DistInstallerPlanTest {
         |                ],
         |                script_stub = None,
         |                classpath_plugins = [],
+        |                bundled = False,
         |            ),
         |            "intellij.published": struct(
         |                directory = "published",
@@ -98,6 +122,7 @@ class DistInstallerPlanTest {
         |                classpath_plugins = [
         |                    "intellij.base",
         |                ],
+        |                bundled = False,
         |            ),
         |        },
         |    ),
