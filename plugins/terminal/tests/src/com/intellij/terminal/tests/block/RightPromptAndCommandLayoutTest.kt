@@ -37,9 +37,7 @@ internal class RightPromptAndCommandLayoutTest {
                                                             prompt = "left ",
                                                             rightPrompt = "right",
                                                             width = 15)
-    assertEquals(command, commandAndRightPrompt.text)
-    assertEquals(listOf(HighlightingInfo(0, command.length, commandAttributes)),
-                 commandAndRightPrompt.highlightings)
+    assertOnlyCommand(command, commandAndRightPrompt)
   }
 
   @Test
@@ -63,9 +61,7 @@ internal class RightPromptAndCommandLayoutTest {
                                                             prompt = "left ",
                                                             rightPrompt = "right",
                                                             width = 15)
-    assertEquals(command, commandAndRightPrompt.text)
-    assertEquals(listOf(HighlightingInfo(0, command.length, commandAttributes)),
-                 commandAndRightPrompt.highlightings)
+    assertOnlyCommand(command, commandAndRightPrompt)
   }
 
   @Test
@@ -87,12 +83,14 @@ internal class RightPromptAndCommandLayoutTest {
                                                             prompt = "first line\nleft ",
                                                             rightPrompt = "right",
                                                             width = 20)
+    // jscpd:ignore-start Expected values stay in full, as in `one line prompt, two line command, right prompt is fit`.
     assertEquals("command   right\ncontinues", commandAndRightPrompt.text)
     assertEquals(listOf(HighlightingInfo(0, 7, commandAttributes),
                         HighlightingInfo(7, 10, emptyAttributes),
                         HighlightingInfo(10, 15, rightPromptAttributes),
                         HighlightingInfo(15, 25, commandAttributes)),
                  commandAndRightPrompt.highlightings)
+    // jscpd:ignore-end
   }
 
   @Test
@@ -127,9 +125,7 @@ internal class RightPromptAndCommandLayoutTest {
                                                             prompt = "left ",
                                                             rightPrompt = "",
                                                             width = 20)
-    assertEquals(command, commandAndRightPrompt.text)
-    assertEquals(listOf(HighlightingInfo(0, command.length, commandAttributes)),
-                 commandAndRightPrompt.highlightings)
+    assertOnlyCommand(command, commandAndRightPrompt)
   }
 
   @Test
@@ -140,6 +136,13 @@ internal class RightPromptAndCommandLayoutTest {
                                                             width = 20)
     assertEquals("", commandAndRightPrompt.text)
     assertEquals(emptyList<HighlightingInfo>(), commandAndRightPrompt.highlightings)
+  }
+
+  /** Checks that the layout holds only [command] with the command attributes, and no right prompt. */
+  private fun assertOnlyCommand(command: String, commandAndRightPrompt: TextWithHighlightings) {
+    assertEquals(command, commandAndRightPrompt.text)
+    assertEquals(listOf(HighlightingInfo(0, command.length, commandAttributes)),
+                 commandAndRightPrompt.highlightings)
   }
 
   private fun createCommandAndRightPrompt(command: String, prompt: String, rightPrompt: String, width: Int): TextWithHighlightings {

@@ -3,20 +3,18 @@ package com.intellij.terminal.tests.eel
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Disposer
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelOsFamily
-import com.intellij.platform.eel.fs.createTemporaryDirectory
-import com.intellij.platform.eel.getOrThrow
 import com.intellij.platform.eel.isPosix
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.pathSeparator
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
-import com.intellij.platform.eel.provider.asNioPath
-import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.terminal.tests.eel.util.configureLocalStartupOptions
+import com.intellij.terminal.tests.eel.util.createEelTempDirectory
+import com.intellij.terminal.tests.eel.util.toCheckedEelDirectory
 import com.intellij.terminal.tests.eel.util.withShellIntegration
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.setValueInTest
 import com.intellij.testFramework.ExtensionTestUtil
@@ -24,15 +22,9 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
-import com.intellij.util.io.delete
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions
-import org.jetbrains.plugins.terminal.LocalTerminalDirectRunner
-import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalOptionsProvider
 import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider
-import org.jetbrains.plugins.terminal.createEnvVariablesMap
 import org.jetbrains.plugins.terminal.startup.MutableShellExecOptions
 import org.jetbrains.plugins.terminal.startup.ShellExecCommandImpl
 import org.jetbrains.plugins.terminal.startup.ShellExecOptions
@@ -339,22 +331,11 @@ class ShellExecOptionsCustomizerTest(private val eelHolder: EelHolder) {
   }
 
   private fun Path.asDirectory(descriptor: EelDescriptor = eelApi.descriptor): Directory {
-    val nioDir = this
-    Assertions.assertThat(nioDir.getEelDescriptor()).isEqualTo(descriptor)
-    Assertions.assertThat(nioDir).isDirectory()
-    val eelDir = nioDir.asEelPath()
-    Assertions.assertThat(eelDir.descriptor).isEqualTo(descriptor)
-    return Directory(nioDir, eelDir, descriptor)
+    return Directory(this, toCheckedEelDirectory(descriptor), descriptor)
   }
 
   private suspend fun createTmpDir(prefix: String): Path {
-    val dir = withContext(Dispatchers.IO) {
-      eelApi.fs.createTemporaryDirectory().prefix(prefix).eelIt().getOrThrow().asNioPath()
-    }
-    Disposer.register(testDisposable) {
-      dir.delete(recursively = true)
-    }
-    return dir
+    return createEelTempDirectory(eelApi, prefix, testDisposable)
   }
 
   private fun configureStartupOptions(
@@ -368,15 +349,7 @@ class ShellExecOptionsCustomizerTest(private val eelHolder: EelHolder) {
     TerminalProjectOptionsProvider.getInstance(project)::shellPath.setValueInTest(shellPathWithShellIntegration, testDisposable)
     fileLogger().info("Running on ${workingDir.descriptor} in ${workingDir.nioDir} (${workingDir.eelDir})")
 
-    val envVariables = createEnvVariablesMap(eelApi.descriptor.osFamily)
-    initialEnvironmentCallback?.invoke(envVariables)
-    val startupOptions = ShellStartupOptions.Builder()
-      .workingDirectory(workingDir.nioDir.toString())
-      .envVariables(envVariables)
-      .build()
-
-    val terminalRunner = LocalTerminalDirectRunner(project)
-    val configuredOptions = terminalRunner.configureStartupOptions(startupOptions)
+    val configuredOptions = configureLocalStartupOptions(project, workingDir.nioDir, eelApi.descriptor.osFamily, initialEnvironmentCallback)
     Assertions.assertThat(configuredOptions.eelDescriptorNotNull).isEqualTo(workingDir.descriptor)
     Assertions.assertThat(configuredOptions.shellIntegration?.shellType).isEqualTo(
       when (eelApi.descriptor.osFamily) {

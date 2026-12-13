@@ -111,15 +111,7 @@ internal class TerminalAgentResolverTest {
       )
       val homePath = "C:\\Users\\Someone.Else"
       val expectedPath = "$homePath\\AppData\\Roaming\\npm\\agent.exe"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Windows,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf(expectedPath),
-      )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Windows, homePath, existingFiles = setOf(expectedPath))
 
       assertThat(binaryPath).isEqualTo(expectedPath)
     }
@@ -134,15 +126,7 @@ internal class TerminalAgentResolverTest {
       )
       val homePath = "C:\\Users\\Someone.Else"
       val localBinPath = "$homePath\\.local\\bin\\agent.cmd"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Windows,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf(localBinPath),
-      )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Windows, homePath, existingFiles = setOf(localBinPath))
 
       assertThat(binaryPath).isNull()
     }
@@ -161,15 +145,7 @@ internal class TerminalAgentResolverTest {
       val homePath = "C:\\Users\\Someone.Else"
       val firstKnownLocation = "$homePath\\AppData\\Roaming\\npm\\agent.cmd"
       val secondKnownLocation = "$homePath\\.local\\bin\\agent.exe"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Windows,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf(firstKnownLocation, secondKnownLocation),
-      )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Windows, homePath, existingFiles = setOf(firstKnownLocation, secondKnownLocation))
 
       assertThat(binaryPath).isEqualTo(firstKnownLocation)
     }
@@ -206,15 +182,7 @@ internal class TerminalAgentResolverTest {
       )
       val homePath = "/home/Someone.Else"
       val expectedPath = "$homePath/.local/bin/agent"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Posix,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf(expectedPath),
-      )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Posix, homePath, existingFiles = setOf(expectedPath))
 
       assertThat(binaryPath).isEqualTo(expectedPath)
     }
@@ -250,15 +218,7 @@ internal class TerminalAgentResolverTest {
       val homePath = "/home/Someone.Else"
       val firstKnownLocation = "$homePath/.local/bin/agent"
       val secondKnownLocation = "/usr/local/bin/agent"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Posix,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf(firstKnownLocation, secondKnownLocation),
-      )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Posix, homePath, existingFiles = setOf(firstKnownLocation, secondKnownLocation))
 
       assertThat(binaryPath).isEqualTo(firstKnownLocation)
     }
@@ -294,15 +254,7 @@ internal class TerminalAgentResolverTest {
       )
       val homePath = "C:\\Users\\Someone.Else"
       val expectedPath = "$homePath\\.local\\bin\\agent.bat"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Windows,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf(expectedPath),
-      )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Windows, homePath, existingFiles = setOf(expectedPath))
 
       assertThat(binaryPath).isEqualTo(expectedPath)
     }
@@ -339,15 +291,7 @@ internal class TerminalAgentResolverTest {
       )
       val homePath = "C:\\Users\\Someone.Else"
       val expectedPath = "$homePath\\AppData\\Roaming\\npm\\Agent.exe"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Windows,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf(expectedPath),
-      )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Windows, homePath, existingFiles = setOf(expectedPath))
 
       assertThat(binaryPath).isEqualTo(expectedPath)
     }
@@ -362,15 +306,7 @@ internal class TerminalAgentResolverTest {
       )
       val homePath = "C:\\Users\\Someone.Else"
       val expectedPath = "$homePath\\AppData\\Roaming\\npm\\agent.EXE"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Windows,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf(expectedPath),
-      )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Windows, homePath, existingFiles = setOf(expectedPath))
 
       assertThat(binaryPath).isEqualTo(expectedPath)
     }
@@ -385,19 +321,12 @@ internal class TerminalAgentResolverTest {
       )
       val homePath = "C:\\Users\\Someone.Else"
       val expectedPath = "$homePath\\AppData\\Roaming\\npm\\agent.cmd"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Windows,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf(
-          "$homePath\\AppData\\Roaming\\npm\\unrelated.exe",
-          "$homePath\\AppData\\Roaming\\npm\\agentlike.exe",
-          expectedPath,
-        ),
+      val existingFiles = setOf(
+        "$homePath\\AppData\\Roaming\\npm\\unrelated.exe",
+        "$homePath\\AppData\\Roaming\\npm\\agentlike.exe",
+        expectedPath,
       )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Windows, homePath, existingFiles)
 
       assertThat(binaryPath).isEqualTo(expectedPath)
     }
@@ -411,18 +340,21 @@ internal class TerminalAgentResolverTest {
         windowsKnownLocationCandidates = listOf($$"$HOME\\AppData\\Roaming\\npm"),
       )
       val homePath = "C:\\Users\\Someone.Else"
-      val eelApi = mockEelApi(
-        osFamily = EelOsFamily.Windows,
-        binaryName = "agent",
-        pathResults = emptyList(),
-        homePath = homePath,
-        existingFiles = setOf("$homePath\\AppData\\Roaming\\npm\\agent"),
-      )
-
-      val binaryPath = findTerminalAgentBinaryPath(agent, eelApi)
+      val binaryPath = findBinaryOutsidePath(agent, EelOsFamily.Windows, homePath, existingFiles = setOf("$homePath\\AppData\\Roaming\\npm\\agent"))
 
       assertThat(binaryPath).isNull()
     }
+  }
+
+  /** Finds the binary `agent` of [agent] when PATH has no such binary and only [existingFiles] exist. */
+  private suspend fun findBinaryOutsidePath(
+    agent: TestTerminalAgent,
+    osFamily: EelOsFamily,
+    homePath: String,
+    existingFiles: Set<String>,
+  ): String? {
+    val eelApi = mockEelApi(osFamily = osFamily, binaryName = "agent", pathResults = emptyList(), homePath = homePath, existingFiles = existingFiles)
+    return findTerminalAgentBinaryPath(agent, eelApi)
   }
 
   private suspend fun mockEelApi(

@@ -10,17 +10,16 @@ import com.intellij.openapi.util.io.OSAgnosticPathUtil
 import com.intellij.openapi.vfs.impl.wsl.WslConstants
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.fs.createTemporaryDirectory
-import com.intellij.platform.eel.getOrThrow
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.pathSeparator
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
-import com.intellij.platform.eel.provider.asNioPath
-import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.ide.impl.wsl.WslEelDescriptor
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.terminal.tests.eel.util.assumeWsl
+import com.intellij.terminal.tests.eel.util.configureLocalStartupOptions
+import com.intellij.terminal.tests.eel.util.createEelTempDirectory
+import com.intellij.terminal.tests.eel.util.toCheckedEelDirectory
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.fixture.disposableFixture
@@ -31,9 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions
 import org.jetbrains.plugins.terminal.LocalTerminalCustomizer
-import org.jetbrains.plugins.terminal.LocalTerminalDirectRunner
-import org.jetbrains.plugins.terminal.ShellStartupOptions
-import org.jetbrains.plugins.terminal.createEnvVariablesMap
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedClass
@@ -392,22 +388,11 @@ class TerminalCustomizerLocalPathTranslatorTest(private val eelHolder: EelHolder
   }
 
   private fun Path.asDirectory(descriptor: EelDescriptor = eelHolder.eel.descriptor): Directory {
-    val nioDir = this
-    Assertions.assertThat(nioDir.getEelDescriptor()).isEqualTo(descriptor)
-    Assertions.assertThat(nioDir).isDirectory()
-    val eelDir = nioDir.asEelPath()
-    Assertions.assertThat(eelDir.descriptor).isEqualTo(descriptor)
-    return Directory(nioDir, eelDir, descriptor)
+    return Directory(this, toCheckedEelDirectory(descriptor), descriptor)
   }
 
   private suspend fun createTmpDir(prefix: String, eelApi: EelApi = eelHolder.eel): Path {
-    val dir = withContext(Dispatchers.IO) {
-      eelApi.fs.createTemporaryDirectory().prefix(prefix).eelIt().getOrThrow().asNioPath()
-    }
-    Disposer.register(testDisposable) {
-      dir.delete(recursively = true)
-    }
-    return dir
+    return createEelTempDirectory(eelApi, prefix, testDisposable)
   }
 
   private suspend fun createLocalTmpDir(prefix: String = "local"): Path {
@@ -426,14 +411,7 @@ class TerminalCustomizerLocalPathTranslatorTest(private val eelHolder: EelHolder
     initialEnvironmentCallback: ((MutableMap<String, String>) -> Unit)? = null,
   ): CustomizationResult {
     fileLogger().info("Running on ${workingDir.descriptor} in ${workingDir.nioDir} (${workingDir.eelDir})")
-    val envVariables = createEnvVariablesMap(workingDir.descriptor.osFamily)
-    initialEnvironmentCallback?.invoke(envVariables)
-    val startupOptions = ShellStartupOptions.Builder()
-      .workingDirectory(workingDir.nioDir.toString())
-      .envVariables(envVariables)
-      .build()
-    val terminalRunner = LocalTerminalDirectRunner(project)
-    val configuredOptions = terminalRunner.configureStartupOptions(startupOptions)
+    val configuredOptions = configureLocalStartupOptions(project, workingDir.nioDir, workingDir.descriptor.osFamily, initialEnvironmentCallback)
     return CustomizationResult(configuredOptions.envVariables)
   }
 

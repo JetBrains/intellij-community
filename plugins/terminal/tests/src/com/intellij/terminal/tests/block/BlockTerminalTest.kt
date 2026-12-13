@@ -8,8 +8,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
-import com.intellij.terminal.completion.spec.ShellCommandExecutor
-import com.intellij.terminal.completion.spec.ShellCommandResult
 import com.intellij.terminal.completion.spec.ShellCommandSpec
 import com.intellij.terminal.tests.block.testApps.MoveCursorToLineEndAndPrint
 import com.intellij.terminal.tests.block.testApps.SimpleTextRepeater
@@ -19,6 +17,7 @@ import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.assertComm
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.getCommandResultFuture
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.sendCommandToExecuteWithoutAddingToHistory
 import com.intellij.terminal.tests.block.util.TerminalSessionTestUtil.sendCommandlineToExecuteWithoutAddingToHistory
+import com.intellij.terminal.tests.block.util.createGeneratorRuntimeContext
 import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
 import com.intellij.terminal.tests.eel.util.envVariablesWithoutMountedWindowsPath
 import com.intellij.terminal.tests.eel.util.withShellPath
@@ -33,14 +32,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
-import org.jetbrains.plugins.terminal.block.completion.TerminalCompletionUtil.toShellName
 import org.jetbrains.plugins.terminal.block.completion.spec.EEL_DESCRIPTOR_KEY
-import org.jetbrains.plugins.terminal.block.completion.spec.PROJECT_KEY
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellCommandSpecsProvider
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellDataGenerators.availableCommandsGenerator
-import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellCachingGeneratorCommandsRunner
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellDataGeneratorsExecutorImpl
-import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellRuntimeContextImpl
 import org.jetbrains.plugins.terminal.block.session.BlockTerminalSession
 import org.jetbrains.plugins.terminal.block.session.ShellCommandSentListener
 import org.jetbrains.plugins.terminal.util.ShellType
@@ -103,19 +98,7 @@ internal class BlockTerminalTest(private val eelHolder: EelHolder) {
         val generatorCommandSent = createCommandSentDeferred(session)
         // Create generator and context each time, because default implementations are caching
         val generatorsExecutor = ShellDataGeneratorsExecutorImpl(session)
-        val commandExecutor = object : ShellCommandExecutor {
-          override suspend fun runShellCommand(directory: String, command: String): ShellCommandResult {
-            return session.commandExecutionManager.runGeneratorAsync(command).await()
-          }
-        }
-        val context = ShellRuntimeContextImpl(
-          currentDirectory = "",
-          envVariables = emptyMap(),
-          commandTokens = listOf(""),
-          definedShellName = session.shellIntegration.shellType.toShellName(),
-          generatorCommandsRunner = ShellCachingGeneratorCommandsRunner(commandExecutor),
-        ).also {
-          it.putUserData(PROJECT_KEY, project)
+        val context = createGeneratorRuntimeContext(session, project).also {
           it.putUserData(EEL_DESCRIPTOR_KEY, eelHolder.eel.descriptor)
         }
         val commandsListDeferred: Deferred<List<ShellCommandSpec>> = async(Dispatchers.Default) {

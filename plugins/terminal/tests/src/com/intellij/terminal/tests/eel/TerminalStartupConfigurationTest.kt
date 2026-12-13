@@ -157,6 +157,7 @@ internal class TerminalStartupConfigurationTest(private val eelHolder: EelHolder
     var called = false
     register(localTerminalCustomizer { called = true }, parentDisposable = testDisposable)
 
+    // jscpd:ignore-start Expected values stay in full, as in `powershell on Windows`.
     configureStartupOptionsAndValidateResult(InitialOptions(
       tempDir,
       "powershell.exe",
@@ -167,6 +168,7 @@ internal class TerminalStartupConfigurationTest(private val eelHolder: EelHolder
       expectedConfiguredPowerShellCommand(listOf("powershell.exe"), allowShellIntegration),
       ShellIntegration(ShellType.POWERSHELL, expectedCommandBlocks(LocalEelDescriptor)).takeIf { allowShellIntegration }
     ))
+    // jscpd:ignore-end
 
     // workingDir is a WSL path, but powershell.exe is launched as a local process
     // LocalTerminalCustomizer shouldn't be called in such case.
