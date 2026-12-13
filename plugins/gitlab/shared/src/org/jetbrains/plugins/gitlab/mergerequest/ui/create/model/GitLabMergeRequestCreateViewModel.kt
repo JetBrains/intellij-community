@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
@@ -86,6 +87,10 @@ internal interface GitLabMergeRequestCreateViewModel : CodeReviewTitleDescriptio
   val squashBeforeMerge: StateFlow<Boolean>
   val removeSourceBranch: StateFlow<Boolean>
 
+  /**
+   * Sets the direction of the merge request.
+   * After the first call, the view model no longer sets the direction from the current branch.
+   */
   fun updateBranchState(state: BranchState?)
 
   fun getAllKnownProjects(): List<GitLabRemoteMapping>
@@ -193,8 +198,8 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   private val _isPushing: MutableStateFlow<Boolean> = MutableStateFlow(false)
   override val isPushing: StateFlow<Boolean> = _isPushing.asStateFlow()
 
-  private val _branchState: MutableStateFlow<BranchState?> = MutableStateFlow(null)
-  override val branchState: StateFlow<BranchState?> = _branchState.asStateFlow()
+  private val _branchState: MutableStateFlow<BranchStateValue> = MutableStateFlow(BranchStateValue(null, isDefault = true))
+  override val branchState: StateFlow<BranchState?> = _branchState.mapState { it.branchState }
 
   override val existingMergeRequest: StateFlow<String?> = branchState.map { state ->
     state ?: return@map null
@@ -328,7 +333,10 @@ internal class GitLabMergeRequestCreateViewModelImpl(
   override val removeSourceBranch: StateFlow<Boolean> = _removeSourceBranch.asStateFlow()
 
   init {
-    initBranchState()
+    cs.launch {
+      val initialState = findInitialBranchState() ?: return@launch
+      _branchState.update { if (it.isDefault) it.copy(branchState = initialState) else it }
+    }
 
     cs.launch {
       combineAndCollect(commits, branchState) { commitsResult, branchState ->
@@ -354,18 +362,23 @@ internal class GitLabMergeRequestCreateViewModelImpl(
     }
   }
 
-  private fun initBranchState() {
+  /**
+   * The direction from the current branch to the default branch of the project.
+   * It is `null` when the project has no default branch, the default branch tracks no remote branch, or the head is detached.
+   * The view model drops it when [updateBranchState] runs before the read ends.
+   */
+  private suspend fun findInitialBranchState(): BranchState? {
     val baseRepo = projectMapping
-    val defaultBranch = projectData.defaultBranch ?: return
-    val baseBranch = localRepository.findTrackedBranch(defaultBranch) ?: return
-    val currentBranch = localRepository.currentBranch ?: return
+    val defaultBranch = projectData.defaultBranch ?: return null
+    val baseBranch = localRepository.findTrackedBranch(defaultBranch) ?: return null
+    val currentBranch = localRepository.findCurrentBranch() ?: return null
     val currentBranchUpstream = localRepository.findTrackedBranch(currentBranch.name)
     val projects = projectsManager.knownRepositoriesState.value
     val headRepo = currentBranchUpstream?.remote?.let { remote ->
       projects.find { it.remoteUrl.remote == remote && it.repositoryId == baseRepo.repositoryId }
     } ?: baseRepo
 
-    _branchState.value = BranchState(baseRepo, baseBranch, headRepo, currentBranch)
+    return BranchState(baseRepo, baseBranch, headRepo, currentBranch)
   }
 
   override fun setTitle(text: String) {
@@ -378,7 +391,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
 
   override fun updateBranchState(state: BranchState?) {
     titleGenerationVm.value?.stopGeneration()
-    _branchState.value = state
+    _branchState.value = BranchStateValue(state, isDefault = false)
   }
 
   override fun getAllKnownProjects(): List<GitLabRemoteMapping> = projectsManager.knownRepositoriesState.value.toList()
@@ -519,6 +532,16 @@ private data class TitleState(
   val generated: Boolean,
 )
 
+/**
+ * The direction of the merge request.
+ * [isDefault] is `true` until the first call of [GitLabMergeRequestCreateViewModel.updateBranchState].
+ * While it is `true`, the view model can set the direction from the current branch.
+ */
+private data class BranchStateValue(
+  val branchState: BranchState?,
+  val isDefault: Boolean,
+)
+
 internal data class BranchState(
   val baseRepo: GitLabRemoteMapping,
   val baseBranch: GitRemoteBranch,
@@ -543,7 +566,7 @@ internal enum class MergeRequestRequirementsErrorType {
   PROTECTED_BRANCH
 }
 
-private fun checkDirection(branchState: BranchState, localRepository: GitLabLocalRepository): MergeRequestRequirementsErrorType? {
+private suspend fun checkDirection(branchState: BranchState, localRepository: GitLabLocalRepository): MergeRequestRequirementsErrorType? {
   val headBranch = branchState.headBranch
   val baseBranchName = branchState.baseBranch.nameForRemoteOperations
 

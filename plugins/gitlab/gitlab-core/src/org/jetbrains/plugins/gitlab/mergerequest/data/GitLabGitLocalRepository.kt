@@ -145,10 +145,9 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
     return GitLabLocalRepository.UpstreamTip(upstream, info.remoteBranchesWithHashes[upstream])
   }
 
-  override val currentBranch: GitStandardLocalBranch?
-    get() = repository.currentBranch
+  override suspend fun findCurrentBranch(): GitStandardLocalBranch? = repository.currentBranch
 
-  override fun findTrackedBranch(localBranchName: String): GitRemoteBranch? =
+  override suspend fun findTrackedBranch(localBranchName: String): GitRemoteBranch? =
     repository.getBranchTrackInfo(localBranchName)?.remoteBranch
 
   override suspend fun findBranchHashes(headBranch: GitBranch, baseBranch: GitBranch): GitLabLocalRepository.BranchHashes {

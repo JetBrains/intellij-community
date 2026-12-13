@@ -134,13 +134,13 @@ interface GitLabLocalRepository {
    * The current branch, or `null` when the head is detached.
    * It reads the branches of the repository. It runs no git command.
    */
-  val currentBranch: GitStandardLocalBranch?
+  suspend fun findCurrentBranch(): GitStandardLocalBranch?
 
   /**
    * The remote branch that the local branch [localBranchName] tracks, or `null` when it tracks no remote branch.
    * It reads the branches of the repository. It runs no git command.
    */
-  fun findTrackedBranch(localBranchName: String): GitRemoteBranch?
+  suspend fun findTrackedBranch(localBranchName: String): GitRemoteBranch?
 
   /**
    * The commits at the tips of [headBranch] and [baseBranch], read from one state of the repository.

@@ -20,6 +20,8 @@ import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.project.Project
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.util.ui.launchOnShow
+import git4idea.GitBranch
+import git4idea.GitRemoteBranch
 import git4idea.ui.branch.MergeDirectionComponentFactory
 import git4idea.ui.branch.MergeDirectionModel
 import kotlinx.coroutines.CoroutineScope
@@ -42,18 +44,18 @@ internal object GitLabMergeRequestCreateComponentFactory {
       createVm.branchState.filterNotNull().collect { branchState ->
         directionModel.baseBranch = branchState.baseBranch
         directionModel.setHead(branchState.baseRepo, branchState.headBranch)
+        // The form puts the head branch in the base project, so the view model gets the direction that the form shows.
+        val shownState = BranchState.fromDirectionModel(directionModel)
+        if (shownState != branchState) {
+          createVm.updateBranchState(shownState)
+        }
       }
     }
 
-    val branchState = BranchState.fromDirectionModel(directionModel)
-    createVm.updateBranchState(branchState)
-    directionModel.addDirectionChangesListener {
+    val directionSelector = createDirectionSelector(UserChoiceDirectionModel(directionModel) {
       GitLabStatistics.logMrCreationBranchesChanged(project)
-      val branchState = BranchState.fromDirectionModel(directionModel)
-      createVm.updateBranchState(branchState)
-    }
-
-    val directionSelector = createDirectionSelector(directionModel)
+      createVm.updateBranchState(BranchState.fromDirectionModel(directionModel))
+    })
     val commitsLoadingPanel = createCommitsPanel(cs, createVm)
     val textPanel = cs.createTextPanel(project, createVm)
     val metadataPanel = createMetadataPanel(createVm)
@@ -181,5 +183,26 @@ internal object GitLabMergeRequestCreateComponentFactory {
     }
 
     return LabeledListComponentsFactory.createGrid(lists)
+  }
+
+  /**
+   * The direction model of the selector. It calls [onUserChoice] after each branch that the user chooses.
+   * The view model sets the direction in [model] directly, so it does not call [onUserChoice].
+   */
+  private class UserChoiceDirectionModel(
+    private val model: MergeDirectionModel<GitLabRemoteMapping>,
+    private val onUserChoice: () -> Unit,
+  ) : MergeDirectionModel<GitLabRemoteMapping> by model {
+    override var baseBranch: GitRemoteBranch?
+      get() = model.baseBranch
+      set(value) {
+        model.baseBranch = value
+        onUserChoice()
+      }
+
+    override fun setHead(repo: GitLabRemoteMapping?, branch: GitBranch?) {
+      model.setHead(repo, branch)
+      onUserChoice()
+    }
   }
 }
