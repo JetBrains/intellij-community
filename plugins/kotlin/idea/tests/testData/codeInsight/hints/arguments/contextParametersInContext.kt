@@ -5,6 +5,6 @@ fun foo(): Int = n
 
 fun bar(){
     context(/*<# [jar://kotlin-stdlib-sources.jar!/commonMain/kotlin/contextParameters/Context.kt:*]with| = #>*/0) {
-        foo(/*<# [contextParametersInContext.kt:77]n| = |[contextParametersInContext.kt:131]context| «  #>*/)
+        foo(/*<# [contextParametersInContext.kt:77]n| = |[contextParametersInContext.kt:131]contextOf<Int>()| «  #>*/)
     }
 }

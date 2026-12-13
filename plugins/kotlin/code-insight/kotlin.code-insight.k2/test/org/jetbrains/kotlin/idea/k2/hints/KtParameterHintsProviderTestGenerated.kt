@@ -42,6 +42,18 @@ class KtParameterHintsProviderTestGenerated : AbstractKtParameterHintsProviderTe
     }
 
     @Test
+    @TestMetadata("contextParametersExtensionReceiverInClass.kt")
+    fun testContextParametersExtensionReceiverInClass() {
+        runTest("../../idea/tests/testData/codeInsight/hints/arguments/contextParametersExtensionReceiverInClass.kt")
+    }
+
+    @Test
+    @TestMetadata("contextParametersHiddenExtensionReceiver.kt")
+    fun testContextParametersHiddenExtensionReceiver() {
+        runTest("../../idea/tests/testData/codeInsight/hints/arguments/contextParametersHiddenExtensionReceiver.kt")
+    }
+
+    @Test
     @TestMetadata("contextParametersInContext.kt")
     fun testContextParametersInContext() {
         runTest("../../idea/tests/testData/codeInsight/hints/arguments/contextParametersInContext.kt")
@@ -54,6 +66,12 @@ class KtParameterHintsProviderTestGenerated : AbstractKtParameterHintsProviderTe
     }
 
     @Test
+    @TestMetadata("contextParametersLambdaContextParameters.kt")
+    fun testContextParametersLambdaContextParameters() {
+        runTest("../../idea/tests/testData/codeInsight/hints/arguments/contextParametersLambdaContextParameters.kt")
+    }
+
+    @Test
     @TestMetadata("contextParametersMultiple.kt")
     fun testContextParametersMultiple() {
         runTest("../../idea/tests/testData/codeInsight/hints/arguments/contextParametersMultiple.kt")
@@ -63,6 +81,12 @@ class KtParameterHintsProviderTestGenerated : AbstractKtParameterHintsProviderTe
     @TestMetadata("contextParametersMultipleWithArgument.kt")
     fun testContextParametersMultipleWithArgument() {
         runTest("../../idea/tests/testData/codeInsight/hints/arguments/contextParametersMultipleWithArgument.kt")
+    }
+
+    @Test
+    @TestMetadata("contextParametersObject.kt")
+    fun testContextParametersObject() {
+        runTest("../../idea/tests/testData/codeInsight/hints/arguments/contextParametersObject.kt")
     }
 
     @Test
@@ -81,6 +105,12 @@ class KtParameterHintsProviderTestGenerated : AbstractKtParameterHintsProviderTe
     @TestMetadata("contextParametersSimpleWithArgument.kt")
     fun testContextParametersSimpleWithArgument() {
         runTest("../../idea/tests/testData/codeInsight/hints/arguments/contextParametersSimpleWithArgument.kt")
+    }
+
+    @Test
+    @TestMetadata("contextParametersUnderscore.kt")
+    fun testContextParametersUnderscore() {
+        runTest("../../idea/tests/testData/codeInsight/hints/arguments/contextParametersUnderscore.kt")
     }
 
     @Test

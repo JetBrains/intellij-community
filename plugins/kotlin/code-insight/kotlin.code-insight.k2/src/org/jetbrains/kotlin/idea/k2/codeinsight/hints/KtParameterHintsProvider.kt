@@ -36,7 +36,10 @@ import com.intellij.psi.impl.light.LightCompactConstructorParameter
 import com.intellij.psi.impl.light.LightRecordCanonicalConstructor.LightRecordConstructorParameter
 import com.intellij.psi.util.endOffset
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.components.scopeContext
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
+import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
+import org.jetbrains.kotlin.analysis.api.rendering.renderToString
 import org.jetbrains.kotlin.analysis.api.resolution.KaFunctionCall
 import org.jetbrains.kotlin.analysis.api.resolution.KaImplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaReceiverValue
@@ -57,6 +60,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.containingSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
 import org.jetbrains.kotlin.analysis.api.types.KaFunctionType
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.codeInsight.hints.SHOW_COMPILED_PARAMETERS
@@ -66,7 +70,9 @@ import org.jetbrains.kotlin.idea.codeinsights.impl.base.ArgumentNameCommentInfo
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.isExpectedArgumentNameComment
 import org.jetbrains.kotlin.idea.util.application.isUnitTestMode
 import org.jetbrains.kotlin.idea.util.realName
+import org.jetbrains.kotlin.idea.util.withShortDenotableSupertypes
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallElement
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -271,7 +277,10 @@ class KtParameterHintsProvider : AbstractKtInlayHintsProvider() {
         contextParameterPairs: List<Pair<KaContextParameterSymbol, KaReceiverValue>>,
         valueParametersWithNames: List<Pair<KaValueParameterSymbol, Name?>>
     ) {
-        if (contextParameterPairs.isEmpty()) return
+        val contextValues = contextParameterPairs.mapNotNull { (parameterSymbol, receiverValue) ->
+            createContextValueHint(callElement, parameterSymbol, receiverValue)
+        }
+        if (contextValues.isEmpty()) return
 
         val valueArgumentList = callElement.valueArgumentList
 
@@ -296,10 +305,11 @@ class KtParameterHintsProvider : AbstractKtInlayHintsProvider() {
                         addParametersSeparator(valueParametersWithNames)
                     }
 
-                    for ((index, pair) in contextParameterPairs.withIndex()) {
-                        val (parameterSymbol, receiverValue) = pair
+                    for ((index, contextValue) in contextValues.withIndex()) {
                         if (index > 0) text(" , ")
-                        addContextParameter(callElement, parameterSymbol, receiverValue)
+                        text(contextValue.parameterSymbol.name.asString(), contextValue.parameterSymbol.asNavigatablePsiLoad())
+                        text(" = ")
+                        text(contextValue.valueText, contextValue.valueTarget?.asNavigatablePsiLoad())
                     }
 
                     // a unicode char <<
@@ -321,23 +331,24 @@ class KtParameterHintsProvider : AbstractKtInlayHintsProvider() {
         if (valueParametersWithNames.isNotEmpty()) text(", ")
     }
 
+    /**
+     * Gives the hint for the value that the call passes to [parameterSymbol], or `null` when the value has no text.
+     */
     context(_: KaSession)
-    private fun CollapsiblePresentationTreeBuilder.addContextParameter(
+    private fun createContextValueHint(
         originalCallElement: KtCallElement,
         parameterSymbol: KaContextParameterSymbol,
         receiverValue: KaReceiverValue
-    ) {
-        val value = receiverValue as? KaImplicitReceiverValue ?: return
+    ): ContextValueHint? {
+        val value = receiverValue as? KaImplicitReceiverValue ?: return null
         val valueSymbol = value.symbol
-        val name = parameterSymbol.name
 
-        text(name.asString(), parameterSymbol.asNavigatablePsiLoad())
-        text(" = ")
-
-        val symbolPsi = when (val psi = valueSymbol.psi) {
-            is KtParameter -> psi.name
+        val valueText = if (valueSymbol is KaClassSymbol && valueSymbol.classKind.isObject) {
+            objectReferenceText(valueSymbol)
+        } else when (val psi = valueSymbol.psi) {
+            is KtParameter -> psi.name?.takeUnless { (valueSymbol as? KaNamedSymbol)?.name?.isSpecial == true || it == "_" }
             is KtFunctionLiteral -> {
-                val receiverParameterSymbol = valueSymbol as? KaReceiverParameterSymbol ?: return
+                val receiverParameterSymbol = valueSymbol as? KaReceiverParameterSymbol ?: return null
                 val callExpression = receiverParameterSymbol.psi?.getParentOfType<KtCallExpression>(false, KtBlockExpression::class.java)
                 val capturedFunctionLiteral = originalCallElement.getParentOfType<KtFunctionLiteral>(false, KtNamedDeclaration::class.java)
                 val referenceName =
@@ -354,13 +365,17 @@ class KtParameterHintsProvider : AbstractKtInlayHintsProvider() {
                         append("this")
                         referenceName?.let { append("@$it") }
                     }
-                } ?: return
+                } ?: return null
             }
-            is KtClass, is KtTypeReference -> "this"
+            is KtClass, is KtTypeReference -> thisReferenceText(originalCallElement, valueSymbol)
             else -> null
-        } ?: if (valueSymbol is KaContextParameterSymbol) "context" else return
+        } ?: if (valueSymbol is KaContextParameterSymbol) {
+            "contextOf<${KaRenderer.withShortDenotableSupertypes.renderToString(value.type)}>()"
+        } else {
+            return null
+        }
 
-        val targetPsi = when(valueSymbol) {
+        val valueTarget = when (valueSymbol) {
             is KaContextParameterSymbol -> valueSymbol.psi ?: valueSymbol.containingSymbol?.psi
             is KaReceiverParameterSymbol -> {
                 val element = valueSymbol.owningCallableSymbol.psi
@@ -369,8 +384,41 @@ class KtParameterHintsProvider : AbstractKtInlayHintsProvider() {
             else -> valueSymbol.psi
         }
 
-        text(symbolPsi, targetPsi?.asNavigatablePsiLoad())
+        return ContextValueHint(parameterSymbol, valueText, valueTarget)
     }
+
+    /**
+     * Gives `this` for the receiver of a class or of an extension function.
+     * Gives `this@<name>` when a closer implicit receiver at [callElement] hides it.
+     */
+    context(_: KaSession)
+    private fun thisReferenceText(callElement: KtCallElement, valueSymbol: KaSymbol): String? {
+        val owner = when (valueSymbol) {
+            is KaReceiverParameterSymbol -> valueSymbol.owningCallableSymbol
+            is KaClassSymbol -> valueSymbol
+            else -> return null
+        }
+        val innermostOwner = callElement.containingKtFile.scopeContext(callElement).implicitReceivers.firstOrNull()?.ownerSymbol
+        if (innermostOwner == null || innermostOwner == owner) return "this"
+        val label = (owner as? KaNamedSymbol)?.name?.takeUnless { it.isSpecial } ?: return null
+        return "this@${label.render()}"
+    }
+
+    /**
+     * Gives the name of an object, or the name of the containing class for a companion object.
+     * Gives `this` for an object without a class id, for example an object expression.
+     */
+    private fun objectReferenceText(objectSymbol: KaClassSymbol): String {
+        val classId = objectSymbol.classId ?: return "this"
+        val referencedClassId = if (objectSymbol.classKind == KaClassKind.COMPANION_OBJECT) classId.outerClassId ?: classId else classId
+        return referencedClassId.relativeClassName.pathSegments().joinToString(".") { it.render() }
+    }
+
+    private class ContextValueHint(
+        val parameterSymbol: KaContextParameterSymbol,
+        val valueText: String,
+        val valueTarget: PsiElement?,
+    )
 
     context(session: KaSession)
     private fun KtValueArgument.isArgumentNamed(symbol: KaValueParameterSymbol): Boolean {
