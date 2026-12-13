@@ -463,6 +463,7 @@ intellij.kotlin.projectWizard.compose.tests
 intellij.kotlin.base.plugin.tests
 intellij.kotlin.coverage.tests
 intellij.kotlin.injection.tests
+kotlin.base.injection.tests
 intellij.kotlin.lombok.tests
 intellij.kotlin.base.codeInsight.tests
 intellij.kotlin.uast.idea.tests
