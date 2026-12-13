@@ -71,8 +71,7 @@ internal class TerminalTypingTrackerTest {
     fixture.updateOutput("a<cursor>")
 
     assertThat(fixture.events.receive()).isEqualTo(RecordedConfirmedTyping('a', 0))
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
   }
 
   @Test
@@ -91,8 +90,7 @@ internal class TerminalTypingTrackerTest {
     fixture.updateOutput("x<cursor>")
 
     assertThat(fixture.events.receive()).isEqualTo(RecordedMismatch)
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
   }
 
   @Test
@@ -110,8 +108,7 @@ internal class TerminalTypingTrackerTest {
     fixture.updateOutput("ab<cursor>")
 
     assertThat(fixture.events.receive()).isEqualTo(RecordedConfirmedTyping('b', 1))
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
   }
 
   @Test
@@ -123,8 +120,7 @@ internal class TerminalTypingTrackerTest {
     fixture.updateOutput("ax<cursor>")
 
     assertThat(fixture.events.receive()).isEqualTo(RecordedMismatch)
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
   }
 
   @Test
@@ -134,14 +130,15 @@ internal class TerminalTypingTrackerTest {
 
     fixture.type('b', TerminalOffset.of(1))
 
+    // jscpd:ignore-start A test states its expected value in full, and a helper would hide the expectation. The test of the partial output confirmation expects the same last steps.
     assertThat(fixture.events.tryReceive().getOrNull()).isNull()
     fixture.assertTrackerState(hasInputSession = true, pendingEventsCount = 1, predictionsCount = 1)
 
     fixture.updateOutput("ab<cursor>")
 
     assertThat(fixture.events.receive()).isEqualTo(RecordedConfirmedTyping('b', 1))
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
+    // jscpd:ignore-end
   }
 
   @Test
@@ -166,8 +163,7 @@ internal class TerminalTypingTrackerTest {
       fixture.updateOutput("abc<cursor>")
 
       assertThat(fixture.events.receive()).isEqualTo(RecordedConfirmedTyping('c', 2))
-      assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-      fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+      fixture.assertNoEventAndIdle()
     }
 
   @Test
@@ -189,12 +185,14 @@ internal class TerminalTypingTrackerTest {
     fixture.type('a', TerminalOffset.ZERO)
     fixture.press(KeyEvent.VK_ENTER, TerminalOffset.ZERO)
     fixture.type('b', TerminalOffset.ZERO)
+    // jscpd:ignore-start A test states its expected value in full, and a helper would hide the expectation. The test of the dispatch order of the confirmed inputs expects the same first step.
     fixture.assertTrackerState(hasInputSession = true, pendingEventsCount = 3, predictionsCount = 3)
 
     fixture.updateOutput("a<cursor>")
 
     assertThat(fixture.events.receive()).isEqualTo(RecordedConfirmedTyping('a', 0))
     fixture.assertTrackerState(hasInputSession = true, pendingEventsCount = 2, predictionsCount = 2)
+    // jscpd:ignore-end
 
     fixture.updateOutput("a\nb<cursor>")
 
@@ -202,8 +200,7 @@ internal class TerminalTypingTrackerTest {
     // 'b' lands at offset 2 (the start of the second line), not offset 1 (right after 'a' on the first line) —
     // proving the pending session advanced past the newline instead of staying anchored to the first line.
     assertThat(fixture.events.receive()).isEqualTo(RecordedConfirmedTyping('b', 2))
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
   }
 
   @Test
@@ -232,8 +229,7 @@ internal class TerminalTypingTrackerTest {
     assertThat(fixture.events.receive()).isEqualTo(RecordedConfirmedNewLine)
     // offset 1 is the start of the second line; offset 0 would mean 'b' was wrongly left on the first line.
     assertThat(fixture.events.receive()).isEqualTo(RecordedConfirmedTyping('b', 1))
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
   }
 
   @Test
@@ -309,20 +305,13 @@ internal class TerminalTypingTrackerTest {
   fun `backspace at line start is ignored without creating a session`(): Unit = doTest { fixture ->
     fixture.press(KeyEvent.VK_BACK_SPACE, TerminalOffset.ZERO)
 
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
   }
 
   @Test
   fun `control typed keys and modified backspace invalidate pending input`(): Unit = doTest { fixture ->
     fixture.type('\n', TerminalOffset.ZERO)
-    for (modifiersEx in listOf(
-      InputEvent.ALT_DOWN_MASK,
-      InputEvent.ALT_GRAPH_DOWN_MASK,
-      InputEvent.CTRL_DOWN_MASK,
-      InputEvent.META_DOWN_MASK,
-      InputEvent.SHIFT_DOWN_MASK,
-    )) {
+    for (modifiersEx in MODIFIED_BACKSPACE_MASKS) {
       fixture.press(KeyEvent.VK_BACK_SPACE, TerminalOffset.ZERO, modifiersEx)
       assertThat(fixture.events.receive()).isEqualTo(RecordedMismatch)
       fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
@@ -336,8 +325,7 @@ internal class TerminalTypingTrackerTest {
     fixture.keyEvent(KeyEvent.KEY_PRESSED, KeyEvent.VK_A, 'a', TerminalOffset.ZERO)
     fixture.keyEvent(KeyEvent.KEY_RELEASED, KeyEvent.VK_A, 'a', TerminalOffset.ZERO)
 
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
   }
 
   @Test
@@ -362,8 +350,7 @@ internal class TerminalTypingTrackerTest {
     fixture.press(KeyEvent.VK_BACK_SPACE, otherModel.cursorOffset, outputModel = otherModel)
     fixture.press(KeyEvent.VK_ENTER, otherModel.cursorOffset, outputModel = otherModel)
 
-    assertThat(fixture.events.tryReceive().getOrNull()).isNull()
-    fixture.assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
+    fixture.assertNoEventAndIdle()
   }
 
   @Test
@@ -597,6 +584,12 @@ internal class TerminalTypingTrackerTest {
       assertThat(tracker.stateForTest()).isEqualTo(
         StateForTest(hasInputSession, pendingEventsCount, predictionsCount)
       )
+    }
+
+    /** Asserts that no event waits in [events], and that the tracker has no input session, no pending event and no prediction. */
+    fun assertNoEventAndIdle() {
+      assertThat(events.tryReceive().getOrNull()).isNull()
+      assertTrackerState(hasInputSession = false, pendingEventsCount = 0, predictionsCount = 0)
     }
 
     override fun close() {

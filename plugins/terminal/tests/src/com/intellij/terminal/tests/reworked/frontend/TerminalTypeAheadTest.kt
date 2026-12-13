@@ -28,6 +28,7 @@ import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCursorPositionChangedEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.toDto
 import org.jetbrains.plugins.terminal.view.TerminalOffset
+import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalShellIntegrationImpl
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -230,15 +231,13 @@ internal class TerminalTypeAheadTest {
     controller.type("a")
     controller.type("b")
     controller.type("c")
-    controller.updateContent(contentEvent("abc<cursor>"))
-    controller.model.assertMatches(outputPattern("abc<cursor>"))
+    controller.updateContentAndAssertShown("abc<cursor>")
   }
 
   @Test
   fun `type confirmed - server adds styles`(): Unit = doTest { controller ->
     controller.type("a")
-    controller.updateContent(contentEvent("<s1>a</s1><cursor>"))
-    controller.model.assertMatches(outputPattern("<s1>a</s1><cursor>"))
+    controller.updateContentAndAssertShown("<s1>a</s1><cursor>")
   }
 
   // -- partial confirmation --
@@ -255,8 +254,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("ab<cursor>"))
     controller.model.assertMatches(outputPattern("abc<cursor>"))
 
-    controller.updateContent(contentEvent("abc<cursor>"))
-    controller.model.assertMatches(outputPattern("abc<cursor>"))
+    controller.updateContentAndAssertShown("abc<cursor>")
   }
 
   @Test
@@ -269,8 +267,7 @@ internal class TerminalTypeAheadTest {
     controller.type("c")
     controller.model.assertMatches(outputPattern("abc<cursor>"))
 
-    controller.updateContent(contentEvent("abc<cursor>"))
-    controller.model.assertMatches(outputPattern("abc<cursor>"))
+    controller.updateContentAndAssertShown("abc<cursor>")
   }
 
   // -- rejection --
@@ -278,8 +275,7 @@ internal class TerminalTypeAheadTest {
   @Test
   fun `type rejected - different text`(): Unit = doTest { controller ->
     controller.type("a")
-    controller.updateContent(contentEvent("x<cursor>"))
-    controller.model.assertMatches(outputPattern("x<cursor>"))
+    controller.updateContentAndAssertShown("x<cursor>")
   }
 
   @Test
@@ -287,8 +283,7 @@ internal class TerminalTypeAheadTest {
     controller.type("a")
     controller.type("b")
     controller.type("c")
-    controller.updateContent(contentEvent("abx<cursor>"))
-    controller.model.assertMatches(outputPattern("abx<cursor>"))
+    controller.updateContentAndAssertShown("abx<cursor>")
   }
 
   @Test
@@ -307,8 +302,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("<cursor>"))
     controller.model.assertMatches(outputPattern("a<cursor>"))
 
-    controller.updateContent(contentEvent("a<cursor>"))
-    controller.model.assertMatches(outputPattern("a<cursor>"))
+    controller.updateContentAndAssertShown("a<cursor>")
   }
 
   @Test
@@ -323,8 +317,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("a<cursor>b  "))
     controller.model.assertMatches(outputPattern("abcd<cursor>"))
 
-    controller.updateContent(contentEvent("abcd<cursor>"))
-    controller.model.assertMatches(outputPattern("abcd<cursor>"))
+    controller.updateContentAndAssertShown("abcd<cursor>")
   }
 
   // -- lifecycle --
@@ -336,8 +329,7 @@ internal class TerminalTypeAheadTest {
     controller.type("b")
     controller.model.assertMatches(outputPattern("ab<cursor>"))
 
-    controller.updateContent(contentEvent("ab<cursor>"))
-    controller.model.assertMatches(outputPattern("ab<cursor>"))
+    controller.updateContentAndAssertShown("ab<cursor>")
   }
 
   @Test
@@ -347,8 +339,7 @@ internal class TerminalTypeAheadTest {
     controller.type("y")
     controller.model.assertMatches(outputPattern("xy<cursor>"))
 
-    controller.updateContent(contentEvent("xy<cursor>"))
-    controller.model.assertMatches(outputPattern("xy<cursor>"))
+    controller.updateContentAndAssertShown("xy<cursor>")
   }
 
   @Test
@@ -358,15 +349,13 @@ internal class TerminalTypeAheadTest {
     controller.type("y")
     controller.model.assertMatches(outputPattern("<s1>xy</s1><cursor>"))
 
-    controller.updateContent(contentEvent("<s1>xy</s1><cursor>"))
-    controller.model.assertMatches(outputPattern("<s1>xy</s1><cursor>"))
+    controller.updateContentAndAssertShown("<s1>xy</s1><cursor>")
   }
 
   @Test
   fun `type confirmed but event has extra content`(): Unit = doTest { controller ->
     controller.type("a")
-    controller.updateContent(contentEvent("abc<cursor>"))
-    controller.model.assertMatches(outputPattern("abc<cursor>"))
+    controller.updateContentAndAssertShown("abc<cursor>")
   }
 
   // -- rollback --
@@ -414,19 +403,7 @@ internal class TerminalTypeAheadTest {
       // Seed an OSC8 link before the controller is created, so it is part of the controller's initial snapshot.
       outputModel.updateContent(0L, "link here", emptyList(), listOf(Osc8Hyperlink(0L, 4L, "https://example.com")))
 
-      val sessionModel = TerminalSessionModelImpl()
-      val shellIntegration = TerminalShellIntegrationImpl(
-        outputModel, sessionModel, controllerScope, LocalEelDescriptor, ShellName.of("unknown")
-      )
-      shellIntegration.onPromptStarted(TerminalOffset.ZERO)
-      shellIntegration.onPromptFinished(TerminalOffset.ZERO)
-      val controller = TerminalTypeAheadOutputModelControllerV2(
-        project,
-        outputModel,
-        CompletableDeferred(shellIntegration),
-        controllerScope,
-        enableInMonolith = true,
-      )
+      val controller = createOutputModelController(controllerScope, outputModel)
 
       // A prediction with no confirming server event, then a rollback that reapplies the initial snapshot.
       controller.type("!")
@@ -468,16 +445,14 @@ internal class TerminalTypeAheadTest {
   fun `backspace confirmed - event has space at delete position`(): Unit = doTest { controller ->
     controller.updateContent(contentEvent("abc<cursor>"))
     controller.backspace()
-    controller.updateContent(contentEvent("ab<cursor> "))
-    controller.model.assertMatches(outputPattern("ab<cursor> "))
+    controller.updateContentAndAssertShown("ab<cursor> ")
   }
 
   @Test
   fun `backspace confirmed - event has shorter text without trailing space`(): Unit = doTest { controller ->
     controller.updateContent(contentEvent("abc<cursor>"))
     controller.backspace()
-    controller.updateContent(contentEvent("ab<cursor>"))
-    controller.model.assertMatches(outputPattern("ab<cursor>"))
+    controller.updateContentAndAssertShown("ab<cursor>")
   }
 
   @Test
@@ -486,8 +461,7 @@ internal class TerminalTypeAheadTest {
     controller.backspace()
     controller.model.assertMatches(outputPattern("a<cursor> "))
 
-    controller.updateContent(contentEvent("a<cursor> "))
-    controller.model.assertMatches(outputPattern("a<cursor> "))
+    controller.updateContentAndAssertShown("a<cursor> ")
   }
 
   // -- incremental confirmation --
@@ -501,8 +475,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("ab<cursor> "))
     controller.model.assertMatches(outputPattern("a<cursor>  "))
 
-    controller.updateContent(contentEvent("a<cursor>  "))
-    controller.model.assertMatches(outputPattern("a<cursor>  "))
+    controller.updateContentAndAssertShown("a<cursor>  ")
   }
 
   // -- server lag --
@@ -514,8 +487,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("abc<cursor>"))
     controller.model.assertMatches(outputPattern("ab<cursor> "))
 
-    controller.updateContent(contentEvent("ab<cursor> "))
-    controller.model.assertMatches(outputPattern("ab<cursor> "))
+    controller.updateContentAndAssertShown("ab<cursor> ")
   }
 
   // -- multi-line --
@@ -530,8 +502,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("ab<cursor>\n\n"))
     controller.model.assertMatches(outputPattern("a<cursor>  \n\n"))
 
-    controller.updateContent(contentEvent("a<cursor>\n\n"))
-    controller.model.assertMatches(outputPattern("a<cursor>\n\n"))
+    controller.updateContentAndAssertShown("a<cursor>\n\n")
   }
 
   @Test
@@ -542,8 +513,7 @@ internal class TerminalTypeAheadTest {
     controller.backspace()
     controller.model.assertMatches(outputPattern("a<cursor>   \n\n"))
 
-    controller.updateContent(contentEvent("a<cursor>\n\n"))
-    controller.model.assertMatches(outputPattern("a<cursor>\n\n"))
+    controller.updateContentAndAssertShown("a<cursor>\n\n")
   }
 
   // -- ghost text during confirmation --
@@ -552,8 +522,7 @@ internal class TerminalTypeAheadTest {
   fun `backspace confirmed when ghost text after cursor has different style`(): Unit = doTest { controller ->
     controller.updateContent(contentEvent("<s1>prompt </s1>abc<cursor>"))
     controller.backspace()
-    controller.updateContent(contentEvent("<s1>prompt </s1>ab<cursor><s2>c</s2>"))
-    controller.model.assertMatches(outputPattern("<s1>prompt </s1>ab<cursor><s2>c</s2>"))
+    controller.updateContentAndAssertShown("<s1>prompt </s1>ab<cursor><s2>c</s2>")
   }
 
   @Test
@@ -565,8 +534,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("<s1>prompt </s1>a<cursor><s2>b</s2>"))
     controller.model.assertMatches(outputPattern("<s1>prompt </s1><cursor>  "))
 
-    controller.updateContent(contentEvent("<s1>prompt </s1><cursor><s2>ab</s2>"))
-    controller.model.assertMatches(outputPattern("<s1>prompt </s1><cursor><s2>ab</s2>"))
+    controller.updateContentAndAssertShown("<s1>prompt </s1><cursor><s2>ab</s2>")
   }
 
   @Test
@@ -578,8 +546,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("<s1>prompt</s1> <cursor><s2>a</s2>"))
     controller.model.assertMatches(outputPattern("<s1>prompt</s1><cursor>  "))
 
-    controller.updateContent(contentEvent("<s1>prompt</s1><cursor> <s2>a</s2>"))
-    controller.model.assertMatches(outputPattern("<s1>prompt</s1><cursor> <s2>a</s2>"))
+    controller.updateContentAndAssertShown("<s1>prompt</s1><cursor> <s2>a</s2>")
   }
 
   @Test
@@ -589,8 +556,7 @@ internal class TerminalTypeAheadTest {
     controller.backspace()
     controller.model.assertMatches(outputPattern("<s1>a</s1><cursor>  "))
 
-    controller.updateContent(contentEvent("<s1>ab<cursor>c</s1>"))
-    controller.model.assertMatches(outputPattern("<s1>ab<cursor>c</s1>"))
+    controller.updateContentAndAssertShown("<s1>ab<cursor>c</s1>")
   }
 
   @Test
@@ -600,8 +566,7 @@ internal class TerminalTypeAheadTest {
     controller.backspace()
     controller.model.assertMatches(outputPattern("<s1>ab</s1><cursor>  "))
 
-    controller.updateContent(contentEvent("<s1>abc</s1><cursor>d"))
-    controller.model.assertMatches(outputPattern("<s1>abc</s1><cursor>d"))
+    controller.updateContentAndAssertShown("<s1>abc</s1><cursor>d")
   }
 
   // -- rollback --
@@ -631,8 +596,7 @@ internal class TerminalTypeAheadTest {
     controller.type("\n")
     controller.model.assertMatches(outputPattern("abc\n<cursor>"))
 
-    controller.updateContent(contentEvent("abc\nprompt<cursor>"))
-    controller.model.assertMatches(outputPattern("abc\nprompt<cursor>"))
+    controller.updateContentAndAssertShown("abc\nprompt<cursor>")
   }
 
   @Test
@@ -708,8 +672,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("a<cursor>"))
 
     controller.backspace()
-    controller.updateContent(contentEvent("<cursor> "))
-    controller.model.assertMatches(outputPattern("<cursor> "))
+    controller.updateContentAndAssertShown("<cursor> ")
   }
 
   @Test
@@ -720,8 +683,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("a<cursor>"))
     controller.model.assertMatches(outputPattern("a<cursor> "))
 
-    controller.updateContent(contentEvent("a<cursor> "))
-    controller.model.assertMatches(outputPattern("a<cursor> "))
+    controller.updateContentAndAssertShown("a<cursor> ")
   }
 
   @Test
@@ -738,8 +700,7 @@ internal class TerminalTypeAheadTest {
     controller.model.assertMatches(outputPattern("ac<cursor>"))
     controller.updateContent(contentEvent("a<cursor> "))
     controller.model.assertMatches(outputPattern("ac<cursor>"))
-    controller.updateContent(contentEvent("ac<cursor>"))
-    controller.model.assertMatches(outputPattern("ac<cursor>"))
+    controller.updateContentAndAssertShown("ac<cursor>")
   }
 
   @Test
@@ -751,8 +712,7 @@ internal class TerminalTypeAheadTest {
     controller.backspace()
     controller.model.assertMatches(outputPattern("a<cursor>  "))
 
-    controller.updateContent(contentEvent("a<cursor>  "))
-    controller.model.assertMatches(outputPattern("a<cursor>  "))
+    controller.updateContentAndAssertShown("a<cursor>  ")
   }
 
   @Test
@@ -769,8 +729,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("a <cursor> "))
     controller.model.assertMatches(outputPattern("a<cursor>  "))
 
-    controller.updateContent(contentEvent("a<cursor>  "))
-    controller.model.assertMatches(outputPattern("a<cursor>  "))
+    controller.updateContentAndAssertShown("a<cursor>  ")
   }
 
   @Test
@@ -784,8 +743,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("a<cursor>b"))
     controller.model.assertMatches(outputPattern("a<cursor> "))
 
-    controller.updateContent(contentEvent("a<cursor> "))
-    controller.model.assertMatches(outputPattern("a<cursor> "))
+    controller.updateContentAndAssertShown("a<cursor> ")
   }
 
   @Test
@@ -815,8 +773,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("hi<cursor>"))
     controller.model.assertMatches(outputPattern("hi!<cursor>"))
 
-    controller.updateContent(contentEvent("hi!<cursor>"))
-    controller.model.assertMatches(outputPattern("hi!<cursor>"))
+    controller.updateContentAndAssertShown("hi!<cursor>")
   }
 
   @Test
@@ -837,8 +794,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("he<cursor>"))
     controller.model.assertMatches(outputPattern("hello<cursor>"))
 
-    controller.updateContent(contentEvent("hello<cursor>"))
-    controller.model.assertMatches(outputPattern("hello<cursor>"))
+    controller.updateContentAndAssertShown("hello<cursor>")
   }
 
   @Test
@@ -846,8 +802,7 @@ internal class TerminalTypeAheadTest {
     controller.type("a")
     controller.type("b")
     controller.backspace()
-    controller.updateContent(contentEvent("xyz<cursor>"))
-    controller.model.assertMatches(outputPattern("xyz<cursor>"))
+    controller.updateContentAndAssertShown("xyz<cursor>")
   }
 
   @Test
@@ -859,20 +814,17 @@ internal class TerminalTypeAheadTest {
 
     controller.backspace()
     controller.model.assertMatches(outputPattern("<s1>xyz</s1><cursor> "))
-    controller.updateContent(contentEvent("<s1>xyz</s1><cursor> "))
-    controller.model.assertMatches(outputPattern("<s1>xyz</s1><cursor> "))
+    controller.updateContentAndAssertShown("<s1>xyz</s1><cursor> ")
   }
 
   @Test
   fun `type confirmed with style then backspace`(): Unit = doTest { controller ->
     controller.type("a")
-    controller.updateContent(contentEvent("<s1>a</s1><cursor>"))
-    controller.model.assertMatches(outputPattern("<s1>a</s1><cursor>"))
+    controller.updateContentAndAssertShown("<s1>a</s1><cursor>")
 
     controller.backspace()
     controller.model.assertMatches(outputPattern("<cursor> "))
-    controller.updateContent(contentEvent("<cursor> "))
-    controller.model.assertMatches(outputPattern("<cursor> "))
+    controller.updateContentAndAssertShown("<cursor> ")
   }
 
   // -- multi-line scenarios --
@@ -888,8 +840,7 @@ internal class TerminalTypeAheadTest {
     controller.updateContent(contentEvent("a<cursor>\n\n"))
     controller.model.assertMatches(outputPattern("abc<cursor>\n\n"))
 
-    controller.updateContent(contentEvent("abc<cursor>\n\n"))
-    controller.model.assertMatches(outputPattern("abc<cursor>\n\n"))
+    controller.updateContentAndAssertShown("abc<cursor>\n\n")
   }
 
   @Test
@@ -904,21 +855,18 @@ internal class TerminalTypeAheadTest {
     controller.type("f")
     controller.model.assertMatches(outputPattern("hello\nabc<cursor>"))
 
-    controller.updateContent(contentEvent("hello\nabcd<cursor>"))
-    controller.model.assertMatches(outputPattern("hello\nabcd<cursor>"))
+    controller.updateContentAndAssertShown("hello\nabcd<cursor>")
 
     controller.backspace()
     controller.updateContent(contentEvent("abcde<cursor>", startLine = 1))
     controller.model.assertMatches(outputPattern("hello\nabcde<cursor>"))
 
-    controller.updateContent(contentEvent("hello\nabcde<cursor> "))
-    controller.model.assertMatches(outputPattern("hello\nabcde<cursor> "))
+    controller.updateContentAndAssertShown("hello\nabcde<cursor> ")
   }
 
   @Test
   fun `rejection on same line - multi-line content`(): Unit = doTest { controller ->
-    controller.updateContent(contentEvent("output\nprompt<cursor>"))
-    controller.model.assertMatches(outputPattern("output\nprompt<cursor>"))
+    controller.updateContentAndAssertShown("output\nprompt<cursor>")
 
     // Line changed — typing is tentative
     controller.type("w")
@@ -980,8 +928,7 @@ internal class TerminalTypeAheadTest {
     controller.type("x")
     controller.model.assertMatches(outputPattern("ab<cursor>cd"))
 
-    controller.updateContent(contentEvent("abx<cursor>"))
-    controller.model.assertMatches(outputPattern("abx<cursor>"))
+    controller.updateContentAndAssertShown("abx<cursor>")
   }
 
   @Test
@@ -990,8 +937,7 @@ internal class TerminalTypeAheadTest {
     controller.type("x")
     controller.model.assertMatches(outputPattern("ab<cursor>cd"))
 
-    controller.updateContent(contentEvent("abz<cursor>"))
-    controller.model.assertMatches(outputPattern("abz<cursor>"))
+    controller.updateContentAndAssertShown("abz<cursor>")
   }
 
   @Test
@@ -1000,8 +946,7 @@ internal class TerminalTypeAheadTest {
     controller.backspace()
     controller.model.assertMatches(outputPattern("abc<cursor>de"))
 
-    controller.updateContent(contentEvent("ab<cursor>de"))
-    controller.model.assertMatches(outputPattern("ab<cursor>de"))
+    controller.updateContentAndAssertShown("ab<cursor>de")
   }
 
   @Test
@@ -1021,8 +966,7 @@ internal class TerminalTypeAheadTest {
     controller.type("x")
     controller.model.assertMatches(outputPattern("ab<cursor>cd"))
 
-    controller.updateContent(contentEvent("abx<cursor>"))
-    controller.model.assertMatches(outputPattern("abx<cursor>"))
+    controller.updateContentAndAssertShown("abx<cursor>")
 
     // Next prediction is normal
     controller.type("y")
@@ -1041,8 +985,7 @@ internal class TerminalTypeAheadTest {
     controller.type("b")
     controller.model.assertMatches(outputPattern("ls\n<cursor>"))
 
-    controller.updateContent(contentEvent("ls\nprompt ab<cursor>"))
-    controller.model.assertMatches(outputPattern("ls\nprompt ab<cursor>"))
+    controller.updateContentAndAssertShown("ls\nprompt ab<cursor>")
   }
 
   @Test
@@ -1054,11 +997,9 @@ internal class TerminalTypeAheadTest {
     controller.type("a")
     controller.model.assertMatches(outputPattern("cmd<cursor>ghost"))
 
-    controller.updateContent(contentEvent("cmd\nprompt <cursor>"))
-    controller.model.assertMatches(outputPattern("cmd\nprompt <cursor>"))
+    controller.updateContentAndAssertShown("cmd\nprompt <cursor>")
 
-    controller.updateContent(contentEvent("cmd\nprompt a<cursor>"))
-    controller.model.assertMatches(outputPattern("cmd\nprompt a<cursor>"))
+    controller.updateContentAndAssertShown("cmd\nprompt a<cursor>")
   }
 
   @Test
@@ -1081,11 +1022,9 @@ internal class TerminalTypeAheadTest {
     controller.model.assertMatches(outputPattern("cmd\n<cursor>"))
 
     // Enter confirmed, "a" still tentative — event applied
-    controller.updateContent(contentEvent("cmd\nprompt <cursor>"))
-    controller.model.assertMatches(outputPattern("cmd\nprompt <cursor>"))
+    controller.updateContentAndAssertShown("cmd\nprompt <cursor>")
 
-    controller.updateContent(contentEvent("cmd\nprompt a<cursor>"))
-    controller.model.assertMatches(outputPattern("cmd\nprompt a<cursor>"))
+    controller.updateContentAndAssertShown("cmd\nprompt a<cursor>")
   }
 
   @Test
@@ -1095,8 +1034,7 @@ internal class TerminalTypeAheadTest {
     controller.type("a")
     controller.model.assertMatches(outputPattern("cmd\n<cursor>"))
 
-    controller.updateContent(contentEvent("cmd\noutput xyz<cursor>"))
-    controller.model.assertMatches(outputPattern("cmd\noutput xyz<cursor>"))
+    controller.updateContentAndAssertShown("cmd\noutput xyz<cursor>")
   }
 
   @Test
@@ -1134,6 +1072,14 @@ internal class TerminalTypeAheadTest {
     if (initialContent != null) {
       outputModel.updateContent(0, initialContent)
     }
+    return createOutputModelController(coroutineScope, outputModel)
+  }
+
+  /** Creates the controller over [outputModel]. The prompt of the shell integration starts and ends at the offset zero. */
+  private fun createOutputModelController(
+    coroutineScope: CoroutineScope,
+    outputModel: MutableTerminalOutputModel,
+  ): TerminalTypeAheadOutputModelController {
     val sessionModel = TerminalSessionModelImpl()
 
     val shellIntegration = TerminalShellIntegrationImpl(
@@ -1174,6 +1120,12 @@ internal class TerminalTypeAheadTest {
       screenTopLogicalLineIndex = startLine,
       screenTopColumnIndex = 0,
     )
+  }
+
+  /** Applies the server content [patternString] and asserts that the model shows exactly this content. */
+  private fun TerminalTypeAheadOutputModelController.updateContentAndAssertShown(patternString: String) {
+    updateContent(contentEvent(patternString))
+    model.assertMatches(outputPattern(patternString))
   }
 
   private fun disableTypeAheadForTest() {

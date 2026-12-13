@@ -15,6 +15,7 @@ import com.intellij.terminal.frontend.view.TerminalKeyEventImpl
 import com.intellij.terminal.frontend.view.impl.TerminalEditorFactory
 import com.intellij.terminal.frontend.view.impl.TerminalTypingTrackerImpl
 import com.intellij.terminal.frontend.view.inlineCompletion.TerminalInlineCompletionController
+import com.intellij.terminal.tests.reworked.frontend.typing.MODIFIED_BACKSPACE_MASKS
 import com.intellij.terminal.tests.reworked.util.outputPattern
 import com.intellij.terminal.tests.reworked.util.updateContent
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -36,7 +37,6 @@ import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModelImpl
 import org.jetbrains.plugins.terminal.view.shellIntegration.impl.TerminalShellIntegrationImpl
 import org.junit.jupiter.api.Test
 import java.awt.Canvas
-import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 
 /**
@@ -128,13 +128,7 @@ internal class TerminalInlineCompletionControllerTest {
   fun `control typed keys and modified backspace are ignored`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createFixture().use { fixture ->
       fixture.type('\n', TerminalOffset.ZERO)
-      for (modifiersEx in listOf(
-        InputEvent.ALT_DOWN_MASK,
-        InputEvent.ALT_GRAPH_DOWN_MASK,
-        InputEvent.CTRL_DOWN_MASK,
-        InputEvent.META_DOWN_MASK,
-        InputEvent.SHIFT_DOWN_MASK,
-      )) {
+      for (modifiersEx in MODIFIED_BACKSPACE_MASKS) {
         fixture.press(KeyEvent.VK_BACK_SPACE, TerminalOffset.ZERO, modifiersEx)
       }
 
