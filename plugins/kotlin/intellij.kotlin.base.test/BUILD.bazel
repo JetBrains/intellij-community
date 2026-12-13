@@ -3,6 +3,13 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
+jps_test(
+    name = "base-test_test",
+    tags = ["kotlin-tests"],
+    runtime_deps = [":base-test_test_lib"],
+)
+### skip generation section `test intellij.kotlin.base.test`
+
 ### auto-generated section `build intellij.kotlin.base.test` start
 create_kotlinc_options(
     name = "custom_base-test",
@@ -159,10 +166,3 @@ jps_module(
     target = "base-test_test_lib",
 )
 ### auto-generated section `iml intellij.kotlin.base.test` end
-
-### auto-generated section `test intellij.kotlin.base.test` start
-jps_test(
-    name = "base-test_test",
-    runtime_deps = [":base-test_test_lib"],
-)
-### auto-generated section `test intellij.kotlin.base.test` end

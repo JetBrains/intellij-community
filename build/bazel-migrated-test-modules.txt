@@ -479,6 +479,7 @@ intellij.kotlin.compilerReferenceIndex.tests
 intellij.kotlin.refactorings.rename.tests
 kotlin.fir.tests
 intellij.kotlin.base.projectStructure.tests
+intellij.kotlin.base.test
 intellij.kotlin.base.scripting.tests
 intellij.kotlin.codeInsight.inspections.tests
 intellij.kotlin.base.indices.tests
