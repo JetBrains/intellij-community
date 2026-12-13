@@ -28,7 +28,8 @@ private const val BUILT_IN_HELP_MODULE = "intellij.platform.builtInHelp"
  * - `--layout`: the runtime module repository layout of the export, see `dist_runtime_module_repository.bzl`;
  * - `--application-info-module`: the module of the core plugin whose jar gets the options of `com.intellij`;
  * - `--home`: the home of the export, which holds the jars without searchable options;
- * - `--base`: optional, a tree of files that replace files of the export already, with paths relative to the home;
+ * - `--base`: optional and repeatable, a tree of files that replace files of the export already, with paths relative to
+ *   the home. Two trees never have the same path;
  * - `--out`: the tree to write, with paths relative to the home.
  *
  * The rules are the ones of `JarPackager.addSearchableOptionSources`. The jar of the application info module gets the
@@ -37,15 +38,21 @@ private const val BUILT_IN_HELP_MODULE = "intellij.platform.builtInHelp"
  * id is the `id`, or else the `name`, of `META-INF/plugin.xml` in the jar of the main module, as
  * `JarPackagerDependencyHelper.getPluginIdByModule` reads it.
  *
- * A jar takes its bytes from `--base` when the base has its path, else from the export. The output holds each file of
- * `--base` too, so the export takes one tree for both.
+ * A jar takes its bytes from a `--base` tree when the tree has its path, else from the export. The output holds each file
+ * of each `--base` tree too, so the export takes one tree for all.
  */
 fun main(args: Array<String>) {
   val options = HashMap<String, String>()
+  val bases = ArrayList<Path>()
   for (arg in args) {
     val name = arg.substringBefore('=', "")
     require(arg.startsWith("--") && name.isNotEmpty()) { "Expected --name=value, got '$arg'" }
-    options[name.removePrefix("--")] = arg.substringAfter('=')
+    if (name == "--base") {
+      bases.add(Path.of(arg.substringAfter('=')))
+    }
+    else {
+      options[name.removePrefix("--")] = arg.substringAfter('=')
+    }
   }
   fun required(name: String): String = options[name] ?: run {
     System.err.println("The option --$name is required")
@@ -54,7 +61,6 @@ fun main(args: Array<String>) {
 
   val optionsDir = Path.of(required("options"))
   val home = Path.of(required("home"))
-  val base = options["base"]?.let { Path.of(it) }
   val out = Path.of(required("out"))
 
   val jarEntries = computeInjections(
@@ -64,9 +70,10 @@ fun main(args: Array<String>) {
     jarOfHome = { home.resolve(it) },
   )
 
-  if (base != null) {
+  for (base in bases) {
     Files.walk(base).use { paths ->
       for (file in paths.filter { it.isRegularFile() }) {
+        // `Files.copy` fails on a path that an earlier tree has, so each path has one owner.
         copy(file, out.resolve(file.relativeTo(base).toString()))
       }
     }

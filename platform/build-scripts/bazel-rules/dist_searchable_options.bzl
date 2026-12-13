@@ -18,9 +18,9 @@ def _dist_searchable_options_impl(ctx):
     args.add("--application-info-module=" + ctx.attr.application_info_module)
     args.add("--home=" + dist_home_path(info))
     inputs = [ctx.file.options, ctx.file.layout, info.home]
-    if ctx.file.base:
-        args.add("--base=" + ctx.file.base.path)
-        inputs.append(ctx.file.base)
+    for base in ctx.files.bases:
+        args.add("--base=" + base.path)
+        inputs.append(base)
     args.add("--out=" + out.path)
     ctx.actions.run(
         executable = ctx.executable._injector,
@@ -40,8 +40,9 @@ dist_searchable_options = rule(
 
 The tree has the paths of the jars relative to the home. A final export takes it in `replacement_trees`, so the composer
 places each jar of the tree in place of the component jar. `searchable-options-injector` states the rules of the
-injection, as production states them in `JarPackager`. With `base`, the tree also holds every file of `base`, and a jar
-of `base` gets its options there, so one tree replaces each destination once.""",
+injection, as production states them in `JarPackager`. With `bases`, the tree also holds every file of each base tree,
+and a jar of a base tree gets its options there, so one tree replaces each destination once. Two base trees never have
+the same path.""",
     implementation = _dist_searchable_options_impl,
     attrs = {
         "dist": attr.label(
@@ -63,9 +64,9 @@ of `base` gets its options there, so one tree replaces each destination once."""
             doc = "The module of the core plugin whose jar gets the options of `com.intellij`.",
             mandatory = True,
         ),
-        "base": attr.label(
-            doc = "A tree of files that replace files of the export already, with paths relative to the home.",
-            allow_single_file = True,
+        "bases": attr.label_list(
+            doc = "Trees of files that replace files of the export already, with paths relative to the home.",
+            allow_files = True,
         ),
         "_injector": attr.label(
             default = "//platform/build-scripts/bazel-rules/searchable-options-injector:searchable_options_injector",
