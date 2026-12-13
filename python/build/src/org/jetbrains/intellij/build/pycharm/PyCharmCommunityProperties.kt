@@ -10,6 +10,7 @@ import org.jetbrains.intellij.build.FileAssociation
 import org.jetbrains.intellij.build.LinuxDistributionCustomizer
 import org.jetbrains.intellij.build.MacDistributionCustomizer
 import org.jetbrains.intellij.build.WindowsDistributionCustomizer
+import org.jetbrains.intellij.build.impl.copyDirWithFileFilter
 import org.jetbrains.intellij.build.impl.qodana.QodanaProductProperties
 import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.knownMissingModuleDependencies
@@ -19,8 +20,10 @@ import org.jetbrains.intellij.build.productLayout.ProductModulesContentSpec
 import org.jetbrains.intellij.build.productLayout.productModules
 import org.jetbrains.intellij.build.python.PythonCommunityPluginModules
 import org.jetbrains.intellij.build.windowsCustomizer
+import org.jetbrains.intellij.build.zipSourcesOfModules
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.function.Predicate
 
 class PyCharmCommunityProperties(private val communityHome: Path) : PyCharmPropertiesBase(enlargeWelcomeScreen = true) {
   override val customProductCode: String
@@ -92,6 +95,19 @@ class PyCharmCommunityProperties(private val communityHome: Path) : PyCharmPrope
 
   override fun copyAdditionalFiles(targetDir: Path, context: BuildContext) {
     super.copyAdditionalFiles(targetDir, context)
+
+    zipSourcesOfModules(
+      modules = listOf("intellij.python.community", "intellij.python.psi"),
+      targetFile = targetDir.resolve("lib/src/pycharm-openapi-src.zip"),
+      includeLibraries = false,
+      context = context,
+    )
+
+    copyDirWithFileFilter(
+      fromDir = context.paths.projectHome.resolve("python/help"),
+      targetDir = targetDir.resolve("help"),
+      fileFilter = Predicate { it.toString().endsWith(".pdf") }
+    )
 
     val licenseTargetDir = targetDir.resolve("license")
     copyFileToDir(context.paths.communityHomeDir.resolve("LICENSE.txt"), licenseTargetDir)

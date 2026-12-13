@@ -274,17 +274,24 @@ def _dev_debugger_egg_impl(ctx):
     source_trees = _declare_source_trees(ctx)
     egg = ctx.actions.declare_file(ctx.label.name + "/" + file_name)
     temporary = ctx.actions.declare_directory(ctx.label.name + ".temporary")
+    arguments = [
+        source_trees["pydev"].path,
+        source_trees["metadata"].path,
+        ctx.attr.build_number,
+        egg.path,
+        temporary.path,
+    ]
+    inputs = list(source_trees.values())
+
+    # With a build number file, `build_number` is the prefix of the text of that file.
+    if ctx.file.build_number_file:
+        arguments.append(ctx.file.build_number_file.path)
+        inputs.append(ctx.file.build_number_file)
     ctx.actions.run(
         executable = ctx.executable.preparer,
         tools = [ctx.attr.preparer[DefaultInfo].files_to_run],
-        arguments = [
-            source_trees["pydev"].path,
-            source_trees["metadata"].path,
-            ctx.attr.build_number,
-            egg.path,
-            temporary.path,
-        ],
-        inputs = source_trees.values(),
+        arguments = arguments,
+        inputs = inputs,
         outputs = [egg, temporary],
         mnemonic = "DebuggerEggPreparation",
         progress_message = "Preparing debugger egg %{label}",
@@ -304,7 +311,14 @@ dev_debugger_egg = rule(
             doc = "Repository-relative source prefixes keyed by pydev and metadata.",
         ),
         "optional_source_trees": attr.string_list(),
-        "build_number": attr.string(mandatory = True),
+        "build_number": attr.string(
+            mandatory = True,
+            doc = "The build number of the egg, or with `build_number_file` its prefix, such as `PY-`.",
+        ),
+        "build_number_file": attr.label(
+            allow_single_file = True,
+            doc = "The file whose text follows `build_number` in the build number, such as `ide_build_number_file`.",
+        ),
         "file_name": attr.string(default = "pydevd-pycharm.egg"),
         "preparer": attr.label(mandatory = True, executable = True, cfg = "exec"),
         "_source_tree_packer": _SOURCE_TREE_PACKER,

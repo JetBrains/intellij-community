@@ -3,6 +3,27 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
+# The source files of the module. The PyCharm distribution packs them into `lib/src/pycharm-openapi-src.zip`, as
+# `zipSourcesOfModules` of the build scripts does.
+filegroup(
+    name = "module_sources",
+    srcs = glob(
+        [
+            "src/**/*.java",
+            "src/**/*.kt",
+            "src/**/*.groovy",
+            "src/**/*.form",
+            "gen/**/*.java",
+            "gen/**/*.kt",
+            "gen/**/*.groovy",
+            "gen/**/*.form",
+        ],
+        allow_empty = True,
+        exclude = ["**/module-info.java"],
+    ),
+    visibility = ["//visibility:public"],
+)
+
 ### auto-generated section `dev intellij.python.community` start
 content_module_jar(module = ":community")
 ### auto-generated section `dev intellij.python.community` end

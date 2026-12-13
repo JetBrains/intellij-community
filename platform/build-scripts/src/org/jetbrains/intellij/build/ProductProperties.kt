@@ -408,6 +408,15 @@ abstract class ProductProperties {
   open fun registerDistFiles(context: BuildContext) { }
 
   /**
+   * The files of the distributions of every OS and architecture, as data.
+   *
+   * The build scripts write each file into the directory that all distributions share, after [copyAdditionalFiles].
+   * A split distribution places the same files by their labels, so a product declares such a file here instead of
+   * writing it in [copyAdditionalFiles].
+   */
+  open fun sharedDistFiles(): List<SharedDistFile> = emptyList()
+
+  /**
    * The additional OS- and arch-specific files of the product, as data.
    *
    * [copyAdditionalOsSpecificFiles] copies them. A split distribution places the same files without build code,

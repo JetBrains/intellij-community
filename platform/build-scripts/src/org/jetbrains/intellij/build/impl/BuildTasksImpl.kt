@@ -302,6 +302,11 @@ private fun layoutShared(context: BuildContext) {
       Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING)
     }
     context.productProperties.copyAdditionalFiles(context.paths.distAllDir, context)
+    for (file in context.productProperties.sharedDistFiles()) {
+      val target = context.paths.distAllDir.resolve(file.relativePath)
+      Files.createDirectories(target.parent)
+      file.write(target, context)
+    }
     registerPlatformDistFiles(context.distributionState().platformLayout, context)
     context.productProperties.registerDistFiles(context)
   }

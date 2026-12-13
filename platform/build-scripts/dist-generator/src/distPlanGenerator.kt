@@ -2478,7 +2478,8 @@ private fun hostPlatformName(os: OsFamily, arch: JvmArchitecture): String = "${i
 
 /**
  * Derives the `platform_assets` component of one product from the platform layout's declared dist files, the `bin`
- * natives of `community/bin` and the product's [ProductProperties.additionalOsSpecificFiles].
+ * natives of `community/bin`, the product's [ProductProperties.additionalOsSpecificFiles] and its
+ * [ProductProperties.sharedDistFiles]. A shared file goes to every platform.
  *
  * The component places explicit files, one label each, so a declaration is held to the shape one label can express:
  * one archive-tree asset per archive, whose source is a download repository, whose mappings name one archive path each
@@ -2552,6 +2553,9 @@ internal fun collectPlatformAssets(
   val communityRoot = index.communityRoot
   val binDir = communityRoot.resolve("bin")
   val licenses = licenseFiles(properties, index)
+  val sharedFiles = properties.sharedDistFiles().map { file ->
+    PlatformAssetFile(source = index.planLabel(file.label), path = file.relativePath, executable = file.executable)
+  }
   for (os in OsFamily.ALL) {
     for (arch in JvmArchitecture.entries) {
       val hostPlatform = hostPlatformName(os, arch)
@@ -2569,6 +2573,7 @@ internal fun collectPlatformAssets(
       for (file in properties.additionalOsSpecificFiles(os, arch)) {
         platformFiles.add(PlatformAssetFile(source = index.planLabel(file.label), path = file.relativePath, executable = file.executable))
       }
+      platformFiles.addAll(sharedFiles)
       platformFiles.addAll(licenses)
       val duplicates = platformFiles.groupBy { it.path }.filterValues { it.size > 1 }.keys
       check(duplicates.isEmpty()) { "Two platform dist files on $hostPlatform share a destination: $duplicates" }
