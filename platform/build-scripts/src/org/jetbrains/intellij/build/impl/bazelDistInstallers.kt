@@ -101,7 +101,7 @@ class BazelDistExport(
  * The inputs of [buildDistributionsFromBazelDist].
  *
  * [distTool] is the `dist` tool of the build. It stages a home and writes the published plugins again with the signed files.
- * [publishedPlugins] is the output directory of `light_published_plugins` of `build/light_installers.bzl`, or `null` when
+ * [publishedPlugins] is the output directory of `ide_published_plugins` of `build/ide_installers.bzl`, or `null` when
  * the build publishes no plugin. [pluginIndex] is the plugin index of the published plugins, and [pluginRoot] holds the
  * packages of the main repository in the runfiles, with the pools of the index below them. [artifacts] is the artifact
  * directory of Bazel, or `null`: the files that the build publishes beside the installers, with their artifact names.
@@ -325,7 +325,7 @@ private fun stageHomes(inputs: BazelDistInstallerInputs, context: BuildContext):
 /**
  * Copies the artifact directory of Bazel [artifacts] into the artifact directory of the build: the built-in modules of the
  * Bazel run of `listBundledPlugins`, the third-party table, and the artifacts of the ZKM runs of Bazel. The files have their
- * artifact names already, see `light_installer_artifacts` of `build/light_installers.bzl`.
+ * artifact names already, see `ide_installer_targets` of `build/ide_installers.bzl`.
  */
 private fun publishBazelArtifacts(context: BuildContext, artifacts: Path?) {
   if (artifacts == null) {
@@ -421,7 +421,7 @@ private fun sha256(file: Path): String {
 
 /**
  * Copies the published plugins of Bazel into [BuildContext.nonBundledPlugins]. Bazel writes them with `dist plugin-repository`
- * from the pools of the installer plugin index, see `light_published_plugins` of `build/light_installers.bzl`. The layout is
+ * from the pools of the installer plugin index, see `ide_published_plugins` of `build/ide_installers.bzl`. The layout is
  * the one of `buildNonBundledPlugins`: `<plugin directory>-<version>.zip` of each pool, the zips of
  * `build/plugins-autoupload.txt` in [BuildContext.nonBundledPluginsToBePublished], a block map and a hash beside each zip,
  * the keymap plugins, and `plugins.xml` of both directories. The layout always has the keymap plugins and the block maps,
@@ -431,7 +431,7 @@ private fun sha256(file: Path): String {
  * plugin, signs the unpacked plugin, and the tool writes the layout again with the changed files, see
  * [preparePublishedPluginReplacements]. The files of a resource generator that the distribution leaves out go into the zip too,
  * see [generateOmittedPluginResources]. A plugin that ZKM scrambles has its scrambled jars in its pool already, see
- * `build/light_zkm.bzl`.
+ * `build/ide_zkm.bzl`.
  */
 private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstallerInputs) {
   val published = inputs.publishedPlugins ?: return
@@ -593,7 +593,7 @@ private fun unpackZip(zip: Path, targetDir: Path) {
 
 /**
  * Writes the layout of the published plugins into [out] with `dist plugin-repository`, as Bazel writes it, see
- * `light_published_plugins` of `build/light_installers.bzl`. The zip of each key of [replacements] takes its files from the
+ * `ide_published_plugins` of `build/ide_installers.bzl`. The zip of each key of [replacements] takes its files from the
  * directory, and the zip of each key of [additions] also holds the files of the directory.
  */
 private fun runPluginRepository(
