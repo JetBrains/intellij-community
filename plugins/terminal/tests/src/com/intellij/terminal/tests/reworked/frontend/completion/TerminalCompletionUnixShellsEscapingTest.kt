@@ -3,18 +3,12 @@ package com.intellij.terminal.tests.reworked.frontend.completion
 import com.intellij.codeInsight.lookup.LookupElementPresentation
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
-import com.intellij.platform.util.coroutines.childScope
-import com.intellij.terminal.tests.reworked.frontend.completion.TerminalCompletionFixture.Companion.doWithCompletionFixture
-import com.intellij.terminal.tests.reworked.util.EchoingTerminalSession
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
-import org.jetbrains.plugins.terminal.block.completion.TerminalCommandCompletionShowingMode
-import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
-import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.junit.jupiter.api.Test
 
 @TestApplication
@@ -123,25 +117,7 @@ internal class TerminalCompletionUnixShellsEscapingTest {
   }
 
   private fun doTest(block: suspend (TerminalCompletionFixture) -> Unit) = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val fixtureScope = childScope("TerminalCompletionFixture")
-    val startupOptions = TerminalStartupOptionsImpl(
-      shellCommand = listOf("/bin/zsh", "--login", "-i"),
-      workingDirectory = System.getProperty("user.home"),
-      envVariables = emptyMap(),
-      processType = TerminalProcessType.SHELL,
-      pid = null,
-    )
-    val session = EchoingTerminalSession(startupOptions, fixtureScope.childScope("EchoingTerminalSession"))
-    doWithCompletionFixture(project, session, fixtureScope) { fixture ->
-      fixture.setCompletionOptions(
-        showPopupAutomatically = false,
-        showingMode = TerminalCommandCompletionShowingMode.ONLY_PARAMETERS,
-        parentDisposable = testRootDisposable
-      )
-      fixture.awaitShellIntegrationFeaturesInitialized()
-
-      block(fixture)
-    }
+    doWithManualCompletionFixtureInUserHome(project, testRootDisposable, block = block)
   }
 
   companion object {

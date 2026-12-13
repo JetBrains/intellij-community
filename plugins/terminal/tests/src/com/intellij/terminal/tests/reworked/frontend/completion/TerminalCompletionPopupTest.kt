@@ -358,9 +358,7 @@ class TerminalCompletionPopupTest {
     fixture.callCompletionPopup()
 
     // Check that the initial selected item value is set
-    val lookup = fixture.getActiveLookup() ?: error("No active lookup")
-    assertThat(lookup.items.map { it.lookupString })
-      .hasSameElementsAs(listOf("start", "status", "stop"))
+    val lookup = fixture.assertActiveLookupItems("start", "status", "stop")
     val firstSelectedItem = lookup.getUserData(TerminalCommandCompletion.LAST_SELECTED_ITEM_KEY)
     assertThat(firstSelectedItem).isNotNull
 
@@ -385,13 +383,7 @@ class TerminalCompletionPopupTest {
 
   @Test
   fun `test file names are suggested as a fallback when there is no command`(): Unit = doTest { fixture ->
-    val tempDir = createTempDir().also {
-      it.createFile("file.txt")
-      it.createDirectory("figures")
-      it.createDirectory("files")
-      it.createDirectory("dir")
-      it.createFile(".hidden")
-    }
+    val tempDir = createFallbackFilesDir()
 
     fixture.type("$tempDir/fi")
     fixture.callCompletionPopup()
@@ -402,13 +394,7 @@ class TerminalCompletionPopupTest {
 
   @Test
   fun `test file names are suggested as a fallback after unknown command`(): Unit = doTest { fixture ->
-    val tempDir = createTempDir().also {
-      it.createFile("file.txt")
-      it.createDirectory("figures")
-      it.createDirectory("files")
-      it.createDirectory("dir")
-      it.createFile(".hidden")
-    }
+    val tempDir = createFallbackFilesDir()
 
     fixture.type("some_unknown_command $tempDir/fi")
     fixture.callCompletionPopup()
@@ -520,25 +506,17 @@ class TerminalCompletionPopupTest {
   }
 
   private fun doTest(block: suspend (TerminalCompletionFixture) -> Unit) = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val fixtureScope = childScope("TerminalCompletionFixture")
-    val startupOptions = TerminalStartupOptionsImpl(
-      shellCommand = listOf("/bin/zsh", "--login", "-i"),
-      workingDirectory = createTempDir().toString(),
-      envVariables = emptyMap(),
-      processType = TerminalProcessType.SHELL,
-      pid = null,
-    )
-    val session = EchoingTerminalSession(startupOptions, fixtureScope.childScope("EchoingTerminalSession"))
-    doWithCompletionFixture(project, session, fixtureScope) { fixture ->
-      fixture.mockTestShellCommand(testCommandSpec)
-      fixture.setCompletionOptions(
-        showPopupAutomatically = false,
-        showingMode = TerminalCommandCompletionShowingMode.ONLY_PARAMETERS,
-        parentDisposable = testRootDisposable
-      )
-      fixture.awaitShellIntegrationFeaturesInitialized()
+    doWithManualCompletionFixture(project, testCommandSpec, createTempDir(), testRootDisposable, block = block)
+  }
 
-      block(fixture)
+  /** Creates a directory where only "file.txt", "figures" and "files" match the prefix "fi". */
+  private fun createFallbackFilesDir(): Path {
+    return createTempDir().also {
+      it.createFile("file.txt")
+      it.createDirectory("figures")
+      it.createDirectory("files")
+      it.createDirectory("dir")
+      it.createFile(".hidden")
     }
   }
 

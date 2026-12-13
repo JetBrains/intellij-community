@@ -60,60 +60,28 @@ internal class TerminalCompletionFilesCalculationTest(private val eelHolder: Eel
   fun `get child files by absolute path`() {
     val root = createTempDirStructure().asEelPath().toString()
     val actualFiles = getChildFiles(root, root)
-    val expectedFiles = listOf(
-      fileInfo("file1.txt", FILE),
-      fileInfo(".file2", FILE),
-      fileInfo("file with spaces", FILE),
-      fileInfo("dir1", DIRECTORY),
-      fileInfo("dir with spaces", DIRECTORY),
-      fileInfo("dir2", DIRECTORY),
-    )
-
-    assertThat(actualFiles).hasSameElementsAs(expectedFiles)
+    assertThat(actualFiles).hasSameElementsAs(ROOT_FILES)
   }
 
   @Test
   fun `get child files by relative path`() {
     val root = createTempDirStructure().asEelPath().toString()
     val actualFiles = getChildFiles(root, "")
-    val expectedFiles = listOf(
-      fileInfo("file1.txt", FILE),
-      fileInfo(".file2", FILE),
-      fileInfo("file with spaces", FILE),
-      fileInfo("dir1", DIRECTORY),
-      fileInfo("dir with spaces", DIRECTORY),
-      fileInfo("dir2", DIRECTORY),
-    )
-
-    assertThat(actualFiles).hasSameElementsAs(expectedFiles)
+    assertThat(actualFiles).hasSameElementsAs(ROOT_FILES)
   }
 
   @Test
   fun `get child files from nested dir by a relative path`() {
     val root = createTempDirStructure().asEelPath().toString()
     val actualFiles = getChildFiles(root, "dir2")
-    val expectedFiles = listOf(
-      fileInfo("nestedFile1.txt", FILE),
-      fileInfo(".nestedFile2", FILE),
-      fileInfo("nestedFile with spaces", FILE),
-      fileInfo("nestedDir", DIRECTORY),
-    )
-
-    assertThat(actualFiles).hasSameElementsAs(expectedFiles)
+    assertThat(actualFiles).hasSameElementsAs(DIR2_FILES)
   }
 
   @Test
   fun `get child files from nested dir by a relative path with trailing path separator`() {
     val root = createTempDirStructure().asEelPath().toString()
     val actualFiles = getChildFiles(root, "dir2$separator")
-    val expectedFiles = listOf(
-      fileInfo("nestedFile1.txt", FILE),
-      fileInfo(".nestedFile2", FILE),
-      fileInfo("nestedFile with spaces", FILE),
-      fileInfo("nestedDir", DIRECTORY),
-    )
-
-    assertThat(actualFiles).hasSameElementsAs(expectedFiles)
+    assertThat(actualFiles).hasSameElementsAs(DIR2_FILES)
   }
 
   @Test
@@ -261,6 +229,7 @@ internal class TerminalCompletionFilesCalculationTest(private val eelHolder: Eel
     override val osFamily: EelOsFamily = osFamily
   }
 
+  /** Creates the root directory whose children are [ROOT_FILES], and whose `dir2` holds [DIR2_FILES]. */
   private fun createTempDirStructure(): Path {
     val root = Files.createTempDirectory(tempDir, "terminal-completion")
     return root.apply {
@@ -292,5 +261,23 @@ internal class TerminalCompletionFilesCalculationTest(private val eelHolder: Eel
 
   private fun fileInfo(name: String, type: ShellFileInfo.Type): ShellFileInfo {
     return ShellFileInfo.create(name, type)
+  }
+
+  private companion object {
+    val ROOT_FILES: List<ShellFileInfo> = listOf(
+      ShellFileInfo.create("file1.txt", FILE),
+      ShellFileInfo.create(".file2", FILE),
+      ShellFileInfo.create("file with spaces", FILE),
+      ShellFileInfo.create("dir1", DIRECTORY),
+      ShellFileInfo.create("dir with spaces", DIRECTORY),
+      ShellFileInfo.create("dir2", DIRECTORY),
+    )
+
+    val DIR2_FILES: List<ShellFileInfo> = listOf(
+      ShellFileInfo.create("nestedFile1.txt", FILE),
+      ShellFileInfo.create(".nestedFile2", FILE),
+      ShellFileInfo.create("nestedFile with spaces", FILE),
+      ShellFileInfo.create("nestedDir", DIRECTORY),
+    )
   }
 }

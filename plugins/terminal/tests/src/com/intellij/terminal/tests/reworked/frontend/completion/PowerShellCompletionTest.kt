@@ -295,118 +295,64 @@ internal class PowerShellCompletionTest(private val eelHolder: EelHolder) {
       fixture.assertCommandTextState("dir .${separator}dir${separator}<cursor>")
     },
     powerShellCase(shellPath, "check files are suggested after double quote and directory inserted correctly") { fixture ->
-      val tempDir = createTempDir {
-        it.createFile("file with spaces.txt")
-        it.createFile("abcde.txt")
-        it.createDirectory("dir")
-      }
+      val tempDir = createQuotingTestDir()
 
       fixture.type("dir \"$tempDir/")
-      fixture.callCompletionPopup()
-      assertThat(fixture.getLookupElements().map { it.lookupString })
-        .contains("file with spaces.txt", "abcde.txt", "dir$separator")
+      fixture.callCompletionAndAssertQuotingTestDirSuggested()
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir \"$tempDir${separator}dir${separator}<cursor>\"")
     },
     powerShellCase(shellPath, "check files are suggested after single quote and directory inserted correctly") { fixture ->
-      val tempDir = createTempDir {
-        it.createFile("file with spaces.txt")
-        it.createFile("abcde.txt")
-        it.createDirectory("dir")
-      }
+      val tempDir = createQuotingTestDir()
 
       fixture.type("dir '$tempDir/")
-      fixture.callCompletionPopup()
-      assertThat(fixture.getLookupElements().map { it.lookupString })
-        .contains("file with spaces.txt", "abcde.txt", "dir$separator")
+      fixture.callCompletionAndAssertQuotingTestDirSuggested()
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir '$tempDir${separator}dir${separator}<cursor>'")
     },
     powerShellCase(shellPath, "check files are suggested inside double quotes and directory inserted correctly") { fixture ->
-      val tempDir = createTempDir {
-        it.createFile("file with spaces.txt")
-        it.createFile("abcde.txt")
-        it.createDirectory("dir")
-      }
+      val tempDir = createQuotingTestDir()
 
-      fixture.type("""
-        dir "$tempDir/"
-      """.trimIndent())
-      fixture.pressLeft()
-      fixture.callCompletionPopup()
-      assertThat(fixture.getLookupElements().map { it.lookupString })
-        .contains("file with spaces.txt", "abcde.txt", "dir$separator")
+      fixture.typeAndMoveCursorBeforeLastChar("dir \"$tempDir/\"")
+      fixture.callCompletionAndAssertQuotingTestDirSuggested()
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir \"$tempDir${separator}dir${separator}<cursor>\"")
     },
     powerShellCase(shellPath, "check files are suggested inside single quotes and directory inserted correctly") { fixture ->
-      val tempDir = createTempDir {
-        it.createFile("file with spaces.txt")
-        it.createFile("abcde.txt")
-        it.createDirectory("dir")
-      }
+      val tempDir = createQuotingTestDir()
 
-      fixture.type("""
-        dir '$tempDir/'
-      """.trimIndent())
-      fixture.pressLeft()
-      fixture.callCompletionPopup()
-      assertThat(fixture.getLookupElements().map { it.lookupString })
-        .contains("file with spaces.txt", "abcde.txt", "dir$separator")
+      fixture.typeAndMoveCursorBeforeLastChar("dir '$tempDir/'")
+      fixture.callCompletionAndAssertQuotingTestDirSuggested()
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir '$tempDir${separator}dir${separator}<cursor>'")
     },
     powerShellCase(shellPath, "check files are suggested inside double quotes and file name is inserted correctly") { fixture ->
-      val tempDir = createTempDir {
-        it.createFile("file with spaces.txt")
-        it.createFile("abcde.txt")
-        it.createDirectory("dir")
-      }
+      val tempDir = createQuotingTestDir()
 
-      fixture.type("""
-        dir "$tempDir/"
-      """.trimIndent())
-      fixture.pressLeft()
-      fixture.callCompletionPopup()
-      assertThat(fixture.getLookupElements().map { it.lookupString })
-        .contains("file with spaces.txt", "abcde.txt", "dir$separator")
+      fixture.typeAndMoveCursorBeforeLastChar("dir \"$tempDir/\"")
+      fixture.callCompletionAndAssertQuotingTestDirSuggested()
 
       fixture.insertCompletionItem("abcde.txt")
       fixture.assertCommandTextState("dir \"$tempDir${separator}abcde.txt<cursor>\"")
     },
     powerShellCase(shellPath, "check files are suggested inside single quotes and file name is inserted correctly") { fixture ->
-      val tempDir = createTempDir {
-        it.createFile("file with spaces.txt")
-        it.createFile("abcde.txt")
-        it.createDirectory("dir")
-      }
+      val tempDir = createQuotingTestDir()
 
-      fixture.type("""
-        dir '$tempDir/'
-      """.trimIndent())
-      fixture.pressLeft()
-      fixture.callCompletionPopup()
-      assertThat(fixture.getLookupElements().map { it.lookupString })
-        .contains("file with spaces.txt", "abcde.txt", "dir$separator")
+      fixture.typeAndMoveCursorBeforeLastChar("dir '$tempDir/'")
+      fixture.callCompletionAndAssertQuotingTestDirSuggested()
 
-      fixture.insertCompletionItem("dir$separator")
-      fixture.assertCommandTextState("dir '$tempDir${separator}dir${separator}<cursor>'")
+      fixture.insertCompletionItem("abcde.txt")
+      fixture.assertCommandTextState("dir '$tempDir${separator}abcde.txt<cursor>'")
     },
     powerShellCase(shellPath, "check file with spaces is surrounded with single quotes on insertion") { fixture ->
-      val tempDir = createTempDir {
-        it.createFile("file with spaces.txt")
-        it.createFile("abcde.txt")
-        it.createDirectory("dir")
-      }
+      val tempDir = createQuotingTestDir()
 
       fixture.type("dir $tempDir/")
-      fixture.callCompletionPopup()
-      assertThat(fixture.getLookupElements().map { it.lookupString })
-        .contains("file with spaces.txt", "abcde.txt", "dir$separator")
+      fixture.callCompletionAndAssertQuotingTestDirSuggested()
 
       fixture.insertCompletionItem("file with spaces.txt")
       fixture.assertCommandTextState("dir '$tempDir${separator}file with spaces.txt<cursor>'")
@@ -539,6 +485,28 @@ internal class PowerShellCompletionTest(private val eelHolder: EelHolder) {
     }
 
     shellIntegration.outputStatus.first { it == TerminalOutputStatus.TypingCommand }
+  }
+
+  /** Creates a directory with the file names that need quoting checks: "file with spaces.txt", "abcde.txt" and "dir". */
+  private fun createQuotingTestDir(): String {
+    return createTempDir {
+      it.createFile("file with spaces.txt")
+      it.createFile("abcde.txt")
+      it.createDirectory("dir")
+    }
+  }
+
+  /** Opens the completion popup and checks that it suggests the children of the [createQuotingTestDir] directory. */
+  private suspend fun TerminalCompletionFixture.callCompletionAndAssertQuotingTestDirSuggested() {
+    callCompletionPopup()
+    assertThat(getLookupElements().map { it.lookupString })
+      .contains("file with spaces.txt", "abcde.txt", "dir$separator")
+  }
+
+  /** Types [text] and moves the cursor one character left, inside the closing quote. */
+  private suspend fun TerminalCompletionFixture.typeAndMoveCursorBeforeLastChar(text: String) {
+    type(text)
+    pressLeft()
   }
 
   private fun createTempDir(populate: (Path) -> Unit): String {
