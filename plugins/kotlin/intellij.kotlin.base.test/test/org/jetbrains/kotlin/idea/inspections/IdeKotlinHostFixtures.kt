@@ -53,10 +53,10 @@ internal class IdeKotlinHostFixtures : KotlinHostFixtures {
                         fixture.setCaresAboutInjection(!test.useHostEditor)
                         fixture.configureByFiles(testFile.name, *extraFileNames.toTypedArray())
                         fixture.configureLocalInspection(inspection, settings)
-
-                        val highlightInfos = fixture.collectLocalInspectionHighlights(localInspectionPassesToIgnore())
-                        checkLocalInspectionHighlights(highlightInfos, expectedProblem, expectedHighlightType)
                     }
+
+                    val highlightInfos = fixture.collectLocalInspectionHighlights(localInspectionPassesToIgnore())
+                    checkLocalInspectionHighlights(highlightInfos, expectedProblem, expectedHighlightType)
                 }
             }) {
                 withContext(Dispatchers.EDT) { fixture.project.invalidateCaches() }
