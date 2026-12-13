@@ -199,6 +199,11 @@ data class SplitDistribution(
    * of the third-party libraries, as `createBuildThirdPartyLibraryListJob` writes it for every installer.
    */
   @JvmField val installer: Boolean = false,
+  /**
+   * The prefix of the installer targets of the product in `//build`, such as `light` for `light_installer_inputs`. A
+   * product with [installer] needs one, and the plan states it as `target_prefix` of `installer_artifacts`.
+   */
+  @JvmField val installerTargetPrefix: String = "",
 )
 
 /**

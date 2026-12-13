@@ -1988,7 +1988,10 @@ private fun collectComponentPlan(
   val macCustomizer = properties.createMacCustomizer(index.projectRoot)
   val windowsCustomizer = properties.createWindowsCustomizer(index.projectRoot)
   val linuxCustomizer = properties.createLinuxCustomizer(index.projectRoot)
-  val installerArtifactNames = if (config.installer) installerArtifactNames(properties, linuxCustomizer, jpsProject) else null
+  check(config.installer == config.installerTargetPrefix.isNotEmpty()) {
+    "${product.name}: an installer product needs the prefix of its installer targets, and only an installer product has one"
+  }
+  val installerArtifactNames = if (config.installer) installerArtifactNames(properties, linuxCustomizer, jpsProject, config.installerTargetPrefix) else null
   // The installers publish the update plugins, as the build scripts publish the layouts of `toPublish`.
   val publishedPluginLayouts = if (config.installer) getPluginLayoutsByJpsModuleNames(updatePluginModules, properties.productLayout, toPublish = true) else emptySet()
   val installerZkm = if (scramblesInstaller) {
@@ -3915,10 +3918,15 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
     }
     append(indent).append("],\n")
   }
-  // The installer targets name the published files and the root directory of the Linux archive with these names.
+  // The installer targets name the published files and the root directory of the Linux archive with these names, and
+  // themselves with the prefix. Only a product that publishes the doc authoring assets states them.
   product.installerArtifactNames?.let { names ->
     append(indent).append("installer_artifacts = struct(base_name = ").append(quoteStarlarkString(names.baseName))
+    if (names.docAuthoringAssets) {
+      append(", doc_authoring_assets = True")
+    }
     names.linuxRootDirectory?.let { append(", linux_root_directory = ").append(quoteStarlarkString(it)) }
+    append(", target_prefix = ").append(quoteStarlarkString(names.targetPrefix))
     append("),\n")
   }
   append(renderInstallerPlanFields(zkm = product.installerZkm, zips = product.installerPluginZips, indent = indent))
@@ -3936,14 +3944,18 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
 internal class ThirdPartyLibrariesPlan(@JvmField val json: String, @JvmField val declarations: List<String>)
 
 /**
- * The names of the artifacts of an installer product. [INSTALLER_BUILD_NUMBER_PLACEHOLDER] stands for the build number,
- * and the installer actions replace it.
+ * The names of the artifacts of an installer product and of the targets that write them. [INSTALLER_BUILD_NUMBER_PLACEHOLDER]
+ * stands for the build number, and the installer actions replace it.
  */
 internal data class InstallerArtifactNames(
   /** `ProductProperties.getBaseArtifactName`, the start of the name of each published file. */
   @JvmField val baseName: String,
   /** `LinuxDistributionCustomizer.getRootDirectoryName`, or `null` for a product without a Linux distribution. */
   @JvmField val linuxRootDirectory: String?,
+  /** [SplitDistribution.installerTargetPrefix], the prefix of the installer targets in `//build`. */
+  @JvmField val targetPrefix: String,
+  /** `ProductProperties.buildDocAuthoringAssets`: whether the installers publish the doc authoring assets. */
+  @JvmField val docAuthoringAssets: Boolean,
 )
 
 /** The text of an installer artifact name that the build number takes the place of, as `dist artifact-directory` reads it. */
@@ -3959,6 +3971,7 @@ private fun installerArtifactNames(
   properties: ProductProperties,
   linuxCustomizer: LinuxDistributionCustomizer?,
   project: JpsProject,
+  targetPrefix: String,
 ): InstallerArtifactNames {
   val appInfo = loadDevDistributionApplicationInfo(project, properties, PINNED_BUILD_DATE_IN_SECONDS)
   fun checked(kind: String, name: String): String {
@@ -3973,6 +3986,8 @@ private fun installerArtifactNames(
     linuxRootDirectory = linuxCustomizer?.let {
       checked("Linux root directory name", it.getRootDirectoryName(appInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER))
     },
+    targetPrefix = targetPrefix,
+    docAuthoringAssets = properties.buildDocAuthoringAssets,
   )
 }
 
