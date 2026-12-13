@@ -357,10 +357,8 @@ internal class CodeInsightContextSwitcher(
       processUpdate {
         assert(newContexts is SingleEditorContext) { "multiple contexts are not supported yet" }
         val newPresentation = createCodeInsightContextPresentation(newContexts.mainContext, project)
-        val currentState = updateWidgetState(newPresentation)
-        if (currentState !is FullStateLoaded) {
-          inferAndApplyAllContexts(newContexts)
-        }
+        updateWidgetState(newPresentation)
+        inferAndApplyAllContexts(newContexts)
       }
     }
 
