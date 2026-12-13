@@ -1392,47 +1392,37 @@ internal class GhosttyTerminalEmulator private constructor(
     return 0
   }
 
+  /** Calls `ghostty_terminal_get` for [dataKind] into [scratchOut]; throws when the call does not succeed. */
+  private fun terminalGetIntoScratch(dataKind: GhosttyTerminalData) {
+    val result = try {
+      LibGhosttyVt.terminalGet(terminal, dataKind.code, scratchOut)
+    }
+    catch (t: Throwable) {
+      throw RuntimeException("ghostty_terminal_get($dataKind) failed", t)
+    }
+    if (result != GhosttyResult.SUCCESS) {
+      throw IllegalStateException("ghostty_terminal_get($dataKind) returned $result")
+    }
+  }
+
   private fun terminalGetU8(dataKind: GhosttyTerminalData): Int {
     ensureOpen()
     scratchOut.set(C_BYTE, 0L, 0.toByte())
-    try {
-      val r = LibGhosttyVt.terminalGet(terminal, dataKind.code, scratchOut)
-      if (r != GhosttyResult.SUCCESS) {
-        throw IllegalStateException("ghostty_terminal_get($dataKind) returned $r")
-      }
-    } catch (t: Throwable) {
-      throw RuntimeException("ghostty_terminal_get failed", t)
-    }
+    terminalGetIntoScratch(dataKind)
     return scratchOut.get(C_BYTE, 0L).toInt() and 0xFF
   }
 
   private fun terminalGetU16(dataKind: GhosttyTerminalData): Int {
     ensureOpen()
     scratchOut.set(C_SHORT, 0L, 0.toShort())
-    val result = try {
-      LibGhosttyVt.terminalGet(terminal, dataKind.code, scratchOut)
-    }
-    catch (t: Throwable) {
-      throw RuntimeException("ghostty_terminal_get($dataKind) failed", t)
-    }
-    if (result != GhosttyResult.SUCCESS) {
-      throw IllegalStateException("ghostty_terminal_get($dataKind) returned $result")
-    }
+    terminalGetIntoScratch(dataKind)
     return scratchOut.get(C_SHORT, 0L).toInt() and 0xFFFF
   }
 
   private fun terminalGetInt(dataKind: GhosttyTerminalData): Int {
     ensureOpen()
     scratchOut.set(C_INT, 0L, 0)
-    val result = try {
-      LibGhosttyVt.terminalGet(terminal, dataKind.code, scratchOut)
-    }
-    catch (t: Throwable) {
-      throw RuntimeException("ghostty_terminal_get($dataKind) failed", t)
-    }
-    if (result != GhosttyResult.SUCCESS) {
-      throw IllegalStateException("ghostty_terminal_get($dataKind) returned $result")
-    }
+    terminalGetIntoScratch(dataKind)
     return scratchOut.get(C_INT, 0L)
   }
 
@@ -1453,14 +1443,7 @@ internal class GhosttyTerminalEmulator private constructor(
   private fun terminalGetSize(dataKind: GhosttyTerminalData): Long {
     ensureOpen()
     scratchOut.set(C_LONG, 0L, 0L)
-    try {
-      val r = LibGhosttyVt.terminalGet(terminal, dataKind.code, scratchOut)
-      if (r != GhosttyResult.SUCCESS) {
-        throw IllegalStateException("ghostty_terminal_get($dataKind) returned $r")
-      }
-    } catch (t: Throwable) {
-      throw RuntimeException("ghostty_terminal_get failed", t)
-    }
+    terminalGetIntoScratch(dataKind)
     return scratchOut.get(C_LONG, 0L)
   }
 
