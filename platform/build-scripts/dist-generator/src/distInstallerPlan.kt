@@ -75,12 +75,13 @@ internal data class InstallerZkmSkip(@JvmField val jar: String, @JvmField val cl
 /**
  * The ZKM runs of an installer product, as `ZkmScrambleTool` of the build scripts runs them.
  *
- * The platform run scrambles each jar of [DistZkmSupport.platformJarNamesToScramble] that [layout] places in `lib/`, then
- * the jars of the bundled plugins that scramble with the platform, see [collectCoScramblePluginLayouts]. Each other
- * bundled or published plugin with `pathsToScramble` gets a run of its own, as `scrambleAlreadyLaidOutPlugins` gives it.
- * A published plugin never scrambles with the platform, as
- * `validateCoScramblePluginsAreNotPublished` states. [communityRoot] resolves the community-relative paths of a layout,
- * [projectRoot] resolves the default script stub of a plugin, and [label] gives the label of a checkout file.
+ * The platform run scrambles each jar of [DistZkmSupport.platformJarNamesToScramble] that a module or a project library of
+ * [layout] places in `lib/`, as the run takes each such jar that exists. Then it scrambles the jars of the bundled plugins
+ * that scramble with the platform, see [collectCoScramblePluginLayouts]. Each other bundled or published plugin with
+ * `pathsToScramble` gets a run of its own, as `scrambleAlreadyLaidOutPlugins` gives it. A published plugin never
+ * scrambles with the platform, as `validateCoScramblePluginsAreNotPublished` states. [communityRoot] resolves the
+ * community-relative paths of a layout, [projectRoot] resolves the default script stub of a plugin, and [label] gives the
+ * label of a checkout file.
  */
 internal fun installerZkmPlan(
   product: String,
@@ -95,6 +96,7 @@ internal fun installerZkmPlan(
   label: (Path) -> String,
 ): InstallerZkmPlan {
   val libJars = layout.includedModules.mapTo(HashSet()) { it.relativeOutputFile }
+  layout.getIncludedProjectLibraries().mapNotNullTo(libJars) { it.outPath }
   val platformJars = zkm.platformJarNamesToScramble(contentModulesToScramble).filter { it in libJars }.map { "lib/$it" }
   val coScramblePlugins = collectCoScramblePluginLayouts(bundledPluginLayouts).filter { it.scrambleWithPlatform }
   val coScrambleJars = coScramblePlugins.asSequence()

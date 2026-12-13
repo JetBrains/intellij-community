@@ -160,6 +160,16 @@ class DistInstallerPlanTest {
   }
 
   @Test
+  fun `the platform run scrambles a jar that only a project library fills`() {
+    val layout = PlatformLayout().apply {
+      withModule("intellij.closed", "intellij.closed.jar")
+      withProjectLibrary(libraryName = "yFiles", jarName = "product.jar")
+    }
+
+    assertThat(plan(layout = layout).platformJars).containsExactly("lib/product.jar", "lib/intellij.closed.jar")
+  }
+
+  @Test
   fun `the platform run takes the alternative script stub of the product`() {
     val properties = SyntheticProductProperties().apply { alternativeScrambleStubPath = root.resolve("split/script.zkm.stub") }
 
