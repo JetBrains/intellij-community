@@ -2126,7 +2126,8 @@ public final class GroovyAnnotator extends GroovyElementVisitor {
         holder.newAnnotation(HighlightSeverity.ERROR, message).range(typeDefinition.getNameIdentifierGroovy()).create();
       }
     }
-    if (typeDefinition.isAnnotationType() && typeDefinition.getContainingClass() != null) {
+    if (typeDefinition.isAnnotationType() && typeDefinition.getContainingClass() != null
+        && !GroovyConfigUtils.getInstance().isVersionAtLeast(typeDefinition, GroovyConfigUtils.GROOVY3_0)) {
       String message = GroovyBundle.message("annotation.type.cannot.be.inner");
       holder.newAnnotation(HighlightSeverity.ERROR, message).range(typeDefinition.getNameIdentifierGroovy()).create();
     }
