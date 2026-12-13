@@ -103,6 +103,63 @@ internal class TerminalMouseEventsHandlingTest {
       }
     }
 
+  /** A plain click on plain text with no mouse reporting: nothing consumes it, so the editor places the caret. */
+  private fun assertPlainClickPlacesCaret(fixture: Fixture) {
+    fixture.setText("plain text")
+
+    val consumed = fixture.click(fixture.pointAt(column = 4))
+
+    assertThat(consumed).isEqualTo(Consumed(press = false, release = false))
+    assertThat(fixture.reportedEvents).isEmpty()
+    assertThat(fixture.editor.caretModel.offset).isEqualTo(4)
+  }
+
+  /** A plain click on plain text with mouse reporting: mouse reporting consumes and reports both events. */
+  private fun assertPlainClickIsReported(fixture: Fixture) {
+    fixture.setText("plain text")
+
+    val consumed = fixture.click(fixture.pointAt(column = 4))
+
+    assertThat(consumed).isEqualTo(Consumed(press = true, release = true))
+    assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.RELEASED)
+  }
+
+  /**
+   * A Ctrl/Cmd click on a hovered hyperlink. The hyperlink layer consumes it before mouse reporting runs,
+   * so the outcome is the same with and without mouse reporting.
+   */
+  private fun doCtrlClickOnHyperlinkTest(isMouseReportingEnabled: Boolean, isInvisible: Boolean): Unit =
+    doTest(isMouseReportingEnabled = isMouseReportingEnabled) { fixture ->
+      val linkPoint = fixture.showHoveredHyperlink(isInvisible = isInvisible)
+
+      val consumed = fixture.ctrlClick(linkPoint)
+
+      assertThat(consumed).isEqualTo(Consumed(press = true, release = true))
+      assertThat(fixture.reportedEvents).isEmpty()
+      assertThat(fixture.linkFollowedCount).isEqualTo(1)
+    }
+
+  /**
+   * A Ctrl/Cmd press-drag-release from a hovered hyperlink to the text after it. Hover freezes on the link while
+   * a button is held (it only updates on mouseMoved), so the hyperlink layer consumes every event of the gesture
+   * pre-emptively, before mouse reporting or the editor can see it. The release lands away from the press, so
+   * the link is never actually opened. The outcome is the same with and without mouse reporting.
+   */
+  private fun doCtrlPressDragReleaseFromHyperlinkTest(
+    isMouseReportingEnabled: Boolean,
+    additionalCheck: (Fixture) -> Unit = {},
+  ): Unit = doTest(isMouseReportingEnabled = isMouseReportingEnabled) { fixture ->
+    val linkPoint = fixture.showHoveredHyperlink()
+    val awayPoint = fixture.pointAt(column = 12) // over "here", not the link
+
+    val consumed = fixture.pressDragRelease(linkPoint, awayPoint, ctrlModifierMask())
+
+    assertThat(consumed).isEqualTo(Consumed(press = true, drag = true, release = true))
+    assertThat(fixture.reportedEvents).isEmpty()
+    assertThat(fixture.linkFollowedCount).isZero()
+    additionalCheck(fixture)
+  }
+
   @Nested
   inner class PlainMouseEvents {
     /** The default state: nothing here is ever reported to the running process */
@@ -110,16 +167,7 @@ internal class TerminalMouseEventsHandlingTest {
     inner class MouseReportingDisabled {
       @Test
       fun `click places the editor caret`(): Unit = doTest { fixture ->
-        fixture.setText("plain text")
-
-        val point = fixture.pointAt(column = 4)
-        val pressConsumed = fixture.press(point, InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(point, 0)
-
-        assertThat(pressConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
-        assertThat(fixture.reportedEvents).isEmpty()
-        assertThat(fixture.editor.caretModel.offset).isEqualTo(4)
+        assertPlainClickPlacesCaret(fixture)
       }
 
       @Test
@@ -127,12 +175,9 @@ internal class TerminalMouseEventsHandlingTest {
         // No hyperlink and no bound action here, so Ctrl/Cmd is inert: same as a plain click.
         fixture.setText("plain text")
 
-        val point = fixture.pointAt(column = 4)
-        val pressConsumed = fixture.press(point, ctrlModifierMask())
-        val releaseConsumed = fixture.release(point, ctrlModifierMask())
+        val consumed = fixture.ctrlClick(fixture.pointAt(column = 4))
 
-        assertThat(pressConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
+        assertThat(consumed).isEqualTo(Consumed(press = false, release = false))
         assertThat(fixture.reportedEvents).isEmpty()
         assertThat(fixture.editor.caretModel.offset).isEqualTo(4)
       }
@@ -152,15 +197,7 @@ internal class TerminalMouseEventsHandlingTest {
     inner class MouseReportingEnabled {
       @Test
       fun `click causes nothing and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
-        fixture.setText("plain text")
-
-        val point = fixture.pointAt(column = 4)
-        val pressConsumed = fixture.press(point, InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(point, 0)
-
-        assertThat(pressConsumed).isTrue() // both consumed by mouse reporting
-        assertThat(releaseConsumed).isTrue()
-        assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.RELEASED)
+        assertPlainClickIsReported(fixture)
         assertThat(fixture.linkFollowedCount).isZero()
       }
 
@@ -168,12 +205,9 @@ internal class TerminalMouseEventsHandlingTest {
       fun `ctrl click causes nothing and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
         fixture.setText("plain text")
 
-        val point = fixture.pointAt(column = 4)
-        val pressConsumed = fixture.press(point, ctrlModifierMask())
-        val releaseConsumed = fixture.release(point, ctrlModifierMask())
+        val consumed = fixture.ctrlClick(fixture.pointAt(column = 4))
 
-        assertThat(pressConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
+        assertThat(consumed).isEqualTo(Consumed(press = true, release = true))
         assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.RELEASED)
         assertThat(fixture.linkFollowedCount).isZero()
       }
@@ -193,13 +227,9 @@ internal class TerminalMouseEventsHandlingTest {
       fun `press-drag-release causes nothing and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
         fixture.setText("plain text")
 
-        val pressConsumed = fixture.press(fixture.pointAt(column = 2), InputEvent.BUTTON1_DOWN_MASK)
-        val dragConsumed = fixture.drag(fixture.pointAt(column = 7), InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(fixture.pointAt(column = 7), 0)
+        val consumed = fixture.pressDragRelease(fixture.pointAt(column = 2), fixture.pointAt(column = 7))
 
-        assertThat(pressConsumed).isTrue()
-        assertThat(dragConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
+        assertThat(consumed).isEqualTo(Consumed(press = true, drag = true, release = true))
         assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.DRAGGED, MouseEventKind.RELEASED)
         assertThat(fixture.linkFollowedCount).isZero()
       }
@@ -214,18 +244,13 @@ internal class TerminalMouseEventsHandlingTest {
     inner class MouseReportingDisabled {
       @Test
       fun `click on visible hyperlink opens it and places the caret`(): Unit = doTest { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
+        val linkPoint = fixture.showHoveredHyperlink()
 
-        val pressConsumed = fixture.press(linkPoint, InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(linkPoint, 0)
+        val consumed = fixture.click(linkPoint)
 
         // Dual action: the link opens locally, and - unconsumed by the hyperlink layer - the click also
         // reaches the editor, which places the caret exactly as a plain click would.
-        assertThat(pressConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
+        assertThat(consumed).isEqualTo(Consumed(press = false, release = false))
         assertThat(fixture.reportedEvents).isEmpty()
         assertThat(fixture.linkFollowedCount).isEqualTo(1)
         assertThat(fixture.editor.caretModel.offset).isEqualTo(7)
@@ -233,62 +258,30 @@ internal class TerminalMouseEventsHandlingTest {
 
       @Test
       fun `click on invisible hyperlink does not open it, but places the caret`(): Unit = doTest { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9, isInvisible = true)
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
+        val linkPoint = fixture.showHoveredHyperlink(isInvisible = true)
 
-        val pressConsumed = fixture.press(linkPoint, InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(linkPoint, 0)
+        val consumed = fixture.click(linkPoint)
 
         // A plain click only hints that Ctrl/Cmd-click opens an invisible link; it doesn't open it itself,
         // and the unconsumed click reaches the editor, which places the caret as usual.
-        assertThat(pressConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
+        assertThat(consumed).isEqualTo(Consumed(press = false, release = false))
         assertThat(fixture.reportedEvents).isEmpty()
         assertThat(fixture.linkFollowedCount).isZero()
         assertThat(fixture.editor.caretModel.offset).isEqualTo(7)
       }
 
       @Test
-      fun `ctrl click on visible hyperlink opens it`(): Unit = doTest { fixture ->
-        // Consumed by the hyperlink layer itself, regardless of reporting - same outcome with reporting on.
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
+      fun `ctrl click on visible hyperlink opens it`(): Unit =
+        doCtrlClickOnHyperlinkTest(isMouseReportingEnabled = false, isInvisible = false)
 
-        val pressConsumed = fixture.press(linkPoint, ctrlModifierMask())
-        val releaseConsumed = fixture.release(linkPoint, ctrlModifierMask())
-
-        assertThat(pressConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
-        assertThat(fixture.reportedEvents).isEmpty()
-        assertThat(fixture.linkFollowedCount).isEqualTo(1)
-      }
-
+      /** Ctrl/Cmd bypasses the "click to open" hint and follows the link directly, consuming the event pre-emptively. */
       @Test
-      fun `ctrl click on invisible hyperlink opens it`(): Unit = doTest { fixture ->
-        // Ctrl/Cmd bypasses the "click to open" hint and follows the link directly, consuming the event
-        // pre-emptively - same outcome with reporting on.
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9, isInvisible = true)
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
-
-        val pressConsumed = fixture.press(linkPoint, ctrlModifierMask())
-        val releaseConsumed = fixture.release(linkPoint, ctrlModifierMask())
-
-        assertThat(pressConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
-        assertThat(fixture.reportedEvents).isEmpty()
-        assertThat(fixture.linkFollowedCount).isEqualTo(1)
-      }
+      fun `ctrl click on invisible hyperlink opens it`(): Unit =
+        doCtrlClickOnHyperlinkTest(isMouseReportingEnabled = false, isInvisible = true)
 
       @Test
       fun `move over visible hyperlink causes nothing`(): Unit = doTest { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
+        val linkPoint = fixture.showHyperlink()
 
         val consumed = fixture.move(linkPoint, 0)
 
@@ -300,8 +293,7 @@ internal class TerminalMouseEventsHandlingTest {
       @Test
       fun `move over invisible hyperlink underlines it`(): Unit = doTest { fixture ->
         // Hover styling is purely a hyperlink-layer concern - unaffected by reporting.
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9, isInvisible = true)
+        val linkPoint = fixture.showHyperlink(isInvisible = true)
 
         val consumed = fixture.move(linkPoint, 0)
 
@@ -313,8 +305,7 @@ internal class TerminalMouseEventsHandlingTest {
 
       @Test
       fun `ctrl move over visible hyperlink causes nothing`(): Unit = doTest { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
+        val linkPoint = fixture.showHyperlink()
 
         val consumed = fixture.move(linkPoint, ctrlModifierMask())
 
@@ -325,8 +316,7 @@ internal class TerminalMouseEventsHandlingTest {
 
       @Test
       fun `ctrl move over invisible hyperlink underlines it`(): Unit = doTest { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9, isInvisible = true)
+        val linkPoint = fixture.showHyperlink(isInvisible = true)
 
         val consumed = fixture.move(linkPoint, ctrlModifierMask())
 
@@ -341,121 +331,62 @@ internal class TerminalMouseEventsHandlingTest {
       fun `press-drag-release from a hyperlink does not open it, but selects text`(): Unit = doTest { fixture ->
         // Invisible behaves identically here: the press/release proximity check that gates hyperlink
         // handling never consults visibility, so it's not repeated for the invisible case.
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
+        val linkPoint = fixture.showHoveredHyperlink()
         val awayPoint = fixture.pointAt(column = 12) // over "here", not the link
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
 
-        val pressConsumed = fixture.press(linkPoint, InputEvent.BUTTON1_DOWN_MASK)
-        val dragConsumed = fixture.drag(awayPoint, InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(awayPoint, 0)
+        val consumed = fixture.pressDragRelease(linkPoint, awayPoint)
 
-        assertThat(pressConsumed).isFalse()
-        assertThat(dragConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
+        assertThat(consumed).isEqualTo(Consumed(press = false, drag = false, release = false))
         assertThat(fixture.reportedEvents).isEmpty()
         assertThat(fixture.linkFollowedCount).isZero()
         assertThat(fixture.editor.selectionModel.selectedText).isEqualTo("nk he") // offsets 7..12
       }
 
       @Test
-      fun `ctrl press-drag-release from a hyperlink does not open it`(): Unit = doTest { fixture ->
-        // Hover freezes on the link while a button is held (it only updates on mouseMoved), so every
-        // event of the gesture is consumed pre-emptively by the hyperlink layer - before it can reach
-        // the editor - yet release lands away from press, so the link is never actually opened.
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
-        val awayPoint = fixture.pointAt(column = 12) // over "here", not the link
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
-
-        val pressConsumed = fixture.press(linkPoint, ctrlModifierMask())
-        val dragConsumed = fixture.drag(awayPoint, ctrlModifierMask())
-        val releaseConsumed = fixture.release(awayPoint, ctrlModifierMask())
-
-        assertThat(pressConsumed).isTrue()
-        assertThat(dragConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
-        assertThat(fixture.reportedEvents).isEmpty()
-        assertThat(fixture.linkFollowedCount).isZero()
-        assertThat(fixture.editor.selectionModel.hasSelection()).isFalse()
-      }
+      fun `ctrl press-drag-release from a hyperlink does not open it`(): Unit =
+        doCtrlPressDragReleaseFromHyperlinkTest(isMouseReportingEnabled = false) { fixture ->
+          assertThat(fixture.editor.selectionModel.hasSelection()).isFalse()
+        }
     }
 
     @Nested
     inner class MouseReportingEnabled {
       @Test
       fun `click on visible hyperlink opens it and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
+        val linkPoint = fixture.showHoveredHyperlink()
 
-        val pressConsumed = fixture.press(linkPoint, InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(linkPoint, 0)
+        val consumed = fixture.click(linkPoint)
 
         // Dual action: the link opens locally, but the click is still fully reported to the shell.
-        assertThat(pressConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
+        assertThat(consumed).isEqualTo(Consumed(press = true, release = true))
         assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.RELEASED)
         assertThat(fixture.linkFollowedCount).isEqualTo(1)
       }
 
       @Test
       fun `click on invisible hyperlink does not open it and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9, isInvisible = true)
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
+        val linkPoint = fixture.showHoveredHyperlink(isInvisible = true)
 
-        val pressConsumed = fixture.press(linkPoint, InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(linkPoint, 0)
+        val consumed = fixture.click(linkPoint)
 
         // A plain click only hints that Ctrl/Cmd-click opens an invisible link; it doesn't open it itself.
-        assertThat(pressConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
+        assertThat(consumed).isEqualTo(Consumed(press = true, release = true))
         assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.RELEASED)
         assertThat(fixture.linkFollowedCount).isZero()
       }
 
       @Test
-      fun `ctrl click on visible hyperlink opens it and is not reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
+      fun `ctrl click on visible hyperlink opens it and is not reported`(): Unit =
+        doCtrlClickOnHyperlinkTest(isMouseReportingEnabled = true, isInvisible = false)
 
-        val pressConsumed = fixture.press(linkPoint, ctrlModifierMask())
-        val releaseConsumed = fixture.release(linkPoint, ctrlModifierMask())
-
-        assertThat(pressConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
-        assertThat(fixture.reportedEvents).isEmpty()
-        assertThat(fixture.linkFollowedCount).isEqualTo(1)
-      }
-
+      /** Ctrl/Cmd bypasses the "click to open" hint and follows the link directly. */
       @Test
-      fun `ctrl click on invisible hyperlink opens it and is not reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9, isInvisible = true)
-        fixture.hover(linkPoint)
-        fixture.resetEffects()
-
-        val pressConsumed = fixture.press(linkPoint, ctrlModifierMask())
-        val releaseConsumed = fixture.release(linkPoint, ctrlModifierMask())
-
-        // Ctrl/Cmd bypasses the "click to open" hint and follows the link directly.
-        assertThat(pressConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
-        assertThat(fixture.reportedEvents).isEmpty()
-        assertThat(fixture.linkFollowedCount).isEqualTo(1)
-      }
+      fun `ctrl click on invisible hyperlink opens it and is not reported`(): Unit =
+        doCtrlClickOnHyperlinkTest(isMouseReportingEnabled = true, isInvisible = true)
 
       @Test
       fun `move over visible hyperlink causes nothing and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
+        val linkPoint = fixture.showHyperlink()
 
         val consumed = fixture.move(linkPoint, 0)
 
@@ -466,8 +397,7 @@ internal class TerminalMouseEventsHandlingTest {
 
       @Test
       fun `move over invisible hyperlink underlines it and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9, isInvisible = true)
+        val linkPoint = fixture.showHyperlink(isInvisible = true)
 
         val consumed = fixture.move(linkPoint, 0)
 
@@ -479,8 +409,7 @@ internal class TerminalMouseEventsHandlingTest {
 
       @Test
       fun `ctrl move over visible hyperlink causes nothing and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
+        val linkPoint = fixture.showHyperlink()
 
         val consumed = fixture.move(linkPoint, ctrlModifierMask())
 
@@ -491,8 +420,7 @@ internal class TerminalMouseEventsHandlingTest {
 
       @Test
       fun `ctrl move over invisible hyperlink underlines it and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
-        fixture.setText("open link here")
-        val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9, isInvisible = true)
+        val linkPoint = fixture.showHyperlink(isInvisible = true)
 
         val consumed = fixture.move(linkPoint, ctrlModifierMask())
 
@@ -509,46 +437,19 @@ internal class TerminalMouseEventsHandlingTest {
           // A plain press/drag/release must be reported in full even when it starts on a hyperlink, or
           // drag-selecting text that happens to start on a link would be invisible to the shell. Invisible
           // behaves identically here (the proximity check that gates hyperlink handling ignores visibility).
-          fixture.setText("open link here")
-          val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
+          val linkPoint = fixture.showHoveredHyperlink()
           val awayPoint = fixture.pointAt(column = 12) // over "here", not the link
-          fixture.hover(linkPoint)
-          fixture.resetEffects()
 
-          val pressConsumed = fixture.press(linkPoint, InputEvent.BUTTON1_DOWN_MASK)
-          val dragConsumed = fixture.drag(awayPoint, InputEvent.BUTTON1_DOWN_MASK)
-          val releaseConsumed = fixture.release(awayPoint, 0)
+          val consumed = fixture.pressDragRelease(linkPoint, awayPoint)
 
-          assertThat(pressConsumed).isTrue()
-          assertThat(dragConsumed).isTrue()
-          assertThat(releaseConsumed).isTrue()
+          assertThat(consumed).isEqualTo(Consumed(press = true, drag = true, release = true))
           assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.DRAGGED, MouseEventKind.RELEASED)
           assertThat(fixture.linkFollowedCount).isZero()
         }
 
       @Test
       fun `ctrl press-drag-release from a hyperlink does not open it and is not reported`(): Unit =
-        doTest(isMouseReportingEnabled = true) { fixture ->
-          // Hover freezes on the link while a button is held (it only updates on mouseMoved), so every
-          // event of the gesture is consumed pre-emptively - yet release lands away from press, so the
-          // link is never actually opened.
-          fixture.setText("open link here")
-          val linkPoint = fixture.addHyperlink(startOffset = 5, endOffset = 9)
-          val awayPoint = fixture.pointAt(column = 12) // over "here", not the link
-          fixture.hover(linkPoint)
-          fixture.resetEffects()
-
-          val pressConsumed = fixture.press(linkPoint, ctrlModifierMask())
-          val dragConsumed = fixture.drag(awayPoint, ctrlModifierMask())
-          val releaseConsumed = fixture.release(awayPoint, ctrlModifierMask())
-
-          // All three consumed pre-emptively by the hyperlink layer, before mouse reporting even runs.
-          assertThat(pressConsumed).isTrue()
-          assertThat(dragConsumed).isTrue()
-          assertThat(releaseConsumed).isTrue()
-          assertThat(fixture.reportedEvents).isEmpty()
-          assertThat(fixture.linkFollowedCount).isZero()
-        }
+        doCtrlPressDragReleaseFromHyperlinkTest(isMouseReportingEnabled = true)
     }
   }
 
@@ -562,13 +463,9 @@ internal class TerminalMouseEventsHandlingTest {
       fun `press-drag-release selects text`(): Unit = doTest { fixture ->
         fixture.setText("select this text")
 
-        val pressConsumed = fixture.press(fixture.pointAt(column = 0), InputEvent.BUTTON1_DOWN_MASK)
-        val dragConsumed = fixture.drag(fixture.pointAt(column = 6), InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(fixture.pointAt(column = 6), 0)
+        val consumed = fixture.pressDragRelease(fixture.pointAt(column = 0), fixture.pointAt(column = 6))
 
-        assertThat(pressConsumed).isFalse()
-        assertThat(dragConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
+        assertThat(consumed).isEqualTo(Consumed(press = false, drag = false, release = false))
         assertThat(fixture.reportedEvents).isEmpty()
         assertThat(fixture.editor.selectionModel.selectedText).isEqualTo("select")
       }
@@ -576,16 +473,12 @@ internal class TerminalMouseEventsHandlingTest {
       @Test
       fun `plain click after a selection removes it`(): Unit = doTest { fixture ->
         fixture.setText("select this text")
-        fixture.press(fixture.pointAt(column = 0), InputEvent.BUTTON1_DOWN_MASK)
-        fixture.drag(fixture.pointAt(column = 6), InputEvent.BUTTON1_DOWN_MASK)
-        fixture.release(fixture.pointAt(column = 6), 0)
+        fixture.pressDragRelease(fixture.pointAt(column = 0), fixture.pointAt(column = 6))
         check(fixture.editor.selectionModel.hasSelection()) { "Setup failed: no selection to remove" }
 
-        val pressConsumed = fixture.press(fixture.pointAt(column = 10), InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(fixture.pointAt(column = 10), 0)
+        val consumed = fixture.click(fixture.pointAt(column = 10))
 
-        assertThat(pressConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
+        assertThat(consumed).isEqualTo(Consumed(press = false, release = false))
         assertThat(fixture.reportedEvents).isEmpty()
         assertThat(fixture.editor.selectionModel.hasSelection()).isFalse()
       }
@@ -603,13 +496,9 @@ internal class TerminalMouseEventsHandlingTest {
         // Held throughout: EditorImpl.processMouseDragged requires the BUTTON1_DOWN_MASK bit to treat this as a drag at all.
         val shift = InputEvent.SHIFT_DOWN_MASK or InputEvent.BUTTON1_DOWN_MASK
 
-        val pressConsumed = fixture.press(fixture.pointAt(column = 0), shift)
-        val dragConsumed = fixture.drag(fixture.pointAt(column = 6), shift)
-        val releaseConsumed = fixture.release(fixture.pointAt(column = 6), shift)
+        val consumed = fixture.pressDragRelease(fixture.pointAt(column = 0), fixture.pointAt(column = 6), shift)
 
-        assertThat(pressConsumed).isFalse()
-        assertThat(dragConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
+        assertThat(consumed).isEqualTo(Consumed(press = false, drag = false, release = false))
         assertThat(fixture.reportedEvents).isEmpty()
         assertThat(fixture.linkFollowedCount).isZero()
         assertThat(fixture.editor.selectionModel.selectedText).isEqualTo("select")
@@ -619,17 +508,13 @@ internal class TerminalMouseEventsHandlingTest {
       fun `plain click after a shift selection removes it and is reported`(): Unit = doTest(isMouseReportingEnabled = true) { fixture ->
         fixture.setText("select this text")
         val shift = InputEvent.SHIFT_DOWN_MASK or InputEvent.BUTTON1_DOWN_MASK
-        fixture.press(fixture.pointAt(column = 0), shift)
-        fixture.drag(fixture.pointAt(column = 6), shift)
-        fixture.release(fixture.pointAt(column = 6), shift)
+        fixture.pressDragRelease(fixture.pointAt(column = 0), fixture.pointAt(column = 6), shift)
         check(fixture.editor.selectionModel.hasSelection()) { "Setup failed: no selection to remove" }
         fixture.resetEffects()
 
-        val pressConsumed = fixture.press(fixture.pointAt(column = 10), InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(fixture.pointAt(column = 10), 0)
+        val consumed = fixture.click(fixture.pointAt(column = 10))
 
-        assertThat(pressConsumed).isTrue() // consumed by mouse reporting, same as any other plain click
-        assertThat(releaseConsumed).isTrue()
+        assertThat(consumed).isEqualTo(Consumed(press = true, release = true)) // consumed by mouse reporting, same as any other plain click
         assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.RELEASED)
         assertThat(fixture.editor.selectionModel.hasSelection()).isFalse()
       }
@@ -647,13 +532,9 @@ internal class TerminalMouseEventsHandlingTest {
         fixture.setText("0123456789\n0123456789\n0123456789")
         val alt = InputEvent.ALT_DOWN_MASK or InputEvent.BUTTON1_DOWN_MASK
 
-        val pressConsumed = fixture.press(fixture.pointAt(row = 0, column = 2), alt)
-        val dragConsumed = fixture.drag(fixture.pointAt(row = 2, column = 5), alt)
-        val releaseConsumed = fixture.release(fixture.pointAt(row = 2, column = 5), alt)
+        val consumed = fixture.pressDragRelease(fixture.pointAt(row = 0, column = 2), fixture.pointAt(row = 2, column = 5), alt)
 
-        assertThat(pressConsumed).isFalse()
-        assertThat(dragConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
+        assertThat(consumed).isEqualTo(Consumed(press = false, drag = false, release = false))
         assertThat(fixture.reportedEvents).isEmpty()
         assertThat(fixture.caretSelectionsByLine()).containsExactly("234", "234", "234")
       }
@@ -664,9 +545,7 @@ internal class TerminalMouseEventsHandlingTest {
         fixture.setText("# abcdef\n#\n# mnopqr")
         val alt = InputEvent.ALT_DOWN_MASK or InputEvent.BUTTON1_DOWN_MASK
 
-        fixture.press(fixture.pointAt(row = 0, column = 4), alt)
-        fixture.drag(fixture.pointAt(row = 2, column = 7), alt)
-        fixture.release(fixture.pointAt(row = 2, column = 7), alt)
+        fixture.pressDragRelease(fixture.pointAt(row = 0, column = 4), fixture.pointAt(row = 2, column = 7), alt)
 
         assertThat(fixture.caretSelectionsByLine()).containsExactly("cde", null, "opq")
       }
@@ -675,16 +554,12 @@ internal class TerminalMouseEventsHandlingTest {
       fun `plain click after a rectangular selection removes it`(): Unit = doTest { fixture ->
         fixture.setText("0123456789\n0123456789\n0123456789")
         val alt = InputEvent.ALT_DOWN_MASK or InputEvent.BUTTON1_DOWN_MASK
-        fixture.press(fixture.pointAt(row = 0, column = 2), alt)
-        fixture.drag(fixture.pointAt(row = 2, column = 5), alt)
-        fixture.release(fixture.pointAt(row = 2, column = 5), alt)
+        fixture.pressDragRelease(fixture.pointAt(row = 0, column = 2), fixture.pointAt(row = 2, column = 5), alt)
         check(fixture.editor.caretModel.caretCount > 1) { "Setup failed: no rectangular selection to remove" }
 
-        val pressConsumed = fixture.press(fixture.pointAt(row = 1, column = 0), InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(fixture.pointAt(row = 1, column = 0), 0)
+        val consumed = fixture.click(fixture.pointAt(row = 1, column = 0))
 
-        assertThat(pressConsumed).isFalse()
-        assertThat(releaseConsumed).isFalse()
+        assertThat(consumed).isEqualTo(Consumed(press = false, release = false))
         assertThat(fixture.reportedEvents).isEmpty()
         assertThat(fixture.editor.caretModel.caretCount).isEqualTo(1)
         assertThat(fixture.editor.selectionModel.hasSelection()).isFalse()
@@ -703,9 +578,7 @@ internal class TerminalMouseEventsHandlingTest {
           fixture.setText("# abcdef\n#\n# mnopqr")
           val modifiers = InputEvent.SHIFT_DOWN_MASK or InputEvent.ALT_DOWN_MASK or InputEvent.BUTTON1_DOWN_MASK
 
-          fixture.press(fixture.pointAt(row = 0, column = 4), modifiers)
-          fixture.drag(fixture.pointAt(row = 2, column = 7), modifiers)
-          fixture.release(fixture.pointAt(row = 2, column = 7), modifiers)
+          fixture.pressDragRelease(fixture.pointAt(row = 0, column = 4), fixture.pointAt(row = 2, column = 7), modifiers)
 
           assertThat(fixture.reportedEvents).isEmpty()
           val carets = fixture.editor.caretModel.allCarets
@@ -720,13 +593,9 @@ internal class TerminalMouseEventsHandlingTest {
           fixture.setText("0123456789\n0123456789\n0123456789")
           val modifiers = InputEvent.SHIFT_DOWN_MASK or InputEvent.ALT_DOWN_MASK or InputEvent.BUTTON1_DOWN_MASK
 
-          val pressConsumed = fixture.press(fixture.pointAt(row = 0, column = 2), modifiers)
-          val dragConsumed = fixture.drag(fixture.pointAt(row = 2, column = 5), modifiers)
-          val releaseConsumed = fixture.release(fixture.pointAt(row = 2, column = 5), modifiers)
+          val consumed = fixture.pressDragRelease(fixture.pointAt(row = 0, column = 2), fixture.pointAt(row = 2, column = 5), modifiers)
 
-          assertThat(pressConsumed).isFalse()
-          assertThat(dragConsumed).isFalse()
-          assertThat(releaseConsumed).isFalse()
+          assertThat(consumed).isEqualTo(Consumed(press = false, drag = false, release = false))
           assertThat(fixture.reportedEvents).isEmpty()
           val carets = fixture.editor.caretModel.allCarets
           val blockSelections = carets.filter { it.hasSelection() }.sortedBy { it.logicalPosition.line }.map { it.selectedText }
@@ -741,17 +610,13 @@ internal class TerminalMouseEventsHandlingTest {
         doTest(isMouseReportingEnabled = true) { fixture ->
           fixture.setText("0123456789\n0123456789\n0123456789")
           val modifiers = InputEvent.SHIFT_DOWN_MASK or InputEvent.ALT_DOWN_MASK or InputEvent.BUTTON1_DOWN_MASK
-          fixture.press(fixture.pointAt(row = 0, column = 2), modifiers)
-          fixture.drag(fixture.pointAt(row = 2, column = 5), modifiers)
-          fixture.release(fixture.pointAt(row = 2, column = 5), modifiers)
+          fixture.pressDragRelease(fixture.pointAt(row = 0, column = 2), fixture.pointAt(row = 2, column = 5), modifiers)
           check(fixture.editor.caretModel.caretCount > 1) { "Setup failed: no rectangular selection to remove" }
           fixture.resetEffects()
 
-          val pressConsumed = fixture.press(fixture.pointAt(row = 1, column = 0), InputEvent.BUTTON1_DOWN_MASK)
-          val releaseConsumed = fixture.release(fixture.pointAt(row = 1, column = 0), 0)
+          val consumed = fixture.click(fixture.pointAt(row = 1, column = 0))
 
-          assertThat(pressConsumed).isTrue() // consumed by mouse reporting, same as any other plain click
-          assertThat(releaseConsumed).isTrue()
+          assertThat(consumed).isEqualTo(Consumed(press = true, release = true)) // consumed by mouse reporting, same as any other plain click
           assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.RELEASED)
           assertThat(fixture.editor.caretModel.caretCount).isEqualTo(1)
           assertThat(fixture.editor.selectionModel.hasSelection()).isFalse()
@@ -764,30 +629,13 @@ internal class TerminalMouseEventsHandlingTest {
   inner class AlternateBuffer {
     @Test
     fun `click places the editor caret`(): Unit = doTest(isAlternateScreenBuffer = true) { fixture ->
-      fixture.setText("plain text")
-
-      val point = fixture.pointAt(column = 4)
-      val pressConsumed = fixture.press(point, InputEvent.BUTTON1_DOWN_MASK)
-      val releaseConsumed = fixture.release(point, 0)
-
-      assertThat(pressConsumed).isFalse()
-      assertThat(releaseConsumed).isFalse()
-      assertThat(fixture.reportedEvents).isEmpty()
-      assertThat(fixture.editor.caretModel.offset).isEqualTo(4)
+      assertPlainClickPlacesCaret(fixture)
     }
 
     @Test
     fun `click is reported when mouse reporting is enabled`(): Unit =
       doTest(isMouseReportingEnabled = true, isAlternateScreenBuffer = true) { fixture ->
-        fixture.setText("plain text")
-
-        val point = fixture.pointAt(column = 4)
-        val pressConsumed = fixture.press(point, InputEvent.BUTTON1_DOWN_MASK)
-        val releaseConsumed = fixture.release(point, 0)
-
-        assertThat(pressConsumed).isTrue()
-        assertThat(releaseConsumed).isTrue()
-        assertThat(fixture.reportedEvents).containsExactly(MouseEventKind.PRESSED, MouseEventKind.RELEASED)
+        assertPlainClickIsReported(fixture)
       }
 
     @Test
@@ -1243,6 +1091,20 @@ internal class TerminalMouseEventsHandlingTest {
       return pointAt((startOffset + endOffset) / 2)
     }
 
+    /** Sets the text "open link here", adds a hyperlink over "link" (offsets 5..9) and returns the middle point of the link. */
+    fun showHyperlink(isInvisible: Boolean = false): Point {
+      setText("open link here")
+      return addHyperlink(startOffset = 5, endOffset = 9, isInvisible = isInvisible)
+    }
+
+    /** Shows the hyperlink of [showHyperlink], hovers it and clears the effects of the hover. Returns the middle point of the link. */
+    fun showHoveredHyperlink(isInvisible: Boolean = false): Point {
+      val linkPoint = showHyperlink(isInvisible)
+      hover(linkPoint)
+      resetEffects()
+      return linkPoint
+    }
+
     /** The text attributes currently in effect for the hyperlink occupying [startOffset]..[endOffset]. */
     fun hyperlinkTextAttributes(startOffset: Int, endOffset: Int): TextAttributes {
       var result: TextAttributes? = null
@@ -1285,6 +1147,30 @@ internal class TerminalMouseEventsHandlingTest {
     /** Dispatches a mouse drag and returns whether it ended up consumed. */
     fun drag(point: Point, modifiers: Int): Boolean {
       return dispatch(MouseEventKind.DRAGGED, point, modifiers).isConsumed
+    }
+
+    /** Dispatches a plain left click: the press holds the left button, the release holds no modifier. */
+    fun click(point: Point): Consumed {
+      return Consumed(press = press(point, InputEvent.BUTTON1_DOWN_MASK), release = release(point, 0))
+    }
+
+    /** Dispatches a Ctrl click, or a Cmd click on macOS. The press and the release hold only that modifier. */
+    fun ctrlClick(point: Point): Consumed {
+      return Consumed(press = press(point, ctrlModifierMask()), release = release(point, ctrlModifierMask()))
+    }
+
+    /** Dispatches a plain left press at [from], a drag to [to] and a release at [to]. The release holds no modifier. */
+    fun pressDragRelease(from: Point, to: Point): Consumed {
+      val press = press(from, InputEvent.BUTTON1_DOWN_MASK)
+      val drag = drag(to, InputEvent.BUTTON1_DOWN_MASK)
+      return Consumed(press = press, drag = drag, release = release(to, 0))
+    }
+
+    /** Dispatches a press at [from], a drag to [to] and a release at [to]. Each event holds [modifiers]. */
+    fun pressDragRelease(from: Point, to: Point, modifiers: Int): Consumed {
+      val press = press(from, modifiers)
+      val drag = drag(to, modifiers)
+      return Consumed(press = press, drag = drag, release = release(to, modifiers))
     }
 
     private fun dispatch(kind: MouseEventKind, point: Point, modifiers: Int): MouseEvent = editor.dispatchMouseEvent(kind, point, modifiers)
@@ -1364,6 +1250,9 @@ private fun EditorImpl.pointAtCell(column: Int, row: Int = 0, xInCell: Float = 1
 private enum class MouseEventKind {
   PRESSED, RELEASED, MOVED, DRAGGED,
 }
+
+/** Whether each mouse event of a gesture ended up consumed. A click has no drag, so its [drag] is null. */
+private data class Consumed(val press: Boolean, val drag: Boolean? = null, val release: Boolean)
 
 /** Dispatches a mouse event to the editor, as AWT does, and returns the event. */
 private fun EditorImpl.dispatchMouseEvent(kind: MouseEventKind, point: Point, modifiers: Int, clickCount: Int = 1): MouseEvent {

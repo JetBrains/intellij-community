@@ -40,55 +40,16 @@ internal class TerminalMouseEventsGridTest {
   @Test
   fun `setupMouseEventsHandling forwards mouse press and release with grid coordinates`(): Unit =
     timeoutRunBlocking(context = Dispatchers.EDT) {
-      val editor = createEditor(columns = 20)
       val events = mutableListOf<MouseGridEvent>()
-      setupMouseEventsHandling(
-        editor = editor,
-        eventsHandler = RecordingTerminalMouseEventsHandler(events),
-        disposable = testRootDisposable,
-      )
-      editor.document.setText("abc")
+      val editor = createEditorWithMouseEventsHandling(text = "abc", events = events)
 
-      val characterGrid = (editor as EditorImpl).characterGrid ?: error("Character grid is not initialized")
       val mouseListener = editor.mouseListener
-      val cell0Point = Point((characterGrid.charWidth * 0.5).toInt(), editor.lineHeight / 2)
-      val cell1Point = Point((characterGrid.charWidth * 1.5).toInt(), editor.lineHeight / 2)
-      mouseListener.mousePressed(MouseEvent(editor.contentComponent,
-                                            MouseEvent.MOUSE_PRESSED,
-                                            System.currentTimeMillis(),
-                                            0,
-                                            cell0Point.x,
-                                            cell0Point.y,
-                                            1,
-                                            false,
-                                            MouseEvent.BUTTON1))
-      mouseListener.mouseReleased(MouseEvent(editor.contentComponent,
-                                             MouseEvent.MOUSE_RELEASED,
-                                             System.currentTimeMillis(),
-                                             0,
-                                             cell0Point.x,
-                                             cell0Point.y,
-                                             1,
-                                             false,
-                                             MouseEvent.BUTTON1))
-      mouseListener.mousePressed(MouseEvent(editor.contentComponent,
-                                            MouseEvent.MOUSE_PRESSED,
-                                            System.currentTimeMillis(),
-                                            0,
-                                            cell1Point.x,
-                                            cell1Point.y,
-                                            1,
-                                            false,
-                                            MouseEvent.BUTTON1))
-      mouseListener.mouseReleased(MouseEvent(editor.contentComponent,
-                                             MouseEvent.MOUSE_RELEASED,
-                                             System.currentTimeMillis(),
-                                             0,
-                                             cell1Point.x,
-                                             cell1Point.y,
-                                             1,
-                                             false,
-                                             MouseEvent.BUTTON1))
+      val cell0Point = editor.pointInGrid(cellX = 0.5)
+      val cell1Point = editor.pointInGrid(cellX = 1.5)
+      mouseListener.mousePressed(editor.mouseEvent(MouseEvent.MOUSE_PRESSED, cell0Point, clickCount = 1, button = MouseEvent.BUTTON1))
+      mouseListener.mouseReleased(editor.mouseEvent(MouseEvent.MOUSE_RELEASED, cell0Point, clickCount = 1, button = MouseEvent.BUTTON1))
+      mouseListener.mousePressed(editor.mouseEvent(MouseEvent.MOUSE_PRESSED, cell1Point, clickCount = 1, button = MouseEvent.BUTTON1))
+      mouseListener.mouseReleased(editor.mouseEvent(MouseEvent.MOUSE_RELEASED, cell1Point, clickCount = 1, button = MouseEvent.BUTTON1))
 
       assertThat(events).containsExactly(
         MouseGridEvent.Pressed(0, 0),
@@ -100,17 +61,10 @@ internal class TerminalMouseEventsGridTest {
 
   @Test
   fun `setupMouseEventsHandling forwards mouse wheel with grid coordinates`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val editor = createEditor(columns = 20)
     val events = mutableListOf<MouseGridEvent>()
-    setupMouseEventsHandling(
-      editor = editor,
-      eventsHandler = RecordingTerminalMouseEventsHandler(events),
-      disposable = testRootDisposable,
-    )
-    editor.document.setText("abc")
+    val editor = createEditorWithMouseEventsHandling(text = "abc", events = events)
 
-    val characterGrid = (editor as EditorImpl).characterGrid ?: error("Character grid is not initialized")
-    val point = Point((characterGrid.charWidth * 2.5).toInt(), editor.lineHeight / 2)
+    val point = editor.pointInGrid(cellX = 2.5)
     val wheelEvent = MouseWheelEvent(
       editor.scrollPane,
       MouseEvent.MOUSE_WHEEL,
@@ -133,28 +87,10 @@ internal class TerminalMouseEventsGridTest {
 
   @Test
   fun `setupMouseEventsHandling forwards mouse move with grid coordinates`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val editor = createEditor(columns = 20)
     val events = mutableListOf<MouseGridEvent>()
-    setupMouseEventsHandling(
-      editor = editor,
-      eventsHandler = RecordingTerminalMouseEventsHandler(events),
-      disposable = testRootDisposable,
-    )
-    editor.document.setText("abc")
+    val editor = createEditorWithMouseEventsHandling(text = "abc", events = events)
 
-    val characterGrid = (editor as EditorImpl).characterGrid ?: error("Character grid is not initialized")
-    val point = Point((characterGrid.charWidth * 1.5).toInt(), editor.lineHeight / 2)
-    val mouseEvent = MouseEvent(
-      editor.contentComponent,
-      MouseEvent.MOUSE_MOVED,
-      System.currentTimeMillis(),
-      0,
-      point.x,
-      point.y,
-      0,
-      false,
-      MouseEvent.NOBUTTON,
-    )
+    val mouseEvent = editor.mouseEvent(MouseEvent.MOUSE_MOVED, editor.pointInGrid(cellX = 1.5))
     editor.contentComponent.mouseMotionListeners.forEach { it.mouseMoved(mouseEvent) }
 
     assertThat(events).containsExactly(
@@ -164,27 +100,14 @@ internal class TerminalMouseEventsGridTest {
 
   @Test
   fun `setupMouseEventsHandling forwards mouse drag with grid coordinates`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
-    val editor = createEditor(columns = 20)
     val events = mutableListOf<MouseGridEvent>()
-    setupMouseEventsHandling(
-      editor = editor,
-      eventsHandler = RecordingTerminalMouseEventsHandler(events),
-      disposable = testRootDisposable,
-    )
-    editor.document.setText("abc")
+    val editor = createEditorWithMouseEventsHandling(text = "abc", events = events)
 
-    val characterGrid = (editor as EditorImpl).characterGrid ?: error("Character grid is not initialized")
-    val point = Point((characterGrid.charWidth * 2.5).toInt(), editor.lineHeight / 2)
-    val mouseEvent = MouseEvent(
-      editor.contentComponent,
+    val mouseEvent = editor.mouseEvent(
       MouseEvent.MOUSE_DRAGGED,
-      System.currentTimeMillis(),
-      InputEvent.BUTTON1_DOWN_MASK,
-      point.x,
-      point.y,
-      0,
-      false,
-      MouseEvent.BUTTON1,
+      editor.pointInGrid(cellX = 2.5),
+      modifiers = InputEvent.BUTTON1_DOWN_MASK,
+      button = MouseEvent.BUTTON1,
     )
     editor.contentComponent.mouseMotionListeners.forEach { it.mouseDragged(mouseEvent) }
 
@@ -196,48 +119,17 @@ internal class TerminalMouseEventsGridTest {
   @Test
   fun `setupMouseEventsHandling forwards mouse move over double-width character with grid coordinates`(): Unit =
     timeoutRunBlocking(context = Dispatchers.EDT) {
-      val editor = createEditor(columns = 20)
       val events = mutableListOf<MouseGridEvent>()
-      setupMouseEventsHandling(
-        editor = editor,
-        eventsHandler = RecordingTerminalMouseEventsHandler(events),
-        disposable = testRootDisposable,
-      )
-      editor.document.setText("a한b")
+      val editor = createEditorWithMouseEventsHandling(text = "a한b", events = events)
 
-      val characterGrid = (editor as EditorImpl).characterGrid ?: error("Character grid is not initialized")
-      val leftHalfPoint = Point((characterGrid.charWidth * 1.5).toInt(), editor.lineHeight / 2)
-      val rightHalfPoint = Point((characterGrid.charWidth * 2.5).toInt(), editor.lineHeight / 2)
+      val leftHalfPoint = editor.pointInGrid(cellX = 1.5)
+      val rightHalfPoint = editor.pointInGrid(cellX = 2.5)
 
       editor.contentComponent.mouseMotionListeners.forEach {
-        it.mouseMoved(
-          MouseEvent(
-            editor.contentComponent,
-            MouseEvent.MOUSE_MOVED,
-            System.currentTimeMillis(),
-            0,
-            leftHalfPoint.x,
-            leftHalfPoint.y,
-            0,
-            false,
-            MouseEvent.NOBUTTON,
-          )
-        )
+        it.mouseMoved(editor.mouseEvent(MouseEvent.MOUSE_MOVED, leftHalfPoint))
       }
       editor.contentComponent.mouseMotionListeners.forEach {
-        it.mouseMoved(
-          MouseEvent(
-            editor.contentComponent,
-            MouseEvent.MOUSE_MOVED,
-            System.currentTimeMillis(),
-            0,
-            rightHalfPoint.x,
-            rightHalfPoint.y,
-            0,
-            false,
-            MouseEvent.NOBUTTON,
-          )
-        )
+        it.mouseMoved(editor.mouseEvent(MouseEvent.MOUSE_MOVED, rightHalfPoint))
       }
 
       assertThat(events).containsExactly(
@@ -268,6 +160,21 @@ internal class TerminalMouseEventsGridTest {
     data class WheelMoved(val x: Int, val y: Int) : MouseGridEvent()
   }
 
+  /**
+   * Creates an editor of 20 columns, sets up [setupMouseEventsHandling] with a handler that records into [events],
+   * and then sets [text].
+   */
+  private fun createEditorWithMouseEventsHandling(text: String, events: MutableList<MouseGridEvent>): EditorImpl {
+    val editor = createEditor(columns = 20)
+    setupMouseEventsHandling(
+      editor = editor,
+      eventsHandler = RecordingTerminalMouseEventsHandler(events),
+      disposable = testRootDisposable,
+    )
+    editor.document.setText(text)
+    return editor as EditorImpl
+  }
+
   private fun createEditor(columns: Int): EditorEx {
     val scope = terminalProjectScope(project).childScope("TerminalOutputEditor")
     Disposer.register(testRootDisposable) { scope.cancel() }
@@ -282,4 +189,21 @@ internal class TerminalMouseEventsGridTest {
   companion object {
     private val projectFixture = projectFixture(openAfterCreation = true)
   }
+}
+
+/** A point in the middle of the first line, at [cellX] cells from the left edge. */
+private fun EditorImpl.pointInGrid(cellX: Double): Point {
+  val characterGrid = characterGrid ?: error("Character grid is not initialized")
+  return Point((characterGrid.charWidth * cellX).toInt(), lineHeight / 2)
+}
+
+/** A mouse event on the content component of the editor at [point]. */
+private fun EditorImpl.mouseEvent(
+  id: Int,
+  point: Point,
+  modifiers: Int = 0,
+  clickCount: Int = 0,
+  button: Int = MouseEvent.NOBUTTON,
+): MouseEvent {
+  return MouseEvent(contentComponent, id, System.currentTimeMillis(), modifiers, point.x, point.y, clickCount, false, button)
 }
