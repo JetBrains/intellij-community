@@ -48,6 +48,7 @@ import git4idea.validators.GitRefNameValidator
 import git4idea.workingTrees.GitWorkingTreesService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
@@ -118,7 +119,7 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
   }
 
   override val canCreateWorktree: Flow<Boolean> =
-    gitRemotesFlow(repository.project).map { GitWorkingTreesService.isWorktreeCreationSupported(repository) }
+    gitRemotesFlow(repository.project).map { GitWorkingTreesService.isWorktreeCreationSupported(repository) }.distinctUntilChanged()
 
   override suspend fun fetchAndCheckoutBranchInNewWorktree(
     details: GitLabMergeRequestFullDetails,

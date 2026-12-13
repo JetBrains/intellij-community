@@ -91,7 +91,7 @@ interface GitLabLocalRepository {
 
   /**
    * Whether the user can check out a branch of this repository in a new git worktree.
-   * The result depends on all the repositories of the project, so the flow emits again when they change.
+   * The result depends on all the repositories of the project. The flow emits again when a change of them changes the result.
    * It reads the repositories of the project and the worktree feature flag. It runs no git command.
    */
   val canCreateWorktree: Flow<Boolean>
