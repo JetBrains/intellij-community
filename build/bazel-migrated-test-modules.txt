@@ -478,6 +478,7 @@ kotlin.project-wizard.tests
 kotlin.project-wizard.tests.shared
 intellij.kotlin.navigation.tests
 kotlin.util.test-generator-fir
+kotlin.util.test-generator-api
 intellij.kotlin.highlighting.tests
 intellij.kotlin.compilerReferenceIndex.tests
 intellij.kotlin.refactorings.rename.tests
