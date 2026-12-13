@@ -8,11 +8,17 @@ import com.intellij.util.lang.UrlClassLoader;
 import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.TestOnly;
 
+import java.lang.ref.Reference;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Map;
 
 /**
  * Evicts Mockito's per-thread state so {@code _LastInSuiteTest.testProjectLeak} cannot follow a
  * chain through Mockito internals to a {@code Project} referenced by an argument of a stubbed call.
+ * <p>
+ * The cleanup resets the thread state of Mockito in each live thread, disables each inline mock,
+ * and removes the inline mocks that the garbage collector collected.
  * <p>
  * Mockito is invoked purely via reflection here so that
  * {@code intellij.platform.testFramework.common} does not need to depend on the mockito lib.
@@ -66,6 +72,8 @@ public final class MockitoThreadLocalCleanup {
     catch (Throwable t) {
       LOG.debug("Mockito reset on EDT skipped", t);
     }
+    ClassLoader mockitoClassLoader = b.resetMethod.getDeclaringClass().getClassLoader();
+    resetMockingProgressOfAllThreads(mockitoClassLoader);
     try {
       Object framework = b.frameworkMethod.invoke(null);
       if (framework != null) {
@@ -80,6 +88,96 @@ public final class MockitoThreadLocalCleanup {
     catch (Throwable t) {
       LOG.debug("Mockito.framework().clearInlineMocks() failed", t);
     }
+    removeCollectedInlineMocks(mockitoClassLoader);
+  }
+
+  /**
+   * Resets the thread state of Mockito in each live thread.
+   * <p>
+   * Each call of a mock keeps the call and its arguments in the thread state of the calling thread until the next call of a mock there.
+   * A pool thread, such as a worker of {@code Dispatchers.Default}, keeps them after the end of the test.
+   * A thread cannot remove the value of a {@link ThreadLocal} of another thread.
+   * Thus, the method finds the value in the table of the thread and resets it, and it changes no table.
+   * This needs {@code --add-opens java.base/java.lang=ALL-UNNAMED}. Without it, the method does nothing.
+   */
+  private static void resetMockingProgressOfAllThreads(ClassLoader mockitoClassLoader) {
+    try {
+      Field providerField = Class.forName(MOCKING_PROGRESS_CLASS, false, mockitoClassLoader).getDeclaredField("MOCKING_PROGRESS_PROVIDER");
+      providerField.setAccessible(true);
+      var provider = (ThreadLocal<?>)providerField.get(null);
+      Class<?> progressClass = Class.forName("org.mockito.internal.progress.MockingProgress", false, mockitoClassLoader);
+      Method reset = progressClass.getMethod("reset");
+      Method resetOngoingStubbing = progressClass.getMethod("resetOngoingStubbing");
+
+      Field threadLocalsField = Thread.class.getDeclaredField("threadLocals");
+      threadLocalsField.setAccessible(true);
+      Field tableField = null;
+      Field valueField = null;
+      for (Thread thread : Thread.getAllStackTraces().keySet()) {
+        Object threadLocals = threadLocalsField.get(thread);
+        if (threadLocals == null) {
+          continue;
+        }
+        if (tableField == null) {
+          tableField = threadLocals.getClass().getDeclaredField("table");
+          tableField.setAccessible(true);
+        }
+        var table = (Object[])tableField.get(threadLocals);
+        for (Object entry : table) {
+          if (!(entry instanceof Reference<?> reference) || reference.get() != provider) {
+            continue;
+          }
+          if (valueField == null) {
+            valueField = entry.getClass().getDeclaredField("value");
+            valueField.setAccessible(true);
+          }
+          Object progress = valueField.get(entry);
+          if (progressClass.isInstance(progress)) {
+            reset.invoke(progress);
+            resetOngoingStubbing.invoke(progress);
+          }
+        }
+      }
+    }
+    catch (Throwable t) {
+      LOG.debug("Mockito reset of all threads skipped", t);
+    }
+  }
+
+  /**
+   * Removes the entries of collected mocks from the map of the inline mock maker.
+   * <p>
+   * {@code clearInlineMocks} of Mockito 5 disables each live mock, but it skips the entry of a collected mock.
+   * That entry keeps the handler of the mock, with each stubbed call and its arguments.
+   * The map removes it only when Mockito creates the next mock.
+   */
+  private static void removeCollectedInlineMocks(ClassLoader mockitoClassLoader) {
+    try {
+      Object mockMaker = Class.forName("org.mockito.internal.configuration.plugins.Plugins", false, mockitoClassLoader)
+        .getMethod("getMockMaker").invoke(null);
+      // `InlineByteBuddyMockMaker` gives each call to `InlineDelegateByteBuddyMockMaker`, which holds the map.
+      Object delegate = readField(mockMaker, "inlineDelegateByteBuddyMockMaker");
+      Object mocks = readField(delegate == null ? mockMaker : delegate, "mocks");
+      if (mocks != null && readField(mocks, "target") instanceof Map<?, ?> target) {
+        target.keySet().removeIf(key -> key instanceof Reference<?> reference && reference.refersTo(null));
+      }
+    }
+    catch (Throwable t) {
+      LOG.debug("Removal of collected inline mocks skipped", t);
+    }
+  }
+
+  private static Object readField(Object owner, String name) throws ReflectiveOperationException {
+    for (Class<?> c = owner.getClass(); c != null; c = c.getSuperclass()) {
+      try {
+        Field field = c.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(owner);
+      }
+      catch (NoSuchFieldException ignored) {
+      }
+    }
+    return null;
   }
 
   /**

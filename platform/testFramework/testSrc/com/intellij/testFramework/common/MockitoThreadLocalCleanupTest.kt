@@ -4,6 +4,9 @@ package com.intellij.testFramework.common
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import java.lang.ref.WeakReference
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 /**
  * Each test runs [MockitoThreadLocalCleanup] in a class loader of its own.
@@ -41,10 +44,90 @@ class MockitoThreadLocalCleanupTest {
         .isInstanceOf(loader.loadClass("org.mockito.exceptions.misusing.DisabledMockException"))
     }
   }
+
+  @Test
+  fun `the cleanup releases the stubbed arguments of a collected inline mock`() {
+    val loader = IsolatedClassLoader()
+    withContextClassLoader(loader) {
+      val mockito = loader.loadClass("org.mockito.Mockito")
+      val targetClass = loader.loadClass(MockTarget::class.java.name)
+      // The thread state ends with the thread, so only the map of the inline mock maker keeps the stub.
+      lateinit var refs: Pair<WeakReference<Any>, WeakReference<Any>>
+      thread { refs = stubCallOfNewMock(mockito, targetClass) }.join()
+      val (mockRef, argumentRef) = refs
+      awaitCollected(mockRef)
+      assertThat(argumentRef.get()).describedAs("the map entry of the collected mock keeps the argument").isNotNull()
+
+      loader.callStatic(MockitoThreadLocalCleanup::class.java.name, "clearMockitoState")
+
+      awaitCollected(argumentRef)
+    }
+  }
+
+  @Test
+  fun `the cleanup releases the arguments that another live thread keeps in its thread state`() {
+    val loader = IsolatedClassLoader()
+    withContextClassLoader(loader) {
+      val mockito = loader.loadClass("org.mockito.Mockito")
+      val targetClass = loader.loadClass(MockTarget::class.java.name)
+      val mock = mockito.getMethod("mock", Class::class.java).invoke(null, targetClass)
+      val called = CountDownLatch(1)
+      val release = CountDownLatch(1)
+      lateinit var argumentRef: WeakReference<Any>
+      // The thread stays alive, as a pool thread does, and keeps the last call of a mock in its thread state.
+      val worker = thread {
+        argumentRef = callMock(targetClass, mock)
+        called.countDown()
+        release.await()
+      }
+      try {
+        called.await()
+
+        loader.callStatic(MockitoThreadLocalCleanup::class.java.name, "clearMockitoState")
+
+        awaitCollected(argumentRef)
+      }
+      finally {
+        release.countDown()
+        worker.join()
+      }
+    }
+  }
 }
 
 internal open class MockTarget {
   open fun call(): String = "real"
+
+  open fun take(@Suppress("unused") value: Any): String = "real"
+}
+
+/**
+ * Creates a mock, stubs its call with a new argument, and returns the weak references to the mock and to the argument.
+ */
+private fun stubCallOfNewMock(mockito: Class<*>, targetClass: Class<*>): Pair<WeakReference<Any>, WeakReference<Any>> {
+  val mock = mockito.getMethod("mock", Class::class.java).invoke(null, targetClass)
+  val argumentRef = callMock(targetClass, mock)
+  val stubbing = mockito.getMethod("when", Any::class.java).invoke(null, *arrayOf<Any?>(null))
+  targetClass.classLoader.loadClass("org.mockito.stubbing.OngoingStubbing").getMethod("thenReturn", Any::class.java)
+    .invoke(stubbing, "stub")
+  return WeakReference(mock) to argumentRef
+}
+
+private fun callMock(targetClass: Class<*>, mock: Any): WeakReference<Any> {
+  val argument = Any()
+  targetClass.getMethod("take", Any::class.java).invoke(mock, argument)
+  return WeakReference(argument)
+}
+
+private fun awaitCollected(reference: WeakReference<*>) {
+  repeat(50) {
+    if (reference.get() == null) {
+      return
+    }
+    System.gc()
+    Thread.sleep(10)
+  }
+  assertThat(reference.get()).describedAs("the object is collected").isNull()
 }
 
 private val MOCKITO_CLASSES = listOf(
