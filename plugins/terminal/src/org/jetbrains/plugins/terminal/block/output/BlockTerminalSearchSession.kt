@@ -66,6 +66,7 @@ class BlockTerminalSearchSession(
   private val livePreviewController: LivePreviewController = LivePreviewController(searchResults, this, disposable)
   private var isSearchInBlock = model.isSearchInBlock
 
+  // jscpd:ignore-start The New Terminal copy of TerminalSearchSession of the Reworked terminal goes away with the New Terminal.
   init {
     searchResults.matchesLimit = LivePreviewController.MATCHES_LIMIT
     livePreviewController.on()
@@ -111,6 +112,7 @@ class BlockTerminalSearchSession(
       component.updateActions()
     }
   }
+  // jscpd:ignore-end
 
   private fun createSearchComponent(): SearchReplaceComponent {
     return SearchReplaceComponent
@@ -157,6 +159,7 @@ class BlockTerminalSearchSession(
     updateMultiLineStateIfNeeded()
   }
 
+  // jscpd:ignore-start The New Terminal copy of TerminalSearchSession of the Reworked terminal goes away with the New Terminal.
   override fun searchResultsUpdated(sr: SearchResults) {
     if (sr.findModel == null) {
       return
@@ -303,6 +306,7 @@ class BlockTerminalSearchSession(
       else occurrences.lastOrNull()
     }
   }
+  // jscpd:ignore-end
 
   internal class SearchInBlockAction : Embeddable, TooltipDescriptionProvider,
                                       EditorHeaderToggleAction(TerminalBundle.message("search.in.block"),

@@ -108,6 +108,7 @@ class TerminalOutputView(
       component.setBounds(0, height - compHeight, width, compHeight)
     }
 
+    // jscpd:ignore-start The New Terminal copy of TerminalViewImpl.layoutSearchComponent goes away with the New Terminal.
     private fun layoutSearchComponent(component: Component) {
       val prefSize = component.preferredSize
       val maxSize = component.maximumSize
@@ -115,5 +116,6 @@ class TerminalOutputView(
       val compHeight = min(prefSize.height, maxSize.height)
       component.setBounds(width - compWidth, 0, compWidth, compHeight)
     }
+    // jscpd:ignore-end
   }
 }

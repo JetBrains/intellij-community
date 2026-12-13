@@ -215,6 +215,7 @@ class ShellCommandManager(
     /** Json with the following content [org.jetbrains.plugins.terminal.fus.TerminalShellInfoStatistics.ShellInfo] */
     SHELL_INFO;
 
+    // jscpd:ignore-start The New Terminal copy of TerminalShellIntegrationController parameter parsing goes away with the New Terminal.
     private val paramNameWithSeparator: String = "${paramName()}="
 
     private fun paramName(): String = name.lowercase(Locale.ENGLISH)
@@ -237,6 +238,7 @@ class ShellCommandManager(
     private fun getValueOrNull(nameAndValue: String?): String? {
       return nameAndValue?.takeIf { it.startsWith(paramNameWithSeparator) }?.substring(paramNameWithSeparator.length)
     }
+    // jscpd:ignore-end
 
     private fun <T> fail(): T = throw IllegalStateException("Cannot parse ${paramName()}")
   }

@@ -30,6 +30,7 @@ internal class TerminalLookupManagerListener : LookupManagerListener {
       .withPositionStrategy(LookupPositionStrategy.ONLY_ABOVE)
       .withMostRelevantOnTop(false)
       .withMaxVisibleItemsCount(object : ReadWriteProperty<LookupPresentation, Int> {
+        // jscpd:ignore-start The New Terminal copy of the frontend TerminalLookupManagerListener goes away with the New Terminal.
         override fun getValue(thisRef: LookupPresentation, property: KProperty<*>): Int {
           return TerminalUiSettingsManager.getInstance().maxVisibleCompletionItemsCount
         }
@@ -37,6 +38,7 @@ internal class TerminalLookupManagerListener : LookupManagerListener {
         override fun setValue(thisRef: LookupPresentation, property: KProperty<*>, value: Int) {
           TerminalUiSettingsManager.getInstance().maxVisibleCompletionItemsCount = max(5, value)
         }
+        // jscpd:ignore-end
       })
       .build()
     lookup.addLookupListener(TerminalCompletionLookupListener())

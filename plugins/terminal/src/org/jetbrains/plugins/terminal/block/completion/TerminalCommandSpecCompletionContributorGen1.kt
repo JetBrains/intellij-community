@@ -227,6 +227,7 @@ internal class TerminalCommandSpecCompletionContributorGen1 : CompletionContribu
    */
   private fun expandAliases(tokens: List<String>, aliases: Map<String, String>, context: TerminalCompletionContext): List<String> {
     // If there is only one token, we should not to expand it, because it is incomplete (e.g. `gi|`)
+    // jscpd:ignore-start The New Terminal copy of TerminalCommandSpecCompletionContributor.expandAliases goes away with the New Terminal.
     if (aliases.isEmpty() || tokens.size < 2) {
       return tokens
     }
@@ -247,6 +248,7 @@ internal class TerminalCommandSpecCompletionContributorGen1 : CompletionContribu
     }
     val expandedTokens = context.shellSupport.getCommandTokens(context.project, command.toString())
     return expandedTokens + tokens.last() // add an incomplete token to the end
+    // jscpd:ignore-end
   }
 
   private fun ShellCompletionSuggestion.toLookupElement(shellType: ShellType): LookupElement {

@@ -133,6 +133,7 @@ internal abstract class TerminalEventDispatcher(
     @Language("devkit-action-id")
     @NonNls
     private val ACTIONS_TO_SKIP = listOf(
+      // jscpd:ignore-start The New Terminal copy of the frontend TerminalEventDispatcher action list goes away with the New Terminal.
       "ActivateTerminalToolWindow",
       "ActivateProjectToolWindow",
       "ActivateFavoritesToolWindow",
@@ -180,6 +181,7 @@ internal abstract class TerminalEventDispatcher(
       "ResizeToolWindowUp",
       "ResizeToolWindowDown",
       "MaximizeToolWindow",
+      // jscpd:ignore-end
       "TerminalIncreaseFontSize",
       "TerminalDecreaseFontSize",
       "TerminalResetFontSize",

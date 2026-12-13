@@ -31,6 +31,7 @@ import kotlin.math.min
 @ApiStatus.Internal
 class PowerShellCompletionContributor : CompletionContributor(), DumbAware {
   override fun fillCompletionVariants(parameters: CompletionParameters, result: CompletionResultSet) {
+    // jscpd:ignore-start The New Terminal copy of the checks in TerminalCommandSpecCompletionContributorGen1 goes away with the New Terminal.
     val session = parameters.editor.getUserData(BlockTerminalSession.KEY) ?: return
     val completionServices = parameters.editor.getUserData(TerminalCommandCompletionServices.KEY) ?: return
     val promptModel = parameters.editor.terminalPromptModel ?: return
@@ -43,6 +44,7 @@ class PowerShellCompletionContributor : CompletionContributor(), DumbAware {
       result.stopHere()
       return
     }
+    // jscpd:ignore-end
 
     // stop even if we can't suggest something to not execute contributors from the ShellScript plugin
     result.stopHere()
