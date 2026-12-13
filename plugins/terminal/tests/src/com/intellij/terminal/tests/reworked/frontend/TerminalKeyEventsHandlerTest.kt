@@ -4,8 +4,6 @@ import com.intellij.ide.IdeEventQueue
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.ex.EditorEx
-import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.frontend.view.TerminalKeyEvent
 import com.intellij.terminal.frontend.view.TerminalKeyEventsListener
@@ -24,16 +22,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.block.reworked.TerminalSessionModelImpl
-import org.jetbrains.plugins.terminal.session.impl.TerminalInputEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.KeyEventProcessingResultDto
@@ -540,35 +532,18 @@ internal class TerminalKeyEventsHandlerTest {
     }
   }
 
-  private class RecordingTerminalSession(
-    override val coroutineScope: CoroutineScope,
-  ) : TerminalSession {
+  private class RecordingTerminalSession(coroutineScope: CoroutineScope) : InputRecordingTerminalSession(coroutineScope) {
     private val processResults = ArrayDeque<KeyEventProcessingResultDto>()
     val processedEvents = mutableListOf<KeyEvent>()
-    val inputEvents = Channel<TerminalInputEvent>(Channel.UNLIMITED)
 
     fun enqueueResult(result: KeyEventProcessingResultDto) {
       processResults.addLast(result)
-    }
-
-    override fun processMouseEvent(e: java.awt.event.MouseEvent, x: Int, y: Int): ByteArray? {
-      error("Unexpected processMouseEvent call")
     }
 
     override fun processKeyEvent(e: KeyEvent): KeyEventProcessingResultDto {
       processedEvents += e
       return processResults.removeFirstOrNull() ?: KeyEventProcessingResultDto.Unhandled
     }
-
-    override suspend fun getInputChannel(): SendChannel<TerminalInputEvent> = inputEvents
-
-    override suspend fun getOutputFlow(): Flow<List<TerminalOutputEvent>> = emptyFlow()
-
-    override suspend fun hasRunningCommands(): Boolean = false
-
-    override val isClosed: Boolean = false
-    override val eelDescriptor: EelDescriptor = LocalEelDescriptor
-    override val processId: Long = 42L
   }
 
   private class RecordingTypeAhead : TerminalTypeAhead {

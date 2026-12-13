@@ -1,8 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend
 
-import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.frontend.view.impl.TerminalInput
 import com.intellij.terminal.frontend.view.impl.TerminalKeyEncodingManager
@@ -10,23 +8,15 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.block.reworked.TerminalSessionModelImpl
-import org.jetbrains.plugins.terminal.session.impl.TerminalInputEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalOutputEvent
-import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.KeyEventProcessingResultDto
 import org.jetbrains.plugins.terminal.util.wrapInBracketedPaste
 import org.jetbrains.plugins.terminal.view.impl.TerminalSendTextOptions
 import org.junit.jupiter.api.Test
 import java.awt.event.KeyEvent
-import java.awt.event.MouseEvent
 import java.nio.charset.StandardCharsets
 import kotlin.time.Duration.Companion.seconds
 
@@ -86,21 +76,7 @@ internal class TerminalBracketedPasteTest {
     }
   }
 
-  private class RecordingTerminalSession(override val coroutineScope: CoroutineScope) : TerminalSession {
-    val inputEvents = Channel<TerminalInputEvent>(Channel.UNLIMITED)
-
-    override fun processMouseEvent(e: MouseEvent, x: Int, y: Int): ByteArray? = error("Unexpected processMouseEvent call")
-
+  private class RecordingTerminalSession(coroutineScope: CoroutineScope) : InputRecordingTerminalSession(coroutineScope) {
     override fun processKeyEvent(e: KeyEvent): KeyEventProcessingResultDto = error("Unexpected processKeyEvent call")
-
-    override suspend fun getInputChannel(): SendChannel<TerminalInputEvent> = inputEvents
-
-    override suspend fun getOutputFlow(): Flow<List<TerminalOutputEvent>> = emptyFlow()
-
-    override suspend fun hasRunningCommands(): Boolean = false
-
-    override val isClosed: Boolean = false
-    override val eelDescriptor: EelDescriptor = LocalEelDescriptor
-    override val processId: Long = 42L
   }
 }
