@@ -2,6 +2,7 @@
 package com.intellij.codeInspection.tests.kotlin;
 
 import com.intellij.codeInspection.blockingCallsDetection.BlockingMethodInNonBlockingContextInspection;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
 
 
@@ -10,19 +11,28 @@ import static com.intellij.codeInspection.blockingCallsDetection.BlockingMethodI
 
 public class KotlinBlockingCallDetectionTest extends JavaCodeInsightFixtureTestCase {
   @Override
+  protected boolean runInDispatchThread() {
+    return false;
+  }
+
+  @Override
   protected void setUp() throws Exception {
-    super.setUp();
-    BlockingMethodInNonBlockingContextInspection myInspection = new BlockingMethodInNonBlockingContextInspection();
-    myInspection.myBlockingAnnotations = DEFAULT_BLOCKING_ANNOTATIONS;
-    myInspection.myNonBlockingAnnotations = DEFAULT_NONBLOCKING_ANNOTATIONS;
-    myFixture.enableInspections(myInspection);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      super.setUp();
+      BlockingMethodInNonBlockingContextInspection myInspection = new BlockingMethodInNonBlockingContextInspection();
+      myInspection.myBlockingAnnotations = DEFAULT_BLOCKING_ANNOTATIONS;
+      myInspection.myNonBlockingAnnotations = DEFAULT_NONBLOCKING_ANNOTATIONS;
+      myFixture.enableInspections(myInspection);
+    });
   }
 
   public void testKotlinAnnotationDetection() {
-    myFixture.addClass("package org.jetbrains.annotations;\n" +
-                       "public @interface Blocking {}");
-    myFixture.addClass("package org.jetbrains.annotations;\n" +
-                       "public @interface NonBlocking {}");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.addClass("package org.jetbrains.annotations;\n" +
+                         "public @interface Blocking {}");
+      myFixture.addClass("package org.jetbrains.annotations;\n" +
+                         "public @interface NonBlocking {}");
+    });
     myFixture.addFileToProject("/TestKotlinAnnotationDetection.kt",
                                """
                                  import org.jetbrains.annotations.Blocking
@@ -38,8 +48,10 @@ public class KotlinBlockingCallDetectionTest extends JavaCodeInsightFixtureTestC
   }
 
   public void testKotlinThrowsTypeDetection() {
-    myFixture.addClass("package org.jetbrains.annotations;\n" +
-                       "public @interface NonBlocking {}");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.addClass("package org.jetbrains.annotations;\n" +
+                         "public @interface NonBlocking {}");
+    });
 
     myFixture.configureByText("/TestKotlinThrowsTypeDetection.kt",
                               """
@@ -57,23 +69,25 @@ public class KotlinBlockingCallDetectionTest extends JavaCodeInsightFixtureTestC
   }
 
   public void testDelegatingConstructor() {
-    myFixture.addClass("package org.jetbrains.annotations;\n" +
-                       "public @interface Blocking {}");
-    myFixture.addClass("package org.jetbrains.annotations;\n" +
-                       "public @interface NonBlocking {}");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.addClass("package org.jetbrains.annotations;\n" +
+                         "public @interface Blocking {}");
+      myFixture.addClass("package org.jetbrains.annotations;\n" +
+                         "public @interface NonBlocking {}");
 
-    myFixture.addClass("""
-                           import org.jetbrains.annotations.*;
-                         
-                           public class BlockingCtrClass {
-                              @Blocking
-                              BlockingCtrClass() {
-                              }
-                         
-                              public static class Intermediate extends BlockingCtrClass {}
-                           }
-                         """
-    );
+      myFixture.addClass("""
+                             import org.jetbrains.annotations.*;
+
+                             public class BlockingCtrClass {
+                                @Blocking
+                                BlockingCtrClass() {
+                                }
+
+                                public static class Intermediate extends BlockingCtrClass {}
+                             }
+                           """
+      );
+    });
 
     myFixture.configureByText("file.kt",
                               """
