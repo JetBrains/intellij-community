@@ -1988,6 +1988,7 @@ private fun collectComponentPlan(
       bundledPluginLayouts = getPluginLayoutsByJpsModuleNames(getBundledPluginModules(properties, outputProvider), properties.productLayout),
       publishedPluginLayouts = publishedPluginLayouts,
       communityRoot = index.communityRoot,
+      projectRoot = index.projectRoot,
       label = { checkoutFileLabel(it, index) },
     )
   }

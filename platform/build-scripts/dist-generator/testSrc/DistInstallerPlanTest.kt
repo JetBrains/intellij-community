@@ -9,12 +9,17 @@ import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
 /** The installer facts of a plan: the ZKM runs and the published plugins whose component is per platform. */
 @Suppress("DEPRECATION")
 class DistInstallerPlanTest {
+  @TempDir
+  lateinit var root: Path
+
   /** Gives each name of the content modules as `<name>.jar`, after one fixed jar, as `getPlatformJarNamesToScramble` does. */
   private val zkm = object : DistZkmSupport {
     override fun platformJarNamesToScramble(contentModulesToScramble: Collection<String>): List<String> {
@@ -45,6 +50,10 @@ class DistInstallerPlanTest {
       spec.scramble("lib/other.jar")
     }
 
+    // The default stub of `intellij.other` exists, and the default stub of `intellij.bundled` does not.
+    Files.createDirectories(root.resolve("plugins/other/build"))
+    Files.writeString(root.resolve("plugins/other/build/script.zkm.stub"), "")
+
     val plan = plan(
       layout = layout,
       bundledPluginLayouts = listOf(bundled, coScrambled, PluginLayout.pluginAuto("intellij.plain") {}),
@@ -67,7 +76,7 @@ class DistInstallerPlanTest {
         "intellij.other" to InstallerZkmPlugin(
           directory = "other",
           jars = listOf("plugins/other/lib/other.jar"),
-          scriptStub = null,
+          scriptStub = "//plugins/other/build:script.zkm.stub",
           classpathPlugins = emptyList(),
           bundled = false,
         ),
@@ -109,7 +118,7 @@ class DistInstallerPlanTest {
         |                jars = [
         |                    "plugins/other/lib/other.jar",
         |                ],
-        |                script_stub = None,
+        |                script_stub = "//plugins/other/build:script.zkm.stub",
         |                classpath_plugins = [],
         |                bundled = False,
         |            ),
@@ -137,7 +146,7 @@ class DistInstallerPlanTest {
 
   @Test
   fun `the platform run takes the alternative script stub of the product`() {
-    val properties = SyntheticProductProperties().apply { alternativeScrambleStubPath = ROOT.resolve("split/script.zkm.stub") }
+    val properties = SyntheticProductProperties().apply { alternativeScrambleStubPath = root.resolve("split/script.zkm.stub") }
 
     assertThat(plan(properties = properties).scriptStub).isEqualTo("//split:script.zkm.stub")
   }
@@ -162,7 +171,7 @@ class DistInstallerPlanTest {
     assertThatThrownBy { plan(publishedPluginLayouts = listOf(published)) }.hasMessageContaining("'intellij.published'")
   }
 
-  /** The plan of a product below [ROOT]. A label is the path relative to [ROOT] with the file name after a colon. */
+  /** The plan of a product below [root]. A label is the path relative to [root] with the file name after a colon. */
   private fun plan(
     properties: SyntheticProductProperties = SyntheticProductProperties(),
     layout: PlatformLayout = PlatformLayout(),
@@ -177,8 +186,9 @@ class DistInstallerPlanTest {
       layout = layout,
       bundledPluginLayouts = bundledPluginLayouts,
       publishedPluginLayouts = publishedPluginLayouts,
-      communityRoot = ROOT.resolve("community"),
-      label = { file -> "//${ROOT.relativize(file.parent).invariantSeparatorsPathString}:${file.fileName}" },
+      communityRoot = root.resolve("community"),
+      projectRoot = root,
+      label = { file -> "//${root.relativize(file.parent).invariantSeparatorsPathString}:${file.fileName}" },
     )
   }
 
@@ -201,9 +211,5 @@ class DistInstallerPlanTest {
     val zips = installerPluginZips(publishedPluginLayouts = layouts, platformComponents = setOf("intellij.native", "intellij.agents", "intellij.laf"))
 
     assertThat(zips).isEqualTo(InstallerPluginZips(perPlatform = listOf("intellij.native"), hostVariant = listOf("intellij.agents", "intellij.laf")))
-  }
-
-  private companion object {
-    val ROOT: Path = Path.of("/repo")
   }
 }

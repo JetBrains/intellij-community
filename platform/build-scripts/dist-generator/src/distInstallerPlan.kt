@@ -8,6 +8,7 @@ import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.collectCoScramblePluginLayouts
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.TreeMap
 import java.util.TreeSet
@@ -51,7 +52,10 @@ internal data class InstallerZkmPlugin(
   @JvmField val directory: String,
   /** The jars that the run scrambles. */
   @JvmField val jars: List<String>,
-  /** The `zkmScriptStub` of the layout, or `null` for the default stub `plugins/<directory>/build/script.zkm.stub`. */
+  /**
+   * The script stub of the run: `zkmScriptStub` of the layout, else `plugins/<directory>/build/script.zkm.stub` as
+   * `scramblePlugin` takes it. `null` when no such file exists.
+   */
   @JvmField val scriptStub: String?,
   /** The main modules of `scrambleClasspathPlugin`, whose jars join the classpath of the run. */
   @JvmField val classpathPlugins: List<String>,
@@ -67,7 +71,7 @@ internal data class InstallerZkmPlugin(
  * bundled or published plugin with `pathsToScramble` gets a run of its own, as `scrambleAlreadyLaidOutPlugins` gives it.
  * A published plugin never scrambles with the platform, as
  * `validateCoScramblePluginsAreNotPublished` states. [communityRoot] resolves the community-relative paths of a layout,
- * and [label] gives the label of a checkout file.
+ * [projectRoot] resolves the default script stub of a plugin, and [label] gives the label of a checkout file.
  */
 internal fun installerZkmPlan(
   product: String,
@@ -78,6 +82,7 @@ internal fun installerZkmPlan(
   bundledPluginLayouts: Collection<PluginLayout>,
   publishedPluginLayouts: Collection<PluginLayout>,
   communityRoot: Path,
+  projectRoot: Path,
   label: (Path) -> String,
 ): InstallerZkmPlan {
   val libJars = layout.includedModules.mapTo(HashSet()) { it.relativeOutputFile }
@@ -110,7 +115,7 @@ internal fun installerZkmPlan(
     val run = InstallerZkmPlugin(
       directory = plugin.directoryName,
       jars = plugin.pathsToScramble.map { "plugins/${plugin.directoryName}/$it" },
-      scriptStub = plugin.zkmScriptStub?.let { label(communityRoot.resolve(it).normalize()) },
+      scriptStub = pluginScriptStub(plugin, communityRoot, projectRoot)?.let(label),
       classpathPlugins = classpathPlugins,
       bundled = bundled,
     )
@@ -126,6 +131,12 @@ internal fun installerZkmPlan(
     coScrambleScriptIncludes = coScrambleScriptIncludes,
     plugins = plugins,
   )
+}
+
+/** The script stub of the run of [plugin], or `null` when the default stub does not exist, see [InstallerZkmPlugin.scriptStub]. */
+private fun pluginScriptStub(plugin: PluginLayout, communityRoot: Path, projectRoot: Path): Path? {
+  plugin.zkmScriptStub?.let { return communityRoot.resolve(it).normalize() }
+  return projectRoot.resolve("plugins/${plugin.directoryName}/build/script.zkm.stub").takeIf { Files.isRegularFile(it) }
 }
 
 /** The script stub of the platform run without `alternativeScrambleStubPath`, relative to the community root, as `scramblePlatform` states it. */
