@@ -234,7 +234,8 @@ open class SelfElementInfo internal constructor(
   }
 
   override fun getRange(manager: SmartPointerManagerEx): Segment? {
-    if (hasRange()) {
+    val state = currentState()
+    if (state != null && state.hasRange) {
       val document = documentToSynchronize
       if (document != null) {
         val documentManager = manager.psiDocumentManager
@@ -247,7 +248,7 @@ open class SelfElementInfo internal constructor(
         }
       }
     }
-    return calcPsiRange()
+    return state.psiRange()
   }
 
   override fun toString(): String {
