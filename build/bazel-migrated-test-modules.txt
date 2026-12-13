@@ -473,6 +473,7 @@ kotlin.completion.tests.shared
 intellij.kotlin.codeInsight.tests
 intellij.kotlin.featuresTrainer.tests
 kotlin.project-wizard.tests
+kotlin.project-wizard.tests.shared
 intellij.kotlin.navigation.tests
 kotlin.util.test-generator-fir
 intellij.kotlin.highlighting.tests
