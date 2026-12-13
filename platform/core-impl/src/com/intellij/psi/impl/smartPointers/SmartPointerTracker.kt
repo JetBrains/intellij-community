@@ -130,10 +130,11 @@ class SmartPointerTracker(initialModCount: Long) {
   @Synchronized
   internal fun getUpdatedRange(
     info: SelfElementInfo,
+    state: SelfElementState,
     document: FrozenDocument,
     events: List<DocumentEvent>,
   ): Segment? {
-    return markerCache.getUpdatedRange(info, document, events)
+    return markerCache.getUpdatedRange(info, state, document, events)
   }
 
   /** Moves the stub-based [info] to the range of the AST [element] and marks the cached ranges as changed. */

@@ -243,7 +243,7 @@ open class SelfElementInfo internal constructor(
         if (!events.isEmpty()) {
           val tracker = manager.getTracker(virtualFile)
           if (tracker != null) {
-            return tracker.getUpdatedRange(this, documentManager.getLastCommittedDocument(document) as FrozenDocument, events)
+            return tracker.getUpdatedRange(this, state, documentManager.getLastCommittedDocument(document) as FrozenDocument, events)
           }
         }
       }

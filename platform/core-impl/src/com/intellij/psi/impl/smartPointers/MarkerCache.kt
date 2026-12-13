@@ -40,8 +40,9 @@ internal class MarkerCache(
       // cache is missing, built for a different baseline, or ahead of eventCount.
       // apply all events from scratch.
       val infos = myPointers.getSortedInfos()
-      val markers = createMarkers(infos)
-      val initial = MarkerRanges(0, frozen, frozen, infos, markers)
+      val states = Array(infos.size) { infos[it].currentState() }
+      val markers = createMarkers(infos, states)
+      val initial = MarkerRanges(0, frozen, frozen, infos, states, markers)
       initial.applyEvents(events)
     }
 
@@ -69,10 +70,10 @@ internal class MarkerCache(
   /**
    * infers the up-to-date range for the given segment in the given containingFile, and the frozen document after applying the given events.
    */
-  fun getUpdatedRange(info: SelfElementInfo, frozen: FrozenDocument, events: List<DocumentEvent>): TextRange? {
+  fun getUpdatedRange(info: SelfElementInfo, state: SelfElementState, frozen: FrozenDocument, events: List<DocumentEvent>): TextRange? {
     @Suppress("UNCHECKED_CAST")
     val struct = getUpdatedMarkers(frozen, events as List<DocumentEventImpl>)
-    val updated = struct.findManualMarker(info) ?: return null
+    val updated = struct.findManualMarker(info, state) ?: return null
     return UnfairTextRange(updated.startOffset, updated.endOffset)
   }
 
@@ -103,6 +104,8 @@ internal class MarkerCache(
      * The list is sorted by [SelfElementInfoComparator].
      */
     val mySortedInfos: List<SelfElementInfo>,
+    /** The states of [mySortedInfos] that the sort and [myMarkers] are based on. */
+    val myStates: Array<SelfElementState?>,
     /**
      * Manual markers for [mySortedInfos].
      * Their state is updated by applying [myEventCount] events.
@@ -138,15 +141,25 @@ internal class MarkerCache(
           }
         }
       }
-      return MarkerRanges(myEventCount + events.size, myInitialFrozen, frozen, mySortedInfos, resultMarkers)
+      return MarkerRanges(myEventCount + events.size, myInitialFrozen, frozen, mySortedInfos, myStates, resultMarkers)
     }
 
     /**
-     * Finds the manual marker for the given [SelfElementInfo].
+     * Finds the manual marker for [info], whose current state is [state].
      */
-    fun findManualMarker(info: SelfElementInfo): ManualRangeMarker? {
-      val i = mySortedInfos.binarySearch(info, INFO_COMPARATOR)
-      return if (i >= 0) myMarkers[i] else null
+    fun findManualMarker(info: SelfElementInfo, state: SelfElementState): ManualRangeMarker? {
+      var low = 0
+      var high = mySortedInfos.size - 1
+      while (low <= high) {
+        val mid = (low + high) ushr 1
+        val cmp = compareStates(mySortedInfos[mid], myStates[mid], info, state)
+        when {
+          cmp < 0 -> low = mid + 1
+          cmp > 0 -> high = mid - 1
+          else -> return myMarkers[mid]
+        }
+      }
+      return null
     }
   }
 
@@ -183,19 +196,19 @@ internal class MarkerCache(
       return (if (info1.isGreedy(state1)) 1 else 0) - (if (info2.isGreedy(state2)) 1 else 0)
     }
 
-    private fun createMarkers(infos: List<SelfElementInfo>): Array<ManualRangeMarker?> {
+    private fun createMarkers(infos: List<SelfElementInfo>, states: Array<SelfElementState?>): Array<ManualRangeMarker?> {
       val markers = arrayOfNulls<ManualRangeMarker>(infos.size)
       var i = 0
       while (i < markers.size) {
         val info = infos[i]
-        val state = info.currentState()
+        val state = states[i]
         val greedy = info.isGreedy(state)
         val start = state?.startOffset ?: -1
         val end = state?.endOffset ?: -1
         markers[i] = ManualRangeMarker(start, end, greedy, greedy, !greedy, null)
 
         i++
-        while (i < markers.size && rangeEquals(infos[i], start, end, greedy)) {
+        while (i < markers.size && rangeEquals(infos[i], states[i], start, end, greedy)) {
           markers[i] = markers[i - 1]
           i++
         }
@@ -203,8 +216,7 @@ internal class MarkerCache(
       return markers
     }
 
-    private fun rangeEquals(info: SelfElementInfo, start: Int, end: Int, greedy: Boolean): Boolean {
-      val state = info.currentState()
+    private fun rangeEquals(info: SelfElementInfo, state: SelfElementState?, start: Int, end: Int, greedy: Boolean): Boolean {
       return start == (state?.startOffset ?: -1) && end == (state?.endOffset ?: -1) && greedy == info.isGreedy(state)
     }
 
