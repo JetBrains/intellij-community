@@ -125,15 +125,13 @@ fun doAutoImportTest(
                     val runCount = InTextDirectivesUtils.getPrefixedInt(originalText, "// RUN_COUNT:") ?: 1
 
                     nameCountToUseStarImport?.let { readAction { (file as KtFile).kotlinCustomSettings }.NAME_COUNT_TO_USE_STAR_IMPORT = it }
-                    withContext(Dispatchers.EDT) {
-                        repeat(runCount) {
-                            // same as myFixture.doHighlighting() but allow to change PSI during highlighting (due to addUnambiguousImportsOnTheFly)
-                            CodeInsightTestFixtureImpl.instantiateAndRun(
-                                fixture.file,
-                                fixture.editor, intArrayOf(),
-                                /* canChange */ true
-                            )
-                        }
+                    repeat(runCount) {
+                        // Allow the auto-import pass to change the file during highlighting.
+                        CodeInsightTestFixtureImpl.instantiateAndRun(
+                            fixture.file,
+                            fixture.editor, intArrayOf(),
+                            /* canChange */ true
+                        )
                     }
                     DaemonCodeAnalyzerImpl.waitForLazyQuickFixesUnderCaret(project, fixture.editor)
                 } finally {
