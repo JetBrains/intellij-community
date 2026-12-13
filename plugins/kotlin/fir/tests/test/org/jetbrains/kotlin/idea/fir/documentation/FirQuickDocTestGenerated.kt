@@ -170,6 +170,12 @@ abstract class FirQuickDocTestGenerated {
         }
 
         @Test
+        @TestMetadata("ContextReceiverSyntax.kt")
+        fun testContextReceiverSyntax() {
+            runTest("../../idea/tests/testData/editor/quickDoc/ContextReceiverSyntax.kt")
+        }
+
+        @Test
         @TestMetadata("DataClass.kt")
         fun testDataClass() {
             runTest("../../idea/tests/testData/editor/quickDoc/DataClass.kt")

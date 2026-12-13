@@ -48,6 +48,7 @@ object ContextParameterUtils {
      */
     fun isConvertibleContextParameter(ktParameter: KtParameter): Boolean {
         if (!ktParameter.languageVersionSettings.supportsFeature(LanguageFeature.ContextParameters)) return false
+        if (ktParameter.nameIdentifier == null) return false
         val contextParameterList = ktParameter.parent as? KtContextParameterList ?: return false
         val contextParameterListOwner = contextParameterList.ownerDeclaration
         return contextParameterListOwner is KtCallableDeclaration

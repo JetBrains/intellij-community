@@ -100,6 +100,7 @@ jvm_library(
         "//platform/analysis-impl",
         "//plugins/kotlin/kotlin.searching",
         "//java/java-psi-impl:psi-impl",
+        "//platform/statistics",
     ],
 )
 ### auto-generated section `build intellij.kotlin.analysis.platform` end

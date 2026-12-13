@@ -53,7 +53,6 @@ import org.jetbrains.kotlin.idea.util.positionContext.KotlinTypeNameReferencePos
 import org.jetbrains.kotlin.idea.util.positionContext.KotlinValueParameterPositionContext
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
-import org.jetbrains.kotlin.psi.KtContextReceiver
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
@@ -275,7 +274,7 @@ internal class K2VariableOrParameterNameWithTypeCompletionContributor : K2Simple
     }
 
     private fun shouldOfferParameterNames(contextElement: KtElement): Boolean = when (contextElement) {
-        is KtParameter, is KtContextReceiver, is KtProperty -> true
+        is KtParameter, is KtProperty -> true
         else -> false
     }
 
@@ -326,10 +325,11 @@ internal class K2VariableOrParameterNameWithTypeCompletionContributor : K2Simple
     private fun getDeclarationFromReceiverTypeReference(typeReference: KtTypeReference): KtElement? {
         val parent = typeReference.parent
 
-        if (parent is KtContextReceiver && typeReference.languageVersionSettings.supportsFeature(LanguageFeature.ContextParameters)) {
-            // Context parameters have an awkward PSI structure to stay somewhat compatible with the abandoned context receivers.
-            // They are still KtContextReceiver in the PSI tree, and they do not have a KtParameter until typing the `:`.
-            // Due to this, we cannot return the parameter here, so we instead return the context receiver itself.
+        if (parent is KtParameter && parent.isContextParameter && parent.nameIdentifier == null &&
+            typeReference.languageVersionSettings.supportsFeature(LanguageFeature.ContextParameters)
+        ) {
+            // In `fun foo(f<caret>)`, the parser reads `f` as the name of a value parameter, but in `context(f<caret>)`,
+            // it reads `f` as the type of a context parameter without a name: offer `name: Type` for that parameter
             return parent
         } else {
             return (parent as? KtCallableDeclaration)?.takeIf { it.receiverTypeReference == typeReference } as? KtProperty

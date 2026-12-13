@@ -1174,6 +1174,12 @@ abstract class K2UnusedSymbolHighlightingTestGenerated {
         }
 
         @Test
+        @TestMetadata("contextReceiverSyntax.kt")
+        fun testContextReceiverSyntax() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameter/contextReceiverSyntax.kt")
+        }
+
+        @Test
         @TestMetadata("contextualPropertyConsumed.kt")
         fun testContextualPropertyConsumed() {
             runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameter/contextualPropertyConsumed.kt")

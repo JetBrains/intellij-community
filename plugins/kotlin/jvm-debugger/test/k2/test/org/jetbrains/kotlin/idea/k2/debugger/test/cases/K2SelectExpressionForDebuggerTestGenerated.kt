@@ -194,6 +194,12 @@ abstract class K2SelectExpressionForDebuggerTestGenerated {
         }
 
         @Test
+        @TestMetadata("contextParameter.kt")
+        fun testContextParameter() {
+            runTest("../testData/selectExpression/contextParameter.kt")
+        }
+
+        @Test
         @TestMetadata("elvis.kt")
         fun testElvis() {
             runTest("../testData/selectExpression/elvis.kt")

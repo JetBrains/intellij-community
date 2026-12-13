@@ -3,7 +3,6 @@ package org.jetbrains.kotlin.idea.k2.codeinsight.quickDoc
 
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
-import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.rendering.KaPiece
 import org.jetbrains.kotlin.analysis.api.rendering.KaPieceRenderer
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
@@ -54,7 +53,6 @@ import org.jetbrains.kotlin.idea.util.withShortNames
 import org.jetbrains.kotlin.lexer.KtModifierKeywordToken
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.SpecialNames
-import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtClass
@@ -95,12 +93,7 @@ private val kotlinQuickDocRenderer: KaRenderer = KaRenderer.withShortNames.copy 
     pushEmpty(KaPiece.ClassBody)
     pushEmpty(KaPiece.PropertyAccessors)
     pushEmpty(KaPiece.SamConstructor)
-    push(KaPiece.Supertype) { render(it, KaPiece.Type) }
-    push(KaPiece.DefinitelyNotNullType) { type ->
-        render(type.original, KaPiece.Type)
-        output.space().punctuation("&").space()
-        render(StandardClassIds.Any, KaPiece.ClassName)
-    }
+    push(KaPiece.Supertype) { [type, _] -> render(type, KaPiece.Type) }
     push(KaPiece.PrimaryConstructor) { constructor ->
         if ((constructor.containingDeclaration as? KaNamedClassSymbol)?.isData == true) {
             render(constructor, KaPiece.ValueParameterList)
@@ -121,8 +114,6 @@ private val kotlinQuickDocRenderer: KaRenderer = KaRenderer.withShortNames.copy 
     push(PropertyInitializer)
     push(FieldAnnotations)
     push(SourceAnnotation)
-    push(QuotedAnnotationArguments)
-    push(QuotedEnumEntry)
     push(AnonymousObjectType)
 }
 
@@ -139,7 +130,6 @@ private fun documentationModifiers(symbol: KaDeclarationSymbol, modifiers: List<
         if (klass?.hasModifier(KtTokens.VALUE_KEYWORD) == true) result.add(KtTokens.VALUE_KEYWORD)
     }
     if (symbol is KaConstructorSymbol) {
-        if (symbol.isActual) result.add(KtTokens.ACTUAL_KEYWORD)
         if (symbol.isExpect) result.add(KtTokens.EXPECT_KEYWORD)
         when (symbol.visibility) {
             KaSymbolVisibility.PRIVATE -> result.add(KtTokens.PRIVATE_KEYWORD)
@@ -289,38 +279,6 @@ private object SourceAnnotation : KaPieceRenderer<Pair<KaAnnotation, AnnotationU
         if (target != null) output.append(target.renderName, KaTextAttribute.Keyword).punctuation(":")
         output.append(name?.render() ?: "ERROR_ANNOTATION", KotlinQuickDocTextAttribute.ERROR)
         render(annotation, KaPiece.AnnotationValues)
-        return true
-    }
-}
-
-/** Keeps backticks around annotation argument names that need them. */
-private object QuotedAnnotationArguments : KaPieceRenderer<KaAnnotation>(KaPiece.AnnotationValues) {
-    context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
-    override fun render(value: KaAnnotation, next: () -> Unit): Boolean {
-        if (value.arguments.none { it.name.render() != it.name.asString() }) return false
-        output.punctuation("(")
-        value.arguments.forEachIndexed { index, argument ->
-            if (index > 0) output.punctuation(",").space()
-            output.append(argument.name.render(), KaTextAttribute.Identifier).space().punctuation("=").space()
-            render(argument.expression, KaPiece.AnnotationValue)
-        }
-        output.punctuation(")")
-        return true
-    }
-}
-
-/** Keeps backticks around enum entry names that need them. */
-private object QuotedEnumEntry : KaPieceRenderer<KaAnnotationValue>(KaPiece.AnnotationValue) {
-    context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
-    override fun render(value: KaAnnotationValue, next: () -> Unit): Boolean {
-        val id = (value as? KaAnnotationValue.EnumEntryValue)?.callableId ?: return false
-        val name = id.callableName
-        if (name.render() == name.asString()) return false
-        id.classId?.let {
-            render(it, KaPiece.ClassName)
-            output.punctuation(".")
-        }
-        output.append(name.render(), KaTextAttribute.Identifier)
         return true
     }
 }
