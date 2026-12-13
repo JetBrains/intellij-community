@@ -901,6 +901,8 @@ internal data class PlatformArchiveTree(
   @JvmField val directory: String,
   @JvmField val includes: List<String>,
   @JvmField val executables: List<String>,
+  /** Whether [includes] may select no file, as for a [ProductArchiveTree] of a product that the archive has no file for. */
+  @JvmField val allowEmpty: Boolean = false,
 )
 
 /** The platform's declared dist files of one product, as the `platform_assets` component collects them, keyed by host platform. */
@@ -2023,7 +2025,13 @@ private fun collectComponentPlan(
     embeddedFrontend = embeddedFrontend,
     modularLoader = modularLoader,
     payloads = listOf(platformLibPayload),
-    platformAssets = collectPlatformAssets(layout = layout, properties = properties, index = index, binder = half.assetBinder),
+    platformAssets = collectPlatformAssets(
+      layout = layout,
+      properties = properties,
+      index = index,
+      binder = half.assetBinder,
+      bundledPluginLayouts = getPluginLayoutsByJpsModuleNames(bundledModules, properties.productLayout),
+    ),
     launchModel = launchModel,
     macAppIcons = macAppIcons,
     launchModelRelativePath = launchModelRelativePath(half.caseSafeProductName(product.name)),
@@ -2493,6 +2501,7 @@ internal fun collectPlatformAssets(
   properties: ProductProperties,
   index: DistBazelIndex,
   binder: DistAssetBinder,
+  bundledPluginLayouts: Collection<PluginLayout> = emptyList(),
 ): PlatformAssets {
   val files = TreeMap<String, MutableList<PlatformAssetFile>>()
   val archiveTrees = TreeMap<String, MutableList<PlatformArchiveTree>>()
@@ -2539,6 +2548,26 @@ internal fun collectPlatformAssets(
             executable = asset.mode and EXECUTABLE_MODE_BITS != 0,
           ))
         }
+      }
+    }
+  }
+
+  // The product archive trees of the bundled plugins: the product places the files that the archive has for it.
+  val productTrees = bundledPluginLayouts.sortedBy { it.directoryName }.flatMap { plugin ->
+    plugin.productArchiveTrees.map { tree ->
+      PlatformArchiveTree(
+        repository = tree.repository,
+        directory = "plugins/${plugin.directoryName}",
+        includes = listOf(tree.includeFor(properties.platformPrefix)),
+        executables = emptyList(),
+        allowEmpty = true,
+      )
+    }
+  }
+  if (productTrees.isNotEmpty()) {
+    for (os in OsFamily.ALL) {
+      for (arch in JvmArchitecture.entries) {
+        archiveTrees.getOrPut(hostPlatformName(os, arch)) { ArrayList() }.addAll(productTrees)
       }
     }
   }
@@ -3717,7 +3746,11 @@ private fun planFieldBodies(product: ProductComponentPlan): List<PlanFieldBody> 
         for (tree in trees) {
           append("        struct(repository = \"").append(tree.repository).append("\", directory = \"").append(tree.directory)
             .append("\", includes = ").append(starlarkStrings(tree.includes))
-            .append(", executables = ").append(starlarkStrings(tree.executables)).append("),\n")
+            .append(", executables = ").append(starlarkStrings(tree.executables))
+          if (tree.allowEmpty) {
+            append(", allow_empty = True")
+          }
+          append("),\n")
         }
         append("    ],\n")
       }

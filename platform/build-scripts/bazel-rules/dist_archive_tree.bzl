@@ -60,7 +60,7 @@ def _dist_archive_tree_impl(ctx):
             continue
         if file.path in archive_executables or java_globs_match(globs, path):
             executables.append(path)
-    if not selected:
+    if not selected and not ctx.attr.allow_empty:
         fail("%s: the includes select no file of %s" % (ctx.label, ctx.attr.files.label))
     return [
         DefaultInfo(files = depset(selected)),
@@ -90,6 +90,9 @@ dist_archive_tree = rule(
         "executable_list": attr.label(
             allow_single_file = True,
             doc = "The `executables.json` of the same repository.",
+        ),
+        "allow_empty": attr.bool(
+            doc = "Whether the includes may select no file, as for a product archive tree of a product that the archive has no file for.",
         ),
         "includes": attr.string_list(
             doc = "The rules that select the files, in their order. A rule with a leading `!` excludes. No rule selects every file.",

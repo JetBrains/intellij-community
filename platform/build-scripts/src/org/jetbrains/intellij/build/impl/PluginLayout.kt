@@ -245,6 +245,11 @@ class PluginLayout(val mainModule: String, @Internal @JvmField val auto: Boolean
   var executableDeclarations: PersistentList<ExecutableFileDeclaration> = persistentListOf()
     private set
 
+  /** The trees that [PluginLayoutBuilder.withProductArchiveTree] declared, in the order of the declarations. */
+  @Internal
+  var productArchiveTrees: PersistentList<ProductArchiveTree> = persistentListOf()
+    private set
+
   /** The paths, relative to the plugin directory, that [distribution] ships with the executable bit. A path can be a glob. */
   @Internal
   fun executableFiles(distribution: SupportedDistribution): List<String> {
@@ -502,6 +507,14 @@ class PluginLayout(val mainModule: String, @Internal @JvmField val auto: Boolean
      */
     fun withExecutable(path: String, distributions: Collection<SupportedDistribution> = SUPPORTED_DISTRIBUTIONS) {
       layout.executableDeclarations = layout.executableDeclarations.adding(ExecutableFileDeclaration(path, distributions.toSet()))
+    }
+
+    /**
+     * Declares files of an unpacked archive that each product that bundles this plugin places in the plugin directory,
+     * see [ProductArchiveTree]. The callback that writes the same files for the build scripts stays a resource generator.
+     */
+    fun withProductArchiveTree(tree: ProductArchiveTree) {
+      layout.productArchiveTrees = layout.productArchiveTrees.adding(tree)
     }
 
     /**
