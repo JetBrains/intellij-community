@@ -7,8 +7,8 @@
 //! named `<path> <rule>`, and each file with marker faults is a failed case named `<path> marker-fault`. A name holds no
 //! line, so a case keeps its history and its mute on CI while the code above it moves. The case of the answer,
 //! [`ANSWER_CASE`], fails when accio gives no answer, an answer that is not complete, or an answer from an index that is
-//! not full, see [`answer_failure`]. A site that the type index did not decide fails no case: the test prints the count
-//! of each rule.
+//! not full, see [`answer_failure`]. Each rule that reads no file of the tree is a failed case named `<rule> rule-fault`.
+//! A site that the type index did not decide fails no case: the test prints the count of each rule.
 //!
 //! The report has the form of a Rust test: the suite is the Bazel label of the target, and every case has the class
 //! [`CLASS`].
@@ -75,6 +75,8 @@ struct Answer {
     #[serde(default)]
     marker_faults: Vec<MarkerFault>,
     #[serde(default)]
+    rule_faults: Vec<RuleFault>,
+    #[serde(default)]
     complete: bool,
     available: Option<bool>,
     coverage: Option<Coverage>,
@@ -104,6 +106,13 @@ struct MarkerFault {
     line: u32,
     #[serde(default)]
     rules: Vec<String>,
+    why: String,
+}
+
+/// A rule that fails the check because its scope holds no file that it reads, such as a scope of a moved path.
+#[derive(Debug, Deserialize)]
+struct RuleFault {
+    rule: String,
     why: String,
 }
 
@@ -197,7 +206,8 @@ pub(crate) fn check_cases(accio: &Accio, system: &Path, guide: &str) -> Vec<Case
 
 /// The cases of an answer of `accio check --format json`. The case [`ANSWER_CASE`] fails as [`answer_failure`] says.
 /// Each file and rule with violations is a failed case named `<path> <rule>`, which lists each violation with its line.
-/// Each file with marker faults is a failed case named `<path> marker-fault`.
+/// Each file with marker faults is a failed case named `<path> marker-fault`. Each rule fault is a failed case named
+/// `<rule> rule-fault`.
 pub(crate) fn cases_of(json: &str, guide: &str) -> Checked {
     let answer: Answer = match serde_json::from_str(json) {
         Ok(answer) => answer,
@@ -243,6 +253,12 @@ pub(crate) fn cases_of(json: &str, guide: &str) -> Checked {
         }
         cases.push(failed_case(&format!("{file} marker-fault"), failure));
     }
+    for fault in &answer.rule_faults {
+        cases.push(failed_case(
+            &format!("{} rule-fault", fault.rule),
+            format!("The rule {} of .accio/rules.toml: {}", fault.rule, fault.why),
+        ));
+    }
     Checked {
         cases,
         undecided: undecided_line(&answer),
@@ -255,7 +271,7 @@ pub(crate) fn cases_of(json: &str, guide: &str) -> Checked {
 /// fails when the coverage of the index is not full: a project index that is not ready, or libraries that are not
 /// loaded. Without the libraries, the type index cannot decide a call into a library, so a violation becomes an
 /// undecided site and fails no case. The failure then names each library tier that the index lacks. An answer that
-/// fails the check for no other reason and lists no violation and no marker fault fails too.
+/// fails the check for no other reason and lists no violation, no marker fault and no rule fault fails too.
 fn answer_failure(answer: &Answer) -> Option<String> {
     let note = answer.note.as_deref().unwrap_or_default();
     if answer.available == Some(false) {
@@ -288,8 +304,15 @@ fn answer_failure(answer: &Answer) -> Option<String> {
             }
         }
     }
-    if reasons.is_empty() && answer.passed == Some(false) && answer.hits.is_empty() && answer.marker_faults.is_empty() {
-        reasons.push(format!("accio check failed and lists no violation and no marker fault: {note}"));
+    if reasons.is_empty()
+        && answer.passed == Some(false)
+        && answer.hits.is_empty()
+        && answer.marker_faults.is_empty()
+        && answer.rule_faults.is_empty()
+    {
+        reasons.push(format!(
+            "accio check failed and lists no violation, no marker fault and no rule fault: {note}"
+        ));
     }
     (!reasons.is_empty()).then(|| reasons.join("\n"))
 }

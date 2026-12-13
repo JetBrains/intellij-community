@@ -131,8 +131,28 @@ fn a_failed_check_that_lists_nothing_fails_the_case_of_the_answer() {
         cases(&answer(r#""passed": false, "note": "a note""#)),
         [failed(
             CASE,
-            "accio check failed and lists no violation and no marker fault: a note"
+            "accio check failed and lists no violation, no marker fault and no rule fault: a note"
         )]
+    );
+}
+
+#[test]
+fn each_rule_fault_is_one_failed_case_named_by_the_rule() {
+    let json = answer(
+        r#""passed": false, "rule_faults": [
+        {"rule": "shell-action", "why": "the rule reads no file: its scope `build` holds no file of a language it reads"}
+    ]"#,
+    );
+    assert_eq!(
+        cases(&json),
+        [
+            passed(CASE),
+            failed(
+                "shell-action rule-fault",
+                "The rule shell-action of .accio/rules.toml: the rule reads no file: its scope `build` holds no file of a \
+                 language it reads"
+            ),
+        ]
     );
 }
 

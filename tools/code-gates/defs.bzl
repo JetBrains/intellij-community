@@ -221,8 +221,9 @@ def accio_check_test(
     The test reads the checkout that holds `anchor` and an accio index outside the sandbox, so it gets the tags
     `external` and `no-sandbox`. The JUnit report has the form of a Rust test: the suite is the label of the target,
     and every case has the class `code_rules`. Each file and rule with violations is a failed case named
-    `<path> <rule>`, and each file with marker faults is a failed case named `<path> marker-fault`. A name holds no
-    line, so a CI history and a mute stay with it. The case `answer_is_complete` fails when accio gives no complete
+    `<path> <rule>`, and each file with marker faults is a failed case named `<path> marker-fault`. Each rule that
+    reads no file of the tree is a failed case named `<rule> rule-fault`. A name holds no line, so a CI history and a
+    mute stay with it. The case `answer_is_complete` fails when accio gives no complete
     answer, or an answer from an index without full coverage. A site that accio did not decide fails no case.
 
     The test reads the index home of the user by default. With `ACCIO_GATE_INDEX=prebuilt` in the test environment, it
