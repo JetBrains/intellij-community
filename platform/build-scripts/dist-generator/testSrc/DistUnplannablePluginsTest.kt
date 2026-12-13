@@ -262,6 +262,32 @@ class DistUnplannablePluginsTest {
   }
 
   @Test
+  fun `an update module with a layout of each platform and a marketplace layout gets the layout of each platform`() {
+    val linux = PluginLayout.pluginAuto("intellij.native") {
+      it.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.LINUX)
+      it.bundlingRestrictions.supportedArch = persistentListOf(JvmArchitecture.x64)
+    }
+    val mac = PluginLayout.pluginAuto("intellij.native") {
+      it.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.MACOS)
+      it.bundlingRestrictions.supportedArch = persistentListOf(JvmArchitecture.aarch64)
+    }
+    val marketplace = PluginLayout.pluginAuto("intellij.native") { it.bundlingRestrictions.marketplace = true }
+    val properties = SyntheticProductProperties(persistentListOf(linux, mac, marketplace))
+
+    val requests = enumerateDistPluginRequests(
+      product = "idea",
+      properties = properties,
+      bundledPluginModules = emptyList(),
+      variants = listOf(linuxX64, macAarch64),
+      additionalModules = emptyList(),
+      extraPluginModules = emptyList(),
+      updateModules = listOf("intellij.native"),
+    )
+
+    assertThat(requests.map { it.variant.id to it.layout }).containsExactly("linux_x64" to linux, "mac_aarch64" to mac)
+  }
+
+  @Test
   fun `several refused update modules are named in one failure, and a hold-out is not`() {
     val crossPlatformOnly = PluginLayout.pluginWithCustomLayout("intellij.cross") {
       it.bundlingRestrictions.includeInDistribution = PluginDistribution.CROSS_PLATFORM_DIST_ONLY

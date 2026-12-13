@@ -4,6 +4,7 @@
 package com.intellij.platform.buildScripts.distGenerator
 
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.intellij.build.PluginBundlingRestrictions
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
@@ -176,8 +177,9 @@ internal data class InstallerPluginZips(
  * Sorts the published plugins of [platformComponents] by their zips, see [InstallerPluginZips].
  *
  * A plugin is per platform when the build scripts publish each layout of [publishedPluginLayouts] for one OS and one
- * architecture, as `satisfiesOsArchRestrictions` of `nonBundledPluginBuilder.kt` states. Each other plugin of
- * [platformComponents] is a host variant plugin. Its zip is for every platform or for one OS.
+ * architecture, as `satisfiesOsArchRestrictions` of `nonBundledPluginBuilder.kt` states. The marketplace layout beside
+ * such layouts does not count: the component of the plugin holds the per-platform layouts, see `devModePluginCandidates`.
+ * Each other plugin of [platformComponents] is a host variant plugin. Its zip is for every platform or for one OS.
  */
 internal fun installerPluginZips(publishedPluginLayouts: Collection<PluginLayout>, platformComponents: Set<String>): InstallerPluginZips {
   val perPlatform = TreeSet<String>()
@@ -186,7 +188,9 @@ internal fun installerPluginZips(publishedPluginLayouts: Collection<PluginLayout
     if (mainModule !in platformComponents) {
       continue
     }
-    if (layouts.all { it.bundlingRestrictions.supportedOs.size == 1 && it.bundlingRestrictions.supportedArch.size == 1 }) {
+    val platformLayouts = layouts.filter { it.bundlingRestrictions != PluginBundlingRestrictions.MARKETPLACE }
+    if (platformLayouts.isNotEmpty() &&
+        platformLayouts.all { it.bundlingRestrictions.supportedOs.size == 1 && it.bundlingRestrictions.supportedArch.size == 1 }) {
       perPlatform.add(mainModule)
     }
     else {

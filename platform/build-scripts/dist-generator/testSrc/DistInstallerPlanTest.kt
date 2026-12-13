@@ -207,7 +207,7 @@ class DistInstallerPlanTest {
   }
 
   @Test
-  fun `a per-platform component is per platform with only one-platform layouts, else a host variant`() {
+  fun `a per-platform component is per platform with only one-platform layouts beside a marketplace layout, else a host variant`() {
     fun restricted(mainModule: String, os: OsFamily, arch: JvmArchitecture?): PluginLayout {
       return PluginLayout.pluginAuto(mainModule) { spec ->
         spec.bundlingRestrictions.supportedOs = persistentListOf(os)
@@ -217,6 +217,7 @@ class DistInstallerPlanTest {
     val layouts = listOf(
       restricted("intellij.native", OsFamily.LINUX, JvmArchitecture.x64),
       restricted("intellij.native", OsFamily.MACOS, JvmArchitecture.aarch64),
+      PluginLayout.pluginAuto("intellij.native") { it.bundlingRestrictions.marketplace = true },
       PluginLayout.pluginAuto("intellij.agents") { it.bundlingRestrictions.marketplace = true },
       restricted("intellij.laf", OsFamily.WINDOWS, arch = null),
       PluginLayout.pluginAuto("intellij.neutral") {},

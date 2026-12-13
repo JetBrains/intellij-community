@@ -204,7 +204,9 @@ internal fun devModePluginCandidates(request: BuildRequest, context: BuildContex
  * Selects original layouts from source/model facts. Dev builds do not apply release-cycle restrictions.
  *
  * A layout of a module of [updateModules] is the layout that the product publishes, as the old update path builds it. So
- * its marketplace layout is selectable, see [satisfiesDevBundlingRequirements]. Every other module keeps the bundled rule.
+ * its marketplace layout is selectable, see [satisfiesDevBundlingRequirements]. A layout of the module that serves the target
+ * platform under the bundled rule wins over the marketplace layout, because the per-platform zip of that platform holds it.
+ * Every other module keeps the bundled rule.
  */
 @ApiStatus.Internal
 fun devModePluginCandidates(
@@ -218,15 +220,20 @@ fun devModePluginCandidates(
   bundledPluginDirectoriesToSkip: Collection<String>,
   updateModules: Set<String> = emptySet(),
 ): List<PluginLayout> {
+  fun isApplicable(plugin: PluginLayout, acceptsMarketplace: Boolean): Boolean {
+    return isPluginApplicable(bundledMainModuleNames, plugin, os) { targetOs ->
+      satisfiesDevBundlingRequirements(plugin, targetOs, arch, bundledPluginDirectoriesToSkip, acceptsMarketplace)
+    }
+  }
+  // The update modules with a layout that the bundled rule admits for the target platform. Their marketplace layout is not selectable.
+  val servedByBundledRule = owned.asSequence()
+    .filter { it.mainModule in updateModules && isApplicable(it, acceptsMarketplace = false) }
+    .mapTo(HashSet()) { it.mainModule }
   return selectDevModePluginVariants(
     owned = owned,
     os = os,
     arch = arch,
-    isApplicable = { plugin ->
-      isPluginApplicable(bundledMainModuleNames, plugin, os) { targetOs ->
-        satisfiesDevBundlingRequirements(plugin, targetOs, arch, bundledPluginDirectoriesToSkip, plugin.mainModule in updateModules)
-      }
-    },
+    isApplicable = { plugin -> isApplicable(plugin, acceptsMarketplace = plugin.mainModule in updateModules && plugin.mainModule !in servedByBundledRule) },
     checkAbsence = { mainModule, variants ->
       checkTheAbsenceIsIntended(
         mainModule, variants, demanded, fragmentName, platformPrefix, os, arch,

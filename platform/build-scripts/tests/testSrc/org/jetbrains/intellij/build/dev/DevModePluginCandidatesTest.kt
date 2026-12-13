@@ -108,6 +108,31 @@ class DevModePluginCandidatesTest {
       .hasMessageContaining(plugin)
   }
 
+  @Test
+  fun `an update module prefers its layout of the target platform to its marketplace layout`() {
+    val targetVariant = osSpecificVariant(os = TARGET_OS, arch = TARGET_ARCH)
+    val otherVariant = osSpecificVariant(os = OsFamily.MACOS, arch = TARGET_ARCH)
+    val marketplace = PluginLayout.pluginAuto(plugin) { it.bundlingRestrictions.marketplace = true }
+    fun select(os: OsFamily): List<PluginLayout> {
+      return devModePluginCandidates(
+        owned = listOf(targetVariant, otherVariant, marketplace),
+        bundledMainModuleNames = setOf(plugin),
+        demanded = setOf(plugin),
+        fragmentName = "all",
+        platformPrefix = "Example",
+        os = os,
+        arch = TARGET_ARCH,
+        bundledPluginDirectoriesToSkip = emptyList(),
+        updateModules = setOf(plugin),
+      )
+    }
+
+    assertThat(select(TARGET_OS)).containsExactly(targetVariant)
+    assertThat(select(OsFamily.MACOS)).containsExactly(otherVariant)
+    // No layout serves Windows under the bundled rule, so the marketplace layout serves it.
+    assertThat(select(OsFamily.WINDOWS)).containsExactly(marketplace)
+  }
+
   // IJAI-955: the release cycle dropped `intellij.air.plugin` and `intellij.devkit` from an assembly that had asked for
   // them by name. The only symptom was 149 Bazel-built jars with no destination, two layers away.
   @Test
