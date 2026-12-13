@@ -9,6 +9,13 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+jps_test(
+    name = "tests_test",
+    tags = ["kotlin-tests"],
+    runtime_deps = [":tests_test_lib"],
+)
+### skip generation section `test kotlin.j2k.shared.tests`
+
 ### auto-generated section `build kotlin.j2k.shared.tests` start
 create_kotlinc_options(
     name = "custom_tests",
@@ -88,10 +95,3 @@ jps_module(
     target = "tests_test_lib",
 )
 ### auto-generated section `iml kotlin.j2k.shared.tests` end
-
-### auto-generated section `test kotlin.j2k.shared.tests` start
-jps_test(
-    name = "tests_test",
-    runtime_deps = [":tests_test_lib"],
-)
-### auto-generated section `test kotlin.j2k.shared.tests` end
