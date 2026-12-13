@@ -13,6 +13,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.idea.base.highlighting.dsl.DslStyleUtils
@@ -32,14 +33,17 @@ fun JavaCodeInsightTestFixture.checkGradleScriptHighlighting(
   relativePath: String = KOTLIN_DSL_SCRIPT_NAME,
 ) {
   project.writeTextAndCommit(relativePath, expression)
-  timeoutRunBlocking(timeout = 2.minutes, context = Dispatchers.EDT) {
-    openFileInEditor(project.getProjectFile(relativePath))
-    val editor = checkNotNull(editor) { "Cannot open $relativePath in the editor" }
-    val data = ExpectedHighlightingData(editor.document, true, true, false, false)
-    // Kotlin DSL highlighting has a severity of its own, which isn't a part of what these tests check.
-    val dslSeverity = DslStyleUtils.typeById(1).getSeverity(null)
-    data.registerHighlightingType(dslSeverity.name, ExpectedHighlightingData.ExpectedHighlightingSet(dslSeverity, false, false))
-    data.init()
+  timeoutRunBlocking(timeout = 2.minutes) {
+    val data = withContext(Dispatchers.EDT) {
+      openFileInEditor(project.getProjectFile(relativePath))
+      val editor = checkNotNull(editor) { "Cannot open $relativePath in the editor" }
+      val data = ExpectedHighlightingData(editor.document, true, true, false, false)
+      // Kotlin DSL highlighting has a severity of its own, which isn't a part of what these tests check.
+      val dslSeverity = DslStyleUtils.typeById(1).getSeverity(null)
+      data.registerHighlightingType(dslSeverity.name, ExpectedHighlightingData.ExpectedHighlightingSet(dslSeverity, false, false))
+      data.init()
+      data
+    }
     (this@checkGradleScriptHighlighting as CodeInsightTestFixtureImpl).collectAndCheckHighlighting(data)
   }
 }
@@ -56,10 +60,13 @@ fun JavaCodeInsightTestFixture.checkGradleScriptIntention(
   intentionPrefix: String,
   relativePath: String = KOTLIN_DSL_SCRIPT_NAME,
 ) {
-  configureGradleScript(before, relativePath) {
+  configureGradleScript(before, relativePath)
+  timeoutRunBlocking(timeout = 2.minutes) {
     val intention = filterAvailableIntentions(intentionPrefix).single()
-    launchAction(intention)
-    checkResult(after)
+    withContext(Dispatchers.EDT) {
+      launchAction(intention)
+      checkResult(after)
+    }
   }
 }
 
@@ -72,7 +79,8 @@ fun JavaCodeInsightTestFixture.checkNoGradleScriptIntentions(
   intentionPrefix: String,
   relativePath: String = KOTLIN_DSL_SCRIPT_NAME,
 ) {
-  configureGradleScript(before, relativePath) {
+  configureGradleScript(before, relativePath)
+  timeoutRunBlocking(timeout = 2.minutes) {
     assertThat(filterAvailableIntentions(intentionPrefix)).isEmpty()
   }
 }

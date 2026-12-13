@@ -18,6 +18,7 @@ import com.intellij.gradle.testFramework.util.withSettingsFile
 import com.intellij.gradle.testFramework.util.writeTextAndCommit
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import com.intellij.testFramework.runInEdtAndWait
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.frameworkSupport.GradleDsl
 import org.jetbrains.plugins.gradle.util.GradleConstants
@@ -1379,12 +1380,13 @@ class KotlinAvoidRepositoriesInBuildGradleInspectionTest {
       if (settingsBefore != null) {
         project.writeTextAndCommit(relativeSettingsFilePath, settingsBefore)
       }
-      configureGradleScript(buildBefore, relativeBuildFilePath) {
-        val repositoriesParentBlockInSettingsName = if (isForPlugins) "pluginManagement" else "dependencyResolutionManagement"
-        val intentionName =
-          if (settingsBefore != null) "Move repositories to the '$repositoriesParentBlockInSettingsName' block in the 'settings.gradle.kts' file"
-          else "Create a 'settings.gradle.kts' file and move repositories to the '$repositoriesParentBlockInSettingsName' block"
-        val intention = findSingleIntention(intentionName)
+      configureGradleScript(buildBefore, relativeBuildFilePath)
+      val repositoriesParentBlockInSettingsName = if (isForPlugins) "pluginManagement" else "dependencyResolutionManagement"
+      val intentionName =
+        if (settingsBefore != null) "Move repositories to the '$repositoriesParentBlockInSettingsName' block in the 'settings.gradle.kts' file"
+        else "Create a 'settings.gradle.kts' file and move repositories to the '$repositoriesParentBlockInSettingsName' block"
+      val intention = findSingleIntention(intentionName)
+      runInEdtAndWait {
         launchAction(intention)
         checkResult(buildAfter)
         // The intention changes the settings script in memory. Save it before it is configured from the disk.
