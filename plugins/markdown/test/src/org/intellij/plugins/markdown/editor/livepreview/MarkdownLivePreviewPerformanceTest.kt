@@ -5,6 +5,7 @@ import com.intellij.markdown.frontend.editor.livepreview.MarkdownLivePreviewReco
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.EditorKind
@@ -22,6 +23,8 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.util.ui.ImageUtil
 import kotlinx.coroutines.Dispatchers
@@ -80,68 +83,78 @@ internal class MarkdownLivePreviewPerformanceTest {
 
   @ParameterizedTest(name = "{0}")
   @EnumSource(Sample::class)
-  fun `switch live preview on and off`(sample: Sample): Unit = onEdt {
+  fun `switch live preview on and off`(sample: Sample): Unit = onEdt(writeIntent = false) {
     val editor = open(sample)
-    benchmark("${sample.file}: turn on", setup = { switchLivePreview(editor, false) }) { switchLivePreview(editor, true) }
-    benchmark("${sample.file}: turn off", setup = { switchLivePreview(editor, true) }) { switchLivePreview(editor, false) }
-  }
-
-  @ParameterizedTest(name = "{0}")
-  @EnumSource(Sample::class, mode = EnumSource.Mode.EXCLUDE, names = ["NESTED_LISTS"])
-  fun `reveal and conceal elements at offset`(sample: Sample): Unit = onEdt {
-    val editor = open(sample)
-    // The line before the first target is blank, so a caret there touches no element.
-    val away = sample.caretOffsets.first() - 1
-    for (target in sample.caretOffsets) {
-      assertRevealsFolds(editor, away, target)
-      benchmark("${sample.file}: reveal at $target", setup = { moveCaret(editor, away) }) { moveCaret(editor, target) }
-      benchmark("${sample.file}: conceal at $target", setup = { moveCaret(editor, target) }) { moveCaret(editor, away) }
+    runInEdtAndWait {
+      benchmark("${sample.file}: turn on", setup = { switchLivePreview(editor, false) }) { switchLivePreview(editor, true) }
+      benchmark("${sample.file}: turn off", setup = { switchLivePreview(editor, true) }) { switchLivePreview(editor, false) }
     }
   }
 
   @ParameterizedTest(name = "{0}")
   @EnumSource(Sample::class, mode = EnumSource.Mode.EXCLUDE, names = ["NESTED_LISTS"])
-  fun `type at offset with live preview`(sample: Sample): Unit = onEdt {
+  fun `reveal and conceal elements at offset`(sample: Sample): Unit = onEdt(writeIntent = false) {
+    val editor = open(sample)
+    runInEdtAndWait {
+      // The line before the first target is blank, so a caret there touches no element.
+      val away = sample.caretOffsets.first() - 1
+      for (target in sample.caretOffsets) {
+        assertRevealsFolds(editor, away, target)
+        benchmark("${sample.file}: reveal at $target", setup = { moveCaret(editor, away) }) { moveCaret(editor, target) }
+        benchmark("${sample.file}: conceal at $target", setup = { moveCaret(editor, target) }) { moveCaret(editor, away) }
+      }
+    }
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @EnumSource(Sample::class, mode = EnumSource.Mode.EXCLUDE, names = ["NESTED_LISTS"])
+  fun `type at offset with live preview`(sample: Sample): Unit = onEdt(writeIntent = false) {
     benchmark("${sample.file}: type", setup = {
       val editor = open(sample)
-      val offset = sample.caretOffsets.first()
-      val endOffset = editor.document.getLineEndOffset(editor.document.getLineNumber(offset))
-      editor.caretModel.moveToOffset(endOffset)
+      runInEdtAndWait {
+        val offset = sample.caretOffsets.first()
+        val endOffset = editor.document.getLineEndOffset(editor.document.getLineNumber(offset))
+        editor.caretModel.moveToOffset(endOffset)
+      }
     }) {
-      myFixture.type('x')
+      runInEdtAndWait { myFixture.type('x') }
     }
     myFixture.doHighlighting()
-    waitForPresentation(myFixture.editor, true)
+    runInEdtAndWait { waitForPresentation(myFixture.editor, true) }
   }
 
   @ParameterizedTest(name = "{0}")
   @EnumSource(Sample::class)
-  fun `zoom in and out`(sample: Sample): Unit = onEdt {
+  fun `zoom in and out`(sample: Sample): Unit = onEdt(writeIntent = false) {
     open(sample)
-    benchmark("${sample.file}: zoom in and out") {
-      repeat(ZOOM_STEPS) { myFixture.performEditorAction("EditorIncreaseFontSize") }
-      repeat(ZOOM_STEPS) { myFixture.performEditorAction("EditorDecreaseFontSize") }
+    runInEdtAndWait {
+      benchmark("${sample.file}: zoom in and out") {
+        repeat(ZOOM_STEPS) { myFixture.performEditorAction("EditorIncreaseFontSize") }
+        repeat(ZOOM_STEPS) { myFixture.performEditorAction("EditorDecreaseFontSize") }
+      }
     }
   }
 
   @ParameterizedTest(name = "{0}")
   @EnumSource(Sample::class)
-  fun `scroll through the file with live preview`(sample: Sample): Unit = onEdt {
+  fun `scroll through the file with live preview`(sample: Sample): Unit = onEdt(writeIntent = false) {
     val editor = open(sample) as EditorImpl
-    EditorTestUtil.setEditorVisibleSizeInPixels(editor, EDITOR_WIDTH_PX, PAINT_HEIGHT_PX)
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-    val editorHeight = editor.preferredHeight
-    val image = ImageUtil.createImage(EDITOR_WIDTH_PX, PAINT_HEIGHT_PX, BufferedImage.TYPE_INT_RGB)
-    benchmark("${sample.file}: scroll") {
-      for (y in 0 until editorHeight step PAINT_HEIGHT_PX) {
-        val g = image.createGraphics()
-        try {
-          g.translate(0, -y)
-          g.clipRect(0, y, EDITOR_WIDTH_PX, PAINT_HEIGHT_PX)
-          editor.contentComponent.paintComponent(g)
-        }
-        finally {
-          g.dispose()
+    runInEdtAndWait {
+      EditorTestUtil.setEditorVisibleSizeInPixels(editor, EDITOR_WIDTH_PX, PAINT_HEIGHT_PX)
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      val editorHeight = editor.preferredHeight
+      val image = ImageUtil.createImage(EDITOR_WIDTH_PX, PAINT_HEIGHT_PX, BufferedImage.TYPE_INT_RGB)
+      benchmark("${sample.file}: scroll") {
+        for (y in 0 until editorHeight step PAINT_HEIGHT_PX) {
+          val g = image.createGraphics()
+          try {
+            g.translate(0, -y)
+            g.clipRect(0, y, EDITOR_WIDTH_PX, PAINT_HEIGHT_PX)
+            editor.contentComponent.paintComponent(g)
+          }
+          finally {
+            g.dispose()
+          }
         }
       }
     }
@@ -149,23 +162,30 @@ internal class MarkdownLivePreviewPerformanceTest {
 
   @ParameterizedTest(name = "{0}")
   @EnumSource(Sample::class)
-  fun `resize the editor width`(sample: Sample): Unit = onEdt {
+  fun `resize the editor width`(sample: Sample): Unit = onEdt(writeIntent = false) {
     val editor = open(sample)
-    benchmark("${sample.file}: resize", setup = { resize(editor, EDITOR_WIDTH_PX) }) { resize(editor, NARROW_WIDTH_PX) }
+    runInEdtAndWait {
+      benchmark("${sample.file}: resize", setup = { resize(editor, EDITOR_WIDTH_PX) }) { resize(editor, NARROW_WIDTH_PX) }
+    }
   }
 
   @ParameterizedTest(name = "{0}")
   @EnumSource(Sample::class)
-  fun `change the font`(sample: Sample): Unit = onEdt {
+  fun `change the font`(sample: Sample): Unit = onEdt(writeIntent = false) {
     val editor = open(sample)
-    val livePreviewFont = editor.colorsScheme.editorFontName
-    benchmark("${sample.file}: change the font", setup = { editor.colorsScheme.editorFontName = livePreviewFont }) {
-      editor.colorsScheme.editorFontName = null
+    runInEdtAndWait {
+      val livePreviewFont = editor.colorsScheme.editorFontName
+      benchmark("${sample.file}: change the font", setup = { editor.colorsScheme.editorFontName = livePreviewFont }) {
+        editor.colorsScheme.editorFontName = null
+      }
+      assertNotEquals(livePreviewFont, editor.colorsScheme.editorFontName)
     }
-    assertNotEquals(livePreviewFont, editor.colorsScheme.editorFontName)
   }
 
-  private fun onEdt(body: () -> Unit): Unit = timeoutRunBlocking(TIMEOUT, context = Dispatchers.EDT) { body() }
+  private fun onEdt(writeIntent: Boolean = true, body: () -> Unit) {
+    val dispatcher = if (writeIntent) Dispatchers.EDT else Dispatchers.UiWithModelAccess
+    timeoutRunBlocking(TIMEOUT, context = dispatcher) { body() }
+  }
 
   private fun benchmark(name: String, setup: () -> Unit = {}, body: () -> Unit) {
     Benchmark.newBenchmark(name) { body() }
@@ -175,15 +195,18 @@ internal class MarkdownLivePreviewPerformanceTest {
   }
 
   private fun open(sample: Sample): Editor {
-    myFixture.configureByFile(sample.file)
-    PlatformTestUtil.waitWithEventsDispatching(
-      "The live preview state did not change",
-      { myFixture.editor in editorsWithStateChange },
-      TIMEOUT.inWholeSeconds.toInt(),
-    )
+    val editor = runInEdtAndGet {
+      myFixture.configureByFile(sample.file)
+      PlatformTestUtil.waitWithEventsDispatching(
+        "The live preview state did not change",
+        { myFixture.editor in editorsWithStateChange },
+        TIMEOUT.inWholeSeconds.toInt(),
+      )
+      myFixture.editor
+    }
     myFixture.doHighlighting()
-    waitForPresentation(myFixture.editor, true)
-    return myFixture.editor
+    runInEdtAndWait { waitForPresentation(editor, true) }
+    return editor
   }
 
   private fun switchLivePreview(editor: Editor, enabled: Boolean) {
