@@ -29,14 +29,18 @@ import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleLibraryFi
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryEntry
 import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
+import org.jetbrains.intellij.build.io.RawZipEntry
 import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
 import org.jetbrains.intellij.build.io.copyDir
 import org.jetbrains.intellij.build.io.readZipFile
+import org.jetbrains.intellij.build.io.readZipFileRaw
 import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.block
 import org.jetbrains.intellij.build.telemetry.use
 import tools.jackson.jr.ob.JSON
+import java.io.InputStream
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
@@ -49,6 +53,10 @@ import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.TreeMap
 import java.util.TreeSet
+import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
@@ -397,7 +405,7 @@ internal fun listHomeJars(home: Path): List<String> {
 private fun sha256(file: Path): String {
   val digest = MessageDigest.getInstance("SHA-256")
   FileChannel.open(file, StandardOpenOption.READ).use { channel ->
-    val buffer = java.nio.ByteBuffer.allocate(1024 * 1024)
+    val buffer = ByteBuffer.allocate(1024 * 1024)
     while (channel.read(buffer) >= 0) {
       buffer.flip()
       digest.update(buffer)
@@ -574,28 +582,54 @@ private fun preparePublishedPluginReplacements(context: BuildContext, layout: Pu
 /** Returns `true` when the plugin zip [zip] holds a native binary: a file, or an entry of a jar, that [signNativesInJar] signs. */
 private fun hasNativeBinaryInPluginZip(zip: Path): Boolean {
   var found = false
-  readZipFile(zip) { name, dataSupplier ->
-    if (isMacLibrary(name) || name.endsWith(".exe") || name.endsWith(".dll") || (name.endsWith(".jar") && jarBytesHaveNativeEntry(dataSupplier()))) {
+  readZipFileRaw(zip) { entry ->
+    if (!found && (isNativeBinaryName(entry.name) || (entry.name.endsWith(".jar") && jarHasNativeEntry(entry)))) {
       found = true
-      ZipEntryProcessorResult.STOP
-    }
-    else {
-      ZipEntryProcessorResult.CONTINUE
     }
   }
   return found
 }
 
-private fun jarBytesHaveNativeEntry(data: java.nio.ByteBuffer): Boolean {
-  val bytes = ByteArray(data.remaining()).also { data.get(it) }
-  java.util.zip.ZipInputStream(bytes.inputStream()).use { input ->
+private fun isNativeBinaryName(name: String): Boolean = isMacLibrary(name) || name.endsWith(".exe") || name.endsWith(".dll")
+
+/**
+ * Reads the entry names of the jar [entry] as a stream over the bytes that the plugin zip stores. A plugin zip can hold a
+ * jar of hundreds of MiB, so the jar is never copied or inflated into memory as a whole.
+ */
+private fun jarHasNativeEntry(entry: RawZipEntry): Boolean {
+  val stored: InputStream = ByteBufferInputStream(entry.rawData())
+  val jarBytes = when (entry.method) {
+    ZipEntry.STORED -> stored
+    ZipEntry.DEFLATED -> InflaterInputStream(stored, Inflater(true))
+    else -> error("The jar ${entry.name} has the unsupported compression method ${entry.method}")
+  }
+  ZipInputStream(jarBytes).use { input ->
     while (true) {
       val name = input.nextEntry?.name ?: return false
-      if (isMacLibrary(name) || name.endsWith(".exe") || name.endsWith(".dll")) {
+      if (isNativeBinaryName(name)) {
         return true
       }
     }
   }
+}
+
+/** An input stream over the remaining bytes of [buffer], without a copy. */
+private class ByteBufferInputStream(private val buffer: ByteBuffer) : InputStream() {
+  override fun read(): Int = if (buffer.hasRemaining()) buffer.get().toInt() and 0xff else -1
+
+  override fun read(b: ByteArray, off: Int, len: Int): Int {
+    if (len == 0) {
+      return 0
+    }
+    if (!buffer.hasRemaining()) {
+      return -1
+    }
+    val count = minOf(len, buffer.remaining())
+    buffer.get(b, off, count)
+    return count
+  }
+
+  override fun available(): Int = buffer.remaining()
 }
 
 /** Writes each file of [zip] into [targetDir], at the entry name. */
