@@ -7,4 +7,7 @@ import org.jetbrains.annotations.ApiStatus
 @ApiStatus.Internal
 interface ShellCommandHistoryParser {
   fun parse(content: ByteArray, commandLimit: Int): List<String>
+
+  /** Parses all commands of [content], with no limit. */
+  fun parse(content: ByteArray): List<String> = parse(content, Int.MAX_VALUE)
 }

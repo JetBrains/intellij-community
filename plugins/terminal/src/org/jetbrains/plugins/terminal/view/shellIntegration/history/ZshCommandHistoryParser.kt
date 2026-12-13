@@ -16,8 +16,6 @@ import org.jetbrains.annotations.ApiStatus
  */
 @ApiStatus.Internal
 class ZshCommandHistoryParser : ShellCommandHistoryParser {
-  fun parse(content: ByteArray): List<String> = parse(content, Int.MAX_VALUE)
-
   override fun parse(content: ByteArray, commandLimit: Int): List<String> {
     val history = String(unmetafy(content), Charsets.UTF_8)
     val commands = LimitedHistoryCommands(commandLimit)

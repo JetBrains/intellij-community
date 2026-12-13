@@ -16,8 +16,6 @@ import org.jetbrains.annotations.ApiStatus
  */
 @ApiStatus.Internal
 class PowerShellCommandHistoryParser : ShellCommandHistoryParser {
-  fun parse(content: ByteArray): List<String> = parse(content, Int.MAX_VALUE)
-
   override fun parse(content: ByteArray, commandLimit: Int): List<String> {
     val commands = LimitedHistoryCommands(commandLimit)
     val command = StringBuilder()
