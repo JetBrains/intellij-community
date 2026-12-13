@@ -425,6 +425,14 @@ interface DistAssetBinder {
    */
   fun bindArchiveTree(source: LayoutAssetSource, index: DistBazelIndex): String
 
+  /**
+   * The label of the license entries that the target of [source] writes, or `null` when it writes none. The build scripts
+   * add such entries to `allLibraryLicenses` when they prepare the source, so the table of the third-party libraries of
+   * an installer product that bundles the source holds them. The file has the fields of `LibraryLicense` that the table
+   * writes.
+   */
+  fun bindLicenseEntries(source: LayoutAssetSource, index: DistBazelIndex): String? = null
+
   /** The statements that the targets of the sources of [requests] add to the `dev` sections. */
   fun sectionStatements(requests: List<DistPluginRequest>, index: DistBazelIndex): DistHalfSectionStatements
 }

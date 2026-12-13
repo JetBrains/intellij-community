@@ -153,6 +153,8 @@ struct ThirdPartyLibraries {
     table: PathBuf,
     /// The `.iml` files and the project library files that declare the libraries that the table names in place of a version.
     declarations: Vec<PathBuf>,
+    /// The license entries of the prepared layout asset sources that the tool adds to the table.
+    license_entries: Vec<PathBuf>,
     html_out: PathBuf,
     json_out: PathBuf,
 }
@@ -182,9 +184,9 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
 /// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision`,
 /// `--plugin-repository-artifacts-url`, `--runtime-module-repository`, `--builtin-modules`, the two `--broken-plugins`
-/// options, the three `--third-party-libraries` options and `--library-declaration` is required, and the first missing one fails in
-/// this order. A request can state `--replacement`, `--mac-bundle-template` and `--library-declaration` more than once. A
-/// replacement is `KEY=VALUE`.
+/// options, the three `--third-party-libraries` options, `--library-declaration` and `--license-entries` is required, and the
+/// first missing one fails in this order. A request can state `--replacement`, `--mac-bundle-template`,
+/// `--library-declaration` and `--license-entries` more than once. A replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
     let mut options = cli::parse(args)?;
     let model = options.require("--model")?.into();
@@ -234,6 +236,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let plugin_repository_artifacts_url = options.take("--plugin-repository-artifacts-url")?;
     let runtime_module_repository = options.flag("--runtime-module-repository")?;
     let declarations: Vec<PathBuf> = options.take_all("--library-declaration")?.into_iter().map(PathBuf::from).collect();
+    let license_entries: Vec<PathBuf> = options.take_all("--license-entries")?.into_iter().map(PathBuf::from).collect();
     let third_party_libraries = match (
         options.take("--third-party-libraries")?,
         options.take("--third-party-libraries-html-out")?,
@@ -243,12 +246,13 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
             Some(ThirdPartyLibraries {
                 table: table.into(),
                 declarations,
+                license_entries,
                 html_out: html_out.into(),
                 json_out: json_out.into(),
             })
         }
-        (None, None, None) if declarations.is_empty() => None,
-        (None, None, None) => anyhow::bail!("--library-declaration needs --third-party-libraries"),
+        (None, None, None) if declarations.is_empty() && license_entries.is_empty() => None,
+        (None, None, None) => anyhow::bail!("--library-declaration and --license-entries need --third-party-libraries"),
         _ => anyhow::bail!(
             "--third-party-libraries, --third-party-libraries-html-out and --third-party-libraries-json-out go together and must not be empty"
         ),
@@ -498,8 +502,13 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
                 .iter()
                 .map(|file| Ok((file.clone(), read_text(file)?)))
                 .collect::<anyhow::Result<Vec<_>>>()?;
-            let licenses =
-                licenses::render(&read_text(&libraries.table)?, &declarations).with_context(|| libraries.table.display().to_string())?;
+            let license_entries = libraries
+                .license_entries
+                .iter()
+                .map(|file| Ok((file.clone(), read_text(file)?)))
+                .collect::<anyhow::Result<Vec<_>>>()?;
+            let licenses = licenses::render(&read_text(&libraries.table)?, &declarations, &license_entries)
+                .with_context(|| libraries.table.display().to_string())?;
             Some((libraries, licenses))
         }
         None => None,

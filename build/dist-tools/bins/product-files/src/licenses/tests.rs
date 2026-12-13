@@ -23,7 +23,7 @@ fn declarations() -> Vec<(PathBuf, String)> {
 /// the plan generator writes it, with a library name in place of the first and the last version.
 #[test]
 fn the_files_are_the_files_of_the_build_scripts() {
-    let licenses = render(&read_text(testdata("third-party-libraries/plan-table.json")), &declarations()).unwrap();
+    let licenses = render(&read_text(testdata("third-party-libraries/plan-table.json")), &declarations(), &[]).unwrap();
     assert_eq!(licenses.json, read_text(testdata("third-party-libraries/table.json")));
     assert_eq!(licenses.html, read_text(testdata("third-party-libraries/table.html")));
 }
@@ -32,9 +32,9 @@ fn the_files_are_the_files_of_the_build_scripts() {
 #[test]
 fn a_table_with_every_version_is_its_own_json() {
     let table = read_text(testdata("third-party-libraries/table.json"));
-    let licenses = render(&table, &[]).unwrap();
+    let licenses = render(&table, &[], &[]).unwrap();
     assert_eq!(licenses.json, table);
-    assert_eq!(render("[]", &[]).unwrap().json, "[ ]");
+    assert_eq!(render("[]", &[], &[]).unwrap().json, "[ ]");
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn a_wrong_table_fails() {
             "the table of the third-party libraries is not JSON: EOF while parsing a list at line 1 column 1",
         ),
     ] {
-        let error = render(json, &declarations()).err().unwrap();
+        let error = render(json, &declarations(), &[]).err().unwrap();
         assert_eq!(format!("{error:#}"), message, "{json}");
     }
 }
@@ -90,7 +90,7 @@ fn a_wrong_declaration_fails() {
     let other = PathBuf::from("other.iml");
     let mut two_versions = declarations();
     two_versions.push((other.clone(), iml("org.jetbrains:marketplace-zip-signer:0.1.46")));
-    let error = render("[]", &two_versions).err().unwrap();
+    let error = render("[]", &two_versions, &[]).err().unwrap();
     assert_eq!(
         format!("{error:#}"),
         format!(
@@ -101,16 +101,16 @@ fn a_wrong_declaration_fails() {
     // The same version in a second declaration is one answer.
     let mut same_version = declarations();
     same_version.push((other.clone(), iml("org.jetbrains:marketplace-zip-signer:0.1.45")));
-    render("[]", &same_version).unwrap();
+    render("[]", &same_version, &[]).unwrap();
 
-    let error = render("[]", &[(other.clone(), iml("org.jetbrains:marketplace-zip-signer"))])
+    let error = render("[]", &[(other.clone(), iml("org.jetbrains:marketplace-zip-signer"))], &[])
         .err()
         .unwrap();
     assert_eq!(
         format!("{error:#}"),
         "other.iml: the library `zip-signer` has the maven-id `org.jetbrains:marketplace-zip-signer` without a version"
     );
-    let error = render("[]", &[(other, r#"<component name="ProjectRootManager" />"#.to_owned())])
+    let error = render("[]", &[(other, r#"<component name="ProjectRootManager" />"#.to_owned())], &[])
         .err()
         .unwrap();
     assert_eq!(
@@ -131,9 +131,74 @@ fn a_project_library_file_declares_its_library() {
   </library>
 </component>"#;
     let table = r#"[{"name": "Kotlin", "url": null, "library": "kotlin-stdlib", "license": "Apache 2.0", "licenseUrl": null}]"#;
-    let licenses = render(table, &[(PathBuf::from("kotlin_stdlib.xml"), file.to_owned())]).unwrap();
+    let licenses = render(table, &[(PathBuf::from("kotlin_stdlib.xml"), file.to_owned())], &[]).unwrap();
     assert_eq!(
         licenses.json,
         "[ {\n  \"name\" : \"Kotlin\",\n  \"url\" : null,\n  \"version\" : \"2.5.0\",\n  \"license\" : \"Apache 2.0\",\n  \"licenseUrl\" : null\n} ]"
     );
+}
+
+/// The license entries of a prepared source join the table in name order, after a library of the table with the same
+/// name. An entry with the `JetBrains` license and a second equal entry are left out.
+#[test]
+fn the_license_entries_of_a_prepared_source_join_the_table() {
+    let table = r#"[{"name": "b", "url": null, "version": "1", "license": "MIT", "licenseUrl": null},
+                    {"name": "d", "url": "https://d", "version": "1", "license": "MIT", "licenseUrl": null}]"#;
+    let entry = |name: &str, version: &str, license: &str| {
+        format!(
+            r#"{{"name": "{name}", "version": "{version}", "url": "https://{name}", "attachedTo": "intellij.jupyter.plugin", "license": "{license}", "licenseUrl": "https://{name}/LICENSE", "spdxIdentifier": null}}"#
+        )
+    };
+    let first = format!(
+        "[{}, {}, {}]\n",
+        entry("d", "2", "MIT"),
+        entry("a", "1", "MIT"),
+        entry("own", "1", "JetBrains")
+    );
+    let second = format!("[{}, {}]\n", entry("a", "1", "MIT"), entry("c", "1", "Apache 2.0"));
+    let licenses = render(
+        table,
+        &[],
+        &[(PathBuf::from("first.json"), first), (PathBuf::from("second.json"), second)],
+    )
+    .unwrap();
+    let rows: Vec<(String, String)> = serde_json::from_str::<serde_json::Value>(&licenses.json)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            (
+                entry["name"].as_str().unwrap().to_owned(),
+                entry["version"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    let expected = [("a", "1"), ("b", "1"), ("c", "1"), ("d", "1"), ("d", "2")];
+    assert_eq!(rows, expected.map(|(name, version)| (name.to_owned(), version.to_owned())));
+    assert!(
+        licenses
+            .html
+            .contains(r#"<a id="c_1_license_url" class="licence" href="https://c/LICENSE">Apache 2.0</a>"#)
+    );
+}
+
+#[test]
+fn wrong_license_entries_fail() {
+    for (json, message) in [
+        ("{}", "the license entries of entries.json are not an array"),
+        (
+            r#"[{"name": "a", "url": null, "version": "1", "license": "MIT", "licenseUrl": null}]"#,
+            "entries.json: entry 0 of the table has a null `licenseUrl`",
+        ),
+        (
+            "[",
+            "the license entries of entries.json are not JSON: EOF while parsing a list at line 1 column 1",
+        ),
+    ] {
+        let error = render("[]", &[], &[(PathBuf::from("entries.json"), json.to_owned())])
+            .err()
+            .unwrap();
+        assert_eq!(format!("{error:#}"), message, "{json}");
+    }
 }

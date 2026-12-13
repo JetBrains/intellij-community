@@ -32,6 +32,7 @@ import org.jetbrains.intellij.build.buildSpan
 import org.jetbrains.intellij.build.classPath.bundledPluginsWithIdeaClassloader
 import org.jetbrains.intellij.build.classPath.platformLibraryJarDestination
 import org.jetbrains.intellij.build.classPath.splitDistributionCoreClassPathJarNames
+import org.jetbrains.intellij.build.dev.LayoutAssetOwner
 import org.jetbrains.intellij.build.dev.LayoutAssetSource
 import org.jetbrains.intellij.build.dist.isNativeTreeAsset
 import org.jetbrains.intellij.build.findProductSvgIconInSources
@@ -2057,6 +2058,7 @@ private fun collectComponentPlan(
         project = jpsProject,
         outputProvider = outputProvider,
         index = index,
+        binder = half.assetBinder,
       )
     }
     else {
@@ -3917,6 +3919,14 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
       append(indent).append("    \"").append(label).append("\",\n")
     }
     append(indent).append("],\n")
+    // Only a product that bundles a source with license entries states them.
+    if (table.licenseEntries.isNotEmpty()) {
+      append(indent).append("third_party_license_entries = [\n")
+      for (label in table.licenseEntries) {
+        append(indent).append("    \"").append(label).append("\",\n")
+      }
+      append(indent).append("],\n")
+    }
   }
   // The installer targets name the published files and the root directory of the Linux archive with these names, and
   // themselves with the prefix. Only a product that publishes the doc authoring assets states them.
@@ -3941,7 +3951,15 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
  * [json] names a library in place of its version, see `ThirdPartyLibrariesTable`. Each label of [declarations] is an
  * `.iml` file or a project library file that declares such a library. The product files action reads the version from it.
  */
-internal class ThirdPartyLibrariesPlan(@JvmField val json: String, @JvmField val declarations: List<String>)
+internal class ThirdPartyLibrariesPlan(
+  @JvmField val json: String,
+  @JvmField val declarations: List<String>,
+  /**
+   * The labels of the license entries that the targets of the layout asset sources of the bundled plugins write, sorted,
+   * see [DistAssetBinder.bindLicenseEntries]. The product files action adds them to [json].
+   */
+  @JvmField val licenseEntries: List<String> = emptyList(),
+)
 
 /**
  * The names of the artifacts of an installer product and of the targets that write them. [INSTALLER_BUILD_NUMBER_PLACEHOLDER]
@@ -4003,6 +4021,9 @@ private val ProductComponentPlan.thirdPartyLibrariesRelativePath: String
  * that the product does not refuse, the members of its layout and, for an `auto` layout, the children that
  * `inferredAutoLayoutChildren` adds. The generator writes the JSON with the writer of the build scripts, so the bytes are
  * the bytes of the installer, except that the table names a library in place of its version.
+ *
+ * The build scripts also add the license entries of a prepared layout asset source, such as the npm packages of the
+ * Jupyter frontend, at build time. [binder] gives the label of such entries for each source of a bundled plugin.
  */
 private fun thirdPartyLibrariesTable(
   layout: PlatformLayout,
@@ -4011,8 +4032,10 @@ private fun thirdPartyLibrariesTable(
   project: JpsProject,
   outputProvider: ModuleOutputProvider,
   index: DistBazelIndex,
+  binder: DistAssetBinder,
 ): ThirdPartyLibrariesPlan {
   val moduleNames = layout.includedModules.mapTo(HashSet()) { it.moduleName }
+  val licenseEntries = sortedSetOf<String>()
   // The plan also holds the plugins that the product adds or updates, and only the bundled ones are in the installer.
   val bundledPluginModules = getBundledPluginModules(properties, outputProvider).toHashSet()
   for (plugin in plugins) {
@@ -4020,6 +4043,10 @@ private fun thirdPartyLibrariesTable(
       continue
     }
     val pluginLayout = requireNotNull(plugin.layout) { "The bundled plugin '${plugin.mainModule}' has no layout" }
+    pluginLayout.resourceGenerators.asSequence()
+      .filterIsInstance<LayoutAssetOwner>()
+      .flatMap { it.layoutAssetSpec.sources.asSequence() }
+      .mapNotNullTo(licenseEntries) { binder.bindLicenseEntries(it, index) }
     val addedModules = plugin.contentModules.asSequence()
       .map { it.name }
       .filter { !it.contains('/') && it !in plugin.refusedContentModules }
@@ -4052,7 +4079,7 @@ private fun thirdPartyLibrariesTable(
       index.planLabel(requireNotNull(index.imlLabel(module)) { "The module '$module' of the library '$library' has no .iml label" })
     }
   }
-  return ThirdPartyLibrariesPlan(json = table.json, declarations = declarations.toList())
+  return ThirdPartyLibrariesPlan(json = table.json, declarations = declarations.toList(), licenseEntries = licenseEntries.toList())
 }
 
 private const val PROJECT_LIBRARIES_DIRECTORY: String = ".idea/libraries"

@@ -272,11 +272,13 @@ def _dist_product_files_impl(ctx):
         args.add("--third-party-libraries-html-out=" + ctx.outputs.third_party_libraries_html.path)
         args.add("--third-party-libraries-json-out=" + ctx.outputs.third_party_libraries_json.path)
         args.add_all(ctx.files.library_declarations, format_each = "--library-declaration=%s")
+        args.add_all(ctx.files.license_entries, format_each = "--license-entries=%s")
         inputs.append(ctx.file.third_party_libraries)
         inputs.extend(ctx.files.library_declarations)
+        inputs.extend(ctx.files.license_entries)
         outputs.extend(licenses)
-    elif licenses != [None, None] or ctx.files.library_declarations:
-        fail("%s: third_party_libraries_html, third_party_libraries_json and library_declarations need third_party_libraries" % ctx.label)
+    elif licenses != [None, None] or ctx.files.library_declarations or ctx.attr.license_entries:
+        fail("%s: third_party_libraries_html, third_party_libraries_json, library_declarations and license_entries need third_party_libraries" % ctx.label)
     if ctx.file.builtin_modules:
         args.add("--builtin-modules=" + ctx.file.builtin_modules.path)
         inputs.append(ctx.file.builtin_modules)
@@ -422,6 +424,12 @@ dist_product_files = rule(
             allow_files = [".iml", ".xml"],
             doc = "The `.iml` files and the project library files that declare the libraries that the table names in place " +
                   "of a version. The tool reads the version of each such library from its declaration.",
+        ),
+        "license_entries": attr.label_list(
+            allow_files = [".json"],
+            doc = "The license entries that a prepared layout asset source writes, such as the npm packages of the Jupyter " +
+                  "frontend. The tool adds them to the table, as the build scripts add them to `allLibraryLicenses`. A " +
+                  "target without a file adds nothing.",
         ),
         "builtin_modules": attr.label(
             allow_single_file = [".json"],

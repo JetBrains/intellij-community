@@ -777,6 +777,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 runtime_module_repository = installer,
                 third_party_libraries = "%s/dist-launch:%s.third-party-libraries.json" % (tables.build_package, tables.case_safe_names.get(product, product)) if installer else None,
                 library_declarations = plan.third_party_libraries if installer else [],
+                license_entries = getattr(plan, "third_party_license_entries", []) if installer else [],
                 third_party_libraries_html = files + "/third-party-libraries.html" if installer else None,
                 third_party_libraries_json = files + "/third-party-libraries.json" if installer else None,
                 mac_app_files = ["%s/Contents/%s" % (files, path) for path in mac_app_paths],

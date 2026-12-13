@@ -8,10 +8,13 @@
 //! project library file of `.idea/libraries` declares the library. The tool reads the version from it, as
 //! `generateLicenses` reads it from the JPS model. So a library update changes no table. The JSON is then `generateJson` and the HTML is `generateHtml` over the same entries, byte for
 //! byte.
+//!
+//! The build scripts also add the license entries of a prepared layout asset source to `allLibraryLicenses`, such as
+//! the npm packages of the Jupyter frontend. The plan generator cannot know them, so the tool adds them to the table.
 
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
-use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use appinfo::descriptorxml::{self, Element, Node};
@@ -157,11 +160,94 @@ pub(crate) struct Licenses {
     pub(crate) html: String,
 }
 
-/// Renders the two license files from the text of the table and the path and the text of each library declaration.
-pub(crate) fn render(table: &str, declarations: &[(PathBuf, String)]) -> anyhow::Result<Licenses> {
+/// One license entry of a prepared source: the library of the table and the two fields that the table does not write.
+/// Every field takes part in the identity of an entry, as in the `LibraryLicense` set of `generateLicenses`.
+struct LicenseEntry<'a> {
+    library: Library<'a>,
+    attached_to: Option<&'a str>,
+    spdx_identifier: Option<&'a str>,
+}
+
+/// The license entries of a prepared source, as the preparation writes the fields of each `LibraryLicense`.
+fn parse_entries<'a>(file: &Path, entries: &'a Value) -> anyhow::Result<Vec<LicenseEntry<'a>>> {
+    let Some(entries) = entries.as_array() else {
+        bail!("the license entries of {} are not an array", file.display());
+    };
+    entries
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            Ok(LicenseEntry {
+                library: Library {
+                    name: required(entry, "name", index)?,
+                    url: field(entry, "url", index)?,
+                    version: field(entry, "version", index)?,
+                    license: required(entry, "license", index)?,
+                    // `getLibraryLicenseUrl` falls back to a URL of a predefined license, which the tool does not know.
+                    license_url: Some(required(entry, "licenseUrl", index)?),
+                },
+                attached_to: field(entry, "attachedTo", index)?,
+                spdx_identifier: field(entry, "spdxIdentifier", index)?,
+            })
+        })
+        .collect::<anyhow::Result<Vec<_>>>()
+        .with_context(|| file.display().to_string())
+}
+
+/// Adds the license entries of the prepared sources to the libraries of the table, as `generateLicenses` adds them.
+///
+/// An entry with the `JetBrains` license is left out. Equal entries are one entry. The libraries are then sorted by name
+/// in the order of `String.compareTo`. Libraries with one name keep the order of the table, then of the entries, while
+/// `generateLicenses` gives them the order of a hash set.
+fn add_entries<'a>(libraries: &mut Vec<Library<'a>>, entries: Vec<LicenseEntry<'a>>) {
+    if entries.is_empty() {
+        return;
+    }
+    let mut seen = HashSet::new();
+    for LicenseEntry {
+        library,
+        attached_to,
+        spdx_identifier,
+    } in entries
+    {
+        let identity = (
+            library.name,
+            library.url,
+            library.version,
+            library.license,
+            library.license_url,
+            attached_to,
+            spdx_identifier,
+        );
+        if library.license != JETBRAINS_OWN && seen.insert(identity) {
+            libraries.push(library);
+        }
+    }
+    libraries.sort_by(|a, b| a.name.encode_utf16().cmp(b.name.encode_utf16()));
+}
+
+/// `LibraryLicense.JETBRAINS_OWN`: the license of a library of JetBrains, which the table leaves out.
+const JETBRAINS_OWN: &str = "JetBrains";
+
+/// Renders the two license files from the text of the table, the path and the text of each library declaration, and
+/// the path and the text of each file of license entries.
+pub(crate) fn render(table: &str, declarations: &[(PathBuf, String)], license_entries: &[(PathBuf, String)]) -> anyhow::Result<Licenses> {
     let declared = read_declarations(declarations)?;
     let table: Value = serde_json::from_str(table).context("the table of the third-party libraries is not JSON")?;
-    let libraries = parse_libraries(&table, &declared)?;
+    let mut libraries = parse_libraries(&table, &declared)?;
+    let entry_files = license_entries
+        .iter()
+        .map(|(file, text)| {
+            serde_json::from_str::<Value>(text)
+                .with_context(|| format!("the license entries of {} are not JSON", file.display()))
+                .map(|value| (file, value))
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    let mut entries = Vec::new();
+    for (file, value) in &entry_files {
+        entries.extend(parse_entries(file, value)?);
+    }
+    add_entries(&mut libraries, entries);
     Ok(Licenses {
         json: render_json(&libraries)?,
         html: render_html(&libraries),
