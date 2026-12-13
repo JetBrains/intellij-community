@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.compose.ide.plugin.resources
 
+import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.jetbrains.annotations.ApiStatus
@@ -57,6 +58,10 @@ interface ComposeResourcesData {
    */
   @get:RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   val accessorsDirectory: VirtualFile?
+
+  /** Returns the roots in [module] that the Resolve Extension replaces. */
+  @RequiresReadLock
+  fun getAccessorRoots(module: Module): List<VirtualFile> = listOfNotNull(accessorsDirectory)
 
   /**
    * A source set specific string to be used in the converted resources accessors file name.

@@ -14,6 +14,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.ExtensionTestUtil
@@ -22,13 +23,11 @@ import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.moduleFixture
-import com.intellij.testFramework.junit5.fixture.pathInProjectFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.junit.jupiter.api.Test
-import kotlin.io.path.Path
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createFile
 import kotlin.io.path.deleteExisting
@@ -46,9 +45,12 @@ internal class ComposeResourcesResolveExtensionTest {
   private val moduleFixture = projectFixture.moduleFixture("app.commonMain")
   private val module by moduleFixture
   private val directory by tempPathFixture(subdirName = "customDir")
-  private val accessors by moduleFixture.sourceRootFixture(
-    pathFixture = projectFixture.pathInProjectFixture(Path("build/generated/compose/resourceGenerator/kotlin/commonMainResourceAccessors"))
-  )
+  private val accessors by sourceRoot("commonMainResourceAccessors")
+  private val collectors by sourceRoot("commonMainResourceCollectors")
+  private val otherAccessors by sourceRoot("iosMainResourceAccessors")
+  private val fragmentAccessors by sourceRoot("accessors")
+
+  private fun sourceRoot(name: String) = moduleFixture.sourceRootFixture(pathFixture = tempPathFixture(subdirName = name))
 
   @Test
   fun `generate accessors for a custom directory without Kotlin sources`() = timeoutRunBlocking {
@@ -141,7 +143,7 @@ internal class ComposeResourcesResolveExtensionTest {
   @OptIn(KaExperimentalApi::class)
   fun `keep physical accessors hidden after deleting the last resource`() = timeoutRunBlocking {
     val data = createResources()
-    val extension = ComposeResourcesResolveExtension(data.packageOfResClass, requireNotNull(data.sourceModule), module)
+    val extension = ComposeResourcesResolveExtension(data, module)
     readAction { assertFalse(extension.getShadowedScope().contains(accessors.virtualFile)) }
     project.generateAccessorsFrom(setOf(data))
     directory.resolve("drawable/icon.png").deleteExisting()
@@ -150,6 +152,35 @@ internal class ComposeResourcesResolveExtensionTest {
     readAction {
       assertTrue(extension.getKtFiles().isEmpty())
       assertTrue(extension.getShadowedScope().contains(accessors.virtualFile))
+    }
+  }
+
+  @Test
+  fun `shadow only the accessor root of the source set in a custom build directory`() = timeoutRunBlocking {
+    val data = createResources()
+    val extension = ComposeResourcesResolveExtension(data, module)
+    project.generateAccessorsFrom(setOf(data))
+
+    readAction {
+      val scope = extension.getShadowedScope()
+      assertTrue(scope.contains(accessors.virtualFile))
+      assertFalse(scope.contains(collectors.virtualFile))
+      assertFalse(scope.contains(otherAccessors.virtualFile))
+    }
+  }
+
+  @Test
+  fun `shadow the accessor root that the provider supplies for a fragment`() = timeoutRunBlocking {
+    val data = object : ComposeResourcesData by createResources() {
+      override fun getAccessorRoots(module: Module): List<VirtualFile> = listOf(fragmentAccessors.virtualFile)
+    }
+    val extension = ComposeResourcesResolveExtension(data, module)
+    project.generateAccessorsFrom(setOf(data))
+
+    readAction {
+      val scope = extension.getShadowedScope()
+      assertTrue(scope.contains(fragmentAccessors.virtualFile))
+      assertFalse(scope.contains(accessors.virtualFile))
     }
   }
 

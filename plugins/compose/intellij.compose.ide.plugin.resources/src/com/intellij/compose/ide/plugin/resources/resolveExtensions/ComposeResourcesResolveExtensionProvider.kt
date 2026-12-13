@@ -23,9 +23,8 @@ internal class ComposeResourcesResolveExtensionProvider : KaResolveExtensionProv
                         ?.getComposeDataForModule(openapiModule)
                       ?: return emptyList()
 
-    val owner = module.composeResourcesModule
-    if (composeData.sourceModule != owner) return emptyList()
-    return listOf(ComposeResourcesResolveExtension(composeData.packageOfResClass, owner, openapiModule))
+    if (composeData.sourceModule != module.composeResourcesModule) return emptyList()
+    return listOf(ComposeResourcesResolveExtension(composeData, openapiModule))
   }
 
 }
