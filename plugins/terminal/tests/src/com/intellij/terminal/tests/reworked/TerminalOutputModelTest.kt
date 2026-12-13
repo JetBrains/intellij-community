@@ -157,12 +157,7 @@ internal class TerminalOutputModelTest {
   @Test
   fun `update events ignore unchanged prefix and suffix - only line`(): Unit = runBlocking(Dispatchers.EDT)  {
     val model = TerminalTestUtil.createOutputModel()
-    val events = mutableListOf<TerminalContentChangeEvent>()
-    model.addListener(testRootDisposable, object : TerminalOutputModelListener {
-      override fun afterContentChanged(event: TerminalContentChangeEvent) {
-        events += event
-      }
-    })
+    val events = model.collectContentChangeEvents()
     model.updateContent(0, outputPattern("some long text"))
     model.updateContent(0, outputPattern("some even longer text"))
     assertThat(events.last().offset).isEqualTo(TerminalOffset.of(5))
@@ -173,12 +168,7 @@ internal class TerminalOutputModelTest {
   @Test
   fun `update events ignore unchanged prefix and suffix - second line`(): Unit = runBlocking(Dispatchers.EDT)  {
     val model = TerminalTestUtil.createOutputModel()
-    val events = mutableListOf<TerminalContentChangeEvent>()
-    model.addListener(testRootDisposable, object : TerminalOutputModelListener {
-      override fun afterContentChanged(event: TerminalContentChangeEvent) {
-        events += event
-      }
-    })
+    val events = model.collectContentChangeEvents()
     model.updateContent(0, outputPattern("some long text"))
     model.updateContent(1, outputPattern("another line"))
     model.updateContent(1, outputPattern("another long line"))
@@ -190,12 +180,7 @@ internal class TerminalOutputModelTest {
   @Test
   fun `update events ignore unchanged prefix and suffix - longer line, both sides match`(): Unit = runBlocking(Dispatchers.EDT)  {
     val model = TerminalTestUtil.createOutputModel()
-    val events = mutableListOf<TerminalContentChangeEvent>()
-    model.addListener(testRootDisposable, object : TerminalOutputModelListener {
-      override fun afterContentChanged(event: TerminalContentChangeEvent) {
-        events += event
-      }
-    })
+    val events = model.collectContentChangeEvents()
     model.updateContent(0, outputPattern("some long text"))
     model.updateContent(1, outputPattern("another line"))
     model.updateContent(1, outputPattern("another line, long line"))
@@ -207,12 +192,7 @@ internal class TerminalOutputModelTest {
   @Test
   fun `update events ignore unchanged prefix and suffix - shorter line, both sides match`(): Unit = runBlocking(Dispatchers.EDT)  {
     val model = TerminalTestUtil.createOutputModel()
-    val events = mutableListOf<TerminalContentChangeEvent>()
-    model.addListener(testRootDisposable, object : TerminalOutputModelListener {
-      override fun afterContentChanged(event: TerminalContentChangeEvent) {
-        events += event
-      }
-    })
+    val events = model.collectContentChangeEvents()
     model.updateContent(0, outputPattern("some long text"))
     model.updateContent(1, outputPattern("another line, long line"))
     model.updateContent(1, outputPattern("another line"))
@@ -224,12 +204,7 @@ internal class TerminalOutputModelTest {
   @Test
   fun `update events ignore unchanged prefix and suffix - no-op change`(): Unit = runBlocking(Dispatchers.EDT)  {
     val model = TerminalTestUtil.createOutputModel()
-    val events = mutableListOf<TerminalContentChangeEvent>()
-    model.addListener(testRootDisposable, object : TerminalOutputModelListener {
-      override fun afterContentChanged(event: TerminalContentChangeEvent) {
-        events += event
-      }
-    })
+    val events = model.collectContentChangeEvents()
     model.updateContent(0, outputPattern("some long text"))
     model.updateContent(0, outputPattern("some long text"))
     // no assertion for the offset because it can technically be anywhere
@@ -240,12 +215,7 @@ internal class TerminalOutputModelTest {
   @Test
   fun `update events ignore unchanged prefix and suffix - trimmed offsets`(): Unit = runBlocking(Dispatchers.EDT)  {
     val model = TerminalTestUtil.createOutputModel(maxLength = 5)
-    val events = mutableListOf<TerminalContentChangeEvent>()
-    model.addListener(testRootDisposable, object : TerminalOutputModelListener {
-      override fun afterContentChanged(event: TerminalContentChangeEvent) {
-        events += event
-      }
-    })
+    val events = model.collectContentChangeEvents()
     model.updateContent(0, outputPattern("012345"))
     model.updateContent(0, outputPattern("12x45"))
     assertThat(events.last().offset).isEqualTo(TerminalOffset.of(3))
@@ -550,6 +520,7 @@ internal class TerminalOutputModelTest {
   @Test
   fun `empty snapshot state`() {
     val sut = TerminalTestUtil.createOutputModel(100).takeSnapshot()
+    // jscpd:ignore-start Expected values stay in full, as in `empty model state`. The snapshot and the model share no type.
     assertThat(sut.textLength).isZero()
     assertThat(sut.lineCount).isOne()
     assertThat(sut.startOffset).isEqualTo(TerminalOffset.ZERO)
@@ -560,6 +531,18 @@ internal class TerminalOutputModelTest {
     assertThat(sut.getStartOfLine(sut.firstLineIndex)).isEqualTo(sut.startOffset)
     assertThat(sut.getEndOfLine(sut.firstLineIndex)).isEqualTo(sut.startOffset)
     assertThat(sut.getLineByOffset(sut.startOffset)).isEqualTo(sut.firstLineIndex)
+    // jscpd:ignore-end
+  }
+
+  /** Collects each content change event of the model until the end of the test. */
+  private fun TerminalOutputModel.collectContentChangeEvents(): List<TerminalContentChangeEvent> {
+    val events = mutableListOf<TerminalContentChangeEvent>()
+    addListener(testRootDisposable, object : TerminalOutputModelListener {
+      override fun afterContentChanged(event: TerminalContentChangeEvent) {
+        events += event
+      }
+    })
+    return events
   }
 }
 

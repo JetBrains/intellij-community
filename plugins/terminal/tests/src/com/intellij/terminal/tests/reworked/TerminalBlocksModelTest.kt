@@ -62,12 +62,14 @@ internal class TerminalBlocksModelTest {
     assertEquals(TerminalBlockIdImpl(0), block.id)
     assertEquals(TerminalOffset.ZERO, block.startOffset)
     assertEquals(TerminalOffset.of(18), block.endOffset)
+    // jscpd:ignore-start Expected values stay in full, as in `initial block is created from empty output model`.
     assertEquals(null, block.commandStartOffset)
     assertEquals(null, block.outputStartOffset)
     assertEquals(null, block.exitCode)
     assertEquals(null, block.getTypedCommandText(outputModel))
     assertEquals(null, block.getOutputText(outputModel))
     assertEquals(false, block.wasExecuted)
+    // jscpd:ignore-end
   }
 
   @Test
@@ -91,10 +93,7 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
+    blocksModel.printFirstPrompt(outputModel)
 
     assertEquals(1, blocksModel.blocks.size)
     val block = blocksModel.activeBlock as TerminalCommandBlock
@@ -111,11 +110,7 @@ internal class TerminalBlocksModelTest {
     val blocksModel = createBlocksModel(outputModel)
 
     // Prepare
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(TerminalOffset.ZERO)
-    outputModel.update(0, "myPrompt ... > \n\n\n")
-    blocksModel.updateCommandStartOffset(TerminalOffset.of(15))
-    outputModel.update(0, "myPrompt ... > 123\n\n\n")
+    blocksModel.typeCommand123AfterPrompt(outputModel)
 
     // Test
     blocksModel.startNewBlock(TerminalOffset.ZERO)
@@ -138,15 +133,12 @@ internal class TerminalBlocksModelTest {
     val blocksModel = createBlocksModel(outputModel)
 
     // Prepare
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(TerminalOffset.ZERO)
-    outputModel.update(0, "myPrompt ... > \n\n\n")
-    blocksModel.updateCommandStartOffset(TerminalOffset.of(15))
-    outputModel.update(0, "myPrompt ... > 123\n\n\n")
+    blocksModel.typeCommand123AfterPrompt(outputModel)
 
     // Test
     outputModel.update(0, "myPrompt (main) > 123\n\n\n")
 
+    // jscpd:ignore-start Expected values stay in full, as in `command start offset is updated correctly after prompt reprinting`.
     assertEquals(1, blocksModel.blocks.size)
     val block = blocksModel.activeBlock as TerminalCommandBlock
 
@@ -155,6 +147,7 @@ internal class TerminalBlocksModelTest {
     assertEquals(null, block.outputStartOffset)
     assertEquals(TerminalOffset.of(24), block.endOffset)
     assertEquals("123", block.getTypedCommandText(outputModel))
+    // jscpd:ignore-end
   }
 
   @Test
@@ -162,10 +155,7 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
+    blocksModel.printFirstPrompt(outputModel)
     outputModel.update(0, "myPrompt: myCommand\n\n\n")
 
     assertEquals(1, blocksModel.blocks.size)
@@ -178,12 +168,7 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(outputModel.startOffset + 20L)
+    blocksModel.startFirstCommand(outputModel)
     outputModel.update(1, "someOutput\n\n")
 
     assertEquals(1, blocksModel.blocks.size)
@@ -201,10 +186,7 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(TerminalOffset.ZERO)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(TerminalOffset.of(10))
+    blocksModel.printFirstPrompt(outputModel)
     outputModel.update(0, "myPrompt: abortedCommand\n\n\n")
     blocksModel.startNewBlock(TerminalOffset.of(25))
     outputModel.update(1, "myPrompt: \n\n")
@@ -222,12 +204,7 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(TerminalOffset.ZERO)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(TerminalOffset.of(10))
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(TerminalOffset.of(20))
+    blocksModel.startFirstCommand(outputModel)
     blocksModel.startNewBlock(TerminalOffset.of(20))
     outputModel.update(1, "myPrompt: \n\n")
     blocksModel.updateCommandStartOffset(TerminalOffset.of(30))
@@ -244,12 +221,7 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(TerminalOffset.ZERO)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(TerminalOffset.of(10))
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(TerminalOffset.of(20))
+    blocksModel.startFirstCommand(outputModel)
     outputModel.update(1, "someOutput...\n\n")
 
     assertEquals(1, blocksModel.blocks.size)
@@ -264,10 +236,7 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel(30)
     val blocksModel = createBlocksModel(outputModel)
 
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(TerminalOffset.ZERO)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(TerminalOffset.of(10))
+    blocksModel.printFirstPrompt(outputModel)
     outputModel.update(0, "myPrompt: myCommand myCommand\n\n\n")
     blocksModel.updateOutputStartOffset(TerminalOffset.of(30))
     outputModel.update(1, "someOutput\n\n")
@@ -310,16 +279,7 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(outputModel.startOffset + 20L)
-    outputModel.update(1, "someOutput\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 31L)
-    outputModel.update(2, "updatedPrompt: \n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 46L)
+    blocksModel.printSecondPrompt(outputModel)
 
     assertEquals(2, blocksModel.blocks.size)
 
@@ -335,12 +295,7 @@ internal class TerminalBlocksModelTest {
     val blocksModel = createBlocksModel(outputModel)
 
     // Prepare a finished block [0, 31) and an active block [31, 47).
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(TerminalOffset.ZERO)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(TerminalOffset.of(10))
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(TerminalOffset.of(20))
+    blocksModel.startFirstCommand(outputModel)
     outputModel.update(1, "someOutput\n\n")
     blocksModel.startNewBlock(TerminalOffset.of(31))
     outputModel.update(2, "updatedPrompt: \n")
@@ -430,16 +385,7 @@ internal class TerminalBlocksModelTest {
     val blocksModel = createBlocksModel(outputModel)
 
     // Prepare
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(outputModel.startOffset + 20L)
-    outputModel.update(1, "output123\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 30L)
-    outputModel.update(2, "myPrompt: \n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 40L)
+    blocksModel.printPromptAfterOutput123(outputModel, commandStartOffset = TerminalOffset.of(40))
     outputModel.update(2, "myPrompt: otherCommand\n")
 
     assertEquals(2, blocksModel.blocks.size)
@@ -466,26 +412,15 @@ internal class TerminalBlocksModelTest {
     val blocksModel = createBlocksModel(outputModel)
 
     // Prepare
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(outputModel.startOffset + 20L)
-    outputModel.update(1, "output123\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 30L)
-    outputModel.update(2, "myPrompt: \n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 40L)
+    blocksModel.printPromptAfterOutput123(outputModel, commandStartOffset = TerminalOffset.of(40))
 
     assertEquals(2, blocksModel.blocks.size)
 
     // Test
     outputModel.update(2, "myPrompt: clear\n")
     blocksModel.updateOutputStartOffset(outputModel.startOffset + 46L)
-    outputModel.update(0, "\n\n\n")  // full replace
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
+    // The full replace prints the first prompt again.
+    blocksModel.printFirstPrompt(outputModel)
 
     assertEquals(1, blocksModel.blocks.size)
     val block = blocksModel.activeBlock
@@ -498,16 +433,7 @@ internal class TerminalBlocksModelTest {
     val blocksModel = createBlocksModel(outputModel)
 
     // Prepare
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(outputModel.startOffset + 20L)
-    outputModel.update(1, "output123\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 30L)
-    outputModel.update(2, "myPrompt: \n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 45L)
+    blocksModel.printPromptAfterOutput123(outputModel, commandStartOffset = TerminalOffset.of(45))
     outputModel.update(2, "myPrompt: clear\n")
 
     assertEquals(2, blocksModel.blocks.size)
@@ -526,12 +452,7 @@ internal class TerminalBlocksModelTest {
     val blocksModel = createBlocksModel(outputModel)
 
     // Prepare
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(outputModel.startOffset + 20L)
+    blocksModel.startFirstCommand(outputModel)
     outputModel.update(1, "a".repeat(100) + "\n\n")
     outputModel.update(2, "output123\n")
     blocksModel.startNewBlock(outputModel.startOffset + 100L)
@@ -539,6 +460,7 @@ internal class TerminalBlocksModelTest {
     blocksModel.updateCommandStartOffset(outputModel.startOffset + 100L)
     outputModel.update(3, "myPrompt: clear")
 
+    // jscpd:ignore-start Expected values stay in full, as in `single block is left after clear`.
     assertEquals(2, blocksModel.blocks.size)
 
     // Test
@@ -547,6 +469,7 @@ internal class TerminalBlocksModelTest {
     assertEquals(1, blocksModel.blocks.size)
     val block = blocksModel.activeBlock
     assertEquals("", outputModel.getTextAsString(block.startOffset, block.endOffset))
+    // jscpd:ignore-end
   }
 
   @Test
@@ -554,12 +477,7 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel(maxLength = 30)
     val blocksModel = createBlocksModel(outputModel)
 
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(TerminalOffset.ZERO)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(TerminalOffset.of(10))
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(TerminalOffset.of(20))
+    blocksModel.startFirstCommand(outputModel)
     outputModel.update(1, "output123456\n\n")  // 4 chars from the start should be trimmed
     blocksModel.startNewBlock(TerminalOffset.of(33))
     outputModel.update(2, "myPrompt: \n")      // 10 chars from the start should be trimmed
@@ -616,16 +534,7 @@ internal class TerminalBlocksModelTest {
     val blocksModel = createBlocksModel(outputModel)
 
     // Prepare
-    outputModel.update(0, "\n\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 0L)
-    outputModel.update(0, "myPrompt: \n\n\n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 10L)
-    outputModel.update(0, "myPrompt: myCommand\n\n\n")
-    blocksModel.updateOutputStartOffset(outputModel.startOffset + 20L)
-    outputModel.update(1, "someOutput\n\n")
-    blocksModel.startNewBlock(outputModel.startOffset + 31L)
-    outputModel.update(2, "updatedPrompt: \n")
-    blocksModel.updateCommandStartOffset(outputModel.startOffset + 46L)
+    blocksModel.printSecondPrompt(outputModel)
 
     // Test
     val state = blocksModel.dumpState()
@@ -633,28 +542,10 @@ internal class TerminalBlocksModelTest {
     assertEquals(3, state.blockIdCounter)
     assertEquals(2, state.blocks.size)
 
-    val expectedFirstBlock = TerminalCommandBlockImpl(
-      id = TerminalBlockIdImpl(1),
-      startOffset = outputModel.startOffset + 0,
-      commandStartOffset = outputModel.startOffset + 10,
-      outputStartOffset = outputModel.startOffset + 20,
-      endOffset = outputModel.startOffset + 31,
-      workingDirectory = null,
-      executedCommand = null,
-      exitCode = null
-    )
+    val expectedFirstBlock = outputModel.commandBlock(id = 1, start = 0, commandStart = 10, outputStart = 20, end = 31)
     assertEquals(expectedFirstBlock, state.blocks[0])
 
-    val expectedSecondBlock = TerminalCommandBlockImpl(
-      id = TerminalBlockIdImpl(2),
-      startOffset = outputModel.startOffset + 31,
-      commandStartOffset = outputModel.startOffset + 46,
-      outputStartOffset = null,
-      endOffset = outputModel.startOffset + 47,
-      workingDirectory = null,
-      executedCommand = null,
-      exitCode = null
-    )
+    val expectedSecondBlock = outputModel.commandBlock(id = 2, start = 31, commandStart = 46, outputStart = null, end = 47)
     assertEquals(expectedSecondBlock, state.blocks[1])
   }
 
@@ -663,26 +554,8 @@ internal class TerminalBlocksModelTest {
     val outputModel = TerminalTestUtil.createOutputModel()
     val blocksModel = createBlocksModel(outputModel)
 
-    val firstBlock = TerminalCommandBlockImpl(
-      id = TerminalBlockIdImpl(1),
-      startOffset = outputModel.startOffset + 0,
-      commandStartOffset = outputModel.startOffset + 10,
-      outputStartOffset = outputModel.startOffset + 20,
-      endOffset = outputModel.startOffset + 31,
-      workingDirectory = null,
-      executedCommand = null,
-      exitCode = null
-    )
-    val secondBlock = TerminalCommandBlockImpl(
-      id = TerminalBlockIdImpl(2),
-      startOffset = outputModel.startOffset + 31,
-      commandStartOffset = outputModel.startOffset + 46,
-      outputStartOffset = null,
-      endOffset = outputModel.startOffset + 47,
-      workingDirectory = null,
-      executedCommand = null,
-      exitCode = null
-    )
+    val firstBlock = outputModel.commandBlock(id = 1, start = 0, commandStart = 10, outputStart = 20, end = 31)
+    val secondBlock = outputModel.commandBlock(id = 2, start = 31, commandStart = 46, outputStart = null, end = 47)
     val state = TerminalBlocksModelState(
       blocks = listOf(firstBlock, secondBlock),
       blockIdCounter = 3
@@ -703,16 +576,7 @@ internal class TerminalBlocksModelTest {
     val sourceBlocksModel = createBlocksModel(sourceOutputModel)
 
     // Prepare
-    sourceOutputModel.update(0, "\n\n\n")
-    sourceBlocksModel.startNewBlock(sourceOutputModel.startOffset + 0)
-    sourceOutputModel.update(0, "myPrompt: \n\n\n")
-    sourceBlocksModel.updateCommandStartOffset(sourceOutputModel.startOffset + 10)
-    sourceOutputModel.update(0, "myPrompt: myCommand\n\n\n")
-    sourceBlocksModel.updateOutputStartOffset(sourceOutputModel.startOffset + 20)
-    sourceOutputModel.update(1, "someOutput\n\n")
-    sourceBlocksModel.startNewBlock(sourceOutputModel.startOffset + 31)
-    sourceOutputModel.update(2, "updatedPrompt: \n")
-    sourceBlocksModel.updateCommandStartOffset(sourceOutputModel.startOffset + 46)
+    sourceBlocksModel.printSecondPrompt(sourceOutputModel)
 
     // Test
     val state = sourceBlocksModel.dumpState()
@@ -723,29 +587,76 @@ internal class TerminalBlocksModelTest {
     assertEquals(3, state.blockIdCounter)
     assertEquals(2, state.blocks.size)
 
-    val expectedFirstBlock = TerminalCommandBlockImpl(
-      id = TerminalBlockIdImpl(1),
-      startOffset = newOutputModel.startOffset + 0,
-      commandStartOffset = newOutputModel.startOffset + 10,
-      outputStartOffset = newOutputModel.startOffset + 20,
-      endOffset = newOutputModel.startOffset + 31,
-      workingDirectory = null,
-      executedCommand = null,
-      exitCode = null
-    )
+    val expectedFirstBlock = newOutputModel.commandBlock(id = 1, start = 0, commandStart = 10, outputStart = 20, end = 31)
     assertEquals(expectedFirstBlock, state.blocks[0])
 
-    val expectedSecondBlock = TerminalCommandBlockImpl(
-      id = TerminalBlockIdImpl(2),
-      startOffset = newOutputModel.startOffset + 31,
-      commandStartOffset = newOutputModel.startOffset + 46,
-      outputStartOffset = null,
-      endOffset = newOutputModel.startOffset + 47,
+    val expectedSecondBlock = newOutputModel.commandBlock(id = 2, start = 31, commandStart = 46, outputStart = null, end = 47)
+    assertEquals(expectedSecondBlock, state.blocks[1])
+  }
+
+  /**
+   * Prints the empty screen, starts the first block at 0 and prints the prompt `myPrompt: `.
+   * The command starts at 10.
+   */
+  private suspend fun TerminalBlocksModelImpl.printFirstPrompt(outputModel: MutableTerminalOutputModel) {
+    outputModel.update(0, "\n\n\n")
+    startNewBlock(TerminalOffset.ZERO)
+    outputModel.update(0, "myPrompt: \n\n\n")
+    updateCommandStartOffset(TerminalOffset.of(10))
+  }
+
+  /** Does [printFirstPrompt], types `myCommand` and starts it. The output starts at 20. */
+  private suspend fun TerminalBlocksModelImpl.startFirstCommand(outputModel: MutableTerminalOutputModel) {
+    printFirstPrompt(outputModel)
+    outputModel.update(0, "myPrompt: myCommand\n\n\n")
+    updateOutputStartOffset(TerminalOffset.of(20))
+  }
+
+  /**
+   * Does [startFirstCommand] and prints `someOutput`.
+   * Then it starts the second block at 31 and prints the prompt `updatedPrompt: `. The second command starts at 46.
+   */
+  private suspend fun TerminalBlocksModelImpl.printSecondPrompt(outputModel: MutableTerminalOutputModel) {
+    startFirstCommand(outputModel)
+    outputModel.update(1, "someOutput\n\n")
+    startNewBlock(TerminalOffset.of(31))
+    outputModel.update(2, "updatedPrompt: \n")
+    updateCommandStartOffset(TerminalOffset.of(46))
+  }
+
+  /**
+   * Does [startFirstCommand] and prints `output123`.
+   * Then it starts the second block at 30 and prints the prompt `myPrompt: `. The second command starts at [commandStartOffset].
+   */
+  private suspend fun TerminalBlocksModelImpl.printPromptAfterOutput123(outputModel: MutableTerminalOutputModel, commandStartOffset: TerminalOffset) {
+    startFirstCommand(outputModel)
+    outputModel.update(1, "output123\n\n")
+    startNewBlock(TerminalOffset.of(30))
+    outputModel.update(2, "myPrompt: \n")
+    updateCommandStartOffset(commandStartOffset)
+  }
+
+  /** Prints the prompt `myPrompt ... > ` in the first block and types `123`. The command starts at 15. */
+  private suspend fun TerminalBlocksModelImpl.typeCommand123AfterPrompt(outputModel: MutableTerminalOutputModel) {
+    outputModel.update(0, "\n\n\n")
+    startNewBlock(TerminalOffset.ZERO)
+    outputModel.update(0, "myPrompt ... > \n\n\n")
+    updateCommandStartOffset(TerminalOffset.of(15))
+    outputModel.update(0, "myPrompt ... > 123\n\n\n")
+  }
+
+  /** A command block with no working directory, no executed command and no exit code. The offsets are relative to the model start. */
+  private fun TerminalOutputModel.commandBlock(id: Int, start: Long, commandStart: Long, outputStart: Long?, end: Long): TerminalCommandBlockImpl {
+    return TerminalCommandBlockImpl(
+      id = TerminalBlockIdImpl(id),
+      startOffset = startOffset + start,
+      endOffset = startOffset + end,
+      commandStartOffset = startOffset + commandStart,
+      outputStartOffset = outputStart?.let { startOffset + it },
       workingDirectory = null,
       executedCommand = null,
-      exitCode = null
+      exitCode = null,
     )
-    assertEquals(expectedSecondBlock, state.blocks[1])
   }
 
   private fun createBlocksModel(outputModel: TerminalOutputModel): TerminalBlocksModelImpl {

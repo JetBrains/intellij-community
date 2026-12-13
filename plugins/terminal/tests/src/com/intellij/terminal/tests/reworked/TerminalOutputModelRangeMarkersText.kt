@@ -15,6 +15,21 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModelImpl
 import org.junit.jupiter.api.Test
 
+/** The lines of one stack trace. A test prints it several times to get a highly repetitive screen. */
+private val STACK_TRACE = listOf(
+  "Exception in thread \"main\" java.lang.ArithmeticException: / by zero",
+  "\tat Test1.d(Test1.java:26)",
+  "\tat Test1.c(Test1.java:22)",
+  "\tat Test1.b(Test1.java:18)",
+  "\tat Test1.a(Test1.java:14)",
+  "\tat Test1.main(Test1.java:9)",
+  "\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)",
+  "\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)",
+  "\tat java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)",
+  "\tat java.base/java.lang.reflect.Method.invoke(Method.java:568)",
+  "\tat com.intellij.rt.execution.application.AppMainV2.main(AppMainV2.java:133)",
+)
+
 /**
  * Tests that [RangeMarker]'s of the [org.jetbrains.plugins.terminal.view.TerminalOutputModel] document
  * survive content updates.
@@ -65,20 +80,7 @@ internal class TerminalOutputModelRangeMarkersText {
   fun `scroll through highly repetitive content keeps every preserved line's marker in place`(): Unit = withFixture {
     // A stack trace printed twice on screen: consecutive scroll frames share a period-aligned block, which the
     // shared-block detection must not mistake for the actual (nearly whole-screen) shift.
-    val block = listOf(
-      "Exception in thread \"main\" java.lang.ArithmeticException: / by zero",
-      "\tat Test1.d(Test1.java:26)",
-      "\tat Test1.c(Test1.java:22)",
-      "\tat Test1.b(Test1.java:18)",
-      "\tat Test1.a(Test1.java:14)",
-      "\tat Test1.main(Test1.java:9)",
-      "\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)",
-      "\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)",
-      "\tat java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)",
-      "\tat java.base/java.lang.reflect.Method.invoke(Method.java:568)",
-      "\tat com.intellij.rt.execution.application.AppMainV2.main(AppMainV2.java:133)",
-    )
-    val all = (0 until 8).flatMap { block } // 8 identical copies => highly repetitive
+    val all = (0 until 8).flatMap { STACK_TRACE } // 8 identical copies => highly repetitive
     val height = 21
     val start = 33
 
@@ -103,20 +105,7 @@ internal class TerminalOutputModelRangeMarkersText {
     // Reproduces a real vim scroll: a repeated stack trace with a fixed trailing blank line.
     // The blank line stays put at the bottom while the content above it scrolls, so the shifted block no longer
     // reaches the end of the text — the detection must trim the common trailing line first.
-    val block = listOf(
-      "Exception in thread \"main\" java.lang.ArithmeticException: / by zero",
-      "\tat Test1.d(Test1.java:26)",
-      "\tat Test1.c(Test1.java:22)",
-      "\tat Test1.b(Test1.java:18)",
-      "\tat Test1.a(Test1.java:14)",
-      "\tat Test1.main(Test1.java:9)",
-      "\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)",
-      "\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)",
-      "\tat java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)",
-      "\tat java.base/java.lang.reflect.Method.invoke(Method.java:568)",
-      "\tat com.intellij.rt.execution.application.AppMainV2.main(AppMainV2.java:133)",
-    )
-    val content = (0 until 8).flatMap { block } // 8 identical copies => highly repetitive
+    val content = (0 until 8).flatMap { STACK_TRACE } // 8 identical copies => highly repetitive
     val contentHeight = 24
     val blankLine = "                    " // a fixed blank line trailing the screen
     val start = 33

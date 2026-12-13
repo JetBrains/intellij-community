@@ -368,10 +368,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
     withFixture {
       updateModel(0L, generateLines(0, 499, links = (0..499).toList()))
       updateModel(500L, generateLines(500, 3999, links = (500..3999).toList()))
-      assertLinks(
-        *(0 until 667).map { link(at(it, "link${it + 3333}")) }.toTypedArray(),
-      )
-      assertHighlightings()
+      assertLinksOfLast667Lines()
     }
   }
 
@@ -383,10 +380,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
       delay(100.milliseconds)
       // now the filter is still in progress
       updateModel(500L, generateLines(500, 3999, links = (500..3999).toList()))
-      assertLinks(
-        *(0 until 667).map { link(at(it, "link${it + 3333}")) }.toTypedArray(),
-      )
-      assertHighlightings()
+      assertLinksOfLast667Lines()
     }
   }
 
@@ -398,10 +392,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
       delay(400.milliseconds)
       // now the filter is still in progress, but should have emitted some links
       updateModel(500L, generateLines(500, 3999, links = (500..3999).toList()))
-      assertLinks(
-        *(0 until 667).map { link(at(it, "link${it + 3333}")) }.toTypedArray(),
-      )
-      assertHighlightings()
+      assertLinksOfLast667Lines()
     }
   }
 
@@ -454,11 +445,7 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
     updateModel(0L, generateLines(0, 2, links = (0..2).toList()))
     delay(OUTPUT_MODEL_FLUSH_AWAIT_DELAY)
     updateModel(3L, generateLines(3, 5, links = (3..5).toList()))
-    assertText(generateLines(0, 5, links = (0..5).toList()))
-    assertLinks(
-      *(0..5).map { link(at(it, "link$it")) }.toTypedArray(),
-    )
-    assertHighlightings()
+    assertLinksOfLines0To5()
   }
 
   @Test
@@ -466,6 +453,19 @@ internal class TerminalHyperlinksProcessingTest : TerminalHyperlinksProcessingTe
     // No suspension between the updates: both land in a single flush interval.
     updateModel(0L, generateLines(0, 2, links = (0..2).toList()))
     updateModel(3L, generateLines(3, 5, links = (3..5).toList()))
+    assertLinksOfLines0To5()
+  }
+
+  /** Checks that the model keeps the last 667 lines of the lines 0..3999 and that each line has its link. */
+  private suspend fun Fixture.assertLinksOfLast667Lines() {
+    assertLinks(
+      *(0 until 667).map { link(at(it, "link${it + 3333}")) }.toTypedArray(),
+    )
+    assertHighlightings()
+  }
+
+  /** Checks that the model holds the lines 0..5 and that each line has its link. */
+  private suspend fun Fixture.assertLinksOfLines0To5() {
     assertText(generateLines(0, 5, links = (0..5).toList()))
     assertLinks(
       *(0..5).map { link(at(it, "link$it")) }.toTypedArray(),
