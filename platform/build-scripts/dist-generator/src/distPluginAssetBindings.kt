@@ -129,10 +129,11 @@ fun generateDevPluginAssetBindings(
       directResourceTrees.add(DirectResourceTree(key, resource.relativeOutputPath, inputId))
       continue
     }
+    // A single resource file is not executable, as in the copy of the build scripts.
     declaredAssets.put(key, listOf(PluginPackingAsset(
       destination = joinResourceDestination(resource.relativeOutputPath, source.fileName),
       inputs = listOf(inputId),
-      mode = 493,
+      mode = 420,
       kind = "file",
       classPath = false,
     )))

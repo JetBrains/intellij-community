@@ -77,6 +77,9 @@ object PythonCommunityPluginModules {
           excludedFiles = listOf("setup.py", "conftest.py"),
           excludedDirectories = listOf("tests", ".idea", "pydev/pydev_test*"),
         )
+        for (path in EXECUTABLE_HELPERS) {
+          spec.withExecutable("$HELPERS_PLUGIN_DIR/$path")
+        }
         spec.withResourceTree(
           moduleName = "intellij.python.bundledPyiStubs",
           resourcePath = "",
@@ -92,4 +95,24 @@ object PythonCommunityPluginModules {
   }
 
   fun getPluginBuildNumber(): String = System.getProperty("build.number", "SNAPSHOT")
+
+  /**
+   * The files of the helpers tree that Git stores with the executable bit, relative to the helpers root. A copy of the
+   * checkout keeps the bit, and a split distribution sets it from this list.
+   */
+  private val EXECUTABLE_HELPERS: List<String> = listOf(
+    "coveragepy_old/coverage/tracer.cpython-310-x86_64-linux-gnu.so",
+    "debugpy/_vendored/pydevd/pydevd_attach_to_process/linux_and_mac/compile_linux.sh",
+    "debugpy/_vendored/pydevd/pydevd_attach_to_process/linux_and_mac/compile_mac.sh",
+    "debugpy/_vendored/pydevd/pydevd_attach_to_process/linux_and_mac/compile_manylinux.cmd",
+    "debugpy/update_debugpy.sh",
+    "pockets/autolog.py",
+    "py3only/docutils/utils/math/math2html.py",
+    "py3only/docutils/utils/smartquotes.py",
+    "py3only/docutils/writers/odf_odt/prepstyles.py",
+    "pycodestyle-2.10.0.py",
+    "pydev/_pydevd_bundle/*darwin*.so",
+    "pydev/_pydevd_frame_eval/*darwin*.so",
+    "pydev/pydevd_attach_to_process/linux_and_mac/compile_*.sh",
+  )
 }

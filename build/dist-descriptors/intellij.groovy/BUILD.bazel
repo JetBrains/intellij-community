@@ -105,10 +105,6 @@ dev_plugin(
         "//plugins/groovy/structuralsearch-groovy:structuralSearch_content_module_jar",
     ],
     descriptor = "//build/dist-descriptors/intellij.groovy:intellij.groovy_dev_descriptor",
-    executables = [
-        "lib/agent/gragent.jar",
-        "lib/console.groovy",
-    ],
     file_prefixes = {
         "lib/standardDsls": "plugins/groovy/groovy-psi/standardDsls",
     },
