@@ -6,6 +6,7 @@ import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.editor.asTextRange
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.psi.PsiComment
+import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.createSmartPointer
 import org.jetbrains.kotlin.analysis.api.KaSession
@@ -21,11 +22,18 @@ import org.jetbrains.kotlin.j2k.FileBasedPostProcessing
 import org.jetbrains.kotlin.j2k.PostProcessingApplier
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.name.render
+import org.jetbrains.kotlin.psi.KtFunction
+import org.jetbrains.kotlin.psi.KtFunctionLiteral
+import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
+import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
+import org.jetbrains.kotlin.psi.psiUtil.findLabelAndCall
 import org.jetbrains.kotlin.psi.psiUtil.getPossiblyQualifiedCallExpression
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
+import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
 internal class RemoveRedundantSamConstructorsProcessing : FileBasedPostProcessing() {
@@ -35,10 +43,9 @@ internal class RemoveRedundantSamConstructorsProcessing : FileBasedPostProcessin
         rangeMarker: RangeMarker?,
         converterContext: ConverterContext
     ): PostProcessingApplier {
-        val range = if (rangeMarker == null) file.textRange else rangeMarker.asTextRange ?: return Applier(emptyList())
-        val calls = file.collectDescendantsOfType<KtCallExpression>(
-            canGoInside = { rangeMarker == null || range.intersects(it.textRange) }
-        ) { call ->
+        val range = if (rangeMarker == null) file.textRange else rangeMarker.asTextRange ?: return Applier(emptyList(), emptyList())
+        val canGoInside = { element: PsiElement -> rangeMarker == null || range.intersects(element.textRange) }
+        val calls = file.collectDescendantsOfType<KtCallExpression>(canGoInside) { call ->
             val expression = call.getQualifiedExpressionForSelectorOrThis()
             range.contains(expression.textRange) && expression.parent !is KtQualifiedExpression &&
                     call.lambdaArguments.isEmpty() && call.valueArguments.none { it.isNamed() } &&
@@ -46,19 +53,30 @@ internal class RemoveRedundantSamConstructorsProcessing : FileBasedPostProcessin
                         argument.getArgumentExpression()?.getPossiblyQualifiedCallExpression()?.lambdaArguments?.size == 1
                     }
         }
-        if (calls.isEmpty()) return Applier(emptyList())
+        val labeledReturns = file.collectDescendantsOfType<KtReturnExpression>(canGoInside) {
+            it.getLabelName() != null && range.contains(it.textRange)
+        }
+        if (calls.isEmpty() && labeledReturns.isEmpty()) return Applier(emptyList(), emptyList())
 
-        return analyze(file) {
-            val constructors = calls.flatMap { call ->
+        val constructors = analyze(file) {
+            calls.flatMap { call ->
                 ProgressManager.checkCanceled()
                 call.redundantSamConstructors()
             }.toSet()
-            Applier(constructors.mapNotNull { constructor ->
-                // Leave nested replacements out when replacing their enclosing constructor.
-                if (constructor.parents.filterIsInstance<KtCallExpression>().any { it in constructors }) null
-                else constructor.createSmartPointer()
-            })
         }
+        // Leave nested replacements out when replacing their enclosing constructor.
+        val replaced = constructors.filterNot { constructor ->
+            constructor.parents.filterIsInstance<KtCallExpression>().any { it in constructors }
+        }.toSet()
+        return Applier(replaced.map { it.createSmartPointer() }, labeledReturns.mapNotNull { it.labelRename(replaced) })
+    }
+
+    private fun KtReturnExpression.labelRename(
+        removedConstructors: Set<KtCallExpression>,
+    ): Pair<SmartPsiElementPointer<KtReturnExpression>, String>? {
+        val (label, call) = (getStrictParentOfType<KtFunction>() as? KtFunctionLiteral)?.findLabelAndCall() ?: return null
+        if (label == null || call in removedConstructors || label == getLabelNameAsName()) return null
+        return createSmartPointer() to label.render()
     }
 
     context(_: KaSession)
@@ -77,8 +95,17 @@ internal class RemoveRedundantSamConstructorsProcessing : FileBasedPostProcessin
         return !getQualifiedExpressionForSelectorOrThis().anyDescendantOfType<PsiComment> { !lambda.textRange.contains(it.textRange) }
     }
 
-    private class Applier(private val constructors: List<SmartPsiElementPointer<KtCallExpression>>) : PostProcessingApplier {
+    private class Applier(
+        private val constructors: List<SmartPsiElementPointer<KtCallExpression>>,
+        private val labelRenames: List<Pair<SmartPsiElementPointer<KtReturnExpression>, String>>,
+    ) : PostProcessingApplier {
         override fun apply() {
+            for ((pointer, label) in labelRenames) {
+                val returnExpression = pointer.element ?: continue
+                val newReturn = KtPsiFactory(returnExpression.project).createExpression("return@$label") as KtReturnExpression
+                val newLabel = newReturn.getTargetLabel()
+                if (newLabel != null) returnExpression.getTargetLabel()?.replace(newLabel)
+            }
             for (constructor in constructors) {
                 constructor.element?.let(::replaceSamConstructorCall)
             }

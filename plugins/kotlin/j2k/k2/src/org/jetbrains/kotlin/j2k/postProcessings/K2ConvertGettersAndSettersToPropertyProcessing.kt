@@ -213,11 +213,7 @@ private fun buildUsageIndex(
     }
 }
 
-/**
- * Finds the unqualified usages in an inner class or an object expression that take an outer class instance as the receiver.
- * There, `this` is the instance of the nearest class, so the rewrite of such a usage writes `this` with the label of the receiver class.
- * A usage that does not resolve gets the label of the declaring class when that class contains the usage.
- */
+/** Maps a usage in a nested class or an object expression to `this@Outer`, where `Outer` is its implicit receiver class. */
 private fun collectOuterReceivers(index: UsageIndex): Map<SmartPsiElementPointer<KtElement>, String> = buildMap {
     for ((declaration, pointers) in index) {
         val declaringClass = declaration.getStrictParentOfType<KtClassOrObject>()

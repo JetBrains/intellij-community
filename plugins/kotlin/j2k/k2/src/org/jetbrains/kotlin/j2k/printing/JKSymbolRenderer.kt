@@ -105,10 +105,6 @@ class JKSymbolRenderer(private val importStorage: JKImportStorage, project: Proj
         }
     }
 
-    /**
-     * Checks that the constructor call [owner] of an inner class is in the body of its outer class.
-     * The call compiles only with the short name, because it takes the outer class instance as the implicit receiver.
-     */
     private fun JKClassSymbol.isInnerClassCalledInOuterClass(owner: JKNewExpression): Boolean {
         val innerClass = (this as? JKUniverseClassSymbol)?.target ?: return false
         if (!innerClass.hasOtherModifier(OtherModifier.INNER)) return false

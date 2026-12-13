@@ -4713,6 +4713,12 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         fun testSamConstructorForNullableField() {
             runTest("../../shared/tests/testData/newJ2k/lambda/samConstructorForNullableField.java")
         }
+
+        @Test
+        @TestMetadata("samConstructorReturnLabelForGenericMethod.java")
+        fun testSamConstructorReturnLabelForGenericMethod() {
+            runTest("../../shared/tests/testData/newJ2k/lambda/samConstructorReturnLabelForGenericMethod.java")
+        }
     }
 
     @TestApplication
