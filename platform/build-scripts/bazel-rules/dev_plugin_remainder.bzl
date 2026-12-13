@@ -265,6 +265,9 @@ dev_jupyter_frontend = rule(
     doc = "Runs typed Jupyter preparation with resolved inputs. Skipping contributes an empty resource tree and no licenses.",
 )
 
+# The directory of the pydev tree with the attach binaries of the debugger egg.
+_ATTACH_BINARIES_DIRECTORY = "pydevd_attach_to_process"
+
 def _dev_debugger_egg_impl(ctx):
     if sorted(ctx.attr.source_tree_targets.keys()) != ["metadata", "pydev"]:
         fail("debugger egg source tree IDs must be exactly metadata and pydev")
@@ -287,12 +290,12 @@ def _dev_debugger_egg_impl(ctx):
     if ctx.file.build_number_file:
         arguments.append("--build-number-file=" + ctx.file.build_number_file.path)
         inputs.append(ctx.file.build_number_file)
-    for target, path in sorted(ctx.attr.files.items(), key = lambda item: item[1]):
-        file = target.files.to_list()
-        if len(file) != 1:
-            fail("debugger egg file %s must be one file, got %d" % (target.label, len(file)))
-        arguments.append("--file=%s=%s" % (path, file[0].path))
-        inputs.append(file[0])
+    attach_binaries = {_ATTACH_BINARIES_DIRECTORY + "/" + file.basename: file for file in ctx.files.attach_binaries}
+    if len(attach_binaries) != len(ctx.files.attach_binaries):
+        fail("two attach binaries of the debugger egg have the same file name", attr = "attach_binaries")
+    for path, file in sorted(attach_binaries.items()):
+        arguments.append("--file=%s=%s" % (path, file.path))
+        inputs.append(file)
     ctx.actions.run(
         executable = ctx.executable.preparer,
         tools = [ctx.attr.preparer[DefaultInfo].files_to_run],
@@ -326,9 +329,9 @@ dev_debugger_egg = rule(
             doc = "The file whose text follows `build_number` in the build number, such as `ide_build_number_file`.",
         ),
         "file_name": attr.string(default = "pydevd-pycharm.egg"),
-        "files": attr.label_keyed_string_dict(
+        "attach_binaries": attr.label(
             allow_files = True,
-            doc = "Files that the egg holds, each at its path relative to the pydev tree, in place of a file of that tree.",
+            doc = "The attach binaries that the egg holds in `pydevd_attach_to_process/` of the pydev tree, in place of the files of that tree.",
         ),
         "preparer": attr.label(mandatory = True, executable = True, cfg = "exec"),
         "_source_tree_packer": _SOURCE_TREE_PACKER,
