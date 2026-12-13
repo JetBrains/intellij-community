@@ -2,6 +2,7 @@
 
 package org.jetbrains.kotlin.j2k.conversions
 
+import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiNewExpression
 import org.jetbrains.kotlin.j2k.ConverterContext
 import org.jetbrains.kotlin.j2k.RecursiveConversion
@@ -9,14 +10,19 @@ import org.jetbrains.kotlin.j2k.conversions.PrimitiveTypeCastsConversion.Compani
 import org.jetbrains.kotlin.j2k.isEquals
 import org.jetbrains.kotlin.j2k.parenthesize
 import org.jetbrains.kotlin.j2k.parenthesizeIfCompoundExpression
+import org.jetbrains.kotlin.j2k.psi
 import org.jetbrains.kotlin.j2k.symbols.JKMethodSymbol
 import org.jetbrains.kotlin.j2k.symbols.isUnresolved
+import org.jetbrains.kotlin.j2k.tree.JKAnnotation
+import org.jetbrains.kotlin.j2k.tree.JKAnnotationNameParameter
 import org.jetbrains.kotlin.j2k.tree.JKArgument
 import org.jetbrains.kotlin.j2k.tree.JKArrayAccessExpression
 import org.jetbrains.kotlin.j2k.tree.JKBinaryExpression
 import org.jetbrains.kotlin.j2k.tree.JKCallExpression
+import org.jetbrains.kotlin.j2k.tree.JKClass
 import org.jetbrains.kotlin.j2k.tree.JKExpression
 import org.jetbrains.kotlin.j2k.tree.JKIfElseExpression
+import org.jetbrains.kotlin.j2k.tree.JKKtAnnotationArrayInitializerExpression
 import org.jetbrains.kotlin.j2k.tree.JKKtAssignmentStatement
 import org.jetbrains.kotlin.j2k.tree.JKKtOperatorImpl
 import org.jetbrains.kotlin.j2k.tree.JKMethod
@@ -57,6 +63,7 @@ class ImplicitCastsConversion(context: ConverterContext) : RecursiveConversion(c
             is JKKtAssignmentStatement -> convertAssignmentStatement(element)
             is JKArrayAccessExpression -> convertArrayAccessExpression(element)
             is JKReturnStatement -> convertReturnStatement(element)
+            is JKAnnotation -> convertAnnotation(element)
         }
         return recurse(element)
     }
@@ -245,6 +252,28 @@ class ImplicitCastsConversion(context: ConverterContext) : RecursiveConversion(c
         element.expression.castTo(expectedType)?.let {
             element.expression = it
         }
+    }
+
+    private fun convertAnnotation(annotation: JKAnnotation) {
+        for (argument in annotation.arguments) {
+            val type = annotation.parameterType((argument as? JKAnnotationNameParameter)?.name?.value ?: "value") ?: continue
+            val elementType = type.arrayInnerType() ?: type
+            when (val value = argument.value) {
+                is JKKtAnnotationArrayInitializerExpression -> {
+                    val initializers = value::initializers.detached().map { (it as? JKExpression)?.castTo(elementType) ?: it }
+                    val arrayType = value.calculateType(typeFactory)
+                    argument.value = JKKtAnnotationArrayInitializerExpression(initializers, arrayType).withFormattingFrom(value)
+                }
+
+                is JKExpression -> value.castTo(elementType)?.let { argument.value = it }
+            }
+        }
+    }
+
+    private fun JKAnnotation.parameterType(name: String): JKType? {
+        val target = classSymbol.target
+        val psiClass = (target as? JKClass)?.psi<PsiClass>() ?: target as? PsiClass ?: return null
+        return psiClass.findMethodsByName(name, false).firstOrNull()?.returnType?.let(typeFactory::fromPsiType)
     }
 
     private fun convertArguments(methodSymbol: JKMethodSymbol, arguments: List<JKArgument>) {

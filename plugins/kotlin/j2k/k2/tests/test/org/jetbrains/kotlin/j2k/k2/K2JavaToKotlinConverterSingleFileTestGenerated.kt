@@ -63,6 +63,18 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         }
 
         @Test
+        @TestMetadata("annotationLongArrayWithIntConstants.java")
+        fun testAnnotationLongArrayWithIntConstants() {
+            runTest("../../shared/tests/testData/newJ2k/annotations/annotationLongArrayWithIntConstants.java")
+        }
+
+        @Test
+        @TestMetadata("annotationLongArrayWithIntConstantsFromLibrary.java")
+        fun testAnnotationLongArrayWithIntConstantsFromLibrary() {
+            runTest("../../shared/tests/testData/newJ2k/annotations/annotationLongArrayWithIntConstantsFromLibrary.java")
+        }
+
+        @Test
         @TestMetadata("annotationUsages.java")
         fun testAnnotationUsages() {
             runTest("../../shared/tests/testData/newJ2k/annotations/annotationUsages.java")
