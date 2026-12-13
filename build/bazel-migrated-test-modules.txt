@@ -514,6 +514,7 @@ intellij.kotlin.gradle.java.tests
 intellij.kotlin.gradle.scripting.tests
 intellij.kotlin.lombok.tests.gradle
 intellij.kotlin.maven.tests
+intellij.kotlin.maven.tests.shared
 kotlin.fir.tests.gradle
 kotlin.gradle.gradle-java.tests.shared.tests
 kotlin.project-wizard.tests.gradle
