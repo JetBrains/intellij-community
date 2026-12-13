@@ -10,8 +10,10 @@
 //!
 //! The embedded body of a module is the round trip of its `<module>.xml` through `appinfo::descriptorxml`, the form of
 //! the descriptor writer. A body that is not the round trip of the old descriptor fails, so the new body follows the
-//! same rule. A change of `META-INF/plugin.xml` fails, because a record embeds it with the stamps of the plugin, and so
-//! does a descriptor that only the replacement has.
+//! same rule. ZKM also renames the classes of `META-INF/plugin.xml` of a bundled plugin that it scrambles. The record of
+//! the plugin directory embeds the round trip of that descriptor, so the record takes the round trip of the new one. A
+//! record that is not the round trip of the old descriptor fails, and so does a change of `META-INF/plugin.xml` outside a
+//! plugin directory and a descriptor that only the replacement has.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -36,13 +38,23 @@ pub(crate) struct ChangedDescriptor {
     pub(crate) replacement: String,
 }
 
-/// The changed descriptors of the replaced jars of `components`, by module name. A replaced file that is no jar has no
-/// descriptor.
-pub(crate) fn changed_descriptors(
-    components: &[DevBuildComponent],
-    replaced: &ReplacedFiles<'_>,
-) -> Result<BTreeMap<String, ChangedDescriptor>> {
-    let mut changed = BTreeMap::new();
+/// The changed descriptors of the replaced jars: the content-module descriptors by module name, and the plugin
+/// descriptors `META-INF/plugin.xml` by plugin directory.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct DescriptorChanges {
+    pub(crate) modules: BTreeMap<String, ChangedDescriptor>,
+    pub(crate) plugins: BTreeMap<String, ChangedDescriptor>,
+}
+
+impl DescriptorChanges {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.modules.is_empty() && self.plugins.is_empty()
+    }
+}
+
+/// The changed descriptors of the replaced jars of `components`. A replaced file that is no jar has no descriptor.
+pub(crate) fn changed_descriptors(components: &[DevBuildComponent], replaced: &ReplacedFiles<'_>) -> Result<DescriptorChanges> {
+    let mut changed = DescriptorChanges::default();
     for component in components {
         for entry in &component.manifest.entries {
             let ComponentEntry::ComponentFile { relative_path, source, .. } = entry else {
@@ -58,9 +70,22 @@ pub(crate) fn changed_descriptors(
                 );
             };
             let (original, _) = bindings.resolve(source)?;
-            let descriptors = jar_changes(&original, replacement.source).with_context(|| format!("the replacement of {relative_path}"))?;
-            for (module, descriptor) in descriptors {
-                if changed.insert(module.clone(), descriptor).is_some() {
+            let (plugin, modules) =
+                jar_changes(&original, replacement.source).with_context(|| format!("the replacement of {relative_path}"))?;
+            if let Some(plugin) = plugin {
+                let Some(directory) = relative_path
+                    .strip_prefix("plugins/")
+                    .and_then(|path| path.split_once('/'))
+                    .map(|(directory, _)| directory)
+                else {
+                    bail!("the replacement of {relative_path} changes {PLUGIN_DESCRIPTOR}, and the jar is in no plugin directory");
+                };
+                if changed.plugins.insert(directory.to_owned(), plugin).is_some() {
+                    bail!("Two replaced jars hold {PLUGIN_DESCRIPTOR} of the plugin directory {directory}");
+                }
+            }
+            for (module, descriptor) in modules {
+                if changed.modules.insert(module.clone(), descriptor).is_some() {
                     bail!("Two replaced jars hold the descriptor of the content module {module}");
                 }
             }
@@ -69,13 +94,20 @@ pub(crate) fn changed_descriptors(
     Ok(changed)
 }
 
-/// The content-module descriptors at the root of `original` that `replacement` changes.
-fn jar_changes(original: &Path, replacement: &Path) -> Result<BTreeMap<String, ChangedDescriptor>> {
+/// The plugin descriptor and the content-module descriptors at the root of `original` that `replacement` changes.
+fn jar_changes(original: &Path, replacement: &Path) -> Result<(Option<ChangedDescriptor>, BTreeMap<String, ChangedDescriptor>)> {
     let before = descriptors(original)?;
     let after = descriptors(replacement)?;
-    if before.get(PLUGIN_DESCRIPTOR) != after.get(PLUGIN_DESCRIPTOR) {
-        bail!("{PLUGIN_DESCRIPTOR} changed, and the plugin classpath embeds it with the stamps of the plugin");
-    }
+    let plugin = match (before.get(PLUGIN_DESCRIPTOR), after.get(PLUGIN_DESCRIPTOR)) {
+        (Some(original), Some(replacement)) if original != replacement => Some(ChangedDescriptor {
+            original: original.clone(),
+            replacement: replacement.clone(),
+        }),
+        (original, replacement) if original.is_some() != replacement.is_some() => {
+            bail!("{PLUGIN_DESCRIPTOR} is only in one of the replaced jar and its replacement");
+        }
+        _ => None,
+    };
     let mut changed = BTreeMap::new();
     for (name, replacement_text) in after {
         let Some(module) = name.strip_suffix(".xml").filter(|_| !name.contains('/')) else {
@@ -94,7 +126,7 @@ fn jar_changes(original: &Path, replacement: &Path) -> Result<BTreeMap<String, C
             );
         }
     }
-    Ok(changed)
+    Ok((plugin, changed))
 }
 
 /// The descriptors of a jar: the XML entries at the root, and `META-INF/plugin.xml`.
@@ -130,15 +162,26 @@ pub(crate) fn reembed_prefix(data: &[u8], changed: &BTreeMap<String, ChangedDesc
 }
 
 /// The records of a part with the changed descriptors (`writePluginClassPathEntryData`): the jar count, the plugin
-/// directory, the sized descriptor and the jar names of each record.
-pub(crate) fn reembed_part(data: &[u8], changed: &BTreeMap<String, ChangedDescriptor>) -> Result<Vec<u8>> {
+/// directory, the sized descriptor and the jar names of each record. The record of a plugin directory with a changed
+/// plugin descriptor takes the round trip of the new descriptor first.
+pub(crate) fn reembed_part(data: &[u8], changed: &DescriptorChanges) -> Result<Vec<u8>> {
     let mut reader = Reader { data, offset: 0 };
     let mut result = Vec::with_capacity(data.len());
     while !reader.is_empty() {
         let count = reader.u16()?;
         let directory = reader.java_utf()?;
-        let descriptor = reader.sized_text()?;
-        let descriptor = reembed(descriptor, changed).with_context(|| format!("the record of the plugin {directory}"))?;
+        let mut descriptor = reader.sized_text()?.to_owned();
+        if let Some(plugin) = changed.plugins.get(directory) {
+            let expected = round_trip(&plugin.original).with_context(|| format!("the replaced {PLUGIN_DESCRIPTOR} of {directory}"))?;
+            if descriptor != expected {
+                bail!(
+                    "the record of the plugin {directory} is not the round trip of the replaced {PLUGIN_DESCRIPTOR}, so the \
+                     new descriptor cannot take its place"
+                );
+            }
+            descriptor = round_trip(&plugin.replacement).with_context(|| format!("the new {PLUGIN_DESCRIPTOR} of {directory}"))?;
+        }
+        let descriptor = reembed(&descriptor, &changed.modules).with_context(|| format!("the record of the plugin {directory}"))?;
         result.extend_from_slice(&count.to_be_bytes());
         append_java_utf(&mut result, directory)?;
         append_sized(&mut result, &descriptor)?;

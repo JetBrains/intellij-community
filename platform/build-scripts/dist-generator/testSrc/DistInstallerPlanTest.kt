@@ -45,6 +45,8 @@ class DistInstallerPlanTest {
       spec.scramble("lib/published.jar")
       spec.zkmScriptStub("../published/script.zkm.stub")
       spec.scrambleClasspathPlugin("intellij.base")
+      spec.scrambleSkip("lib/published.jar", "com/acme/statistics/*.class")
+      spec.excludeFromScrambleClasspath("product.jar")
     }
     val publishedWithDefaultStub = PluginLayout.pluginAutoWithCustomDirName("intellij.other", "other") { spec ->
       spec.scramble("lib/other.jar")
@@ -86,6 +88,8 @@ class DistInstallerPlanTest {
           scriptStub = "//published:script.zkm.stub",
           classpathPlugins = listOf("intellij.base"),
           bundled = false,
+          scrambleSkip = listOf(InstallerZkmSkip(jar = "plugins/published/lib/published.jar", classFilter = "com/acme/statistics/*.class")),
+          classpathExclusions = listOf("product.jar"),
         ),
       ),
     ))
@@ -112,6 +116,8 @@ class DistInstallerPlanTest {
         |                script_stub = None,
         |                classpath_plugins = [],
         |                bundled = True,
+        |                scramble_skip = [],
+        |                classpath_exclusions = [],
         |            ),
         |            "intellij.other": struct(
         |                directory = "other",
@@ -121,6 +127,8 @@ class DistInstallerPlanTest {
         |                script_stub = "//plugins/other/build:script.zkm.stub",
         |                classpath_plugins = [],
         |                bundled = False,
+        |                scramble_skip = [],
+        |                classpath_exclusions = [],
         |            ),
         |            "intellij.published": struct(
         |                directory = "published",
@@ -132,6 +140,12 @@ class DistInstallerPlanTest {
         |                    "intellij.base",
         |                ],
         |                bundled = False,
+        |                scramble_skip = [
+        |                    struct(jar = "plugins/published/lib/published.jar", class_filter = "com/acme/statistics/*.class"),
+        |                ],
+        |                classpath_exclusions = [
+        |                    "product.jar",
+        |                ],
         |            ),
         |        },
         |    ),

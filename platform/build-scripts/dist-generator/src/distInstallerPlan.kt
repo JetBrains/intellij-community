@@ -61,7 +61,14 @@ internal data class InstallerZkmPlugin(
   @JvmField val classpathPlugins: List<String>,
   /** Whether the home holds the plugin. Else the installers publish it. */
   @JvmField val bundled: Boolean,
+  /** The classes of a jar that the run does not scramble (`scrambleSkip`), in their order. */
+  @JvmField val scrambleSkip: List<InstallerZkmSkip> = emptyList(),
+  /** The file names of the jars that the classpath of the run leaves out (`excludeFromScrambleClasspath`). */
+  @JvmField val classpathExclusions: List<String> = emptyList(),
 )
+
+/** A `skip` element of the `open` statement of a plugin run: the classes [classFilter] of the jar [jar], relative to the home. */
+internal data class InstallerZkmSkip(@JvmField val jar: String, @JvmField val classFilter: String)
 
 /**
  * The ZKM runs of an installer product, as `ZkmScrambleTool` of the build scripts runs them.
@@ -118,6 +125,10 @@ internal fun installerZkmPlan(
       scriptStub = pluginScriptStub(plugin, communityRoot, projectRoot)?.let(label),
       classpathPlugins = classpathPlugins,
       bundled = bundled,
+      scrambleSkip = plugin.scrambleSkipStatements.map { (jar, classFilter) ->
+        InstallerZkmSkip(jar = "plugins/${plugin.directoryName}/$jar", classFilter = classFilter)
+      },
+      classpathExclusions = plugin.scrambleClasspathExclusions.toList(),
     )
     val other = plugins.putIfAbsent(plugin.mainModule, run)
     check(other == null || other == run) {
@@ -222,6 +233,19 @@ internal fun renderInstallerPlanFields(zkm: InstallerZkmPlan?, zips: InstallerPl
         appendList("$indent            classpath_plugins = ", plugin.classpathPlugins, "$indent            ")
         append(",\n")
         append(indent).append("            bundled = ").append(if (plugin.bundled) "True" else "False").append(",\n")
+        if (plugin.scrambleSkip.isEmpty()) {
+          append(indent).append("            scramble_skip = [],\n")
+        }
+        else {
+          append(indent).append("            scramble_skip = [\n")
+          for (skip in plugin.scrambleSkip) {
+            append(indent).append("                struct(jar = ").append(quoteStarlarkString(skip.jar))
+              .append(", class_filter = ").append(quoteStarlarkString(skip.classFilter)).append("),\n")
+          }
+          append(indent).append("            ],\n")
+        }
+        appendList("$indent            classpath_exclusions = ", plugin.classpathExclusions, "$indent            ")
+        append(",\n")
         append(indent).append("        ),\n")
       }
       append(indent).append("    },\n")

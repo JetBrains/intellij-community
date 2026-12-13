@@ -459,7 +459,7 @@ pub(crate) fn write_plugin_classpath(
     let changed = embedded_descriptors::changed_descriptors(components, replaced)?;
     let mut prefix_data = fs::read(prefix).with_context(|| prefix.display().to_string())?;
     if !changed.is_empty() {
-        prefix_data = embedded_descriptors::reembed_prefix(&prefix_data, &changed).with_context(|| prefix.display().to_string())?;
+        prefix_data = embedded_descriptors::reembed_prefix(&prefix_data, &changed.modules).with_context(|| prefix.display().to_string())?;
     }
     let mut parts = Vec::with_capacity(kinds.len());
     for part in components.iter().filter_map(|component| component.plugin_classpath_part.as_deref()) {

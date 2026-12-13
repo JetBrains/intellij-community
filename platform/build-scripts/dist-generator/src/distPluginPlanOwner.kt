@@ -147,7 +147,7 @@ private fun originalLayoutState(layout: PluginLayout): List<Any?> {
     layout.semanticVersioning, layout.versionEvaluator, layout.versionSuffix, layout.rawPluginXmlPatcher, layout.pluginXmlPatcher,
     layout.descriptorMarkers?.map { it.literal to it.replacement }, layout.pluginCompatibilityExactVersion,
     layout.retainProductDescriptorForBundledPlugin, layout.enableSymlinksAndExecutableResources, layout.pathsToScramble.toList(),
-    layout.scrambleSkipStatements.toList(), layout.scrambleClasspathPlugins.toList(), layout.scrambleClasspathFilter,
+    layout.scrambleSkipStatements.toList(), layout.scrambleClasspathPlugins.toList(), layout.scrambleClasspathExclusions.toList(),
     layout.zkmScriptStub, layout.coScrambleZkmScriptInclude, layout.scrambleWithPlatform,
   )
 }

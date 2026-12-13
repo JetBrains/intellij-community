@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use component::plugin_classpath::PLUGIN_CLASSPATH;
 use testkit::{TempDir, read_bytes, require_error, write_file};
 
-use super::{ChangedDescriptor, append_java_utf, append_sized, changed_descriptors, reembed, reembed_part, reembed_prefix, round_trip};
+use super::{
+    ChangedDescriptor, DescriptorChanges, append_java_utf, append_sized, changed_descriptors, reembed, reembed_part, reembed_prefix,
+    round_trip,
+};
 use crate::compose::{ReplacedFile, ReplacedFiles, write_plugin_classpath};
 use crate::test_support::{bound, sourced_entry, test_manifest, with_entries};
 
@@ -31,6 +34,13 @@ fn change() -> BTreeMap<String, ChangedDescriptor> {
             replacement: SCRAMBLED.to_owned(),
         },
     )])
+}
+
+fn module_changes() -> DescriptorChanges {
+    DescriptorChanges {
+        modules: change(),
+        plugins: BTreeMap::new(),
+    }
 }
 
 /// A product descriptor that embeds the module and refers to it in a dependency.
@@ -122,8 +132,8 @@ fn each_record_of_a_part_gets_the_new_descriptor() {
     part.extend(record("remdev-plugin", &product_descriptor(&round_trip(ORIGINAL).unwrap()), &jars));
     let mut expected = untouched;
     expected.extend(record("remdev-plugin", &product_descriptor(&round_trip(SCRAMBLED).unwrap()), &jars));
-    assert_eq!(reembed_part(&part, &change()).unwrap(), expected);
-    require_error(reembed_part(&part[..part.len() - 1], &change()), "inside a field of");
+    assert_eq!(reembed_part(&part, &module_changes()).unwrap(), expected);
+    require_error(reembed_part(&part[..part.len() - 1], &module_changes()), "inside a field of");
 }
 
 /// A component with the jar `lib/commercial.jar`, bound as Bazel binds it, and a replacement of the jar.
@@ -171,11 +181,14 @@ fn only_the_changed_module_descriptors_count() {
             ("a/b.class", "b"),
         ],
     );
-    assert_eq!(changed_descriptors(&[component], &replaced(&replacement)).unwrap(), change());
+    assert_eq!(
+        changed_descriptors(&[component], &replaced(&replacement)).unwrap(),
+        module_changes()
+    );
 }
 
 #[test]
-fn a_change_of_the_plugin_descriptor_or_an_added_descriptor_is_refused() {
+fn a_change_of_the_plugin_descriptor_outside_a_plugin_directory_or_an_added_descriptor_is_refused() {
     let directory = TempDir::new();
     let (component, replacement) = replaced_jar(
         &directory,
@@ -184,7 +197,7 @@ fn a_change_of_the_plugin_descriptor_or_an_added_descriptor_is_refused() {
     );
     require_error(
         changed_descriptors(&[component], &replaced(&replacement)),
-        "META-INF/plugin.xml changed, and the plugin classpath embeds it with the stamps of the plugin",
+        "the replacement of lib/commercial.jar changes META-INF/plugin.xml, and the jar is in no plugin directory",
     );
 
     let directory = TempDir::new();
@@ -232,4 +245,79 @@ fn the_plugin_classpath_embeds_the_descriptor_of_the_replacement() {
         &["remdev-plugin.jar"],
     ));
     assert_eq!(read_bytes(target.join(PLUGIN_CLASSPATH)), expected);
+}
+
+/// The plugin descriptor of a bundled plugin before and after ZKM.
+fn plugin_descriptor(service: &str) -> String {
+    format!(
+        "<idea-plugin>\n  <id>com.example.p</id>\n  <extensions defaultExtensionNs=\"com.intellij\">\n    <applicationService serviceImplementation=\"{service}\"/>\n  </extensions>\n</idea-plugin>"
+    )
+}
+
+#[test]
+fn the_record_of_a_plugin_takes_its_changed_plugin_descriptor() {
+    let original = plugin_descriptor("com.example.p.Service");
+    let scrambled = plugin_descriptor("com.example.p.a");
+    let changes = DescriptorChanges {
+        modules: BTreeMap::new(),
+        plugins: BTreeMap::from([(
+            "p".to_owned(),
+            ChangedDescriptor {
+                original: original.clone(),
+                replacement: scrambled.clone(),
+            },
+        )]),
+    };
+    let part = [
+        record("p", &round_trip(&original).unwrap(), &["lib/p.jar"]),
+        record("q", "<idea-plugin/>", &["lib/q.jar"]),
+    ]
+    .concat();
+    let expected = [
+        record("p", &round_trip(&scrambled).unwrap(), &["lib/p.jar"]),
+        record("q", "<idea-plugin/>", &["lib/q.jar"]),
+    ]
+    .concat();
+    assert_eq!(reembed_part(&part, &changes).unwrap(), expected);
+
+    let other = record("p", "<idea-plugin/>", &["lib/p.jar"]);
+    require_error(
+        reembed_part(&other, &changes),
+        "the record of the plugin p is not the round trip of the replaced META-INF/plugin.xml",
+    );
+}
+
+#[test]
+fn a_replaced_jar_of_a_plugin_directory_gives_its_plugin_descriptor_change() {
+    let directory = TempDir::new();
+    let source = write_jar(&directory.path().join("inputs/p.jar"), &[("META-INF/plugin.xml", "<idea-plugin/>")]);
+    let replacement = write_jar(
+        &directory.path().join("zkm/plugins/p/lib/p.jar"),
+        &[("META-INF/plugin.xml", "<idea-plugin>x</idea-plugin>")],
+    );
+    let manifest = with_entries(
+        test_manifest("platform"),
+        vec![sourced_entry("plugins/p/lib/p.jar", source.to_str().unwrap())],
+    );
+    let component = bound(&directory, manifest);
+    let replaced = ReplacedFiles::from([(
+        "plugins/p/lib/p.jar",
+        ReplacedFile {
+            source: &replacement,
+            hash: 1,
+        },
+    )]);
+    assert_eq!(
+        changed_descriptors(&[component], &replaced).unwrap(),
+        DescriptorChanges {
+            modules: BTreeMap::new(),
+            plugins: BTreeMap::from([(
+                "p".to_owned(),
+                ChangedDescriptor {
+                    original: "<idea-plugin/>".to_owned(),
+                    replacement: "<idea-plugin>x</idea-plugin>".to_owned(),
+                },
+            )]),
+        }
+    );
 }

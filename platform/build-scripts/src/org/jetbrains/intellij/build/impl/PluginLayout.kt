@@ -114,7 +114,9 @@ class PluginLayout(val mainModule: String, @Internal @JvmField val auto: Boolean
   var scrambleClasspathPlugins: PersistentList<ScrambleClasspathPluginEntry> = persistentListOf()
     private set
 
-  var scrambleClasspathFilter: (BuildContext, Path) -> Boolean = { _, _ -> true }
+  /** The file names of the jars that the ZKM run of the plugin leaves out of its classpath, see [PluginLayoutSpec.excludeFromScrambleClasspath]. */
+  var scrambleClasspathExclusions: PersistentList<String> = persistentListOf()
+    private set
 
   /**
    * The checkout directories of modules that a distribution target of another layout reads, see
@@ -679,11 +681,11 @@ class PluginLayout(val mainModule: String, @Internal @JvmField val auto: Boolean
     }
 
     /**
-     * Allows control over classpath entries that will be used by the scrambler to resolve references from jars being scrambled.
-     * By default, all platform jars are added to the 'scramble classpath'
+     * Leaves the jars with the file names [fileNames] out of the classpath that the scrambler uses to resolve the references
+     * of the jars that it scrambles. By default, the classpath has every platform jar.
      */
-    fun filterScrambleClasspath(filter: (BuildContext, Path) -> Boolean) {
-      layout.scrambleClasspathFilter = filter
+    fun excludeFromScrambleClasspath(vararg fileNames: String) {
+      layout.scrambleClasspathExclusions += fileNames.asList()
     }
 
     /**
