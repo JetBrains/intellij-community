@@ -47,6 +47,7 @@ import org.jetbrains.intellij.build.impl.createProductModeContentModuleFilter
 import org.jetbrains.intellij.build.impl.getBundledPluginModules
 import org.jetbrains.intellij.build.impl.getLibNameBySourceFile
 import org.jetbrains.intellij.build.impl.getPluginLayoutsByJpsModuleNames
+import org.jetbrains.intellij.build.impl.isProductContentModuleScrambled
 import org.jetbrains.intellij.build.impl.locateIcoFileForWindowsLauncher
 import org.jetbrains.intellij.build.impl.locateIconForLinuxLauncher
 import org.jetbrains.intellij.build.impl.nativeBinFiles
@@ -442,6 +443,8 @@ internal fun computeDistPlan(
       runtimeModuleRepositoryProducts = distRuntimeModuleRepositoryProducts(runConfigurations, splitProducts) +
                                         splitProducts.filter { half.splitDistributions.get(it)?.installer == true },
       communityProducts = communityProducts,
+      updatePluginModules = sections.updatePluginModules,
+      platformComponents = pluginExecutions.platformComponents,
     )
   }
   val sortedProducts = collected.products.sortedBy(ProductComponentPlan::platformPrefix)
@@ -831,6 +834,10 @@ private data class ProductComponentPlan(
   @JvmField val thirdPartyLibraries: ThirdPartyLibrariesPlan? = null,
   /** The names of the installer artifacts, or `null` for a product without [SplitDistribution.installer]. */
   @JvmField val installerArtifactNames: InstallerArtifactNames? = null,
+  /** The ZKM runs of the installers, or `null` for a product without [SplitDistribution.installer] or without ZKM. */
+  @JvmField val installerZkm: InstallerZkmPlan? = null,
+  /** The published plugins with zips per platform, or `null` for a product without [SplitDistribution.installer]. */
+  @JvmField val installerPluginZips: InstallerPluginZips? = null,
   /** The label of the base `idea.properties` of [launchModel], see [DistHalf.baseIdeaProperties]. */
   @JvmField val ideaProperties: String,
   /** `WindowsDistributionCustomizer.includeGuiLauncher`, or false for a product without a Windows customizer. */
@@ -1234,6 +1241,10 @@ private fun collectDescriptorFiles(
   targets: BazelTargetsInfo.TargetsFile,
   runtimeModuleRepositoryProducts: Set<String>,
   communityProducts: Set<String>,
+  /** The update plugins of each updater product without the hold-outs, see [DistHalf.updatePluginModules]. */
+  updatePluginModules: Map<String, List<String>>,
+  /** The main modules of each product whose component is one label per host platform. */
+  platformComponents: Map<String, Set<String>>,
 ): CollectedPlan {
   val contentByProduct = walk.contentByProduct
   // In the product order, so the first product of a group of equal plans names the shared action, as an embedded
@@ -1297,6 +1308,8 @@ private fun collectDescriptorFiles(
       productDescriptor = productDescriptors.get(product.name),
       modeFilters = modeFilters,
       pluginDescriptorPlan = pluginDescriptorPlans.firstOrNull { it.platformPrefix == product.name },
+      updatePluginModules = updatePluginModules.get(product.name).orEmpty(),
+      platformComponents = platformComponents.get(product.name).orEmpty(),
     )
   }
   // The label of a set member is written once here, and a product body keeps only the labels no set carries, see
@@ -1598,6 +1611,10 @@ private fun collectComponentPlan(
   modeFilters: Map<String, ContentModuleFilter>,
   /** The bundled plugins of the product with their layouts and content, or `null` for a product without a plan of them. */
   pluginDescriptorPlan: PluginDescriptorPlan?,
+  /** The update plugins of the product without the hold-outs, see [DistHalf.updatePluginModules]. */
+  updatePluginModules: List<String>,
+  /** The main modules of the product whose component is one label per host platform. */
+  platformComponents: Set<String>,
 ): ProductComponentPlan? {
   val config = half.splitDistributions.get(product.name) ?: return null
   val properties = product.properties as? ProductProperties
@@ -1650,7 +1667,23 @@ private fun collectComponentPlan(
   fun usesProductDescriptor(residualJars: Collection<ResidualPlatformJar>): Boolean {
     return isFrontend || residualJars.any { it.patchedModule == properties.applicationInfoModule }
   }
-  val layout = createPlatformLayout(properties, outputProvider)
+  // The installers of the product scramble with ZKM. The platform run then also scrambles each product module that the
+  // layout marks, as `markContentModuleToScrambleIfNeeded` adds it in a build. The answer does not change the layout.
+  val scramblesInstaller = config.installer && properties.scrambleMainJar
+  val scrambledProductModules = LinkedHashSet<String>()
+  val layout = createPlatformLayout(
+    productProperties = properties,
+    outputProvider = outputProvider,
+    markModuleForScrambling = { moduleName, isEmbedded ->
+      scramblesInstaller && isProductContentModuleScrambled(
+        moduleName = moduleName,
+        isEmbedded = isEmbedded,
+        productProperties = properties,
+        outputProvider = outputProvider,
+        communityHomeDir = index.communityRoot,
+      ).also { if (it) scrambledProductModules.add(moduleName) }
+    },
+  )
   // A module library merges into the jar of its module, as the content module jar packs it. No producer of the split
   // distribution packs one that the layout places elsewhere, see decision 2026-09-28-the-platform-ships-no-swingx.
   layout.getIncludedModuleLibraries().firstOrNull()?.let {
@@ -1943,6 +1976,21 @@ private fun collectComponentPlan(
   val windowsCustomizer = properties.createWindowsCustomizer(index.projectRoot)
   val linuxCustomizer = properties.createLinuxCustomizer(index.projectRoot)
   val installerArtifactNames = if (config.installer) installerArtifactNames(properties, linuxCustomizer, jpsProject) else null
+  // The installers publish the update plugins, as the build scripts publish the layouts of `toPublish`.
+  val publishedPluginLayouts = if (config.installer) getPluginLayoutsByJpsModuleNames(updatePluginModules, properties.productLayout, toPublish = true) else emptySet()
+  val installerZkm = if (scramblesInstaller) {
+    installerZkmPlan(
+      product = product.name,
+      zkm = checkNotNull(half.zkm) { "The installer product '${product.name}' scrambles with ZKM, and the ${half.name} half cannot plan a ZKM run" },
+      contentModulesToScramble = properties.contentModulesToScramble + scrambledProductModules,
+      layout = layout,
+      bundledPluginLayouts = getPluginLayoutsByJpsModuleNames(getBundledPluginModules(properties, outputProvider), properties.productLayout),
+      publishedPluginLayouts = publishedPluginLayouts,
+    )
+  }
+  else {
+    null
+  }
   val launchModel = computeDevProductLaunchModel(
     properties = properties,
     outputProvider = outputProvider,
@@ -1989,6 +2037,8 @@ private fun collectComponentPlan(
       null
     },
     installerArtifactNames = installerArtifactNames,
+    installerZkm = installerZkm,
+    installerPluginZips = if (config.installer) installerPluginZips(publishedPluginLayouts, platformComponents) else null,
     ideaProperties = index.planLabel(half.baseIdeaProperties(product.name, languageServerBase = launchModel.ideaProperties.languageServerBase)),
     windowsGuiLauncher = windowsCustomizer?.includeGuiLauncher == true,
     windowsConsoleLauncher = windowsCustomizer?.includeConsoleLauncher == true,
@@ -3813,6 +3863,7 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
     names.linuxRootDirectory?.let { append(", linux_root_directory = ").append(quoteStarlarkString(it)) }
     append("),\n")
   }
+  append(renderInstallerPlanFields(zkm = product.installerZkm, zips = product.installerPluginZips, indent = indent))
   if (bodies.containsKey("platform_assets")) appendField("platform_assets") else append(indent).append("platform_assets = {},\n")
   appendField("platform_archives")
   appendField("launch")

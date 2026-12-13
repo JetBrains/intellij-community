@@ -1,0 +1,167 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+@file:Suppress("ReplaceGetOrSet", "ReplacePutWithAssignment")
+
+package com.intellij.platform.buildScripts.distGenerator
+
+import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.intellij.build.impl.PlatformLayout
+import org.jetbrains.intellij.build.impl.PluginLayout
+import org.jetbrains.intellij.build.impl.collectCoScramblePluginLayouts
+import java.util.TreeMap
+import java.util.TreeSet
+
+/**
+ * The ZKM facts of a half whose products scramble their jars with ZKM. The scramble tool of the build scripts owns them.
+ */
+@ApiStatus.Internal
+interface DistZkmSupport {
+  /**
+   * The names of the jars in `lib/` that the platform run scrambles when the home has them, in the order of the run.
+   * [contentModulesToScramble] are `ProductProperties.contentModulesToScramble` with the product modules that the
+   * layout marks for scrambling.
+   */
+  fun platformJarNamesToScramble(contentModulesToScramble: Collection<String>): List<String>
+}
+
+/**
+ * The ZKM runs of the installers of a product that scrambles with ZKM. Every path is relative to the home.
+ *
+ * The plan states them as `installer_zkm`. The installer targets declare one platform run and one run for each plugin of
+ * [plugins].
+ */
+internal data class InstallerZkmPlan(
+  /**
+   * The jars of the platform run, in the order of its `open` statement: the platform jars of `lib/` first, then the jars
+   * of each bundled plugin that scrambles with the platform.
+   */
+  @JvmField val platformJars: List<String>,
+  /** The bundled and the published plugins with a run of their own, keyed by main module and sorted. */
+  @JvmField val plugins: Map<String, InstallerZkmPlugin>,
+)
+
+/** One plugin with a ZKM run of its own: its plugin directory and the jars that the run scrambles. */
+internal data class InstallerZkmPlugin(
+  @JvmField val directory: String,
+  @JvmField val jars: List<String>,
+)
+
+/**
+ * The ZKM runs of an installer product, as `ZkmScrambleTool` of the build scripts runs them.
+ *
+ * The platform run scrambles each jar of [DistZkmSupport.platformJarNamesToScramble] that [layout] places in `lib/`.
+ * After them come the jars of the bundled plugins that scramble with the platform, see [collectCoScramblePluginLayouts].
+ * Each other bundled or published plugin with `pathsToScramble` gets a run of its own, as `scrambleAlreadyLaidOutPlugins`
+ * gives it. A published plugin never scrambles with the platform, as `validateCoScramblePluginsAreNotPublished` states.
+ */
+internal fun installerZkmPlan(
+  product: String,
+  zkm: DistZkmSupport,
+  contentModulesToScramble: Collection<String>,
+  layout: PlatformLayout,
+  bundledPluginLayouts: Collection<PluginLayout>,
+  publishedPluginLayouts: Collection<PluginLayout>,
+): InstallerZkmPlan {
+  val libJars = layout.includedModules.mapTo(HashSet()) { it.relativeOutputFile }
+  val platformJars = zkm.platformJarNamesToScramble(contentModulesToScramble).filter { it in libJars }.map { "lib/$it" }
+  val coScrambleJars = collectCoScramblePluginLayouts(bundledPluginLayouts).asSequence()
+    .filter { it.scrambleWithPlatform }
+    .flatMap { plugin -> plugin.pathsToScramble.map { "plugins/${plugin.directoryName}/$it" } }
+    .distinct()
+    .toList()
+  publishedPluginLayouts.firstOrNull { it.scrambleWithPlatform }?.let {
+    error("$product: the installers publish '${it.mainModule}', which scrambles with the platform. A published zip of it would hold unscrambled jars.")
+  }
+  val plugins = TreeMap<String, InstallerZkmPlugin>()
+  for (plugin in bundledPluginLayouts.asSequence() + publishedPluginLayouts.asSequence()) {
+    if (plugin.scrambleWithPlatform || plugin.pathsToScramble.isEmpty()) {
+      continue
+    }
+    val run = InstallerZkmPlugin(directory = plugin.directoryName, jars = plugin.pathsToScramble.map { "plugins/${plugin.directoryName}/$it" })
+    val other = plugins.putIfAbsent(plugin.mainModule, run)
+    check(other == null || other == run) {
+      "$product: two layouts of '${plugin.mainModule}' scramble different jars, $other and $run. One ZKM run cannot state both."
+    }
+  }
+  return InstallerZkmPlan(platformJars = platformJars + coScrambleJars, plugins = plugins)
+}
+
+/**
+ * The published plugins of an installer product whose component is one label per host platform. Each list is sorted.
+ *
+ * The plan states them as `installer_per_platform_plugins` and `installer_host_variant_plugins`. Each other published
+ * plugin has one zip for every platform.
+ */
+internal data class InstallerPluginZips(
+  /**
+   * The plugins that the build scripts publish once per target platform: the version of each zip names its platform. The
+   * installer index has a pool of each platform of the component.
+   */
+  @JvmField val perPlatform: List<String>,
+  /**
+   * The plugins that the build scripts publish as one zip for every platform or for one OS. No component has that
+   * content, so the installers publish the variant of the host platform.
+   */
+  @JvmField val hostVariant: List<String>,
+)
+
+/**
+ * Sorts the published plugins of [platformComponents] by their zips, see [InstallerPluginZips].
+ *
+ * A plugin is per platform when the build scripts publish each layout of [publishedPluginLayouts] for one OS and one
+ * architecture, as `satisfiesOsArchRestrictions` of `nonBundledPluginBuilder.kt` states. Each other plugin of
+ * [platformComponents] is a host variant plugin. Its zip is for every platform or for one OS.
+ */
+internal fun installerPluginZips(publishedPluginLayouts: Collection<PluginLayout>, platformComponents: Set<String>): InstallerPluginZips {
+  val perPlatform = TreeSet<String>()
+  val hostVariant = TreeSet<String>()
+  for ((mainModule, layouts) in publishedPluginLayouts.groupBy { it.mainModule }) {
+    if (mainModule !in platformComponents) {
+      continue
+    }
+    if (layouts.all { it.bundlingRestrictions.supportedOs.size == 1 && it.bundlingRestrictions.supportedArch.size == 1 }) {
+      perPlatform.add(mainModule)
+    }
+    else {
+      hostVariant.add(mainModule)
+    }
+  }
+  return InstallerPluginZips(perPlatform = java.util.List.copyOf(perPlatform), hostVariant = java.util.List.copyOf(hostVariant))
+}
+
+/** The plan fields `installer_zkm`, `installer_per_platform_plugins` and `installer_host_variant_plugins`, each line after [indent]. */
+internal fun renderInstallerPlanFields(zkm: InstallerZkmPlan?, zips: InstallerPluginZips?, indent: String): String = buildString {
+  fun appendList(prefix: String, items: List<String>, itemIndent: String) {
+    if (items.isEmpty()) {
+      append(prefix).append("[]")
+      return
+    }
+    append(prefix).append("[\n")
+    for (item in items) {
+      append(itemIndent).append("    ").append(quoteStarlarkString(item)).append(",\n")
+    }
+    append(itemIndent).append("]")
+  }
+  if (zkm != null) {
+    // The installer targets declare the ZKM runs from these jars.
+    append(indent).append("installer_zkm = struct(\n")
+    appendList("$indent    platform_jars = ", zkm.platformJars, "$indent    ")
+    append(",\n")
+    append(indent).append("    plugins = {\n")
+    for ((mainModule, plugin) in zkm.plugins) {
+      append(indent).append("        ").append(quoteStarlarkString(mainModule)).append(": struct(\n")
+      append(indent).append("            directory = ").append(quoteStarlarkString(plugin.directory)).append(",\n")
+      appendList("$indent            jars = ", plugin.jars, "$indent            ")
+      append(",\n")
+      append(indent).append("        ),\n")
+    }
+    append(indent).append("    },\n")
+    append(indent).append("),\n")
+  }
+  if (zips != null) {
+    // The installer index takes a pool of each platform, or the pool of the host platform, for these published plugins.
+    appendList("${indent}installer_per_platform_plugins = ", zips.perPlatform, indent)
+    append(",\n")
+    appendList("${indent}installer_host_variant_plugins = ", zips.hostVariant, indent)
+    append(",\n")
+  }
+}

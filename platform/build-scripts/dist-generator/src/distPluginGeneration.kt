@@ -923,13 +923,15 @@ internal class DistPluginCallRendering(
  * The rendered plugin executions of one run: the calls of every complex plugin keyed by main module and sorted, and the
  * `DIST_PLUGIN_COMPONENTS` map of `dist_content_sets.bzl`. [bundledModules] are the main modules of the bundled
  * tier of each product, for the distribution index, see [distBundledModules]. [testPlugins] are the main modules of
- * the test plugins of each product, for `DIST_TEST_PLUGINS`, see [distTestPluginModules].
+ * the test plugins of each product, for `DIST_TEST_PLUGINS`, see [distTestPluginModules]. [platformComponents] are the
+ * main modules of each product whose component is one label per host platform, sorted.
  */
 internal class DistPluginExecutionRendering(
   @JvmField val calls: Map<String, DistPluginCallRendering>,
   @JvmField val components: String,
   @JvmField val bundledModules: Map<String, DistBundledModules>,
   @JvmField val testPlugins: Map<String, List<String>>,
+  @JvmField val platformComponents: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -1058,6 +1060,9 @@ internal fun renderGeneratedDistPluginExecutions(
     },
     bundledModules = components.mapValues { (_, tiers) -> distBundledModules(tiers.getValue(DistPluginTier.BUNDLED)) },
     testPlugins = distTestPluginModules(owner.pluginRequests, components, communityProducts),
+    platformComponents = components.mapValues { (_, tiers) ->
+      tiers.values.asSequence().flatten().filter { it.label == null }.mapTo(TreeSet()) { it.mainModule }
+    },
   )
 }
 

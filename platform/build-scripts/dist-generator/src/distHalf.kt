@@ -56,6 +56,10 @@ interface DistHalf {
   /** The platform patches of the half, or `null` when the half cannot plan a platform patch. */
   val platformPatches: DistPlatformPatchSupport?
 
+  /** The ZKM facts of the half, or `null` when the half cannot plan the ZKM runs of an installer product. */
+  val zkm: DistZkmSupport?
+    get() = null
+
   /**
    * The directories of the generated module-set descriptors, relative to the root of the half, each with the module that
    * owns it. The descriptor walk lists every file of a directory whose module the project model holds.
