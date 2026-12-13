@@ -36,6 +36,7 @@ import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.block
 import org.jetbrains.intellij.build.telemetry.use
+import tools.jackson.jr.ob.JSON
 import java.nio.channels.FileChannel
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
@@ -50,32 +51,11 @@ import java.util.TreeMap
 import java.util.TreeSet
 import kotlin.io.path.invariantSeparatorsPathString
 
-/** The system property with the `$(rlocationpath)` of the `dist` tool of the build, see [readBazelDistInstallerInputs]. */
-private const val DIST_TOOL_PROPERTY = "intellij.build.bazel.dist.tool"
-
-/** The prefix of the system property with the `$(rlocationpath)` of the export `<name>.dist` of one platform. */
-private const val EXPORT_PROPERTY_PREFIX = "intellij.build.bazel.dist.export."
-
-/** The prefix of the system property with the `$(rlocationpath)` of the local launch metadata `<name>_launch.metadata`. */
-private const val LAUNCH_PROPERTY_PREFIX = "intellij.build.bazel.dist.launch."
-
-/** The prefix of the system property with the `$(rlocationpath)` of the content of the export of one platform, see [BazelDistContent]. */
-private const val CONTENT_PROPERTY_PREFIX = "intellij.build.bazel.dist.content."
-
-/** The prefix of the system property with the `$(rlocationpath)` of the `.tar.gz` of the export of one Linux platform. */
-private const val LINUX_ARCHIVE_PROPERTY_PREFIX = "intellij.build.bazel.dist.linux.archive."
-
-/** The system property with the `$(rlocationpath)` of the plugin index of the published plugins. */
-private const val PLUGIN_INDEX_PROPERTY = "intellij.build.bazel.dist.plugin.index"
-
-/** The system property with the `$(rlocationpath)` of the layout of the published plugins, see [buildPublishedPlugins]. */
-private const val PUBLISHED_PLUGINS_PROPERTY = "intellij.build.bazel.dist.published.plugins"
-
-/** The system property with the `$(rlocationpath)` of the bundle manifest for the published plugins. */
-private const val PLUGIN_BUNDLES_PROPERTY = "intellij.build.bazel.dist.plugin.bundles"
-
-/** The system property with the `$(rlocationpath)` of the artifact directory of Bazel, see [publishBazelArtifacts]. */
-private const val ARTIFACTS_PROPERTY = "intellij.build.bazel.dist.artifacts"
+/**
+ * The system property with the `$(rlocationpath)` of the manifest of the inputs, see [readBazelDistInstallerInputs] and
+ * `ide_installer_inputs` of `build/ide_installers.bzl`.
+ */
+private const val INPUTS_PROPERTY = "intellij.build.bazel.dist.inputs"
 
 /** The name of the directory of a macOS app that holds the IDE home. */
 private const val MAC_HOME_DIR_NAME = "Contents"
@@ -120,7 +100,7 @@ class BazelDistInstallerInputs(
 )
 
 /**
- * The platform token of [os] and [arch] in the names of the Bazel distributions and of the system properties, for example
+ * The platform token of [os] and [arch] in the names of the Bazel distributions and in the inputs manifest, for example
  * `darwin_aarch64`.
  */
 internal fun bazelDistPlatform(os: OsFamily, arch: JvmArchitecture): String {
@@ -134,56 +114,62 @@ internal fun bazelDistPlatform(os: OsFamily, arch: JvmArchitecture): String {
 }
 
 /**
- * Reads the [BazelDistInstallerInputs] from the system properties of a `bazel run` target.
- *
- * Each property holds a `$(rlocationpath)`. An export is optional per platform. The launch metadata and the content of an
- * export are required, and so is the archive of a Linux export. The published plugins, the plugin index and the artifact
- * directory are optional, and the published plugins need the plugin index.
+ * Reads the [BazelDistInstallerInputs] from the manifest of the system property [INPUTS_PROPERTY] of a `bazel run` target.
+ * The property and each value of the manifest hold a `$(rlocationpath)`.
  */
 @ApiStatus.Internal
 fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
-  val distTool = BazelRunfiles.resolveRunfilePath(requireNotNull(System.getProperty(DIST_TOOL_PROPERTY)) { "The property $DIST_TOOL_PROPERTY is not set" })
+  val manifest = requireNotNull(System.getProperty(INPUTS_PROPERTY)) { "The property $INPUTS_PROPERTY is not set" }
+  return readBazelDistInstallerInputs(manifest = BazelRunfiles.resolveRunfilePath(manifest), resolve = BazelRunfiles::resolveRunfilePath)
+}
+
+/**
+ * Reads the [BazelDistInstallerInputs] from the inputs manifest [manifest] that `ide_installer_inputs` writes. [resolve] gives
+ * the file of a `$(rlocationpath)`.
+ *
+ * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its export, launch metadata and content, and for
+ * Linux its archive. The published plugins, the plugin index, the plugin bundles and the artifact directory are optional,
+ * and the published plugins need the plugin index.
+ */
+internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> Path): BazelDistInstallerInputs {
+  val root = JSON.std.mapFrom(Files.readString(manifest))
+  fun optional(map: Map<*, *>, key: String): String? = map.get(key)?.let { it as? String ?: error("The value of '$key' of $manifest is not a string") }
+  fun required(map: Map<*, *>, key: String, owner: String): String = checkNotNull(optional(map, key)) { "$owner of $manifest has no '$key'" }
+
+  val exportsByPlatform = LinkedHashMap<String, Map<*, *>>()
+  for (export in (root.get("exports") as? List<*>).orEmpty()) {
+    export as Map<*, *>
+    val platform = required(export, "platform", "An export")
+    check(exportsByPlatform.put(platform, export) == null) { "The platform $platform has two exports in $manifest" }
+  }
   val exports = SUPPORTED_DISTRIBUTIONS.mapNotNull { (os, arch, libc) ->
     val platform = bazelDistPlatform(os, arch)
-    val export = System.getProperty(EXPORT_PROPERTY_PREFIX + platform) ?: return@mapNotNull null
-    val launch = requireNotNull(System.getProperty(LAUNCH_PROPERTY_PREFIX + platform)) {
-      "The property $EXPORT_PROPERTY_PREFIX$platform is set, and $LAUNCH_PROPERTY_PREFIX$platform is not"
-    }
-    val content = requireNotNull(System.getProperty(CONTENT_PROPERTY_PREFIX + platform)) {
-      "The property $EXPORT_PROPERTY_PREFIX$platform is set, and $CONTENT_PROPERTY_PREFIX$platform is not"
-    }
-    val linuxArchive = if (os == OsFamily.LINUX) {
-      requireNotNull(System.getProperty(LINUX_ARCHIVE_PROPERTY_PREFIX + platform)) {
-        "The property $EXPORT_PROPERTY_PREFIX$platform is set, and $LINUX_ARCHIVE_PROPERTY_PREFIX$platform is not"
-      }
-    }
-    else {
-      null
-    }
+    val export = exportsByPlatform.remove(platform) ?: return@mapNotNull null
+    val owner = "The export of $platform"
     BazelDistExport(
       os = os,
       arch = arch,
       libc = libc,
-      export = BazelRunfiles.resolveRunfilePath(export),
-      layout = localLayoutFile(BazelRunfiles.resolveRunfilePath(launch)),
-      content = BazelRunfiles.resolveRunfilePath(content),
-      linuxArchive = linuxArchive?.let { BazelRunfiles.resolveRunfilePath(it) },
+      export = resolve(required(export, "export", owner)),
+      layout = localLayoutFile(resolve(required(export, "launch", owner))),
+      content = resolve(required(export, "content", owner)),
+      linuxArchive = if (os == OsFamily.LINUX) resolve(required(export, "linuxArchive", owner)) else null,
     )
   }
-  val pluginIndexLocation = System.getProperty(PLUGIN_INDEX_PROPERTY)
-  val pluginIndex = pluginIndexLocation?.let { BazelRunfiles.resolveRunfilePath(it) }
-  val publishedPlugins = System.getProperty(PUBLISHED_PLUGINS_PROPERTY)?.let { BazelRunfiles.resolveRunfilePath(it) }
-  check(publishedPlugins == null || pluginIndex != null) {
-    "The property $PUBLISHED_PLUGINS_PROPERTY is set, and $PLUGIN_INDEX_PROPERTY is not"
-  }
+  check(exportsByPlatform.isEmpty()) { "The platforms ${exportsByPlatform.keys} of $manifest are not supported" }
+
+  val pluginIndexLocation = optional(root, "pluginIndex")
+  val pluginIndex = pluginIndexLocation?.let(resolve)
+  val publishedPlugins = optional(root, "publishedPlugins")?.let(resolve)
+  check(publishedPlugins == null || pluginIndex != null) { "$manifest names the published plugins, and no plugin index" }
   return BazelDistInstallerInputs(
     exports = exports,
-    distTool = distTool,
+    distTool = resolve(required(root, "distTool", "The manifest")),
     pluginIndex = pluginIndex,
-    pluginRoot = pluginIndex?.let { runfilesRepositoryRoot(file = it, rlocationPath = pluginIndexLocation) },
-    artifacts = System.getProperty(ARTIFACTS_PROPERTY)?.let { BazelRunfiles.resolveRunfilePath(it) },
+    pluginRoot = pluginIndex?.let { runfilesRepositoryRoot(file = it, rlocationPath = checkNotNull(pluginIndexLocation)) },
+    artifacts = optional(root, "artifacts")?.let(resolve),
     publishedPlugins = publishedPlugins,
-    pluginBundles = System.getProperty(PLUGIN_BUNDLES_PROPERTY)?.let { BazelRunfiles.resolveRunfilePath(it) },
+    pluginBundles = optional(root, "pluginBundles")?.let(resolve),
   )
 }
 

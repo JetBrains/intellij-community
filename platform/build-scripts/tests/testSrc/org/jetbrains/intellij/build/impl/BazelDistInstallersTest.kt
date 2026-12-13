@@ -82,6 +82,46 @@ class BazelDistInstallersTest {
     manifest.writeText("intellij.python.plugin\tpython\t\n")
     assertThatThrownBy { readPublishedPluginManifest(manifest) }.hasMessageContaining("has 3 fields, not 4")
   }
+
+  @Test
+  fun `the inputs manifest names each export in the order of the supported distributions`(@TempDir tempDir: Path) {
+    val runfiles = tempDir.resolve("runfiles")
+    runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents").createDirectories()
+    runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents/local-layout.json").writeText("{}")
+    runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata").createDirectories()
+    val manifest = tempDir.resolve("inputs.json")
+    manifest.writeText("""
+      {
+        "distTool": "_main/build/dist-tools/bins/dist/dist_opt",
+        "artifacts": "_main/build/light_installer_artifacts",
+        "exports": [
+          {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json"},
+          {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "linuxArchive": "_main/build/linux.tar.gz"}
+        ],
+        "publishedPlugins": "_main/build/light_installer_published_plugins",
+        "pluginIndex": "_main/build/plugin-index/index.tsv"
+      }
+    """.trimIndent())
+
+    val inputs = readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) }
+
+    assertThat(inputs.exports.map { bazelDistPlatform(it.os, it.arch) }).containsExactly("darwin_aarch64", "linux_x64")
+    val (mac, linux) = inputs.exports
+    assertThat(mac.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents/local-layout.json"))
+    assertThat(mac.linuxArchive).isNull()
+    assertThat(linux.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata/local-layout.json"))
+    assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
+    assertThat(inputs.distTool).isEqualTo(runfiles.resolve("_main/build/dist-tools/bins/dist/dist_opt"))
+    assertThat(inputs.pluginRoot).isEqualTo(runfiles.resolve("_main"))
+    assertThat(inputs.publishedPlugins).isEqualTo(runfiles.resolve("_main/build/light_installer_published_plugins"))
+    assertThat(inputs.pluginBundles).isNull()
+
+    manifest.writeText("""{"distTool": "_main/dist", "exports": [{"platform": "linux_x64", "export": "a", "launch": "b", "content": "c"}]}""")
+    assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'linuxArchive'")
+
+    manifest.writeText("""{"distTool": "_main/dist", "exports": [], "publishedPlugins": "_main/published"}""")
+    assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("no plugin index")
+  }
 }
 
 /**
