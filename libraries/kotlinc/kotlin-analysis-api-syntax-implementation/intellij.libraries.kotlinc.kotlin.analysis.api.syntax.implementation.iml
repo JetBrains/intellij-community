@@ -24,13 +24,20 @@
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
-      <library name="kotlinc.kotlin-analysis-api-syntax-implementation">
+      <library name="kotlinc.kotlin-analysis-api-syntax-implementation" type="repository">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-syntax-implementation:2.5.20-dev-8123">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-syntax-implementation/2.5.20-dev-8123/kotlin-analysis-api-syntax-implementation-2.5.20-dev-8123.jar">
+              <sha256sum>606f76aae83008917358e6e0c9fcd15ba7919388ad034f3492e636238a01a194</sha256sum>
+            </artifact>
+          </verification>
+        </properties>
         <CLASSES>
-          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-syntax-implementation/2.5.255-dev-255/kotlin-analysis-api-syntax-implementation-2.5.255-dev-255.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-syntax-implementation/2.5.20-dev-8123/kotlin-analysis-api-syntax-implementation-2.5.20-dev-8123.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-analysis-api-syntax-implementation/2.5.255-dev-255/kotlin-analysis-api-syntax-implementation-2.5.255-dev-255-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-syntax-implementation/2.5.20-dev-8123/kotlin-analysis-api-syntax-implementation-2.5.20-dev-8123-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

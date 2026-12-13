@@ -24,13 +24,20 @@
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
-      <library name="kotlinc.kotlin-build-common">
+      <library name="kotlinc.kotlin-build-common" type="repository">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-build-common-for-ide:2.5.20-dev-8123">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-common-for-ide/2.5.20-dev-8123/kotlin-build-common-for-ide-2.5.20-dev-8123.jar">
+              <sha256sum>6e6645b2b3aaba8b9b97e7945d6308a174541bf762e98095272dd5706358ef96</sha256sum>
+            </artifact>
+          </verification>
+        </properties>
         <CLASSES>
-          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-build-common-for-ide/2.5.255-dev-255/kotlin-build-common-for-ide-2.5.255-dev-255.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-common-for-ide/2.5.20-dev-8123/kotlin-build-common-for-ide-2.5.20-dev-8123.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MODULE_DIR$/../../../lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-build-common-for-ide/2.5.255-dev-255/kotlin-build-common-for-ide-2.5.255-dev-255-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-common-for-ide/2.5.20-dev-8123/kotlin-build-common-for-ide-2.5.20-dev-8123-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

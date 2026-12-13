@@ -4131,6 +4131,104 @@ http_file(
 )
 
 http_file(
+    name = "org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "incremental-compilation-impl-tests-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "c61b23310177b6d6e087b83216f38986397cb54941fa552a8e40a9f5a5be5330",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/incremental-compilation-impl-tests-for-ide/2.5.20-dev-8123/incremental-compilation-impl-tests-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "incremental-compilation-impl-tests-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "ad6e2d4be8c221dc624bbf2d6bd0c18bdd6d07febcf503c4b8531bb3cc57bee9",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/incremental-compilation-impl-tests-for-ide/2.5.20-dev-8123/incremental-compilation-impl-tests-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-common-tests-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-build-common-tests-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "1daba697c1b334b5e74db212cb7f766b96cec14417a8bff80e4bbb35ad6218b6",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-common-tests-for-ide/2.5.20-dev-8123/kotlin-build-common-tests-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-common-tests-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-build-common-tests-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "1fb08faacbaab8e8a64b8203c5deb4f0a2d47037c858a5989921c6b2293d3059",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-common-tests-for-ide/2.5.20-dev-8123/kotlin-build-common-tests-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-build-tools-api-2.5.20-dev-8123.jar",
+    sha256 = "f556f03ac88373a685fe09d5b8faa3ab2f698ffe5cf59a78803d134929c963d3",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api/2.5.20-dev-8123/kotlin-build-tools-api-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-api-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-build-tools-api-2.5.20-dev-8123-sources.jar",
+    sha256 = "f87cdcee8a320e1684d2a084fbabc3924a588038265f754c0d59ed1358fdb3e6",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api/2.5.20-dev-8123/kotlin-build-tools-api-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-build-tools-api-jps-2.5.20-dev-8123.jar",
+    sha256 = "46b06215d1e33e1e316171b8c6c46f14275e6ef8989e0b4b5fa80edf58f6a00c",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.20-dev-8123/kotlin-build-tools-api-jps-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-api-jps-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-build-tools-api-jps-2.5.20-dev-8123-sources.jar",
+    sha256 = "c9353f12b908f5638f91f61c63f6e49344cc6aa37d798a14013afeb0ade01135",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.20-dev-8123/kotlin-build-tools-api-jps-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-build-tools-cri-impl-2.5.20-dev-8123.jar",
+    sha256 = "9506cd19dcf9df3938d53cf6eea0e06d9229d0e51a845a195be99215e01de27a",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-cri-impl/2.5.20-dev-8123/kotlin-build-tools-cri-impl-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-cri-impl-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-build-tools-cri-impl-2.5.20-dev-8123-sources.jar",
+    sha256 = "1260a950a28573a9bc354be54c6c1875ef95f64858e609d6fe0bb6a23873912f",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-cri-impl/2.5.20-dev-8123/kotlin-build-tools-cri-impl-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-impl-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-build-tools-impl-2.5.20-dev-8123.jar",
+    sha256 = "bb56bba990c7606a923c891e7ae30e27f658649dfe55c3f2206fb2c023138a8e",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-impl/2.5.20-dev-8123/kotlin-build-tools-impl-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-tools-impl-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-build-tools-impl-2.5.20-dev-8123-sources.jar",
+    sha256 = "6e071a8ea6697109eed1741b6769cce04c8a2c3e9d0af5920ee19a147a282845",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-tools-impl/2.5.20-dev-8123/kotlin-build-tools-impl-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-compiler-tests-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "5e54541677a2dead7d502523772b9959bb5625ca7b7ffd958de0ce45299430c4",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-compiler-tests-for-ide/2.5.20-dev-8123/kotlin-compiler-tests-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-compiler-tests-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-compiler-tests-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "3af719ca6610d8e7ba10c906a07ed082723802ee7b3d280e5a0b2157cef31f9e",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-compiler-tests-for-ide/2.5.20-dev-8123/kotlin-compiler-tests-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
     name = "org_jetbrains_kotlin-kotlin-dist-for-ide-2_4_21_http",
     downloaded_file_path = "kotlin-dist-for-ide-2.4.21.jar",
     sha256 = "dd88d026c0753472326178f01229cc6da5db5ca7ce533093e17f46ee12aed728",
@@ -4142,6 +4240,20 @@ http_file(
     downloaded_file_path = "kotlin-dist-for-ide-2.4.21-sources.jar",
     sha256 = "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
     url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-dist-for-ide/2.4.21/kotlin-dist-for-ide-2.4.21-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-gradle-statistics-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-gradle-statistics-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "19670810fb427ebfab885df868b337d1e2efea307a55a018684222b3d31c5c98",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-gradle-statistics-for-ide/2.5.20-dev-8123/kotlin-gradle-statistics-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-gradle-statistics-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-gradle-statistics-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "adbcaa4bfa57d28810487944df46a61811ab9f142a2b086007e76d396579adf5",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-gradle-statistics-for-ide/2.5.20-dev-8123/kotlin-gradle-statistics-for-ide-2.5.20-dev-8123-sources.jar",
 )
 
 http_file(
@@ -4159,6 +4271,20 @@ http_file(
 )
 
 http_file(
+    name = "org_jetbrains_kotlin-kotlin-jps-plugin-classpath-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-jps-plugin-classpath-2.5.20-dev-8123.jar",
+    sha256 = "63e1adfcf3eaefa337f16f68a1ae24b554d97b10f32ba1f86908183026c60332",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-jps-plugin-classpath/2.5.20-dev-8123/kotlin-jps-plugin-classpath-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-jps-plugin-classpath-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-jps-plugin-classpath-2.5.20-dev-8123-sources.jar",
+    sha256 = "82ef431d5ec6b8643427e9a53621eef959547da29800383d73068ed703535feb",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-jps-plugin-classpath/2.5.20-dev-8123/kotlin-jps-plugin-classpath-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
     name = "org_jetbrains_kotlin-kotlin-jps-plugin-tests-for-ide-2_4_21_http",
     downloaded_file_path = "kotlin-jps-plugin-tests-for-ide-2.4.21.jar",
     sha256 = "d505c3b9e422a22d45e71592b5bfa4717faf898088cf4d22fdbb7e8cbed4bda4",
@@ -4170,6 +4296,34 @@ http_file(
     downloaded_file_path = "kotlin-jps-plugin-tests-for-ide-2.4.21-sources.jar",
     sha256 = "e8bd1a709b2aaf6e312a2693965935ce6b2052acd49077488d3ab4f2110466a8",
     url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-jps-plugin-tests-for-ide/2.4.21/kotlin-jps-plugin-tests-for-ide-2.4.21-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-objcexport-header-generator-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-objcexport-header-generator-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "b749080b50320ba452c06d0b62a0c2bc7937715cd44858e6ec749b6a78bdcb78",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-objcexport-header-generator-for-ide/2.5.20-dev-8123/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-objcexport-header-generator-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-objcexport-header-generator-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "8401aef142c655060c39514decff5acf9108575fb9a5878010e549c708f2cbdd",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-objcexport-header-generator-for-ide/2.5.20-dev-8123/kotlin-objcexport-header-generator-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-swift-export-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-swift-export-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "82f257b81845b72058c8ea228e3249123a3fe7dfff13ac055b96df056926e631",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-swift-export-for-ide/2.5.20-dev-8123/kotlin-swift-export-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-swift-export-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-swift-export-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "10fb5391cb219e8f8469cf2366b917fe5b84649981d2af40933feca5cd79d183",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-swift-export-for-ide/2.5.20-dev-8123/kotlin-swift-export-for-ide-2.5.20-dev-8123-sources.jar",
 )
 
 http_file(
@@ -8979,6 +9133,398 @@ http_file(
     downloaded_file_path = "kotest-assertions-api-jvm-5.5.4-sources.jar",
     sha256 = "4eb1c96174c9947cd02e40696ce147244ee1dba1e04372d6215546cd552d6f88",
     url = "https://cache-redirector.jetbrains.com/maven-central/io/kotest/kotest-assertions-api-jvm/5.5.4/kotest-assertions-api-jvm-5.5.4-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-allopen-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "allopen-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "ce297a4c91c0aa18c41c79c165e58cc07cb96cbb410f9f33e2dbad8ccbfa7b8e",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/allopen-compiler-plugin-for-ide/2.5.20-dev-8123/allopen-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-allopen-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "allopen-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "a51e46086d6d848801720fdc2cce9aa1b73bd9340c42fc098b47f5df6e0c1d26",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/allopen-compiler-plugin-for-ide/2.5.20-dev-8123/allopen-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-assignment-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "assignment-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "0f405709a3bdf76eee361fad052537e1189a44c1be6dd078d90d96230ab3fa57",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/assignment-compiler-plugin-for-ide/2.5.20-dev-8123/assignment-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-assignment-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "assignment-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "86e59b6107c503d5d029d19f41f23ab0120d22fa939795c2db6d222bb25036be",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/assignment-compiler-plugin-for-ide/2.5.20-dev-8123/assignment-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-compose-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "compose-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "6659b106a213e3ecb59a2ec0e76dce5e2dae0ee4e5e46debd53783b3c3f55f5e",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/compose-compiler-plugin-for-ide/2.5.20-dev-8123/compose-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-compose-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "compose-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "efee633c54be7a6fe04b807b506f6cadb48f71505c5b7bef7798dbfdf8cba29e",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/compose-compiler-plugin-for-ide/2.5.20-dev-8123/compose-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-js-plain-objects-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "js-plain-objects-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "2d54dde29559ba637143a3b83c532aecffbc68f6eb2dd3280c03643a1f03e14d",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/js-plain-objects-compiler-plugin-for-ide/2.5.20-dev-8123/js-plain-objects-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-js-plain-objects-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "js-plain-objects-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "08e4b68cfef5b8229deb468aa7ac40bd2343281862cd6bb25fbd77cbff2d275c",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/js-plain-objects-compiler-plugin-for-ide/2.5.20-dev-8123/js-plain-objects-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-fir-diagnostics-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-analysis-api-fir-diagnostics-2.5.20-dev-8123.jar",
+    sha256 = "859984e64f365680be34101d659dce40fe0938ce5452446a33fbe2d94d287b4e",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-fir-diagnostics/2.5.20-dev-8123/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-fir-diagnostics-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-analysis-api-fir-diagnostics-2.5.20-dev-8123-sources.jar",
+    sha256 = "65d58ec8761dd7cb41df14b2028dbb76d00942d3ebe7090ee79a36a1bf331250",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-fir-diagnostics/2.5.20-dev-8123/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-implementation-cli-options-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-analysis-api-implementation-cli-options-2.5.20-dev-8123.jar",
+    sha256 = "62b55597f063f499afc8338ff2f6d2ff930b4104bd523ad7451c9407aff7ccdb",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-implementation-cli-options/2.5.20-dev-8123/kotlin-analysis-api-implementation-cli-options-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-implementation-cli-options-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-analysis-api-implementation-cli-options-2.5.20-dev-8123-sources.jar",
+    sha256 = "dfe94636ce71b6a0ab8240f270f9f77572df2030e36588b4655b8463e459dc25",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-implementation-cli-options/2.5.20-dev-8123/kotlin-analysis-api-implementation-cli-options-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-implementation-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-analysis-api-implementation-2.5.20-dev-8123.jar",
+    sha256 = "474e0b9839e6e8196186508039a35cbdddc1a95559c02d5710045293350c707d",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-implementation/2.5.20-dev-8123/kotlin-analysis-api-implementation-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-implementation-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-analysis-api-implementation-2.5.20-dev-8123-sources.jar",
+    sha256 = "0e80ae9b71f48e6f9bcdddaec1b927309d376791f15a381f5921c54e95ba86a1",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-implementation/2.5.20-dev-8123/kotlin-analysis-api-implementation-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-implementation-light-classes-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-analysis-api-implementation-light-classes-2.5.20-dev-8123.jar",
+    sha256 = "ae94e3484b3ecc7a54609557e7061c4b19e1ad7efc2a8b92acd7ed6abb0b1117",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-implementation-light-classes/2.5.20-dev-8123/kotlin-analysis-api-implementation-light-classes-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-implementation-light-classes-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-analysis-api-implementation-light-classes-2.5.20-dev-8123-sources.jar",
+    sha256 = "11ba0f68f7157df793195a521beda86e48952e968a688bf2055e46c56122e286",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-implementation-light-classes/2.5.20-dev-8123/kotlin-analysis-api-implementation-light-classes-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-platform-interface-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-analysis-api-platform-interface-2.5.20-dev-8123.jar",
+    sha256 = "aed4a938414865c22567abe03d0949b269f4a8d908e00575294a8f8c1bfbfce8",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-platform-interface/2.5.20-dev-8123/kotlin-analysis-api-platform-interface-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-platform-interface-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-analysis-api-platform-interface-2.5.20-dev-8123-sources.jar",
+    sha256 = "4a675a79c84e265d3aa113c8b7c7d5baf0c5ae6948e3638c082a302abeccd755",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-platform-interface/2.5.20-dev-8123/kotlin-analysis-api-platform-interface-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-scripting-support-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-analysis-api-scripting-support-2.5.20-dev-8123.jar",
+    sha256 = "78b134dab15b84e8669c0756e470607915a2f4a96147be3d0ee1db83d72b8677",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-scripting-support/2.5.20-dev-8123/kotlin-analysis-api-scripting-support-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-scripting-support-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-analysis-api-scripting-support-2.5.20-dev-8123-sources.jar",
+    sha256 = "aec5d9800fc932b5ac3d4b18438e33ab27412ee9e0475e72249fadd24bfb5796",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-scripting-support/2.5.20-dev-8123/kotlin-analysis-api-scripting-support-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-surface-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-analysis-api-surface-2.5.20-dev-8123.jar",
+    sha256 = "312e3bd068ecb140b83819f51cde8f18f8fca41dcd8d06bc18f6c866d0d9927a",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-surface/2.5.20-dev-8123/kotlin-analysis-api-surface-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-surface-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-analysis-api-surface-2.5.20-dev-8123-sources.jar",
+    sha256 = "d697b0a32f69a58d06cc753fe3854c90e3879a2c51c1531853bb8859aa720720",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-surface/2.5.20-dev-8123/kotlin-analysis-api-surface-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-syntax-implementation-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-analysis-api-syntax-implementation-2.5.20-dev-8123.jar",
+    sha256 = "606f76aae83008917358e6e0c9fcd15ba7919388ad034f3492e636238a01a194",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-syntax-implementation/2.5.20-dev-8123/kotlin-analysis-api-syntax-implementation-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-syntax-implementation-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-analysis-api-syntax-implementation-2.5.20-dev-8123-sources.jar",
+    sha256 = "fb2bce780bbceeeb1249bfbf4a4c1cd38f680e13627f0a2cd8c0257cde2d177f",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-syntax-implementation/2.5.20-dev-8123/kotlin-analysis-api-syntax-implementation-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-syntax-surface-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-analysis-api-syntax-surface-2.5.20-dev-8123.jar",
+    sha256 = "13a127e7d64d0d3ab8050bd573a626237d7f69a1efb8ee6b32256f0c050b712c",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-syntax-surface/2.5.20-dev-8123/kotlin-analysis-api-syntax-surface-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-analysis-api-syntax-surface-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-analysis-api-syntax-surface-2.5.20-dev-8123-sources.jar",
+    sha256 = "bf6c767d0f87ecc68048e593586152f63b88b5bc8d79c1dca2eebb98f860570b",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-analysis-api-syntax-surface/2.5.20-dev-8123/kotlin-analysis-api-syntax-surface-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-build-common-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "6e6645b2b3aaba8b9b97e7945d6308a174541bf762e98095272dd5706358ef96",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-common-for-ide/2.5.20-dev-8123/kotlin-build-common-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-build-common-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-build-common-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "ef3b01c3f1728067db87afbfdc391e0a9e466e806b4a99e093e59ecbf2bf9357",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-build-common-for-ide/2.5.20-dev-8123/kotlin-build-common-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-daemon-client-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-daemon-client-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "d0c1879d2ef51e80f0126d3d8a345ddd3ab9728d6acf1276612acbb2dcc5f5eb",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-daemon-client-for-ide/2.5.20-dev-8123/kotlin-daemon-client-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-daemon-client-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-daemon-client-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "1abe76bebe8d1f532c094af48e2234f98dfe8829435b4f4eead90ef56df1be34",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-daemon-client-for-ide/2.5.20-dev-8123/kotlin-daemon-client-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-dataframe-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-dataframe-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "baae18662855210c595cd7ee983a3dc085fa7dbc56493c5caf50e59078bc0f07",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-dataframe-compiler-plugin-for-ide/2.5.20-dev-8123/kotlin-dataframe-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-dataframe-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-dataframe-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "89af254339f9c273480a31559ccab1653d8aa76882a7832b2556e9ccab6c8bb5",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-dataframe-compiler-plugin-for-ide/2.5.20-dev-8123/kotlin-dataframe-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-main-kts-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-main-kts-2.5.20-dev-8123.jar",
+    sha256 = "14272d0802f624170261603d1c518a7404324824883f5987fa87d20177ca7b65",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-main-kts/2.5.20-dev-8123/kotlin-main-kts-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-main-kts-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-main-kts-2.5.20-dev-8123-sources.jar",
+    sha256 = "1c76eb561f562900f5466060723ea315952c1cc899c133bf9cb39eaab7d24ea1",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-main-kts/2.5.20-dev-8123/kotlin-main-kts-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-script-runtime-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-script-runtime-2.5.20-dev-8123.jar",
+    sha256 = "11b9753aaf935ef044985a526357f62be8e10d0185a3841823b8e6237cbda2a0",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-script-runtime/2.5.20-dev-8123/kotlin-script-runtime-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-script-runtime-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-script-runtime-2.5.20-dev-8123-sources.jar",
+    sha256 = "af5f04df4cc5897145f9fe8280bb584d8b325bac98013d5f1be40ed943d3dd19",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-script-runtime/2.5.20-dev-8123/kotlin-script-runtime-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-scripting-common-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-scripting-common-2.5.20-dev-8123.jar",
+    sha256 = "00c59819e576150efdb94d52572763350aecff55107ff1854af9afe59dc613a5",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-scripting-common/2.5.20-dev-8123/kotlin-scripting-common-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-scripting-common-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-scripting-common-2.5.20-dev-8123-sources.jar",
+    sha256 = "28e9930aa3385193b2643c0b64d203e6d27e6d8c3aaf365fa3c7b0e4758786d8",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-scripting-common/2.5.20-dev-8123/kotlin-scripting-common-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-scripting-compiler-impl-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-scripting-compiler-impl-2.5.20-dev-8123.jar",
+    sha256 = "52b69b0cf3b16f1c968fc01e809bd3c7af35dd2907158ef7cf54a480551c8575",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-scripting-compiler-impl/2.5.20-dev-8123/kotlin-scripting-compiler-impl-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-scripting-compiler-impl-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-scripting-compiler-impl-2.5.20-dev-8123-sources.jar",
+    sha256 = "d09115769202d94487554923bc746e6662bf1346d2582ef90a2f16dcf6fd2ea1",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-scripting-compiler-impl/2.5.20-dev-8123/kotlin-scripting-compiler-impl-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-scripting-dependencies-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-scripting-dependencies-2.5.20-dev-8123.jar",
+    sha256 = "b2e989e33d91b5e43decc252638848c6c855e8c43a5284e29d879a58dfed83a2",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-scripting-dependencies/2.5.20-dev-8123/kotlin-scripting-dependencies-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-scripting-dependencies-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-scripting-dependencies-2.5.20-dev-8123-sources.jar",
+    sha256 = "d7d4c83bc70ae308871fd8cfe27b2f04593ace36ff06f6b5110c30f2bab76f77",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-scripting-dependencies/2.5.20-dev-8123/kotlin-scripting-dependencies-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-scripting-jvm-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlin-scripting-jvm-2.5.20-dev-8123.jar",
+    sha256 = "2a3f26ed6b3a40935676883fc379c0ada831004a07d851c6e299b5b05c48b4a5",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-scripting-jvm/2.5.20-dev-8123/kotlin-scripting-jvm-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-scripting-jvm-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlin-scripting-jvm-2.5.20-dev-8123-sources.jar",
+    sha256 = "3a4bf96100ba5703fc97479fcbb672e342533fd45ea1600e8a430383e206cc2f",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-scripting-jvm/2.5.20-dev-8123/kotlin-scripting-jvm-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlinx-serialization-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "kotlinx-serialization-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "1de4f885aa846da2ed49bb33061335464cbc701736c01e366176f68287058629",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlinx-serialization-compiler-plugin-for-ide/2.5.20-dev-8123/kotlinx-serialization-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlinx-serialization-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "kotlinx-serialization-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "0d7cb35f4a40e948fc8966e2157941dd5de7bfb99d409b95d2a34befe53199ce",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlinx-serialization-compiler-plugin-for-ide/2.5.20-dev-8123/kotlinx-serialization-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-lombok-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "lombok-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "b5fa5601b37f261713d73e75853483f8f7fac8df8d43c595e5e2ca46a184c0e0",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/lombok-compiler-plugin-for-ide/2.5.20-dev-8123/lombok-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-lombok-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "lombok-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "34a8e3622d2cfe185e4f7cc1d532164487e1205767b666f98c0ac6ef6a86b2cf",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/lombok-compiler-plugin-for-ide/2.5.20-dev-8123/lombok-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-noarg-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "noarg-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "e5d7fd92b7c795405fbd284044370bd12b4927ffc0ea6340f8407f059f3f9232",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/noarg-compiler-plugin-for-ide/2.5.20-dev-8123/noarg-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-noarg-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "noarg-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "d4eff10d5af0791a535718909e3faa4d3c4c9945735fb0717029b0eec9be8560",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/noarg-compiler-plugin-for-ide/2.5.20-dev-8123/noarg-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-parcelize-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "parcelize-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "e934ae45e5e3b24b2497cd73c80d2ade05b2be88fe94d3357ef54ac7259bdb04",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/parcelize-compiler-plugin-for-ide/2.5.20-dev-8123/parcelize-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-parcelize-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "parcelize-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "e55e9037dc3f1183df4e18b5fc4ec026376fdf2623f9cf62c5ed3e4a8ed9c4a6",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/parcelize-compiler-plugin-for-ide/2.5.20-dev-8123/parcelize-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-sam-with-receiver-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "sam-with-receiver-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "c82f1b6da303df1e26552a6e2980dc90a67a876c44def788538b9552ca66640a",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/sam-with-receiver-compiler-plugin-for-ide/2.5.20-dev-8123/sam-with-receiver-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-sam-with-receiver-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "sam-with-receiver-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "772f984083b98c9036f960947a7448a241596db7532250a0d72a7d9a92db99d6",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/sam-with-receiver-compiler-plugin-for-ide/2.5.20-dev-8123/sam-with-receiver-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-scripting-compiler-plugin-for-ide-2_5_20-dev-8123_http",
+    downloaded_file_path = "scripting-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+    sha256 = "00473a92959767b25a75f92a5f9f3893e501cc1dc9b90e33ea6a5cd06e8f1c5f",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/scripting-compiler-plugin-for-ide/2.5.20-dev-8123/scripting-compiler-plugin-for-ide-2.5.20-dev-8123.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-scripting-compiler-plugin-for-ide-2_5_20-dev-8123-sources_http",
+    downloaded_file_path = "scripting-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
+    sha256 = "0fa6a58ebc8d6b97d8086e5d6c1f221748f2aa9469f079b6523f9ade3cc2decc",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/scripting-compiler-plugin-for-ide/2.5.20-dev-8123/scripting-compiler-plugin-for-ide-2.5.20-dev-8123-sources.jar",
 )
 
 http_file(

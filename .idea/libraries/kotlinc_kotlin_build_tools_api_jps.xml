@@ -1,11 +1,18 @@
 <component name="libraryTable">
-  <library name="kotlinc.kotlin-build-tools-api-jps">
+  <library name="kotlinc.kotlin-build-tools-api-jps" type="repository">
+    <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-build-tools-api-jps:2.5.20-dev-8123">
+      <verification>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.20-dev-8123/kotlin-build-tools-api-jps-2.5.20-dev-8123.jar">
+          <sha256sum>46b06215d1e33e1e316171b8c6c46f14275e6ef8989e0b4b5fa80edf58f6a00c</sha256sum>
+        </artifact>
+      </verification>
+    </properties>
     <CLASSES>
-      <root url="jar://$PROJECT_DIR$/lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.255-dev-255/kotlin-build-tools-api-jps-2.5.255-dev-255.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.20-dev-8123/kotlin-build-tools-api-jps-2.5.20-dev-8123.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$PROJECT_DIR$/lib/kotlin-snapshot/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.255-dev-255/kotlin-build-tools-api-jps-2.5.255-dev-255-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-build-tools-api-jps/2.5.20-dev-8123/kotlin-build-tools-api-jps-2.5.20-dev-8123-sources.jar!/" />
     </SOURCES>
   </library>
 </component>
