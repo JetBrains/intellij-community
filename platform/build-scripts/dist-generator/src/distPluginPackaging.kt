@@ -374,13 +374,14 @@ private class PlainCopy(
  * prefix. A plain tree copy is a tree that keeps the source modes over one raw directory input. With a prefix, the input
  * is a source tree, and the rule copies each of its files. Without a prefix, the input is one directory artifact, and the
  * collector walks it. An optional source tree, a symlink, a transform output and an overlay of two trees are not plain,
- * because a preparation or the packer resolves them.
+ * because a preparation or the packer resolves them. An input with a condition is not plain, because only a complex
+ * plugin omits its asset.
  */
 private fun plainCopy(asset: PluginPackingAsset, rawInputs: Map<String, DistPluginRawInput>): PlainCopy? {
   if (asset.recipe != null || asset.symlinkTarget != null || asset.classPath || asset.destination.isEmpty()) {
     return null
   }
-  val input = asset.inputs.singleOrNull()?.let(rawInputs::get) ?: return null
+  val input = asset.inputs.singleOrNull()?.let(rawInputs::get)?.takeIf { it.condition == null } ?: return null
   val prefix = input.sourceTreePrefix
   return when (asset.kind) {
     "file" -> {

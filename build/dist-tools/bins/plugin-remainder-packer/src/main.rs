@@ -9,6 +9,9 @@
 //! parts state the descriptor assets with `--descriptor-asset`, and the packer refuses a list that differs from the plan
 //! file.
 //!
+//! `--omitted-asset` names an asset of the plan file that the chain omits, because the catalogue holds no input of it.
+//! Every mode drops it from the plan file first, see [`planfile::without_assets`].
+//!
 //! The mode `gzip-resources` writes the gzip resources of one module instead, see [`pluginpack::write_gzip_resources`].
 //! The caller is `gzip_resources` in `gzip_resources.bzl`.
 //!
@@ -81,6 +84,9 @@ struct Options {
     /// whose every module is refused is omitted from the remainder, see `planfile::omitted_assets`. Only one action
     /// that packs every asset states it.
     refused_modules: Vec<String>,
+    /// `--omitted-asset`: the destination of each asset that the chain omits, because its input is absent from the
+    /// catalogue. It can be absent.
+    omitted_assets: Vec<String>,
 }
 
 impl Options {
@@ -91,6 +97,7 @@ impl Options {
         let independent_modules = modules(&mut options, "--independent-module")?;
         let refused_modules = modules(&mut options, "--refused-module")?;
         let descriptor_assets = modules(&mut options, "--descriptor-asset")?;
+        let omitted_assets = modules(&mut options, "--omitted-asset")?;
         let part = match options.take("--part")?.as_deref() {
             None => None,
             Some("neutral") => Some(Part::Neutral),
@@ -149,6 +156,7 @@ impl Options {
             descriptor_assets,
             independent_modules,
             refused_modules,
+            omitted_assets,
         })
     }
 }
@@ -236,8 +244,11 @@ fn modules(options: &mut cli::Options, name: &str) -> anyhow::Result<Vec<String>
 /// refusal of the plan happens before any write. A failed write can leave a partial plugin directory, and Bazel discards
 /// the outputs of a failed action.
 fn project(options: &Options) -> anyhow::Result<()> {
-    let file = planfile::read(&options.projection)?;
-    let catalogue: Catalogue = planfile::json::read(&options.input_catalogue)?;
+    let mut file = planfile::read(&options.projection)?;
+    let mut catalogue: Catalogue = planfile::json::read(&options.input_catalogue)?;
+    if !options.omitted_assets.is_empty() {
+        (file, catalogue) = planfile::without_assets(&file, &catalogue, &options.omitted_assets)?;
+    }
     if options.part.is_some() {
         let mut stated: Vec<&str> = options.descriptor_assets.iter().map(String::as_str).collect();
         let mut planned = planfile::descriptor_assets(&file);

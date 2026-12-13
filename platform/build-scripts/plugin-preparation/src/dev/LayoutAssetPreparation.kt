@@ -54,6 +54,12 @@ sealed interface LayoutAssetSource {
     /** A concrete name without a version. */
     @JvmField val fileName: String,
     @JvmField val prefix: String? = null,
+    /**
+     * The label of a `config_setting`, or null for a source that every distribution holds. When the setting does not
+     * match, the distribution reads no file of the source and omits each asset that copies it. Such an asset must
+     * copy the whole source and nothing else.
+     */
+    @JvmField val condition: String? = null,
   ) : LayoutAssetSource
 
   data class ProjectLibrary(

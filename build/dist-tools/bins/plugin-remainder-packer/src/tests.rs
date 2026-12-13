@@ -197,6 +197,45 @@ fn projection_run_omits_the_assets_of_a_refused_module() {
     }
 }
 
+/// `--omitted-asset` names an asset whose input the catalogue does not hold. The packer drops the asset from the plan
+/// file: it writes no file for it and states no row. An omitted asset that the plan file does not have fails before any
+/// write.
+#[test]
+fn projection_run_drops_an_omitted_asset_without_its_input() {
+    let root = tempfile::tempdir().unwrap();
+    let mut values = write_projection_fixture(root.path(), PROJECTION_PLAN);
+    let catalogue = serde_json::json!({"version": 1, "artifacts": [
+        {"id": "example.main", "kind": "file", "root": root.path().join("main.jar")},
+    ]});
+    fs::write(root.path().join("catalogue.json"), serde_json::to_vec(&catalogue).unwrap()).unwrap();
+    values.push("--omitted-asset=bin/tool".to_owned());
+    assert_projected(&run_captured(&values));
+    assert!(root.path().join("payload/lib/example.jar").is_file());
+    assert!(
+        fs::symlink_metadata(root.path().join("payload/bin/tool")).is_err(),
+        "the omitted asset entered the remainder"
+    );
+    let assets = fs::read_to_string(root.path().join("assets.json")).unwrap();
+    assert_eq!(
+        assets,
+        concat!(
+            r#"[{"destination":"lib/example.jar","producer":"remainder"},"#,
+            r#"{"destination":"lib/modules/example.content.jar","producer":"independent","artifact":"example.content"}]"#,
+        )
+    );
+
+    let root = tempfile::tempdir().unwrap();
+    let mut values = write_projection_fixture(root.path(), PROJECTION_PLAN);
+    values.push("--omitted-asset=bin/other".to_owned());
+    assert_refused_before_any_write(
+        "an omitted asset that the plan does not have",
+        root.path(),
+        &run_captured(&values),
+        1,
+        r#"the excluded asset "bin/other" is no asset of the plan"#,
+    );
+}
+
 /// Writes one zip with the given deflated entries.
 fn write_deflated_zip(file: &Path, entries: &[(&str, &str)]) {
     let mut writer = zip::ZipWriter::new(fs::File::create(file).unwrap());

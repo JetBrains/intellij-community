@@ -45,6 +45,8 @@ data class DistPluginRawInput(
   @JvmField val optionalSourceTree: Boolean = false,
   /** What a filtered checkout directory leaves out. Its label names the filtered filegroup of its package. */
   @JvmField val sourceTreeExclusions: DevPluginResourceExclusions = DevPluginResourceExclusions.NONE,
+  /** The `config_setting` label that the input needs, see [LayoutAssetSource.BazelTarget.condition]. */
+  @JvmField val condition: String? = null,
 )
 
 /** Explicit file metadata for a label whose output name or root kind the generated index cannot prove. */

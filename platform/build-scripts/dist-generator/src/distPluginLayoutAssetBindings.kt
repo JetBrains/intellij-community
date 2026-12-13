@@ -93,6 +93,15 @@ fun generateLayoutAssetBindings(
     }
   }
 
+  // The chain omits the asset of an absent conditional source by its destination. So no operation may read the source.
+  require(
+    operationInputs.none { resolver.rawInput(it.artifact)?.condition != null } ||
+    isDirectDeclaredFile(requestedFormat, concreteAssets, operationInputs) ||
+    isDirectDeclaredTree(requestedFormat, concreteAssets, operationInputs, libraryInputs, resolver::rawInput)
+  ) {
+    "Layout callback '$key' reads a conditional source, so it must copy that one source whole and nothing else"
+  }
+
   if (isDirectDeclaredFile(requestedFormat, concreteAssets, operationInputs)) {
     val asset = concreteAssets.single().asset
     val source = operationInputs.single()
@@ -329,7 +338,7 @@ private class LayoutAssetSourceResolver(
     val fileName = validateFileName(source.fileName)
     val prefix = source.prefix
     if (prefix == null) {
-      registerRawInput(DistPluginRawInput(id, source.label, source.kind, fileName))
+      registerRawInput(DistPluginRawInput(id, source.label, source.kind, fileName, condition = source.condition))
       return ResolvedLayoutAssetSource(listOf(ResolvedLayoutAssetReference(DevPluginReference(id), fileName, source.kind)))
     }
     val input = DistPluginRawInput(
@@ -338,6 +347,7 @@ private class LayoutAssetSourceResolver(
       kind = "directory",
       fileName = if (source.kind == "directory") source.fileName else fileName,
       sourceTreePrefix = prefix,
+      condition = source.condition,
     )
     registerRawInput(input)
     val path = if (source.kind == "directory") "" else joinLayoutPath(prefix, fileName)

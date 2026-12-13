@@ -1242,6 +1242,19 @@ def dev_plugin_remainder_test_suite(name):
             }},
             struct(files = ["lib/mixed.jar", "lib/test.jar"], trees = [], executables = []),
         ),
+        (
+            # An asset of `omitted_assets`, whose input the catalogue lacks, has no output, as a refused one.
+            "omitted",
+            _remainder_outputs_test,
+            normal_descriptor,
+            {
+                "remainder_files": {"lib/test.jar": [], "bin/tool": []},
+                "remainder_trees": ["tool/license"],
+                "remainder_executables": ["bin/tool"],
+                "omitted_assets": ["bin/tool", "tool/license"],
+            },
+            struct(files = ["lib/test.jar"], trees = [], executables = []),
+        ),
     ]:
         outputs_remainder = name + "_outputs_" + suffix + "_remainder"
         dev_plugin_remainder_from_plan(
@@ -1266,6 +1279,7 @@ def dev_plugin_remainder_test_suite(name):
         ("tree_and_file", {"remainder_files": {"lib": []}, "remainder_trees": ["lib"]}),
         ("unsafe", {"remainder_files": {"../lib/test.jar": []}}),
         ("executable_tree", {"remainder_trees": ["bin"], "remainder_executables": ["bin"]}),
+        ("unknown_omitted", {"remainder_files": {"lib/test.jar": []}, "omitted_assets": ["bin/tool"]}),
     ]:
         refused_remainder = name + "_outputs_" + suffix + "_remainder"
         dev_plugin_remainder_from_plan(
@@ -1285,6 +1299,7 @@ def dev_plugin_remainder_test_suite(name):
                 "tree_and_file": "is a file asset and a tree asset",
                 "unsafe": "is no safe destination",
                 "executable_tree": "is no file asset",
+                "unknown_omitted": "is no file asset and no tree asset",
             }[suffix],
         )
         outputs_tests.append(refused_test)

@@ -745,9 +745,10 @@ def _check_asset_destination(label, destination, kind):
 def _declare_remainder_outputs(ctx, metadata, refused_modules, files = None, trees = True):
     """Declares one output per asset that the packer writes, below `<name>.plugin`.
 
-    The packer omits a file asset whose every module the product mode refuses, so the rule omits it too. Bazel declares
-    no output below a declared directory. So a tree holds every asset below it, and only the outermost tree is declared.
-    `files` keeps only the file assets that a part of a split remainder packs, and `trees = False` declares no tree.
+    The packer omits a file asset whose every module the product mode refuses, so the rule omits it too. It also omits
+    each asset of `omitted_assets`, as the packer does. Bazel declares no output below a declared directory. So a tree
+    holds every asset below it, and only the outermost tree is declared. `files` keeps only the file assets that a part
+    of a split remainder packs, and `trees = False` declares no tree.
 
     Returns:
         `struct(root, outputs, executables)`, see `DevPluginRemainderInfo`.
@@ -767,6 +768,13 @@ def _declare_remainder_outputs(ctx, metadata, refused_modules, files = None, tre
     for destination in ctx.attr.remainder_executables:
         if destination not in ctx.attr.remainder_files:
             fail("%s: the executable '%s' is no file asset" % (label, destination))
+    omitted = {}
+    for destination in ctx.attr.omitted_assets:
+        if destination not in trees and destination not in ctx.attr.remainder_files:
+            fail("%s: the omitted asset '%s' is no file asset and no tree asset" % (label, destination))
+        omitted[destination] = True
+    for destination in omitted:
+        trees.pop(destination, None)
 
     def covered(destination):
         return any([parent in trees for parent in _parents(destination)])
@@ -778,7 +786,7 @@ def _declare_remainder_outputs(ctx, metadata, refused_modules, files = None, tre
         if destination == "" or not covered(destination):
             outputs[destination] = ctx.actions.declare_directory(root_name + ("/" + destination if destination else ""))
     for destination, modules in ctx.attr.remainder_files.items():
-        if modules and all([module in refused for module in modules]):
+        if destination in omitted or modules and all([module in refused for module in modules]):
             continue
         if files != None and destination not in files:
             continue
@@ -805,6 +813,7 @@ def _remainder_packer_arguments(ctx, projection, catalogue, execution_version, r
     arguments.add(root, format = "--output-dir=%s")
     arguments.add(metadata, format = "--inventory=%s")
     arguments.add_all(reused_jars.keys(), format_each = "--independent-module=%s")
+    arguments.add_all(ctx.attr.omitted_assets, format_each = "--omitted-asset=%s")
     return arguments
 
 def _pack_whole_remainder(ctx, projection, binding, execution_version, packed, metadata, assets, reused_jars, refused_modules, inputs):
@@ -968,6 +977,10 @@ is the module list of the asset. The rule omits a file whose every module the pr
         "remainder_executables": attr.string_list(
             doc = "The destinations of `remainder_files` that the packer writes with the executable bit.",
         ),
+        "omitted_assets": attr.string_list(
+            doc = """The destinations of the assets of `remainder_files` and `remainder_trees` that the chain omits, because
+the input of each one is absent from the catalogue. The packer drops them from the plan file, see `dist_complex_plugin`.""",
+        ),
         "artifact_catalogue": attr.label(
             mandatory = True,
             providers = [DevPluginArtifactCatalogueInfo],
@@ -1026,6 +1039,7 @@ def _dev_plugin_neutral_remainder_impl(ctx):
     arguments.add(packed.root, format = "--output-dir=%s")
     arguments.add(metadata, format = "--inventory=%s")
     arguments.add_all(reused_jars.keys(), format_each = "--independent-module=%s")
+    arguments.add_all(ctx.attr.omitted_assets, format_each = "--omitted-asset=%s")
     arguments.add_all(descriptor_files, format_each = "--descriptor-asset=%s")
     ctx.actions.run(
         mnemonic = "PackDevPluginRemainder",
@@ -1066,6 +1080,7 @@ The part packs a file that a mode refuses too, and the chain places it not.""",
         "remainder_files": attr.string_list_dict(doc = "As `dev_plugin_remainder_from_plan.remainder_files`."),
         "remainder_trees": attr.string_list(doc = "As `dev_plugin_remainder_from_plan.remainder_trees`."),
         "remainder_executables": attr.string_list(doc = "As `dev_plugin_remainder_from_plan.remainder_executables`."),
+        "omitted_assets": attr.string_list(doc = "As `dev_plugin_remainder_from_plan.omitted_assets`."),
         "independent_artifacts": attr.label_list(
             providers = [ContentModuleJarInfo],
             doc = "As `dev_plugin_remainder_from_plan.independent_artifacts`. The rule is in the default configuration already.",
@@ -1171,6 +1186,7 @@ whose chain reaches this configuration, and the chain takes the rows of its own 
         "remainder_files": attr.string_list_dict(doc = "As `dev_plugin_remainder_from_plan.remainder_files`."),
         "remainder_trees": attr.string_list(doc = "As `dev_plugin_remainder_from_plan.remainder_trees`."),
         "remainder_executables": attr.string_list(doc = "As `dev_plugin_remainder_from_plan.remainder_executables`."),
+        "omitted_assets": attr.string_list(doc = "As `dev_plugin_remainder_from_plan.omitted_assets`."),
         "independent_artifacts": attr.label_list(
             providers = [ContentModuleJarInfo],
             cfg = _module_transition,
@@ -1442,6 +1458,47 @@ def _resolve_slot(main_module, value, values):
         fail("%s states '%s', and the chain has no value for it" % (main_module, value))
     return values[slot]
 
+_DEFAULT_CONDITION = "//conditions:default"
+
+def _split_by_condition(values, conditions, by_value = False):
+    """Splits a dict into the entries without a condition and the entries of each condition.
+
+    Args:
+        values: The dict.
+        conditions: The `config_setting` label of each conditional artifact ID.
+        by_value: True when the values of `values` are the artifact IDs, false when its keys are.
+
+    Returns:
+        `(unconditional, {condition: dict})`.
+    """
+    unconditional = {}
+    conditional = {}
+    for key, value in values.items():
+        condition = conditions.get(value if by_value else key)
+        if condition:
+            conditional.setdefault(condition, {})[key] = value
+        else:
+            unconditional[key] = value
+    return unconditional, conditional
+
+def _with_conditions(unconditional, conditional, empty):
+    """`unconditional` and, for each matched condition, its part of `conditional`. A dict joins with `|`, a list with `+`."""
+    result = unconditional
+    for condition in sorted(conditional.keys()):
+        part = select({condition: conditional[condition], _DEFAULT_CONDITION: empty})
+        result = result | part if type(empty) == "dict" else result + part
+    return result
+
+def _omitted_when_unmatched(conditional_assets):
+    """The destinations of `conditional_assets` whose condition does not match, as a `select` per condition."""
+    by_condition = {}
+    for destination, condition in conditional_assets.items():
+        by_condition.setdefault(condition, []).append(destination)
+    result = []
+    for condition in sorted(by_condition.keys()):
+        result = result + select({condition: [], _DEFAULT_CONDITION: sorted(by_condition[condition])})
+    return result
+
 def platform_values_error(main_module, platforms, platform_values, platform_plans = False):
     """Returns why `platform_values` and `platform_plans` do not fit `platforms`, or None when they do.
 
@@ -1508,6 +1565,8 @@ def dist_complex_plugin(
         executables = [],
         stamp_class_modes = [],
         embed_content_modules = True,
+        conditional_inputs = {},
+        conditional_assets = {},
         tags = [],
         visibility = ["//visibility:public"]):
     """Declares the execution chains of one complex plugin: one chain per platform it is bundled on, or one for all.
@@ -1567,6 +1626,10 @@ def dist_complex_plugin(
         stamp_class_modes: The modes whose refusal list of the descriptor is not empty, sorted.
         embed_content_modules: The `embed_content_modules` of the descriptor. False only for a layout that scrambles
             paths.
+        conditional_inputs: The `config_setting` label of each resource input and source tree that a chain reads only
+            while the setting matches, keyed by the artifact ID.
+        conditional_assets: The `config_setting` label of each asset that copies a conditional input, keyed by its
+            destination. A destination may be a slot. The chain omits the asset while the setting does not match.
         tags: Tags for every target of every chain. `manual` is added.
         visibility: The visibility of every component. Public by default, because the product's dist is in another
             package. The other targets of a chain keep the package default.
@@ -1628,6 +1691,8 @@ def dist_complex_plugin(
             executables = (executables.get(platform, []) if platform else executables) if executables else [],
             stamp_class_modes = stamp_class_modes,
             embed_content_modules = embed_content_modules,
+            conditional_inputs = conditional_inputs,
+            conditional_assets = {_resolve_slot(main_module, key, values): condition for key, condition in conditional_assets.items()},
             tags = tags,
             visibility = visibility,
         )
@@ -1655,6 +1720,8 @@ def dist_complex_plugin_variant(
         executables = [],
         stamp_class_modes = [],
         embed_content_modules = True,
+        conditional_inputs = {},
+        conditional_assets = {},
         tags = [],
         visibility = ["//visibility:public"]):
     """Declares the execution chain of one complex plugin variant, every argument stated.
@@ -1697,6 +1764,11 @@ def dist_complex_plugin_variant(
         stamp_class_modes: The modes whose refusal list of the descriptor is not empty, sorted.
         embed_content_modules: The `embed_content_modules` of the descriptor. The descriptor part of a split remainder
             then packs in the class of the leaf, see `dev_plugin_descriptor_remainder`.
+        conditional_inputs: The `config_setting` label of each resource input and source tree that the chain reads
+            only while the setting matches, keyed by the artifact ID. The catalogue holds no such input otherwise.
+        conditional_assets: The `config_setting` label of each asset that copies a conditional input, keyed by its
+            destination. While the setting does not match, the remainder omits the asset, see `omitted_assets` of
+            `dev_plugin_remainder_from_plan`.
         tags: Tags for every target of the chain. `manual` is added.
         visibility: The visibility of `<name>_component`. The graph, the catalogue and the remainder keep the package
             default.
@@ -1705,27 +1777,48 @@ def dist_complex_plugin_variant(
     catalogue = name + "_catalogue"
     remainder = name + "_remainder"
     tags = tags + ["manual"]
+
+    # A conditional input reaches the graph and the catalogue only while its setting matches. The macro states the
+    # conditions as `select` values, so no rule reads a build setting.
+    inputs = {identifier: True for identifier in source_tree_targets.keys() + resource_inputs.values()}
+    for identifier in conditional_inputs:
+        if identifier not in inputs:
+            fail("%s: the conditional input %s is no resource input and no source tree" % (name, identifier))
+        if identifier in optional_source_trees:
+            fail("%s: the source tree %s is optional and conditional" % (name, identifier))
+    for destination in conditional_assets:
+        if destination not in remainder_files and destination not in remainder_trees:
+            fail("%s: the conditional asset '%s' is no file asset and no tree asset" % (name, destination))
+        if component_name in remainder_files.get(destination, []):
+            fail("%s: the conditional asset '%s' reads the descriptor" % (name, destination))
+    tree_targets, conditional_tree_targets = _split_by_condition(source_tree_targets, conditional_inputs)
+    tree_prefixes, conditional_tree_prefixes = _split_by_condition(source_tree_prefixes, conditional_inputs)
     dev_plugin_file_graph(
         name = graph,
         projection = projection,
         platform = target_platform or "",
         platform_values = platform_values,
         execution_version = execution_version,
-        source_tree_targets = source_tree_targets,
-        source_tree_prefixes = source_tree_prefixes,
+        source_tree_targets = _with_conditions(tree_targets, conditional_tree_targets, {}),
+        source_tree_prefixes = _with_conditions(tree_prefixes, conditional_tree_prefixes, {}),
         optional_source_trees = optional_source_trees,
         tags = tags,
     )
     archives, resources = _split_library_jars(resource_inputs)
+    for label, identifier in archives.items():
+        if identifier in conditional_inputs:
+            fail("%s: the library jar %s is conditional" % (name, label))
+    resources, conditional_resources = _split_by_condition(resources, conditional_inputs, by_value = True)
     dev_plugin_artifact_catalogue(
         name = catalogue,
         artifact_inputs = artifact_inputs,
         archive_inputs = archives,
-        resource_inputs = resources,
+        resource_inputs = _with_conditions(resources, conditional_resources, {}),
         source_tree_graph = ":" + graph if source_tree_targets else None,
         libraries = libraries,
         tags = tags,
     )
+    omitted_assets = _omitted_when_unmatched(conditional_assets)
 
     # The chain splits its remainder when the descriptor is in file assets alone: the jars of the main module. A tree
     # that covers one of them, the plugin root for example, keeps one action.
@@ -1745,7 +1838,11 @@ def dist_complex_plugin_variant(
             name = name + "_neutral_catalogue",
             artifact_inputs = artifact_inputs,
             archive_inputs = archives,
-            resource_inputs = {label: identifier for label, identifier in resources.items() if label != descriptor},
+            resource_inputs = _with_conditions(
+                {label: identifier for label, identifier in resources.items() if label != descriptor},
+                conditional_resources,
+                {},
+            ),
             source_tree_graph = ":" + graph if source_tree_targets else None,
             libraries = libraries,
             tags = tags,
@@ -1758,6 +1855,7 @@ def dist_complex_plugin_variant(
             remainder_files = remainder_files,
             remainder_trees = remainder_trees,
             remainder_executables = remainder_executables,
+            omitted_assets = omitted_assets,
             independent_artifacts = independent_artifacts,
             tags = tags,
         )
@@ -1770,6 +1868,7 @@ def dist_complex_plugin_variant(
             remainder_files = remainder_files,
             remainder_trees = remainder_trees,
             remainder_executables = remainder_executables,
+            omitted_assets = omitted_assets,
             independent_artifacts = independent_artifacts,
             stamp_class_modes = stamp_class_modes,
             embed_content_modules = embed_content_modules,
@@ -1786,6 +1885,7 @@ def dist_complex_plugin_variant(
         remainder_files = remainder_files,
         remainder_trees = remainder_trees,
         remainder_executables = remainder_executables,
+        omitted_assets = omitted_assets,
         independent_artifacts = independent_artifacts,
         tags = tags,
     )

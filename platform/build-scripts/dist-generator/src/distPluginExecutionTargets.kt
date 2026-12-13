@@ -241,7 +241,24 @@ internal fun renderDistPluginExecutionTargets(
     "The descriptor of ${configuration.name} has the catalogue ID ${descriptorInput.id}"
   }
   val directoryName = if (originalDirectoryName == derivedPluginDirectoryName(entry.mainModule)) "" else originalDirectoryName
-  val outputs = distRemainderOutputs(selected, files.assetDestinations(key, record))
+  val destinations = files.assetDestinations(key, record)
+  val outputs = distRemainderOutputs(selected, destinations)
+  // An input with a condition reaches the chain only when its `config_setting` matches. Otherwise the chain omits each
+  // asset that copies the input, by its destination. Such an asset reads no other input.
+  val conditionalInputs = raw.values.filter { it.condition != null }
+  for (input in conditionalInputs) {
+    checkExecutionLabel(requireNotNull(input.condition))
+  }
+  val conditionalAssets = selected.assets.zip(destinations).mapNotNull { (planned, destination) ->
+    val conditions = planned.asset.inputs.mapNotNull { raw.get(it)?.condition }
+    if (conditions.isEmpty()) {
+      return@mapNotNull null
+    }
+    require(conditions.size == planned.asset.inputs.size && conditions.distinct().size == 1 && planned.artifact == null) {
+      "The asset '$destination' of ${configuration.name} reads an input with a condition, so it reads no other input"
+    }
+    destination to conditions.first()
+  }
   require(plan.projection.preparationRoots.isEmpty()) { "The plan of ${configuration.name} states a preparation root, which has no destination" }
   // The macro reads the jar of each reused artifact from its owner label, so the owner labels are stated once. A source tree is keyed by its artifact ID, so one target can serve two IDs with different prefixes.
   // A call in a community package names a label as a community package spells it. An ID keeps its spelling, because
@@ -279,6 +296,8 @@ internal fun renderDistPluginExecutionTargets(
     "remainder_files" to executionDictionary(outputs.files.map { (destination, modules) -> destination to executionStrings(modules, indent = 8) }),
     "remainder_trees" to executionStrings(outputs.trees),
     "remainder_executables" to executionStrings(outputs.executables),
+    "conditional_inputs" to executionDictionary(conditionalInputs.map { it.id to executionQuote(label(requireNotNull(it.condition))) }),
+    "conditional_assets" to executionDictionary(conditionalAssets.map { (destination, condition) -> destination to executionQuote(label(condition)) }),
     "independent_destinations" to executionDictionary(outputs.independentDestinations.map { (key, destination) -> key to executionQuote(destination) }),
     "stamp_class_modes" to executionStrings(configuration.stampClassModes),
   ) + (if (configuration.embedContentModules) emptyList() else listOf("embed_content_modules" to "False"))
