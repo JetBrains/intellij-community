@@ -27,15 +27,22 @@ internal class TerminalOutputModelControllerImpl(
     // Return immediately, since all updates were applied synchronously
   }
 
-  /** Model changes must not close the active completion lookup of the terminal. */
   private fun updateOutputModel(update: Runnable) {
-    // No lookup service means no lookup: do not create the service on the first output.
-    val lookup = project.getServiceIfCreated(LookupManager::class.java)?.activeLookup
-    if (lookup != null && lookup.topLevelEditor.isReworkedTerminalEditor) {
-      lookup.performGuardedChange(update)
-    }
-    else {
-      update.run()
-    }
+    updateOutputModelKeepingLookup(project, update)
+  }
+}
+
+/**
+ * Runs [update] of the output model. Model changes must not close the active completion lookup of the terminal,
+ * so [update] runs as a guarded change of that lookup.
+ */
+internal fun updateOutputModelKeepingLookup(project: Project, update: Runnable) {
+  // No lookup service means no lookup: do not create the service on the first output.
+  val lookup = project.getServiceIfCreated(LookupManager::class.java)?.activeLookup
+  if (lookup != null && lookup.topLevelEditor.isReworkedTerminalEditor) {
+    lookup.performGuardedChange(update)
+  }
+  else {
+    update.run()
   }
 }

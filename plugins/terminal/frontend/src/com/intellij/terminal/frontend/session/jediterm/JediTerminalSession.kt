@@ -1,6 +1,8 @@
 package com.intellij.terminal.frontend.session.jediterm
 
 import com.intellij.platform.eel.EelDescriptor
+import com.intellij.terminal.frontend.session.inputChannelUnlessClosed
+import com.intellij.terminal.frontend.session.outputFlowUnlessClosed
 import com.jediterm.core.input.KeyInputEvent
 import com.jediterm.terminal.emulator.keyboard.KeyEventProcessingSettings
 import com.jediterm.terminal.emulator.keyboard.TerminalKeyEventProcessor
@@ -9,10 +11,8 @@ import com.jediterm.terminal.emulator.mouse.TerminalMouseEventEncoder
 import com.jediterm.terminal.ui.input.AwtMouseEvent
 import com.jediterm.terminal.ui.input.AwtMouseWheelEvent
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.onEach
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
@@ -55,21 +55,9 @@ class JediTerminalSession internal constructor(
   override val processId: Long
     get() = processInfo.processId
 
-  override suspend fun getInputChannel(): SendChannel<TerminalInputEvent> {
-    if (isClosed) {
-      return Channel<TerminalInputEvent>(capacity = 0).also { it.close() }
-    }
+  override suspend fun getInputChannel(): SendChannel<TerminalInputEvent> = inputChannelUnlessClosed(inputChannel)
 
-    return inputChannel
-  }
-
-  override suspend fun getOutputFlow(): Flow<List<TerminalOutputEvent>> {
-    if (isClosed) {
-      return emptyFlow()
-    }
-
-    return closeAwareOutputFlow
-  }
+  override suspend fun getOutputFlow(): Flow<List<TerminalOutputEvent>> = outputFlowUnlessClosed(closeAwareOutputFlow)
 
   override suspend fun hasRunningCommands(): Boolean {
     if (isClosed) return false

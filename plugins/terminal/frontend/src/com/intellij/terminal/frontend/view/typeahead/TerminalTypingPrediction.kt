@@ -53,27 +53,34 @@ internal data class TerminalTypingPrediction(
     return PredictionConfirmationResult.CONFIRMED
   }
 
-  private fun TerminalOutputModel.predictTextStyleForTypingAt(offset: TerminalOffset): TextStyle? {
-    val lineIndex = getLineByOffset(offset)
-    val lineStartOffset = getStartOfLine(lineIndex)
-    if (offset == lineStartOffset || offset == startOffset) {
-      return null
-    }
-
-    val previousOffset = offset - 1
-    val textBefore = getText(previousOffset, offset).toString()
-    if (textBefore.any { !it.isLetterOrDigit() }) {
-      return null
-    }
-
-    val highlighting = getHighlightingAt(previousOffset)
-    val textStyleAdapter = highlighting?.textAttributesProvider as? TextStyleAdapter ?: return null
-    return textStyleAdapter.style
-  }
-
   private fun TerminalOutputModel.getRemainingLinePart(fromOffset: TerminalOffset): @NlsSafe CharSequence {
     val line = getLineByOffset(fromOffset)
     val lineEnd = getEndOfLine(line)
     return getText(fromOffset, lineEnd)
   }
+}
+
+/**
+ * Tries to predict the style for the text on [offset] to match the style of the text before it.
+ * Returns null if the style can't be predicted.
+ */
+internal fun TerminalOutputModel.predictTextStyleForTypingAt(offset: TerminalOffset): TextStyle? {
+  val lineIndex = getLineByOffset(offset)
+  val lineStartOffset = getStartOfLine(lineIndex)
+  if (offset == lineStartOffset || offset == startOffset) {
+    // We can't predict the style for typing at the beginning of the line / model text
+    return null
+  }
+
+  val previousOffset = offset - 1
+  val textBefore = getText(previousOffset, offset).toString()
+  if (textBefore.any { !it.isLetterOrDigit() }) {
+    // Let's do not predict the style on typing after non-letter/digit characters.
+    // For example, shell can highlight parenthesis differently than the text after them.
+    return null
+  }
+
+  val highlighting = getHighlightingAt(previousOffset)
+  val textStyleAdapter = highlighting?.textAttributesProvider as? TextStyleAdapter ?: return null
+  return textStyleAdapter.style
 }

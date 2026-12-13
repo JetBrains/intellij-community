@@ -1,6 +1,5 @@
 package com.intellij.terminal.frontend.view.typeahead
 
-import com.intellij.codeInsight.lookup.LookupManager
 import com.intellij.idea.AppMode
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
@@ -12,6 +11,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.frontend.view.impl.TerminalOutputModelController
+import com.intellij.terminal.frontend.view.impl.updateOutputModelKeepingLookup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +21,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.block.output.TextStyleAdapter
-import org.jetbrains.plugins.terminal.block.util.TerminalDataContextUtils.isReworkedTerminalEditor
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCursorPositionChangedEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.Osc8HyperlinkDto
@@ -296,14 +295,7 @@ class TerminalTypeAheadOutputModelControllerV2(
   }
 
   private fun updateOutputModel(update: Runnable) {
-    // No lookup service means no lookup: do not create the service on the first output.
-    val lookup = project.getServiceIfCreated(LookupManager::class.java)?.activeLookup
-    if (lookup != null && lookup.topLevelEditor.isReworkedTerminalEditor) {
-      lookup.performGuardedChange(update)
-    }
-    else {
-      update.run()
-    }
+    updateOutputModelKeepingLookup(project, update)
   }
 
   private fun TerminalOutputModel.getTextAfterCursor(): @NlsSafe CharSequence {

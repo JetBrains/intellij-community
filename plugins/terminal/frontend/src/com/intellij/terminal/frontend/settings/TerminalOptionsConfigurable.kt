@@ -757,16 +757,7 @@ private fun Row.actionShortcutCombobox(
   presets: List<ShortcutPreset>,
   actionId: String,
 ) {
-  val comboBox = comboBox(
-    items = presets.map { ShortcutItem.Preset(it) } + ShortcutItem.Custom,
-    renderer = textListCellRenderer { item ->
-      when (item) {
-        is ShortcutItem.Preset -> item.preset.text
-        is ShortcutItem.Custom -> message("terminal.command.completion.shortcut.custom")
-        null -> ""
-      }
-    }
-  ).label(labelText)
+  val comboBox = shortcutItemComboBox(presets).label(labelText)
     .bindItem(
       getter = {
         val currentShortcuts = getActionShortcuts(actionId)
@@ -841,22 +832,29 @@ private fun Panel.actionShortcutComboboxWithEnabledCheckbox(
       .bindSelected(checkboxProperty)
       .component
 
-    val combobox = comboBox(
-      items = presets.map { ShortcutItem.Preset(it) } + ShortcutItem.Custom,
-      renderer = textListCellRenderer { item ->
-        when (item) {
-          is ShortcutItem.Preset -> item.preset.text
-          is ShortcutItem.Custom -> message("terminal.command.completion.shortcut.custom")
-          null -> ""
-        }
-      }
-    ).bindItem(comboboxProperty)
+    val combobox = shortcutItemComboBox(presets).bindItem(comboboxProperty)
       .enabledIf(checkbox.selected)
       .component
 
     changeActionShortcutLink(actionId)
       .visibleIf(combobox.selectedValueIs(ShortcutItem.Custom))
   }
+}
+
+/**
+ * A combobox with an item for each of [presets] and the last item for a custom shortcut.
+ */
+private fun Row.shortcutItemComboBox(presets: List<ShortcutPreset>): Cell<ComboBox<ShortcutItem>> {
+  return comboBox(
+    items = presets.map { ShortcutItem.Preset(it) } + ShortcutItem.Custom,
+    renderer = textListCellRenderer { item ->
+      when (item) {
+        is ShortcutItem.Preset -> item.preset.text
+        is ShortcutItem.Custom -> message("terminal.command.completion.shortcut.custom")
+        null -> ""
+      }
+    }
+  )
 }
 
 private fun Row.changeActionShortcutLink(actionId: String): Cell<ActionLink> {

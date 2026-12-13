@@ -22,6 +22,8 @@ import com.intellij.terminal.frontend.session.TerminalClipboardWriter
 import com.intellij.terminal.frontend.session.TerminalShellIntegrationController
 import com.intellij.terminal.frontend.session.addWorkingDirectoryListener
 import com.intellij.terminal.frontend.session.getInitialWorkingDirectory
+import com.intellij.terminal.frontend.session.inputChannelUnlessClosed
+import com.intellij.terminal.frontend.session.outputFlowUnlessClosed
 import com.intellij.terminal.frontend.session.toCellPixelSize
 import com.intellij.terminal.frontend.session.toTerminalGridGeometry
 import com.intellij.terminal.frontend.session.toTerminalSize
@@ -38,7 +40,6 @@ import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
@@ -407,19 +408,9 @@ class GhosttyTerminalSession internal constructor(
     }
   }
 
-  override suspend fun getInputChannel(): SendChannel<TerminalInputEvent> {
-    if (isClosed) {
-      return Channel<TerminalInputEvent>(capacity = 0).also { it.close() }
-    }
-    return inputChannel
-  }
+  override suspend fun getInputChannel(): SendChannel<TerminalInputEvent> = inputChannelUnlessClosed(inputChannel)
 
-  override suspend fun getOutputFlow(): Flow<List<TerminalOutputEvent>> {
-    if (isClosed) {
-      return emptyFlow()
-    }
-    return outputFlow
-  }
+  override suspend fun getOutputFlow(): Flow<List<TerminalOutputEvent>> = outputFlowUnlessClosed(outputFlow)
 
   override suspend fun hasRunningCommands(): Boolean {
     return !isClosed && connector.processInfo.hasRunningCommands()

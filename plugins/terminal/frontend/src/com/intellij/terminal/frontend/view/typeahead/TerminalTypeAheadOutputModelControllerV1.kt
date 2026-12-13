@@ -21,7 +21,6 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
-import org.jetbrains.plugins.terminal.block.output.TextStyleAdapter
 import org.jetbrains.plugins.terminal.block.util.TerminalDataContextUtils.isReworkedTerminalEditor
 import org.jetbrains.plugins.terminal.session.impl.StyleRange
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
@@ -224,31 +223,6 @@ internal class TerminalTypeAheadOutputModelControllerV1(
      */
     private val BACKEND_EVENTS_DELAY_MILLIS = if (AppMode.isMonolith()) 100L else 500L
   }
-}
-
-/**
- * Tries to predict the style for the text on [offset] to match the style of the text before it.
- * Returns null if the style can't be predicted.
- */
-private fun TerminalOutputModel.predictTextStyleForTypingAt(offset: TerminalOffset): TextStyle? {
-  val lineIndex = getLineByOffset(offset)
-  val lineStartOffset = getStartOfLine(lineIndex)
-  if (offset == lineStartOffset || offset == startOffset) {
-    // We can't predict the style for typing at the beginning of the line / model text
-    return null
-  }
-
-  val previousOffset = offset - 1
-  val textBefore = getText(previousOffset, offset).toString()
-  if (textBefore.any { !it.isLetterOrDigit() }) {
-    // Let's do not predict the style on typing after non-letter/digit characters.
-    // For example, shell can highlight parenthesis differently than the text after them.
-    return null
-  }
-
-  val highlighting = getHighlightingAt(previousOffset)
-  val textStyleAdapter = highlighting?.textAttributesProvider as? TextStyleAdapter ?: return null
-  return textStyleAdapter.style
 }
 
 /**
