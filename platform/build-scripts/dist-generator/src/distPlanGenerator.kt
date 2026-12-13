@@ -1981,11 +1981,14 @@ private fun collectComponentPlan(
   val installerZkm = if (scramblesInstaller) {
     installerZkmPlan(
       product = product.name,
+      properties = properties,
       zkm = checkNotNull(half.zkm) { "The installer product '${product.name}' scrambles with ZKM, and the ${half.name} half cannot plan a ZKM run" },
       contentModulesToScramble = properties.contentModulesToScramble + scrambledProductModules,
       layout = layout,
       bundledPluginLayouts = getPluginLayoutsByJpsModuleNames(getBundledPluginModules(properties, outputProvider), properties.productLayout),
       publishedPluginLayouts = publishedPluginLayouts,
+      communityRoot = index.communityRoot,
+      label = { checkoutFileLabel(it, index) },
     )
   }
   else {

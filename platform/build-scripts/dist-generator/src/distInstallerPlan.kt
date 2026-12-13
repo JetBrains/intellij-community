@@ -4,9 +4,11 @@
 package com.intellij.platform.buildScripts.distGenerator
 
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.collectCoScramblePluginLayouts
+import java.nio.file.Path
 import java.util.TreeMap
 import java.util.TreeSet
 
@@ -24,66 +26,105 @@ interface DistZkmSupport {
 }
 
 /**
- * The ZKM runs of the installers of a product that scrambles with ZKM. Every path is relative to the home.
+ * The ZKM runs of the installers of a product that scrambles with ZKM. Every jar path is relative to the home, and every
+ * script file is a label.
  *
  * The plan states them as `installer_zkm`. The installer targets declare one platform run and one run for each plugin of
  * [plugins].
  */
 internal data class InstallerZkmPlan(
-  /**
-   * The jars of the platform run, in the order of its `open` statement: the platform jars of `lib/` first, then the jars
-   * of each bundled plugin that scrambles with the platform.
-   */
+  /** The jars of `lib/` that the platform run scrambles, first in its `open` statement. */
   @JvmField val platformJars: List<String>,
-  /** The bundled and the published plugins with a run of their own, keyed by main module and sorted. */
+  /** The jars of the bundled plugins that scramble with the platform, last in the `open` statement of the platform run. */
+  @JvmField val coScrambleJars: List<String>,
+  /** The script stub of the platform run: `alternativeScrambleStubPath`, else the default stub of the build scripts. */
+  @JvmField val scriptStub: String,
+  /** The `coScrambleZkmScriptInclude` files of the plugins that scramble with the platform, in their order. */
+  @JvmField val coScrambleScriptIncludes: List<String>,
+  /** The published plugins with a run of their own, keyed by main module and sorted. */
   @JvmField val plugins: Map<String, InstallerZkmPlugin>,
 )
 
-/** One plugin with a ZKM run of its own: its plugin directory and the jars that the run scrambles. */
+/** One plugin with a ZKM run of its own. */
 internal data class InstallerZkmPlugin(
+  /** The plugin directory. */
   @JvmField val directory: String,
+  /** The jars that the run scrambles. */
   @JvmField val jars: List<String>,
+  /** The `zkmScriptStub` of the layout, or `null` for the default stub `plugins/<directory>/build/script.zkm.stub`. */
+  @JvmField val scriptStub: String?,
+  /** The main modules of `scrambleClasspathPlugin`, whose jars join the classpath of the run. */
+  @JvmField val classpathPlugins: List<String>,
 )
 
 /**
  * The ZKM runs of an installer product, as `ZkmScrambleTool` of the build scripts runs them.
  *
- * The platform run scrambles each jar of [DistZkmSupport.platformJarNamesToScramble] that [layout] places in `lib/`.
- * After them come the jars of the bundled plugins that scramble with the platform, see [collectCoScramblePluginLayouts].
- * Each other bundled or published plugin with `pathsToScramble` gets a run of its own, as `scrambleAlreadyLaidOutPlugins`
- * gives it. A published plugin never scrambles with the platform, as `validateCoScramblePluginsAreNotPublished` states.
+ * The platform run scrambles each jar of [DistZkmSupport.platformJarNamesToScramble] that [layout] places in `lib/`, then
+ * the jars of the bundled plugins that scramble with the platform, see [collectCoScramblePluginLayouts]. Each published
+ * plugin with `pathsToScramble` gets a run of its own. A published plugin never scrambles with the platform, as
+ * `validateCoScramblePluginsAreNotPublished` states. [communityRoot] resolves the community-relative paths of a layout,
+ * and [label] gives the label of a checkout file.
  */
 internal fun installerZkmPlan(
   product: String,
+  properties: ProductProperties,
   zkm: DistZkmSupport,
   contentModulesToScramble: Collection<String>,
   layout: PlatformLayout,
   bundledPluginLayouts: Collection<PluginLayout>,
   publishedPluginLayouts: Collection<PluginLayout>,
+  communityRoot: Path,
+  label: (Path) -> String,
 ): InstallerZkmPlan {
   val libJars = layout.includedModules.mapTo(HashSet()) { it.relativeOutputFile }
   val platformJars = zkm.platformJarNamesToScramble(contentModulesToScramble).filter { it in libJars }.map { "lib/$it" }
-  val coScrambleJars = collectCoScramblePluginLayouts(bundledPluginLayouts).asSequence()
-    .filter { it.scrambleWithPlatform }
+  val coScramblePlugins = collectCoScramblePluginLayouts(bundledPluginLayouts).filter { it.scrambleWithPlatform }
+  val coScrambleJars = coScramblePlugins.asSequence()
     .flatMap { plugin -> plugin.pathsToScramble.map { "plugins/${plugin.directoryName}/$it" } }
     .distinct()
+    .toList()
+  val coScrambleScriptIncludes = coScramblePlugins.asSequence()
+    .mapNotNull { it.coScrambleZkmScriptInclude }
+    .distinct()
+    .map { label(communityRoot.resolve(it).normalize()) }
     .toList()
   publishedPluginLayouts.firstOrNull { it.scrambleWithPlatform }?.let {
     error("$product: the installers publish '${it.mainModule}', which scrambles with the platform. A published zip of it would hold unscrambled jars.")
   }
   val plugins = TreeMap<String, InstallerZkmPlugin>()
-  for (plugin in bundledPluginLayouts.asSequence() + publishedPluginLayouts.asSequence()) {
-    if (plugin.scrambleWithPlatform || plugin.pathsToScramble.isEmpty()) {
+  for (plugin in publishedPluginLayouts) {
+    if (plugin.pathsToScramble.isEmpty()) {
       continue
     }
-    val run = InstallerZkmPlugin(directory = plugin.directoryName, jars = plugin.pathsToScramble.map { "plugins/${plugin.directoryName}/$it" })
+    val classpathPlugins = plugin.scrambleClasspathPlugins.map { entry ->
+      check(entry.relativePath == null) {
+        "$product: '${plugin.mainModule}' takes '${entry.relativePath}' of '${entry.pluginMainModuleName}' into its ZKM classpath, and the plan states only whole plugins"
+      }
+      entry.pluginMainModuleName
+    }
+    val run = InstallerZkmPlugin(
+      directory = plugin.directoryName,
+      jars = plugin.pathsToScramble.map { "plugins/${plugin.directoryName}/$it" },
+      scriptStub = plugin.zkmScriptStub?.let { label(communityRoot.resolve(it).normalize()) },
+      classpathPlugins = classpathPlugins,
+    )
     val other = plugins.putIfAbsent(plugin.mainModule, run)
     check(other == null || other == run) {
-      "$product: two layouts of '${plugin.mainModule}' scramble different jars, $other and $run. One ZKM run cannot state both."
+      "$product: two layouts of '${plugin.mainModule}' scramble differently, $other and $run. One ZKM run cannot state both."
     }
   }
-  return InstallerZkmPlan(platformJars = platformJars + coScrambleJars, plugins = plugins)
+  return InstallerZkmPlan(
+    platformJars = platformJars,
+    coScrambleJars = coScrambleJars,
+    scriptStub = label(properties.alternativeScrambleStubPath ?: communityRoot.resolve(DEFAULT_PLATFORM_SCRIPT_STUB).normalize()),
+    coScrambleScriptIncludes = coScrambleScriptIncludes,
+    plugins = plugins,
+  )
 }
+
+/** The script stub of the platform run without `alternativeScrambleStubPath`, relative to the community root, as `scramblePlatform` states it. */
+private const val DEFAULT_PLATFORM_SCRIPT_STUB = "../build/conf/script.zkm.stub"
 
 /**
  * The published plugins of an installer product whose component is one label per host platform. Each list is sorted.
@@ -142,19 +183,32 @@ internal fun renderInstallerPlanFields(zkm: InstallerZkmPlan?, zips: InstallerPl
     append(itemIndent).append("]")
   }
   if (zkm != null) {
-    // The installer targets declare the ZKM runs from these jars.
+    // The installer targets declare the ZKM runs from these facts.
     append(indent).append("installer_zkm = struct(\n")
     appendList("$indent    platform_jars = ", zkm.platformJars, "$indent    ")
     append(",\n")
-    append(indent).append("    plugins = {\n")
-    for ((mainModule, plugin) in zkm.plugins) {
-      append(indent).append("        ").append(quoteStarlarkString(mainModule)).append(": struct(\n")
-      append(indent).append("            directory = ").append(quoteStarlarkString(plugin.directory)).append(",\n")
-      appendList("$indent            jars = ", plugin.jars, "$indent            ")
-      append(",\n")
-      append(indent).append("        ),\n")
+    appendList("$indent    co_scramble_jars = ", zkm.coScrambleJars, "$indent    ")
+    append(",\n")
+    append(indent).append("    script_stub = ").append(quoteStarlarkString(zkm.scriptStub)).append(",\n")
+    appendList("$indent    co_scramble_script_includes = ", zkm.coScrambleScriptIncludes, "$indent    ")
+    append(",\n")
+    if (zkm.plugins.isEmpty()) {
+      append(indent).append("    plugins = {},\n")
     }
-    append(indent).append("    },\n")
+    else {
+      append(indent).append("    plugins = {\n")
+      for ((mainModule, plugin) in zkm.plugins) {
+        append(indent).append("        ").append(quoteStarlarkString(mainModule)).append(": struct(\n")
+        append(indent).append("            directory = ").append(quoteStarlarkString(plugin.directory)).append(",\n")
+        appendList("$indent            jars = ", plugin.jars, "$indent            ")
+        append(",\n")
+        append(indent).append("            script_stub = ").append(plugin.scriptStub?.let(::quoteStarlarkString) ?: "None").append(",\n")
+        appendList("$indent            classpath_plugins = ", plugin.classpathPlugins, "$indent            ")
+        append(",\n")
+        append(indent).append("        ),\n")
+      }
+      append(indent).append("    },\n")
+    }
     append(indent).append("),\n")
   }
   if (zips != null) {
