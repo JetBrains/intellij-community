@@ -453,6 +453,7 @@ kotlin.gradle.gradle-java.tests
 kotlin.gradle.gradle-java.tests.shared
 kotlin.gradle.gradle-java.tests.shared.tests.functional
 kotlin.jps.graphImplementationTests
+kotlin.testsFromCompiler
 intellij.kotlin.j2k.tests
 kotlin.j2k.shared.tests
 intellij.kotlin.i18n.tests

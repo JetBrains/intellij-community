@@ -2,6 +2,13 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "tests-from-compiler_test",
+    tags = ["kotlin-jps-graph-impl-test"],
+    runtime_deps = [":tests-from-compiler_test_lib"],
+)
+### skip generation section `test kotlin.testsFromCompiler`
+
 ### auto-generated section `build kotlin.testsFromCompiler` start
 jvm_library(
     name = "tests-from-compiler_test_lib",
@@ -49,10 +56,3 @@ jps_module(
     target = "tests-from-compiler_test_lib",
 )
 ### auto-generated section `iml kotlin.testsFromCompiler` end
-
-### auto-generated section `test kotlin.testsFromCompiler` start
-jps_test(
-    name = "tests-from-compiler_test",
-    runtime_deps = [":tests-from-compiler_test_lib"],
-)
-### auto-generated section `test kotlin.testsFromCompiler` end
