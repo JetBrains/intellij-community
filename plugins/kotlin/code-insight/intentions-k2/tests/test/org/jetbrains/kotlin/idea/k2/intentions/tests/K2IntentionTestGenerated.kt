@@ -18053,6 +18053,12 @@ abstract class K2IntentionTestGenerated {
             }
 
             @Test
+            @TestMetadata("inapplicableContextReceiverSyntax.kt")
+            fun testInapplicableContextReceiverSyntax() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/inapplicableContextReceiverSyntax.kt")
+            }
+
+            @Test
             @TestMetadata("inapplicableHasReceiver.kt")
             fun testInapplicableHasReceiver() {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToReceiver/inapplicableHasReceiver.kt")
@@ -18397,6 +18403,12 @@ abstract class K2IntentionTestGenerated {
             @TestMetadata("genericFunction.kt")
             fun testGenericFunction() {
                 runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToRegularParameter/genericFunction.kt")
+            }
+
+            @Test
+            @TestMetadata("inapplicableContextReceiverSyntax.kt")
+            fun testInapplicableContextReceiverSyntax() {
+                runTest("../../../idea/tests/testData/intentions/contextParameters/contextParameterToRegularParameter/inapplicableContextReceiverSyntax.kt")
             }
 
             @Test
