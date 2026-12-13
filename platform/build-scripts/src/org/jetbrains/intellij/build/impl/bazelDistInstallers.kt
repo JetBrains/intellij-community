@@ -14,12 +14,14 @@ import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
+import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.SignNativeFileMode
 import org.jetbrains.intellij.build.dev.LayoutAssetOwner
 import org.jetbrains.intellij.build.dev.LayoutAssetSpec
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.getLibraryFileName
 import org.jetbrains.intellij.build.getLibraryRoots
+import org.jetbrains.intellij.build.impl.plugins.buildHelpPlugin as buildHelpPluginZip
 import org.jetbrains.intellij.build.impl.plugins.validatePublishedPlugin
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.LibraryFileEntry
@@ -431,7 +433,8 @@ private fun sha256(file: Path): String {
  * plugin, signs the unpacked plugin, and the tool writes the layout again with the changed files, see
  * [preparePublishedPluginReplacements]. The files of a resource generator that the distribution leaves out go into the zip too,
  * see [generateOmittedPluginResources]. A plugin that ZKM scrambles has its scrambled jars in its pool already, see
- * `build/ide_zkm.bzl`.
+ * `build/ide_zkm.bzl`. The built-in help plugin has no pool: the build writes its zip, and the tool lists it as an extra
+ * plugin, see [buildPublishedHelpPlugin].
  */
 private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstallerInputs) {
   val published = inputs.publishedPlugins ?: return
@@ -446,16 +449,25 @@ private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstal
     val bazelLayout = PublishedPluginLayout(dir = published.resolve("repository"), zips = readPublishedPluginManifest(published.resolve("plugins.tsv")))
     val additions = generateOmittedPluginResources(context = context, zips = bazelLayout.zips, generatedDir = stageDir.resolve("generated"))
     val replacements = preparePublishedPluginReplacements(context = context, layout = bazelLayout, unpackDir = stageDir.resolve("unpacked"))
+    val extras = buildPublishedHelpPlugin(context = context, stageDir = stageDir.resolve("help"))
 
     NioFiles.deleteRecursively(context.nonBundledPlugins)
     Files.createDirectories(context.nonBundledPlugins.parent)
-    val layout = if (replacements.isEmpty() && additions.isEmpty()) {
+    val layout = if (replacements.isEmpty() && additions.isEmpty() && extras.isEmpty()) {
       copyDir(sourceDir = bazelLayout.dir, targetDir = context.nonBundledPlugins)
       bazelLayout
     }
     else {
       val index = checkNotNull(inputs.pluginIndex) { "The published plugins of Bazel need the plugin index for the signed files" }
-      val changed = runPluginRepository(context = context, inputs = inputs, index = index, out = stageDir.resolve("changed"), replacements = replacements, additions = additions)
+      val changed = runPluginRepository(
+        context = context,
+        inputs = inputs,
+        index = index,
+        out = stageDir.resolve("changed"),
+        replacements = replacements,
+        additions = additions,
+        extras = extras,
+      )
       Files.move(changed.dir, context.nonBundledPlugins)
       changed
     }
@@ -465,6 +477,33 @@ private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstal
       }
     }
   }
+}
+
+/**
+ * Builds the built-in help plugin of the product as `buildNonBundledPlugins` does, and returns its zip by its path in the
+ * layout of the published plugins: `auto-uploading/<directory>.zip`, as the build scripts publish it to the auto-upload
+ * directory. `dist plugin-repository` copies the zip there and lists it in both `plugins.xml` files. The map is empty when
+ * the checkout has no help resources, which a TeamCity build extracts into `help/plugin-resources`, see
+ * [org.jetbrains.intellij.build.impl.buildHelpPlugin]. The plugin gets no searchable options, as in the export.
+ */
+private fun buildPublishedHelpPlugin(context: BuildContext, stageDir: Path): Map<String, Path> {
+  val (layout, pluginXml) = buildHelpPlugin(pluginVersion = context.pluginBuildNumber, context = context) ?: return emptyMap()
+  val state = context.distributionState()
+  val descriptorCacheContainer = state.platformLayout.descriptorCacheContainer
+  val zipDir = stageDir.resolve("zip")
+  NioFiles.deleteRecursively(stageDir)
+  descriptorCacheContainer.forPlugin(zipDir.resolve(layout.directoryName)).put(PLUGIN_XML_RELATIVE_PATH, pluginXml.encodeToByteArray())
+  val spec = buildHelpPluginZip(
+    helpPluginLayout = layout,
+    pluginXml = pluginXml,
+    pluginsToPublishDir = stageDir.resolve("plugin"),
+    targetDir = zipDir,
+    state = state,
+    descriptorCacheContainer = descriptorCacheContainer,
+    searchableOptionSetDescriptor = null,
+    context = context,
+  )
+  return mapOf("auto-uploading/${spec.pluginZip.fileName}" to spec.pluginZip)
 }
 
 /**
@@ -603,6 +642,7 @@ private fun runPluginRepository(
   out: Path,
   replacements: Map<String, Path> = emptyMap(),
   additions: Map<String, Path> = emptyMap(),
+  extras: Map<String, Path> = emptyMap(),
 ): PublishedPluginLayout {
   val buildNumber = Files.writeString(Files.createDirectories(out.parent).resolve("${out.fileName}.build-number.txt"), context.buildNumber)
   val manifest = out.resolveSibling("${out.fileName}.tsv")
@@ -619,7 +659,8 @@ private fun runPluginRepository(
       "--keymaps=${context.paths.communityHomeDir.resolve("platform/platform-resources/src/keymaps")}",
       "--out=$out",
       "--manifest=$manifest",
-    ) + bundleArgs + replacements.map { (zip, dir) -> "--replace=$zip=$dir" } + additions.map { (zip, dir) -> "--add=$zip=$dir" },
+    ) + bundleArgs + replacements.map { (zip, dir) -> "--replace=$zip=$dir" } + additions.map { (zip, dir) -> "--add=$zip=$dir" } +
+           extras.map { (path, zip) -> "--extra-plugin=$path=$zip" },
     inheritOut = true,
   )
   return PublishedPluginLayout(dir = out, zips = readPublishedPluginManifest(manifest))

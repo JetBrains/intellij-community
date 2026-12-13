@@ -493,7 +493,7 @@ private fun validatePlugin(file: Path, span: Span, context: BuildContext) {
   }
 }
 
-private fun buildHelpPlugin(
+internal fun buildHelpPlugin(
   helpPluginLayout: PluginLayout,
   pluginXml: String,
   pluginsToPublishDir: Path,
