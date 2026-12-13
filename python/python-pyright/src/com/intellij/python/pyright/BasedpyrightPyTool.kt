@@ -4,8 +4,10 @@ package com.intellij.python.pyright
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.python.lsp.core.PyLspTool
+import com.intellij.python.pyright.common.icons.PythonPyrightCommonIcons.Basedpyright
 import com.intellij.python.pytools.backend.PyExecutable
 import com.intellij.python.pytools.backend.PyTool
+import com.intellij.util.IconUtil
 import com.jetbrains.python.packaging.PyPackageName
 import org.jetbrains.annotations.ApiStatus
 import javax.swing.Icon
@@ -17,7 +19,7 @@ import javax.swing.Icon
 @ApiStatus.Internal
 class BasedpyrightPyTool : PyLspTool<BasedpyrightConfiguration>() {
   override val lspServerName: String = "Basedpyright"
-  override val icon: Icon = PyrightUtil.getDefaultBasedPyrightIcon()
+  override val icon: Icon = IconUtil.resizeSquared(Basedpyright, 16)
   override val packageName: PyPackageName = PyPackageName.from("basedpyright")
 
   /** The CLI and the language server. Each one has its own custom path and detection cache entry. */

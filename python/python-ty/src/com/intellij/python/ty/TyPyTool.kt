@@ -7,6 +7,8 @@ import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.python.lsp.core.PyLspTool
 import com.intellij.python.lsp.core.isActiveOn
 import com.intellij.python.pytools.backend.PyTool
+import com.intellij.python.ty.common.icons.PythonTyCommonIcons.TY
+import com.intellij.util.IconUtil
 import com.jetbrains.python.packaging.PyPackageName
 import org.jetbrains.annotations.ApiStatus
 import javax.swing.Icon
@@ -18,7 +20,7 @@ import javax.swing.Icon
 @ApiStatus.Internal
 class TyPyTool : PyLspTool<TyConfiguration>() {
   override val lspServerName: String = "ty"
-  override val icon: Icon = TyUtil.getDefaultTyIcon()
+  override val icon: Icon = IconUtil.downscaleIconToSize(TY, 16, 16)
   override val packageName: PyPackageName = PyPackageName.from("ty")
 
   override fun configuration(project: Project): TyConfiguration = project.service()

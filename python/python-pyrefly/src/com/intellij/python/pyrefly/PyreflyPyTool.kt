@@ -8,9 +8,11 @@ import com.intellij.platform.lsp.api.stopAndRestartClientsIfNeeded
 import com.intellij.platform.lsp.api.stopClients
 import com.intellij.python.lsp.core.PyLspTool
 import com.intellij.python.lsp.core.isActiveOn
+import com.intellij.python.pyrefly.common.icons.PythonPyreflyCommonIcons.Pyrefly
 import com.intellij.python.pyrefly.lsp.BundledPyreflyLspIntegrationProvider
 import com.intellij.python.pyrefly.lsp.PyreflyLspIntegrationProvider
 import com.intellij.python.pytools.backend.PyTool
+import com.intellij.util.IconUtil
 import com.jetbrains.python.packaging.PyPackageName
 import org.jetbrains.annotations.ApiStatus
 import javax.swing.Icon
@@ -27,7 +29,7 @@ import javax.swing.Icon
 @ApiStatus.Internal
 class PyreflyPyTool : PyLspTool<PyreflyConfiguration>() {
   override val lspServerName: String = "Pyrefly"
-  override val icon: Icon = PyreflyUtil.getDefaultPyreflyIcon()
+  override val icon: Icon = IconUtil.resizeSquared(Pyrefly, 16)
   override val packageName: PyPackageName = PyPackageName.from("pyrefly")
 
   override fun configuration(project: Project): PyreflyConfiguration = project.service()
