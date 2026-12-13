@@ -375,56 +375,37 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
   }
 
   @Test
-  fun `a resize on the alternate screen keeps the block boundaries`() {
-    assumeGhostty()
-    doTest { fixture ->
-      val integration = fixture.feedResizeTestData()
+  fun `a resize on the alternate screen keeps the block boundaries`() = doResizeDataTest { fixture, integration ->
+    fixture.resizeOnAlternateScreen(columns = 40, rows = 10)
 
-      fixture.connector.feed("$ESC[?1049h")
-      fixture.view.sessionModel.terminalState.first { it.isAlternateScreenBuffer }
-      fixture.resizeAndAwait(columns = 40, rows = 10)
-
-      // The blocks belong to the regular output model alone, so a resize behind a full-screen program
-      // must not touch them. See TerminalTextBufferEventsTest for what the switch does to the models.
-      assertResizeBlocks(integration, "after a resize on the alternate screen")
-    }
+    // The blocks belong to the regular output model alone, so a resize behind a full-screen program
+    // must not touch them. See TerminalTextBufferEventsTest for what the switch does to the models.
+    assertResizeBlocks(integration, "after a resize on the alternate screen")
   }
 
   @Test
-  fun `output after a resize joins the active block`() {
-    assumeGhostty()
-    doTest { fixture ->
-      val integration = fixture.feedResizeTestData()
+  fun `output after a resize joins the active block`() = doResizeDataTest { fixture, integration ->
+    fixture.resizeAndAwait(columns = 40, rows = 10)
+    fixture.connector.feed("tail")
+    fixture.assertOutputModelState(integration.model) { it.text.endsWith("tail") }
 
-      fixture.resizeAndAwait(columns = 40, rows = 10)
-      fixture.connector.feed("tail")
-      fixture.assertOutputModelState(integration.model) { it.text.endsWith("tail") }
-
-      // The finished blocks keep their offsets, and the text after the resize extends the active block.
-      assertResizeBlocks(integration, "after the resize and the following write")
-      assertThat(integration.block(RESIZE_ITERATIONS).getTypedCommandText(integration.model)).isNull()
-    }
+    // The finished blocks keep their offsets, and the text after the resize extends the active block.
+    assertResizeBlocks(integration, "after the resize and the following write")
+    assertThat(integration.block(RESIZE_ITERATIONS).getTypedCommandText(integration.model)).isNull()
   }
 
   @Test
-  fun `a resize on the alternate screen keeps the block boundaries after the program exits`() {
-    assumeGhostty()
-    doTest { fixture ->
-      val integration = fixture.feedResizeTestData()
+  fun `a resize on the alternate screen keeps the block boundaries after the program exits`() = doResizeDataTest { fixture, integration ->
+    fixture.resizeOnAlternateScreen(columns = 40, rows = 10)
+    fixture.connector.feed("$ESC[?1049l")
+    fixture.view.sessionModel.terminalState.first { !it.isAlternateScreenBuffer }
 
-      fixture.connector.feed("$ESC[?1049h")
-      fixture.view.sessionModel.terminalState.first { it.isAlternateScreenBuffer }
-      fixture.resizeAndAwait(columns = 40, rows = 10)
-      fixture.connector.feed("$ESC[?1049l")
-      fixture.view.sessionModel.terminalState.first { !it.isAlternateScreenBuffer }
-
-      // The primary screen was reflowed while nothing was reading it, so the projector reports that
-      // reflow in one catch-up update when the program exits. A reflow adds no text, so the update must
-      // land past every finished block. `a resize on the alternate screen keeps the block boundaries`
-      // covers the same resize while the program is still running; this covers the way back.
-      fixture.assertBlocksModelState(integration.blocks) { it.blocks.size == RESIZE_ITERATIONS + 1 }
-      assertResizeBlocks(integration, "after leaving the alternate screen")
-    }
+    // The primary screen was reflowed while nothing was reading it, so the projector reports that
+    // reflow in one catch-up update when the program exits. A reflow adds no text, so the update must
+    // land past every finished block. `a resize on the alternate screen keeps the block boundaries`
+    // covers the same resize while the program is still running; this covers the way back.
+    fixture.assertBlocksModelState(integration.blocks) { it.blocks.size == RESIZE_ITERATIONS + 1 }
+    assertResizeBlocks(integration, "after leaving the alternate screen")
   }
 
   @Disabled(
@@ -473,12 +454,7 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
   fun `a burst past the replace threshold collapses the finished blocks`() {
     assumeGhostty()
     doTest { fixture ->
-      val integration = fixture.initShellIntegration()
-      fixture.connector.feed(
-        (List(3) { commandSegments("echo hi", listOf("out")) }.flatten() + listOf(promptStartedOsc(), PROMPT))
-          .joinToString("")
-      )
-      fixture.assertBlocksModelState(integration.blocks) { it.blocks.size == 4 }
+      val integration = fixture.feedThreeEchoCommands()
 
       // One write that finalizes far more than HISTORY_REPLACE_LINES rows: the projector gives up on the
       // history and reports the screen alone at index 0.
@@ -498,12 +474,7 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
   fun `clear after several commands collapses the finished blocks`() {
     assumeGhostty()
     doTest { fixture ->
-      val integration = fixture.initShellIntegration()
-      fixture.connector.feed(
-        (List(3) { commandSegments("echo hi", listOf("out")) }.flatten() + listOf(promptStartedOsc(), PROMPT))
-          .joinToString("")
-      )
-      fixture.assertBlocksModelState(integration.blocks) { it.blocks.size == 4 }
+      val integration = fixture.feedThreeEchoCommands()
 
       // ED2 plus the E3 extension (erase scrollback), what `clear` sends.
       fixture.connector.feed("$ESC[2J$ESC[3J$ESC[H")
@@ -525,12 +496,7 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
     Assumptions.assumeTrue(OS.CURRENT != OS.Windows, "Terminal.ClearBuffer is disabled on Windows")
 
     doTest { fixture ->
-      val integration = fixture.initShellIntegration()
-      fixture.connector.feed(
-        (List(3) { commandSegments("echo hi", listOf("out")) }.flatten() + listOf(promptStartedOsc(), PROMPT))
-          .joinToString("")
-      )
-      fixture.assertBlocksModelState(integration.blocks) { it.blocks.size == 4 }
+      val integration = fixture.feedThreeEchoCommands()
 
       fixture.invokeAction("Terminal.ClearBuffer")
       fixture.assertOutputModelState(integration.model) { it.text.isBlank() }
@@ -604,6 +570,17 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
     return ShellIntegration(model, blocks, model.endOffset)
   }
 
+  /** Feeds three finished `echo hi` commands and the next prompt, and returns the state once the four blocks are in place. */
+  private suspend fun TerminalViewFixture.feedThreeEchoCommands(): ShellIntegration {
+    val integration = initShellIntegration()
+    connector.feed(
+      (List(3) { commandSegments("echo hi", listOf("out")) }.flatten() + listOf(promptStartedOsc(), PROMPT))
+        .joinToString("")
+    )
+    assertBlocksModelState(integration.blocks) { it.blocks.size == 4 }
+    return integration
+  }
+
   private suspend fun TerminalViewFixture.feed(segments: List<String>, feedMode: FeedMode) {
     when (feedMode) {
       FeedMode.ONE_CHUNK -> connector.feed(segments.joinToString(""))
@@ -647,15 +624,19 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
    * Feeds [RESIZE_ITERATIONS] commands whose output is taller than the screen, so the earliest rows reach
    * the scrollback, then asserts the blocks, runs [resize] and asserts the same blocks again.
    */
-  private fun doResizeTest(resize: suspend (fixture: TerminalViewFixture) -> Unit) {
+  private fun doResizeTest(resize: suspend (fixture: TerminalViewFixture) -> Unit) = doResizeDataTest { fixture, integration ->
+    assertResizeBlocks(integration, "before the resize")
+
+    resize(fixture)
+
+    assertResizeBlocks(integration, "after the resize")
+  }
+
+  /** Runs [test] on Ghostty after [feedResizeTestData], with the state that it returns. */
+  private fun doResizeDataTest(test: suspend (fixture: TerminalViewFixture, integration: ShellIntegration) -> Unit) {
     assumeGhostty()
     doTest { fixture ->
-      val integration = fixture.feedResizeTestData()
-      assertResizeBlocks(integration, "before the resize")
-
-      resize(fixture)
-
-      assertResizeBlocks(integration, "after the resize")
+      test(fixture, fixture.feedResizeTestData())
     }
   }
 
@@ -669,6 +650,13 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
     )
     assertBlocksModelState(integration.blocks) { it.blocks.size == RESIZE_ITERATIONS + 1 }
     return integration
+  }
+
+  /** Enters the alternate screen, waits until the session model shows it, and resizes to [columns] by [rows]. */
+  private suspend fun TerminalViewFixture.resizeOnAlternateScreen(columns: Int, rows: Int) {
+    connector.feed("$ESC[?1049h")
+    view.sessionModel.terminalState.first { it.isAlternateScreenBuffer }
+    resizeAndAwait(columns = columns, rows = rows)
   }
 
   /** Asserts every block of the resize case. [phase] names the moment, so a failure says which one. */

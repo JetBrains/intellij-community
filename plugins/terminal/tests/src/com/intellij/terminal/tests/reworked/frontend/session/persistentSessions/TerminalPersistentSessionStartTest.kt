@@ -18,6 +18,7 @@ import com.intellij.terminal.frontend.session.TerminalSessionsManager
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentProcessConnector
 import com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy
 import com.intellij.terminal.frontend.session.persistentSessions.startPersistentTerminalSession
+import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabBuilder
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
 import com.intellij.terminal.frontend.toolwindow.impl.TerminalToolWindowTabsManagerImpl
 import com.intellij.terminal.frontend.toolwindow.impl.getPendingTerminalTab
@@ -34,6 +35,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.ui.content.Content
 import com.intellij.util.PathUtil
 import com.intellij.util.asDisposable
 import com.intellij.util.xmlb.XmlSerializer
@@ -136,9 +138,7 @@ internal class TerminalPersistentSessionStartTest {
       // One disposable: it restores the policies in the reverse order.
       val disposable = scope.asDisposable()
       allowPersistentSessions(disposable)
-      val running = startLoopback()
-      running.awaitReady()
-      running.detach()
+      val running = startDetachedLoopback()
       // As after the user turns off the registry key during the start of a tab.
       allowPersistentSessions(disposable, forNewSessions = false)
 
@@ -156,21 +156,14 @@ internal class TerminalPersistentSessionStartTest {
   fun `the start of a tab with a stored id that the policy does not allow now ends the session of the id`() = runTest {
     val disposable = scope.asDisposable()
     allowPersistentSessions(disposable)
-    val running = startLoopback()
-    running.awaitReady()
-    running.detach()
+    val running = startDetachedLoopback()
     // As after the user turns off the registry key.
     allowPersistentSessions(disposable, forNewSessions = false)
     ToolWindowManager.getInstance(project).registerToolWindow(RegisterToolWindowTask(id = TerminalToolWindowFactory.TOOL_WINDOW_ID))
 
     withContext(Dispatchers.EDT) {
       withTerminalToolWindowManager(project) { manager ->
-        val tab = manager.createTabBuilder()
-          .shellCommand(listOf("/bin/sh", "-c", "exec cat -u"))
-          .envVariables(mapOf("PATH" to "/usr/bin:/bin"))
-          .workingDirectory(tempDir.toString())
-          .processType(TerminalProcessType.NON_SHELL)
-          .emulatorType(TerminalEmulatorType.Ghostty)
+        val tab = manager.createCatTabBuilder()
           .persistentSessionId(running.id)
           .closeOnProcessTermination(false)
           .requestFocus(false)
@@ -192,9 +185,7 @@ internal class TerminalPersistentSessionStartTest {
   fun `the close of a pending tab ends its session also when the policy does not allow persistent sessions now`() = runTest {
     val disposable = scope.asDisposable()
     allowPersistentSessions(disposable)
-    val running = startLoopback()
-    running.awaitReady()
-    running.detach()
+    val running = startDetachedLoopback()
     allowPersistentSessions(disposable, forNewSessions = false)
 
     withContext(Dispatchers.EDT) {
@@ -215,12 +206,7 @@ internal class TerminalPersistentSessionStartTest {
 
     withContext(Dispatchers.EDT) {
       withTerminalToolWindowManager(project) { manager ->
-        val tab = manager.createTabBuilder()
-          .shellCommand(listOf("/bin/sh", "-c", "exec cat -u"))
-          .envVariables(mapOf("PATH" to "/usr/bin:/bin"))
-          .workingDirectory(tempDir.toString())
-          .processType(TerminalProcessType.NON_SHELL)
-          .emulatorType(TerminalEmulatorType.Ghostty)
+        val tab = manager.createCatTabBuilder()
           .closeOnProcessTermination(false)
           .requestFocus(false)
           .deferSessionStartUntilUiShown(false)
@@ -366,20 +352,13 @@ internal class TerminalPersistentSessionStartTest {
   @Test
   fun `the close of a pending tab asks about its running process, and the confirmed close ends its persistent session`() = runTest {
     allowPersistentSessions(scope.asDisposable())
-    val running = startLoopback()
-    running.awaitReady()
     // As after a reopen of the project: the persistent session runs with no frontend session.
-    running.detach()
+    val running = startDetachedLoopback()
     val questions = AtomicInteger()
 
-    withContext(Dispatchers.EDT) {
-      val toolWindow = restoreStoredTabs(storedTab(newId()), storedTab(running.id))
-      withTerminalToolWindowManager(project) {
-        val pending = toolWindow.contentManager.contents[1]
-        assertThat(pending.getPendingTerminalTab()?.persistentSessionId).isEqualTo(running.id.uid)
-        TestDialogManager.setTestDialog({ questions.incrementAndGet(); Messages.OK }, scope.asDisposable())
-        toolWindow.contentManager.removeContent(pending, true)
-      }
+    withPendingTab(running.id) { toolWindow, pending ->
+      TestDialogManager.setTestDialog({ questions.incrementAndGet(); Messages.OK }, scope.asDisposable())
+      toolWindow.contentManager.removeContent(pending, true)
     }
 
     assertThat(questions.get()).isEqualTo(1)
@@ -390,21 +369,13 @@ internal class TerminalPersistentSessionStartTest {
   @Test
   fun `a pending tab whose close the user declines stays, and its process continues to run`() = runTest {
     allowPersistentSessions(scope.asDisposable())
-    val running = startLoopback()
-    running.awaitReady()
-    running.detach()
+    val running = startDetachedLoopback()
 
-    withContext(Dispatchers.EDT) {
-      // The first tab is selected, so it is built. The second one stays pending.
-      val toolWindow = restoreStoredTabs(storedTab(newId()), storedTab(running.id))
-      withTerminalToolWindowManager(project) {
-        val pending = toolWindow.contentManager.contents[1]
-        assertThat(pending.getPendingTerminalTab()?.persistentSessionId).isEqualTo(running.id.uid)
-        // Not the first button: the user leaves the process running.
-        TestDialogManager.setTestDialog({ Messages.CANCEL }, scope.asDisposable())
-        assertThat(toolWindow.contentManager.removeContent(pending, true)).isFalse()
-        assertThat(toolWindow.contentManager.contents).contains(pending)
-      }
+    withPendingTab(running.id) { toolWindow, pending ->
+      // Not the first button: the user leaves the process running.
+      TestDialogManager.setTestDialog({ Messages.CANCEL }, scope.asDisposable())
+      assertThat(toolWindow.contentManager.removeContent(pending, true)).isFalse()
+      assertThat(toolWindow.contentManager.contents).contains(pending)
     }
 
     assertThat(managerApi().getSession(project.projectId(), running.id)?.processId).isEqualTo(running.processId)
@@ -414,9 +385,7 @@ internal class TerminalPersistentSessionStartTest {
   @Test
   fun `the close of a restored editor tab before its first show asks about its running process`() = runTest {
     allowPersistentSessions(scope.asDisposable())
-    val running = startLoopback()
-    running.awaitReady()
-    running.detach()
+    val running = startDetachedLoopback()
     val runningState = XmlSerializer.serialize(storedTab(running.id))
     val exitedState = XmlSerializer.serialize(storedTab(newId()))
 
@@ -433,9 +402,7 @@ internal class TerminalPersistentSessionStartTest {
   @Test
   fun `the close of a restored editor tab before its first show ends its persistent session and its process`() = runTest {
     allowPersistentSessions(scope.asDisposable())
-    val running = startLoopback()
-    running.awaitReady()
-    running.detach()
+    val running = startDetachedLoopback()
 
     // The platform gives the stored state of an editor tab that closes before the restore of its content.
     withContext(Dispatchers.EDT) {
@@ -663,6 +630,14 @@ internal class TerminalPersistentSessionStartTest {
       return start(options, ready, withManager)
     }
 
+    /** Starts `cat` over a raw PTY, waits until it is ready, and detaches from it, as after a reopen of the project. */
+    suspend fun startDetachedLoopback(): StartedSession {
+      val running = startLoopback()
+      running.awaitReady()
+      running.detach()
+      return running
+    }
+
     /** Starts a session with the id of a running session. The start attaches to it, so the command of the options does not run. */
     suspend fun attach(id: TerminalPersistentSessionId): StartedSession = startLoopback(id)
 
@@ -762,6 +737,32 @@ internal class TerminalPersistentSessionStartTest {
     }
     (TerminalToolWindowTabsManager.getInstance(project) as TerminalToolWindowTabsManagerImpl).onToolWindowShown(visibleToolWindow)
     return toolWindow
+  }
+
+  /**
+   * Restores a built tab and a pending tab of the session with [id], checks that the second tab is pending, and runs
+   * [action] with the tool window and the pending tab on the EDT.
+   */
+  private suspend fun TestContext.withPendingTab(id: TerminalPersistentSessionId, action: (ToolWindow, Content) -> Unit) {
+    withContext(Dispatchers.EDT) {
+      // The first tab is selected, so it is built. The second one stays pending.
+      val toolWindow = restoreStoredTabs(storedTab(newId()), storedTab(id))
+      withTerminalToolWindowManager(project) {
+        val pending = toolWindow.contentManager.contents[1]
+        assertThat(pending.getPendingTerminalTab()?.persistentSessionId).isEqualTo(id.uid)
+        action(toolWindow, pending)
+      }
+    }
+  }
+
+  /** A tab builder of `cat -u` in a Ghostty tab, in the temporary directory, with only `PATH` in the environment. */
+  private fun TerminalToolWindowTabsManager.createCatTabBuilder(): TerminalToolWindowTabBuilder {
+    return createTabBuilder()
+      .shellCommand(listOf("/bin/sh", "-c", "exec cat -u"))
+      .envVariables(mapOf("PATH" to "/usr/bin:/bin"))
+      .workingDirectory(tempDir.toString())
+      .processType(TerminalProcessType.NON_SHELL)
+      .emulatorType(TerminalEmulatorType.Ghostty)
   }
 
   private fun startupOptions(id: TerminalPersistentSessionId): ShellStartupOptions.Builder {

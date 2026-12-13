@@ -16,12 +16,9 @@ import org.junit.jupiter.api.Test
 
 internal class TerminalCursorPositionTrackerTest {
   @Test
-  fun `cursor position should correspond to existing line in the TextBuffer`() {
-    val textBuffer = TerminalTextBuffer(10, 5, StyleState(), 3)
-    val discardedHistoryTracker = TerminalDiscardedHistoryTracker(textBuffer)
-    val terminalDisplay = TerminalDisplayImpl(DefaultSettingsProvider())
+  fun `cursor position should correspond to existing line in the TextBuffer`(): Unit = with(TrackedTextBuffer()) {
     val contentChangesTracker = TerminalContentChangesTracker(textBuffer, discardedHistoryTracker)
-    val cursorPositionTracker = TerminalCursorPositionTracker(textBuffer, discardedHistoryTracker, terminalDisplay)
+    val cursorPositionTracker = createCursorPositionTracker()
 
     // Prepare
     textBuffer.write("prompt", 1, 0)
@@ -49,11 +46,8 @@ internal class TerminalCursorPositionTrackerTest {
   }
 
   @Test
-  fun `cursor position correctly reported when cursor is visible`() {
-    val textBuffer = TerminalTextBuffer(10, 5, StyleState(), 3)
-    val discardedHistoryTracker = TerminalDiscardedHistoryTracker(textBuffer)
-    val terminalDisplay = TerminalDisplayImpl(DefaultSettingsProvider())
-    val cursorPositionTracker = TerminalCursorPositionTracker(textBuffer, discardedHistoryTracker, terminalDisplay)
+  fun `cursor position correctly reported when cursor is visible`(): Unit = with(TrackedTextBuffer()) {
+    val cursorPositionTracker = createCursorPositionTracker()
 
     textBuffer.write("hello", 1, 0)
     terminalDisplay.setCursor(5, 1)
@@ -63,11 +57,8 @@ internal class TerminalCursorPositionTrackerTest {
   }
 
   @Test
-  fun `cursor position correctly reported when cursor is invisible`() {
-    val textBuffer = TerminalTextBuffer(10, 5, StyleState(), 3)
-    val discardedHistoryTracker = TerminalDiscardedHistoryTracker(textBuffer)
-    val terminalDisplay = TerminalDisplayImpl(DefaultSettingsProvider())
-    val cursorPositionTracker = TerminalCursorPositionTracker(textBuffer, discardedHistoryTracker, terminalDisplay)
+  fun `cursor position correctly reported when cursor is invisible`(): Unit = with(TrackedTextBuffer()) {
+    val cursorPositionTracker = createCursorPositionTracker()
 
     textBuffer.write("hello", 1, 0)
     terminalDisplay.setCursorVisible(false)
@@ -75,5 +66,16 @@ internal class TerminalCursorPositionTrackerTest {
 
     val cursorUpdate = cursorPositionTracker.getCursorPositionUpdate()
     assertThat(cursorUpdate).isEqualTo(TerminalCursorPosition(0, 5))
+  }
+
+  /** A text buffer of 10 columns, 5 rows and 3 history lines, with the display and the history tracker over it. */
+  private class TrackedTextBuffer {
+    val textBuffer = TerminalTextBuffer(10, 5, StyleState(), 3)
+    val discardedHistoryTracker = TerminalDiscardedHistoryTracker(textBuffer)
+    val terminalDisplay = TerminalDisplayImpl(DefaultSettingsProvider())
+
+    fun createCursorPositionTracker(): TerminalCursorPositionTracker {
+      return TerminalCursorPositionTracker(textBuffer, discardedHistoryTracker, terminalDisplay)
+    }
   }
 }

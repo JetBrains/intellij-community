@@ -547,9 +547,7 @@ internal class TerminalEmulatorOutputProjectorTest {
       emulator.resize(TerminalSize(80, 20))
       val event = collectUpdate()
 
-      assertThat(projector.isHistoryReplaced).isFalse()
-      assertThat(event.startLineLogicalIndex).isEqualTo(0L)
-      assertThat(event.text.split('\n')).isEqualTo((0 until 20).map { "R%02d".format(it) })
+      assertScreenKeepsHistory(event, expectedStartLine = 0L, expectedLines = (0 until 20).map { "R%02d".format(it) })
     }
 
   @Test
@@ -579,9 +577,7 @@ internal class TerminalEmulatorOutputProjectorTest {
       emulator.resize(TerminalSize(80, 6))
       val event = collectUpdate()
 
-      assertThat(projector.isHistoryReplaced).isFalse()
-      assertThat(event.startLineLogicalIndex).isEqualTo(14L)
-      assertThat(event.text.split('\n')).isEqualTo((14..19).map { "R%02d".format(it) })
+      assertScreenKeepsHistory(event, expectedStartLine = 14L, expectedLines = (14..19).map { "R%02d".format(it) })
     }
 
   // --- a width change, which reflows -----------------------------------------
@@ -590,24 +586,20 @@ internal class TerminalEmulatorOutputProjectorTest {
   fun `a width growth that joins scrollback rows moves the anchor back`(): Unit = withProjector(columns = 10, rows = 4) {
     // Each 20-character line takes two rows at 10 columns, so 20 rows exist and 16 scroll off. The
     // screen then starts on line 8.
-    val lines = numberedLines(count = 10, length = 20)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 10, length = 20)
     assertThat(collectUpdate().startLineLogicalIndex).isEqualTo(0L)
 
     // At 40 columns each line fits one row, so 10 rows exist, and the screen starts on line 6.
     emulator.resize(TerminalSize(40, 4))
     val event = collectUpdate()
 
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(6L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(6, 10))
+    assertScreenKeepsHistory(event, expectedStartLine = 6L, expectedLines = lines.subList(6, 10))
   }
 
   @Test
   fun `a width shrink that splits scrollback rows keeps the anchor`(): Unit = withProjector(columns = 40, rows = 4) {
     // Each 20-character line fits one row at 40 columns, so 10 rows exist and 6 scroll off.
-    val lines = numberedLines(count = 10, length = 20)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 10, length = 20)
     assertThat(collectUpdate().startLineLogicalIndex).isEqualTo(0L)
 
     // At 10 columns each line takes two rows. The split rows are not new output, so the anchor stays
@@ -615,9 +607,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     emulator.resize(TerminalSize(10, 4))
     val event = collectUpdate()
 
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(6L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(6, 10))
+    assertScreenKeepsHistory(event, expectedStartLine = 6L, expectedLines = lines.subList(6, 10))
   }
 
   @Disabled(
@@ -631,8 +621,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     withProjector(columns = 200, rows = 50) {
     // Each 200-character line fits one row, so 80 rows exist, 30 scroll off, and the screen starts on
     // line 30.
-    val lines = numberedLines(count = 80, length = 200)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 80, length = 200)
     assertThat(collectUpdate().startLineLogicalIndex).isEqualTo(0L)
 
     // At 8 columns each line takes 25 rows, so the 50 screen rows become 1250. The mark follows the old
@@ -642,9 +631,7 @@ internal class TerminalEmulatorOutputProjectorTest {
 
     // A width shrink adds no output, so the anchor must stay on line 30 and the text must still hold
     // lines 30 to 79. A user reaches this by dragging a wide terminal narrow over a long history.
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(30L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(30, 80))
+    assertScreenKeepsHistory(event, expectedStartLine = 30L, expectedLines = lines.subList(30, 80))
   }
 
   @Test
@@ -679,53 +666,43 @@ internal class TerminalEmulatorOutputProjectorTest {
 
   @Test
   fun `a growth in both dimensions moves the anchor back`(): Unit = withProjector(columns = 10, rows = 4) {
-    val lines = numberedLines(count = 10, length = 20)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 10, length = 20)
     collectUpdate()
 
     // At 40 columns 10 rows exist, and an 8-row screen starts on line 2.
     emulator.resize(TerminalSize(40, 8))
     val event = collectUpdate()
 
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(2L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(2, 10))
+    assertScreenKeepsHistory(event, expectedStartLine = 2L, expectedLines = lines.subList(2, 10))
   }
 
   @Test
   fun `a shrink in both dimensions keeps the anchor`(): Unit = withProjector(columns = 10, rows = 4) {
-    val lines = numberedLines(count = 10, length = 20)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 10, length = 20)
     collectUpdate()
 
     // At 5 columns each line takes four rows, so 40 rows exist and a 2-row screen starts inside line 9.
     emulator.resize(TerminalSize(5, 2))
     val event = collectUpdate()
 
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(8L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(8, 10))
+    assertScreenKeepsHistory(event, expectedStartLine = 8L, expectedLines = lines.subList(8, 10))
   }
 
   @Test
   fun `a width growth with a height shrink moves the anchor back`(): Unit = withProjector(columns = 10, rows = 4) {
-    val lines = numberedLines(count = 10, length = 20)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 10, length = 20)
     collectUpdate()
 
     // At 40 columns 10 rows exist, and a 3-row screen starts on line 7.
     emulator.resize(TerminalSize(40, 3))
     val event = collectUpdate()
 
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(7L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(7, 10))
+    assertScreenKeepsHistory(event, expectedStartLine = 7L, expectedLines = lines.subList(7, 10))
   }
 
   @Test
   fun `a width shrink with a height growth re-emits the straddled line whole`(): Unit = withProjector(columns = 10, rows = 4) {
-    val lines = numberedLines(count = 10, length = 20)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 10, length = 20)
     collectUpdate()
 
     // At 5 columns each line takes four rows, and the height growth pulls six rows back from the scrollback.
@@ -734,25 +711,20 @@ internal class TerminalEmulatorOutputProjectorTest {
     emulator.resize(TerminalSize(5, 10))
     val event = collectUpdate()
 
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(7L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(7, 10))
+    assertScreenKeepsHistory(event, expectedStartLine = 7L, expectedLines = lines.subList(7, 10))
   }
 
   @Test
   fun `a height shrink onto a wrapped row re-emits that line whole`(): Unit = withProjector(columns = 10, rows = 4) {
     // Each 30-character line takes three rows, so 15 rows exist and the 4-row screen starts on the last
     // row of line 3.
-    val lines = numberedLines(count = 5, length = 30)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 5, length = 30)
     collectUpdate()
 
     emulator.resize(TerminalSize(10, 2))
     val event = collectUpdate()
 
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(3L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(3, 5))
+    assertScreenKeepsHistory(event, expectedStartLine = 3L, expectedLines = lines.subList(3, 5))
   }
 
   // --- the alternate screen --------------------------------------------------
@@ -770,34 +742,24 @@ internal class TerminalEmulatorOutputProjectorTest {
 
       // The alternate screen holds no scrollback and its output model starts empty, so this content must
       // be reported at index 0.
-      assertThat(projector.isHistoryReplaced).isFalse()
-      assertThat(event.startLineLogicalIndex).isEqualTo(0L)
-      assertThat(event.text.split('\n')).isEqualTo(listOf("", "", "", "", "   ALT"))
+      assertScreenKeepsHistory(event, expectedStartLine = 0L, expectedLines = listOf("", "", "", "", "   ALT"))
     }
 
   @Test
   fun `a resize on the alternate screen keeps the anchor at 0`(): Unit = withProjector(columns = 80, rows = 5) {
-    write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
-    collectUpdate()
-    write("$ESC[?1049h" + "ALT")
-    collectUpdate()
+    enterAlternateScreenOverTwentyLines()
 
     emulator.resize(TerminalSize(40, 10))
     val event = collectUpdate()
 
     // The alternate screen still holds only its own content, so the anchor must be 0.
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(0L)
-    assertThat(event.text.split('\n')).isEqualTo(listOf("", "", "", "", "   ALT"))
+    assertScreenKeepsHistory(event, expectedStartLine = 0L, expectedLines = listOf("", "", "", "", "   ALT"))
   }
 
   @Test
   fun `leaving the alternate screen after a resize restores the primary anchor`(): Unit =
     withProjector(columns = 80, rows = 5) {
-      write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
-      collectUpdate()
-      write("$ESC[?1049h" + "ALT")
-      collectUpdate()
+      enterAlternateScreenOverTwentyLines()
       emulator.resize(TerminalSize(80, 10))
       collectUpdate()
 
@@ -806,18 +768,13 @@ internal class TerminalEmulatorOutputProjectorTest {
 
       // On the primary screen the 20 lines now fit a 10-row screen with 10 in the scrollback, so the
       // anchor must be 10 and the text must hold lines 10 to 19.
-      assertThat(projector.isHistoryReplaced).isFalse()
-      assertThat(event.startLineLogicalIndex).isEqualTo(10L)
-      assertThat(event.text.split('\n')).isEqualTo((10 until 20).map { "R%02d".format(it) })
+      assertScreenKeepsHistory(event, expectedStartLine = 10L, expectedLines = (10 until 20).map { "R%02d".format(it) })
     }
 
   @Test
   fun `the anchor stays inside the buffer after the alternate screen is left`(): Unit =
     withProjector(columns = 80, rows = 5) {
-      write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
-      collectUpdate()
-      write("$ESC[?1049h" + "ALT")
-      collectUpdate()
+      enterAlternateScreenOverTwentyLines()
       emulator.resize(TerminalSize(80, 10))
       collectUpdate()
       write("$ESC[?1049l")
@@ -849,10 +806,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   @Test
   fun `several resizes on the alternate screen between two updates keep the anchor at 0`(): Unit =
     withProjector(columns = 80, rows = 5) {
-      write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
-      collectUpdate()
-      write("$ESC[?1049h" + "ALT")
-      collectUpdate()
+      enterAlternateScreenOverTwentyLines()
 
       // The alternate screen has to survive more than one reflow while it is active, the same as the
       // primary screen does in "several resizes between two updates report the final geometry".
@@ -909,8 +863,7 @@ internal class TerminalEmulatorOutputProjectorTest {
     withProjector(columns = 200, rows = 50) {
       // Each 200-character line fits one row, so 80 rows exist, 30 scroll off, and the screen starts on
       // line 30.
-      val lines = numberedLines(count = 80, length = 200)
-      write(lines.joinToString("\r\n"))
+      val lines = writeNumberedLines(count = 80, length = 200)
       assertThat(collectUpdate().startLineLogicalIndex).isEqualTo(0L)
 
       write("$ESC[?1049h" + "ALT")
@@ -926,18 +879,13 @@ internal class TerminalEmulatorOutputProjectorTest {
 
       // Nothing was written to the primary screen, so its anchor must be the line the previous primary
       // update's screen started on, and the text must still hold lines 30 to 79.
-      assertThat(projector.isHistoryReplaced).isFalse()
-      assertThat(event.startLineLogicalIndex).isEqualTo(30L)
-      assertThat(event.text.split('\n')).isEqualTo(lines.subList(30, 80))
+      assertScreenKeepsHistory(event, expectedStartLine = 30L, expectedLines = lines.subList(30, 80))
     }
 
   @Test
   fun `a replaced history is restored on the first primary update after the alternate screen`(): Unit =
     withProjector(columns = 80, rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
-      // This burst finalizes far more than is retained.
-      write((0 until 5_000).joinToString("\r\n") { "R%04d".format(it) })
-      collectUpdate()
-      assertThat(projector.isHistoryReplaced).isTrue()
+      writeBurstThatReplacesHistory()
 
       // The alternate screen neither reads nor clears the flag: it belongs to the primary screen.
       write("$ESC[?1049h" + "ALT")
@@ -1014,10 +962,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   @Test
   fun `computeCursor agrees with the update after the alternate screen is left`(): Unit =
     withProjector(columns = 80, rows = 5) {
-      write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
-      collectUpdate()
-      write("$ESC[?1049h" + "ALT")
-      collectUpdate()
+      enterAlternateScreenOverTwentyLines()
 
       write("$ESC[?1049l")
       val event = collectUpdate()
@@ -1030,10 +975,7 @@ internal class TerminalEmulatorOutputProjectorTest {
   @Test
   fun `a resize while the history is replaced resumes exact tracking`(): Unit =
     withProjector(columns = 80, rows = 5, maxScrollbackBytes = DEFERRING_SCROLLBACK_BYTES) {
-      // This burst finalizes far more than is retained.
-      write((0 until 5_000).joinToString("\r\n") { "R%04d".format(it) })
-      collectUpdate()
-      assertThat(projector.isHistoryReplaced).isTrue()
+      writeBurstThatReplacesHistory()
 
       // The lines are five characters wide, so this resize reflows nothing and finalizes no row. The
       // next update therefore ends the replacement and reads the retained window again.
@@ -1047,8 +989,7 @@ internal class TerminalEmulatorOutputProjectorTest {
 
   @Test
   fun `several resizes between two updates report the final geometry`(): Unit = withProjector(columns = 10, rows = 4) {
-    val lines = numberedLines(count = 10, length = 20)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 10, length = 20)
     collectUpdate()
 
     emulator.resize(TerminalSize(20, 6))
@@ -1056,30 +997,24 @@ internal class TerminalEmulatorOutputProjectorTest {
     emulator.resize(TerminalSize(40, 4))
     val event = collectUpdate()
 
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(6L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(6, 10))
+    assertScreenKeepsHistory(event, expectedStartLine = 6L, expectedLines = lines.subList(6, 10))
   }
 
   @Test
   fun `a resize to the same size reports the screen at the same anchor`(): Unit = withProjector(columns = 10, rows = 4) {
-    val lines = numberedLines(count = 10, length = 20)
-    write(lines.joinToString("\r\n"))
+    val lines = writeNumberedLines(count = 10, length = 20)
     collectUpdate()
 
     emulator.resize(TerminalSize(10, 4))
     val event = collectUpdate()
 
-    assertThat(projector.isHistoryReplaced).isFalse()
-    assertThat(event.startLineLogicalIndex).isEqualTo(8L)
-    assertThat(event.text.split('\n')).isEqualTo(lines.subList(8, 10))
+    assertScreenKeepsHistory(event, expectedStartLine = 8L, expectedLines = lines.subList(8, 10))
   }
 
   @Test
   fun `the cursor after a resize agrees between the update and computeCursor`(): Unit =
     withProjector(columns = 10, rows = 4) {
-      val lines = numberedLines(count = 10, length = 20)
-      write(lines.joinToString("\r\n"))
+      val lines = writeNumberedLines(count = 10, length = 20)
       collectUpdate()
 
       // Line 9 fills its last row exactly, so the cursor rests on that row's final cell with
@@ -1571,6 +1506,41 @@ internal class TerminalEmulatorOutputProjectorTest {
    */
   private fun numberedLines(count: Int, length: Int): List<String> =
     (0 until count).map { "L$it".padEnd(length, '-') }
+
+  /** Writes [numberedLines] as one chunk and returns them. */
+  private fun Fixture.writeNumberedLines(count: Int, length: Int): List<String> {
+    val lines = numberedLines(count, length)
+    write(lines.joinToString("\r\n"))
+    return lines
+  }
+
+  /** Asserts that the projector keeps the history, and that [event] reports [expectedLines] from [expectedStartLine]. */
+  private fun Fixture.assertScreenKeepsHistory(event: TerminalContentUpdatedEvent, expectedStartLine: Long, expectedLines: List<String>) {
+    assertThat(projector.isHistoryReplaced).isFalse()
+    assertThat(event.startLineLogicalIndex).isEqualTo(expectedStartLine)
+    assertThat(event.text.split('\n')).isEqualTo(expectedLines)
+  }
+
+  /**
+   * Writes the 20 lines "R00" to "R19" on the primary screen, then enters the alternate screen and writes "ALT".
+   * Collects the update after each write. On a 5-row screen, the primary screen then starts on line 15.
+   */
+  private fun Fixture.enterAlternateScreenOverTwentyLines() {
+    write((0 until 20).joinToString("\r\n") { "R%02d".format(it) })
+    collectUpdate()
+    write("$ESC[?1049h" + "ALT")
+    collectUpdate()
+  }
+
+  /**
+   * Writes a burst of 5,000 lines, which finalizes far more than the scrollback retains, collects the update and
+   * checks that the projector replaced the history.
+   */
+  private fun Fixture.writeBurstThatReplacesHistory() {
+    write((0 until 5_000).joinToString("\r\n") { "R%04d".format(it) })
+    collectUpdate()
+    assertThat(projector.isHistoryReplaced).isTrue()
+  }
 
   /**
    * Three commands at a prompt, with one output line each, and the next prompt. On a 4-row screen, the history

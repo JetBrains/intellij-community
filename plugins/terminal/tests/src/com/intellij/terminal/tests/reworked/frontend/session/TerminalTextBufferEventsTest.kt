@@ -7,6 +7,7 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.terminal.frontend.view.activeOutputModel
 import com.intellij.terminal.tests.reworked.util.ESC
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.text
+import com.intellij.terminal.tests.reworked.util.TerminalViewFixture
 import com.intellij.terminal.tests.reworked.util.TerminalViewTestCase
 import com.intellij.terminal.tests.reworked.util.assertOutputModelState
 import com.intellij.terminal.tests.reworked.util.semanticPromptOsc
@@ -151,8 +152,7 @@ internal class TerminalTextBufferEventsTest(emulatorType: TerminalEmulatorType) 
     val model = fixture.view.activeOutputModel()
 
     // 40 lines on a 24-row screen leave 16 in scrollback.
-    fixture.connector.feed((0 until 40).joinToString("\r\n") { "L%02d".format(it) })
-    fixture.assertOutputModelState(model) { it.text.contains("L39") }
+    fixture.feedNumberedLines(model, prefix = "L", count = 40)
 
     // ED2 (erase the active screen) plus the E3 extension (erase scrollback), in the order of the ncurses `clear`.
     fixture.connector.feed("${ESC}[2J${ESC}[3J${ESC}[H")
@@ -186,8 +186,7 @@ internal class TerminalTextBufferEventsTest(emulatorType: TerminalEmulatorType) 
     val model = fixture.view.activeOutputModel()
 
     // 40 lines on a 24-row screen leave 16 in scrollback.
-    fixture.connector.feed((0 until 40).joinToString("\r\n") { "L%02d".format(it) })
-    fixture.assertOutputModelState(model) { it.text.contains("L39") }
+    fixture.feedNumberedLines(model, prefix = "L", count = 40)
 
     // Home plus ED2, which is what a shell sends for Ctrl+L, then the redrawn prompt. Unlike `clear`, this
     // erases the screen alone and keeps the whole scrollback.
@@ -214,8 +213,7 @@ internal class TerminalTextBufferEventsTest(emulatorType: TerminalEmulatorType) 
     val model = fixture.view.activeOutputModel()
 
     // 40 lines on a 24-row screen leave 16 in scrollback.
-    fixture.connector.feed((0 until 40).joinToString("\r\n") { "L%02d".format(it) })
-    fixture.assertOutputModelState(model) { it.text.contains("L39") }
+    fixture.feedNumberedLines(model, prefix = "L", count = 40)
 
     fixture.invokeAction("Terminal.ClearBuffer")
 
@@ -385,8 +383,7 @@ internal class TerminalTextBufferEventsTest(emulatorType: TerminalEmulatorType) 
     val alternate = fixture.view.outputModels.alternative
 
     // 60 lines leave 36 rows in the scrollback, which is more than the 24 screen rows.
-    fixture.connector.feed((0 until 60).joinToString("\r\n") { "R%02d".format(it) })
-    fixture.assertOutputModelState(regular) { it.text.contains("R59") }
+    fixture.feedNumberedLines(regular, prefix = "R", count = 60)
 
     fixture.connector.feed("${ESC}[?1049h")
     fixture.view.sessionModel.terminalState.first { it.isAlternateScreenBuffer }
@@ -436,8 +433,7 @@ internal class TerminalTextBufferEventsTest(emulatorType: TerminalEmulatorType) 
 
     // 60 lines push 36 rows into the primary scrollback, so the primary anchor sits well above 0. An
     // alternate-screen cursor computed against that anchor would land tens of lines too low.
-    fixture.connector.feed((0 until 60).joinToString("\r\n") { "R%02d".format(it) })
-    fixture.assertOutputModelState(regular) { it.text.contains("R59") }
+    fixture.feedNumberedLines(regular, prefix = "R", count = 60)
     val regularCursorLine = regular.cursorLine()
 
     fixture.connector.feed("${ESC}[?1049h${ESC}[H~ VIM ~")
@@ -751,6 +747,14 @@ internal class TerminalTextBufferEventsTest(emulatorType: TerminalEmulatorType) 
     val previousCapacity = AdvancedSettings.getInt(capacityKey)
     AdvancedSettings.setInt(capacityKey, kb)
     Disposer.register(disposable) { AdvancedSettings.setInt(capacityKey, previousCapacity) }
+  }
+
+  /**
+   * Feeds [count] lines named [prefix] and a two-digit number, starting at 0, and waits until [model] shows the last one.
+   */
+  private suspend fun TerminalViewFixture.feedNumberedLines(model: TerminalOutputModel, prefix: String, count: Int) {
+    connector.feed((0 until count).joinToString("\r\n") { "$prefix%02d".format(it) })
+    assertOutputModelState(model) { it.text.contains("$prefix%02d".format(count - 1)) }
   }
 
   private fun TerminalOutputModel.cursorLine(): Long = getLineByOffset(cursorOffset).toAbsolute()

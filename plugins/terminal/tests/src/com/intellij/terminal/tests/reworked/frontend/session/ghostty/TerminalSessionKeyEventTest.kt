@@ -4,7 +4,6 @@ package com.intellij.terminal.tests.reworked.frontend.session.ghostty
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfoRt
-import com.intellij.terminal.tests.reworked.util.LoopbackTtyConnector
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalOptionsProvider
 import org.jetbrains.plugins.terminal.session.impl.dto.KeyEventProcessingResultDto
@@ -12,8 +11,6 @@ import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Test
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import javax.swing.JPanel
 
 /**
@@ -82,19 +79,12 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
 
   @Test
   fun `alt chords go through the encoder when Alt sends Escape`(): Unit = runSessionTest { session, connector, _ ->
-    val options = TerminalOptionsProvider.instance
-    val useOptionAsMetaKey = options.useOptionAsMetaKey
-    options.useOptionAsMetaKey = true // decides the setting on macOS only; elsewhere Alt always sends Escape
-    try {
-      assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo(Char(27) + "f")
-      assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'F', InputEvent.ALT_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK))))
-        .isEqualTo(Char(27) + "F")
-      applyModes(connector, csi(">1u"))
-      assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo(csi("102;3u"))
-    }
-    finally {
-      options.useOptionAsMetaKey = useOptionAsMetaKey
-    }
+    setUseOptionAsMetaKey()
+    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo(Char(27) + "f")
+    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'F', InputEvent.ALT_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK))))
+      .isEqualTo(Char(27) + "F")
+    applyModes(connector, csi(">1u"))
+    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo(csi("102;3u"))
   }
 
   @Test
@@ -148,16 +138,9 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
 
   @Test
   fun `ctrl+alt+m keeps the classic byte behind the ESC prefix`(): Unit = runSessionTest { session, _, _ ->
-    val options = TerminalOptionsProvider.instance
-    val useOptionAsMetaKey = options.useOptionAsMetaKey
-    options.useOptionAsMetaKey = true // decides the setting on macOS only; elsewhere Alt always sends Escape
-    try {
-      val ctrlAlt = InputEvent.CTRL_DOWN_MASK or InputEvent.ALT_DOWN_MASK
-      assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_M, Char(13), ctrlAlt)))).isEqualTo(Char(27) + "\r")
-    }
-    finally {
-      options.useOptionAsMetaKey = useOptionAsMetaKey
-    }
+    setUseOptionAsMetaKey()
+    val ctrlAlt = InputEvent.CTRL_DOWN_MASK or InputEvent.ALT_DOWN_MASK
+    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_M, Char(13), ctrlAlt)))).isEqualTo(Char(27) + "\r")
   }
 
   @Test
@@ -307,17 +290,10 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
 
   @Test
   fun `mode 1036 reset drops the ESC prefix of an alt chord`(): Unit = runSessionTest { session, connector, _ ->
-    val options = TerminalOptionsProvider.instance
-    val useOptionAsMetaKey = options.useOptionAsMetaKey
-    options.useOptionAsMetaKey = true
-    try {
-      assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo(Char(27) + "f")
-      applyModes(connector, csi("?1036l"))
-      assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo("f")
-    }
-    finally {
-      options.useOptionAsMetaKey = useOptionAsMetaKey
-    }
+    setUseOptionAsMetaKey()
+    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo(Char(27) + "f")
+    applyModes(connector, csi("?1036l"))
+    assertThat(bytesOf(session.processKeyEvent(pressed(KeyEvent.VK_F, 'ƒ', InputEvent.ALT_DOWN_MASK)))).isEqualTo("f")
   }
 
   @Test
@@ -392,6 +368,17 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
 
   // ---- harness ----
 
+  /**
+   * Makes the Option key send Escape until the end of the test. The setting matters on macOS only; elsewhere Alt always
+   * sends Escape.
+   */
+  private fun setUseOptionAsMetaKey() {
+    val options = TerminalOptionsProvider.instance
+    val previousValue = options.useOptionAsMetaKey
+    options.useOptionAsMetaKey = true
+    Disposer.register(testDisposable) { options.useOptionAsMetaKey = previousValue }
+  }
+
   /** Sets the "Send Esc+CR on Shift+Enter" setting until the end of the test. */
   private fun setShiftEnterSendsEscCr(value: Boolean) {
     val settingId = "terminal.shift.enter.sends.esc.cr"
@@ -413,22 +400,4 @@ internal class TerminalSessionKeyEventTest : GhosttyTerminalSessionTestCase() {
 
   private fun released(keyCode: Int, keyChar: Char = KeyEvent.CHAR_UNDEFINED, modifiers: Int = 0): KeyEvent =
     KeyEvent(eventSource, KeyEvent.KEY_RELEASED, 0, modifiers, keyCode, keyChar)
-
-  /**
-   * Feeds [sequences] to the emulator and waits until they are applied, using a DSR
-   * query as a barrier: its reply is produced only after the whole chunk is parsed.
-   */
-  private fun applyModes(connector: LoopbackTtyConnector, sequences: String) {
-    val applied = CountDownLatch(1)
-    connector.responseHandler = { applied.countDown() }
-    try {
-      connector.feed(sequences + csi("6n"))
-      assertThat(applied.await(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS))
-        .describedAs("the emulator never processed the injected sequences")
-        .isTrue()
-    }
-    finally {
-      connector.responseHandler = null
-    }
-  }
 }
