@@ -11,6 +11,7 @@ import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.collectCoScramblePluginLayouts
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Collections
 import java.util.TreeMap
 import java.util.TreeSet
 
@@ -171,6 +172,11 @@ internal data class InstallerPluginZips(
    * content, so the installers publish the variant of the host platform.
    */
   @JvmField val hostVariant: List<String>,
+  /**
+   * The label of the published variant of each plugin of [perPlatform] that has one, keyed by main module and sorted, see
+   * [DistPluginRequest.published]. The installers publish that marketplace layout as one more zip for every platform.
+   */
+  @JvmField val neutral: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -180,8 +186,13 @@ internal data class InstallerPluginZips(
  * architecture, as `satisfiesOsArchRestrictions` of `nonBundledPluginBuilder.kt` states. The marketplace layout beside
  * such layouts does not count: the component of the plugin holds the per-platform layouts, see `devModePluginCandidates`.
  * Each other plugin of [platformComponents] is a host variant plugin. Its zip is for every platform or for one OS.
+ * [publishedComponents] holds the label of the published variant of a per-platform plugin, see [InstallerPluginZips.neutral].
  */
-internal fun installerPluginZips(publishedPluginLayouts: Collection<PluginLayout>, platformComponents: Set<String>): InstallerPluginZips {
+internal fun installerPluginZips(
+  publishedPluginLayouts: Collection<PluginLayout>,
+  platformComponents: Set<String>,
+  publishedComponents: Map<String, String> = emptyMap(),
+): InstallerPluginZips {
   val perPlatform = TreeSet<String>()
   val hostVariant = TreeSet<String>()
   for ((mainModule, layouts) in publishedPluginLayouts.groupBy { it.mainModule }) {
@@ -197,10 +208,22 @@ internal fun installerPluginZips(publishedPluginLayouts: Collection<PluginLayout
       hostVariant.add(mainModule)
     }
   }
-  return InstallerPluginZips(perPlatform = java.util.List.copyOf(perPlatform), hostVariant = java.util.List.copyOf(hostVariant))
+  val neutral = TreeMap(publishedComponents)
+  check(perPlatform.containsAll(neutral.keys)) {
+    "The published variants of ${neutral.keys - perPlatform} have no per-platform component, so no installer publishes them"
+  }
+  return InstallerPluginZips(
+    perPlatform = java.util.List.copyOf(perPlatform),
+    hostVariant = java.util.List.copyOf(hostVariant),
+    neutral = Collections.unmodifiableMap(neutral),
+  )
 }
 
-/** The plan fields `installer_zkm`, `installer_per_platform_plugins` and `installer_host_variant_plugins`, each line after [indent]. */
+/**
+ * The plan fields `installer_zkm`, `installer_per_platform_plugins`, `installer_host_variant_plugins` and
+ * `installer_neutral_plugins`, each line after [indent]. A product without a published variant states no
+ * `installer_neutral_plugins`.
+ */
 internal fun renderInstallerPlanFields(zkm: InstallerZkmPlan?, zips: InstallerPluginZips?, indent: String): String = buildString {
   fun appendList(prefix: String, items: List<String>, itemIndent: String) {
     if (items.isEmpty()) {
@@ -262,5 +285,13 @@ internal fun renderInstallerPlanFields(zkm: InstallerZkmPlan?, zips: InstallerPl
     append(",\n")
     appendList("${indent}installer_host_variant_plugins = ", zips.hostVariant, indent)
     append(",\n")
+    if (zips.neutral.isNotEmpty()) {
+      // The installer index takes the pool of each published variant beside the pools of its platforms.
+      append(indent).append("installer_neutral_plugins = {\n")
+      for ((mainModule, label) in zips.neutral) {
+        append(indent).append("    ").append(quoteStarlarkString(mainModule)).append(": ").append(quoteStarlarkString(label)).append(",\n")
+      }
+      append(indent).append("},\n")
+    }
   }
 }

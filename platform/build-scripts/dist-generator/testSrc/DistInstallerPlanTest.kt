@@ -4,6 +4,7 @@ package com.intellij.platform.buildScripts.distGenerator
 import kotlinx.collections.immutable.persistentListOf
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.entry
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.impl.PlatformLayout
@@ -226,5 +227,39 @@ class DistInstallerPlanTest {
     val zips = installerPluginZips(publishedPluginLayouts = layouts, platformComponents = setOf("intellij.native", "intellij.agents", "intellij.laf"))
 
     assertThat(zips).isEqualTo(InstallerPluginZips(perPlatform = listOf("intellij.native"), hostVariant = listOf("intellij.agents", "intellij.laf")))
+  }
+
+  @Test
+  fun `a published variant of a per-platform plugin is a neutral zip, and of another plugin it fails`() {
+    val layouts = listOf(
+      PluginLayout.pluginAuto("intellij.native") { spec ->
+        spec.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.LINUX)
+        spec.bundlingRestrictions.supportedArch = persistentListOf(JvmArchitecture.x64)
+      },
+      PluginLayout.pluginAuto("intellij.native") { it.bundlingRestrictions.marketplace = true },
+      PluginLayout.pluginAuto("intellij.agents") { it.bundlingRestrictions.marketplace = true },
+    )
+    val native = "//build/dist-descriptors/intellij.native:intellij.native.Example-published_component"
+
+    val zips = installerPluginZips(layouts, setOf("intellij.native", "intellij.agents"), mapOf("intellij.native" to native))
+
+    assertThat(zips.neutral).containsExactly(entry("intellij.native", native))
+    assertThat(renderInstallerPlanFields(zkm = null, zips = zips, indent = "    ")).isEqualTo(
+      """
+      |    installer_per_platform_plugins = [
+      |        "intellij.native",
+      |    ],
+      |    installer_host_variant_plugins = [
+      |        "intellij.agents",
+      |    ],
+      |    installer_neutral_plugins = {
+      |        "intellij.native": "$native",
+      |    },
+      |
+      """.trimMargin()
+    )
+    assertThatThrownBy { installerPluginZips(layouts, setOf("intellij.native", "intellij.agents"), mapOf("intellij.agents" to native)) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("intellij.agents")
   }
 }

@@ -27,6 +27,8 @@ internal class DistPluginPlanEntry(
   @JvmField val mainModule: String,
   layouts: Map<String, PluginLayout>,
   records: Map<String, DistPluginPlanRecord>,
+  /** Whether the entry holds the published variant of the plugin, see [DistPluginRequest.published]. */
+  @JvmField val published: Boolean = false,
 ) {
   @JvmField val layouts: Map<String, PluginLayout> = Collections.unmodifiableMap(LinkedHashMap(layouts))
   @JvmField val records: Map<String, DistPluginPlanRecord> = Collections.unmodifiableMap(LinkedHashMap(records))
@@ -39,7 +41,11 @@ internal class DistPluginPlanEntry(
   val isNeutral: Boolean
     get() = records.keys == setOf("")
 
-  fun key(variant: String): DistPluginPlanKey = DistPluginPlanKey(product, mainModule, variant)
+  fun key(variant: String): DistPluginPlanKey = DistPluginPlanKey(product, mainModule, variant, published)
+
+  /** The product of the plan texts and the chain class of the entry, see [DistPluginPlanKey.planProduct]. */
+  val planProduct: String
+    get() = key("").planProduct
 
   fun layout(variant: String): PluginLayout = requireNotNull(layouts.get(variant)) { "Plugin '$mainModule' has no layout for variant '$variant'" }
 }

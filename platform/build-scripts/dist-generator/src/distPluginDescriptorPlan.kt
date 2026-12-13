@@ -227,6 +227,11 @@ internal class PluginDescriptorEntry(
    * of a refused module, and the run time excludes the module.
    */
   @JvmField val modeRefusedContentModules: Map<String, List<String>> = emptyMap(),
+  /**
+   * Whether the entry is the published variant of the plugin, see [DistPluginRequest.published]. Its [variant] is empty,
+   * and it serves no distribution. Its leaf goes to the product package, see [DescriptorResidueClasses.ownsHome].
+   */
+  @JvmField val published: Boolean = false,
 ) {
   /**
    * The modes that change the bytes of the plugin component: each mode of [modeRefusedContentModules] with a refusal,
@@ -412,6 +417,8 @@ internal fun collectPluginDescriptorPlan(
    */
   updateOnly: Set<String> = emptySet(),
   refuseUpdate: (mainModule: String, reason: String) -> Unit = { _, reason -> error(reason) },
+  /** The layouts of [layouts] that the published variants of the product take, see [DistPluginRequest.published]. */
+  publishedLayouts: Set<PluginLayout> = emptySet(),
 ): PluginDescriptorPlan {
   val bundledPluginModules = layouts.map(PluginLayout::mainModule).distinct().sorted()
   val project = outputProvider.findRequiredModule(properties.applicationInfoModule).project
@@ -448,9 +455,26 @@ internal fun collectPluginDescriptorPlan(
     // target platform then selects one - `devModePluginCandidates`. So a plan entry is one (plugin, variant), and it
     // states which platforms the variant serves. A release-cycle restriction such as `NOT_FOR_RELEASE` is not a
     // platform restriction and does not split a plugin.
-    val variants = layoutsByMainModule.getValue(mainModule)
+    val (published, variants) = layoutsByMainModule.getValue(mainModule).partition { it in publishedLayouts }
     val entries = ArrayList<PluginDescriptorEntry>()
     val claimant = HashMap<String, String>()
+    // A published variant serves no distribution, so it claims no platform. Its leaf is neutral.
+    for (layout in published) {
+      entries.add(planEntry(
+        index = index,
+        mainModule = mainModule,
+        layout = layout,
+        variant = LayoutVariant(variant = "", os = null, arch = null),
+        outputProvider = outputProvider,
+        bazelTargets = bazelTargets,
+        contentModuleFilter = pluginContentModuleFilter,
+        modeContentModuleFilters = modeContentModuleFilters,
+        testPlugin = testPluginsByMainModule.get(mainModule),
+        embeddedProductDescriptor = null,
+        closureOf = closureOf,
+        published = true,
+      ))
+    }
     for (layout in variants) {
       val restriction = when (val answer = layoutVariant(layout, marketplaceAlone = variants.size == 1)) {
         is VariantResult.Selected -> answer.variant
@@ -482,7 +506,7 @@ internal fun collectPluginDescriptorPlan(
         closureOf = closureOf,
       ))
     }
-    entries.sortBy { it.variant }
+    entries.sortWith(compareBy({ it.published }, { it.variant }))
     return entries
   }
 
@@ -962,6 +986,7 @@ private fun planEntry(
     rootLoadPath: String,
     isContentModuleIncluded: (DeclaredContentModule) -> Boolean,
   ) -> PluginDescriptorClosure,
+  published: Boolean = false,
 ): PluginDescriptorEntry {
   fun unstatable(detail: String): Nothing {
     error(unplannableDescriptorMessage(mainModule, variant.variant, detail))
@@ -1085,6 +1110,7 @@ private fun planEntry(
     contentModules = closure.declaredContentModules,
     embeddedProductDescriptor = embeddedProductDescriptor,
     modeRefusedContentModules = modeRefusedContentModules,
+    published = published,
   )
 }
 
@@ -1436,6 +1462,7 @@ private data class ProductInfoValues(val mode: String) {
  * markers, and the OS-specific ones state different versions. `dist_plugin_descriptor.bzl` composes the same key.
  */
 internal fun planEntryKey(entry: PluginDescriptorEntry): String = when {
+  entry.published -> "${entry.mainModule}/published"
   entry.variant.isEmpty() -> entry.mainModule
   else -> "${entry.mainModule}/${entry.variant}"
 }

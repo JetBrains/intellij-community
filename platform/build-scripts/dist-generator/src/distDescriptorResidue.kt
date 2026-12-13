@@ -38,9 +38,16 @@ internal class DescriptorResidueClasses(
   val baseline: PluginDescriptorEntry
     get() = classes.first().first().entry
 
+  /**
+   * Whether the baseline class reads the plugin's own home. A published variant never does: every class of it reads its
+   * product package, so the plugin's own section stays the same when a product publishes the variant.
+   */
+  val ownsHome: Boolean
+    get() = !baseline.published
+
   /** Every entry outside the baseline class, in class order and then in product order. */
   val divergent: List<ProductDescriptorEntry>
-    get() = classes.drop(1).flatten()
+    get() = classes.drop(if (ownsHome) 1 else 0).flatten()
 
   /** Whether [product] plans the plugin. */
   fun plans(product: String): Boolean = classes.any { entries -> entries.any { it.product == product } }
@@ -49,7 +56,7 @@ internal class DescriptorResidueClasses(
   fun isBaseline(product: String): Boolean {
     for ((index, entries) in classes.withIndex()) {
       if (entries.any { it.product == product }) {
-        return index == 0
+        return index == 0 && ownsHome
       }
     }
     error("Product '$product' does not plan '${planEntryKey(baseline)}'")
@@ -63,7 +70,7 @@ internal class DescriptorResidueClasses(
   fun home(product: String): String? {
     for ((index, entries) in classes.withIndex()) {
       if (entries.any { it.product == product }) {
-        return if (index == 0) null else entries.first().product
+        return if (index == 0 && ownsHome) null else entries.first().product
       }
     }
     error("Product '$product' does not plan '${planEntryKey(baseline)}'")
@@ -123,7 +130,7 @@ internal fun descriptorEntryState(entry: PluginDescriptorEntry): List<Any?> {
     entry.libraryDescriptorRows.map { listOf(it.loadPath, it.moduleName, it.libraryName) },
     entry.libraryDescriptors.map { it.loadPath to it.containerLabel },
     entry.markers.toList(), entry.versionSuffix, entry.compatibleBuildRange, entry.derivesOsArchStamps, entry.embedsContentModules,
-    entry.exactVersion, entry.retainProductDescriptor, entry.directoryName,
+    entry.exactVersion, entry.retainProductDescriptor, entry.directoryName, entry.published,
     entry.contentModules.map { listOf(it.name, it.isOptional, it.loading) },
     entry.modeRefusedContentModules.toSortedMap().mapValues { it.value.toList() },
   )

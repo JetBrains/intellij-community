@@ -285,6 +285,25 @@ class DistUnplannablePluginsTest {
     )
 
     assertThat(requests.map { it.variant.id to it.layout }).containsExactly("linux_x64" to linux, "mac_aarch64" to mac)
+
+    // An installer product also plans the marketplace layout as the published variant on each platform.
+    val published = enumerateDistPluginRequests(
+      product = "idea",
+      properties = properties,
+      bundledPluginModules = emptyList(),
+      variants = listOf(linuxX64, macAarch64),
+      additionalModules = emptyList(),
+      extraPluginModules = emptyList(),
+      updateModules = listOf("intellij.native"),
+      plansPublishedVariants = true,
+    )
+    assertThat(published.map { listOf(it.variant.id, it.layout, it.tier, it.published) }).containsExactly(
+      listOf("linux_x64", linux, DistPluginTier.ADDITIONAL, false),
+      listOf("linux_x64", marketplace, DistPluginTier.PUBLISHED, true),
+      listOf("mac_aarch64", mac, DistPluginTier.ADDITIONAL, false),
+      listOf("mac_aarch64", marketplace, DistPluginTier.PUBLISHED, true),
+    )
+    assertThat(published.map { it.key }.toSet()).hasSize(4)
   }
 
   @Test
@@ -516,8 +535,8 @@ class DistUnplannablePluginsTest {
     assertThat(properties.productLayout.pluginLayouts.value).doesNotContain(auto)
   }
 
-  /** The plan entry of [layout] with the facts the layout states and no descriptor row. */
-  private fun descriptorEntry(layout: PluginLayout): PluginDescriptorEntry {
+  /** The plan entry of [layout] with the facts the layout states and no descriptor row. [published] marks the published variant. */
+  private fun descriptorEntry(layout: PluginLayout, published: Boolean = false): PluginDescriptorEntry {
     val facts = statedDescriptorFacts(layout.mainModule, "", layout, null, null)
     return PluginDescriptorEntry(
       mainModule = layout.mainModule,
@@ -539,6 +558,7 @@ class DistUnplannablePluginsTest {
       retainProductDescriptor = false,
       directoryName = null,
       layout = layout,
+      published = published,
     )
   }
 
@@ -732,6 +752,30 @@ class DistUnplannablePluginsTest {
       entry("//a:resources/META-INF/a.xml", "META-INF/a.xml"),
       entry("//d:resources/intellij.d.xml", "intellij.other.xml"),
     )
+  }
+
+  @Test
+  fun `a published variant has no baseline leaf, and its leaf goes to the product package of the first product`() {
+    val layout = plainLayout("intellij.x")
+    val plans = listOf(
+      PluginDescriptorPlan(platformPrefix = "idea", plugins = listOf(descriptorEntry(layout, published = true))),
+      PluginDescriptorPlan(platformPrefix = "server", plugins = listOf(descriptorEntry(layout, published = true))),
+    )
+
+    val classes = computeDescriptorResidueClasses(plans, productOrder = listOf("idea", "server"))
+    val packages = collectCrossHalfDescriptorPackages(verdicts(ownLeaf = "@community//plugins/x:intellij.x_dev_descriptor"), classes, planLabel = { it }, conventionalLabel = { null }, half = CommunityDistHalf)
+
+    val residue = classes.getValue("intellij.x/published")
+    assertThat(residue.ownsHome).isFalse()
+    assertThat(residue.isBaseline("idea")).isFalse()
+    assertThat(residue.home("idea")).isEqualTo("idea")
+    assertThat(residue.divergent.map { it.product }).containsExactly("idea", "server")
+    assertThat(packages.files(emptyMap()).keys).containsExactly("build/dist-descriptors/intellij.x/idea/BUILD.bazel")
+    for (plan in plans) {
+      val entry: PluginDescriptorEntry = plan.plugins.single()
+      assertThat(packages.sharedDeclaration(entry)).isNull()
+      assertThat(packages.productDeclaration(plan.platformPrefix, entry)?.label).isEqualTo("//build/dist-descriptors/intellij.x/idea:intellij.x_dev_descriptor")
+    }
   }
 
   @Test

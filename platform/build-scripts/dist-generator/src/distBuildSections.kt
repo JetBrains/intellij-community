@@ -160,7 +160,8 @@ internal class DistBuildSections private constructor(
       for (entry in plan.plugins) {
         check(keys.add(planEntryKey(entry))) { "Duplicate descriptor entry '${planEntryKey(entry)}' in '${plan.platformPrefix}'" }
         val ownRecord = verdicts.pluginRecords.get(entry.mainModule)
-        val ownLabel = ownRecord?.descriptorTargets?.get(entry.variant)
+        // The own section declares no leaf of a published variant, see `DescriptorResidueClasses.ownsHome`.
+        val ownLabel = if (entry.published) null else ownRecord?.descriptorTargets?.get(entry.variant)
         val shared = crossHalfDescriptorPackages.sharedDeclaration(entry)
         check(ownLabel == null || shared == null) { "Conflicting descriptor declarations for '${planEntryKey(entry)}'" }
         // A divergent product reads its product package. A baseline product reads the plugin's own leaf, or the plugin
@@ -284,7 +285,8 @@ internal class DistBuildSections private constructor(
     // product package, and products that pack alike share it, see `devPluginPackageProduct`. A plugin that keeps the
     // plan file gets a chain class for each differing plan text instead, see `renderGeneratedDistPluginExecutions`.
     val rank = half.splitProducts.withIndex().associate { (index, product) -> product to index }
-    val ordered = entries.sortedBy { rank.get(it.product) ?: Int.MAX_VALUE }
+    // A published variant keeps its plan file and has no component of a tier, so it decides no packaging.
+    val ordered = entries.filter { !it.published }.sortedBy { rank.get(it.product) ?: Int.MAX_VALUE }
     val decidedPlugins = HashSet<String>()
     val classified = ordered.map { entry ->
       val draft = pendingSections.get(entry.mainModule)
@@ -326,7 +328,7 @@ internal class DistBuildSections private constructor(
       }
     }
     simplePackagings.putAll(byPlugin)
-    bindIjPluginComponents(entries = entries, packagings = byPlugin)
+    bindIjPluginComponents(entries = ordered, packagings = byPlugin)
     for ((mainModule, draft) in pendingSections) {
       if (mainModule in ijPluginComponents) {
         continue
@@ -1059,6 +1061,9 @@ internal class DistSectionInputs private constructor(
             ofProduct.mapTo(HashSet()) { it.layout.mainModule }
           },
           refusals = refusals,
+          publishedLayoutsByProduct = boundRequests.filter { it.published }.groupBy(DistPluginRequest::product).mapValues { (_, ofProduct) ->
+            ofProduct.mapTo(Collections.newSetFromMap(IdentityHashMap())) { it.layout }
+          },
         )
       }
       // A refused update plugin and a hold-out leave before the residue classes, so neither renders a plan file.
@@ -1160,6 +1165,7 @@ internal class DistSectionInputs private constructor(
       }
       val descriptorEntries = HashMap<String, MutableList<PluginDescriptorEntry>>()
       for (classes in residueClasses.values) {
+        if (!classes.ownsHome) continue
         val leaf = classes.baseline
         descriptorEntries.computeIfAbsent(leaf.mainModule) { ArrayList() }.add(leaf)
       }

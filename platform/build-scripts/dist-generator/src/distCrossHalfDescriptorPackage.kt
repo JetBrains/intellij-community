@@ -50,6 +50,7 @@ private fun snapshotDescriptorEntry(entry: PluginDescriptorEntry): PluginDescrip
     layout = entry.layout,
     contentModules = immutableDescriptorList(entry.contentModules.map { DeclaredContentModule(it.name, it.isOptional, it.loading) }),
     modeRefusedContentModules = Collections.unmodifiableMap(entry.modeRefusedContentModules.mapValuesTo(TreeMap()) { immutableDescriptorList(it.value) }),
+    published = entry.published,
   )
 }
 
@@ -239,15 +240,15 @@ internal fun collectCrossHalfDescriptorPackages(
   for ((key, residue) in classes) {
     val baseline = residue.baseline
     // One leaf per (plugin, variant), and one plugin's leaves in one package. Equal entries of several products render
-    // this one leaf once.
-    if (verdicts.ownDescriptorTarget(mainModule = baseline.mainModule, variant = baseline.variant) == null) {
+    // this one leaf once. A class without the own home has no baseline leaf, see [DescriptorResidueClasses.ownsHome].
+    if (residue.ownsHome && verdicts.ownDescriptorTarget(mainModule = baseline.mainModule, variant = baseline.variant) == null) {
       val target = CrossHalfDescriptorTarget(entry = baseline, product = null)
       check(shared.put(key, target.declaration) == null) { "Duplicate descriptor declaration for '$key'" }
       targetsByPackage.computeIfAbsent(crossHalfPackagePath(baseline.mainModule, product = null)) { ArrayList() }.add(target)
     }
     // One leaf per divergent class, in the product package of its home. Every product of the class states the same
     // residue, so each one reads that leaf through a declaration of its own entry.
-    for (divergentClass in residue.classes.drop(1)) {
+    for (divergentClass in residue.classes.drop(if (residue.ownsHome) 1 else 0)) {
       val home = divergentClass.first()
       val target = CrossHalfDescriptorTarget(entry = home.entry, product = home.product)
       targetsByPackage.computeIfAbsent(crossHalfPackagePath(home.entry.mainModule, product = home.product)) { ArrayList() }.add(target)

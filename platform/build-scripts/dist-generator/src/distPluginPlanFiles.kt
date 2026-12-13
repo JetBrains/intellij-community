@@ -47,9 +47,14 @@ internal class DistPluginPlanFiles private constructor(
   bindings: Map<DistPluginPlanKey, EmittedRecord>,
   homes: Map<String, DistPluginPlanHome>,
   exportedFiles: Map<String, List<String>>,
+  publishedPaths: Set<String>,
 ) {
   @JvmField
   val files: Map<String, String> = Collections.unmodifiableMap(TreeMap(files))
+
+  /** The paths of [files] that hold a published variant, see [DistPluginPlanKey.published]. */
+  @JvmField
+  val publishedPaths: Set<String> = Collections.unmodifiableSet(TreeSet(publishedPaths))
   private val bindings = Collections.unmodifiableMap(HashMap(bindings))
 
   @JvmField
@@ -59,7 +64,7 @@ internal class DistPluginPlanFiles private constructor(
   val exportedFiles: Map<String, List<String>> = Collections.unmodifiableMap(TreeMap(exportedFiles))
 
   /** Direct file maps are inert. Collection binds the emitted files to their owner records. */
-  constructor(files: Map<String, String>, updates: DistPluginPlanUpdates) : this(files, updates, emptyMap(), emptyMap(), emptyMap())
+  constructor(files: Map<String, String>, updates: DistPluginPlanUpdates) : this(files, updates, emptyMap(), emptyMap(), emptyMap(), emptySet())
 
   /** The plan home of [mainModule], which has at least one emitted plan file. */
   fun home(mainModule: String): DistPluginPlanHome {
@@ -135,7 +140,8 @@ internal class DistPluginPlanFiles private constructor(
      * Two products may plan one plugin. Products whose texts are equal share one text class and its files. The first
      * class in [productOrder] is the baseline, and it names the files above. Every other class writes
      * `<plugin>.<class>[.<platform>].dev-plan.json`, named after its first product, and the census prints
-     * `kept <plugin> for <product>`.
+     * `kept <plugin> for <product>`. The published variant of a product has a plan product of its own, see
+     * [DistPluginPlanKey.planProduct], and it is never the baseline class.
      *
      * The baseline files sit in the plugin's plan home, see [distPluginPlanHome]. The home is resolved over the texts
      * of every product, so one plugin has one home. The file of another class names a product, so for a community
@@ -165,12 +171,13 @@ internal class DistPluginPlanFiles private constructor(
       val bindings = HashMap<DistPluginPlanKey, EmittedRecord>()
       val homes = TreeMap<String, DistPluginPlanHome>()
       val exportedFiles = TreeMap<String, List<String>>()
+      val publishedPaths = TreeSet<String>()
       val reusedHomes = TreeMap<String, DistPluginPlanHome>()
       val identities = HashMap<List<String>, DistPluginPlanKey>()
       val paths = HashMap<String, DistPluginPlanKey>()
       for ((position, entry) in planTexts.sorted.withIndex()) {
         val key = entry.key
-        val components = listOf(half.caseSafeProductName(key.product), key.plugin, key.variant)
+        val components = listOf(half.caseSafeProductName(key.planProduct), key.plugin, key.variant)
         validatePlanIdentity(key.product)
         validatePlanIdentity(components.first())
         validatePlanIdentity(key.plugin)
@@ -205,16 +212,24 @@ internal class DistPluginPlanFiles private constructor(
           val texts = textsByProduct.getValue(product)
           val existingClass = classes.get(texts.files)
           val shared = existingClass != null
+          // A published variant never takes the baseline files, so the plugin's plan home holds no file of it.
+          val published = group.keys.first().published
           val planClass = when {
             existingClass != null -> existingClass
-            classes.isEmpty() -> ""
+            classes.isEmpty() && !published -> ""
             else -> {
               println("kept $plugin for $product: its plan text differs from the text of ${textsByProduct.keys.first()}")
               half.caseSafeProductName(product)
             }
           }
           if (existingClass == null) classes.put(texts.files, planClass)
-          val planHome = if (planClass.isEmpty()) home else classHome
+          // A reused home is a community package that this run does not write, so a published variant goes to the
+          // product package there.
+          val planHome = when {
+            planClass.isEmpty() -> home
+            published && reusedHome != null -> crossHalfPlanHome(plugin)
+            else -> classHome
+          }
           val classSuffix = if (planClass.isEmpty()) "" else ".$planClass"
           val foldedFileName = "$plugin$classSuffix$PLAN_FILE_SUFFIX"
           val fold = texts.fold
@@ -224,6 +239,7 @@ internal class DistPluginPlanFiles private constructor(
             val owner = group.keys.first { it.variant in fold.valuesByPlatform }
             require(paths.putIfAbsent(devBuildPathIdentity(path), owner) == null) { "Plugin projection paths collide at '$path'" }
             files.put(path, fold.body)
+            if (published) publishedPaths.add(path)
             if (planHome === home) pluginFileNames.add(foldedFileName)
           }
           for ((key, record) in group) {
@@ -245,6 +261,7 @@ internal class DistPluginPlanFiles private constructor(
               if (!shared) {
                 require(paths.putIfAbsent(devBuildPathIdentity(path), key) == null) { "Plugin projection paths collide at '$path'" }
                 files.put(path, text)
+                if (published) publishedPaths.add(path)
                 if (planHome === home) pluginFileNames.add(fileName)
               }
               val labels = DistPluginExecutionGraphLabels(planHome.label(fileName), planClass = planClass)
@@ -264,7 +281,7 @@ internal class DistPluginPlanFiles private constructor(
         files = files.filterKeys { it.substringBeforeLast('/', "") !in reusedDirectories },
         sweepDirectories = planSweepDirectories(projectRoot, index, planHomes),
       )
-      return DistPluginPlanFiles(files, updates, bindings, homes, exportedFiles)
+      return DistPluginPlanFiles(files, updates, bindings, homes, exportedFiles, publishedPaths)
     }
   }
 }
@@ -460,7 +477,7 @@ internal class DistPluginPlanTexts private constructor(
   @JvmField val productOrder: List<String>,
   /** The records sorted by plugin, then by product rank, product and variant. */
   @JvmField val sorted: List<Map.Entry<DistPluginPlanKey, DistPluginPlanRecord>>,
-  /** The records of [sorted], grouped by plugin and then by product, in the order of [sorted]. */
+  /** The records of [sorted], grouped by plugin and then by plan product, see [DistPluginPlanKey.planProduct], in the order of [sorted]. */
   @JvmField val groups: Map<String, Map<String, Map<DistPluginPlanKey, DistPluginPlanRecord>>>,
   private val texts: Map<DistPluginPlanKey, PreparedPlanText>,
   private val validationFailures: List<RuntimeException?>,
@@ -496,12 +513,13 @@ internal class DistPluginPlanTexts private constructor(
       val rank = order.withIndex().associate { (index, product) -> product to index }
       // The sort puts the products of one plugin together, the baseline product first. The platform records of one
       // product follow each other in the alphabetical order, which is `HOST_PLATFORMS` order.
+      // A published variant has a plan product of its own, which no product order names, so it sorts last.
       val sorted = records.entries.sortedWith(
-        compareBy({ it.key.plugin }, { rank.get(it.key.product) ?: Int.MAX_VALUE }, { it.key.product }, { it.key.variant })
+        compareBy({ it.key.plugin }, { rank.get(it.key.planProduct) ?: Int.MAX_VALUE }, { it.key.planProduct }, { it.key.variant })
       )
       val groups = LinkedHashMap<String, LinkedHashMap<String, LinkedHashMap<DistPluginPlanKey, DistPluginPlanRecord>>>()
       for ((key, record) in sorted) {
-        groups.computeIfAbsent(key.plugin) { LinkedHashMap() }.computeIfAbsent(key.product) { LinkedHashMap() }.put(key, record)
+        groups.computeIfAbsent(key.plugin) { LinkedHashMap() }.computeIfAbsent(key.planProduct) { LinkedHashMap() }.put(key, record)
       }
       val prepared = sorted.mapConcurrent { (key, record) ->
         var text: String? = null

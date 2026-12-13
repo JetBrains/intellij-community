@@ -343,7 +343,9 @@ internal fun computeDistPluginExecutions(
     val reused = buildSpan("plugin executions: decide upstream reuse") {
       // The plan files keyed by directory, then by file name, in path order.
       val filesByDirectory = HashMap<String, LinkedHashMap<String, String>>()
+      // A published variant is no file of the community half, so the reuse decision leaves it out.
       for ((path, text) in firstFiles.files) {
+        if (path in firstFiles.publishedPaths) continue
         filesByDirectory.computeIfAbsent(path.substringBeforeLast('/', missingDelimiterValue = "")) { LinkedHashMap() }.put(path.substringAfterLast('/'), text)
       }
       firstFiles.homes.keys.filterTo(TreeSet()) { plugin ->
@@ -420,7 +422,7 @@ internal fun computeDistPlan(
   val crossHalfPluginTargets = renderCrossHalfDevPluginTargets(sections)
   val crossHalfPluginCalls = TreeMap<String, String>()
   for (call in pluginExecutions.calls.values) {
-    val text = call.crossHalfText ?: continue
+    val text = call.productPackageText ?: continue
     check(crossHalfPluginCalls.put(call.crossHalfPath, text) == null) { "Two complex plugins render into '${call.crossHalfPath}'" }
   }
   val verdicts = sections.verdicts
@@ -445,6 +447,7 @@ internal fun computeDistPlan(
       communityProducts = communityProducts,
       updatePluginModules = sections.updatePluginModules,
       platformComponents = pluginExecutions.platformComponents,
+      publishedComponents = pluginExecutions.publishedComponents,
     )
   }
   val sortedProducts = collected.products.sortedBy(ProductComponentPlan::platformPrefix)
@@ -627,8 +630,9 @@ private fun renderCrossHalfDevPluginTargets(sections: DistBuildSections): Map<St
   val plans = sections.descriptorPlans.associateBy(PluginDescriptorPlan::platformPrefix)
   val result = TreeMap<String, String>()
   for (entry in sections.pluginPlanEntries) {
-    // The component of such a plugin is its `ij_plugin` target, so the plugin has no `dev_plugin`.
-    if (sections.isIjPluginComponent(entry.mainModule)) continue
+    // The component of such a plugin is its `ij_plugin` target, so the plugin has no `dev_plugin`. A published variant
+    // keeps its plan file, so it has no `dev_plugin` either.
+    if (entry.published || sections.isIjPluginComponent(entry.mainModule)) continue
     val packaging = sections.simplePackaging(entry.mainModule, entry.product) ?: continue
     val path = when {
       sections.readsProductPackage(entry.mainModule, entry.product) -> {
@@ -942,6 +946,7 @@ internal fun collectPluginDescriptorPlans(
   embeddedClasses: DistEmbeddedFrontendClasses,
   updateOnlyByProduct: Map<String, Set<String>> = emptyMap(),
   refusals: DistUpdateRefusals? = null,
+  publishedLayoutsByProduct: Map<String, Set<PluginLayout>> = emptyMap(),
 ): List<PluginDescriptorPlan> {
   val splitModes = products
     .filter { it.name in half.splitDistributions }
@@ -989,6 +994,7 @@ internal fun collectPluginDescriptorPlans(
       refuseUpdate = { mainModule, reason ->
         checkNotNull(refusals) { reason }.add(product.name, mainModule, DistUpdateRefusalStage.DESCRIPTOR_PLAN, reason)
       },
+      publishedLayouts = publishedLayoutsByProduct.get(product.name).orEmpty(),
     )
   }.filterNotNull()
   checkEmbeddedDescriptorClassesPlanAlike(plans)
@@ -1247,6 +1253,8 @@ private fun collectDescriptorFiles(
   updatePluginModules: Map<String, List<String>>,
   /** The main modules of each product whose component is one label per host platform. */
   platformComponents: Map<String, Set<String>>,
+  /** The label of the published variant of each plugin, keyed by product and main module, see [DistPluginRequest.published]. */
+  publishedComponents: Map<String, Map<String, String>> = emptyMap(),
 ): CollectedPlan {
   val contentByProduct = walk.contentByProduct
   // In the product order, so the first product of a group of equal plans names the shared action, as an embedded
@@ -1312,6 +1320,7 @@ private fun collectDescriptorFiles(
       pluginDescriptorPlan = pluginDescriptorPlans.firstOrNull { it.platformPrefix == product.name },
       updatePluginModules = updatePluginModules.get(product.name).orEmpty(),
       platformComponents = platformComponents.get(product.name).orEmpty(),
+      publishedComponents = publishedComponents.get(product.name).orEmpty(),
     )
   }
   // The label of a set member is written once here, and a product body keeps only the labels no set carries, see
@@ -1617,6 +1626,8 @@ private fun collectComponentPlan(
   updatePluginModules: List<String>,
   /** The main modules of the product whose component is one label per host platform. */
   platformComponents: Set<String>,
+  /** The label of the published variant of each plugin of the product, keyed by main module, see [DistPluginRequest.published]. */
+  publishedComponents: Map<String, String> = emptyMap(),
 ): ProductComponentPlan? {
   val config = half.splitDistributions.get(product.name) ?: return null
   val properties = product.properties as? ProductProperties
@@ -2050,7 +2061,12 @@ private fun collectComponentPlan(
     },
     installerArtifactNames = installerArtifactNames,
     installerZkm = installerZkm,
-    installerPluginZips = if (config.installer) installerPluginZips(publishedPluginLayouts, platformComponents) else null,
+    installerPluginZips = if (config.installer) {
+      installerPluginZips(publishedPluginLayouts, platformComponents, publishedComponents.mapValues { index.planLabel(it.value) })
+    }
+    else {
+      null
+    },
     ideaProperties = index.planLabel(half.baseIdeaProperties(product.name, languageServerBase = launchModel.ideaProperties.languageServerBase)),
     windowsGuiLauncher = windowsCustomizer?.includeGuiLauncher == true,
     windowsConsoleLauncher = windowsCustomizer?.includeConsoleLauncher == true,

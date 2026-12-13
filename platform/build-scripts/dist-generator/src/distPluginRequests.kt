@@ -6,6 +6,7 @@ import com.intellij.platform.buildScripts.pluginModelTool.PluginSymbolicVariant
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
+import org.jetbrains.intellij.build.PluginBundlingRestrictions
 import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.dev.devModePluginCandidates
 import org.jetbrains.intellij.build.impl.PluginLayout
@@ -31,6 +32,12 @@ enum class DistPluginTier(@JvmField val key: String) {
    * half plans it, so the other half can reuse its section. It gets no component.
    */
   REGISTRY("registry"),
+
+  /**
+   * The marketplace layout that an installer product publishes beside the per-platform layouts of an update plugin. The
+   * half plans it as a published variant, see [DistPluginRequest.published]. It gets no component of a tier.
+   */
+  PUBLISHED("published"),
 }
 
 /** The tiers that get a component in `DIST_PLUGIN_COMPONENTS`, in the order of the Starlark keys. */
@@ -51,9 +58,14 @@ data class DistPluginRequest(
    * a request does not stop the run at once. The run collects it, see [DistUpdateRefusals].
    */
   @JvmField val updateOnly: Boolean = false,
+  /**
+   * Whether the request plans the published variant of the plugin: the marketplace layout that the installers publish
+   * beside the per-platform layouts. Such a request has the tier [DistPluginTier.PUBLISHED].
+   */
+  @JvmField val published: Boolean = false,
 ) {
   val key: DistPluginPlanKey
-    get() = DistPluginPlanKey(product, layout.mainModule, variant.id)
+    get() = DistPluginPlanKey(product, layout.mainModule, variant.id, published)
 }
 
 /**
@@ -62,7 +74,8 @@ data class DistPluginRequest(
  * [additionalModules] are the modules the run configurations of the product name, see [distRunConfigurationModules].
  * [testPlugins] are the Product DSL test plugins that such a module can be. [registryModules] are the registry layouts
  * that the product plans in the registry tier. [updateModules] are the update plugins of the product, and
- * [refuseUpdate] takes the refusal of each one that only the update set names.
+ * [refuseUpdate] takes the refusal of each one that only the update set names. [plansPublishedVariants] says that the
+ * product publishes its update plugins from installers, see [DistPluginRequest.published].
  */
 internal fun enumerateDistPluginRequests(
   product: DiscoveredProduct,
@@ -75,6 +88,7 @@ internal fun enumerateDistPluginRequests(
   registryModules: Collection<String> = emptyList(),
   updateModules: Collection<String> = emptyList(),
   refuseUpdate: (mainModule: String, reason: String) -> Unit = ::throwUpdateRefusal,
+  plansPublishedVariants: Boolean = false,
 ): List<DistPluginRequest> {
   val properties = requireNotNull(product.properties as? ProductProperties) { "Split product '${product.name}' has no ProductProperties" }
   val configuredAdditionalModules = LinkedHashSet(extraPluginModules)
@@ -92,6 +106,7 @@ internal fun enumerateDistPluginRequests(
     registryModules = registryModules,
     updateModules = updateModules,
     refuseUpdate = refuseUpdate,
+    plansPublishedVariants = plansPublishedVariants,
   )
 }
 
@@ -114,6 +129,10 @@ private fun throwUpdateRefusal(@Suppress("UNUSED_PARAMETER") mainModule: String,
  * publishes, so a marketplace layout is selectable, see [devModePluginCandidates]. A run configuration or the hand list
  * can name it too, and then its refusal stops the run. [refuseUpdate] takes the refusal of each module that only the
  * update set names, and the module gets no request.
+ *
+ * With [plansPublishedVariants], an update plugin whose request takes a per-platform layout and that has a marketplace
+ * layout gets a second request on each platform: the published variant, see [DistPluginRequest.published]. The
+ * installers publish that layout as one zip for every platform, as the old update path publishes it.
  */
 @ApiStatus.Internal
 fun enumerateDistPluginRequests(
@@ -128,6 +147,7 @@ fun enumerateDistPluginRequests(
   registryModules: Collection<String> = emptyList(),
   updateModules: Collection<String> = emptyList(),
   refuseUpdate: (mainModule: String, reason: String) -> Unit = ::throwUpdateRefusal,
+  plansPublishedVariants: Boolean = false,
 ): List<DistPluginRequest> {
   require(product.isNotBlank()) { "A plugin request requires a product identity" }
   require(variants.isNotEmpty()) { "Split product '$product' requires at least one platform variant" }
@@ -251,6 +271,20 @@ fun enumerateDistPluginRequests(
     checkDistPluginRequestCompleteness(requests, product, properties, variant, selected, tiers)
     result.addAll(requests)
     requested.addAll(tiers.keys)
+    if (plansPublishedVariants) {
+      for (layout in selected) {
+        val marketplace = publishedMarketplaceLayout(layout, updateLayouts.get(layout.mainModule) ?: continue) ?: continue
+        result.add(DistPluginRequest(
+          product = product,
+          properties = properties,
+          tier = DistPluginTier.PUBLISHED,
+          variant = variant,
+          layout = marketplace,
+          updateOnly = layout.mainModule in updateOnly,
+          published = true,
+        ))
+      }
+    }
   }
   val withoutVariant = additionalOnly.filter { it !in requested && it !in update }
   check(withoutVariant.isEmpty()) { "No platform variant selects the additional plugin modules of '$product': $withoutVariant" }
@@ -263,6 +297,17 @@ fun enumerateDistPluginRequests(
     refuseUpdate(mainModule, reason)
   }
   return java.util.List.copyOf(if (refused.isEmpty()) result else result.filter { it.layout.mainModule !in refused })
+}
+
+/**
+ * The marketplace layout of [layouts] that the installers publish beside the selected per-platform [selected] layout, or
+ * `null`. A selected marketplace layout is the published layout itself, so it has no second one.
+ */
+private fun publishedMarketplaceLayout(selected: PluginLayout, layouts: List<PluginLayout>): PluginLayout? {
+  if (selected.bundlingRestrictions == PluginBundlingRestrictions.MARKETPLACE) {
+    return null
+  }
+  return layouts.singleOrNull { it.bundlingRestrictions == PluginBundlingRestrictions.MARKETPLACE }
 }
 
 /** The one tier of a selected plugin. A plugin in two of the populations, or in none, has no tier. */
