@@ -120,8 +120,9 @@ internal class ProjectEditorTree(
     _closingProjects.update { it - project }
   }
 
+  /** The editor dock container of this tree. `null` until [initJob] creates the main splitters. */
   val dockContainer: DockContainer?
-    get() = dockable.value
+    get() = if (initJob.isCompleted) dockable.value else null
 
   init {
     coroutineScope.launch {
