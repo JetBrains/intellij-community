@@ -68,6 +68,7 @@ intellij.completionMlRankingModels.tests
 intellij.compose.ide.plugin.codeInsight.tests
 intellij.compose.ide.plugin.projectStructureTests
 intellij.compose.ide.plugin.resources.tests
+intellij.compose.ide.plugin.shared.tests
 intellij.configurationScript.test.java
 intellij.configurationScript.tests
 intellij.copyright.tests
