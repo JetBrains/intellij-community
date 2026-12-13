@@ -6,6 +6,7 @@ import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
 import com.intellij.platform.bazel.runfiles.BazelLabel;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
 import com.intellij.testFramework.common.BazelTestUtil;
@@ -22,9 +23,16 @@ import java.util.List;
 @TestDataPath("$CONTENT_ROOT/testData/codeInsight/pluginXml")
 public class KtPluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
   @Override
+  protected boolean runInDispatchThread() {
+    return false;
+  }
+
+  @Override
   protected void setUp() throws Exception {
-    super.setUp();
-    myFixture.enableInspections(PluginXmlDomInspection.class);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      super.setUp();
+      myFixture.enableInspections(PluginXmlDomInspection.class);
+    });
   }
 
   @Override
@@ -47,26 +55,24 @@ public class KtPluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     moduleBuilder.addLibrary("platform-analysis", PathUtil.getJarPathForClass(CompletionContributorEP.class));
   }
 
-  private void doHighlightingTest(String... filePaths) {
-    myFixture.testHighlighting(true, false, false, filePaths);
-  }
-
   public void testLanguageAttributeHighlighting() {
-    configureLanguageAttributeTest();
-    doHighlightingTest("languageAttribute.xml", "MyLanguageAttributeEPBean.kt");
+    EdtTestUtil.runInEdtAndWait(() -> configureLanguageAttributeTest());
+    myFixture.testHighlighting(true, false, false, "languageAttribute.xml", "MyLanguageAttributeEPBean.kt");
   }
 
   public void testLanguageAttributeCompletion() {
-    configureLanguageAttributeTest();
-    myFixture.allowTreeAccessForFile(myFixture.copyFileToProject("MyLanguageAttributeEPBean.kt"));
-    myFixture.configureByFile("languageAttribute.xml");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      configureLanguageAttributeTest();
+      myFixture.allowTreeAccessForFile(myFixture.copyFileToProject("MyLanguageAttributeEPBean.kt"));
+      myFixture.configureByFile("languageAttribute.xml");
 
-    List<LookupElement> lookupElements = Arrays.stream(myFixture.complete(CompletionType.BASIC))
-      .sorted(Comparator.comparing(item -> item.getLookupString()))
-      .toList();
-    assertEquals(2, lookupElements.size());
-    assertLookupElement(lookupElements.get(0), "MyAnonymousLanguageID", "MyLanguage.MySubLanguage");
-    assertLookupElement(lookupElements.get(1), "MyLanguageID", "MyLanguage");
+      List<LookupElement> lookupElements = Arrays.stream(myFixture.complete(CompletionType.BASIC))
+        .sorted(Comparator.comparing(item -> item.getLookupString()))
+        .toList();
+      assertEquals(2, lookupElements.size());
+      assertLookupElement(lookupElements.get(0), "MyAnonymousLanguageID", "MyLanguage.MySubLanguage");
+      assertLookupElement(lookupElements.get(1), "MyLanguageID", "MyLanguage");
+    });
   }
 
   private static void assertLookupElement(LookupElement element, String lookupString, String typeText) {
