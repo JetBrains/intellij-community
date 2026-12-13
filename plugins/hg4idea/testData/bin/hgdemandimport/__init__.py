@@ -62,6 +62,8 @@ IGNORES = {
     '_weakrefset',
     'warnings',
     'threading',
+    # threading imports it at the top since Python 3.14
+    '_contextvars',
 }
 
 _pypy = '__pypy__' in sys.builtin_module_names
