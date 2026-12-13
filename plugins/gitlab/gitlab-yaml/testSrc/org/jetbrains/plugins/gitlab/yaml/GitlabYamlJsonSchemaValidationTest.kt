@@ -3,11 +3,14 @@ package org.jetbrains.plugins.gitlab.yaml
 
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.jsonSchema.JsonSchemaHighlightingTestFixture
 import org.jetbrains.yaml.schema.YamlJsonSchemaHighlightingInspection
 
 internal class GitlabYamlJsonSchemaValidationTest : BasePlatformTestCase() {
-  override fun setUp() {
+  override fun runInDispatchThread(): Boolean = false
+
+  override fun setUp() = runInEdtAndWait {
     super.setUp()
     myFixture.enableInspections(YamlJsonSchemaHighlightingInspection::class.java)
     JsonSchemaHighlightingTestFixture.registerJsonSchema(myFixture, """
@@ -45,20 +48,24 @@ internal class GitlabYamlJsonSchemaValidationTest : BasePlatformTestCase() {
   }
 
   fun `test custom gitlab ci yaml tags does not produce warnings`() {
-    myFixture.configureByText(".gitlab-ci.yml", """
+    val text = """
       script:
         - !reference [.setup, script]
-    """.trimIndent())
+    """.trimIndent()
+    runInEdtAndWait { myFixture.configureByText(".gitlab-ci.yml", text) }
     myFixture.checkHighlighting(true, false, true)
   }
 
   fun `test unknown tag produces warning`() {
-    Registry.get("json.schema.use.networknt.validation").setValue(false, testRootDisposable)
-    myFixture.configureByText(".gitlab-ci.yml", """
+    val text = """
       script:
         - <warning descr="Schema validation: Incompatible types.
        Required one of: array, string.">!unknownTag [.setup, script]</warning>
-    """.trimIndent())
+    """.trimIndent()
+    runInEdtAndWait {
+      Registry.get("json.schema.use.networknt.validation").setValue(false, testRootDisposable)
+      myFixture.configureByText(".gitlab-ci.yml", text)
+    }
     myFixture.checkHighlighting(true, false, true)
   }
 }
