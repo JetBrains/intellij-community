@@ -38,6 +38,7 @@ intellij.python.community.tests.env
 intellij.python.community.tests.junit5
 intellij.python.community.tests.junit5.win
 intellij.python.markdown.tests
+intellij.python.pixi.test.env
 intellij.python.pyproject.tests
 intellij.python.sdk.tests
 intellij.tasks.tests.vcs
