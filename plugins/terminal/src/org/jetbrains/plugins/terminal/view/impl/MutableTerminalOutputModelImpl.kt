@@ -39,7 +39,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class MutableTerminalOutputModelImpl(
   override val document: Document,
   private val maxOutputLength: Int,
-) : MutableTerminalOutputModel {
+) : DocumentTerminalOutputModelBase(), MutableTerminalOutputModel {
 
   override var cursorOffset: TerminalOffset = TerminalOffset.ZERO
 
@@ -53,10 +53,10 @@ class MutableTerminalOutputModelImpl(
   private val listeners = CopyOnWriteArrayList<TerminalOutputModelListener>()
 
   @VisibleForTesting
-  var trimmedLinesCount: Long = 0
+  public override var trimmedLinesCount: Long = 0
 
   @VisibleForTesting
-  var trimmedCharsCount: Long = 0
+  public override var trimmedCharsCount: Long = 0
 
   @VisibleForTesting
   var firstLineTrimmedCharsCount: Int = 0
@@ -65,39 +65,8 @@ class MutableTerminalOutputModelImpl(
 
   private var isTypeAhead: Boolean = false
 
-  override val textLength: Int
-    get() = document.textLength
-
-  override val lineCount: Int
-    get() = lineCountImpl(document)
-
-  override val modificationStamp: Long
-    get() = modificationStampImpl(document)
-
-  override val startOffset: TerminalOffset
-    get() = TerminalOffset.of(trimmedCharsCount)
-
-  override val firstLineIndex: TerminalLineIndex
-    get() = TerminalLineIndex.of(trimmedLinesCount)
-
   private fun relativeOffset(offset: Int): TerminalOffset =
     TerminalOffset.of(trimmedCharsCount + offset)
-
-  override fun getLineByOffset(offset: TerminalOffset): TerminalLineIndex =
-    getLineByOffsetImpl(trimmedLinesCount, document, offset.toRelative())
-
-  override fun getStartOfLine(line: TerminalLineIndex): TerminalOffset =
-    getStartOfLineImpl(trimmedCharsCount, document, line.toRelative())
-
-  override fun getEndOfLine(line: TerminalLineIndex, includeEOL: Boolean): TerminalOffset =
-    getEndOfLineImpl(trimmedCharsCount, document, line.toRelative(), includeEOL)
-
-  override fun getText(start: TerminalOffset, end: TerminalOffset): CharSequence =
-    getTextImpl(document, start.toRelative(), end.toRelative())
-
-  private fun TerminalOffset.toRelative(): Int = (this - startOffset).toInt()
-
-  private fun TerminalLineIndex.toRelative(): Int = (this - firstLineIndex).toInt()
 
   override fun takeSnapshot(): TerminalOutputModelSnapshot =
     TerminalOutputModelSnapshotImpl((document as DocumentImpl).freeze(), trimmedCharsCount, trimmedLinesCount, cursorOffset)
@@ -808,73 +777,65 @@ private data class ModelChange(
   val newText: CharSequence,
 )
 
+/**
+ * The read access of a terminal output model over a [document] that has the first [trimmedCharsCount] chars
+ * and [trimmedLinesCount] lines of the output trimmed.
+ *
+ * [TerminalOutputModel] and [TerminalOutputModelSnapshot] are separate types,
+ * so each subclass implements its interface with these members.
+ */
 @ApiStatus.Internal
-class TerminalOutputModelSnapshotImpl(
-  private val document: FrozenDocument,
-  private val trimmedCharsCount: Long,
-  private val trimmedLinesCount: Long,
-  override val cursorOffset: TerminalOffset,
-) : TerminalOutputModelSnapshot {
-  override val textLength: Int
+sealed class DocumentTerminalOutputModelBase {
+  protected abstract val document: Document
+
+  protected abstract val trimmedCharsCount: Long
+
+  protected abstract val trimmedLinesCount: Long
+
+  val textLength: Int
     get() = document.textLength
 
-  override val lineCount: Int
-    get() = lineCountImpl(document)
+  val lineCount: Int
+    get() = document.lineCount.let { if (it > 0) it else 1 }
 
-  override val modificationStamp: Long
-    get() = modificationStampImpl(document)
+  val modificationStamp: Long
+    get() = document.modificationStamp
 
-  override val startOffset: TerminalOffset
+  val startOffset: TerminalOffset
     get() = TerminalOffset.of(trimmedCharsCount)
 
-  override val firstLineIndex: TerminalLineIndex
+  val firstLineIndex: TerminalLineIndex
     get() = TerminalLineIndex.of(trimmedLinesCount)
 
-  override fun getLineByOffset(offset: TerminalOffset): TerminalLineIndex =
-    getLineByOffsetImpl(trimmedLinesCount, document, offset.toRelative())
+  fun getLineByOffset(offset: TerminalOffset): TerminalLineIndex =
+    TerminalLineIndex.of(trimmedLinesCount + document.getLineNumber(offset.toRelative()))
 
-  override fun getStartOfLine(line: TerminalLineIndex): TerminalOffset =
-    getStartOfLineImpl(trimmedCharsCount, document, line.toRelative())
+  fun getStartOfLine(line: TerminalLineIndex): TerminalOffset =
+    TerminalOffset.of(trimmedCharsCount + document.getLineStartOffset(line.toRelative()))
 
-  override fun getEndOfLine(line: TerminalLineIndex, includeEOL: Boolean): TerminalOffset =
-    getEndOfLineImpl(trimmedCharsCount, document, line.toRelative(), includeEOL)
-
-  override fun getText(start: TerminalOffset, end: TerminalOffset): CharSequence =
-    getTextImpl(document, start.toRelative(), end.toRelative())
-
-  private fun TerminalOffset.toRelative(): Int = (this - startOffset).toInt()
-
-  private fun TerminalLineIndex.toRelative(): Int = (this - firstLineIndex).toInt()
-}
-
-private fun lineCountImpl(document: Document): Int = document.lineCount.let { if (it > 0) it else 1 }
-
-private fun modificationStampImpl(document: Document): Long = document.modificationStamp
-
-private fun getLineByOffsetImpl(trimmedLinesCount: Long, document: Document, relativeOffset: Int): TerminalLineIndex =
-  TerminalLineIndex.of(trimmedLinesCount + document.getLineNumber(relativeOffset))
-
-private fun getStartOfLineImpl(trimmedCharsCount: Long, document: Document, relativeLine: Int): TerminalOffset =
-  TerminalOffset.of(trimmedCharsCount + document.getLineStartOffset(relativeLine))
-
-private fun getEndOfLineImpl(
-  trimmedCharsCount: Long,
-  document: Document,
-  relativeLine: Int,
-  includeEOL: Boolean,
-): TerminalOffset {
-  var result = document.getLineEndOffset(relativeLine)
-  if (includeEOL && result < document.textLength) {
-    ++result
+  fun getEndOfLine(line: TerminalLineIndex, includeEOL: Boolean): TerminalOffset {
+    var result = document.getLineEndOffset(line.toRelative())
+    if (includeEOL && result < document.textLength) {
+      ++result
+    }
+    return TerminalOffset.of(trimmedCharsCount + result)
   }
-  return TerminalOffset.of(trimmedCharsCount + result)
+
+  fun getText(start: TerminalOffset, end: TerminalOffset): CharSequence =
+    document.immutableCharSequence.subSequence(start.toRelative(), end.toRelative())
+
+  protected fun TerminalOffset.toRelative(): Int = (this - startOffset).toInt()
+
+  protected fun TerminalLineIndex.toRelative(): Int = (this - firstLineIndex).toInt()
 }
 
-private fun getTextImpl(
-  document: Document,
-  relativeStart: Int,
-  relativeEnd: Int,
-): CharSequence = document.immutableCharSequence.subSequence(relativeStart, relativeEnd)
+@ApiStatus.Internal
+class TerminalOutputModelSnapshotImpl(
+  override val document: FrozenDocument,
+  override val trimmedCharsCount: Long,
+  override val trimmedLinesCount: Long,
+  override val cursorOffset: TerminalOffset,
+) : DocumentTerminalOutputModelBase(), TerminalOutputModelSnapshot
 
 private data class TerminalContentChangeEventImpl(
   override val model: MutableTerminalOutputModelImpl,

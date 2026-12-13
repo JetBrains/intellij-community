@@ -109,12 +109,7 @@ interface TerminalCommandBlock : TerminalBlockBase {
 fun TerminalCommandBlock.getTypedCommandText(model: TerminalOutputModel): String? {
   val start = commandStartOffset ?: return null
   val end = outputStartOffset ?: endOffset
-  if (start < model.startOffset || start > model.endOffset
-      || end < model.startOffset || end > model.endOffset
-      || start > end) {
-    return null
-  }
-  return model.getText(start, end).toString().trimEnd()
+  return model.getTextWithoutTrailingWhitespaceOrNull(start, end)
 }
 
 /**
@@ -127,12 +122,20 @@ fun TerminalCommandBlock.getTypedCommandText(model: TerminalOutputModel): String
 fun TerminalCommandBlock.getOutputText(model: TerminalOutputModel): String? {
   val start = outputStartOffset?.coerceAtLeast(model.startOffset) ?: return null
   val end = endOffset
-  if (start < model.startOffset || start > model.endOffset
-      || end < model.startOffset || end > model.endOffset
+  return model.getTextWithoutTrailingWhitespaceOrNull(start, end)
+}
+
+/**
+ * Returns the text between [start] and [end] without trailing whitespaces,
+ * or null if the range is out of the model bounds or [start] is after [end].
+ */
+private fun TerminalOutputModel.getTextWithoutTrailingWhitespaceOrNull(start: TerminalOffset, end: TerminalOffset): String? {
+  if (start < startOffset || start > endOffset
+      || end < startOffset || end > endOffset
       || start > end) {
     return null
   }
-  return model.getText(start, end).toString().trimEnd()
+  return getText(start, end).toString().trimEnd()
 }
 
 /**

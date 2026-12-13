@@ -12,12 +12,11 @@ import org.jetbrains.plugins.terminal.block.completion.spec.ShellDataGenerators.
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellDataGenerators.emptyListGenerator
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellRuntimeDataGenerator
 import java.util.function.Supplier
-import javax.swing.Icon
 
 internal class ShellCommandSpecImpl(
   override val name: String,
   override val displayName: String? = null,
-  private val descriptionSupplier: Supplier<@Nls String>? = null,
+  descriptionSupplier: Supplier<@Nls String>? = null,
   override val insertValue: String? = null,
   override val priority: Int = 50,
   override val requiresSubcommand: Boolean = false,
@@ -27,27 +26,10 @@ internal class ShellCommandSpecImpl(
   private val staticOptionsSupplier: () -> List<ShellOptionSpec> = { emptyList() },
   private val argumentsSupplier: () -> List<ShellArgumentSpec> = { emptyList() },
   private val parentNames: List<String> = emptyList()
-) : ShellCommandSpec {
+) : ShellSuppliedDescriptionSpecBase(descriptionSupplier, priority), ShellCommandSpec {
   override val options: List<ShellOptionSpec> by lazy { staticOptionsSupplier() }
   override val arguments: List<ShellArgumentSpec> by lazy { argumentsSupplier() }
 
-  override val description: String?
-    get() = descriptionSupplier?.get()
-
-  // the icon of command will be specified in the completion logic
-  override val icon: Icon? = null
-
-  override val prefixReplacementIndex: Int = 0
-
-  override val isHidden: Boolean = false
-
-  override val shouldEscape: Boolean = insertValue == null
-
-  init {
-    if (priority !in 0..100) {
-      error("Priority must be between 0 and 100")
-    }
-  }
 
   override val allOptionsGenerator: ShellRuntimeDataGenerator<List<ShellOptionSpec>> = createOptionsGenerator()
 

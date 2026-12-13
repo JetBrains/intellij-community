@@ -4,37 +4,15 @@ package org.jetbrains.plugins.terminal.block.completion.spec.json
 import com.intellij.terminal.completion.spec.ShellArgumentSpec
 import com.intellij.terminal.completion.spec.ShellOptionSpec
 import org.jetbrains.terminal.completion.ShellOption
-import javax.swing.Icon
 
 /**
  * @param [parentCommandNames] used to build cache key/debug name of the argument's generators
  */
 internal class ShellJsonBasedOptionSpec(
   override val name: String,
-  private val data: ShellOption,
+  override val data: ShellOption,
   private val parentCommandNames: List<String>
-) : ShellOptionSpec {
-  override val displayName: String?
-    get() = data.displayName
-
-  override val description: String?
-    get() = data.description
-
-  override val insertValue: String?
-    get() = data.insertValue
-
-  override val priority: Int
-    get() = data.priority
-
-  // the icon of option will be specified in the completion logic
-  override val icon: Icon? = null
-
-  override val prefixReplacementIndex: Int = 0
-
-  override val isHidden: Boolean = false
-
-  override val shouldEscape: Boolean = insertValue == null
-
+) : ShellJsonBasedSpecBase(), ShellOptionSpec {
   override val isRequired: Boolean
     get() = data.isRequired
 

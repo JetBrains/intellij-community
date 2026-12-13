@@ -9,16 +9,10 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.platform.PlatformProjectOpenProcessor
-import com.intellij.platform.eel.path.EelPath
-import com.intellij.platform.eel.path.EelPathException
-import com.intellij.platform.eel.provider.asNioPath
-import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.project.projectId
 import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
-import com.intellij.platform.util.annotations.paths.NioPath
-import com.intellij.platform.util.annotations.paths.OsPath
 import com.intellij.util.ui.EDT
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -119,7 +113,7 @@ internal class TerminalProjectOptionsMigration(
     fromState.startingDirectory?.let { localPath ->
       // The provided path is local to the remote environment, but we need to store the absolute remote path in the state.
       val remotePath = try {
-        getRemoteCurrentDirectory(localPath)
+        project.getRemoteCurrentDirectory(localPath)
       }
       catch (e: Exception) {
         LOG.warn("Failed to migrate starting directory for $project: $localPath", e)
@@ -131,13 +125,6 @@ internal class TerminalProjectOptionsMigration(
     }
 
     return toState
-  }
-
-  @Throws(EelPathException::class)
-  private fun getRemoteCurrentDirectory(localPath: @OsPath String): @NioPath String {
-    val eelDescriptor = project.getEelDescriptor()
-    val eelPath = EelPath.parse(localPath, eelDescriptor)
-    return eelPath.asNioPath().toString()
   }
 
   companion object {

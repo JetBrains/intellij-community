@@ -9,37 +9,15 @@ import com.intellij.terminal.completion.spec.ShellRuntimeDataGenerator
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellDataGenerators.createCacheKey
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellRuntimeDataGenerator
 import org.jetbrains.terminal.completion.ShellCommand
-import javax.swing.Icon
 
 /**
  * @param [parentNames] used to build cache key/debug name of the subcommand/option/argument generators
  */
 internal class ShellJsonBasedCommandSpec(
   override val name: String,
-  private val data: ShellCommand,
+  override val data: ShellCommand,
   parentNames: List<String> = emptyList()
-) : ShellCommandSpec {
-  override val displayName: String?
-    get() = data.displayName
-
-  override val description: String?
-    get() = data.description
-
-  override val insertValue: String?
-    get() = data.insertValue
-
-  override val priority: Int
-    get() = data.priority
-
-  // the icon of command will be specified in the completion logic
-  override val icon: Icon? = null
-
-  override val prefixReplacementIndex: Int = 0
-
-  override val isHidden: Boolean = false
-
-  override val shouldEscape: Boolean = insertValue == null
-
+) : ShellJsonBasedSpecBase(), ShellCommandSpec {
   override val requiresSubcommand: Boolean
     get() = data.requiresSubcommand
 

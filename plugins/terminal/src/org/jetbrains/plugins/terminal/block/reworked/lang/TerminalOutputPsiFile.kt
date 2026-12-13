@@ -7,12 +7,10 @@ import com.intellij.lang.Language
 import com.intellij.lang.LighterAST
 import com.intellij.lang.TreeBackedLighterAST
 import com.intellij.navigation.ItemPresentation
-import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange
-import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.AbstractFileViewProvider
 import com.intellij.psi.FileViewProvider
@@ -55,7 +53,7 @@ import javax.swing.Icon
 class TerminalOutputPsiFile(
   viewProvider: FileViewProvider,
   initialContent: CharSequence,
-) : PsiFile, FileASTNode, UserDataHolderBase() {
+) : TerminalOutputReadOnlyNode(), PsiFile, FileASTNode {
   private val viewProvider: AbstractFileViewProvider = viewProvider as AbstractFileViewProvider
   private val contentElement = TerminalOutputElement(parent = this, initialContent)
   private val charTable = CharTableImpl()
@@ -287,52 +285,6 @@ class TerminalOutputPsiFile(
     return arrayOf(this)
   }
 
-  override fun add(element: PsiElement): PsiElement {
-    throw IncorrectOperationException()
-  }
-
-  override fun addBefore(element: PsiElement, anchor: PsiElement?): PsiElement {
-    throw IncorrectOperationException()
-  }
-
-  override fun addAfter(element: PsiElement, anchor: PsiElement?): PsiElement {
-    throw IncorrectOperationException()
-  }
-
-  @Deprecated("Deprecated in PsiElement interface")
-  override fun checkAdd(element: PsiElement) {
-    throw IncorrectOperationException()
-  }
-
-  override fun addRange(first: PsiElement?, last: PsiElement?): PsiElement {
-    throw IncorrectOperationException()
-  }
-
-  override fun addRangeBefore(first: PsiElement, last: PsiElement, anchor: PsiElement?): PsiElement {
-    throw IncorrectOperationException()
-  }
-
-  override fun addRangeAfter(first: PsiElement?, last: PsiElement?, anchor: PsiElement?): PsiElement {
-    throw IncorrectOperationException()
-  }
-
-  override fun delete() {
-    throw IncorrectOperationException()
-  }
-
-  @Deprecated("Deprecated in PsiElement interface")
-  override fun checkDelete() {
-    throw IncorrectOperationException()
-  }
-
-  override fun deleteChildRange(first: PsiElement?, last: PsiElement?) {
-    throw IncorrectOperationException()
-  }
-
-  override fun replace(newElement: PsiElement): PsiElement {
-    throw IncorrectOperationException()
-  }
-
   override fun checkSetName(name: String?) {
     throw IncorrectOperationException()
   }
@@ -383,46 +335,6 @@ class TerminalOutputPsiFile(
     return contentElement
   }
 
-  override fun getTreeNext(): ASTNode? {
-    return null
-  }
-
-  override fun getTreePrev(): ASTNode? {
-    return null
-  }
-
-  override fun addChild(child: ASTNode) {
-    throw IncorrectOperationException()
-  }
-
-  override fun addChild(child: ASTNode, anchorBefore: ASTNode?) {
-    throw IncorrectOperationException()
-  }
-
-  override fun addLeaf(leafType: IElementType, leafText: CharSequence, anchorBefore: ASTNode?) {
-    throw IncorrectOperationException()
-  }
-
-  override fun removeChild(child: ASTNode) {
-    throw IncorrectOperationException()
-  }
-
-  override fun removeRange(firstNodeToRemove: ASTNode, firstNodeToKeep: ASTNode?) {
-    throw IncorrectOperationException()
-  }
-
-  override fun replaceChild(oldChild: ASTNode, newChild: ASTNode) {
-    throw IncorrectOperationException()
-  }
-
-  override fun replaceAllChildrenToChildrenOf(anotherParent: ASTNode) {
-    throw IncorrectOperationException()
-  }
-
-  override fun addChildren(firstChild: ASTNode, firstChildToNotAdd: ASTNode?, anchorBefore: ASTNode?) {
-    throw IncorrectOperationException()
-  }
-
   override fun copyElement(): ASTNode {
     return copy().node
   }
@@ -457,17 +369,5 @@ class TerminalOutputPsiFile(
   override fun findChildByType(typesSet: TokenSet, anchor: ASTNode?): ASTNode? {
     if (anchor != null) return null
     return findChildByType(typesSet)
-  }
-
-  override fun getPsi(): PsiElement {
-    return this
-  }
-
-  override fun <T : PsiElement?> getPsi(clazz: Class<T?>): T? {
-    if (!clazz.isInstance(this)) {
-      thisLogger().error("Unexpected PSI class. Expected: $clazz got: $this")
-    }
-    @Suppress("UNCHECKED_CAST")
-    return this as T?
   }
 }
