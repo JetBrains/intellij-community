@@ -278,6 +278,7 @@ import org.jetbrains.kotlin.j2k.types.isKotlinFunctionalType
 import org.jetbrains.kotlin.j2k.types.updateNullability
 import org.jetbrains.kotlin.j2k.types.updateNullabilityRecursively
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.load.java.NULLABLE_ANNOTATIONS
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtFile
@@ -601,7 +602,12 @@ class JavaToJKTreeBuilder internal constructor(
 
             typeArgumentList.typeArguments.forEachIndexed { index, typeArgument ->
                 typeArgument.type = when (getTypeParameterNullability(typeParameters[index])) {
-                    PsiNullability.NOT_NULL -> if (passesNull) typeArgument.type else typeArgument.type.updateNullability(NotNull)
+                    PsiNullability.NOT_NULL -> if (passesNull) typeArgument.type else {
+                        typeArgument.annotationList.annotations -= typeArgument.annotationList.annotations.filter {
+                            FqName(it.classSymbol.fqName) in NULLABLE_ANNOTATIONS
+                        }
+                        typeArgument.type.updateNullability(NotNull)
+                    }
                     PsiNullability.NULLABLE -> typeArgument.type.updateNullability(Nullable)
                     else -> typeArgument.type
                 }

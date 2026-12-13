@@ -6538,6 +6538,12 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         }
 
         @Test
+        @TestMetadata("typeArgumentWithNotNullBound.java")
+        fun testTypeArgumentWithNotNullBound() {
+            runTest("../../shared/tests/testData/newJ2k/nullabilityGenerics/typeArgumentWithNotNullBound.java")
+        }
+
+        @Test
         @TestMetadata("typeParameterNotNullUpperBound.java")
         fun testTypeParameterNotNullUpperBound() {
             runTest("../../shared/tests/testData/newJ2k/nullabilityGenerics/typeParameterNotNullUpperBound.java")
