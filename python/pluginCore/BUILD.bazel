@@ -1,3 +1,4 @@
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
@@ -181,6 +182,14 @@ dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
     },
+    conditional_assets = {
+        "pyrefly/license": "//python/pluginCore:pyrefly_bundled",
+        "{platform:destination}": "//python/pluginCore:pyrefly_bundled",
+    },
+    conditional_inputs = {
+        "layout-source:resource-generator:2:0": "//python/pluginCore:pyrefly_bundled",
+        "layout-source:platform-resource-generator:0:0": "//python/pluginCore:pyrefly_bundled",
+    },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
     execution_version = 2,
@@ -347,6 +356,14 @@ dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
     },
+    conditional_assets = {
+        "pyrefly/license": "//python/pluginCore:pyrefly_bundled",
+        "{platform:destination}": "//python/pluginCore:pyrefly_bundled",
+    },
+    conditional_inputs = {
+        "layout-source:resource-generator:2:0": "//python/pluginCore:pyrefly_bundled",
+        "layout-source:platform-resource-generator:0:0": "//python/pluginCore:pyrefly_bundled",
+    },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
     execution_version = 2,
@@ -512,6 +529,14 @@ dist_complex_plugin(
 dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
+    },
+    conditional_assets = {
+        "pyrefly/license": "//python/pluginCore:pyrefly_bundled",
+        "{platform:destination}": "//python/pluginCore:pyrefly_bundled",
+    },
+    conditional_inputs = {
+        "layout-source:resource-generator:2:0": "//python/pluginCore:pyrefly_bundled",
+        "layout-source:platform-resource-generator:0:0": "//python/pluginCore:pyrefly_bundled",
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
@@ -696,6 +721,14 @@ dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
     },
+    conditional_assets = {
+        "pyrefly/license": "//python/pluginCore:pyrefly_bundled",
+        "{platform:destination}": "//python/pluginCore:pyrefly_bundled",
+    },
+    conditional_inputs = {
+        "layout-source:resource-generator:2:0": "//python/pluginCore:pyrefly_bundled",
+        "layout-source:platform-resource-generator:0:0": "//python/pluginCore:pyrefly_bundled",
+    },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
     executables = {
@@ -878,6 +911,14 @@ dist_complex_plugin(
 dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
+    },
+    conditional_assets = {
+        "pyrefly/license": "//python/pluginCore:pyrefly_bundled",
+        "{platform:destination}": "//python/pluginCore:pyrefly_bundled",
+    },
+    conditional_inputs = {
+        "layout-source:resource-generator:2:0": "//python/pluginCore:pyrefly_bundled",
+        "layout-source:platform-resource-generator:0:0": "//python/pluginCore:pyrefly_bundled",
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
@@ -1062,6 +1103,14 @@ dist_complex_plugin(
     artifact_inputs = {
         "//python/pluginCore:community-plugin.jar": "intellij.python.community.plugin",
     },
+    conditional_assets = {
+        "pyrefly/license": "//python/pluginCore:pyrefly_bundled",
+        "{platform:destination}": "//python/pluginCore:pyrefly_bundled",
+    },
+    conditional_inputs = {
+        "layout-source:resource-generator:2:0": "//python/pluginCore:pyrefly_bundled",
+        "layout-source:platform-resource-generator:0:0": "//python/pluginCore:pyrefly_bundled",
+    },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
     executables = {
@@ -1243,6 +1292,21 @@ dist_complex_plugin(
 ### auto-generated section `dev intellij.python.community.plugin` end
 
 downloads_test_suite(name = "downloads_test")
+
+# Whether a distribution bundles pyrefly: its binary and its license below `plugins/python-ce/pyrefly`. The PyCharm EAP
+# installers set it to false, see `pyreflyBundling.kt`. The legacy build reads the system property `pyrefly.bundle`.
+bool_flag(
+    name = "pyrefly_bundle",
+    build_setting_default = True,
+    visibility = ["//visibility:public"],
+)
+
+# The condition of the pyrefly inputs and assets of the `dist_complex_plugin` calls.
+config_setting(
+    name = "pyrefly_bundled",
+    flag_values = {":pyrefly_bundle": "true"},
+    visibility = ["//visibility:public"],
+)
 
 ### auto-generated section `build intellij.python.community.plugin` start
 create_kotlinc_options(

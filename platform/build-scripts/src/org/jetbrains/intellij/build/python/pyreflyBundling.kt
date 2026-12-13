@@ -36,6 +36,12 @@ private const val PYREFLY_DIR_NAME: String = "pyrefly"
 private const val PYREFLY_BINARY_NAME: String = "pyrefly"
 
 /**
+ * The `config_setting` that matches while the Bazel build setting `@community//python/pluginCore:pyrefly_bundle` is
+ * true, its default. A Bazel distribution holds the pyrefly files only then.
+ */
+private const val PYREFLY_BUNDLED_CONDITION: String = "@community//python/pluginCore:pyrefly_bundled"
+
+/**
  * The license report as the distribution copies it: the `license` tree of the unpacked license archive, which the
  * dev-launch extension declares from the same `pyreflyBuild` value.
  */
@@ -45,6 +51,7 @@ private val PYREFLY_LICENSE_DEV_SPEC: LayoutAssetSpec = LayoutAssetSpec(
     kind = "directory",
     fileName = "license",
     prefix = "license",
+    condition = PYREFLY_BUNDLED_CONDITION,
   )),
   assets = listOf(LayoutAsset(destination = "$PYREFLY_DIR_NAME/license", sources = listOf(0))),
 )
@@ -59,6 +66,7 @@ private fun pyreflyBinaryDevSpec(os: OsFamily, arch: JvmArchitecture): LayoutAss
       label = "@pyrefly_${hostPlatform}_extracted//:$platformDirName/$binaryName",
       kind = "file",
       fileName = binaryName,
+      condition = PYREFLY_BUNDLED_CONDITION,
     )),
     assets = listOf(LayoutAsset(
       destination = "$PYREFLY_DIR_NAME/$platformDirName/$binaryName",
@@ -69,8 +77,9 @@ private fun pyreflyBinaryDevSpec(os: OsFamily, arch: JvmArchitecture): LayoutAss
 }
 
 /**
- * Declares pyrefly for every distribution. The Bazel engine bundles it from these declarations. Production copies
- * the files only when [isPyreflyBundlingEnabled] is true. The value is read once, when the layout is declared.
+ * Declares pyrefly for every distribution. The Bazel engine bundles it from these declarations while the build setting
+ * of [PYREFLY_BUNDLED_CONDITION] is true. Production copies the files only when [isPyreflyBundlingEnabled] is true. The
+ * value is read once, when the layout is declared.
  */
 fun PluginLayout.PluginLayoutSpec.withBundledPyrefly() {
   val bundlingEnabled = isPyreflyBundlingEnabled()
