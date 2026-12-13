@@ -24,24 +24,7 @@ class GhosttyScrollbackBufferTest {
     // history): a page is 409_600 bytes, so a third page is only allocated from 3 * 409_600 = 1_228_800 on.
     val maxScrollbackBytesList = listOf(1, 1_228_799)
     for (maxScrollbackBytes in maxScrollbackBytesList) {
-      assertScrollbackSawtoothWithAscii(
-        maxScrollbackBytes = maxScrollbackBytes,
-        terminalWidth = 100,
-        maxScrollbackLineCount = 944,
-        afterMaxScrollbackLineCount = 471,
-      )
-      assertScrollbackSawtoothWithAscii(
-        maxScrollbackBytes = maxScrollbackBytes,
-        terminalWidth = 50,
-        maxScrollbackLineCount = 1874,
-        afterMaxScrollbackLineCount = 936,
-      )
-      assertScrollbackSawtoothWithAscii(
-        maxScrollbackBytes = maxScrollbackBytes,
-        terminalWidth = 10,
-        maxScrollbackLineCount = 8710,
-        afterMaxScrollbackLineCount = 4354,
-      )
+      assertOnePageScrollbackSawtooth(maxScrollbackBytes, AsciiTextGenerator())
       assertScrollbackSawtoothWithAscii(
         maxScrollbackBytes = maxScrollbackBytes,
         terminalWidth = 1,
@@ -87,27 +70,7 @@ class GhosttyScrollbackBufferTest {
     val textGenerator = WideCjkTextGenerator()
     val maxScrollbackBytesList = listOf(1, 1_228_799)
     for (maxScrollbackBytes in maxScrollbackBytesList) {
-      assertScrollbackSawtooth(
-        maxScrollbackBytes = maxScrollbackBytes,
-        terminalWidth = 100,
-        maxScrollbackLineCount = 944,
-        afterMaxScrollbackLineCount = 471,
-        textGenerator = textGenerator,
-      )
-      assertScrollbackSawtooth(
-        maxScrollbackBytes = maxScrollbackBytes,
-        terminalWidth = 50,
-        maxScrollbackLineCount = 1874,
-        afterMaxScrollbackLineCount = 936,
-        textGenerator = textGenerator,
-      )
-      assertScrollbackSawtooth(
-        maxScrollbackBytes = maxScrollbackBytes,
-        terminalWidth = 10,
-        maxScrollbackLineCount = 8710,
-        afterMaxScrollbackLineCount = 4354,
-        textGenerator = textGenerator,
-      )
+      assertOnePageScrollbackSawtooth(maxScrollbackBytes, textGenerator)
     }
   }
 
@@ -125,28 +88,37 @@ class GhosttyScrollbackBufferTest {
     val textGenerator = GraphemeClusterTextGenerator()
     val maxScrollbackBytesList = listOf(1_228_800, 1_638_399)
     for (maxScrollbackBytes in maxScrollbackBytesList) {
-      assertScrollbackSawtooth(
-        maxScrollbackBytes = maxScrollbackBytes,
-        terminalWidth = 100,
-        maxScrollbackLineCount = 944,
-        afterMaxScrollbackLineCount = 471,
-        textGenerator = textGenerator,
-      )
-      assertScrollbackSawtooth(
-        maxScrollbackBytes = maxScrollbackBytes,
-        terminalWidth = 50,
-        maxScrollbackLineCount = 1874,
-        afterMaxScrollbackLineCount = 936,
-        textGenerator = textGenerator,
-      )
-      assertScrollbackSawtooth(
-        maxScrollbackBytes = maxScrollbackBytes,
-        terminalWidth = 10,
-        maxScrollbackLineCount = 8710,
-        afterMaxScrollbackLineCount = 4354,
-        textGenerator = textGenerator,
-      )
+      assertOnePageScrollbackSawtooth(maxScrollbackBytes, textGenerator)
     }
+  }
+
+  /**
+   * Checks that the scrollback keeps one page of history at the widths 100, 50 and 10.
+   * The one-page budget gives these row counts to each row kind.
+   * The grapheme store also caps the grapheme rows at these counts under a larger budget.
+   */
+  private fun assertOnePageScrollbackSawtooth(maxScrollbackBytes: Int, textGenerator: TextGenerator) {
+    assertScrollbackSawtooth(
+      maxScrollbackBytes = maxScrollbackBytes,
+      terminalWidth = 100,
+      maxScrollbackLineCount = 944,
+      afterMaxScrollbackLineCount = 471,
+      textGenerator = textGenerator,
+    )
+    assertScrollbackSawtooth(
+      maxScrollbackBytes = maxScrollbackBytes,
+      terminalWidth = 50,
+      maxScrollbackLineCount = 1874,
+      afterMaxScrollbackLineCount = 936,
+      textGenerator = textGenerator,
+    )
+    assertScrollbackSawtooth(
+      maxScrollbackBytes = maxScrollbackBytes,
+      terminalWidth = 10,
+      maxScrollbackLineCount = 8710,
+      afterMaxScrollbackLineCount = 4354,
+      textGenerator = textGenerator,
+    )
   }
 
   private fun assertScrollbackSawtoothWithAscii(

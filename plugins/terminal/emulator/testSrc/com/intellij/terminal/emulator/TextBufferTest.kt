@@ -101,11 +101,7 @@ class TextBufferTest {
 
   @Test
   fun insertLineScrollingRegion() = session(5, 3) { session ->
-    session.write("1")
-    session.crlf()
-    session.write("2")
-    session.crlf()
-    session.write("=")
+    session.writeLinesWithCrlf(listOf("1", "2", "="))
 
     session.setScrollingRegion(1, 2)
 
@@ -121,11 +117,7 @@ class TextBufferTest {
 
   @Test
   fun insertLineScrollingRegionManyLines() = session(5, 3) { session ->
-    session.write("1")
-    session.crlf()
-    session.write("2")
-    session.crlf()
-    session.write("=")
+    session.writeLinesWithCrlf(listOf("1", "2", "="))
 
     session.setScrollingRegion(1, 2)
 
@@ -141,14 +133,7 @@ class TextBufferTest {
 
   @Test
   fun deleteLines() = session(5, 5) { session ->
-    session.write("1")
-    session.crlf()
-    session.write("2")
-    session.crlf()
-    session.write("3")
-    session.crlf()
-    session.write("4")
-    session.crlf()
+    session.writeLinesWithCrlf(listOf("1", "2", "3", "4"), addCrlfAfterLast = true)
 
     session.setScrollingRegion(1, 3)
 
@@ -161,14 +146,7 @@ class TextBufferTest {
 
   @Test
   fun deleteManyLines() = session(5, 5) { session ->
-    session.write("1")
-    session.crlf()
-    session.write("2")
-    session.crlf()
-    session.write("3")
-    session.crlf()
-    session.write("4")
-    session.crlf()
+    session.writeLinesWithCrlf(listOf("1", "2", "3", "4"), addCrlfAfterLast = true)
 
     session.setScrollingRegion(1, 3)
 

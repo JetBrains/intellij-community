@@ -40,11 +40,7 @@ class ResizeTest {
     @Test
     fun mainBufferResizeToBiggerHeight() = session(5, 5) { session ->
       session.setResizePullScrollback(pullScrollback)
-      session
-        .write("line").crlf()
-        .write("line2").crlf()
-        .write("line3").crlf()
-        .write("li")
+      session.writeLinesWithCrlf(listOf("line", "line2", "line3", "li"))
       session.assertCursorPosition(3, 4)
 
       session.resize(10, 10)
@@ -57,11 +53,7 @@ class ResizeTest {
     @Test
     fun mainBufferResizeToSmallerHeight() = session(5, 5) { session ->
       session.setResizePullScrollback(pullScrollback)
-      session
-        .write("line").crlf()
-        .write("line2").crlf()
-        .write("line3").crlf()
-        .write("li")
+      session.writeLinesWithCrlf(listOf("line", "line2", "line3", "li"))
       session.assertCursorPosition(3, 4)
 
       session.resize(10, 2)
@@ -208,10 +200,7 @@ class ResizeTest {
     @Test
     fun mainBufferResizeWidthIncrease() = session(5, 5) { session ->
       session.setResizePullScrollback(pullScrollback)
-      session
-        .write("lin1").crlf()
-        .write("lin2").crlf()
-        .write("lin")
+      session.writeLinesWithCrlf(listOf("lin1", "lin2", "lin"))
       session.assertCursorPosition(4, 3)
 
       session.resize(10, 5)
@@ -258,13 +247,7 @@ class ResizeTest {
     @Test
     fun mainBufferResizeBothDimensionsDecrease() = session(10, 8) { session ->
       session.setResizePullScrollback(pullScrollback)
-      session
-        .write("first_line").crlf()
-        .write("second_lin").crlf()
-        .write("third_line").crlf()
-        .write("fourth_lin").crlf()
-        .write("fifth_line").crlf()
-        .write("sixth_line").crlf()
+      session.writeLinesWithCrlf(listOf("first_line", "second_lin", "third_line", "fourth_lin", "fifth_line", "sixth_line"), addCrlfAfterLast = true)
       session.assertCursorPosition(1, 7)
 
       session.resize(5, 4)
@@ -281,10 +264,8 @@ class ResizeTest {
     fun altBufferResizeWidthIncrease() = session(5, 5) { session ->
       session.setResizePullScrollback(pullScrollback)
       session.useAlternateBuffer(true)
-      session
-        .write("lin1").crlf()
-        .write("lin2").crlf()
-        .write("lin")
+      // jscpd:ignore-start Expected values stay in full, as in `mainBufferResizeWidthIncrease`.
+      session.writeLinesWithCrlf(listOf("lin1", "lin2", "lin"))
       session.assertCursorPosition(4, 3)
 
       session.resize(10, 5)
@@ -292,6 +273,7 @@ class ResizeTest {
       assertThat(session.scrollbackRowCount()).isZero()
       session.assertScreenLines("lin1", "lin2", "lin")
       session.assertCursorPosition(4, 3)
+      // jscpd:ignore-end
     }
 
     @Test
@@ -486,13 +468,7 @@ class ResizeTest {
     @Test
     fun altMainSwitchBothDimensionsChangeDuringAltBuffer() = session(10, 8) { session ->
       session.setResizePullScrollback(pullScrollback)
-      session
-        .write("first_line").crlf()
-        .write("second_lin").crlf()
-        .write("third_line").crlf()
-        .write("fourth_lin").crlf()
-        .write("fifth_line").crlf()
-        .write("sixth_lin")
+      session.writeLinesWithCrlf(listOf("first_line", "second_lin", "third_line", "fourth_lin", "fifth_line", "sixth_lin"))
       session.assertCursorPosition(10, 6)
 
       session.saveCursor()
@@ -601,11 +577,7 @@ class ResizeTest {
     fun mainBufferResizeInHeightWithScrolling() = session(5, 2) { session ->
       session.setResizePullScrollback(true)
       // Let "line"/"line2" scroll off before growing.
-      session
-        .write("line").crlf()
-        .write("line2").crlf()
-        .write("line3").crlf()
-        .write("li")
+      session.writeLinesWithCrlf(listOf("line", "line2", "line3", "li"))
       session.assertCursorPosition(3, 2)
 
       session.resize(10, 5)
@@ -725,11 +697,7 @@ class ResizeTest {
     fun mainBufferResizeInHeightWithScrollingKeepsHistory() = session(5, 2) { session ->
       session.setResizePullScrollback(false)
       // Same shape as PullScrollbackEnabled's version, but this one must not pull.
-      session
-        .write("line").crlf()
-        .write("line2").crlf()
-        .write("line3").crlf()
-        .write("li")
+      session.writeLinesWithCrlf(listOf("line", "line2", "line3", "li"))
       session.assertCursorPosition(3, 2)
 
       session.resize(10, 5)
