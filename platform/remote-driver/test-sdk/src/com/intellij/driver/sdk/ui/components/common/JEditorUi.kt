@@ -67,7 +67,7 @@ private interface DriverTestApi {
  * Returns `true` if [e] tells that the IDE has no class or no method for the call.
  * The Driver finds the call target before the call, so the call did not run.
  */
-private fun isMissingRemoteMethod(e: Exception): Boolean =
+internal fun isMissingRemoteMethod(e: Exception): Boolean =
   (e is DriverIllegalStateException && e.cause is ClassNotFoundException) || // no class found
   (e is DriverCallException && e.cause is IllegalStateException) // no method found
 

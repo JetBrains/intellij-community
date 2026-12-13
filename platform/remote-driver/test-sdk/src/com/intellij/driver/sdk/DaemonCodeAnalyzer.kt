@@ -3,7 +3,9 @@ package com.intellij.driver.sdk
 import com.intellij.driver.client.Driver
 import com.intellij.driver.client.Remote
 import com.intellij.driver.client.service
+import com.intellij.driver.client.utility
 import com.intellij.driver.model.OnDispatcher
+import com.intellij.driver.sdk.ui.components.common.isMissingRemoteMethod
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -72,11 +74,44 @@ fun Driver.isCodeAnalysisRunning(project: Project? = null): Boolean {
   }
 }
 
+@Remote("com.intellij.codeInsight.multiverse.CodeInsightContext")
+private interface CodeInsightContext
+
+@Remote("com.intellij.codeInsight.multiverse.EditorContextManager")
+private interface EditorContextManager {
+  fun getEditorContext(editor: Editor, project: Project): CodeInsightContext
+}
+
+@Remote("com.intellij.psi.PsiDocumentManager")
+private interface PsiDocumentManager {
+  fun getPsiFile(document: Document, context: CodeInsightContext): PsiFile?
+}
+
 fun Driver.isCodeAnalysisFinished(project: Project? = null, file: VirtualFile): Boolean {
   return withReadAction {
     val forProject = project ?: singleProject()
-    val psiFile = service<PsiManager>(forProject).findFile(file)
+    val psiFile = findPsiFileOfSelectedEditor(forProject, file) ?: service<PsiManager>(forProject).findFile(file)
     service<DaemonCodeAnalyzer>(forProject).isAllAnalysisFinished(psiFile!!)
+  }
+}
+
+/**
+ * Returns the PSI file that the selected editor highlights, or `null` if the selected editor does not show [file].
+ *
+ * A file in several code insight contexts has a PSI file for each context, and `PsiManager.findFile` returns any of them.
+ * The daemon highlights only the context of the editor, see `DaemonCodeAnalyzerImpl.isAnalysisFinishedFor`.
+ * An IDE without code insight contexts gives `null`.
+ */
+private fun Driver.findPsiFileOfSelectedEditor(project: Project, file: VirtualFile): PsiFile? {
+  val editor = service<FileEditorManager>(project).getSelectedTextEditor() ?: return null
+  if (editor.getVirtualFile().getPath() != file.getPath()) return null
+  try {
+    val context = utility(EditorContextManager::class).getEditorContext(editor, project)
+    return service<PsiDocumentManager>(project).getPsiFile(editor.getDocument(), context)
+  }
+  catch (e: Exception) {
+    if (isMissingRemoteMethod(e)) return null
+    throw e
   }
 }
 
