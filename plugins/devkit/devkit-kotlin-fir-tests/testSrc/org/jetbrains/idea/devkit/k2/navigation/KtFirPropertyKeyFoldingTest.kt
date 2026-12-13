@@ -8,12 +8,15 @@ import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.PathUtil
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
 
 class KtFirPropertyKeyFoldingTest : JavaCodeInsightFixtureTestCase() {
 
-  override fun setUp() {
+  override fun runInDispatchThread(): Boolean = false
+
+  override fun setUp() = runInEdtAndWait {
     super.setUp()
     ModuleRootModificationUtil.updateModel(module, DefaultLightProjectDescriptor::addJetBrainsAnnotations)
     ConfigLibraryUtil.configureKotlinRuntime(module)
@@ -26,8 +29,7 @@ class KtFirPropertyKeyFoldingTest : JavaCodeInsightFixtureTestCase() {
   }
 
   fun testSingleProperty() {
-    myFixture.addFileToProject("i18n.properties", "com.example.localization.welcomeMessage=Welcome to our App!")
-    myFixture.addFileToProject("MyClass.kt", """
+    val source = """
         import org.jetbrains.annotations.PropertyKey;
         import java.util.ResourceBundle;
 
@@ -47,20 +49,25 @@ class KtFirPropertyKeyFoldingTest : JavaCodeInsightFixtureTestCase() {
         fun main() {
             System.out.print(MyClass.getMessage("com.example.localization.welcomeMessage"));
         }
-    """.trimIndent())
+    """.trimIndent()
+    runInEdtAndWait {
+      myFixture.addFileToProject("i18n.properties", "com.example.localization.welcomeMessage=Welcome to our App!")
+      myFixture.addFileToProject("MyClass.kt", source)
+    }
 
     myFixture.testHighlighting("MyClass.kt")
 
-    with(myFixture.editor) {
-      assertFolded("getMessage(\"com.example.localization.welcomeMessage\")", "\"Welcome to our App!\"")
-      assertFolded("MyClass.getMessage(\"com.example.localization.welcomeMessage\")", "\"Welcome to our App!\"")
+    runInEdtAndWait {
+      with(myFixture.editor) {
+        assertFolded("getMessage(\"com.example.localization.welcomeMessage\")", "\"Welcome to our App!\"")
+        assertFolded("MyClass.getMessage(\"com.example.localization.welcomeMessage\")", "\"Welcome to our App!\"")
+      }
     }
 
   }
 
   fun testPropertyWithParameters() {
-    myFixture.addFileToProject("i18n.properties", "com.example.localization.welcomeMessage=Welcome {0} to our App!")
-    myFixture.addFileToProject("MyClass.kt", """
+    val source = """
         import org.jetbrains.annotations.PropertyKey;
         import java.util.ResourceBundle;
         import com.intellij.BundleBase;
@@ -83,19 +90,25 @@ class KtFirPropertyKeyFoldingTest : JavaCodeInsightFixtureTestCase() {
             System.out.print(MyClass.getMessage("com.example.localization.welcomeMessage", param));
         }
 
-    """.trimIndent())
+    """.trimIndent()
+    runInEdtAndWait {
+      myFixture.addFileToProject("i18n.properties", "com.example.localization.welcomeMessage=Welcome {0} to our App!")
+      myFixture.addFileToProject("MyClass.kt", source)
+    }
 
     myFixture.testHighlighting("MyClass.kt")
 
-    with(myFixture.editor) {
-      assertFolded("getMessage(\"com.example.localization.welcomeMessage\", \"My Friend\")", "\"Welcome My Friend to our App!\"")
-      assertFolded("MyClass.getMessage(\"com.example.localization.welcomeMessage\", param)", "\"Welcome {param} to our App!\"")
+    runInEdtAndWait {
+      with(myFixture.editor) {
+        assertFolded("getMessage(\"com.example.localization.welcomeMessage\", \"My Friend\")", "\"Welcome My Friend to our App!\"")
+        assertFolded("MyClass.getMessage(\"com.example.localization.welcomeMessage\", param)", "\"Welcome {param} to our App!\"")
+      }
     }
 
   }
 
   fun testUnresolvedPropertyWithParameters() {
-    myFixture.addFileToProject("MyClass.kt", """
+    val source = """
         import org.jetbrains.annotations.PropertyKey;
         import java.util.ResourceBundle;
         import com.intellij.BundleBase;
@@ -117,7 +130,8 @@ class KtFirPropertyKeyFoldingTest : JavaCodeInsightFixtureTestCase() {
             val msg = MyClass.getMessage(1, "unresolved", "abc")
         }
 
-    """.trimIndent())
+    """.trimIndent()
+    runInEdtAndWait { myFixture.addFileToProject("MyClass.kt", source) }
 
     myFixture.testHighlighting("MyClass.kt")
 

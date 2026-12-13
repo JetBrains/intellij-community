@@ -14,6 +14,7 @@ import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.components.JBList
 import com.intellij.util.PathUtil
 import org.jetbrains.idea.devkit.inspections.UnresolvedPluginConfigReferenceInspection
@@ -21,7 +22,10 @@ import org.jetbrains.idea.devkit.kotlin.DevkitKtTestsUtil
 
 @TestDataPath("\$CONTENT_ROOT/testData/codeInsight/actionReference")
 class KtActionReferenceTest : JavaCodeInsightFixtureTestCase() {
-    
+
+  override fun runInDispatchThread(): Boolean = false
+
+  override fun setUp() = runInEdtAndWait { super.setUp() }
 
   override fun getBasePath(): String {
     return DevkitKtTestsUtil.TESTDATA_PATH + "codeInsight/actionReference"
@@ -53,16 +57,19 @@ class KtActionReferenceTest : JavaCodeInsightFixtureTestCase() {
     val pluginXmlActions = pluginXmlActions("""
       <action id="myAction"/>
     """.trimIndent())
-    myFixture.createFile("plugin.xml", pluginXmlActions)
-    myFixture.createFile("anotherPlugin.xml", pluginXmlActions)
-    myFixture.configureByText("Caller.kt", """
+    val text = """
       fun usage(actionManager: com.intellij.openapi.actionSystem.ActionManager){
       
          actionManager.getAction("my<caret>Action")
       
       }
-    """.trimIndent())
-    myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection::class.java)
+    """.trimIndent()
+    runInEdtAndWait {
+      myFixture.createFile("plugin.xml", pluginXmlActions)
+      myFixture.createFile("anotherPlugin.xml", pluginXmlActions)
+      myFixture.configureByText("Caller.kt", text)
+      myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection::class.java)
+    }
     myFixture.testHighlighting()
   }
 
@@ -70,9 +77,7 @@ class KtActionReferenceTest : JavaCodeInsightFixtureTestCase() {
     val pluginXmlActions = pluginXmlActions("""
       <action id="myAction"/>
     """.trimIndent())
-    myFixture.createFile("plugin.xml", pluginXmlActions)
-    myFixture.createFile("anotherPlugin.xml", pluginXmlActions)
-    myFixture.configureByText("Caller.kt", """
+    val text = """
       fun usage(actionManager: com.intellij.openapi.actionSystem.ActionManager){
       
          actionManager.getAction("$DLR{"\$DLR"}Undo")
@@ -80,12 +85,17 @@ class KtActionReferenceTest : JavaCodeInsightFixtureTestCase() {
          actionManager.getAction("<error>Unknown1</error>")
       
       }
-    """.trimIndent())
-    myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection::class.java)
+    """.trimIndent()
+    runInEdtAndWait {
+      myFixture.createFile("plugin.xml", pluginXmlActions)
+      myFixture.createFile("anotherPlugin.xml", pluginXmlActions)
+      myFixture.configureByText("Caller.kt", text)
+      myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection::class.java)
+    }
     myFixture.testHighlighting()
   }
 
-  fun testRenameAction() {
+  fun testRenameAction() = runInEdtAndWait {
     myFixture.createFile("plugin.xml", pluginXmlActions("""
               <group id="myGroup"></group>
               <action id="myAction" class="foo.bar.BarAction"></action>
@@ -106,7 +116,7 @@ class KtActionReferenceTest : JavaCodeInsightFixtureTestCase() {
     ), true)
   }
 
-  fun testCompletion() {
+  fun testCompletion() = runInEdtAndWait {
     myFixture.createFile("plugin.xml", pluginXmlActions("""
               <group id="myGroup"></group>
               <action id="myAction" class="foo.bar.BarAction"></action>
@@ -125,16 +135,18 @@ class KtActionReferenceTest : JavaCodeInsightFixtureTestCase() {
 
   @Suppress("DEPRECATION")
   fun testActionReferenceHighlighting() {
-    myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection::class.java)
-    myFixture.createFile("plugin.xml", pluginXmlActions("""
+    runInEdtAndWait {
+      myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection::class.java)
+      myFixture.createFile("plugin.xml", pluginXmlActions("""
               <group id="myGroup"></group>
               <action id="myAction" class="foo.bar.BarAction"></action>
               """
-    ))
-    myFixture.addClass("""
-      package java.awt.event;
-      public class KeyEvent {}
-    """.trimIndent())
+      ))
+      myFixture.addClass("""
+        package java.awt.event;
+        public class KeyEvent {}
+      """.trimIndent())
+    }
 
     ExpectedHighlightingData.expectedDuplicatedHighlighting {
       // missed a number of different dependencies which are hidden by the same key
@@ -143,13 +155,15 @@ class KtActionReferenceTest : JavaCodeInsightFixtureTestCase() {
   }
 
   fun testActionReferenceToolWindowHighlighting() {
-    myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection::class.java)
-    configureToolWindowTest()
+    runInEdtAndWait {
+      myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection::class.java)
+      configureToolWindowTest()
+    }
 
     myFixture.testHighlighting("ActionReferenceToolWindowHighlighting.kt")
   }
 
-  fun testActionReferenceToolWindowCompletion() {
+  fun testActionReferenceToolWindowCompletion() = runInEdtAndWait {
     configureToolWindowTest()
     myFixture.configureByText("Caller.kt", """
       fun usage(actionManager: com.intellij.openapi.actionSystem.ActionManager){
@@ -185,7 +199,7 @@ class KtActionReferenceTest : JavaCodeInsightFixtureTestCase() {
       """.trimIndent())
   }
 
-  fun testRenameGroup() {
+  fun testRenameGroup() = runInEdtAndWait {
     myFixture.createFile("plugin.xml", pluginXmlActions("""
               <group id="myGroup"></group>
               <action id="myAction" class="foo.bar.BarAction"></action>
