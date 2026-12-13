@@ -204,7 +204,6 @@ class PyreflyLspClientDescriptor(
 
   private fun buildPyreflyAnalysisSettings(): Map<String, Any> = mapOf(
     "completeFunctionParens" to true,
-    "typeCheckingMode" to typeCheckingMode,
   )
 
   private val typeCheckingMode: String
