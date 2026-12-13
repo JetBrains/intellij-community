@@ -20,6 +20,7 @@ import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.project.BaseProjectDirectories
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.PsiTestUtil
@@ -29,10 +30,13 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.WEB_MODULE_ENTITY_TYPE_ID_NAME
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
 class CopyReferenceActionFilesTest {
@@ -49,6 +53,7 @@ class CopyReferenceActionFilesTest {
   
   @BeforeEach
   fun setUp() = runBlocking {
+    BaseProjectDirectories.getInstance(project)
     edtWriteAction {
       rootDir = projectDir.newVirtualDirectory("root")
       module = project.createModule()
@@ -86,6 +91,12 @@ class CopyReferenceActionFilesTest {
       PsiTestUtil.addContentRoot(module, rootDir)
       PsiTestUtil.addSourceRoot(module, sourceRoot)
       file = sourceRoot.createChildData(this, "file.txt")
+    }
+    val baseProjectDirectories = BaseProjectDirectories.getInstance(project)
+    withTimeout(10.seconds) {
+      while (baseProjectDirectories.getBaseDirectoryFor(file) != rootDir) {
+        delay(10)
+      }
     }
     readAction {
       assertEquals("src/file.txt", CopyReferenceAction.elementToFqn(psiManager.findFile(file)))
