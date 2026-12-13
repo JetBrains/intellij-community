@@ -449,6 +449,22 @@
             }
         },
         {
+            "destination": "helpers/pydev/pydevd_attach_to_process",
+            "inputs": [
+                "layout-assets:resource-generator:3:output"
+            ],
+            "kind": "tree",
+            "classPath": false
+        },
+        {
+            "destination": "helpers/debugpy/_vendored/pydevd/pydevd_attach_to_process",
+            "inputs": [
+                "layout-assets:resource-generator:4:output"
+            ],
+            "kind": "tree",
+            "classPath": false
+        },
+        {
             "destination": "helpers",
             "inputs": [
                 "module-resource:resource-generator:0:0:source"
@@ -479,6 +495,226 @@
             ],
             "mode": 493,
             "classPath": false
+        }
+    ],
+    "operations": [
+        {
+            "id": "layout-assets:resource-generator:3",
+            "kind": "layout-assets",
+            "inputs": [
+                {
+                    "artifact": "layout-source:resource-generator:3:0"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:3:1"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:3:2"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:3:3"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:3:4"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:3:5"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:3:6"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:3:7"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:3:8"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:3:9"
+                }
+            ],
+            "output": "layout-assets:resource-generator:3:output",
+            "manifest": "keep",
+            "layoutAssets": {
+                "format": "tree",
+                "root": "helpers/pydev/pydevd_attach_to_process",
+                "assets": [
+                    {
+                        "destination": "attach_amd64.dll",
+                        "sources": [
+                            0
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "attach_x86.dll",
+                        "sources": [
+                            1
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "inject_dll_amd64.exe",
+                        "sources": [
+                            2
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "inject_dll_x86.exe",
+                        "sources": [
+                            3
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "run_code_on_dllmain_amd64.dll",
+                        "sources": [
+                            4
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "run_code_on_dllmain_x86.dll",
+                        "sources": [
+                            5
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "attach.dylib",
+                        "sources": [
+                            6
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "attach_linux_amd64.so",
+                        "sources": [
+                            7
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "attach_linux_aarch64.so",
+                        "sources": [
+                            8
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "attach_linux_x86.so",
+                        "sources": [
+                            9
+                        ],
+                        "mode": 420
+                    }
+                ]
+            }
+        },
+        {
+            "id": "layout-assets:resource-generator:4",
+            "kind": "layout-assets",
+            "inputs": [
+                {
+                    "artifact": "layout-source:resource-generator:4:0"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:4:1"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:4:2"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:4:3"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:4:4"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:4:5"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:4:6"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:4:7"
+                },
+                {
+                    "artifact": "layout-source:resource-generator:4:8"
+                }
+            ],
+            "output": "layout-assets:resource-generator:4:output",
+            "manifest": "keep",
+            "layoutAssets": {
+                "format": "tree",
+                "root": "helpers/debugpy/_vendored/pydevd/pydevd_attach_to_process",
+                "assets": [
+                    {
+                        "destination": "attach_amd64.dll",
+                        "sources": [
+                            0
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "attach_x86.dll",
+                        "sources": [
+                            1
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "inject_dll_amd64.exe",
+                        "sources": [
+                            2
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "inject_dll_x86.exe",
+                        "sources": [
+                            3
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "run_code_on_dllmain_amd64.dll",
+                        "sources": [
+                            4
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "run_code_on_dllmain_x86.dll",
+                        "sources": [
+                            5
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "attach.dylib",
+                        "sources": [
+                            6
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "attach_linux_amd64.so",
+                        "sources": [
+                            7
+                        ],
+                        "mode": 420
+                    },
+                    {
+                        "destination": "attach_linux_aarch64.so",
+                        "sources": [
+                            8
+                        ],
+                        "mode": 420
+                    }
+                ]
+            }
         }
     ]
 }

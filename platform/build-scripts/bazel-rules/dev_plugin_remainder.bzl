@@ -285,8 +285,14 @@ def _dev_debugger_egg_impl(ctx):
 
     # With a build number file, `build_number` is the prefix of the text of that file.
     if ctx.file.build_number_file:
-        arguments.append(ctx.file.build_number_file.path)
+        arguments.append("--build-number-file=" + ctx.file.build_number_file.path)
         inputs.append(ctx.file.build_number_file)
+    for target, path in sorted(ctx.attr.files.items(), key = lambda item: item[1]):
+        file = target.files.to_list()
+        if len(file) != 1:
+            fail("debugger egg file %s must be one file, got %d" % (target.label, len(file)))
+        arguments.append("--file=%s=%s" % (path, file[0].path))
+        inputs.append(file[0])
     ctx.actions.run(
         executable = ctx.executable.preparer,
         tools = [ctx.attr.preparer[DefaultInfo].files_to_run],
@@ -320,6 +326,10 @@ dev_debugger_egg = rule(
             doc = "The file whose text follows `build_number` in the build number, such as `ide_build_number_file`.",
         ),
         "file_name": attr.string(default = "pydevd-pycharm.egg"),
+        "files": attr.label_keyed_string_dict(
+            allow_files = True,
+            doc = "Files that the egg holds, each at its path relative to the pydev tree, in place of a file of that tree.",
+        ),
         "preparer": attr.label(mandatory = True, executable = True, cfg = "exec"),
         "_source_tree_packer": _SOURCE_TREE_PACKER,
         "_zipper": attr.label(

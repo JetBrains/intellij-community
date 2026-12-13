@@ -74,7 +74,8 @@ object PythonCommunityPluginModules {
           moduleName = "intellij.python.helpers",
           resourcePath = "",
           relativeOutputPath = HELPERS_PLUGIN_DIR,
-          excludedFiles = listOf("setup.py", "conftest.py"),
+          // The attach binaries come from their own archive, see withBundledPydevdNativeDeps.
+          excludedFiles = listOf("setup.py", "conftest.py") + PYTHON_ATTACH_BINARY_NAMES,
           excludedDirectories = listOf("tests", ".idea", "pydev/pydev_test*"),
         )
         for (path in EXECUTABLE_HELPERS) {

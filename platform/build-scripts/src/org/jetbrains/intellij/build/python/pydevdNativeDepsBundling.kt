@@ -6,6 +6,8 @@ import org.jetbrains.intellij.build.BuildHttpSession
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesCommunityRoot
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesDownloader
 import org.jetbrains.intellij.build.dev.ClassicDevRun
+import org.jetbrains.intellij.build.dev.LayoutAsset
+import org.jetbrains.intellij.build.dev.LayoutAssetSource
 import org.jetbrains.intellij.build.dev.LayoutAssetSpec
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.resolveAndExtractToCacheLocation
@@ -57,25 +59,56 @@ private val ATTACH_BINARIES_TREES: List<AttachBinariesTree> = listOf(
   AttachBinariesTree("debugpy", "debugpy/_vendored/pydevd/pydevd_attach_to_process", COMMON_ATTACH_BINARIES),
 )
 
+/** The unpacked attach binaries archive, which the Bazel extension of `community/python/pluginCore/downloads.bzl` declares. */
+private const val PYTHON_ATTACH_REPOSITORY: String = "@python_attach_to_process_extracted"
+
 /**
- * Bundles the attach binaries of both helpers trees into the plugin. The binaries go through the checkout, see
- * [setupPythonAttachBinaries], so the classic dev build also runs this: it reads the helpers from the checkout.
+ * The file names of the attach binaries of both helpers trees. The resource tree of the helpers leaves them out, because
+ * the checkout has them only after [setupPythonAttachBinaries].
+ */
+val PYTHON_ATTACH_BINARY_NAMES: List<String> = ATTACH_BINARIES_TREES.flatMap { it.binaries }.distinct()
+
+/** The Bazel labels of the attach binaries of the pydev tree, which the debugger egg places in `pydevd_attach_to_process`. */
+val PYDEV_ATTACH_BINARY_LABELS: List<String> = ATTACH_BINARIES_TREES.single { it.archiveDir == "pydev" }.let { tree ->
+  tree.binaries.map { "$PYTHON_ATTACH_REPOSITORY//:${tree.archiveDir}/$it" }
+}
+
+/**
+ * The attach binaries of one helpers tree as the Bazel engine packs them: each file of the unpacked archive at the path
+ * where the debugger of the tree looks it up. Each tree has its own spec, so the files of a spec share their directory.
+ */
+private fun pythonAttachDevSpec(tree: AttachBinariesTree): LayoutAssetSpec {
+  return LayoutAssetSpec(
+    sources = tree.binaries.map { name ->
+      LayoutAssetSource.BazelTarget(label = "$PYTHON_ATTACH_REPOSITORY//:${tree.archiveDir}/$name", kind = "file", fileName = name)
+    },
+    assets = tree.binaries.mapIndexed { index, name ->
+      LayoutAsset(destination = "${PythonCommunityPluginModules.HELPERS_PLUGIN_DIR}/${tree.helpersDir}/$name", sources = listOf(index), mode = 420)
+    },
+    classicDev = ClassicDevRun.RUN,
+  )
+}
+
+/**
+ * Bundles the attach binaries of both helpers trees into the plugin. The Bazel engine reads them from the unpacked
+ * archive. The build scripts copy them through the checkout, see [setupPythonAttachBinaries], so the classic dev build
+ * also runs this: it reads the helpers from the checkout.
  */
 fun PluginLayout.PluginLayoutSpec.withBundledPydevdNativeDeps() {
-  withGeneratedResources(LayoutAssetSpec(omitted = true, classicDev = ClassicDevRun.RUN)) { targetDir, context ->
-    copyPythonAttachBinaries(targetDir, context)
+  for (tree in ATTACH_BINARIES_TREES) {
+    withGeneratedResources(pythonAttachDevSpec(tree)) { targetDir, context ->
+      copyPythonAttachBinaries(targetDir, context, tree)
+    }
   }
 }
 
-private fun copyPythonAttachBinaries(targetDir: Path, context: BuildContext) {
+private fun copyPythonAttachBinaries(targetDir: Path, context: BuildContext, tree: AttachBinariesTree) {
   val communityRoot = context.paths.communityHomeDirRoot
   setupPythonAttachBinaries(communityRoot, context.httpSession)
   val helpersRoot = helpersRoot(communityRoot)
   val pluginHelpersRoot = targetDir.resolve(PythonCommunityPluginModules.HELPERS_PLUGIN_DIR)
-  for (tree in ATTACH_BINARIES_TREES) {
-    for (name in tree.binaries) {
-      copyIfChanged(helpersRoot.resolve(tree.helpersDir).resolve(name), pluginHelpersRoot.resolve(tree.helpersDir).resolve(name))
-    }
+  for (name in tree.binaries) {
+    copyIfChanged(helpersRoot.resolve(tree.helpersDir).resolve(name), pluginHelpersRoot.resolve(tree.helpersDir).resolve(name))
   }
 }
 

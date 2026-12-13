@@ -1,4 +1,4 @@
-# The pyrefly archives. Both `community/MODULE.bazel` and the ultimate `private.MODULE.bazel` include this file.
+# The pyrefly archives and the attach binaries of the debugger helpers. Both `community/MODULE.bazel` and the ultimate `private.MODULE.bazel` include this file.
 python_downloads = use_extension("@community//python/pluginCore:downloads.bzl", "python_downloads")
 use_repo(
     python_downloads,
@@ -9,4 +9,5 @@ use_repo(
     "pyrefly_linux_x64_extracted",
     "pyrefly_windows_aarch64_extracted",
     "pyrefly_windows_x64_extracted",
+    "python_attach_to_process_extracted",
 )
