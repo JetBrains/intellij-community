@@ -20,6 +20,8 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.NaturalComparator
+import com.intellij.openapi.wm.ex.isOwnLocationSuppressed
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.wm.impl.headertoolbar.ProjectStatus
 import com.intellij.openapi.wm.impl.headertoolbar.ProjectToolbarWidgetPresentable
 import com.intellij.openapi.wm.impl.welcomeScreen.recentProjects.ProjectsGroupItem
@@ -57,7 +59,7 @@ open class RecentProjectListActionProvider {
 
   private fun collectProjects(projectToFilterOut: Project?, includesProviders: Boolean = true): List<RecentProjectTreeItem> {
     val recentProjectManager = RecentProjectsManager.getInstance() as RecentProjectsManagerBase
-    val openedPaths = ProjectManagerEx.getOpenProjects().mapNotNullTo(LinkedHashSet()) {
+    val openedPaths = ProjectManagerEx.getOpenProjects().filter(::countsInNameClash).mapNotNullTo(LinkedHashSet()) {
       recentProjectManager.getProjectPath(it)?.invariantSeparatorsPathString
     }
     val allRecentProjectPaths = LinkedHashSet(recentProjectManager.getRecentPaths())
@@ -66,18 +68,20 @@ open class RecentProjectListActionProvider {
         val path = it.invariantSeparatorsPathString
         allRecentProjectPaths.remove(path)
         // the filtered-out project counts as open: a collection that runs before it is added to the open projects names the same duplicates
-        openedPaths.add(path)
+        if (countsInNameClash(projectToFilterOut)) {
+          openedPaths.add(path)
+        }
       }
     }
 
-    val duplicates = getDuplicateProjectNames(openedPaths, allRecentProjectPaths, recentProjectManager)
+    val names = listNames(openedPaths, allRecentProjectPaths, recentProjectManager)
     val groups = recentProjectManager.groups.sortedWith(ProjectGroupComparator(allRecentProjectPaths))
     val projectGroups = groups.map { projectGroup ->
       val projects = LinkedHashSet(projectGroup.projects)
       val children = projects.map { recentProject ->
         createRecentProject(
           path = recentProject,
-          duplicates = duplicates,
+          names = names,
           projectGroup = projectGroup,
           recentProjectManager = recentProjectManager,
         )
@@ -89,7 +93,7 @@ open class RecentProjectListActionProvider {
     }
 
     val projectsWithoutGroups = allRecentProjectPaths.map { recentProject ->
-      createRecentProject(path = recentProject, duplicates = duplicates, projectGroup = null, recentProjectManager = recentProjectManager)
+      createRecentProject(path = recentProject, names = names, projectGroup = null, recentProjectManager = recentProjectManager)
     }
 
     val projectsFromEP = if (includesProviders && Registry.`is`("ide.recent.projects.query.ep.providers")) {
@@ -125,12 +129,15 @@ open class RecentProjectListActionProvider {
     val paths = LinkedHashSet(recentProjectManager.getRecentPaths())
     val openedPaths = LinkedHashSet<String>()
     for (openProject in ProjectUtilCore.getOpenProjects()) {
+      if (!countsInNameClash(openProject)) {
+        continue
+      }
       recentProjectManager.getProjectPath(openProject)?.let {
         openedPaths.add(it.invariantSeparatorsPathString)
       }
     }
 
-    val duplicates = getDuplicateProjectNames(openedPaths, paths, recentProjectManager)
+    val names = listNames(openedPaths, paths, recentProjectManager)
     val groups = recentProjectManager.groups.toMutableList()
 
     val topGroups = if (useGroups) {
@@ -144,7 +151,7 @@ open class RecentProjectListActionProvider {
 
       addGroups(
         groups = groups,
-        duplicates = duplicates,
+        names = names,
         addClearListItem = addClearListItem,
         bottom = false,
         recentProjectManager = recentProjectManager,
@@ -156,13 +163,13 @@ open class RecentProjectListActionProvider {
 
     val actionsWithoutGroup = mutableListOf<AnAction>()
     for (path in paths) {
-      actionsWithoutGroup.add(createOpenAction(path, duplicates, recentProjectManager))
+      actionsWithoutGroup.add(createRow(path, names, recentProjectManager))
     }
 
     val bottomGroups = if (useGroups) {
       addGroups(
         groups = groups,
-        duplicates = duplicates,
+        names = names,
         addClearListItem = addClearListItem,
         bottom = true,
         recentProjectManager = recentProjectManager,
@@ -194,7 +201,9 @@ open class RecentProjectListActionProvider {
       if (openProject === withoutProject) {
         withoutProjectPath = projectPath
       }
-      openedPaths.add(projectPath)
+      if (countsInNameClash(openProject)) {
+        openedPaths.add(projectPath)
+      }
     }
 
     if (withoutProjectPath == null && withoutProject != null) {
@@ -202,14 +211,14 @@ open class RecentProjectListActionProvider {
     }
 
     val paths = LinkedHashSet(recentProjectManager.getRecentPaths())
-    val duplicates = getDuplicateProjectNames(openedPaths, paths, recentProjectManager)
+    val names = listNames(openedPaths, paths, recentProjectManager)
 
     val actions = mutableListOf<ReopenProjectAction>()
     for (path in paths) {
       if (path == withoutProjectPath) {
         continue
       }
-      actions.add(createOpenAction(path = path, duplicates = duplicates, recentProjectManager = recentProjectManager))
+      actions.add(createRow(path = path, names = names, recentProjectManager = recentProjectManager))
     }
 
     val actionsFromEP = if (LoadingState.COMPONENTS_LOADED.isOccurred && Registry.`is`("ide.recent.projects.query.ep.providers")) {
@@ -224,7 +233,7 @@ open class RecentProjectListActionProvider {
 
   private fun addGroups(
     groups: List<ProjectGroup>,
-    duplicates: Set<ProjectNameOrPathIfNotYetComputed>,
+    names: ListNames,
     addClearListItem: Boolean,
     bottom: Boolean,
     recentProjectManager: RecentProjectsManagerBase,
@@ -233,7 +242,7 @@ open class RecentProjectListActionProvider {
     for (group in groups.filter { it.isBottomGroup == bottom }) {
       val children = mutableListOf<AnAction>()
       for (path in group.projects) {
-        val action = createOpenAction(path = path ?: continue, duplicates = duplicates, recentProjectManager = recentProjectManager)
+        val action = createRow(path = path ?: continue, names = names, recentProjectManager = recentProjectManager)
         action.setProjectGroup(group)
         children.add(action)
         if (addClearListItem && children.size >= RecentProjectsManagerBase.MAX_PROJECTS_IN_MAIN_MENU) {
@@ -246,6 +255,18 @@ open class RecentProjectListActionProvider {
       }
     }
     return actions
+  }
+
+  /**
+   * The row of the recent project at [path]. A project with no location for the user gets a row with its name and no path,
+   * see [RecentProjectOwnLocationSuppressor]. Each other project gets the row of [createOpenAction].
+   */
+  private fun createRow(path: String, names: ListNames, recentProjectManager: RecentProjectsManagerBase): ReopenProjectAction {
+    val name = names.namesWithNoLocation.get(path)
+    if (name == null) {
+      return createOpenAction(path = path, duplicates = names.duplicates, recentProjectManager = recentProjectManager)
+    }
+    return ReopenProjectWithNoLocationAction(path, name, recentProjectManager.getActivationTimestamp(path))
   }
 
   protected open fun createOpenAction(
@@ -293,11 +314,11 @@ open class RecentProjectListActionProvider {
 
   private fun createRecentProject(
     path: String,
-    duplicates: Set<ProjectNameOrPathIfNotYetComputed>,
+    names: ListNames,
     projectGroup: ProjectGroup?,
     recentProjectManager: RecentProjectsManagerBase,
   ): RecentProjectItem {
-    val reopenProjectAction = createOpenAction(path = path, duplicates = duplicates, recentProjectManager = recentProjectManager)
+    val reopenProjectAction = createRow(path = path, names = names, recentProjectManager = recentProjectManager)
     return RecentProjectItem(
       projectPath = reopenProjectAction.projectPath,
       projectName = reopenProjectAction.projectName ?: "",
@@ -381,15 +402,60 @@ private fun createActionsFromProvider(provider: RecentProjectProvider, allowCust
   }
 }
 
+/**
+ * The names of one recent projects list.
+ *
+ * @property duplicates the names that two projects of the list share. A row with such a name shows its path as the text.
+ * @property namesWithNoLocation the name of each recent project with no location for the user, by its path,
+ * see [RecentProjectOwnLocationSuppressor].
+ */
+private class ListNames(
+  @JvmField val duplicates: Set<ProjectNameOrPathIfNotYetComputed>,
+  @JvmField val namesWithNoLocation: Map<String, @NlsSafe String>,
+)
+
+private fun listNames(openedPaths: Set<String>, recentPaths: Set<String>, recentProjectManager: RecentProjectsManagerBase): ListNames {
+  val namesWithNoLocation = namesOfProjectsWithNoLocation(recentPaths)
+  val duplicates = getDuplicateProjectNames(openedPaths, recentPaths, namesWithNoLocation.keys, recentProjectManager)
+  return ListNames(duplicates, namesWithNoLocation)
+}
+
+private fun namesOfProjectsWithNoLocation(recentPaths: Set<String>): Map<String, @NlsSafe String> {
+  val suppressors = RecentProjectOwnLocationSuppressor.EP_NAME.extensionList
+  if (suppressors.isEmpty() || recentPaths.isEmpty()) {
+    return emptyMap()
+  }
+
+  val names = HashMap<String, String>()
+  suppressors.forEachLoggingErrors(logger<RecentProjectListActionProvider>()) { suppressor ->
+    for ((path, name) in suppressor.namesOfProjectsWithNoLocation(recentPaths)) {
+      names.putIfAbsent(path, name)
+    }
+  }
+  return names
+}
+
+/**
+ * Tells whether the open [project] counts in the search for the projects of one name.
+ *
+ * A project with no location for the user has no path that tells it from another project, see [isOwnLocationSuppressed].
+ * A frame guest has no window of its own, so no list of the open projects names it. A recent row of its directory counts.
+ */
+private fun countsInNameClash(project: Project): Boolean = !isOwnLocationSuppressed(project) && !IdeFrameGuests.isFrameGuest(project)
+
 private fun getDuplicateProjectNames(
   openedPaths: Set<String>,
   recentPaths: Set<String>,
+  pathsWithNoLocation: Set<String>,
   recentProjectManager: RecentProjectsManagerBase,
 ): Set<ProjectNameOrPathIfNotYetComputed> {
   val names = HashSet<ProjectNameOrPathIfNotYetComputed>()
   val duplicates = HashSet<ProjectNameOrPathIfNotYetComputed>()
   // a project name should not be considered duplicate if a project is both in recent projects and open projects (IDEA-211955)
   for (path in (openedPaths + recentPaths)) {
+    if (path in pathsWithNoLocation) {
+      continue
+    }
     val name = ProjectNameOrPathIfNotYetComputed(recentProjectManager.getProjectName(path))
     if (!names.add(name)) {
       duplicates.add(name)
@@ -416,6 +482,27 @@ private class ProjectGroupComparator(projectPaths: Set<String>) : Comparator<Pro
       }
     }
     return index
+  }
+}
+
+/**
+ * The row of a recent project with no location for the user, see [RecentProjectOwnLocationSuppressor]. It shows [name], and
+ * it has no path to display, no path in its description and no branch.
+ */
+private class ReopenProjectWithNoLocationAction(
+  path: String,
+  private val name: @NlsSafe String,
+  activationTimestamp: Long?,
+) : ReopenProjectAction(path, name, name, null, activationTimestamp) {
+  override val projectNameToDisplay: @NlsSafe String
+    get() = name
+
+  override val projectPathToDisplay: @NlsSafe String?
+    get() = null
+
+  override fun update(e: AnActionEvent) {
+    super.update(e)
+    e.presentation.description = null
   }
 }
 

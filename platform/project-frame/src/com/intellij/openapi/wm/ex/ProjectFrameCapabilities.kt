@@ -121,6 +121,9 @@ enum class ProjectFrameCapability {
    * list of the project windows show only the name of the project. The directory is no location for the user either:
    * a file chooser does not start in it, and a macro of the project directory has no value.
    *
+   * A recent project has a path and no project. The extension point `com.intellij.recentProjectOwnLocationSuppressor` gives
+   * its row the same rule.
+   *
    * See [isOwnLocationSuppressed] and [guessProjectDirForUser].
    */
   SUPPRESS_OWN_LOCATION,
