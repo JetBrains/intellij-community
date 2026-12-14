@@ -5,6 +5,7 @@ load("//build:compiler-options.bzl", "create_kotlinc_options")
 
 jps_test(
     name = "tests_test",
+    tags = ["community-aggregator"],
     runtime_deps = [":tests_test_lib"],
 )
 ### skip generation section `test intellij.platform.buildScripts.testFramework.tests`

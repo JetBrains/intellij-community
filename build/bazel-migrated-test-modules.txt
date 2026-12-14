@@ -236,6 +236,7 @@ intellij.platform.buildScripts.bazelExecutionReport.tests
 intellij.platform.buildScripts.downloader.tests
 intellij.platform.buildScripts.productDsl.tests
 intellij.platform.buildScripts.runtimeModuleRepository.tests
+intellij.platform.buildScripts.testFramework.tests
 intellij.platform.buildScripts.tests
 intellij.platform.buildScripts.usages.tests
 intellij.platform.buildView.tests
