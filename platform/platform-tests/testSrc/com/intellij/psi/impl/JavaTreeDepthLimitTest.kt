@@ -25,6 +25,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.ref.GCWatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
@@ -143,6 +144,8 @@ class JavaTreeDepthLimitTest {
   @Test
   fun checkHoldsNoFile(): Unit = timeoutRunBlocking {
     val watcher = createRegisteredFile()
+    // End the task that resumes `change` after the commit on the EDT, so that its stack frame does not hold the file.
+    yield()
     // The daemon handles the change of the file in the background: its flush iterates the file status map with the document of the file,
     // so it holds the file until the flush ends.
     withContext(Dispatchers.EDT) {
