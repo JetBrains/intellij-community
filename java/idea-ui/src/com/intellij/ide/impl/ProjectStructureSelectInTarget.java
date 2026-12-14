@@ -20,13 +20,14 @@ import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
-import com.intellij.openapi.roots.libraries.LibraryUtil;
 import com.intellij.openapi.roots.ui.configuration.ModulesConfigurator;
 import com.intellij.openapi.roots.ui.configuration.ProjectSettingsService;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.workspace.jps.entities.LibraryEntity;
+import com.intellij.platform.workspace.jps.entities.SdkEntity;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -74,10 +75,17 @@ public final class ProjectStructureSelectInTarget implements SelectInTarget, Dum
       return;
     }
 
-    OrderEntry orderEntry = LibraryUtil.findLibraryEntry(file, project);
-    if (orderEntry != null) {
+    ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(project);
+    LibraryEntity library = ContainerUtil.getFirstItem(fileIndex.findContainingLibraries(file));
+    if (library != null) {
       ApplicationManager.getApplication().invokeLater(
-        () -> ProjectSettingsService.getInstance(project).openLibraryOrSdkSettings(orderEntry));
+        () -> ProjectSettingsService.getInstance(project).openLibrarySettings(project, library));
+      return;
+    }
+    SdkEntity sdk = ContainerUtil.getFirstItem(fileIndex.findContainingSdks(file));
+    if (sdk != null) {
+      ApplicationManager.getApplication().invokeLater(
+        () -> ProjectSettingsService.getInstance(project).openSdkSettings(project, sdk));
     }
   }
 
