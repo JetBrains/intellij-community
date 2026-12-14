@@ -5,8 +5,6 @@ import com.intellij.concurrency.AsyncFutureResult;
 import com.intellij.database.DataGridBundle;
 import com.intellij.database.datagrid.DataGridNotifications;
 import com.intellij.database.datagrid.GridColumn;
-import com.intellij.database.datagrid.GridDataProducer;
-import com.intellij.database.datagrid.GridDataRequest;
 import com.intellij.database.datagrid.GridUtilCore;
 import com.intellij.database.datagrid.ModelIndexSet;
 import com.intellij.database.extractors.DataExtractor;
@@ -26,7 +24,6 @@ import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.NlsSafe;
-import com.intellij.util.NotNullFunction;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.containers.JBIterable;
 import org.jetbrains.annotations.NotNull;
@@ -95,17 +92,6 @@ public abstract class DumpHandler<T> {
 
   protected @Nullable ObjectFormatter getFormatter(@NotNull T source) {
     return null;
-  }
-
-  protected @NotNull NotNullFunction<DataExtractor, GridDataRequest> newSimpleRunner(final @NotNull GridDataProducer producer,
-                                                                                     final GridDataRequest.GridDataRequestOwner owner,
-                                                                                     @NotNull Out out,
-                                                                                     @NotNull DumpHandlerParameters dumpParameters) {
-    return extractor -> {
-      GridDataRequest request = createDumpRequest(owner, extractor, out, null, dumpParameters);
-      producer.processRequest(request);
-      return request;
-    };
   }
 
   protected final boolean isSingleSource() {
@@ -288,12 +274,6 @@ public abstract class DumpHandler<T> {
       processError(ex);
     }
   }
-
-  protected abstract @NotNull GridDataRequest createDumpRequest(@NotNull GridDataRequest.GridDataRequestOwner owner,
-                                                                DataExtractor extractor,
-                                                                @NotNull Out out,
-                                                                @Nullable String name,
-                                                                @NotNull DumpHandlerParameters dumpParameters);
 
   public static class DumpHandlerParameters {
     public final ModelIndexSet<GridColumn> selectedColumns;

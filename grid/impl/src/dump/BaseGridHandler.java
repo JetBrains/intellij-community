@@ -15,8 +15,6 @@ import com.intellij.database.extractors.ExtractionConfig;
 import com.intellij.database.run.actions.DumpSourceNameProvider;
 import com.intellij.util.io.Out;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.NlsSafe;
-import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,21 +45,6 @@ public abstract class BaseGridHandler extends GridHandler {
   }
 
   @Override
-  protected @NotNull GridDataRequest.GridDataRequestOwner getOwner(@NotNull DataGrid source) {
-    return new GridDataRequest.GridDataRequestOwner() {
-      @Override
-      public @NotNull @Nls String getDisplayName() {
-        @NlsSafe String owner = "Owner";
-        return owner;
-      }
-
-      @Override
-      public void dispose() {
-      }
-    };
-  }
-
-  @Override
   protected @Nullable GridDataProducer getProducer(@NotNull DataGrid source, int subQueryIndex, int resulSetIndex) {
     GridPagingModel<GridRow, GridColumn> pageModel = source.getDataHookup().getPageModel();
     GridModel<GridRow, GridColumn> model = source.getDataModel(DATABASE_DATA);
@@ -83,12 +66,11 @@ public abstract class BaseGridHandler extends GridHandler {
   }
 
   @Override
-  protected @NotNull GridDataRequest createDumpRequest(@NotNull GridDataRequest.GridDataRequestOwner owner,
-                                                       DataExtractor extractor,
+  protected @NotNull GridDataRequest createDumpRequest(@NotNull DataGrid source,
+                                                       @NotNull DataExtractor extractor,
                                                        @NotNull Out out,
-                                                       @Nullable String name,
                                                        @NotNull DumpHandlerParameters dumpParameters) {
     return new DumpRequestImpl(dumpParameters.queryText, dumpParameters.selectedColumns, extractor,
-                               Objects.requireNonNull(out), name, myConfig, size -> myRowsCount += size);
+                               Objects.requireNonNull(out), null, myConfig, size -> myRowsCount += size);
   }
 }
