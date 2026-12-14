@@ -3,7 +3,7 @@
 use appinfo::{ApplicationInfo, Replacement};
 use testkit::{read_bytes, read_text, require_error, testdata};
 
-use super::{LauncherKind, LauncherProduct, icon_id, launcher_strings, patch_launcher, product_version, version_number};
+use super::{ICON_ID, LauncherKind, LauncherProduct, launcher_strings, patch_launcher, product_version, version_number};
 use crate::run;
 use crate::tests::{IDEA, ToolRun};
 
@@ -20,9 +20,6 @@ use crate::tests::{IDEA, ToolRun};
 ///
 /// `resource.h` is a copy of `community/native/XPlatLauncher/resources/windows/resource.h`.
 const UPDATE_GOLDENS_ENV: &str = "PRODUCT_FILES_UPDATE_GOLDENS";
-
-/// `IDI_WINLAUNCHER` of `community/native/XPlatLauncher/resources/windows/resource.h`.
-const ICON_ID: u32 = 2000;
 
 /// The file alignment, the section alignment and the virtual address of `.rsrc` of [`template`].
 const FILE_ALIGNMENT: usize = 0x200;
@@ -312,22 +309,6 @@ fn the_patch_writes_the_bytes_of_the_launcher_generator() {
 }
 
 #[test]
-fn the_icon_identifier_is_the_last_definition_of_the_header() {
-    let header = read_text(testdata("windows-launcher/resource.h"));
-    assert_eq!(icon_id(&header).unwrap(), ICON_ID);
-    assert_eq!(icon_id("#define IDI_WINLAUNCHER 1\n#define IDI_WINLAUNCHER\t\t7\n").unwrap(), 7);
-    for header in [
-        "",
-        "#define IDI_WINLAUNCHER",
-        "#define IDI_WINLAUNCHER 7 // icon",
-        "#define  IDI_WINLAUNCHER 7",
-        "#define IDI_WINLAUNCHER7",
-    ] {
-        require_error(icon_id(header), "the resource header defines no IDI_WINLAUNCHER");
-    }
-}
-
-#[test]
 fn the_product_version_pads_the_build_number() {
     assert_eq!(product_version("271.4375", "JB").unwrap(), "271.4375.0.0-JB");
     assert_eq!(product_version("271.SNAPSHOT", "IU").unwrap(), "271.0.0.0-IU");
@@ -466,13 +447,11 @@ fn the_tool_writes_the_windows_launchers() {
         args.extend(IDEA.inputs());
         args
     };
-    let header = format!("--windows-resource-header={}", launcher_dir.join("resource.h").display());
     let launchers = [
         format!("--windows-gui-launcher={}", launcher_dir.join("template.exe").display()),
         format!("--windows-gui-launcher-out={}", path("bin/idea64.exe")),
         format!("--windows-console-launcher={}", launcher_dir.join("template.exe").display()),
         format!("--windows-console-launcher-out={}", path("bin/idea.exe")),
-        header.clone(),
     ];
     let icon = launcher_dir.join("product.ico").display().to_string();
     let home_icon = [
@@ -541,14 +520,6 @@ fn the_tool_writes_the_windows_launchers() {
         "ERROR: a Windows launcher is requested, but linux_x64 is not a Windows platform\n"
     );
 
-    let mut header_only = base("windows_x64", "model.json");
-    header_only.push(header);
-    let result = testkit::run_tool(run, &header_only);
-    assert_eq!(
-        (result.code, result.errors.as_str()),
-        (2, "ERROR: --windows-resource-header goes with a Windows launcher\n")
-    );
-
     let mut template_only = base("windows_x64", "model.json");
     template_only.push(launchers[0].clone());
     let result = testkit::run_tool(run, &template_only);
@@ -568,7 +539,6 @@ fn the_tool_writes_the_launchers_of_the_embedded_frontend() {
     let launcher_dir = testdata("windows-launcher");
     let mut args = tool.args_with(&testdata("model.json").display().to_string(), "windows_x64", "", "", "");
     args.extend(IDEA.inputs());
-    args.push(format!("--windows-resource-header={}", launcher_dir.join("resource.h").display()));
     let frontend = [
         format!("--frontend-windows-gui-launcher={}", launcher_dir.join("template.exe").display()),
         format!("--frontend-windows-gui-launcher-out={}", path("bin/jetbrains_client64.exe")),

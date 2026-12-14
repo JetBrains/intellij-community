@@ -47,29 +47,12 @@ pub(crate) struct LauncherProduct<'a> {
     pub build_date_seconds: i64,
 }
 
-/// The identifier of the icon of the launcher, `IDI_WINLAUNCHER` of `resource.h`.
+/// The identifier of the icon of the launcher, `IDI_WINLAUNCHER` of
+/// `community/native/XPlatLauncher/resources/windows/resource.h`.
 ///
-/// `LauncherGeneratorMain` reads each line that matches `#define (\w+)\s+(\d+)` as a whole, and the last definition of
-/// a name wins.
-pub(crate) fn icon_id(resource_header: &str) -> anyhow::Result<u32> {
-    let mut found = None;
-    for line in resource_header.lines() {
-        let Some(rest) = line.strip_prefix("#define ") else {
-            continue;
-        };
-        let name_end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(rest.len());
-        let (name, rest) = rest.split_at(name_end);
-        let value = rest.trim_start_matches([' ', '\t', '\u{b}', '\u{c}']);
-        if name == "IDI_WINLAUNCHER" && value.len() < rest.len() && !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()) {
-            found = Some(
-                value
-                    .parse()
-                    .with_context(|| format!("IDI_WINLAUNCHER of the resource header is too large: {value}"))?,
-            );
-        }
-    }
-    found.context("the resource header defines no IDI_WINLAUNCHER")
-}
+/// The value is `IDI_ICON` of `java.rc` of OpenJDK, and the launcher keeps it. The tool states it as a constant, so the
+/// directory of the launcher is no input of a Bazel action.
+pub(crate) const ICON_ID: u32 = 2000;
 
 /// `ProductVersion` of the version info: the build number with `SNAPSHOT` as `0`, padded to four parts, then `-` and the
 /// product code, such as `271.4375.0.0-JB`.

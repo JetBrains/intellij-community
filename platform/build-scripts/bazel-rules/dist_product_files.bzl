@@ -224,8 +224,6 @@ def _windows_launcher_args(ctx, args, inputs, outputs):
             args.add("--%s-launcher-out=%s" % (option, out.path))
             inputs.append(template)
             outputs.append(out)
-    args.add("--windows-resource-header=" + ctx.file.windows_resource_header.path)
-    inputs.append(ctx.file.windows_resource_header)
     if any([template for _, _, template in frontend_launchers]):
         icons = [ctx.file.frontend_windows_launcher_icon, ctx.file.frontend_windows_launcher_eap_icon]
         if not ctx.file.frontend_application_info or not ctx.attr.frontend_product_code or None in icons:
@@ -509,11 +507,6 @@ dist_product_files = rule(
         "frontend_windows_launcher_eap_icon": attr.label(
             allow_single_file = [".ico"],
             doc = "The icon of the launchers of the embedded frontend in an EAP build.",
-        ),
-        "windows_resource_header": attr.label(
-            allow_single_file = True,
-            default = Label("@community//native/XPlatLauncher:resources/windows/resource.h"),
-            doc = "The resource header of the native launcher, which names the identifier of the launcher icon.",
         ),
         "platform_payload": attr.label(
             providers = [DistPlatformPayloadInfo],
