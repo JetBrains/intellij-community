@@ -26,7 +26,9 @@ import java.io.File;
 
 /**
  * @author Dmitry Avdeev
+ * @deprecated Use {@code projectWizardFixture} in a JUnit 6 test.
  */
+@Deprecated
 public abstract class NewProjectWizardTestCase extends ProjectWizardTestCase<AbstractProjectWizard> {
   @Override
   protected AbstractProjectWizard createWizard(@Nullable Project project, @Nullable File directory) {

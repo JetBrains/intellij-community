@@ -9,6 +9,7 @@ import com.intellij.util.ThrowableRunnable
 import org.jetbrains.plugins.gradle.importing.BuildViewMessagesImportingTestCase.Companion.assertNodeWithDeprecatedGradleWarning
 import org.jetbrains.plugins.gradle.importing.syncAction.GradleProjectResolverTestCase
 
+@Deprecated("Use gradleBuildViewFixture in a JUnit 6 test")
 abstract class GradleActionWithImportTestCase : GradleProjectResolverTestCase() {
 
   private lateinit var buildViewTestFixture: BuildViewTestFixture

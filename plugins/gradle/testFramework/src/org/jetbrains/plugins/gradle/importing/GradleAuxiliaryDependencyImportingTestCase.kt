@@ -16,6 +16,7 @@ import org.junit.Assume
 import org.junit.runners.Parameterized
 import org.junit.runners.Parameterized.Parameter
 
+@Deprecated("Use gradleAuxiliaryDependencyImportingFixture in a JUnit 6 test")
 abstract class GradleAuxiliaryDependencyImportingTestCase : GradleImportingTestCase() {
 
   @Parameter(1)

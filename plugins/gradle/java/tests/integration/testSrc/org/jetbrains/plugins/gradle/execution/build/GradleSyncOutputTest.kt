@@ -16,7 +16,7 @@ import com.intellij.testFramework.junit5.fixture.registryKeyFixture
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.gradle.util.GradleVersion
-import org.jetbrains.plugins.gradle.importing.BuildViewMessagesImportingTestCase.Companion.assertNodeWithDeprecatedGradleWarning
+import org.jetbrains.plugins.gradle.importing.assertNodeWithDeprecatedGradleWarning
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedClass
 

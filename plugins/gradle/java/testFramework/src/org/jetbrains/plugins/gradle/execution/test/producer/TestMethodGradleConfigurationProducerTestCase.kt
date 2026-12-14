@@ -22,6 +22,7 @@ import com.intellij.testFramework.MapDataContext
 import org.jetbrains.plugins.gradle.service.execution.GradleRunConfiguration
 import org.junit.runners.Parameterized
 
+@Deprecated("Use gradleTestRunConfigurationProducerFixture in a JUnit 6 test")
 abstract class TestMethodGradleConfigurationProducerTestCase : GradleImportingTestCase() {
 
   protected fun assertTestFilter(className: String, methodName: String?, testFilter: String) {

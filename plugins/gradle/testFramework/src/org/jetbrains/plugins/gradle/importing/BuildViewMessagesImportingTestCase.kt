@@ -12,6 +12,7 @@ import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.importing.assertNodeWithDeprecatedGradleWarning as assertNodeWithDeprecatedGradleWarningImpl
 import org.jetbrains.plugins.gradle.util.GradleConstants
 
+@Deprecated("Use gradleBuildViewFixture in a JUnit 6 test")
 abstract class BuildViewMessagesImportingTestCase : GradleImportingTestCase() {
 
   private lateinit var buildViewTestFixture: BuildViewTestFixture

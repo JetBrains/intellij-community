@@ -29,6 +29,10 @@ import java.util.Map;
 
 import static com.intellij.openapi.externalSystem.service.project.settings.ConfigurationDataService.EXTERNAL_SYSTEM_CONFIGURATION_IMPORT_ENABLED;
 
+/**
+ * @deprecated Use {@code gradleSettingsImportingFixture} in a JUnit 6 test.
+ */
+@Deprecated
 public abstract class GradleSettingsImportingTestCase extends GradleImportingTestCase {
   @Override
   public void setUp() throws Exception {

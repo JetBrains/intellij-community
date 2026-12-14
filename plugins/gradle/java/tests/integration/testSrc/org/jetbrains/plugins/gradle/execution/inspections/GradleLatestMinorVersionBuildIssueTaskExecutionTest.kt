@@ -17,7 +17,7 @@ import org.assertj.core.api.Assertions
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.frameworkSupport.GradleDsl
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.GradleBuildScriptBuilder.Companion.buildScript
-import org.jetbrains.plugins.gradle.importing.BuildViewMessagesImportingTestCase.Companion.assertNodeWithDeprecatedGradleWarning
+import org.jetbrains.plugins.gradle.importing.assertNodeWithDeprecatedGradleWarning
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
 import org.junit.jupiter.params.ParameterizedTest
 

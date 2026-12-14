@@ -10,7 +10,7 @@ import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertB
 import com.intellij.platform.testFramework.assertion.moduleAssertion.ModuleAssertions.assertModules
 import com.intellij.testFramework.compileModules
 import org.gradle.util.GradleVersion
-import org.jetbrains.plugins.gradle.importing.BuildViewMessagesImportingTestCase.Companion.assertNodeWithDeprecatedGradleWarning
+import org.jetbrains.plugins.gradle.importing.assertNodeWithDeprecatedGradleWarning
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.params.ParameterizedTest
 

@@ -33,6 +33,7 @@ import com.intellij.testFramework.roots.ui.configuration.TestUnknownSdkResolver
 import com.intellij.util.lang.JavaVersion
 import org.jetbrains.plugins.gradle.service.project.open.linkAndSyncGradleProject
 
+@Deprecated("Use gradleProjectSdkResolverFixture in a JUnit 6 test")
 abstract class GradleProjectSdkResolverTestCase : GradleImportingTestCase() {
 
   val environment get() = Environment.getInstance() as TestEnvironment

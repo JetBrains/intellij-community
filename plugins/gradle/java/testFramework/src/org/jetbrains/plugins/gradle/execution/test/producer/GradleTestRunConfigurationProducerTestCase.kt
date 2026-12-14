@@ -37,6 +37,7 @@ import org.jetbrains.plugins.gradle.util.runReadActionAndWait
 import org.junit.runners.Parameterized
 import java.io.File
 
+@Deprecated("Use gradleTestRunConfigurationProducerFixture in a JUnit 6 test")
 abstract class GradleTestRunConfigurationProducerTestCase : GradleRunConfigurationProducerTestCase() {
 
   private fun getGutterTestRunActionsByLocation(element: PsiNameIdentifierOwner) = runReadActionAndWait {

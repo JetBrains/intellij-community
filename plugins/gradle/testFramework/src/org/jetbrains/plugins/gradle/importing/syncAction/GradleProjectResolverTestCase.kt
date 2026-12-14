@@ -9,6 +9,7 @@ import com.intellij.gradle.testFramework.projectInfo.multiModuleProjectInfo
 import com.intellij.openapi.Disposable
 import kotlinx.coroutines.runBlocking
 
+@Deprecated("Use gradleProjectResolverFixture in a JUnit 6 test")
 abstract class GradleProjectResolverTestCase : GradleImportingTestCase() {
 
   /**

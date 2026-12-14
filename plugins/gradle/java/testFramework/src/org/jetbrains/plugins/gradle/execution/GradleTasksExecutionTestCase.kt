@@ -15,6 +15,7 @@ import org.jetbrains.plugins.gradle.util.GradleConstants
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
+@Deprecated("Use gradleTasksExecutionFixture in a JUnit 6 test")
 abstract class GradleTasksExecutionTestCase : GradleImportingTestCase() {
 
   protected fun runTaskAndGetErrorOutput(projectPath: String, taskName: String, scriptParameters: String = ""): String {

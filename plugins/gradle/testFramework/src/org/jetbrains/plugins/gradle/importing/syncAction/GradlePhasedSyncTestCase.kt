@@ -5,6 +5,7 @@ import com.intellij.gradle.toolingExtension.modelAction.GradleModelFetchPhase
 import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncPhase
 import java.util.concurrent.atomic.AtomicReference
 
+@Deprecated("Use gradleProjectResolverFixture in a JUnit 6 test")
 abstract class GradlePhasedSyncTestCase : GradleProjectResolverTestCase() {
 
   private lateinit var syncErrorHandler: AtomicReference<(String, String?) -> Unit>

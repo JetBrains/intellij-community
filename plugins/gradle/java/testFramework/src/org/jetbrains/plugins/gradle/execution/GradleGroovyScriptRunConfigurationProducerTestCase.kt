@@ -10,6 +10,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import org.assertj.core.api.Assertions
 import org.jetbrains.plugins.gradle.util.runReadActionAndWait
 
+@Deprecated("Use gradleRunConfigurationProducerFixture in a JUnit 6 test")
 abstract class GradleGroovyScriptRunConfigurationProducerTestCase : GradleRunConfigurationProducerTestCase() {
 
   protected class TaskData(

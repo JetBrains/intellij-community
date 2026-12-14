@@ -35,6 +35,7 @@ import org.junit.runners.Parameterized
 import java.util.concurrent.TimeUnit
 import javax.swing.tree.DefaultMutableTreeNode
 
+@Deprecated("Use gradleRunAnythingProviderFixture in a JUnit 6 test")
 abstract class GradleRunAnythingProviderTestCase : GradleImportingTestCase() {
 
   private lateinit var myDataContext: DataContext

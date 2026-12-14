@@ -16,7 +16,7 @@ import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.dependency.analyzer.GradleDependencyNodeIndex
 import org.jetbrains.plugins.gradle.frameworkSupport.GradleDsl
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.GradleBuildScriptBuilder.Companion.buildScript
-import org.jetbrains.plugins.gradle.importing.BuildViewMessagesImportingTestCase.Companion.assertNodeWithDeprecatedGradleWarning
+import org.jetbrains.plugins.gradle.importing.assertNodeWithDeprecatedGradleWarning
 import org.junit.jupiter.params.ParameterizedTest
 
 class GradleDependencyNodeIndexTest : GradleDependencyNodeIndexTestCase() {

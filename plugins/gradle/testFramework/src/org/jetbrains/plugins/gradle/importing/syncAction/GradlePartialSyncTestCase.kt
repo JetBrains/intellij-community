@@ -9,6 +9,7 @@ import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import org.jetbrains.plugins.gradle.util.GradleConstants.SYSTEM_ID
 
+@Deprecated("Use gradleProjectResolverFixture in a JUnit 6 test")
 abstract class GradlePartialSyncTestCase : GradleProjectResolverTestCase() {
 
   fun importProject(importSpec: ImportSpecBuilder.() -> Unit) {

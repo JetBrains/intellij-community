@@ -3,7 +3,9 @@ package org.jetbrains.plugins.gradle.compiler;
 
 /**
  * @author Vladislav.Soroka
+ * @deprecated Use {@code gradleCompilingFixture} in a JUnit 6 test.
  */
+@Deprecated
 public abstract class GradleDelegatedBuildTestCase extends GradleCompilingTestCase {
 
   @Override

@@ -16,6 +16,7 @@ import kotlin.time.Duration.Companion.minutes
 /**
  * @author Vladislav.Soroka
  */
+@Deprecated("Use gradleApplicationEnvironmentProviderFixture in a JUnit 6 test")
 abstract class GradleApplicationEnvironmentProviderTestCase : GradleSettingsImportingTestCase() {
 
   override fun setUp() {

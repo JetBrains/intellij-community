@@ -13,6 +13,7 @@ import org.jetbrains.plugins.gradle.execution.test.runner.PatternGradleConfigura
 import org.jetbrains.plugins.gradle.service.execution.GradleRunConfiguration
 import org.jetbrains.plugins.gradle.util.runReadActionAndWait
 
+@Deprecated("Use gradleRunConfigurationProducerFixture in a JUnit 6 test")
 abstract class GradleRunConfigurationProducerTestCase : GradleImportingTestCase() {
 
   protected inline fun <reified P : GradleRunConfigurationProducer> verifyRunConfigurationProducer(

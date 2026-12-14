@@ -7,6 +7,7 @@ import com.intellij.testFramework.UsefulTestCase
 import org.jetbrains.plugins.gradle.frameworkSupport.script.GradleScriptTreeBuilder
 
 @Suppress("GrUnresolvedAccess")
+@Deprecated("Use gradleBuildViewFixture in a JUnit 6 test")
 abstract class GradleOutputParsersMessagesImportingTestCase : BuildViewMessagesImportingTestCase() {
 
   var enableStackTraceImportingOption = false

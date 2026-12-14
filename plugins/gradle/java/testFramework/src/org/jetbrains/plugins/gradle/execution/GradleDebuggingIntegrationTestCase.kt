@@ -23,6 +23,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
+@Deprecated("Use gradleDebuggingIntegrationFixture in a JUnit 6 test")
 abstract class GradleDebuggingIntegrationTestCase : GradleImportingTestCase() {
 
   private val debugString = "-agentlib:jdwp=transport=dt_socket,server=n,suspend=y,address="

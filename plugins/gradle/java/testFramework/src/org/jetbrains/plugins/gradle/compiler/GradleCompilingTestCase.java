@@ -14,7 +14,9 @@ import java.nio.file.Path;
 
 /**
  * @author Vladislav.Soroka
+ * @deprecated Use {@code gradleCompilingFixture} in a JUnit 6 test.
  */
+@Deprecated
 public abstract class GradleCompilingTestCase extends GradleImportingTestCase {
 
   protected void assertCopied(String path) {

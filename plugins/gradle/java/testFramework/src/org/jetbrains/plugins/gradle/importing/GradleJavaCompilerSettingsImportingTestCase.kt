@@ -6,6 +6,7 @@ import com.intellij.gradle.testFramework.util.createGradleWrapper
 import com.intellij.gradle.testFramework.util.createSettingsFile
 import com.intellij.gradle.toolingExtension.util.GradleVersionUtil
 
+@Deprecated("Use gradleJavaImportingFixture in a JUnit 6 test")
 abstract class GradleJavaCompilerSettingsImportingTestCase : GradleJavaImportingTestCase() {
 
   fun createGradleSettingsFile(vararg moduleNames: String) {

@@ -18,6 +18,7 @@ import com.intellij.platform.testFramework.assertion.collectionAssertion.Collect
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
 
+@Deprecated("Use gradleJavaImportingFixture in a JUnit 6 test")
 abstract class GradleJavaImportingTestCase : GradleImportingTestCase() {
 
   private fun getLanguageLevelForProjectSdk(project: Project): LanguageLevel? {

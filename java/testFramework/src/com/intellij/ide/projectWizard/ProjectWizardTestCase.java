@@ -43,7 +43,9 @@ import java.util.function.Supplier;
 
 /**
  * @author Dmitry Avdeev
+ * @deprecated Use {@code projectWizardFixture} in a JUnit 6 test.
  */
+@Deprecated
 public abstract class ProjectWizardTestCase<T extends AbstractProjectWizard> extends HeavyPlatformTestCase {
   protected static final String DEFAULT_SDK = "default";
   protected T myWizard;

@@ -48,8 +48,10 @@ import java.util.regex.Pattern;
 
 /**
  * @author Vladislav.Soroka
+ * @deprecated Use {@code gradleModelBuilderFixture} in a JUnit 6 test.
  */
 @RunWith(Parameterized.class)
+@Deprecated
 public abstract class AbstractModelBuilderTest {
 
   public static final Pattern TEST_METHOD_NAME_PATTERN = Pattern.compile("(.*)\\[(\\d*: with Gradle-.*)]");
