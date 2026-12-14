@@ -94,6 +94,7 @@
   <extensions defaultExtensionNs="org.jetbrains.kotlin">
     <beforeResolveHighlightingVisitor implementation="org.jetbrains.kotlin.idea.highlighting.visitor.ParameterNamesHighlightingExtension"/>
     <beforeResolveHighlightingVisitor implementation="org.jetbrains.kotlin.idea.highlighting.beforeResolve.DeclarationHighlightingExtension"/>
+    <kdocSampleUrlProvider implementation="org.jetbrains.kotlin.idea.highlighting.kdoc.KotlinStdlibSampleUrlProvider"/>
   </extensions>
 
 </idea-plugin>
