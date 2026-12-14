@@ -106,10 +106,16 @@ private class FakeStarter(private val fits: Boolean) : ShRunConfigurationStarter
   /** The coroutine of the action. It ends after the action gets the answer of [start]. */
   val job = CompletableDeferred<Job>()
 
+  override fun canConfigure(file: PsiFile): Boolean = fits
+
   override suspend fun start(file: PsiFile): Boolean {
     files.add(file)
     job.complete(currentCoroutineContext().job)
     return fits
+  }
+
+  override suspend fun edit(file: PsiFile): Boolean {
+    throw UnsupportedOperationException()
   }
 
   override suspend fun addCommand(command: String, workingDirectory: String, name: String, shell: String?) {

@@ -2,11 +2,13 @@
 package com.intellij.sh.run
 
 import com.intellij.execution.BeforeRunTask
+import com.intellij.execution.ExecutionBundle
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.configuration.EnvironmentVariablesData
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.impl.RunDialog
 import com.intellij.execution.runners.ExecutionUtil
 import com.intellij.execution.ui.FrameRunConfigurations
 import com.intellij.openapi.application.EDT
@@ -32,6 +34,8 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    * to avoid creating duplicate configurations.
    */
   private val registrationMutex = Mutex()
+
+  override fun canConfigure(file: PsiFile): Boolean = readScriptFile(file) != null
 
   /**
    * @return true if a run configuration was found or created and its execution
@@ -61,16 +65,52 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    */
   internal suspend fun prepare(file: PsiFile): RunnerAndConfigurationSettings? =
     registrationMutex.withLock {
-      val settings = findOrCreateScriptFileConfiguration(file) ?: return@withLock null
+      val settings = findOrCreateScriptFileConfiguration(file, refreshExistingInterpreter = true) ?: return@withLock null
       registerAndSelectIfNeeded(settings)
       settings
     }
+
+  /** The call does not hold [registrationMutex] while the modal dialog is open. */
+  override suspend fun edit(file: PsiFile): Boolean {
+    val settings = registrationMutex.withLock {
+      findOrCreateScriptFileConfiguration(file, refreshExistingInterpreter = false)
+    } ?: return false
+    editInDialog(settings)
+    return true
+  }
+
+  /**
+   * Opens [settings] in the editor dialog. OK saves a temporary configuration or adds and selects a new one.
+   * Cancel discards the changes that the user has not applied. A new configuration that the Apply button registered stays in the list.
+   */
+  private suspend fun editInDialog(settings: RunnerAndConfigurationSettings) {
+    withContext(Dispatchers.EDT) {
+      val runManager = RunManager.getInstanceAsync(project)
+      val isNew = !runManager.hasSettings(settings)
+      val titleKey = if (isNew) "create.run.configuration.for.item.dialog.title" else "edit.run.configuration.for.item.dialog.title"
+      val accepted = RunDialog.editConfiguration(project, settings, ExecutionBundle.message(titleKey, settings.name))
+      if (accepted) {
+        if (settings.isTemporary) {
+          runManager.makeStable(settings)
+        }
+        if (isNew) {
+          if (!runManager.hasSettings(settings)) {
+            runManager.addConfiguration(settings)
+          }
+          FrameRunConfigurations.select(project, settings)
+        }
+      }
+    }
+  }
 
   /**
    * Finds the configuration of [file], or creates one that is not in the run manager yet.
    * The caller holds [registrationMutex].
    */
-  private suspend fun findOrCreateScriptFileConfiguration(file: PsiFile): RunnerAndConfigurationSettings? {
+  private suspend fun findOrCreateScriptFileConfiguration(
+    file: PsiFile,
+    refreshExistingInterpreter: Boolean,
+  ): RunnerAndConfigurationSettings? {
     val (script, existing) = readAction {
       val script = readScriptFile(file) ?: return@readAction null
       val existing = RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance()).firstOrNull {
@@ -81,8 +121,9 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     } ?: return null
     return withContext(Dispatchers.IO) {
       val settings = existing ?: createScriptFileConfiguration(script)
-      if (existing == null || existing.isTemporary && (existing.configuration as ShRunConfiguration).isInterpreterFromFile) {
-        setInterpreter(settings.configuration as ShRunConfiguration, script)
+      val configuration = settings.configuration as ShRunConfiguration
+      if (existing == null || (refreshExistingInterpreter && settings.isTemporary && configuration.isInterpreterFromFile)) {
+        setInterpreter(configuration, script)
       }
       settings
     }
@@ -90,6 +131,10 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
 
   private fun readScriptFile(file: PsiFile): ScriptFileContext? {
     if (!file.isValid) return null
+    val virtualFile = file.virtualFile ?: return null
+    if (virtualFile is LightVirtualFile) return null
+    val directory = virtualFile.parent ?: return null
+
     val shebang = when (file) {
       is ShFile -> {
         if (!ShRunConfigurationProducer.isRunnableScriptFile(file)) return null
@@ -97,10 +142,6 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
       }
       else -> ShShebangParserUtil.readShebang(file) ?: return null
     }
-
-    val virtualFile = file.virtualFile ?: return null
-    if (virtualFile is LightVirtualFile) return null
-    val directory = virtualFile.parent ?: return null
 
     return ScriptFileContext(virtualFile, directory.path, shebang, file is ShFile)
   }

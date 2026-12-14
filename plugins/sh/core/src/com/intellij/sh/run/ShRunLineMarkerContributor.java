@@ -36,8 +36,13 @@ final class ShRunLineMarkerContributor implements RunLineMarkerContributorBase, 
     PsiFile psiFile = element.getContainingFile();
     if (!(psiFile instanceof ShFile) && !StringUtil.startsWith(leaf.getChars(), "#!")) return null;
 
-    AnAction action = ActionManager.getInstance().getAction(ShRunFileAction.ID);
+    ActionManager actionManager = ActionManager.getInstance();
+    AnAction action = actionManager.getAction(ShRunFileAction.ID);
     if (action == null) return null;
+    AnAction modifyAction = actionManager.getAction(ShModifyRunConfigurationAction.ID);
+    List<AnAction> actions = modifyAction != null && element.getProject().getService(ShRunConfigurationStarter.class) != null
+                             ? List.of(action, modifyAction)
+                             : List.of(action);
     return new InfoBase() {
       @Override
       public @NotNull Icon getIcon() {
@@ -46,7 +51,7 @@ final class ShRunLineMarkerContributor implements RunLineMarkerContributorBase, 
 
       @Override
       public @NotNull List<@NotNull AnAction> getActions() {
-        return List.of(action);
+        return actions;
       }
 
       @Override

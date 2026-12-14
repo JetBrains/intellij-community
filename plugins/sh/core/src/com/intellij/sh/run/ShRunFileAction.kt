@@ -119,7 +119,7 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
 
     private val LOG = logger<ShRunFileAction>()
 
-    private fun isEnabled(e: AnActionEvent): Boolean {
+    internal fun isEnabled(e: AnActionEvent): Boolean {
       if (e.project == null) return false
       val file = e.getData(CommonDataKeys.PSI_FILE) ?: return false
       val virtualFile = file.virtualFile
