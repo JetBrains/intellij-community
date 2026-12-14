@@ -40,6 +40,31 @@ public class JShellFormatterTest {
           value++;
       }
       """;
+    doTextTest(before, after);
+  }
+
+  @Test
+  public void testTopLevelSnippetIndentationAfterImportList() {
+    String before = """
+      import java.util.Arrays;
+
+          String[] testArr1 = new String[]{"a", "b", "c"};
+          String[] testArr2 = new String[]{"a", "e", "f"};
+
+          Arrays.stream(testArr1)
+      """;
+    String after = """
+      import java.util.Arrays;
+
+      String[] testArr1 = new String[]{"a", "b", "c"};
+      String[] testArr2 = new String[]{"a", "e", "f"};
+
+      Arrays.stream(testArr1)
+      """;
+    doTextTest(before, after);
+  }
+
+  private void doTextTest(String before, String after) {
     JavaFormatterFixture formatter = formatterFixture.get();
     PsiFile file = formatter.createFile("A." + JShellFileType.DEFAULT_EXTENSION, before);
     WriteCommandAction.runWriteCommandAction(formatter.getProject(), () -> {
