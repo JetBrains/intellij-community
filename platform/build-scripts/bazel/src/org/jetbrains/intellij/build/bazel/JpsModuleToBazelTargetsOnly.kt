@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.bazel
 
+import com.intellij.openapi.util.io.NioFiles
 import org.jetbrains.jps.model.serialization.JpsModelSerializationDataService
 import java.nio.file.Files
 import java.nio.file.Path
@@ -17,9 +18,19 @@ internal class JpsModuleToBazelTargetsOnly {
     private const val ULTIMATE_MARKER = ".ultimate.root.marker"
     private const val COMMUNITY_MARKER = ".community.root.marker"
 
-    @OptIn(ExperimentalPathApi::class)
     @JvmStatic
     fun main(args: Array<String>) {
+      val projectDir = Files.createTempDirectory("project")
+      try {
+        generateTargetsFile(args, projectDir)
+      }
+      finally {
+        NioFiles.deleteRecursively(projectDir)
+      }
+    }
+
+    @OptIn(ExperimentalPathApi::class)
+    private fun generateTargetsFile(args: Array<String>, projectDir: Path) {
       val expandedArgs = expandParamsFile(args)
 
       var manifest: Path? = null
@@ -41,8 +52,6 @@ internal class JpsModuleToBazelTargetsOnly {
       val outputFile = (requireNotNull(output) { "Missing required --output=<path> argument" })
         .absolute()
       check(manifest != null) { "Missing required --manifest=<path> argument" }
-
-      val projectDir = Files.createTempDirectory("project")
 
       for (line in Files.readAllLines(manifest.toAbsolutePath())) {
         if (line.isBlank()) continue
