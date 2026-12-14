@@ -3,6 +3,14 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
+jps_test(
+    name = "ui-tests_test",
+    timeout = "moderate",
+    tags = ["community-aggregator"],
+    runtime_deps = [":ui-tests_test_lib"],
+)
+### skip generation section `test intellij.platform.jewel.uiTests`
+
 ### auto-generated section `build intellij.platform.jewel.uiTests` start
 create_kotlinc_options(
     name = "custom_ui-tests",
@@ -59,10 +67,3 @@ jps_module(
     target = "ui-tests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.jewel.uiTests` end
-
-### auto-generated section `test intellij.platform.jewel.uiTests` start
-jps_test(
-    name = "ui-tests_test",
-    runtime_deps = [":ui-tests_test_lib"],
-)
-### auto-generated section `test intellij.platform.jewel.uiTests` end
