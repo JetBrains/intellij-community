@@ -9,12 +9,13 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.OrderEntry
 import com.intellij.openapi.roots.ui.configuration.ProjectSettingsService
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.documentation.impl.DocumentationRequest
 import com.intellij.platform.backend.documentation.impl.InternalLinkResult
 import com.intellij.platform.ide.documentation.DocumentationBrowserFacade
+import com.intellij.platform.workspace.jps.entities.LibraryEntity
+import com.intellij.platform.workspace.jps.entities.SdkEntity
 import com.intellij.util.lateinitVal
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -134,10 +135,11 @@ internal class DocumentationBrowser private constructor(
     }
 
     when (internalResult) {
-      is OrderEntry -> withContext(Dispatchers.EDT) {
-        if (internalResult.isValid) {
-          ProjectSettingsService.getInstance(project).openLibraryOrSdkSettings(internalResult)
-        }
+      is LibraryEntity -> withContext(Dispatchers.EDT) {
+        ProjectSettingsService.getInstance(project).openLibrarySettings(project, internalResult)
+      }
+      is SdkEntity -> withContext(Dispatchers.EDT) {
+        ProjectSettingsService.getInstance(project).openSdkSettings(project, internalResult)
       }
       InternalLinkResult.InvalidTarget -> {
         // TODO ? target was invalidated

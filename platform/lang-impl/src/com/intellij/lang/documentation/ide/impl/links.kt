@@ -10,10 +10,10 @@ import com.intellij.lang.documentation.psi.PsiElementDocumentationTarget
 import com.intellij.model.Pointer
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.OrderEntry
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.documentation.impl.InternalLinkResult
 import com.intellij.platform.backend.documentation.impl.handleLink
+import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.psi.PsiManager
 import com.intellij.util.ui.EDT
 import kotlinx.coroutines.Dispatchers.Default
@@ -25,7 +25,7 @@ internal suspend fun handleLink(
   url: String,
   page: DocumentationPage,
 ): Any? = when {
-  url.startsWith("open") -> libraryEntry(project, targetPointer)
+  url.startsWith("open") -> findLibraryOrSdk(project, targetPointer)
   url == TOGGLE_EXPANDABLE_DEFINITION -> {
     val expandableDefinition = page.expandableDefinition!!
     expandableDefinition.toggleExpanded()
@@ -34,13 +34,16 @@ internal suspend fun handleLink(
   else -> handleLink(targetPointer, url)
 }
 
-private suspend fun libraryEntry(project: Project, targetPointer: Pointer<out DocumentationTarget>): OrderEntry? = withContext(Default) {
+/**
+ * Returns the library entity or the SDK entity that contains the target.
+ */
+private suspend fun findLibraryOrSdk(project: Project, targetPointer: Pointer<out DocumentationTarget>): WorkspaceEntity? = withContext(Default) {
   readAction {
     val target = targetPointer.dereference() ?: return@readAction null
     @Suppress("TestOnlyProblems")
     if (target is PsiElementDocumentationTarget) { // currently, only PSI targets are supported
       @Suppress("DEPRECATION", "removal")
-      com.intellij.codeInsight.documentation.DocumentationManager.libraryEntry(project, target.targetElement)
+      com.intellij.codeInsight.documentation.DocumentationManager.findLibraryOrSdk(project, target.targetElement)
     }
     else {
       null

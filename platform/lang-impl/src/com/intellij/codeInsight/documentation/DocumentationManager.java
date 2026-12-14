@@ -50,10 +50,8 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
-import com.intellij.openapi.roots.libraries.LibraryUtil;
 import com.intellij.openapi.roots.ui.configuration.ProjectSettingsService;
 import com.intellij.openapi.ui.popup.JBPopup;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
@@ -80,6 +78,7 @@ import com.intellij.openapi.wm.WindowManager;
 import com.intellij.openapi.wm.ex.WindowManagerEx;
 import com.intellij.platform.workspace.jps.entities.LibraryEntity;
 import com.intellij.platform.workspace.jps.entities.SdkEntity;
+import com.intellij.platform.workspace.storage.WorkspaceEntity;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiDirectoryContainer;
 import com.intellij.psi.PsiDocumentManager;
@@ -1251,9 +1250,12 @@ public class DocumentationManager extends DockablePopupManager<DocumentationComp
       return;
     }
     if (url.startsWith("open")) {
-      OrderEntry libraryEntry = libraryEntry(myProject, psiElement);
-      if (libraryEntry != null) {
-        ProjectSettingsService.getInstance(myProject).openLibraryOrSdkSettings(libraryEntry);
+      WorkspaceEntity libraryOrSdk = findLibraryOrSdk(myProject, psiElement);
+      if (libraryOrSdk instanceof LibraryEntity library) {
+        ProjectSettingsService.getInstance(myProject).openLibrarySettings(myProject, library);
+      }
+      else if (libraryOrSdk instanceof SdkEntity sdk) {
+        ProjectSettingsService.getInstance(myProject).openSdkSettings(myProject, sdk);
       }
     }
     else if (url.startsWith(DocumentationManagerProtocol.PSI_ELEMENT_PROTOCOL)) {
@@ -1313,18 +1315,21 @@ public class DocumentationManager extends DockablePopupManager<DocumentationComp
     component.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
   }
 
+  /**
+   * Returns the {@link LibraryEntity} or the {@link SdkEntity} that contains {@code psiElement}.
+   */
   @Internal
-  public static @Nullable OrderEntry libraryEntry(@NotNull Project project, @NotNull PsiElement psiElement) {
+  public static @Nullable WorkspaceEntity findLibraryOrSdk(@NotNull Project project, @NotNull PsiElement psiElement) {
     PsiFile containingFile = psiElement.getContainingFile();
     if (containingFile != null) {
-      return libraryEntry(project, containingFile);
+      return findLibraryOrSdk(project, containingFile);
     }
     else if (psiElement instanceof PsiDirectoryContainer) {
       PsiDirectory[] directories = ((PsiDirectoryContainer)psiElement).getDirectories();
       for (PsiDirectory directory : directories) {
-        OrderEntry libraryEntry = libraryEntry(project, directory);
-        if (libraryEntry != null) {
-          return libraryEntry;
+        WorkspaceEntity libraryOrSdk = findLibraryOrSdk(project, directory);
+        if (libraryOrSdk != null) {
+          return libraryOrSdk;
         }
       }
       return null;
@@ -1334,9 +1339,11 @@ public class DocumentationManager extends DockablePopupManager<DocumentationComp
     }
   }
 
-  private static @Nullable OrderEntry libraryEntry(@NotNull Project project, @NotNull PsiFileSystemItem directory) {
+  private static @Nullable WorkspaceEntity findLibraryOrSdk(@NotNull Project project, @NotNull PsiFileSystemItem directory) {
     VirtualFile virtualFile = directory.getVirtualFile();
-    return LibraryUtil.findLibraryEntry(virtualFile, project);
+    ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(project);
+    LibraryEntity library = ContainerUtil.getFirstItem(fileIndex.findContainingLibraries(virtualFile));
+    return library != null ? library : ContainerUtil.getFirstItem(fileIndex.findContainingSdks(virtualFile));
   }
 
   @Internal
