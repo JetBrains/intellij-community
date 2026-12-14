@@ -4,8 +4,10 @@ import com.intellij.codeInspection.UnstableTypeUsedInSignatureInspection
 import com.intellij.jvm.analysis.KotlinJvmAnalysisTestUtil
 import com.intellij.openapi.application.PathManager
 import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.UITestUtil
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.PathUtil
 import org.jetbrains.annotations.ApiStatus
 import java.io.File
@@ -19,15 +21,21 @@ class KotlinUnstableTypeUsedInSignatureTest : JavaCodeInsightFixtureTestCase() {
   override fun getTestDataPath(): String = PathManager.getCommunityHomePath().replace(File.separatorChar, '/') + basePath
 
 
-  override fun setUp() {
+  override fun runInDispatchThread(): Boolean = false
 
-    super.setUp()
-    val inspection = UnstableTypeUsedInSignatureInspection()
-    inspection.unstableApiAnnotations.clear()
-    inspection.unstableApiAnnotations.add(ApiStatus.Experimental::class.java.canonicalName)
-    myFixture.enableInspections(inspection)
-    configureAnnotatedFiles()
+  override fun setUp() {
+    UITestUtil.replaceIdeEventQueueSafely()
+    runInEdtAndWait {
+      super.setUp()
+      val inspection = UnstableTypeUsedInSignatureInspection()
+      inspection.unstableApiAnnotations.clear()
+      inspection.unstableApiAnnotations.add(ApiStatus.Experimental::class.java.canonicalName)
+      myFixture.enableInspections(inspection)
+      configureAnnotatedFiles()
+    }
   }
+
+  override fun tearDown() = runInEdtAndWait { super.tearDown() }
 
   private fun configureAnnotatedFiles() {
     listOf(
