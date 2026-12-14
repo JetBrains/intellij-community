@@ -41,8 +41,9 @@ class BazelDistInstallersTest {
       entry("plugins/my/lib/my.jar", listOf(PLUGIN_MODULE)),
     )
     assertThat(content.moduleNames().toList()).containsExactly(APP_INFO_MODULE, "intellij.platform.util", PLUGIN_MODULE, CONTENT_MODULE)
-    assertThat(content.bundledPlugins.single().entries.filter { it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY }.map { it.name to it.path })
-      .containsExactly(PLUGIN_MODULE to "plugins/my/lib/my.jar")
+    assertThat(content.bundledPlugins.single().entries.filter { it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY }.map { Triple(it.name, it.path, it.libraryFile) })
+      .containsExactly(Triple(PLUGIN_MODULE, "plugins/my/lib/my.jar", "kmermaid-0.7.2.jar"))
+    assertThat(content.core.entries.filter { it.kind == BazelDistContentEntry.Kind.PROJECT_LIBRARY }.map { it.libraryFile }).containsOnlyNulls()
   }
 
   @Test
@@ -138,7 +139,7 @@ private val LAYOUT = """
     ]},
     {"descriptorModule": "$PLUGIN_MODULE", "additionalFrontendOnlyPlugin": false, "entries": [
       {"kind": "module", "name": "$PLUGIN_MODULE", "path": "plugins/my/lib/my.jar", "relativeOutputFile": "my.jar"},
-      {"kind": "moduleLibrary", "name": "$PLUGIN_MODULE", "path": "plugins/my/lib/my.jar", "relativeOutputFile": "my.jar"},
+      {"kind": "moduleLibrary", "name": "$PLUGIN_MODULE", "path": "plugins/my/lib/my.jar", "relativeOutputFile": "my.jar", "libraryFile": "kmermaid-0.7.2.jar"},
       {"kind": "module", "name": "$CONTENT_MODULE", "path": "plugins/my/lib/modules/optional.jar", "relativeOutputFile": "modules/optional.jar"}
     ]},
     {"descriptorModule": "intellij.frontend.customization", "additionalFrontendOnlyPlugin": true, "entries": [

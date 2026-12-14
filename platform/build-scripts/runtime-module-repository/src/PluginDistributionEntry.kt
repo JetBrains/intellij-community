@@ -18,6 +18,12 @@ class PluginDistributionEntry(
   val path: String? = null,
   /** The path of the file relative to the `lib` directory of the plugin. */
   val relativeOutputFile: String? = null,
+  /**
+   * The file name of the library file of [Kind.PROJECT_LIBRARY] and [Kind.MODULE_LIBRARY], such as `kmermaid-0.7.2.jar`.
+   * The layout of a Bazel export states it, so the bill of materials of an installer can tell the libraries of one
+   * module apart. The repository generator does not read it.
+   */
+  val libraryFile: String? = null,
 ) {
   @Serializable
   enum class Kind {
@@ -34,5 +40,6 @@ class PluginDistributionEntry(
     MODULE_LIBRARY,
   }
 
-  override fun toString(): String = "PluginDistributionEntry(kind=$kind, name=$name, path=$path, relativeOutputFile=$relativeOutputFile)"
+  override fun toString(): String =
+    "PluginDistributionEntry(kind=$kind, name=$name, path=$path, relativeOutputFile=$relativeOutputFile, libraryFile=$libraryFile)"
 }

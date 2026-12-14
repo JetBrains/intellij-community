@@ -287,7 +287,8 @@ fn reused_jar_with_custom_path_keeps_its_place() {
 }
 
 /// A plugin part keeps the plan order of its own jars, library jars included. A reused jar goes among the jars of the
-/// content pass, before the first jar of the layout pass. A library reports one entry for each of its files.
+/// content pass, before the first jar of the layout pass. A library reports one entry for each of its files, with the
+/// file name.
 #[test]
 fn plugin_jars_keep_plan_order() {
     let mut main_members = modules(&["p.main", "p.other"]);
@@ -308,18 +309,27 @@ fn plugin_jars_keep_plan_order() {
     let actual: Vec<String> = result.plugins[0]
         .entries
         .iter()
-        .map(|entry| format!("{}:{}@{}", entry.kind, entry.name, entry.relative_output_file.as_deref().unwrap()))
+        .map(|entry| {
+            format!(
+                "{}:{}@{}{}",
+                entry.kind,
+                entry.name,
+                entry.relative_output_file.as_deref().unwrap(),
+                entry.library_file.as_deref().map_or_else(String::new, |file| format!("!{file}"))
+            )
+        })
         .collect();
+    // Each library entry names its file. A library without a file has one entry without it.
     let expected = [
         "module:p.content@modules/p.content.jar",
         "module:p.reused@modules/p.reused.jar",
         "module:p.main@p.jar",
         "module:p.other@p.jar",
-        "projectLibrary:a@p.jar",
-        "projectLibrary:a@p.jar",
-        "moduleLibrary:p.main@b.jar",
+        "projectLibrary:a@p.jar!a1.jar",
+        "projectLibrary:a@p.jar!a2.jar",
+        "moduleLibrary:p.main@b.jar!b.jar",
         "projectLibrary:zeta@zeta.jar",
-        "projectLibrary:alpha@alpha.jar",
+        "projectLibrary:alpha@alpha.jar!alpha.jar",
     ];
     assert_eq!(actual, expected);
 }
@@ -524,7 +534,8 @@ fn assemble_command() {
           "kind": "projectLibrary",
           "name": "alpha",
           "path": "lib/app.jar",
-          "relativeOutputFile": "app.jar"
+          "relativeOutputFile": "app.jar",
+          "libraryFile": "alpha.jar"
         }
       ]
     },

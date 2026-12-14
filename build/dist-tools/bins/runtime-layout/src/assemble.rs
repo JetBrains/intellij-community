@@ -35,6 +35,10 @@ pub(crate) struct Entry {
     pub path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub relative_output_file: Option<String>,
+    /// The file name of the library file of a library entry, such as `kmermaid-merman-0.7.2.jar`. The bill of materials
+    /// of an installer reads it to name the library of the jar, as a `LibraryFileEntry` of the build scripts does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub library_file: Option<String>,
 }
 
 /// One part and how the layout takes it.
@@ -57,8 +61,8 @@ struct Asset<'a> {
 
 struct ResolvedLibrary {
     library: JpsLibrary,
-    /// The number of files of the library. `JarPackager` reports one entry for each file.
-    files: usize,
+    /// The file names of the files of the library. `JarPackager` reports one entry for each file.
+    files: Vec<String>,
 }
 
 pub(crate) fn assemble(parts: &[AssembledPart], libraries: &LibraryIndex) -> anyhow::Result<Layout> {
@@ -85,18 +89,22 @@ pub(crate) fn assemble(parts: &[AssembledPart], libraries: &LibraryIndex) -> any
                 }
             });
             let relative_output_file = asset.destination.strip_prefix("lib/").unwrap_or(asset.destination).to_owned();
-            let entry = |kind: &str, name: &str| Entry {
+            let entry = |kind: &str, name: &str, library_file: Option<&String>| Entry {
                 kind: kind.to_owned(),
                 name: name.to_owned(),
                 path: path.clone(),
                 relative_output_file: Some(relative_output_file.clone()),
+                library_file: library_file.cloned(),
             };
             for module in &asset.modules {
-                plugin.entries.push(entry(MODULE_KIND, module));
+                plugin.entries.push(entry(MODULE_KIND, module, None));
             }
             for library in asset.libraries {
-                for _ in 0..library.files.max(1) {
-                    plugin.entries.push(entry(library.library.kind, &library.library.name));
+                if library.files.is_empty() {
+                    plugin.entries.push(entry(library.library.kind, &library.library.name, None));
+                }
+                for file in &library.files {
+                    plugin.entries.push(entry(library.library.kind, &library.library.name, Some(file)));
                 }
             }
         }
@@ -123,7 +131,11 @@ fn resolve_libraries(part: &Part, libraries: &LibraryIndex) -> anyhow::Result<Ve
                     let library = libraries.resolve(member, &jar_modules).with_context(|| jar.destination.clone())?;
                     Ok(ResolvedLibrary {
                         library,
-                        files: member.jars.len(),
+                        files: member
+                            .jars
+                            .iter()
+                            .map(|jar| jar.rsplit('/').next().unwrap_or(jar).to_owned())
+                            .collect(),
                     })
                 })
                 .collect()

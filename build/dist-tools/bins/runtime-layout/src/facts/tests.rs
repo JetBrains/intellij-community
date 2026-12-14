@@ -27,6 +27,7 @@ fn entry(kind: &str, name: &str) -> Entry {
         name: name.to_owned(),
         path: Some("lib/p.jar".to_owned()),
         relative_output_file: Some("p.jar".to_owned()),
+        library_file: None,
     }
 }
 

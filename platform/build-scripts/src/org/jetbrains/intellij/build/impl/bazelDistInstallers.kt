@@ -38,6 +38,7 @@ import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.block
 import org.jetbrains.intellij.build.telemetry.use
+import org.jetbrains.jps.model.library.JpsLibrary
 import tools.jackson.jr.ob.JSON
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -749,29 +750,30 @@ private fun generateSoftwareBillOfMaterials(context: BuildContext, homes: List<S
  * module of a jar, and a [LibraryFileEntry] for each file of each library of a jar. The path of an entry is the jar in the
  * home. The library file is the file of the library in the project model.
  *
- * A module library entry of the content names the owning module only, so each module-level library of that module gets
- * entries. The bill takes a library only when a module of the home depends on it at run time.
+ * A library entry of the content names the file name of its library file, so each entry gives the one library file that
+ * the jar holds, as `JarPackager` reports it. A module library entry names the owning module only, and the file name
+ * picks the library of that module. The bill takes a library only when a module of the home depends on it at run time.
  */
 private fun contentFileEntries(home: StagedHome, context: BuildContext): List<DistributionFileEntry> {
   val result = ArrayList<DistributionFileEntry>()
-  val seenLibraries = HashSet<Pair<String, String>>()
+  val seenFiles = HashSet<List<String?>>()
   for (entry in home.content.plugins.flatMap { it.entries }) {
     val path = home.home.resolve(entry.path)
     val relativeOutputFile = entry.path.substringAfterLast('/')
+    if (entry.kind != BazelDistContentEntry.Kind.MODULE && !seenFiles.add(listOf(entry.path, entry.kind.id, entry.name, entry.libraryFile))) {
+      continue
+    }
     when (entry.kind) {
       BazelDistContentEntry.Kind.MODULE -> {
         val owner = ModuleItem(moduleName = entry.name, relativeOutputFile = relativeOutputFile, reason = null)
         result.add(ModuleOutputEntry(path = path, owner = owner, size = 0, hash = 0, relativeOutputFile = relativeOutputFile))
       }
       BazelDistContentEntry.Kind.PROJECT_LIBRARY -> {
-        if (!seenLibraries.add(entry.path to entry.name)) {
-          continue
-        }
         val library = checkNotNull(context.project.libraryCollection.findLibrary(entry.name)) {
           "The project library ${entry.name} of ${entry.path} is not in the project"
         }
         val data = ProjectLibraryData(libraryName = entry.name, reason = null, owner = null)
-        for (file in getLibraryRoots(library, context.outputProvider)) {
+        for (file in libraryFiles(library, entry, context)) {
           result.add(ProjectLibraryEntry(
             path = path,
             data = data,
@@ -784,12 +786,20 @@ private fun contentFileEntries(home: StagedHome, context: BuildContext): List<Di
         }
       }
       BazelDistContentEntry.Kind.MODULE_LIBRARY -> {
-        if (!seenLibraries.add(entry.path to "${entry.name}/")) {
-          continue
-        }
         val module = context.outputProvider.findRequiredModule(entry.name)
-        for (library in module.libraryCollection.libraries) {
-          for (file in getLibraryRoots(library, context.outputProvider)) {
+        val libraries = if (entry.libraryFile == null) {
+          module.libraryCollection.libraries
+        }
+        else {
+          val library = module.libraryCollection.libraries.firstOrNull { library ->
+            getLibraryRoots(library, context.outputProvider).any { it.fileName.toString() == entry.libraryFile }
+          }
+          listOf(checkNotNull(library) {
+            "No module library of ${entry.name} has the file ${entry.libraryFile} that ${entry.path} holds"
+          })
+        }
+        for (library in libraries) {
+          for (file in libraryFiles(library, entry, context)) {
             result.add(ModuleLibraryFileEntry(
               path = path,
               moduleName = entry.name,
@@ -807,4 +817,16 @@ private fun contentFileEntries(home: StagedHome, context: BuildContext): List<Di
     }
   }
   return result
+}
+
+/**
+ * The files of [library] that the jar of [entry] holds: the file that [BazelDistContentEntry.libraryFile] names, or every
+ * file of the library when the entry names none.
+ */
+private fun libraryFiles(library: JpsLibrary, entry: BazelDistContentEntry, context: BuildContext): List<Path> {
+  val roots = getLibraryRoots(library, context.outputProvider)
+  val name = entry.libraryFile ?: return roots
+  return listOf(checkNotNull(roots.firstOrNull { it.fileName.toString() == name }) {
+    "The library ${getLibraryFileName(library)} of ${entry.path} has no file $name"
+  })
 }
