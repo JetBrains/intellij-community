@@ -10,7 +10,6 @@ import com.intellij.codeWithMe.ClientId
 import com.intellij.codeWithMe.ClientId.Companion.isLocal
 import com.intellij.codeWithMe.asContextElement
 import com.intellij.diagnostic.PerformanceWatcher
-import com.intellij.featureStatistics.fusCollectors.FileEditorCollector
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.lightEdit.LightEdit
@@ -35,7 +34,6 @@ import com.intellij.openapi.application.impl.inModalContext
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.smartReadAction
-import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.client.ClientKind
 import com.intellij.openapi.client.ClientProjectSession
 import com.intellij.openapi.client.ClientSessionsManager
@@ -46,7 +44,6 @@ import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.debug
-import com.intellij.openapi.diagnostic.getOrLogException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorBundle
@@ -94,7 +91,6 @@ import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.fileEditor.workspace.EditorTabPlace
 import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
-import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
 import com.intellij.openapi.fileEditor.workspace.PreparedTabs
 import com.intellij.openapi.fileEditor.workspace.WindowTabChange
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
@@ -103,11 +99,9 @@ import com.intellij.openapi.fileEditor.workspace.impl.EditorTabSelectionEvent
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabUiListener
 import com.intellij.openapi.fileEditor.workspace.impl.RestoredTab
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
-import com.intellij.openapi.fileEditor.workspace.impl.closeTabsOf
 import com.intellij.openapi.fileEditor.workspace.impl.createRestoredTab
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
-import com.intellij.openapi.fileEditor.workspace.impl.showTab
 import com.intellij.openapi.fileEditor.workspace.impl.tabProjectName
 import com.intellij.openapi.fileEditor.workspace.impl.trimToTabLimit
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
@@ -133,7 +127,6 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.Pair
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.util.text.plus
 import com.intellij.openapi.vcs.FileStatus
@@ -148,7 +141,6 @@ import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
-import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.diagnostic.telemetry.IntelliJTracer
 import com.intellij.platform.diagnostic.telemetry.Scope
@@ -156,13 +148,11 @@ import com.intellij.platform.diagnostic.telemetry.TelemetryManager
 import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.platform.util.coroutines.attachAsChildTo
 import com.intellij.platform.util.coroutines.childScope
-import com.intellij.platform.util.coroutines.flow.zipWithNext
 import com.intellij.platform.util.progress.ProgressPipe
 import com.intellij.pom.Navigatable
 import com.intellij.ui.DeferredIconImpl
 import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockManager
-import com.intellij.ui.docking.impl.dockManagerIfCreated
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.ExceptionUtil
 import com.intellij.util.IconUtil
@@ -173,7 +163,6 @@ import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresBlockingContext
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresReadLock
-import com.intellij.util.containers.SmartHashSet
 import com.intellij.util.containers.toArray
 import com.intellij.util.messages.Topic
 import com.intellij.util.messages.impl.MessageListenerList
@@ -181,7 +170,6 @@ import com.intellij.util.ui.EDT
 import com.intellij.util.ui.EmptyIcon
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -197,12 +185,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.future.asCompletableFuture
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -216,7 +202,6 @@ import java.awt.AWTEvent
 import java.awt.Color
 import java.awt.Component
 import java.awt.EventQueue
-import java.awt.KeyboardFocusManager
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
@@ -232,7 +217,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.LongAdder
 import javax.swing.Icon
 import javax.swing.JComponent
-import javax.swing.JTabbedPane
 import javax.swing.KeyStroke
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
@@ -2700,19 +2684,28 @@ fun reopenVirtualFileEditor(project: Project, oldFile: VirtualFile, newFile: Vir
   reopenVirtualFileEditor(project, oldFile, newFile, false)
 }
 
+/**
+ * Replaces the tab of [oldFile] with a tab of [newFile] in each window.
+ *
+ * The tab of [oldFile] closes first when the files are equal, with [fullReplacement], or in a window of one editor.
+ * In the other case, it closes after [newFile] opens with an editor, and it stays when [newFile] opens with no editor.
+ */
 @RequiresEdt
 @ApiStatus.Internal
 fun reopenVirtualFileEditor(project: Project, oldFile: VirtualFile, newFile: VirtualFile, fullReplacement: Boolean) {
   val editorManager: FileEditorManagerEx = FileEditorManagerEx.getInstanceEx(project)
   val windows: Array<EditorWindow> = editorManager.windows
 
-  val currentWindow: EditorWindow? = if (windows.size >= 2) editorManager.currentWindow else null
+  val currentWindow: EditorWindow? = editorManager.currentWindow
 
   for (window in windows) {
-    reopenVirtualFileInEditor(project, window, oldFile, newFile, fullReplacement)
+    val isCurrentWindow = windows.size == 1 || window === currentWindow
+    reopenVirtualFileInEditor(project, window, oldFile, newFile, fullReplacement, isCurrentWindow)
   }
 
-  currentWindow?.requestFocus(false)
+  if (windows.size >= 2) {
+    currentWindow?.requestFocus(false)
+  }
 }
 
 private fun reopenVirtualFileInEditor(
@@ -2721,37 +2714,55 @@ private fun reopenVirtualFileInEditor(
   oldFile: VirtualFile,
   newFile: VirtualFile,
   fullReplacement: Boolean,
+  isCurrentWindow: Boolean,
 ) {
   val oldComposite = window.getComposite(project, oldFile) ?: return // the old file is not opened in this split
   val active = window.selectedComposite == oldComposite
   val pinned = oldComposite.isPinned
-  val activation = if (active) EditorTabActivation.FOCUS else EditorTabActivation.BACKGROUND
 
   val projectManager = oldComposite.project.fileEditorManager
   val isSingletonEditor = isSingletonDockWindow(window)
   if (isSingletonEditor) {
     window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM)
     // the close disposes the singleton window, so the new tab gets a new window
+    val activation = if (active) EditorTabActivation.FOCUS else EditorTabActivation.BACKGROUND
     projectManager.openBlocking(
       EditorOpenRequest(
-        newFile, activation, EditorTabPlace.NewWindow(singleEditor = true), pin = pinned
+        newFile, activation, EditorTabPlace.NewWindow(singleEditor = true), pin = pinned, waitForAvailability = false
       )
     )
+    return
   }
-  else if (oldFile == newFile) {
-    val index = window.composites().indexOf(oldComposite)
+
+  // the focus of a tab comes when its editors load, after this call
+  val activation = if (active && isCurrentWindow) EditorTabActivation.FOCUS else EditorTabActivation.BACKGROUND
+  val closeFirst = oldFile == newFile || fullReplacement
+  var index = -1
+  if (closeFirst) {
+    index = window.composites().indexOf(oldComposite)
     window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM, keepEmptyWindow = true)
-    projectManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
   }
-  else {
-    var index = -1
-    if (fullReplacement) {
-      index = window.composites().indexOf(oldComposite)
-      window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM, keepEmptyWindow = true)
-    }
-    val composite = projectManager.openBlocking(EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned))
-    if (composite.allEditors.any { it.file == newFile } && !fullReplacement) {
-      window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM)
+  val composite = projectManager.openBlocking(
+    EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned, waitForAvailability = false)
+  ) as? EditorComposite ?: return
+  if (active && !isCurrentWindow && window.findTabByComposite(composite) != null) {
+    window.setCurrentCompositeAndSelectTab(composite)
+  }
+  if (closeFirst) {
+    return
+  }
+
+  // old file's tab stays when new file opened with no editor
+  composite.coroutineScope.launch(ModalityState.defaultModalityState().asContextElement()) {
+    composite.waitForAvailable()
+    withContext(Dispatchers.EDT) {
+      if (composite.allEditors.any { it.file == newFile }) {
+        projectManager.close(
+          EditorCloseRequest.Composites(
+            listOf(oldComposite),
+            purpose = EditorClosePurpose.PROGRAM, moveFocus = true)
+        )
+      }
     }
   }
 }
