@@ -1,9 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetJavaVersion
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.util.importProject
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.idea.TestFor
 import com.intellij.openapi.projectRoots.JavaSdkVersion
 import com.intellij.openapi.util.io.FileUtil
@@ -12,28 +13,41 @@ import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertB
 import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertBuildViewTree
 import com.intellij.platform.testFramework.assertion.consoleText
 import com.intellij.platform.testFramework.assertion.isNodeSelected
+import com.intellij.testFramework.junit5.TestApplication
 import groovy.json.StringEscapeUtils.escapeJava
 import org.assertj.core.api.Assertions.assertThat
 import org.gradle.util.GradleVersion.version
 import org.jetbrains.jps.model.java.JdkVersionDetector
+import org.jetbrains.plugins.gradle.importing.GradleBuildViewImportingTestFixture.Companion.MAVEN_REPOSITORY
+import org.jetbrains.plugins.gradle.importing.GradleBuildViewImportingTestFixture.Companion.mavenRepositoryWithArtifactMetadata
 import org.jetbrains.plugins.gradle.settings.GradleSettings
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleOutputParsersMessagesImportingTest(gradleVersion: String) {
+
+  private val importingFixture = gradleImportingFixture(gradleVersion)
+  private val importing by importingFixture
+  private val buildView by importingFixture.gradleBuildViewFixture(GradleBuildViewKind.OUTPUT_PARSERS)
 
   @Test
   fun `test build script errors on Sync`() {
-    createSettingsFile("include 'api', 'impl' ")
-    createProjectSubDir("api")
-    createProjectSubFile("impl/build.gradle",
+    importing.createSettingsFile("include 'api', 'impl' ")
+    importing.createProjectSubDir("api")
+    importing.createProjectSubFile("impl/build.gradle",
                          "dependencies {\n" +
                          "   ghostConf project(':api')\n" +
                          "}")
-    importProject("subprojects { apply plugin: 'java' }")
+    importing.importProject("subprojects { apply plugin: 'java' }")
 
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(BUILD_FAILURE_TITLE) {
           assertNode("build.gradle") {
             assertNode("A problem occurred evaluating project ':impl'.")
@@ -45,7 +59,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
 
   @Test
   fun `test build script plugins errors on Sync`() {
-    createProjectSubFile("buildSrc/src/main/java/example/SomePlugin.java",
+    importing.createProjectSubFile("buildSrc/src/main/java/example/SomePlugin.java",
                          """
                            package example;
                            
@@ -58,17 +72,17 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
                                }
                            }
                          """.trimIndent())
-    importProject("apply plugin: example.SomePlugin")
+    importing.importProject("apply plugin: example.SomePlugin")
 
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(":buildSrc:compileJava")
         assertNode(":buildSrc:compileGroovy")
         assertNode(":buildSrc:processResources")
         assertNode(":buildSrc:classes")
         assertNode(":buildSrc:jar")
-        if (isGradleOlderThan("8.0")) {
+        if (importing.isGradleOlderThan("8.0")) {
           assertNode(":buildSrc:assemble")
           assertNode(":buildSrc:compileTestJava")
           assertNode(":buildSrc:compileTestGroovy")
@@ -86,41 +100,41 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
       }
     }
 
-    val filePath = FileUtil.toSystemDependentName(myProjectConfig.path)
-    val className = if (isGradleAtLeast("6.8")) "class 'example.SomePlugin'." else "[class 'example.SomePlugin']"
+    val filePath = FileUtil.toSystemDependentName(importing.projectConfig.path)
+    val className = if (importing.isGradleAtLeast("6.8")) "class 'example.SomePlugin'." else "[class 'example.SomePlugin']"
 
     val tryText = when {
-      isGradleAtLeast("9.3") ->
+      importing.isGradleAtLeast("9.3") ->
         """|> Run with --stacktrace option to get the stack trace.
                                  |> Run with --debug option to get more log output.
                                  |> Run with --scan to get full insights from a Build Scan (powered by Develocity).
                                  |> Get more help at https://help.gradle.org."""
-      isGradleAtLeast("9.2") ->
+      importing.isGradleAtLeast("9.2") ->
         """|> Run with --stacktrace option to get the stack trace.
                                  |> Run with --debug option to get more log output.
                                  |> Run with --scan to generate a Build Scan (powered by Develocity).
                                  |> Get more help at https://help.gradle.org."""
-      isGradleAtLeast("9.0") ->
+      importing.isGradleAtLeast("9.0") ->
         """|> Run with --stacktrace option to get the stack trace.
                                  |> Run with --debug option to get more log output.
                                  |> Run with --scan to generate a Build Scan (Powered by Develocity).
                                  |> Get more help at https://help.gradle.org."""
-      isGradleAtLeast("8.2") ->
+      importing.isGradleAtLeast("8.2") ->
         """|> Run with --stacktrace option to get the stack trace.
                                  |> Run with --debug option to get more log output.
                                  |> Run with --scan to get full insights.
                                  |> Get more help at https://help.gradle.org."""
-      isGradleAtLeast("7.4") ->
+      importing.isGradleAtLeast("7.4") ->
         """|> Run with --stacktrace option to get the stack trace.
                                  |> Run with --debug option to get more log output.
                                  |> Run with --scan to get full insights."""
       else ->
         """|Run with --stacktrace option to get the stack trace. Run with --debug option to get more log output. Run with --scan to get full insights."""
     }
-    assertBuildViewNode(syncView, BUILD_FAILURE_TITLE) {
+    assertBuildViewNode(buildView.syncView, BUILD_FAILURE_TITLE) {
       assertTrue(it.isNodeSelected)
     }
-    assertBuildViewNode(syncView, "A problem occurred evaluating root project 'project'.") {
+    assertBuildViewNode(buildView.syncView, "A problem occurred evaluating root project 'project'.") {
       assertEquals("""
         |A problem occurred evaluating root project 'project'.
         |> Failed to apply plugin $className
@@ -128,7 +142,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
         |
       """.trimMargin(), it.consoleText)
     }
-    assertBuildViewNode(syncView, "failed") {
+    assertBuildViewNode(buildView.syncView, "failed") {
       assertThat(it.consoleText).contains("""
         |Build file '$filePath' line: 1
         |
@@ -148,32 +162,32 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
   @Test
   fun `test unresolved dependencies errors on Sync`() {
     // check sunny case
-    importProject {
+    importing.importProject {
       withJavaPlugin()
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
       }
     }
 
     // check unresolved dependency w/o repositories
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       addTestImplementationDependency("junit:junit:4.12")
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode("Could not resolve next project dependencies")
       }
     }
     val projectQualifier = when {
-      isGradleAtLeast("9.0") -> "root project 'project'"
-      isGradleAtLeast("8.10") -> "root project :"
+      importing.isGradleAtLeast("9.0") -> "root project 'project'"
+      importing.isGradleAtLeast("8.10") -> "root project :"
       else -> "project :"
     }
-    assertBuildViewNode(syncView, "Could not resolve next project dependencies") {
+    assertBuildViewNode(buildView.syncView, "Could not resolve next project dependencies") {
       assertTrue(it.isNodeSelected)
       assertThat(it.consoleText)
         .isEqualTo("""
@@ -190,22 +204,22 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     }
 
     // successful import when repository is added
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       withRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addTestImplementationDependency("junit:junit:4.12")
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
       }
     }
 
     // check unresolved dependency for offline mode
-    GradleSettings.getInstance(myProject).isOfflineWork = true
-    importProject {
+    GradleSettings.getInstance(importing.project).isOfflineWork = true
+    importing.importProject {
       withJavaPlugin()
       withRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
@@ -213,13 +227,13 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
       addTestImplementationDependency("junit:junit:4.12")
       addTestImplementationDependency("junit:junit:99.99")
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode("Could not resolve next project dependencies")
       }
     }
-    assertBuildViewNode(syncView, "Could not resolve next project dependencies") {
+    assertBuildViewNode(buildView.syncView, "Could not resolve next project dependencies") {
       assertTrue(it.isNodeSelected)
       assertEquals("    - junit:junit:99.99\n" +
                    "project:test: No cached version of junit:junit:99.99 available for offline mode.\n" +
@@ -230,9 +244,9 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     }
 
     // check unresolved dependency for offline mode when merged project used
-    GradleSettings.getInstance(myProject).isOfflineWork = true
-    currentExternalProjectSettings.isResolveModulePerSourceSet = false
-    importProject {
+    GradleSettings.getInstance(importing.project).isOfflineWork = true
+    importing.currentExternalProjectSettings.isResolveModulePerSourceSet = false
+    importing.importProject {
       withJavaPlugin()
       withRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
@@ -240,13 +254,13 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
       addTestImplementationDependency("junit:junit:4.12")
       addTestImplementationDependency("junit:junit:99.99")
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode("Could not resolve next project dependencies")
       }
     }
-    assertBuildViewNode(syncView, "Could not resolve next project dependencies") {
+    assertBuildViewNode(buildView.syncView, "Could not resolve next project dependencies") {
       assertTrue(it.isNodeSelected)
       assertEquals("    - junit:junit:99.99\n" +
                    "project: Could not resolve junit:junit:99.99.\n" +
@@ -256,10 +270,10 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
                    "\n", it.consoleText)
     }
 
-    currentExternalProjectSettings.isResolveModulePerSourceSet = true
+    importing.currentExternalProjectSettings.isResolveModulePerSourceSet = true
     // check unresolved dependency for disabled offline mode
-    GradleSettings.getInstance(myProject).isOfflineWork = false
-    importProject {
+    GradleSettings.getInstance(importing.project).isOfflineWork = false
+    importing.importProject {
       withJavaPlugin()
       withRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
@@ -267,13 +281,13 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
       addTestImplementationDependency("junit:junit:4.12")
       addTestImplementationDependency("junit:junit:99.99")
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode("Could not resolve next project dependencies")
       }
     }
-    assertBuildViewNode(syncView, "Could not resolve next project dependencies") {
+    assertBuildViewNode(buildView.syncView, "Could not resolve next project dependencies") {
       assertTrue(it.isNodeSelected)
       assertEquals("    - junit:junit:99.99\n" +
                    "project:test: Could not find junit:junit:99.99.\n" +
@@ -292,37 +306,37 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
   @Test
   fun `test unresolved build script dependencies errors on Sync`() {
     val artifacts = when {
-      currentGradleBaseVersion <= version("7.4") -> "artifacts"
-      currentGradleBaseVersion >= version("8.7") -> "artifacts"
+      importing.currentGradleBaseVersion <= version("7.4") -> "artifacts"
+      importing.currentGradleBaseVersion >= version("8.7") -> "artifacts"
       else -> "files"
     }
     val configurationName = when {
-      currentGradleBaseVersion >= version("8.11") -> "classpath"
+      importing.currentGradleBaseVersion >= version("8.11") -> "classpath"
       else -> ":classpath"
     }
 
     // check unresolved dependency w/o repositories
-    importProject {
+    importing.importProject {
       addBuildScriptDependency("classpath 'junit:junit:4.12'")
     }
     val failureTitle = "A problem occurred configuring root project 'project'."
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(BUILD_FAILURE_TITLE) {
           assertNode(failureTitle)
         }
       }
     }
     val projectQualifier = when {
-      isGradleAtLeast("9.0") -> "buildscript of root project 'project'"
-      isGradleAtLeast("8.10") -> "root project :"
+      importing.isGradleAtLeast("9.0") -> "buildscript of root project 'project'"
+      importing.isGradleAtLeast("8.10") -> "root project :"
       else -> "project :"
     }
-    assertBuildViewNode(syncView, BUILD_FAILURE_TITLE) {
+    assertBuildViewNode(buildView.syncView, BUILD_FAILURE_TITLE) {
       assertTrue(it.isNodeSelected)
     }
-    assertBuildViewNode(syncView, failureTitle) {
+    assertBuildViewNode(buildView.syncView, failureTitle) {
       assertEquals("""
         |A problem occurred configuring root project 'project'.
         |> Could not resolve all $artifacts for configuration '$configurationName'.
@@ -334,38 +348,38 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     }
 
     // successful import when repository is added
-    importProject {
+    importing.importProject {
       withBuildScriptRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addBuildScriptDependency("classpath 'junit:junit:4.12'")
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
       }
     }
 
     // check unresolved dependency for offline mode
-    GradleSettings.getInstance(myProject).isOfflineWork = true
-    importProject {
+    GradleSettings.getInstance(importing.project).isOfflineWork = true
+    importing.importProject {
       withBuildScriptRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addBuildScriptDependency("classpath 'junit:junit:99.99'")
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(BUILD_FAILURE_TITLE) {
           assertNode(failureTitle)
         }
       }
     }
-    assertBuildViewNode(syncView, BUILD_FAILURE_TITLE) {
+    assertBuildViewNode(buildView.syncView, BUILD_FAILURE_TITLE) {
       assertTrue(it.isNodeSelected)
     }
-    assertBuildViewNode(syncView, failureTitle) {
+    assertBuildViewNode(buildView.syncView, failureTitle) {
       assertEquals("""
         |A problem occurred configuring root project 'project'.
         |> Could not resolve all $artifacts for configuration '$configurationName'.
@@ -376,28 +390,28 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
         |
       """.trimMargin(), it.consoleText)
     }
-    assertSyncViewRerunActions() // quick fix above uses Sync view 'rerun' action to restart import with changes offline mode
+    buildView.assertSyncViewRerunActions() // quick fix above uses Sync view 'rerun' action to restart import with changes offline mode
 
     // check unresolved dependency for disabled offline mode
-    GradleSettings.getInstance(myProject).isOfflineWork = false
-    importProject {
+    GradleSettings.getInstance(importing.project).isOfflineWork = false
+    importing.importProject {
       withBuildScriptRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addBuildScriptDependency("classpath 'junit:junit:99.99'")
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(BUILD_FAILURE_TITLE) {
           assertNode(failureTitle)
         }
       }
     }
-    assertBuildViewNode(syncView, BUILD_FAILURE_TITLE) {
+    assertBuildViewNode(buildView.syncView, BUILD_FAILURE_TITLE) {
       assertTrue(it.isNodeSelected)
     }
-    assertBuildViewNode(syncView, failureTitle) {
+    assertBuildViewNode(buildView.syncView, failureTitle) {
       assertEquals("A problem occurred configuring root project 'project'.\n" +
                    "> Could not resolve all $artifacts for configuration '$configurationName'.\n" +
                    "   > Could not find junit:junit:99.99.\n" +
@@ -411,14 +425,14 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
 
   @Test
   fun `test startup build script errors with column info`() {
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       addTestImplementationDependency(code("group: 'junit', name: 'junit', version: '4.12"))
     }
 
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(BUILD_FAILURE_TITLE) {
           assertNode("build.gradle") {
             assertNode(getScriptCompilationErrorText())
@@ -430,14 +444,14 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
 
   @Test
   fun `test startup build script errors without column info`() {
-    importProject(
+    importing.importProject(
       "projects {}\n" + // expected error
       "plugins { id 'java' }"
     )
 
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(BUILD_FAILURE_TITLE) {
           assertNode("build.gradle") {
             assertNode(getScriptCompilationErrorText())
@@ -449,14 +463,14 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
 
   @Test
   fun `test build script errors with stacktrace info`() {
-    enableStackTraceImportingOption = true
-    importProject(
+    buildView.enableStackTraceImportingOption = true
+    importing.importProject(
       "apply plugin: 'java'foo"  // expected syntax error
     )
 
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(BUILD_FAILURE_TITLE) {
           assertNode("build.gradle") {
             assertNode("A problem occurred evaluating root project 'project'.")
@@ -465,29 +479,29 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
       }
     }
 
-    val filePath = FileUtil.toSystemDependentName(myProjectConfig.path)
-    assertBuildViewNode(syncView, BUILD_FAILURE_TITLE) {
+    val filePath = FileUtil.toSystemDependentName(importing.projectConfig.path)
+    assertBuildViewNode(buildView.syncView, BUILD_FAILURE_TITLE) {
       assertTrue(it.isNodeSelected)
     }
-    assertBuildViewNode(syncView, "failed") {
+    assertBuildViewNode(buildView.syncView, "failed") {
       val trySuggestion = when {
-        isGradleAtLeast("9.3") ->
+        importing.isGradleAtLeast("9.3") ->
           """|> Run with --debug option to get more log output.
              |> Run with --scan to get full insights from a Build Scan (powered by Develocity).
              |> Get more help at https://help.gradle.org."""
-        isGradleAtLeast("9.2") ->
+        importing.isGradleAtLeast("9.2") ->
           """|> Run with --debug option to get more log output.
              |> Run with --scan to generate a Build Scan (powered by Develocity).
              |> Get more help at https://help.gradle.org."""
-        isGradleAtLeast("9.0") ->
+        importing.isGradleAtLeast("9.0") ->
           """|> Run with --debug option to get more log output.
              |> Run with --scan to generate a Build Scan (Powered by Develocity).
              |> Get more help at https://help.gradle.org."""
-        isGradleAtLeast("8.2") ->
+        importing.isGradleAtLeast("8.2") ->
           """|> Run with --debug option to get more log output.
              |> Run with --scan to get full insights.
              |> Get more help at https://help.gradle.org."""
-        isGradleAtLeast("7.4") ->
+        importing.isGradleAtLeast("7.4") ->
           """|> Run with --debug option to get more log output.
              |> Run with --scan to get full insights."""
         else ->
@@ -511,20 +525,20 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
 
   @Test
   fun `test build output empty lines and output without eol at the end`() {
-    quietLogLevelImportingOption = true
+    buildView.quietLogLevelImportingOption = true
     val scriptOutputText = "script \noutput\n\ntext\n"
     val scriptOutputTextWOEol = "text w/o eol"
-    importProject("""
+    importing.importProject("""
       print "${escapeJava(scriptOutputText)}"
       print "${escapeJava(scriptOutputTextWOEol)}"
     """.trimIndent())
 
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
       }
     }
-    assertBuildViewNode(syncView, "finished") {
+    assertBuildViewNode(buildView.syncView, "finished") {
       val text = it.consoleText.lineSequence()
         .dropWhile { s -> s == "Starting Gradle Daemon..."
                           || s.startsWith("Gradle Daemon started in")
@@ -541,22 +555,22 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
   @Test
   @TargetVersions("8.8+")
   fun `test build output project using Daemon Jvm criteria`() {
-    val jdkHome = requireJdkHome()
+    val jdkHome = importing.requireJdkHome()
     val jdkVersion = JdkVersionDetector.getInstance().detectJdkVersionInfo(jdkHome)!!.version.feature
-    createProjectSubFile("gradle.properties", "org.gradle.java.installations.paths=${StringUtil.escapeBackSlashes(jdkHome)}")
-    createProjectSubFile("gradle/gradle-daemon-jvm.properties", "toolchainVersion=$jdkVersion")
+    importing.createProjectSubFile("gradle.properties", "org.gradle.java.installations.paths=${StringUtil.escapeBackSlashes(jdkHome)}")
+    importing.createProjectSubFile("gradle/gradle-daemon-jvm.properties", "toolchainVersion=$jdkVersion")
 
-    overrideGradleUserHome(".gradle")
+    importing.overrideGradleUserHome(".gradle")
 
-    importProject()
-    assertBuildViewNode(syncView, "finished") {
+    importing.importProject()
+    assertBuildViewNode(buildView.syncView, "finished") {
       assertThat(it.consoleText)
         .containsOnlyOnce("Starting Gradle Daemon...")
         .containsOnlyOnce("Gradle Daemon started in")
     }
 
-    importProject()
-    assertBuildViewNode(syncView, "finished") {
+    importing.importProject()
+    assertBuildViewNode(buildView.syncView, "finished") {
       assertThat(it.consoleText)
         .doesNotContain("Starting Gradle Daemon...")
         .doesNotContain("Gradle Daemon started in")
@@ -566,9 +580,9 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
   @Test
   @TargetVersions("8.14.x")
   fun `test build output project using incompatible Daemon Jvm criteria`() {
-    val jdkCandidate = requireJdkHome()
-    createProjectSubFile("gradle.properties", "org.gradle.java.installations.paths=${StringUtil.escapeBackSlashes(jdkCandidate)}")
-    createProjectSubFile("gradle/gradle-daemon-jvm.properties", """
+    val jdkCandidate = importing.requireJdkHome()
+    importing.createProjectSubFile("gradle.properties", "org.gradle.java.installations.paths=${StringUtil.escapeBackSlashes(jdkCandidate)}")
+    importing.createProjectSubFile("gradle/gradle-daemon-jvm.properties", """
       toolchainUrl.FREE_BSD.AARCH64=https\://api.foojay.io/disco/v3.0/ids/a7054e9c10ec320eaae6cda7777b0342/redirect
       toolchainUrl.FREE_BSD.X86_64=https\://api.foojay.io/disco/v3.0/ids/c7dbcf54bacc4c888b93cc42ef334a2a/redirect
       toolchainUrl.LINUX.AARCH64=https\://api.foojay.io/disco/v3.0/ids/a7054e9c10ec320eaae6cda7777b0342/redirect
@@ -584,19 +598,19 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
 
     // need to throw an exception from the script explicitly to trigger issue checking.
     // otherwise, sync may just be successful
-    importProject("throw new RuntimeException(\"Test Exception\")")
+    importing.importProject("throw new RuntimeException(\"Test Exception\")")
 
-    assertBuildViewNode(syncView, "Incompatible Gradle JVM") {
+    assertBuildViewNode(buildView.syncView, "Incompatible Gradle JVM") {
       assertThat(it.consoleText)
-        .containsOnlyOnce("Your build is currently configured to use incompatible Java 25 and Gradle $gradleVersion. Cannot sync the project")
+        .containsOnlyOnce("Your build is currently configured to use incompatible Java 25 and Gradle ${importing.gradleVersion}. Cannot sync the project")
         .containsOnlyOnce("The maximum compatible Gradle JVM version is 24")
     }
   }
 
   @Test
   fun `test log level settings in gradle_dot_properties applied`() {
-    createProjectSubFile("gradle.properties", "org.gradle.logging.level=debug")
-    importProject("""
+    importing.createProjectSubFile("gradle.properties", "org.gradle.logging.level=debug")
+    importing.importProject("""
       println("=================")
       LogLevel.values().each {
           project.logger.log(it, "Message with level ${'$'}it")
@@ -604,13 +618,13 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
       println("=================")
     """.trimIndent())
 
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
       }
     }
 
-    assertBuildViewNode(syncView, "finished") {
+    assertBuildViewNode(buildView.syncView, "finished") {
       assertThat(it.consoleText)
         .contains("Message with level DEBUG",
                   "Message with level INFO",
@@ -625,31 +639,31 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
   @TargetJavaVersion(value = "<17", reason = "JUnit 6 requires Java 17 or newer")
   @TestFor(issues = ["IDEA-380461"])
   fun `test unresolved dependencies errors on Sync due to outdated Gradle JVM`() {
-    val javaSdkVersion = JavaSdkVersion.fromJavaVersion(gradleJvmInfo.version)!!.description
+    val javaSdkVersion = JavaSdkVersion.fromJavaVersion(importing.gradleJvmInfo.version)!!.description
 
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       withRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addTestImplementationDependency("org.junit.jupiter:junit-jupiter:6.0.0")
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildView.syncView) {
       assertNode("finished") {
-        if (isGradleAtLeast("8.10")) {
+        if (importing.isGradleAtLeast("8.10")) {
           assertNode(BUILD_FAILURE_TITLE) {
             assertNode("Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0")
           }
         }
-        assertNodeWithDeprecatedGradleWarning(currentGradleVersion)
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode("Could not resolve next project dependencies")
       }
     }
 
     val expectedCauseDescription = when {
-      isGradleAtLeast("8.8") -> "Dependency resolution is looking for a library compatible with JVM runtime version $javaSdkVersion, but 'org.junit.jupiter:junit-jupiter:6.0.0' is only compatible with JVM runtime version 17 or newer."
+      importing.isGradleAtLeast("8.8") -> "Dependency resolution is looking for a library compatible with JVM runtime version $javaSdkVersion, but 'org.junit.jupiter:junit-jupiter:6.0.0' is only compatible with JVM runtime version 17 or newer."
 
-      isGradleAtLeast("8.7") -> """
+      importing.isGradleAtLeast("8.7") -> """
         No matching variant of org.junit.jupiter:junit-jupiter:6.0.0 was found. The consumer was configured to find a library for use during compile-time, compatible with Java $javaSdkVersion, preferably in the form of class files, preferably optimized for standard JVMs, and its dependencies declared externally but:
           - Variant 'apiElements' declares a library for use during compile-time, packaged as a jar, and its dependencies declared externally:
               - Incompatible because this component declares a component, compatible with Java 17 and the consumer needed a component, compatible with Java $javaSdkVersion
@@ -661,7 +675,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
               - Incompatible because this component declares documentation and the consumer needed a library
       """.trimIndent()
 
-      isGradleAtLeast("8.0") -> """
+      importing.isGradleAtLeast("8.0") -> """
         No matching variant of org.junit.jupiter:junit-jupiter:6.0.0 was found. The consumer was configured to find a library for use during compile-time, compatible with Java $javaSdkVersion, preferably in the form of class files, preferably optimized for standard JVMs, and its dependencies declared externally but:
           - Variant 'apiElements' capability org.junit.jupiter:junit-jupiter:6.0.0 declares a library for use during compile-time, packaged as a jar, and its dependencies declared externally:
               - Incompatible because this component declares a component, compatible with Java 17 and the consumer needed a component, compatible with Java $javaSdkVersion
@@ -673,7 +687,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
               - Incompatible because this component declares documentation and the consumer needed a library
       """.trimIndent()
 
-      isGradleAtLeast("7.0") -> """
+      importing.isGradleAtLeast("7.0") -> """
         No matching variant of org.junit.jupiter:junit-jupiter:6.0.0 was found. The consumer was configured to find an API of a library compatible with Java $javaSdkVersion, preferably in the form of class files, preferably optimized for standard JVMs, and its dependencies declared externally but:
           - Variant 'apiElements' capability org.junit.jupiter:junit-jupiter:6.0.0 declares an API of a library, packaged as a jar, and its dependencies declared externally:
               - Incompatible because this component declares a component compatible with Java 17 and the consumer needed a component compatible with Java $javaSdkVersion
@@ -685,7 +699,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
               - Incompatible because this component declares documentation and the consumer needed a library
       """.trimIndent()
 
-      isGradleAtLeast("6.4") -> """
+      importing.isGradleAtLeast("6.4") -> """
         No matching variant of org.junit.jupiter:junit-jupiter:6.0.0 was found. The consumer was configured to find an API of a library compatible with Java $javaSdkVersion, preferably in the form of class files, and its dependencies declared externally but:
           - Variant 'apiElements' capability org.junit.jupiter:junit-jupiter:6.0.0 declares an API of a library, packaged as a jar, and its dependencies declared externally:
               - Incompatible because this component declares a component compatible with Java 17 and the consumer needed a component compatible with Java $javaSdkVersion
@@ -697,7 +711,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
               - Incompatible because this component declares documentation and the consumer needed a library
       """.trimIndent()
 
-      isGradleAtLeast("6.2") -> """
+      importing.isGradleAtLeast("6.2") -> """
         Unable to find a matching variant of org.junit.jupiter:junit-jupiter:6.0.0:
           - Variant 'apiElements' capability org.junit.jupiter:junit-jupiter:6.0.0:
               - Incompatible attribute:
@@ -716,13 +730,13 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
       else -> "Dependency resolution is looking for a library compatible with JVM runtime version $javaSdkVersion, but JUnit 6 is only compatible with JVM runtime version 17 or newer."
     }
 
-    if (isGradleAtLeast("8.10")) {
-      assertBuildViewNode(syncView, BUILD_FAILURE_TITLE) {
+    if (importing.isGradleAtLeast("8.10")) {
+      assertBuildViewNode(buildView.syncView, BUILD_FAILURE_TITLE) {
         assertTrue(it.isNodeSelected)
       }
     }
-    assertBuildViewNode(syncView, "Could not resolve next project dependencies") {
-      assertEquals(isGradleOlderThan("8.10"), it.isNodeSelected)
+    assertBuildViewNode(buildView.syncView, "Could not resolve next project dependencies") {
+      assertEquals(importing.isGradleOlderThan("8.10"), it.isNodeSelected)
       assertThat(it.consoleText).contains("""
       project:test: ${expectedCauseDescription.lines().joinToString("\n      ")}
       
@@ -735,9 +749,9 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
 
   private fun getScriptCompilationErrorText(): String =
     when {
-      isGradleAtLeast("9.9") -> "Script compilation failed"
-      isGradleAtLeast("9.6") -> "Groovy DSL script compilation problem"
-      else -> "Could not compile build file '${FileUtil.toSystemDependentName(myProjectConfig.path)}'."
+      importing.isGradleAtLeast("9.9") -> "Script compilation failed"
+      importing.isGradleAtLeast("9.6") -> "Groovy DSL script compilation problem"
+      else -> "Could not compile build file '${FileUtil.toSystemDependentName(importing.projectConfig.path)}'."
     }
 
   companion object {

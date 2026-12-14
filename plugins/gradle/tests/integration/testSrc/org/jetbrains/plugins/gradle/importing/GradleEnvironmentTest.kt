@@ -3,7 +3,8 @@ package org.jetbrains.plugins.gradle.importing
 
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.process.ProcessOutputType
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.externalSystem.model.execution.ExternalSystemTaskExecutionSettings
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
@@ -13,17 +14,25 @@ import com.intellij.openapi.externalSystem.service.notification.ExternalSystemPr
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import com.intellij.openapi.util.NlsSafe
-import junit.framework.TestCase
+import com.intellij.testFramework.junit5.TestApplication
 import org.codehaus.groovy.runtime.DefaultGroovyMethods
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.io.IOException
 import java.util.Collections
 
 /**
  * @author Vladislav.Soroka
  */
-class GradleEnvironmentTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleEnvironmentTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
+
   @Test
   @Throws(Exception::class)
   fun testGradleEnvCustomization() {
@@ -36,12 +45,12 @@ class GradleEnvironmentTest : GradleImportingTestCase() {
       .filter { !it.startsWith("Starting Gradle Daemon") && !it.startsWith("Gradle Daemon started") }
       .joinToString("\n")
       .trim()
-    TestCase.assertEquals(DefaultGroovyMethods.toMapString(passedEnv), output)
+    assertEquals(DefaultGroovyMethods.toMapString(passedEnv), output)
   }
 
   @Throws(IOException::class)
   private fun importAndRunTask(passedEnv: MutableMap<String?, String?>, gradleEnv: StringBuilder) {
-    importProject(
+    importing.importProject(
       """
                     task printEnv() {
                       doLast { println System.getenv().toMapString()}
@@ -50,7 +59,7 @@ class GradleEnvironmentTest : GradleImportingTestCase() {
     )
 
     val settings = ExternalSystemTaskExecutionSettings()
-    val module = getModule("project")
+    val module = importing.getModule("project")
     settings.externalProjectPath = ExternalSystemApiUtil.getExternalProjectPath(module)
     settings.taskNames = mutableListOf<@NlsSafe String?>("printEnv")
     settings.externalSystemIdString = GradleConstants.SYSTEM_ID.id
@@ -66,7 +75,7 @@ class GradleEnvironmentTest : GradleImportingTestCase() {
     notificationManager.addNotificationListener(listener)
     try {
       ExternalSystemUtil.runTask(
-        settings, DefaultRunExecutor.EXECUTOR_ID, myProject, GradleConstants.SYSTEM_ID, null,
+        settings, DefaultRunExecutor.EXECUTOR_ID, importing.project, GradleConstants.SYSTEM_ID, null,
         ProgressExecutionMode.NO_PROGRESS_SYNC
       )
     }

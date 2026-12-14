@@ -1,9 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing.syncAction
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.util.createBuildFile
-import com.intellij.gradle.testFramework.util.createSettingsFile
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.toCanonicalPath
 import com.intellij.openapi.util.use
@@ -12,26 +12,33 @@ import com.intellij.platform.externalSystem.impl.workspaceModel.ExternalProjectE
 import com.intellij.platform.testFramework.assertion.WorkspaceAssertions.assertEntities
 import com.intellij.platform.testFramework.assertion.listenerAssertion.ListenerAssertion
 import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntityId
 import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncPhase
 import org.jetbrains.plugins.gradle.testFramework.assertions.assertVersionCatalogEntities
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.util.concurrent.atomic.AtomicBoolean
 
-class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleVersionCatalogSyncContributorTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
 
   @Test
   @TargetVersions("7.6+")
   fun `test version catalog entities for a simple project`() {
-    val projectRoot = myProjectRoot.toNioPath()
+    val projectRoot = importing.projectRoot.toNioPath()
 
     val externalProjectId = ExternalProjectEntityId(projectRoot.toCanonicalPath())
-    val rootBuildUrl = projectRoot.toVirtualFileUrl(myProject.workspaceModel.getVirtualFileUrlManager())
+    val rootBuildUrl = projectRoot.toVirtualFileUrl(importing.project.workspaceModel.getVirtualFileUrlManager())
     val rootBuildId = GradleBuildEntityId(externalProjectId, rootBuildUrl)
 
-    createSettingsFile {
+    importing.createSettingsFile {
       setProjectName("project")
       addCode("""
         dependencyResolutionManagement {
@@ -46,13 +53,13 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
         }
       """.trimIndent())
     }
-    createBuildFile {}
-    createProjectSubFile("gradle/libs.versions.toml", /* language=TOML */ """
+    importing.createBuildFile {}
+    importing.createProjectSubFile("gradle/libs.versions.toml", /* language=TOML */ """
       [libraries]
       some_test-library = { module = "org.junit.jupiter:junit-jupiter" }
       """.trimIndent()
     )
-    createProjectSubFile("custom.versions.toml", /* language=TOML */ """
+    importing.createProjectSubFile("custom.versions.toml", /* language=TOML */ """
       [libraries]
       some_test-library2 = { module = "org.junit.jupiter:junit-jupiter" }
       """.trimIndent()
@@ -63,9 +70,9 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
 
       whenSyncPhaseCompleted(GradleSyncPhase.ADDITIONAL_MODEL_PHASE, disposable) {
         syncContributorAssertion.trace {
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
           assertVersionCatalogEntities(
-            myProject, rootBuildUrl,
+            importing.project, rootBuildUrl,
             Pair("libs", projectRoot.resolve("gradle/libs.versions.toml")),
             Pair("customLibs", projectRoot.resolve("custom.versions.toml")),
             // TODO add assertion for settingsLibs, once GradleVersionCatalogEntity creation for catalogs from settings is implemented
@@ -73,11 +80,11 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
           )
         }
       }
-      importProject()
+      importing.importProject()
 
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
       assertVersionCatalogEntities(
-        myProject, rootBuildUrl,
+        importing.project, rootBuildUrl,
         Pair("libs", projectRoot.resolve("gradle/libs.versions.toml")),
         Pair("customLibs", projectRoot.resolve("custom.versions.toml")),
         // TODO add assertion for settingsLibs, once GradleVersionCatalogEntity creation for catalogs from settings is implemented
@@ -94,17 +101,17 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
   @Test
   @TargetVersions("7.6+")
   fun `test version catalog entities for an included build`() {
-    val projectRoot = myProjectRoot.toNioPath()
+    val projectRoot = importing.projectRoot.toNioPath()
 
     val externalProjectId = ExternalProjectEntityId(projectRoot.toCanonicalPath())
-    val rootBuildUrl = projectRoot.toVirtualFileUrl(myProject.workspaceModel.getVirtualFileUrlManager())
+    val rootBuildUrl = projectRoot.toVirtualFileUrl(importing.project.workspaceModel.getVirtualFileUrlManager())
     val rootBuildId = GradleBuildEntityId(externalProjectId, rootBuildUrl)
-    createSettingsFile {
+    importing.createSettingsFile {
       setProjectName("project")
       includeBuild("../includedBuild1")
     }
-    createBuildFile {}
-    createProjectSubFile("gradle/libs.versions.toml", /* language=TOML */ """
+    importing.createBuildFile {}
+    importing.createProjectSubFile("gradle/libs.versions.toml", /* language=TOML */ """
       [libraries]
       some_test-library = { module = "org.junit.jupiter:junit-jupiter" }
       """.trimIndent()
@@ -112,7 +119,7 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
 
     val includedBuildUrl = rootBuildUrl.parent!!.append("includedBuild1")
     val includedBuildId = GradleBuildEntityId(externalProjectId, includedBuildUrl)
-    createSettingsFile("../includedBuild1") {
+    importing.createSettingsFile("../includedBuild1") {
       addCode("""
         dependencyResolutionManagement {
           versionCatalogs {
@@ -126,13 +133,13 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
         }
       """.trimIndent())
     }
-    createBuildFile("../includedBuild1") {}
-    createProjectSubFile("../includedBuild1/gradle/libs.versions.toml", /* language=TOML */ """
+    importing.createBuildFile("../includedBuild1") {}
+    importing.createProjectSubFile("../includedBuild1/gradle/libs.versions.toml", /* language=TOML */ """
       [libraries]
       some_test-library2 = { module = "org.junit.jupiter:junit-jupiter" }
       """.trimIndent()
     )
-    createProjectSubFile("../includedBuild1/custom.versions.toml", /* language=TOML */ """
+    importing.createProjectSubFile("../includedBuild1/custom.versions.toml", /* language=TOML */ """
       [libraries]
       some_test-library3 = { module = "org.junit.jupiter:junit-jupiter" }
       """.trimIndent()
@@ -143,13 +150,13 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
 
       whenSyncPhaseCompleted(GradleSyncPhase.ADDITIONAL_MODEL_PHASE, disposable) {
         syncContributorAssertion.trace {
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId, includedBuildId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId, includedBuildId)
           assertVersionCatalogEntities(
-            myProject, rootBuildUrl,
+            importing.project, rootBuildUrl,
             Pair("libs", projectRoot.resolve("gradle/libs.versions.toml")),
           )
           assertVersionCatalogEntities(
-            myProject, includedBuildUrl,
+            importing.project, includedBuildUrl,
             Pair("libs", projectRoot.resolve("../includedBuild1/gradle/libs.versions.toml")),
             Pair("customLibs", projectRoot.resolve("../includedBuild1/custom.versions.toml")),
             // TODO add assertion for settingsLibs, once GradleVersionCatalogEntity creation for catalogs from settings is implemented
@@ -157,15 +164,15 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
           )
         }
       }
-      importProject()
+      importing.importProject()
 
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId, includedBuildId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId, includedBuildId)
       assertVersionCatalogEntities(
-        myProject, rootBuildUrl,
+        importing.project, rootBuildUrl,
         Pair("libs", projectRoot.resolve("gradle/libs.versions.toml")),
       )
       assertVersionCatalogEntities(
-        myProject, includedBuildUrl,
+        importing.project, includedBuildUrl,
         Pair("libs", projectRoot.resolve("../includedBuild1/gradle/libs.versions.toml")),
         Pair("customLibs", projectRoot.resolve("../includedBuild1/custom.versions.toml")),
         // TODO add assertion for settingsLibs, once GradleVersionCatalogEntity creation for catalogs from settings is implemented
@@ -185,21 +192,21 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
   fun `test version catalog entities for buildSrc`() {
     // The buildSrc should be resolved on the second Gradle call for Gradle versions order than 8.0.
     // However, IDEA should keep the old buildSrc modules in the next re-syncs.
-    val isBuildSrcResolvedOnSecondCall = isGradleOlderThan("8.0")
+    val isBuildSrcResolvedOnSecondCall = importing.isGradleOlderThan("8.0")
 
-    val projectRoot = myProjectRoot.toNioPath()
+    val projectRoot = importing.projectRoot.toNioPath()
 
     val externalProjectId = ExternalProjectEntityId(projectRoot.toCanonicalPath())
-    val rootBuildUrl = projectRoot.toVirtualFileUrl(myProject.workspaceModel.getVirtualFileUrlManager())
+    val rootBuildUrl = projectRoot.toVirtualFileUrl(importing.project.workspaceModel.getVirtualFileUrlManager())
     val rootBuildId = GradleBuildEntityId(externalProjectId, rootBuildUrl)
-    createSettingsFile {
+    importing.createSettingsFile {
       setProjectName("project")
     }
-    createBuildFile {}
+    importing.createBuildFile {}
 
     val buildSrcBuildUrl = rootBuildUrl.append("buildSrc")
     val buildSrcBuildId = GradleBuildEntityId(externalProjectId, buildSrcBuildUrl)
-    createSettingsFile("buildSrc") {
+    importing.createSettingsFile("buildSrc") {
       addCode("""
         dependencyResolutionManagement {
           versionCatalogs {
@@ -213,8 +220,8 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
         }
       """.trimIndent())
     }
-    createBuildFile("buildSrc") {}
-    createProjectSubFile("buildSrc/custom.versions.toml", /* language=TOML */ """
+    importing.createBuildFile("buildSrc") {}
+    importing.createProjectSubFile("buildSrc/custom.versions.toml", /* language=TOML */ """
       [libraries]
       some_test-library = { module = "org.junit.jupiter:junit-jupiter" }
       """.trimIndent()
@@ -228,24 +235,24 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
         syncContributorAssertion.trace {
           when {
             !isBuildSrcShouldBeResolved.getAndSet(true) -> {
-              assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-              assertVersionCatalogEntities(myProject, buildSrcBuildUrl) {
+              assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+              assertVersionCatalogEntities(importing.project, buildSrcBuildUrl) {
                 "No GradleVersionCatalogEntity expected."
               }
             }
             isBuildSrcResolvedOnSecondCall -> {
-              assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
+              assertEntities<GradleBuildEntity>(importing.project, rootBuildId, buildSrcBuildId)
               assertVersionCatalogEntities(
-                myProject, buildSrcBuildUrl,
+                importing.project, buildSrcBuildUrl,
                 Pair("customLibs", projectRoot.resolve("buildSrc/custom.versions.toml")),
                 // TODO add assertion for settingsLibs, once GradleVersionCatalogEntity creation for catalogs from settings is implemented
                 //Pair("settingsLibs", projectRoot.resolve("buildSrc/settings.gradle")),
               )
             }
             else -> {
-              assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
+              assertEntities<GradleBuildEntity>(importing.project, rootBuildId, buildSrcBuildId)
               assertVersionCatalogEntities(
-                myProject, buildSrcBuildUrl,
+                importing.project, buildSrcBuildUrl,
                 Pair("customLibs", projectRoot.resolve("buildSrc/custom.versions.toml")),
                 // TODO add assertion for settingsLibs, once GradleVersionCatalogEntity creation for catalogs from settings is implemented
                 //Pair("settingsLibs", projectRoot.resolve("buildSrc/settings.gradle")),
@@ -254,11 +261,11 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
           }
         }
       }
-      importProject()
+      importing.importProject()
 
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId, buildSrcBuildId)
       assertVersionCatalogEntities(
-        myProject, buildSrcBuildUrl,
+        importing.project, buildSrcBuildUrl,
         Pair("customLibs", projectRoot.resolve("buildSrc/custom.versions.toml")),
       )
 
@@ -279,6 +286,6 @@ class GradleVersionCatalogSyncContributorTest : GradlePhasedSyncTestCase() {
 
   // TODO implement
   // https://docs.gradle.org/current/userguide/version_catalogs.html#sec:importing-published-catalog
-  @Ignore("Not yet implemented")
+  @Disabled("Not yet implemented")
   fun `test version catalog entities for published catalog`() {}
 }

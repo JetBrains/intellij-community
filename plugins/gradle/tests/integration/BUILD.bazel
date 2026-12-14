@@ -44,7 +44,6 @@ jvm_library(
         # do not sort,
         "//libraries/mockito",
         "//libraries/mockito-kotlin",
-        "//libraries/junit4",
         "//plugins/gradle",
         "//plugins/gradle/plugin",
         "//plugins/gradle/testFramework",

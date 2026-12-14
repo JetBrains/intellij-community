@@ -2,12 +2,13 @@
 package org.jetbrains.plugins.gradle.service.task
 
 import com.intellij.execution.process.ProcessOutputType
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase.Companion.requireJdkHome
+import com.intellij.gradle.testFramework.importing.requireJdkHome
 import com.intellij.gradle.testFramework.jvm.JavaVersionRestriction
 import com.intellij.gradle.testFramework.util.createBuildFile
 import com.intellij.gradle.testFramework.util.getOldestSupportedGradleVersion
 import com.intellij.gradle.testFramework.util.getOldestSupportedGradleVersions
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskType
@@ -16,10 +17,9 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.common.runAll
-import com.intellij.testFramework.fixtures.IdeaProjectTestFixture
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.gradle.tooling.LongRunningOperation
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.GradleBuildScriptBuilder
@@ -29,22 +29,23 @@ import org.jetbrains.plugins.gradle.settings.DistributionType
 import org.jetbrains.plugins.gradle.settings.GradleExecutionSettings
 import org.jetbrains.plugins.gradle.util.GradleConstants
 import org.jetbrains.plugins.gradle.util.GradleUtil
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicReference
 
-class GradleTaskManagerTest: UsefulTestCase() {
+@TestApplication
+class GradleTaskManagerTest {
 
-  private lateinit var myTestFixture: IdeaProjectTestFixture
-  private lateinit var myProject: Project
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myProject: Project get() = projectFixture.get()
   private lateinit var tm: GradleTaskManager
   private lateinit var taskId: ExternalSystemTaskId
   private lateinit var gradleExecSettings: GradleExecutionSettings
 
-  override fun setUp() {
-    super.setUp()
-    myTestFixture = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(name).fixture
-    myTestFixture.setUp()
-    myProject = myTestFixture.project
-
+  @BeforeEach
+  fun setUp() {
     tm = GradleTaskManager()
     taskId = ExternalSystemTaskId.create(GradleConstants.SYSTEM_ID,
                                              ExternalSystemTaskType.EXECUTE_TASK,
@@ -53,23 +54,18 @@ class GradleTaskManagerTest: UsefulTestCase() {
     gradleExecSettings.distributionType = DistributionType.WRAPPED
   }
 
-  override fun tearDown() {
-    runAll(
-      { myTestFixture.tearDown() },
-      { super.tearDown() }
-    )
-  }
-
+  @Test
   fun `test task manager uses wrapper task when configured`() {
     val oldestGradleVersion = getOldestSupportedGradleVersion()
     val output = runHelpTask(oldestGradleVersion)
     assertTrue(
-      "Gradle ${oldestGradleVersion.version} should be started",
-      output.anyLineContains("Welcome to Gradle ${oldestGradleVersion.version}")
+      output.anyLineContains("Welcome to Gradle ${oldestGradleVersion.version}"),
+      "Gradle ${oldestGradleVersion.version} should be started"
     )
   }
 
-  fun `test task manager calls Operation Helper Extension`() {
+  @Test
+  fun `test task manager calls Operation Helper Extension`(@TestDisposable testRootDisposable: Disposable) {
     val executedSettingsConfiguration = AtomicReference(false)
     val executedOperationConfiguration = AtomicReference(false)
     val extension = object : GradleExecutionHelperExtension {
@@ -82,10 +78,11 @@ class GradleTaskManagerTest: UsefulTestCase() {
     }
     ExtensionTestUtil.maskExtensions(GradleExecutionHelperExtension.EP_NAME, listOf(extension), testRootDisposable, false)
     runHelpTask()
-    assertTrue("Gradle execution settings configurator should be executed", executedSettingsConfiguration.get())
-    assertTrue("Gradle execution operation configurator should be executed", executedOperationConfiguration.get())
+    assertTrue(executedSettingsConfiguration.get(), "Gradle execution settings configurator should be executed")
+    assertTrue(executedOperationConfiguration.get(), "Gradle execution operation configurator should be executed")
   }
 
+  @Test
   fun `test gradle-version-specific init scripts executed`() {
     val [previousVersion, oldestVersion] = getOldestSupportedGradleVersions(2)
     val oldMessage = "this should be executed for gradle ${previousVersion.version}"
@@ -110,9 +107,10 @@ class GradleTaskManagerTest: UsefulTestCase() {
     assertTrue(output.anyLineContains(newerVerMessage))
   }
 
+  @Test
   fun `test task manager uses wrapper task when wrapper already exists`() {
     val [wrapperVersion, executedVersion] = getOldestSupportedGradleVersions(2)
-    runWriteAction {
+    runWriteActionAndWait {
       val baseDir = PlatformTestUtil.getOrCreateProjectBaseDir(myProject)
       val wrapperProps = baseDir
         .createChildDirectory(this, "gradle")
@@ -130,10 +128,10 @@ class GradleTaskManagerTest: UsefulTestCase() {
 
     val output = runHelpTask(executedVersion)
 
-    assertTrue("Gradle ${executedVersion.version} should execute 'help' task",
-               output.anyLineContains("Welcome to Gradle ${executedVersion.version}"))
-    assertFalse("Gradle ${wrapperVersion.version} should not execute 'help' task",
-                output.anyLineContains("Welcome to Gradle ${wrapperVersion.version}"))
+    assertTrue(output.anyLineContains("Welcome to Gradle ${executedVersion.version}"),
+               "Gradle ${executedVersion.version} should execute 'help' task")
+    assertFalse(output.anyLineContains("Welcome to Gradle ${wrapperVersion.version}"),
+                "Gradle ${wrapperVersion.version} should not execute 'help' task")
   }
 
   private fun runHelpTask(gradleVersion: GradleVersion = getOldestSupportedGradleVersion()): TaskExecutionOutput {
@@ -158,7 +156,7 @@ class GradleTaskManagerTest: UsefulTestCase() {
   }
 
   private fun createBuildFile(gradleVersion: GradleVersion, configure: GradleBuildScriptBuilder<*>.() -> Unit) {
-    runWriteAction {
+    runWriteActionAndWait {
       val projectRoot = PlatformTestUtil.getOrCreateProjectBaseDir(myProject)
       projectRoot.createBuildFile(gradleVersion, configure = configure)
     }

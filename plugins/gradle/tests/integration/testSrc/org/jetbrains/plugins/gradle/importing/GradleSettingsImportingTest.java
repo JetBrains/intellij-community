@@ -11,7 +11,9 @@ import com.intellij.execution.application.JavaApplicationRunConfigurationImporte
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.jar.JarApplicationConfiguration;
 import com.intellij.execution.jar.JarApplicationRunConfigurationImporter;
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource;
 import com.intellij.gradle.testFramework.annotations.TargetVersions;
+import com.intellij.gradle.testFramework.importing.GradleImportingTestFixture;
 import com.intellij.ide.impl.ProjectUtil;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
@@ -34,15 +36,21 @@ import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager;
 import com.intellij.openapi.vfs.encoding.EncodingProjectManagerImpl;
+import com.intellij.platform.externalSystem.testFramework.service.execution.ExternalSystemTestUnknownSdkResolver;
 import com.intellij.profile.codeInspection.InspectionProfileManager;
 import com.intellij.testFramework.ExtensionTestUtil;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.roots.ui.configuration.TestUnknownSdkResolver;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings;
 import org.jetbrains.plugins.gradle.settings.GradleSettings;
 import org.jetbrains.plugins.gradle.settings.TestRunner;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
 import java.io.File;
 import java.io.IOException;
@@ -53,17 +61,40 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.intellij.gradle.testFramework.importing.GradleImportingFixtures.gradleImportingFixture;
+import static com.intellij.gradle.testFramework.importing.GradleImportingTestFixture.assertContain;
 import static com.intellij.gradle.testFramework.importing.TestGradleBuildScriptBuilder.extPluginVersionIsAtLeast;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.plugins.gradle.importing.GradleSettingsImportingFixtures.gradleSettingsImportingFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Created by Nikita.Skvortsov
  */
-public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+public class GradleSettingsImportingTest {
+
+  private final TestFixture<GradleImportingTestFixture> importingFixture;
+  private final TestFixture<GradleSettingsImportingTestFixture> settingsFixture;
+
+  public GradleSettingsImportingTest(String gradleVersion) {
+    importingFixture = gradleImportingFixture(gradleVersion, GradleSettingsImportingTestFixture.IMPORTING_OPTIONS);
+    settingsFixture = gradleSettingsImportingFixture(importingFixture);
+  }
+
   @Test
   public void testInspectionSettingsImport() throws Exception {
-    importProject(
-      withGradleIdeaExtPlugin(
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
+    importing.importProject(
+      importingSettings.withGradleIdeaExtPlugin(
         """
           import org.jetbrains.gradle.ext.*
           idea {
@@ -75,18 +106,19 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           }""")
     );
 
-    final InspectionProfileImpl profile = InspectionProfileManager.getInstance(getMyProject()).getCurrentProfile();
+    final InspectionProfileImpl profile = InspectionProfileManager.getInstance(importing.getProject()).getCurrentProfile();
     assertEquals("Gradle Imported", profile.getName());
   }
 
   @Test
   public void testApplicationRunConfigurationSettingsImport() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     JavaApplicationRunConfigurationImporter appConfigImporter = new JavaApplicationRunConfigurationImporter();
     maskRunImporter(appConfigImporter);
 
-    createSettingsFile("rootProject.name = 'moduleName'");
-    importProject(
-      createBuildScriptBuilder()
+    importing.createSettingsFile("rootProject.name = 'moduleName'");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPluginIfCan()
         .addPostfix(
           """
@@ -109,13 +141,13 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
             }"""
         ).generate());
 
-    final RunManager runManager = RunManager.getInstance(getMyProject());
+    final RunManager runManager = RunManager.getInstance(importing.getProject());
     final RunnerAndConfigurationSettings app1Template = runManager.findConfigurationByName("app1");
     final RunnerAndConfigurationSettings app2Template = runManager.findConfigurationByName("app2");
     assertNotNull(app1Template);
     assertNotNull(app2Template);
-    final ApplicationConfiguration app1 = assertInstanceOf(app1Template.getConfiguration(), ApplicationConfiguration.class);
-    final ApplicationConfiguration app2 = assertInstanceOf(app2Template.getConfiguration(), ApplicationConfiguration.class);
+    final ApplicationConfiguration app1 = assertInstanceOf(ApplicationConfiguration.class, app1Template.getConfiguration());
+    final ApplicationConfiguration app2 = assertInstanceOf(ApplicationConfiguration.class, app2Template.getConfiguration());
 
     assertEquals("my.app.Class", app1.getMainClassName());
     assertEquals("my.app.Class2", app2.getMainClassName());
@@ -130,15 +162,16 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
   @Test
   // IDEA-391836
   public void testRunConfigurationModuleWithDotIsResolvedFromLegacyDottedName() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     JavaApplicationRunConfigurationImporter appConfigImporter = new JavaApplicationRunConfigurationImporter();
     maskRunImporter(appConfigImporter);
 
-    createSettingsFile("""
+    importing.createSettingsFile("""
                          rootProject.name = 'project'
                          include 'sub.project'""");
-    createProjectSubFile("sub.project/build.gradle", "apply plugin: 'java'");
-    importProject(
-      createBuildScriptBuilder()
+    importing.createProjectSubFile("sub.project/build.gradle", "apply plugin: 'java'");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPluginIfCan()
         .addPostfix(
           """
@@ -156,25 +189,26 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
         .generate());
 
     // The escaped module actually exists, the legacy dotted name does not.
-    assertNotNull(getModule("project.sub_project.main"));
+    assertNotNull(importing.getModule("project.sub_project.main"));
 
-    final RunManager runManager = RunManager.getInstance(getMyProject());
+    final RunManager runManager = RunManager.getInstance(importing.getProject());
     final RunnerAndConfigurationSettings appSettings = runManager.findConfigurationByName("app");
     assertNotNull(appSettings);
-    final ApplicationConfiguration app = assertInstanceOf(appSettings.getConfiguration(), ApplicationConfiguration.class);
+    final ApplicationConfiguration app = assertInstanceOf(ApplicationConfiguration.class, appSettings.getConfiguration());
     Module module = app.getConfigurationModule().getModule();
-    assertNotNull("Module should be resolved from the legacy dotted name", module);
+    assertNotNull(module, "Module should be resolved from the legacy dotted name");
     assertEquals("project.sub_project.main", module.getName());
   }
 
   @Test
   public void testGradleRunConfigurationSettingsImport() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     TestRunConfigurationImporter testExtension = new TestRunConfigurationImporter("gradle");
     maskRunImporter(testExtension);
 
-    createSettingsFile("rootProject.name = 'moduleName'");
-    importProject(
-      createBuildScriptBuilder()
+    importing.createSettingsFile("rootProject.name = 'moduleName'");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPluginIfCan()
         .addPostfix(
           "import org.jetbrains.gradle.ext.*",
@@ -197,23 +231,26 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
     assertContain(new ArrayList<>(configs.keySet()), "gr1");
     Map<String, Object> gradleSettings = configs.get("gr1");
 
-    assertEquals(getMyProjectRoot().getPath(), ((String)gradleSettings.get("projectPath")).replace('\\', '/'));
+    assertEquals(importing.getProjectRoot().getPath(), ((String)gradleSettings.get("projectPath")).replace('\\', '/'));
     assertTrue(((List<?>)gradleSettings.get("taskNames")).contains(":cleanTest"));
     assertEquals("-DvmKey=vmVal", gradleSettings.get("jvmArgs"));
     assertTrue(((Map<?, ?>)gradleSettings.get("envs")).containsKey("env_key"));
   }
 
   private void maskRunImporter(@NotNull RunConfigurationImporter testExtension) {
-    ExtensionTestUtil.maskExtensions(RunConfigurationImporter.EP_NAME, Collections.singletonList(testExtension), getTestRootDisposable());
+    GradleImportingTestFixture importing = importingFixture.get();
+    ExtensionTestUtil.maskExtensions(RunConfigurationImporter.EP_NAME, Collections.singletonList(testExtension), importing.getTestRootDisposable());
   }
 
   @Test
   public void testDefaultRCSettingsImport() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
     RunConfigurationImporter appcConfigImporter = new JavaApplicationRunConfigurationImporter();
     maskRunImporter(appcConfigImporter);
 
-    importProject(
-      withGradleIdeaExtPlugin(
+    importing.importProject(
+      importingSettings.withGradleIdeaExtPlugin(
         """
           import org.jetbrains.gradle.ext.*
           idea {
@@ -227,7 +264,7 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           }""")
     );
 
-    final RunManager runManager = RunManager.getInstance(getMyProject());
+    final RunManager runManager = RunManager.getInstance(importing.getProject());
     final RunnerAndConfigurationSettings template = runManager.getConfigurationTemplate(appcConfigImporter.getConfigurationFactory());
     final String parameters = ((ApplicationConfiguration)template.getConfiguration()).getVMParameters();
 
@@ -237,12 +274,14 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
 
   @Test
   public void testDefaultsAreUsedDuringImport() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
     RunConfigurationImporter appcConfigImporter = new JavaApplicationRunConfigurationImporter();
     maskRunImporter(appcConfigImporter);
 
-    createSettingsFile("rootProject.name = 'moduleName'");
-    importProject(
-      withGradleIdeaExtPlugin(
+    importing.createSettingsFile("rootProject.name = 'moduleName'");
+    importing.importProject(
+      importingSettings.withGradleIdeaExtPlugin(
         """
           import org.jetbrains.gradle.ext.*
           idea {
@@ -260,7 +299,7 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           }""")
     );
 
-    final RunManager runManager = RunManager.getInstance(getMyProject());
+    final RunManager runManager = RunManager.getInstance(importing.getProject());
     final RunnerAndConfigurationSettings template = runManager.getConfigurationTemplate(appcConfigImporter.getConfigurationFactory());
     final String parameters = ((ApplicationConfiguration)template.getConfiguration()).getVMParameters();
 
@@ -277,12 +316,14 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
 
   @Test
   public void testBeforeRunTaskImport() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
     RunConfigurationImporter appcConfigImporter = new JavaApplicationRunConfigurationImporter();
     maskRunImporter(appcConfigImporter);
 
-    createSettingsFile("rootProject.name = 'moduleName'");
-    importProject(
-      withGradleIdeaExtPlugin(
+    importing.createSettingsFile("rootProject.name = 'moduleName'");
+    importing.importProject(
+      importingSettings.withGradleIdeaExtPlugin(
         """
           import org.jetbrains.gradle.ext.*
           idea {
@@ -300,28 +341,29 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           }""")
     );
 
-    final RunManagerEx runManager = RunManagerEx.getInstanceEx(getMyProject());
+    final RunManagerEx runManager = RunManagerEx.getInstanceEx(importing.getProject());
     final ApplicationConfiguration myRun = (ApplicationConfiguration)runManager.findConfigurationByName("My Run").getConfiguration();
     assertNotNull(myRun);
 
     final List<BeforeRunTask> tasks = runManager.getBeforeRunTasks(myRun);
-    assertSize(2, tasks);
+    assertThat(tasks).hasSize(2);
     final BeforeRunTask gradleBeforeRunTask = tasks.get(1);
-    assertInstanceOf(gradleBeforeRunTask, ExternalSystemBeforeRunTask.class);
+    assertInstanceOf(ExternalSystemBeforeRunTask.class, gradleBeforeRunTask);
     final ExternalSystemTaskExecutionSettings settings = ((ExternalSystemBeforeRunTask)gradleBeforeRunTask).getTaskExecutionSettings();
     assertContain(settings.getTaskNames(), "projects");
-    assertEquals(FileUtil.toSystemIndependentName(getProjectPath()),
+    assertEquals(FileUtil.toSystemIndependentName(importing.getProjectPath()),
                  FileUtil.toSystemIndependentName(settings.getExternalProjectPath()));
   }
 
   @Test
   public void testJarApplicationRunConfigurationSettingsImport() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     JarApplicationRunConfigurationImporter jarAppConfigImporter = new JarApplicationRunConfigurationImporter();
     maskRunImporter(jarAppConfigImporter);
 
-    createSettingsFile("rootProject.name = 'moduleName'");
-    importProject(
-      createBuildScriptBuilder()
+    importing.createSettingsFile("rootProject.name = 'moduleName'");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPluginIfCan()
         .addPostfix(
           "import org.jetbrains.gradle.ext.*",
@@ -341,34 +383,36 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           "}"
         ).generate());
 
-    RunManager runManager = RunManager.getInstance(getMyProject());
+    RunManager runManager = RunManager.getInstance(importing.getProject());
     RunnerAndConfigurationSettings jarApp1Template = runManager.findConfigurationByName("jarApp1");
     RunnerAndConfigurationSettings jarApp2Template = runManager.findConfigurationByName("jarApp2");
     assertNotNull(jarApp1Template);
     assertNotNull(jarApp2Template);
-    JarApplicationConfiguration jarApp1 = assertInstanceOf(jarApp1Template.getConfiguration(), JarApplicationConfiguration.class);
-    JarApplicationConfiguration jarApp2 = assertInstanceOf(jarApp2Template.getConfiguration(), JarApplicationConfiguration.class);
+    JarApplicationConfiguration jarApp1 = assertInstanceOf(JarApplicationConfiguration.class, jarApp1Template.getConfiguration());
+    JarApplicationConfiguration jarApp2 = assertInstanceOf(JarApplicationConfiguration.class, jarApp2Template.getConfiguration());
 
     assertEquals("my/app.jar", jarApp1.getJarPath());
     assertEquals("my/app2.jar", jarApp2.getJarPath());
     assertEquals("-DvmKey=vmVal", jarApp1.getVMParameters());
     assertEquals("myAltJrePath", jarApp1.getAlternativeJrePath());
-    assertEmpty(jarApp2.getVMParameters());
+    assertThat(jarApp2.getVMParameters()).isNullOrEmpty();
     assertTrue(jarApp1.isAlternativeJrePathEnabled());
-    assertEmpty(jarApp2.getAlternativeJrePath());
-    assertEmpty(jarApp2.getVMParameters());
-    assertEmpty(jarApp2.getAlternativeJrePath());
+    assertThat(jarApp2.getAlternativeJrePath()).isNullOrEmpty();
+    assertThat(jarApp2.getVMParameters()).isNullOrEmpty();
+    assertThat(jarApp2.getAlternativeJrePath()).isNullOrEmpty();
     assertFalse(jarApp2.isAlternativeJrePathEnabled());
   }
 
   @Test
   public void testJarApplicationBeforeRunGradleTaskImport() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
     RunConfigurationImporter jarAppConfigImporter = new JarApplicationRunConfigurationImporter();
     maskRunImporter(jarAppConfigImporter);
 
-    createSettingsFile("rootProject.name = 'moduleName'");
-    importProject(
-      withGradleIdeaExtPlugin(
+    importing.createSettingsFile("rootProject.name = 'moduleName'");
+    importing.importProject(
+      importingSettings.withGradleIdeaExtPlugin(
         """
           import org.jetbrains.gradle.ext.*
           idea.project.settings {
@@ -385,28 +429,30 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
       )
     );
 
-    RunManagerEx runManager = RunManagerEx.getInstanceEx(getMyProject());
+    RunManagerEx runManager = RunManagerEx.getInstanceEx(importing.getProject());
     RunConfiguration jarApp = runManager.findConfigurationByName("jarApp").getConfiguration();
     assertNotNull(jarApp);
 
     List<BeforeRunTask> tasks = runManager.getBeforeRunTasks(jarApp);
-    assertSize(1, tasks);
+    assertThat(tasks).hasSize(1);
     BeforeRunTask gradleBeforeRunTask = tasks.get(0);
-    assertInstanceOf(gradleBeforeRunTask, ExternalSystemBeforeRunTask.class);
+    assertInstanceOf(ExternalSystemBeforeRunTask.class, gradleBeforeRunTask);
     ExternalSystemTaskExecutionSettings settings = ((ExternalSystemBeforeRunTask)gradleBeforeRunTask).getTaskExecutionSettings();
     assertContain(settings.getTaskNames(), "projects");
-    assertEquals(FileUtil.toSystemIndependentName(getProjectPath()),
+    assertEquals(FileUtil.toSystemIndependentName(importing.getProjectPath()),
                  FileUtil.toSystemIndependentName(settings.getExternalProjectPath()));
   }
 
   @Test
   public void testFacetSettingsImport() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
     TestFacetConfigurationImporter testExtension = new TestFacetConfigurationImporter("spring");
     ExtensionTestUtil
       .maskExtensions(FacetConfigurationImporter.EP_NAME, Collections.<FacetConfigurationImporter>singletonList(testExtension),
-                      getTestRootDisposable());
-    importProject(
-      withGradleIdeaExtPlugin(
+                      importing.getTestRootDisposable());
+    importing.importProject(
+      importingSettings.withGradleIdeaExtPlugin(
         """
           import org.jetbrains.gradle.ext.*
           idea {
@@ -450,8 +496,10 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
 
   @Test
   public void testTaskTriggersImport() throws Exception {
-    importProject(
-      withGradleIdeaExtPlugin(
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
+    importing.importProject(
+      importingSettings.withGradleIdeaExtPlugin(
         """
           import org.jetbrains.gradle.ext.*
           idea {
@@ -464,12 +512,12 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
     );
 
     final List<ExternalProjectsManagerImpl.ExternalProjectsStateProvider.TasksActivation> activations =
-      ExternalProjectsManagerImpl.getInstance(getMyProject()).getStateProvider().getAllTasksActivation();
+      ExternalProjectsManagerImpl.getInstance(importing.getProject()).getStateProvider().getAllTasksActivation();
 
-    assertSize(1, activations);
+    assertThat(activations).hasSize(1);
 
     final ExternalProjectsManagerImpl.ExternalProjectsStateProvider.TasksActivation activation = activations.get(0);
-    assertEquals(GradleSettings.getInstance(getMyProject()).getLinkedProjectsSettings().iterator().next().getExternalProjectPath(),
+    assertEquals(GradleSettings.getInstance(importing.getProject()).getLinkedProjectsSettings().iterator().next().getExternalProjectPath(),
                  activation.projectPath);
     final List<String> beforeSyncTasks = activation.state.getTasks(ExternalSystemTaskActivator.Phase.BEFORE_SYNC);
 
@@ -485,11 +533,12 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
   // The idea ext plugin uses API that was deprecated in Gradle 6.0.
   @TargetVersions("!6.0.x")
   public void testIdeaPostProcessingHook() throws Exception {
-    File testOutputFile = new File(getProjectPath(), "test_output.txt");
+    GradleImportingTestFixture importing = importingFixture.get();
+    File testOutputFile = new File(importing.getProjectPath(), "test_output.txt");
     assertThat(testOutputFile).doesNotExist();
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPlugin()
         .addPostfix("""
                       import org.jetbrains.gradle.ext.*
@@ -505,11 +554,11 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
         .generate()
     );
     final List<ExternalProjectsManagerImpl.ExternalProjectsStateProvider.TasksActivation> activations =
-      ExternalProjectsManagerImpl.getInstance(getMyProject()).getStateProvider().getAllTasksActivation();
+      ExternalProjectsManagerImpl.getInstance(importing.getProject()).getStateProvider().getAllTasksActivation();
 
     assertThat(activations)
       .extracting("projectPath")
-      .containsExactly(GradleSettings.getInstance(getMyProject()).getLinkedProjectsSettings().iterator().next().getExternalProjectPath());
+      .containsExactly(GradleSettings.getInstance(importing.getProject()).getLinkedProjectsSettings().iterator().next().getExternalProjectPath());
 
     final List<String> afterSyncTasks = activations.get(0).state.getTasks(ExternalSystemTaskActivator.Phase.AFTER_SYNC);
 
@@ -524,9 +573,10 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
   // The idea ext plugin uses API that was deprecated in Gradle 6.0.
   @TargetVersions("!6.0.x")
   public void testImportEncodingSettings() throws IOException {
+    GradleImportingTestFixture importing = importingFixture.get();
     {
-      importProject(
-        createBuildScriptBuilder()
+      importing.importProject(
+        importing.createBuildScriptBuilder()
           .withGradleIdeaExtPlugin()
           .addImport("org.jetbrains.gradle.ext.EncodingConfiguration.BomPolicy")
           .addPostfix(
@@ -545,15 +595,15 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
             "  }",
             "}")
           .generate());
-      EncodingProjectManagerImpl encodingManager = (EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getMyProject());
+      EncodingProjectManagerImpl encodingManager = (EncodingProjectManagerImpl)EncodingProjectManager.getInstance(importing.getProject());
       assertEquals("IBM-Thai", encodingManager.getDefaultCharset().name());
       assertEquals("GB2312", encodingManager.getDefaultCharsetForPropertiesFiles(null).name());
       assertTrue(encodingManager.isNative2AsciiForPropertiesFiles());
       assertFalse(encodingManager.shouldAddBOMForNewUtf8File());
     }
     {
-      importProject(
-        createBuildScriptBuilder()
+      importing.importProject(
+        importing.createBuildScriptBuilder()
           .withGradleIdeaExtPlugin()
           .addImport("org.jetbrains.gradle.ext.EncodingConfiguration.BomPolicy")
           .addPostfix(
@@ -572,7 +622,7 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
             "  }",
             "}")
           .generate());
-      EncodingProjectManagerImpl encodingManager = (EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getMyProject());
+      EncodingProjectManagerImpl encodingManager = (EncodingProjectManagerImpl)EncodingProjectManager.getInstance(importing.getProject());
       assertEquals("UTF-8", encodingManager.getDefaultCharset().name());
       assertEquals("UTF-8", encodingManager.getDefaultCharsetForPropertiesFiles(null).name());
       assertFalse(encodingManager.isNative2AsciiForPropertiesFiles());
@@ -584,16 +634,17 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
   // The idea ext plugin uses API that was deprecated in Gradle 6.0.
   @TargetVersions("!6.0.x")
   public void testImportFileEncodingSettings() throws IOException {
-    VirtualFile aDir = createProjectSubDir("src/main/java/a");
-    VirtualFile bDir = createProjectSubDir("src/main/java/b");
-    VirtualFile cDir = createProjectSubDir("src/main/java/c");
-    VirtualFile mainDir = createProjectSubDir("../sub-project/src/main/java");
-    createProjectSubFile("src/main/java/a/A.java");
-    createProjectSubFile("src/main/java/c/C.java");
-    createProjectSubFile("../sub-project/src/main/java/Main.java");
+    GradleImportingTestFixture importing = importingFixture.get();
+    VirtualFile aDir = importing.createProjectSubDir("src/main/java/a");
+    VirtualFile bDir = importing.createProjectSubDir("src/main/java/b");
+    VirtualFile cDir = importing.createProjectSubDir("src/main/java/c");
+    VirtualFile mainDir = importing.createProjectSubDir("../sub-project/src/main/java");
+    importing.createProjectSubFile("src/main/java/a/A.java");
+    importing.createProjectSubFile("src/main/java/c/C.java");
+    importing.createProjectSubFile("../sub-project/src/main/java/Main.java");
     {
-      importProject(
-        createBuildScriptBuilder()
+      importing.importProject(
+        importing.createBuildScriptBuilder()
           .withJavaPlugin()
           .withGradleIdeaExtPlugin()
           .addImport("org.jetbrains.gradle.ext.EncodingConfiguration.BomPolicy")
@@ -614,7 +665,7 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
             "  }",
             "}")
           .generate());
-      EncodingProjectManagerImpl encodingManager = (EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getMyProject());
+      EncodingProjectManagerImpl encodingManager = (EncodingProjectManagerImpl)EncodingProjectManager.getInstance(importing.getProject());
       Map<String, String> allMappings = encodingManager.getAllMappings().entrySet().stream()
         .collect(Collectors.toMap(it -> it.getKey().getCanonicalPath(), it -> it.getValue().name()));
       assertEquals("ISO-8859-9", allMappings.get(aDir.getCanonicalPath()));
@@ -623,8 +674,8 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
       assertEquals("KOI8-R", allMappings.get(mainDir.getCanonicalPath()));
     }
     {
-      importProject(
-        createBuildScriptBuilder()
+      importing.importProject(
+        importing.createBuildScriptBuilder()
           .withJavaPlugin()
           .withGradleIdeaExtPlugin()
           .addImport("org.jetbrains.gradle.ext.EncodingConfiguration.BomPolicy")
@@ -644,7 +695,7 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
             "  }",
             "}")
           .generate());
-      EncodingProjectManagerImpl encodingManager = (EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getMyProject());
+      EncodingProjectManagerImpl encodingManager = (EncodingProjectManagerImpl)EncodingProjectManager.getInstance(importing.getProject());
       Map<String, String> allMappings = encodingManager.getAllMappings().entrySet().stream()
         .collect(Collectors.toMap(it -> it.getKey().getCanonicalPath(), it -> it.getValue().name()));
       assertNull(allMappings.get(aDir.getCanonicalPath()));
@@ -656,8 +707,10 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
 
   @Test
   public void testActionDelegationImport() throws Exception {
-    importProject(
-      withGradleIdeaExtPlugin(
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
+    importing.importProject(
+      importingSettings.withGradleIdeaExtPlugin(
         """
           import org.jetbrains.gradle.ext.*
           import static org.jetbrains.gradle.ext.ActionDelegationConfig.TestRunner.*
@@ -671,41 +724,44 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           }""")
     );
 
-    String projectPath = getCurrentExternalProjectSettings().getExternalProjectPath();
-    assertTrue(GradleProjectSettings.isDelegatedBuildEnabled(getMyProject(), projectPath));
-    assertEquals(TestRunner.CHOOSE_PER_TEST, GradleProjectSettings.getTestRunner(getMyProject(), projectPath));
+    String projectPath = importing.getCurrentExternalProjectSettings().getExternalProjectPath();
+    assertTrue(GradleProjectSettings.isDelegatedBuildEnabled(importing.getProject(), projectPath));
+    assertEquals(TestRunner.CHOOSE_PER_TEST, GradleProjectSettings.getTestRunner(importing.getProject(), projectPath));
   }
 
   @Test
   public void testSavePackagePrefixAfterReOpenProject() throws IOException {
-    @Language("Groovy") String buildScript = createBuildScriptBuilder().withJavaPlugin().generate();
-    createProjectSubFile("src/main/java/Main.java", "");
-    importProject(buildScript);
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
+    @Language("Groovy") String buildScript = importing.createBuildScriptBuilder().withJavaPlugin().generate();
+    importing.createProjectSubFile("src/main/java/Main.java", "");
+    importing.importProject(buildScript);
     Application application = ApplicationManager.getApplication();
-    IdeModifiableModelsProvider modelsProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(getMyProject());
+    IdeModifiableModelsProvider modelsProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(importing.getProject());
     try {
       Module module = modelsProvider.findIdeModule("project.main");
       ModifiableRootModel modifiableRootModel = modelsProvider.getModifiableRootModel(module);
-      SourceFolder sourceFolder = findSource(modifiableRootModel, "src/main/java");
+      SourceFolder sourceFolder = importing.findSource(modifiableRootModel, "src/main/java");
       sourceFolder.setPackagePrefix("prefix.package.some");
       application.invokeAndWait(() -> application.runWriteAction(() -> modelsProvider.commit()));
     }
     finally {
       application.invokeAndWait(() -> modelsProvider.dispose());
     }
-    assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
-    importProject(buildScript);
-    assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
+    importing.importProject(buildScript);
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
   }
 
   @Test
   public void testRemovingSourceFolderManagerMemLeaking() throws IOException {
-    SourceFolderManagerImpl sourceFolderManager = (SourceFolderManagerImpl)SourceFolderManager.getInstance(getMyProject());
-    String javaSourcePath = FileUtil.toCanonicalPath(getMyProjectRoot().getPath() + "/java");
+    GradleImportingTestFixture importing = importingFixture.get();
+    SourceFolderManagerImpl sourceFolderManager = (SourceFolderManagerImpl)SourceFolderManager.getInstance(importing.getProject());
+    String javaSourcePath = FileUtil.toCanonicalPath(importing.getProjectRoot().getPath() + "/java");
     String javaSourceUrl = VfsUtilCore.pathToUrl(javaSourcePath);
     {
-      importProject(
-        createBuildScriptBuilder()
+      importing.importProject(
+        importing.createBuildScriptBuilder()
           .withJavaPlugin()
           .addPostfix(
             "sourceSets {",
@@ -716,8 +772,8 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
       assertTrue(sourceFolders.contains(javaSourceUrl));
     }
     {
-      importProject(
-        createBuildScriptBuilder()
+      importing.importProject(
+        importing.createBuildScriptBuilder()
           .withJavaPlugin()
           .generate());
       Set<String> sourceFolders = sourceFolderManager.getSourceFolders("project.main");
@@ -727,25 +783,35 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
 
   @Test
   public void testSourceFolderIsDisposedAfterProjectDisposing() throws IOException {
-    importProject(createBuildScriptBuilder().generate());
-    Project project = ProjectUtil.openOrImport(getMyProjectRoot().toNioPath());
-    SourceFolderManagerImpl sourceFolderManager = (SourceFolderManagerImpl)SourceFolderManager.getInstance(project);
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(importing.createBuildScriptBuilder().generate());
+    TestUnknownSdkResolver.TestUnknownSdkFixMode originalFixMode = ExternalSystemTestUnknownSdkResolver.INSTANCE.getUnknownSdkFixMode();
+    ExternalSystemTestUnknownSdkResolver.INSTANCE.setUnknownSdkFixMode(TestUnknownSdkResolver.TestUnknownSdkFixMode.TEST_LOCAL_FIX);
     try {
-      assertFalse(project.isDisposed());
-      assertFalse(sourceFolderManager.isDisposed());
+      Project project = ProjectUtil.openOrImport(importing.getProjectRoot().toNioPath());
+      SourceFolderManagerImpl sourceFolderManager = (SourceFolderManagerImpl)SourceFolderManager.getInstance(project);
+      try {
+        assertFalse(project.isDisposed());
+        assertFalse(sourceFolderManager.isDisposed());
+      }
+      finally {
+        PlatformTestUtil.forceCloseProjectWithoutSaving(project);
+      }
+      assertTrue(project.isDisposed());
+      assertTrue(sourceFolderManager.isDisposed());
     }
     finally {
-      PlatformTestUtil.forceCloseProjectWithoutSaving(project);
+      ExternalSystemTestUnknownSdkResolver.INSTANCE.setUnknownSdkFixMode(originalFixMode);
     }
-    assertTrue(project.isDisposed());
-    assertTrue(sourceFolderManager.isDisposed());
   }
 
   @Test
   public void testPostponedImportPackagePrefix() throws Exception {
-    createProjectSubFile("src/main/java/Main.java", "");
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
+    importing.createProjectSubFile("src/main/java/Main.java", "");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPlugin()
         .withJavaPlugin()
         .withKotlinJvmPlugin()
@@ -760,27 +826,29 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           "  }",
           "}")
         .generate());
-    assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
-    assertSourceNotExists("project.main", "src/main/kotlin");
-    assertSourceNotExists("project.test", "src/test/java");
-    createProjectSubFile("src/main/kotlin/Main.kt", "");
-    edt(() -> {
-      ((SourceFolderManagerImpl)SourceFolderManager.getInstance(getMyProject())).consumeBulkOperationsState(future -> {
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
+    importingSettings.assertSourceNotExists("project.main", "src/main/kotlin");
+    importingSettings.assertSourceNotExists("project.test", "src/test/java");
+    importing.createProjectSubFile("src/main/kotlin/Main.kt", "");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      ((SourceFolderManagerImpl)SourceFolderManager.getInstance(importing.getProject())).consumeBulkOperationsState(future -> {
         PlatformTestUtil.waitForFuture(future, 1000);
         return null;
       });
     });
-    assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
-    assertSourcePackagePrefix("project.main", "src/main/kotlin", "prefix.package.other");
-    assertSourceNotExists("project.test", "src/test/java");
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/kotlin", "prefix.package.other");
+    importingSettings.assertSourceNotExists("project.test", "src/test/java");
   }
 
   @Test
   public void testPartialImportPackagePrefix() throws IOException {
-    createProjectSubFile("src/main/java/Main.java", "");
-    createProjectSubFile("src/main/kotlin/Main.kt", "");
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
+    importing.createProjectSubFile("src/main/java/Main.java", "");
+    importing.createProjectSubFile("src/main/kotlin/Main.kt", "");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPlugin()
         .withJavaPlugin()
         .withKotlinJvmPlugin()
@@ -793,16 +861,18 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           "  }",
           "}")
         .generate());
-    assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
-    assertSourcePackagePrefix("project.main", "src/main/kotlin", "");
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/kotlin", "");
   }
 
   @Test
   public void testImportPackagePrefixWithRemoteSourceRoot() throws IOException {
-    createProjectSubFile("src/test/java/Main.java", "");
-    createProjectSubFile("../subproject/src/test/java/Main.java", "");
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
+    importing.createProjectSubFile("src/test/java/Main.java", "");
+    importing.createProjectSubFile("../subproject/src/test/java/Main.java", "");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPlugin()
         .withJavaPlugin()
         .addPostfix(
@@ -818,16 +888,18 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           "  }",
           "}")
         .generate());
-    printProjectStructure();
-    assertSourcePackagePrefix("project.test", "src/test/java", "prefix.package.some");
-    assertSourcePackagePrefix("project.test", "../subproject/src/test/java", "prefix.package.other");
+    importingSettings.printProjectStructure();
+    importingSettings.assertSourcePackagePrefix("project.test", "src/test/java", "prefix.package.some");
+    importingSettings.assertSourcePackagePrefix("project.test", "../subproject/src/test/java", "prefix.package.other");
   }
 
   @Test
   public void testImportPackagePrefix() throws IOException {
-    createProjectSubFile("src/main/java/Main.java", "");
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
+    importing.createProjectSubFile("src/main/java/Main.java", "");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPlugin()
         .withJavaPlugin()
         .addPostfix(
@@ -839,16 +911,18 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           "  }",
           "}")
         .generate());
-    assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
   }
 
   @Test
   // The idea ext plugin uses API that was deprecated in Gradle 6.0.
   @TargetVersions("!6.0.x")
   public void testChangeImportPackagePrefix() throws IOException {
-    createProjectSubFile("src/main/java/Main.java", "");
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    GradleSettingsImportingTestFixture importingSettings = settingsFixture.get();
+    importing.createProjectSubFile("src/main/java/Main.java", "");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPlugin()
         .withJavaPlugin()
         .addPostfix(
@@ -860,9 +934,9 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           "  }",
           "}")
         .generate());
-    assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
-    importProject(
-      createBuildScriptBuilder()
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.some");
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPlugin()
         .withJavaPlugin()
         .addPostfix(
@@ -874,14 +948,15 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           "  }",
           "}")
         .generate());
-    assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.other");
+    importingSettings.assertSourcePackagePrefix("project.main", "src/main/java", "prefix.package.other");
   }
 
 
   @Test
   public void testModuleTypesImport() throws Exception {
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withGradleIdeaExtPluginIfCan()
         .withJavaPlugin()
         .addPostfix(
@@ -891,8 +966,8 @@ public class GradleSettingsImportingTest extends GradleSettingsImportingTestCase
           "    moduleType[sourceSets.main] = 'WEB_MODULE'",
           "    }"
         ).generate());
-    assertThat(getModule("project").getModuleTypeName()).isEqualTo("EMPTY_MODULE");
-    assertThat(getModule("project.main").getModuleTypeName()).isEqualTo("WEB_MODULE");
-    assertThat(getModule("project.test").getModuleTypeName()).isEqualTo("JAVA_MODULE");
+    assertThat(importing.getModule("project").getModuleTypeName()).isEqualTo("EMPTY_MODULE");
+    assertThat(importing.getModule("project.main").getModuleTypeName()).isEqualTo("WEB_MODULE");
+    assertThat(importing.getModule("project.test").getModuleTypeName()).isEqualTo("JAVA_MODULE");
   }
 }

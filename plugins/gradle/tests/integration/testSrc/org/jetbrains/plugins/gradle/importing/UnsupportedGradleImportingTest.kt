@@ -2,24 +2,37 @@
 package org.jetbrains.plugins.gradle.importing
 
 import com.intellij.gradle.testFramework.GradleTestVersions.SUPPORTED_GRADLE_VERSIONS
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertBuildViewTree
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
-import org.junit.Assume
-import org.junit.Test
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
+import java.util.function.Consumer
 
-class UnsupportedGradleImportingTest : BuildViewMessagesImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "with Gradle-{0}", quoteTextArguments = false)
+@MethodSource("tests")
+class UnsupportedGradleImportingTest(gradleVersion: String) {
+
+  private val importingFixture = gradleImportingFixture(gradleVersion) {
+    it.assumeGradleVersion = Consumer { version -> assumeGradleVersion(version) }
+  }
+  private val importing by importingFixture
+  private val buildView by importingFixture.gradleBuildViewFixture()
 
   @Test
   fun testSyncMessages() {
-    importProject("")
-    assertBuildViewTree(syncView) {
+    importing.importProject("")
+    assertBuildViewTree(buildView.syncView) {
       when {
-        !GradleJvmSupportMatrix.isGradleSupportedByIdea(currentGradleVersion) ->
+        !GradleJvmSupportMatrix.isGradleSupportedByIdea(importing.currentGradleVersion) ->
           assertNode("failed") {
             assertNode("Unsupported Gradle Version")
           }
-        GradleJvmSupportMatrix.isGradleDeprecatedByIdea(currentGradleVersion) ->
+        GradleJvmSupportMatrix.isGradleDeprecatedByIdea(importing.currentGradleVersion) ->
           assertNode("finished") {
             assertNode("Deprecated Gradle Version")
           }
@@ -29,7 +42,7 @@ class UnsupportedGradleImportingTest : BuildViewMessagesImportingTestCase() {
     }
   }
 
-  override fun assumeGradleVersion() {
+  private fun assumeGradleVersion(gradleVersion: String) {
     val gradleVersionsToRunProp = System.getProperty("gradle.versions.to.run")
 
     val gradleVersionsToRun = if (gradleVersionsToRunProp == "FIRST_LAST") {
@@ -43,7 +56,7 @@ class UnsupportedGradleImportingTest : BuildViewMessagesImportingTestCase() {
       return
     }
 
-    Assume.assumeTrue(gradleVersion in gradleVersionsToRun)
+    Assumptions.assumeTrue(gradleVersion in gradleVersionsToRun)
   }
 
   companion object {
@@ -59,7 +72,6 @@ class UnsupportedGradleImportingTest : BuildViewMessagesImportingTestCase() {
     /**
      * Run the test against very old not-supported Gradle versions also
      */
-    @Parameterized.Parameters(name = "with Gradle-{0}")
     @JvmStatic
     fun tests(): Iterable<Any> {
       return (OLD_GRADLE_VERSIONS + SUPPORTED_GRADLE_VERSIONS).toList()

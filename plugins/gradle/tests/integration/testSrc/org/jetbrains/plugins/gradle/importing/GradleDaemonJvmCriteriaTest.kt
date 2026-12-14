@@ -1,32 +1,40 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
-import com.intellij.gradle.testFramework.util.createSettingsFile
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.gradle.internal.jvm.inspection.JvmVendor.KnownJvmVendor.JETBRAINS
 import org.jetbrains.plugins.gradle.frameworkSupport.settingsScript.GradleSettingScriptBuilder
 import org.jetbrains.plugins.gradle.properties.GradleDaemonJvmPropertiesFile
 import org.jetbrains.plugins.gradle.service.execution.GradleDaemonJvmCriteria
 import org.jetbrains.plugins.gradle.service.execution.GradleDaemonJvmHelper
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.util.concurrent.TimeUnit
 
-class GradleDaemonJvmCriteriaTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleDaemonJvmCriteriaTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
 
   @Test
   @TargetVersions("8.8+")
   fun testUpdatingDaemonJvmCriteria() {
-    createSettingsFile {
+    importing.createSettingsFile {
       withJavaToolchainPlugin()
     }
-    importProject()
+    importing.importProject()
 
     val daemonJvmCriteria = GradleDaemonJvmCriteria("17", JETBRAINS.asJvmVendor())
-    GradleDaemonJvmHelper.updateProjectDaemonJvmCriteria(myProject, myProjectRoot.path, daemonJvmCriteria)
+    GradleDaemonJvmHelper.updateProjectDaemonJvmCriteria(importing.project, importing.projectRoot.path, daemonJvmCriteria)
       .get(1, TimeUnit.MINUTES)
 
-    assertEquals(daemonJvmCriteria, GradleDaemonJvmPropertiesFile.getProperties(myProjectRoot.toNioPath()).criteria)
+    assertEquals(daemonJvmCriteria, GradleDaemonJvmPropertiesFile.getProperties(importing.projectRoot.toNioPath()).criteria)
   }
 
   companion object {

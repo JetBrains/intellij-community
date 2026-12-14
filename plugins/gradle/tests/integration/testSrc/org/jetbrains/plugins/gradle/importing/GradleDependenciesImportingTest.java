@@ -3,9 +3,10 @@ package org.jetbrains.plugins.gradle.importing;
 
 import com.intellij.execution.executors.DefaultRunExecutor;
 import com.intellij.execution.process.ProcessOutputType;
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource;
 import com.intellij.gradle.testFramework.annotations.TargetJavaVersion;
 import com.intellij.gradle.testFramework.annotations.TargetVersions;
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase;
+import com.intellij.gradle.testFramework.importing.GradleImportingTestFixture;
 import com.intellij.gradle.testFramework.importing.TestGradleBuildScriptBuilder;
 import com.intellij.idea.TestFor;
 import com.intellij.openapi.application.ApplicationManager;
@@ -35,7 +36,8 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.backend.workspace.WorkspaceModel;
 import com.intellij.platform.workspace.jps.entities.LibraryId;
 import com.intellij.platform.workspace.jps.entities.LibraryTableId;
-import com.intellij.testFramework.RunAll;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ArrayUtilRt;
 import com.intellij.util.PathUtil;
@@ -47,7 +49,9 @@ import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.GradleBuildScri
 import org.jetbrains.plugins.gradle.service.resolve.VersionCatalogsLocator;
 import org.jetbrains.plugins.gradle.settings.GradleSystemSettings;
 import org.jetbrains.plugins.gradle.util.GradleConstants;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
 import java.io.File;
 import java.io.IOException;
@@ -72,6 +76,9 @@ import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static com.intellij.gradle.testFramework.GradleTestVersions.BASE_GRADLE_VERSION;
+import static com.intellij.gradle.testFramework.importing.GradleImportingFixtures.gradleImportingFixture;
+import static com.intellij.gradle.testFramework.importing.GradleImportingTestFixture.assertContain;
 import static com.intellij.gradle.testFramework.util.GradleVersionAssertionUtilKt.GRADLE_ANT_INTEGRATION_DEPRECATED;
 import static com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil.getExternalProjectId;
 import static com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil.getExternalProjectPath;
@@ -85,15 +92,27 @@ import static com.intellij.util.containers.ContainerUtil.ar;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 import static org.jetbrains.plugins.gradle.service.project.GradleProjectResolverUtil.getSourceSetName;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Vladislav.Soroka
  */
-public class GradleDependenciesImportingTest extends GradleImportingTestCase {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+public class GradleDependenciesImportingTest {
 
-  @Override
-  public void importProject(@NonNls String config) throws IOException {
-    boolean useConventions = isGradleOlderThan("8.2");
+  private final TestFixture<GradleImportingTestFixture> importingFixture;
+
+  public GradleDependenciesImportingTest(String gradleVersion) {
+    importingFixture = gradleImportingFixture(gradleVersion, options -> options.setConfigTransformer(this::appendPrintCompileDependenciesTasks));
+  }
+
+  private String appendPrintCompileDependenciesTasks(@NonNls String config) {
+    boolean useConventions = importingFixture.get().isGradleOlderThan("8.2");
     config += "\n\n def useConventions = " + useConventions + "\n" + """
       allprojects {
         afterEvaluate {
@@ -108,15 +127,12 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         }
       }
       """;
-    super.importProject(config);
+    return config;
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    new RunAll(
-      () -> GradleSystemSettings.getInstance().setDownloadSources(false),
-      () -> super.tearDown()
-    ).run();
+  @AfterEach
+  public void tearDown() {
+    GradleSystemSettings.getInstance().setDownloadSources(false);
   }
 
   protected void assertCompileClasspathOrdering(String moduleName) {
@@ -128,9 +144,10 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
   }
 
   private void assertCompileClasspathOrdering(String moduleName, boolean useCompileClasspathPackaging) {
-    Module module = getModule(moduleName);
+    GradleImportingTestFixture importing = importingFixture.get();
+    Module module = importing.getModule(moduleName);
     String sourceSetName = getSourceSetName(module);
-    assertNotNull("Can not find the sourceSet for the module", sourceSetName);
+    assertNotNull(sourceSetName, "Can not find the sourceSet for the module");
 
     ExternalSystemTaskExecutionSettings settings = new ExternalSystemTaskExecutionSettings();
     settings.setExternalProjectPath(getExternalProjectPath(module));
@@ -158,7 +175,7 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
     };
     notificationManager.addNotificationListener(listener);
     try {
-      ExternalSystemUtil.runTask(settings, DefaultRunExecutor.EXECUTOR_ID, getMyProject(), GradleConstants.SYSTEM_ID, null,
+      ExternalSystemUtil.runTask(settings, DefaultRunExecutor.EXECUTOR_ID, importing.getProject(), GradleConstants.SYSTEM_ID, null,
                                  ProgressExecutionMode.NO_PROGRESS_SYNC);
     }
     finally {
@@ -190,30 +207,32 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
 
   @Test
   public void testModuleDependencies() throws IOException {
-    createSettingsFile(including("project1", "project2"));
-    createProjectSubFile("project1/build.gradle", script(it -> it.withJavaPlugin()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
+    importing.createProjectSubFile("project1/build.gradle", importing.script(it -> it.withJavaPlugin()
       .addImplementationDependency(it.project(":"))));
-    createProjectSubFile("project2/build.gradle", script(it -> it.withJavaPlugin()
+    importing.createProjectSubFile("project2/build.gradle", importing.script(it -> it.withJavaPlugin()
       .addImplementationDependency(it.project(":project1"))));
-    importProject(script(it -> it.withJavaPlugin()));
+    importing.importProject(importing.script(it -> it.withJavaPlugin()));
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.project1", "project.project1.main", "project.project1.test",
                   "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleModuleDeps("project.main");
-    assertModuleModuleDeps("project.test", "project.main");
-    assertModuleModuleDeps("project.project1.main", "project.main");
-    assertModuleModuleDeps("project.project1.test", "project.project1.main", "project.main");
-    assertModuleModuleDeps("project.project2.main", "project.project1.main", "project.main");
-    assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.main", "project.main");
+    importing.assertModuleModuleDeps("project.main");
+    importing.assertModuleModuleDeps("project.test", "project.main");
+    importing.assertModuleModuleDeps("project.project1.main", "project.main");
+    importing.assertModuleModuleDeps("project.project1.test", "project.project1.main", "project.main");
+    importing.assertModuleModuleDeps("project.project2.main", "project.project1.main", "project.main");
+    importing.assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.main", "project.main");
   }
 
   @Test
   public void testDependencyScopeMerge() throws Exception {
-    createSettingsFile(including("api", "impl"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("api", "impl"));
 
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
       it.allprojects(p -> {
           p.withJavaPlugin()
             .withMavenCentral();
@@ -224,47 +243,48 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .addRuntimeOnlyDependency(it.project(":impl"));
     }));
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.api", "project.api.main", "project.api.test",
                   "project.impl", "project.impl.main", "project.impl.test");
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.api.test", "project.api.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.impl.test", "project.impl.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.api.test", "project.api.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.impl.test", "project.impl.main", DependencyScope.COMPILE);
 
-    assertModuleModuleDepScope("project.main", "project.api.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.main", "project.api.main", DependencyScope.COMPILE);
 
-    assertModuleModuleDepScope("project.main", "project.impl.main", DependencyScope.RUNTIME);
-    assertModuleModuleDepScope("project.test", "project.impl.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.main", "project.impl.main", DependencyScope.RUNTIME);
+    importing.assertModuleModuleDepScope("project.test", "project.impl.main", DependencyScope.COMPILE);
 
-    assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
 
     assertCompileClasspathOrdering("project.main");
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.api", "project.impl");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.api", "project.impl");
 
-    assertModuleModuleDepScope("project", "project.impl", DependencyScope.RUNTIME, DependencyScope.TEST);
+    importing.assertModuleModuleDepScope("project", "project.impl", DependencyScope.RUNTIME, DependencyScope.TEST);
 
-    assertModuleLibDepScope("project", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.TEST);
-    assertModuleLibDepScope("project", "Gradle: junit:junit:4.11", DependencyScope.TEST);
+    importing.assertModuleLibDepScope("project", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.TEST);
+    importing.assertModuleLibDepScope("project", "Gradle: junit:junit:4.11", DependencyScope.TEST);
   }
 
   @Test
   @TargetVersions(BASE_GRADLE_VERSION)
   public void testSetExternalSourceForExistingLibrary() throws IOException {
+    GradleImportingTestFixture importing = importingFixture.get();
     String libraryName = "Gradle: junit:junit:" + GradleBuildScriptBuilderUtil.getJunit4Version();
     WriteAction.runAndWait(() -> {
-      LibraryTable.ModifiableModel model = LibraryTablesRegistrar.getInstance().getLibraryTable(getMyProject()).getModifiableModel();
+      LibraryTable.ModifiableModel model = LibraryTablesRegistrar.getInstance().getLibraryTable(importing.getProject()).getModifiableModel();
       model.createLibrary(libraryName);
       model.commit();
     });
 
-    importProject(createBuildScriptBuilder()
+    importing.importProject(importing.createBuildScriptBuilder()
                     .withJavaPlugin()
                     .withJUnit4()
                     .generate());
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
     Library library = assertSingleLibraryOrderEntry("project.test", libraryName).getLibrary();
     assertNotNull(library);
     assertNotNull(library.getExternalSource());
@@ -273,10 +293,11 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
   @Test
   @TargetVersions("<=6.9.x")
   public void testTransitiveNonTransitiveDependencyScopeMerge() throws Exception {
-    createSettingsFile(including("project1", "project2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .subprojects(it -> {
           it.withJavaPlugin()
             .withMavenCentral();
@@ -300,30 +321,31 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.project1", "project.project1.main", "project.project1.test",
                   "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleModuleDeps("project.project2.main", "project.project1.main");
-    assertModuleModuleDepScope("project.project2.main", "project.project1.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project2.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME);
-    assertModuleLibDepScope("project.project2.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
+    importing.assertModuleModuleDeps("project.project2.main", "project.project1.main");
+    importing.assertModuleModuleDepScope("project.project2.main", "project.project1.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project2.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME);
+    importing.assertModuleLibDepScope("project.project2.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.project1", "project.project2");
-    assertMergedModuleCompileModuleDepScope("project.project2", "project.project1");
-    assertModuleLibDepScope("project.project2", "Gradle: org.hamcrest:hamcrest-core:1.3",
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.project1", "project.project2");
+    importing.assertMergedModuleCompileModuleDepScope("project.project2", "project.project1");
+    importing.assertModuleLibDepScope("project.project2", "Gradle: org.hamcrest:hamcrest-core:1.3",
                             ar(DependencyScope.RUNTIME, DependencyScope.TEST));
-    assertModuleLibDepScope("project.project2", "Gradle: junit:junit:4.11",
+    importing.assertModuleLibDepScope("project.project2", "Gradle: junit:junit:4.11",
                             ar(DependencyScope.RUNTIME, DependencyScope.TEST));
   }
 
   @Test
   public void testProvidedDependencyScopeMerge() throws Exception {
-    createSettingsFile(including("web", "user"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("web", "user"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .subprojects(it -> {
           it
             .withMavenCentral()
@@ -342,28 +364,29 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.web", "project.web.main", "project.web.test",
                   "project.user", "project.user.main", "project.user.test");
 
-    assertModuleLibDeps("project.web");
-    assertModuleLibDeps("project.web.main");
-    assertModuleLibDeps("project.web.test");
+    importing.assertModuleLibDeps("project.web");
+    importing.assertModuleLibDeps("project.web.main");
+    importing.assertModuleLibDeps("project.web.test");
 
-    assertModuleModuleDeps("project.user.main", "project.web.main");
-    assertModuleModuleDepScope("project.user.main", "project.web.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.user.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.PROVIDED);
-    assertModuleLibDepScope("project.user.main", "Gradle: junit:junit:4.11", DependencyScope.PROVIDED);
+    importing.assertModuleModuleDeps("project.user.main", "project.web.main");
+    importing.assertModuleModuleDepScope("project.user.main", "project.web.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.user.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.PROVIDED);
+    importing.assertModuleLibDepScope("project.user.main", "Gradle: junit:junit:4.11", DependencyScope.PROVIDED);
 
-    createProjectSubDirs("web", "user");
+    importing.createProjectSubDirs("web", "user");
     assertCompileClasspathOrdering("project.user.main");
   }
 
   @Test
   public void testCustomSourceSetsDependencies() throws Exception {
-    createSettingsFile(including("api", "impl"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("api", "impl"));
 
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
       it.allprojects(p -> {
           p.withJavaPlugin()
             .withMavenCentral();
@@ -379,28 +402,29 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         });
     }));
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.api", "project.api.main", "project.api.test",
                   "project.impl", "project.impl.main", "project.impl.test",
                   "project.impl.myCustomSourceSet", "project.impl.myAnotherSourceSet");
 
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.api.test", "project.api.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.impl.test", "project.impl.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.api.test", "project.api.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.impl.test", "project.impl.main", DependencyScope.COMPILE);
 
-    assertModuleModuleDepScope("project.impl.myCustomSourceSet", "project.impl.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.impl.myCustomSourceSet", "project.api.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.impl.myCustomSourceSet", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME);
-    assertModuleLibDepScope("project.impl.myCustomSourceSet", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
+    importing.assertModuleModuleDepScope("project.impl.myCustomSourceSet", "project.impl.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.impl.myCustomSourceSet", "project.api.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.impl.myCustomSourceSet", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME);
+    importing.assertModuleLibDepScope("project.impl.myCustomSourceSet", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
   }
 
   @Test
   public void testDependencyWithDifferentClassifiers() throws Exception {
-    final VirtualFile depJar = createProjectJarSubFile("lib/dep/dep/1.0/dep-1.0.jar");
-    final VirtualFile depTestsJar = createProjectJarSubFile("lib/dep/dep/1.0/dep-1.0-tests.jar");
-    final VirtualFile depNonJar = createProjectSubFile("lib/dep/dep/1.0/dep-1.0.someExt");
+    GradleImportingTestFixture importing = importingFixture.get();
+    final VirtualFile depJar = importing.createProjectJarSubFile("lib/dep/dep/1.0/dep-1.0.jar");
+    final VirtualFile depTestsJar = importing.createProjectJarSubFile("lib/dep/dep/1.0/dep-1.0-tests.jar");
+    final VirtualFile depNonJar = importing.createProjectSubFile("lib/dep/dep/1.0/dep-1.0.someExt");
 
-    createProjectSubFile("lib/dep/dep/1.0/dep-1.0.pom", """
+    importing.createProjectSubFile("lib/dep/dep/1.0/dep-1.0.pom", """
       <?xml version="1.0" encoding="UTF-8"?>
       <project
         xmlns="http://maven.apache.org/POM/4.0.0"
@@ -412,8 +436,8 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
       
       </project>
       """);
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .addRepository("maven { url = file('lib') }")
         .addImplementationDependency("dep:dep:1.0")
@@ -422,48 +446,49 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
 
     final String depName = "Gradle: dep:dep:1.0";
-    assertModuleLibDep("project.main", depName, depJar.getUrl());
-    assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
-    assertModuleLibDep("project.test", depName, depJar.getUrl());
-    assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.main", depName, depJar.getUrl());
+    importing.assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.test", depName, depJar.getUrl());
+    importing.assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
 
     final String depTestsName = "Gradle: dep:dep:tests:1.0";
-    assertModuleLibDep("project.test", depTestsName, depTestsJar.getUrl());
-    assertModuleLibDepScope("project.test", depTestsName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.test", depTestsName, depTestsJar.getUrl());
+    importing.assertModuleLibDepScope("project.test", depTestsName, DependencyScope.COMPILE);
 
     final String depNonJarName = "Gradle: dep:dep:someExt:1.0";
-    assertModuleLibDep("project.main", depNonJarName, depNonJar.getUrl());
-    assertModuleLibDepScope("project.main", depNonJarName, DependencyScope.RUNTIME);
-    assertModuleLibDep("project.test", depNonJarName, depNonJar.getUrl());
-    assertModuleLibDepScope("project.test", depNonJarName, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.main", depNonJarName, depNonJar.getUrl());
+    importing.assertModuleLibDepScope("project.main", depNonJarName, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.test", depNonJarName, depNonJar.getUrl());
+    importing.assertModuleLibDepScope("project.test", depNonJarName, DependencyScope.RUNTIME);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project");
 
-    assertModuleLibDep("project", depName, depJar.getUrl());
-    assertMergedModuleCompileLibDepScope("project", depName);
+    importing.assertModuleLibDep("project", depName, depJar.getUrl());
+    importing.assertMergedModuleCompileLibDepScope("project", depName);
 
-    assertModuleLibDep("project", "Gradle: dep:dep:1.0:tests", depTestsJar.getUrl());
-    assertModuleLibDepScope("project", "Gradle: dep:dep:1.0:tests", DependencyScope.TEST);
+    importing.assertModuleLibDep("project", "Gradle: dep:dep:1.0:tests", depTestsJar.getUrl());
+    importing.assertModuleLibDepScope("project", "Gradle: dep:dep:1.0:tests", DependencyScope.TEST);
 
-    assertModuleLibDep("project", "Gradle: dep:dep:1.0:someExt", depNonJar.getUrl());
-    assertModuleLibDepScope("project", "Gradle: dep:dep:1.0:someExt", DependencyScope.RUNTIME, DependencyScope.TEST);
+    importing.assertModuleLibDep("project", "Gradle: dep:dep:1.0:someExt", depNonJar.getUrl());
+    importing.assertModuleLibDepScope("project", "Gradle: dep:dep:1.0:someExt", DependencyScope.RUNTIME, DependencyScope.TEST);
   }
 
 
   @Test
   public void testGlobalFileDepsImportedAsProjectLibraries() throws Exception {
-    final VirtualFile depJar = createProjectJarSubFile("lib/dep.jar");
-    final VirtualFile dep2Jar = createProjectJarSubFile("lib_other/dep.jar");
-    createSettingsFile(including("p1", "p2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    final VirtualFile depJar = importing.createProjectJarSubFile("lib/dep.jar");
+    final VirtualFile dep2Jar = importing.createProjectJarSubFile("lib_other/dep.jar");
+    importing.createSettingsFile(importing.including("p1", "p2"));
 
-    importProjectUsingSingeModulePerGradleProject(
-      createBuildScriptBuilder()
+    importing.importProjectUsingSingeModulePerGradleProject(
+      importing.createBuildScriptBuilder()
         .allprojects(p -> {
           p
             .withJavaPlugin()
@@ -471,29 +496,30 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         })
         .generate());
 
-    assertModules("project", "project.p1", "project.p2");
+    importing.assertModules("project", "project.p1", "project.p2");
     Set<Library> libs = new HashSet<>();
-    final List<LibraryOrderEntry> moduleLibDeps = getModuleLibDeps("project.p1", "Gradle: dep");
-    moduleLibDeps.addAll(getModuleLibDeps("project.p1", "Gradle: dep_1"));
-    moduleLibDeps.addAll(getModuleLibDeps("project.p2", "Gradle: dep"));
-    moduleLibDeps.addAll(getModuleLibDeps("project.p2", "Gradle: dep_1"));
+    final List<LibraryOrderEntry> moduleLibDeps = importing.getModuleLibDeps("project.p1", "Gradle: dep");
+    moduleLibDeps.addAll(importing.getModuleLibDeps("project.p1", "Gradle: dep_1"));
+    moduleLibDeps.addAll(importing.getModuleLibDeps("project.p2", "Gradle: dep"));
+    moduleLibDeps.addAll(importing.getModuleLibDeps("project.p2", "Gradle: dep_1"));
     for (LibraryOrderEntry libDep : moduleLibDeps) {
       libs.add(libDep.getLibrary());
-      assertFalse("Dependency be project level: " + libDep, libDep.isModuleLevel());
+      assertFalse(libDep.isModuleLevel(), "Dependency be project level: " + libDep);
     }
 
-    assertProjectLibraries("Gradle: dep", "Gradle: dep_1");
-    assertEquals("No duplicates of libraries are expected", 2, libs.size());
+    importing.assertProjectLibraries("Gradle: dep", "Gradle: dep_1");
+    assertEquals(2, libs.size(), "No duplicates of libraries are expected");
     assertContain(ContainerUtil.map(libs, l -> l.getUrls(OrderRootType.CLASSES)[0]), depJar.getUrl(), dep2Jar.getUrl());
   }
 
   @Test
   public void testLocalFileDepsImportedAsModuleLibraries() throws Exception {
-    final VirtualFile depP1Jar = createProjectJarSubFile("p1/lib/dep.jar");
-    final VirtualFile depP2Jar = createProjectJarSubFile("p2/lib/dep.jar");
-    createSettingsFile(including("p1", "p2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    final VirtualFile depP1Jar = importing.createProjectJarSubFile("p1/lib/dep.jar");
+    final VirtualFile depP2Jar = importing.createProjectJarSubFile("p2/lib/dep.jar");
+    importing.createSettingsFile(importing.including("p1", "p2"));
 
-    importProjectUsingSingeModulePerGradleProject(createBuildScriptBuilder()
+    importing.importProjectUsingSingeModulePerGradleProject(importing.createBuildScriptBuilder()
                                                     .allprojects(p -> {
                                                       p
                                                         .withJavaPlugin()
@@ -501,30 +527,31 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                                                     })
                                                     .generate());
 
-    assertModules("project", "project.p1", "project.p2");
+    importing.assertModules("project", "project.p1", "project.p2");
 
-    final List<LibraryOrderEntry> moduleLibDepsP1 = getModuleLibDeps("project.p1", "Gradle: dep");
+    final List<LibraryOrderEntry> moduleLibDepsP1 = importing.getModuleLibDeps("project.p1", "Gradle: dep");
     for (LibraryOrderEntry libDep : moduleLibDepsP1) {
-      assertTrue("Dependency must be module level: " + libDep.toString(), libDep.isModuleLevel());
-      assertEquals("Wrong library dependency", depP1Jar.getUrl(), libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0]);
+      assertTrue(libDep.isModuleLevel(), "Dependency must be module level: " + libDep.toString());
+      assertEquals(depP1Jar.getUrl(), libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0], "Wrong library dependency");
     }
 
-    final List<LibraryOrderEntry> moduleLibDepsP2 = getModuleLibDeps("project.p2", "Gradle: dep");
+    final List<LibraryOrderEntry> moduleLibDepsP2 = importing.getModuleLibDeps("project.p2", "Gradle: dep");
     for (LibraryOrderEntry libDep : moduleLibDepsP2) {
-      assertTrue("Dependency must be module level: " + libDep.toString(), libDep.isModuleLevel());
-      assertEquals("Wrong library dependency", depP2Jar.getUrl(), libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0]);
+      assertTrue(libDep.isModuleLevel(), "Dependency must be module level: " + libDep.toString());
+      assertEquals(depP2Jar.getUrl(), libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0], "Wrong library dependency");
     }
   }
 
   @Test
   public void testLocalFileDepsImportedAsProjectLibraries_existingPath() throws Exception {
-    Registry.get("gradle.phased.sync.bridge.disabled").setValue(true, getTestRootDisposable());
+    GradleImportingTestFixture importing = importingFixture.get();
+    Registry.get("gradle.phased.sync.bridge.disabled").setValue(true, importing.getTestRootDisposable());
 
     var jarPath = "deps/dep.jar";
-    createProjectJarSubFile(jarPath);
-    var expectedPath = JpsPathUtil.getLibraryRootUrl(getProjectPath(jarPath));
+    importing.createProjectJarSubFile(jarPath);
+    var expectedPath = JpsPathUtil.getLibraryRootUrl(importing.getProjectPath(jarPath));
 
-    String config = createBuildScriptBuilder()
+    String config = importing.createBuildScriptBuilder()
       .allprojects(p -> {
         p
           .withJavaPlugin()
@@ -532,50 +559,51 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
       })
       .generate();
 
-    importProject(config);
+    importing.importProject(config);
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    var moduleLibDeps = getModuleLibDeps("project.main", "Gradle: dep.jar");
-    assertEquals("Should have a single library dependency", 1, moduleLibDeps.size());
+    var moduleLibDeps = importing.getModuleLibDeps("project.main", "Gradle: dep.jar");
+    assertEquals(1, moduleLibDeps.size(), "Should have a single library dependency");
 
     var libDep = moduleLibDeps.getFirst();
-    assertFalse("Dependency must be project level: " + libDep.toString(), libDep.isModuleLevel());
-    assertEquals("URLs must be in the correct format", expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0]);
+    assertFalse(libDep.isModuleLevel(), "Dependency must be project level: " + libDep.toString());
+    assertEquals(expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0], "URLs must be in the correct format");
 
     // Try another import attempt and make sure it doesn't throw anything
-    importProject();
-    assertModules("project", "project.main", "project.test");
+    importing.importProject();
+    importing.assertModules("project", "project.main", "project.test");
 
-    moduleLibDeps = getModuleLibDeps("project.main", "Gradle: dep.jar");
-    assertEquals("Should have a single library dependency", 1, moduleLibDeps.size());
+    moduleLibDeps = importing.getModuleLibDeps("project.main", "Gradle: dep.jar");
+    assertEquals(1, moduleLibDeps.size(), "Should have a single library dependency");
 
     libDep = moduleLibDeps.getFirst();
-    assertFalse("Dependency must be project level: " + libDep.toString(), libDep.isModuleLevel());
-    assertEquals("URLs must be in the correct format", expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0]);
+    assertFalse(libDep.isModuleLevel(), "Dependency must be project level: " + libDep.toString());
+    assertEquals(expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0], "URLs must be in the correct format");
 
     // Try another import attempt and make sure it doesn't throw anything
-    importProject();
-    assertModules("project", "project.main", "project.test");
+    importing.importProject();
+    importing.assertModules("project", "project.main", "project.test");
 
-    moduleLibDeps = getModuleLibDeps("project.main", "Gradle: dep.jar");
-    assertEquals("Should have a single library dependency", 1, moduleLibDeps.size());
+    moduleLibDeps = importing.getModuleLibDeps("project.main", "Gradle: dep.jar");
+    assertEquals(1, moduleLibDeps.size(), "Should have a single library dependency");
 
     libDep = moduleLibDeps.getFirst();
-    assertFalse("Dependency must be project level: " + libDep.toString(), libDep.isModuleLevel());
-    assertEquals("URLs must be in the correct format", expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0]);
+    assertFalse(libDep.isModuleLevel(), "Dependency must be project level: " + libDep.toString());
+    assertEquals(expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0], "URLs must be in the correct format");
   }
 
   @Test
   public void testLocalFileDepsImportedAsProjectLibraries_nonExistentPath() throws Exception {
-    Registry.get("gradle.phased.sync.bridge.disabled").setValue(true, getTestRootDisposable());
+    GradleImportingTestFixture importing = importingFixture.get();
+    Registry.get("gradle.phased.sync.bridge.disabled").setValue(true, importing.getTestRootDisposable());
 
     var jarPath = "deps/dep.jar";
-    var expectedPath = JpsPathUtil.getLibraryRootUrl(getProjectPath(jarPath));
+    var expectedPath = JpsPathUtil.getLibraryRootUrl(importing.getProjectPath(jarPath));
     var expectedLibraryId = new LibraryId("Gradle: dep.jar", LibraryTableId.ProjectLibraryTableId.INSTANCE);
 
 
-    String config = createBuildScriptBuilder()
+    String config = importing.createBuildScriptBuilder()
       .allprojects(p -> {
         p
           .withJavaPlugin()
@@ -583,38 +611,39 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
       })
       .generate();
 
-    importProject(config);
+    importing.importProject(config);
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    var moduleLibDeps = getModuleLibDeps("project.main", "Gradle: dep.jar");
-    assertEquals("Should have a single library dependency", 1, moduleLibDeps.size());
+    var moduleLibDeps = importing.getModuleLibDeps("project.main", "Gradle: dep.jar");
+    assertEquals(1, moduleLibDeps.size(), "Should have a single library dependency");
 
     var libDep = moduleLibDeps.getFirst();
-    assertFalse("Dependency must be project level: " + libDep.toString(), libDep.isModuleLevel());
-    assertEquals("URLs must be in the correct format", expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0]);
+    assertFalse(libDep.isModuleLevel(), "Dependency must be project level: " + libDep.toString());
+    assertEquals(expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0], "URLs must be in the correct format");
 
-    var libraryEntity = WorkspaceModel.getInstance(getMyProject()).getCurrentSnapshot().resolve(expectedLibraryId);
-    assertNotNull("Library entity must exists", libraryEntity);
+    var libraryEntity = WorkspaceModel.getInstance(importing.getProject()).getCurrentSnapshot().resolve(expectedLibraryId);
+    assertNotNull(libraryEntity, "Library entity must exists");
 
     // Try another import attempt and make sure it doesn't throw anything
-    importProject();
-    assertModules("project", "project.main", "project.test");
+    importing.importProject();
+    importing.assertModules("project", "project.main", "project.test");
 
-    moduleLibDeps = getModuleLibDeps("project.main", "Gradle: dep.jar");
-    assertEquals("Should have a single library dependency", 1, moduleLibDeps.size());
+    moduleLibDeps = importing.getModuleLibDeps("project.main", "Gradle: dep.jar");
+    assertEquals(1, moduleLibDeps.size(), "Should have a single library dependency");
 
     libDep = moduleLibDeps.getFirst();
-    assertFalse("Dependency must be project level: " + libDep.toString(), libDep.isModuleLevel());
-    assertEquals("URLs must be in the correct format", expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0]);
+    assertFalse(libDep.isModuleLevel(), "Dependency must be project level: " + libDep.toString());
+    assertEquals(expectedPath, libDep.getLibrary().getUrls(OrderRootType.CLASSES)[0], "URLs must be in the correct format");
 
-    libraryEntity = WorkspaceModel.getInstance(getMyProject()).getCurrentSnapshot().resolve(expectedLibraryId);
-    assertNotNull("Library entity must exists", libraryEntity);
+    libraryEntity = WorkspaceModel.getInstance(importing.getProject()).getCurrentSnapshot().resolve(expectedLibraryId);
+    assertNotNull(libraryEntity, "Library entity must exists");
   }
 
   @Test
   public void testLocalFileDepsImportedWithDuplicatedName() throws Exception {
-    String config = createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    String config = importing.createBuildScriptBuilder()
       .allprojects(p -> {
         p
           .withJavaPlugin()
@@ -623,11 +652,11 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
       })
       .generate();
 
-    importProject(config);
+    importing.importProject(config);
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    Map<String, LibraryOrderEntry> libraries = Arrays.stream(getRootManager("project.main").getOrderEntries())
+    Map<String, LibraryOrderEntry> libraries = Arrays.stream(importing.getRootManager("project.main").getOrderEntries())
       .filter(it -> it instanceof LibraryOrderEntry)
       .map(it -> (LibraryOrderEntry)it)
       .collect(Collectors.toMap(it -> it.getLibraryName(), Function.identity()));
@@ -641,8 +670,9 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
 
   @Test
   public void testProjectWithUnresolvedDependency() throws Exception {
-    final VirtualFile depJar = createProjectJarSubFile("lib/dep/dep/1.0/dep-1.0.jar");
-    createProjectSubFile("lib/dep/dep/1.0/dep-1.0.pom", """
+    GradleImportingTestFixture importing = importingFixture.get();
+    final VirtualFile depJar = importing.createProjectJarSubFile("lib/dep/dep/1.0/dep-1.0.jar");
+    importing.createProjectSubFile("lib/dep/dep/1.0/dep-1.0.pom", """
       <?xml version="1.0" encoding="UTF-8"?>
       <project
         xmlns="http://maven.apache.org/POM/4.0.0"
@@ -654,8 +684,8 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
       
       </project>
       """);
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .addRepository("maven { url = file('lib') }")
         .addImplementationDependency("dep:dep:1.0")
@@ -663,48 +693,49 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
     final String depName = "Gradle: dep:dep:1.0";
-    assertModuleLibDep("project.main", depName, depJar.getUrl());
-    assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.main", "Gradle: some:unresolvable-lib:0.1", DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.main", depName, depJar.getUrl());
+    importing.assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.main", "Gradle: some:unresolvable-lib:0.1", DependencyScope.COMPILE);
 
-    List<LibraryOrderEntry> unresolvableDep = getModuleLibDeps("project.main", "Gradle: some:unresolvable-lib:0.1");
+    List<LibraryOrderEntry> unresolvableDep = importing.getModuleLibDeps("project.main", "Gradle: some:unresolvable-lib:0.1");
     assertEquals(1, unresolvableDep.size());
     LibraryOrderEntry unresolvableEntry = unresolvableDep.iterator().next();
     assertEquals(DependencyScope.COMPILE, unresolvableEntry.getScope());
-    assertEmpty(unresolvableEntry.getRootUrls(OrderRootType.CLASSES));
+    assertThat(unresolvableEntry.getRootUrls(OrderRootType.CLASSES)).isEmpty();
 
-    assertModuleLibDep("project.test", depName, depJar.getUrl());
-    assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.test", depName, depJar.getUrl());
+    importing.assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project");
 
-    assertModuleLibDep("project", depName, depJar.getUrl());
-    assertMergedModuleCompileLibDepScope("project", depName);
-    assertMergedModuleCompileLibDepScope("project", "Gradle: some:unresolvable-lib:0.1");
+    importing.assertModuleLibDep("project", depName, depJar.getUrl());
+    importing.assertMergedModuleCompileLibDepScope("project", depName);
+    importing.assertMergedModuleCompileLibDepScope("project", "Gradle: some:unresolvable-lib:0.1");
 
-    unresolvableDep = getModuleLibDeps("project", "Gradle: some:unresolvable-lib:0.1");
+    unresolvableDep = importing.getModuleLibDeps("project", "Gradle: some:unresolvable-lib:0.1");
     assertEquals(1, unresolvableDep.size());
     unresolvableEntry = unresolvableDep.iterator().next();
     assertTrue(unresolvableEntry.isModuleLevel());
     assertEquals(DependencyScope.COMPILE, unresolvableEntry.getScope());
-    assertEmpty(unresolvableEntry.getRootUrls(OrderRootType.CLASSES));
+    assertThat(unresolvableEntry.getRootUrls(OrderRootType.CLASSES)).isEmpty();
   }
 
   @Test
   public void testSourceSetOutputDirsAsArtifactDependencies() throws Exception {
-    createSettingsFile("""
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile("""
                          rootProject.name = 'server'
-                         """ + including("api", "modules:X", "modules:Y"));
-    importProject(
+                         """ + importing.including("api", "modules:X", "modules:Y"));
+    importing.importProject(
       "configure(subprojects - project(':modules')) {\n" +
       "    group = 'server'\n" +
       "    version = '1.0-SNAPSHOT'\n" +
       "    apply plugin: 'java'\n" +
-      (isGradleAtLeast("8.2")
+      (importing.isGradleAtLeast("8.2")
        ? "  java { sourceCompatibility = 1.8 }\n"
        : "    sourceCompatibility = 1.8\n") +
       "}\n" +
@@ -734,39 +765,40 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
       "}"
     );
 
-    assertModules("server", "server.modules",
+    importing.assertModules("server", "server.modules",
                   "server.modules.X", "server.modules.X.main", "server.modules.X.test",
                   "server.modules.Y", "server.modules.Y.main", "server.modules.Y.test",
                   "server.api", "server.api.main", "server.api.test", "server.api.webapp");
 
-    assertModuleModuleDeps("server.modules.X.main", "server.api.webapp");
-    assertModuleModuleDepScope("server.modules.X.main", "server.api.webapp", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("server.modules.X.main", "server.api.webapp");
+    importing.assertModuleModuleDepScope("server.modules.X.main", "server.api.webapp", DependencyScope.COMPILE);
 
-    assertModuleModuleDeps("server.modules.Y.main", "server.api.webapp");
-    assertModuleModuleDepScope("server.modules.Y.main", "server.api.webapp", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("server.modules.Y.main", "server.api.webapp");
+    importing.assertModuleModuleDepScope("server.modules.Y.main", "server.api.webapp", DependencyScope.COMPILE);
   }
 
   @Test
   public void testSourceSetOutputDirsAsRuntimeDependencies() throws Exception {
-    importProject(
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
       "apply plugin: 'java'\n" +
       "sourceSets.main.output.dir file(\"$buildDir/generated-resources/main\")"
     );
 
-    assertModules("project", "project.main", "project.test");
-    final String path = path("build/generated-resources/main");
+    importing.assertModules("project", "project.main", "project.test");
+    final String path = importing.path("build/generated-resources/main");
     final String depName = PathUtil.toPresentableUrl(path);
     String root = "file://" + path;
-    assertModuleLibDep("project.main", depName, root);
-    assertModuleLibDepScope("project.main", depName, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.main", depName, root);
+    importing.assertModuleLibDepScope("project.main", depName, DependencyScope.RUNTIME);
 
     String[] excludedRoots = new String[]{root};
     assertLibraryExcludedRoots("project.main", depName, excludedRoots);
     assertLibraryExcludedRoots("project.test", depName, excludedRoots);
 
-    VirtualFile depJar = createProjectJarSubFile("lib/dep.jar");
-    TestGradleBuildScriptBuilder builder = createBuildScriptBuilder();
-    importProject(
+    VirtualFile depJar = importing.createProjectJarSubFile("lib/dep.jar");
+    TestGradleBuildScriptBuilder builder = importing.createBuildScriptBuilder();
+    importing.importProject(
       builder.withJavaPlugin()
         .withMavenCentral()
         .addPrefix("sourceSets.main.output.dir file(\"$buildDir/generated-resources/main\")")
@@ -777,12 +809,13 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
 
     assertLibraryExcludedRoots("project.main", depName, excludedRoots);
     assertLibraryExcludedRoots("project.test", depName, excludedRoots);
-    assertLibraryExcludedRoots("project.main", convertToLibraryName(depJar), ArrayUtil.EMPTY_STRING_ARRAY);
+    assertLibraryExcludedRoots("project.main", importing.convertToLibraryName(depJar), ArrayUtil.EMPTY_STRING_ARRAY);
     assertLibraryExcludedRoots("project.main", "Gradle: junit:junit:4.11", ArrayUtil.EMPTY_STRING_ARRAY);
   }
 
   private void assertLibraryExcludedRoots(String moduleName, String depName, String... roots) {
-    List<LibraryOrderEntry> deps = getModuleLibDeps(moduleName, depName);
+    GradleImportingTestFixture importing = importingFixture.get();
+    List<LibraryOrderEntry> deps = importing.getModuleLibDeps(moduleName, depName);
     assertThat(deps).hasSize(1);
     LibraryEx library = (LibraryEx)deps.get(0).getLibrary();
 
@@ -794,9 +827,10 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
 
   @Test
   public void testSourceSetOutputDirsAsRuntimeDependenciesOfDependantModules() throws Exception {
-    createSettingsFile(including("projectA", "projectB", "projectC"));
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("projectA", "projectB", "projectC"));
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .project(":projectA", it -> {
           it
             .withJavaPlugin()
@@ -815,30 +849,31 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.projectA", "project.projectA.main", "project.projectA.test",
                   "project.projectB", "project.projectB.main", "project.projectB.test",
                   "project.projectC", "project.projectC.main", "project.projectC.test");
 
-    assertModuleModuleDepScope("project.projectB.main", "project.projectA.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.projectC.main", "project.projectA.main", DependencyScope.RUNTIME);
-    assertModuleModuleDepScope("project.projectC.main", "project.projectB.main", DependencyScope.RUNTIME);
+    importing.assertModuleModuleDepScope("project.projectB.main", "project.projectA.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.projectC.main", "project.projectA.main", DependencyScope.RUNTIME);
+    importing.assertModuleModuleDepScope("project.projectC.main", "project.projectB.main", DependencyScope.RUNTIME);
 
-    final String path = path("projectA/build/generated-resources/main");
+    final String path = importing.path("projectA/build/generated-resources/main");
     final String classesPath = "file://" + path;
     final String depName = PathUtil.toPresentableUrl(path);
-    assertModuleLibDep("project.projectA.main", depName, classesPath);
-    assertModuleLibDepScope("project.projectA.main", depName, DependencyScope.RUNTIME);
-    assertModuleLibDep("project.projectB.main", depName, classesPath);
-    assertModuleLibDepScope("project.projectB.main", depName, DependencyScope.RUNTIME);
-    assertModuleLibDep("project.projectC.main", depName, classesPath);
-    assertModuleLibDepScope("project.projectC.main", depName, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.projectA.main", depName, classesPath);
+    importing.assertModuleLibDepScope("project.projectA.main", depName, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.projectB.main", depName, classesPath);
+    importing.assertModuleLibDepScope("project.projectB.main", depName, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.projectC.main", depName, classesPath);
+    importing.assertModuleLibDepScope("project.projectC.main", depName, DependencyScope.RUNTIME);
   }
 
   @Test
   public void testSourceSetOutputDirsAsDependenciesOfDependantModules() throws Exception {
-    createSettingsFile(including("projectA", "projectB", "projectC"));
-    importProject(
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("projectA", "projectB", "projectC"));
+    importing.importProject(
       """
         subprojects {\s
             apply plugin: "java"\s
@@ -859,52 +894,53 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         }"""
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.projectA", "project.projectA.main", "project.projectA.test",
                   "project.projectB", "project.projectB.main", "project.projectB.test",
                   "project.projectC", "project.projectC.main", "project.projectC.test");
 
-    assertModuleModuleDepScope("project.projectB.main", "project.projectA.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.projectC.main", "project.projectA.main", DependencyScope.RUNTIME);
-    assertModuleModuleDepScope("project.projectC.main", "project.projectB.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.projectB.main", "project.projectA.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.projectC.main", "project.projectA.main", DependencyScope.RUNTIME);
+    importing.assertModuleModuleDepScope("project.projectC.main", "project.projectB.main", DependencyScope.COMPILE);
 
     final String pathA =
-      FileUtil.toSystemIndependentName(new File(getProjectPath(), "projectA/generated/projectA").getAbsolutePath());
+      FileUtil.toSystemIndependentName(new File(importing.getProjectPath(), "projectA/generated/projectA").getAbsolutePath());
     final String classesPathA = "file://" + pathA;
     final String depNameA = PathUtil.toPresentableUrl(pathA);
 
     final String pathB =
-      FileUtil.toSystemIndependentName(new File(getProjectPath(), "projectB/generated/projectB").getAbsolutePath());
+      FileUtil.toSystemIndependentName(new File(importing.getProjectPath(), "projectB/generated/projectB").getAbsolutePath());
     final String classesPathB = "file://" + pathB;
     final String depNameB = PathUtil.toPresentableUrl(pathB);
 
-    assertModuleLibDep("project.projectA.main", depNameA, classesPathA);
-    assertModuleLibDepScope("project.projectA.main", depNameA, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.projectA.main", depNameA, classesPathA);
+    importing.assertModuleLibDepScope("project.projectA.main", depNameA, DependencyScope.RUNTIME);
 
-    assertModuleLibDep("project.projectB.main", depNameA, classesPathA);
-    assertModuleLibDepScope("project.projectB.main", depNameA, DependencyScope.RUNTIME);
-    assertModuleLibDep("project.projectB.main", depNameB, classesPathB);
-    assertModuleLibDepScope("project.projectB.main", depNameB, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.projectB.main", depNameA, classesPathA);
+    importing.assertModuleLibDepScope("project.projectB.main", depNameA, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.projectB.main", depNameB, classesPathB);
+    importing.assertModuleLibDepScope("project.projectB.main", depNameB, DependencyScope.RUNTIME);
 
-    assertModuleLibDep("project.projectC.main", depNameA, classesPathA);
-    assertModuleLibDepScope("project.projectC.main", depNameA, DependencyScope.RUNTIME);
-    assertModuleLibDep("project.projectC.main", depNameB, classesPathB);
-    assertModuleLibDepScope("project.projectC.main", depNameB, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.projectC.main", depNameA, classesPathA);
+    importing.assertModuleLibDepScope("project.projectC.main", depNameA, DependencyScope.RUNTIME);
+    importing.assertModuleLibDep("project.projectC.main", depNameB, classesPathB);
+    importing.assertModuleLibDepScope("project.projectC.main", depNameB, DependencyScope.RUNTIME);
   }
 
   @Test
   public void testProjectArtifactDependencyInTestAndArchivesConfigurations() throws Exception {
-    createSettingsFile(including("api", "impl"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("api", "impl"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .allprojects(TestGradleBuildScriptBuilder::withJavaPlugin)
         .project(":api", it -> {
           it
             .addPostfix("configurations { tests }")
             .withTask("testJar", "Jar", task -> {
               task.code("dependsOn testClasses");
-              if (isGradleAtLeast("8.2")) {
+              if (importing.isGradleAtLeast("8.2")) {
                 task.code("archiveBaseName = \"${project.base.archivesName}-tests\"");
               }
               else {
@@ -924,37 +960,38 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.api", "project.api.main", "project.api.test",
                   "project.impl", "project.impl.main", "project.impl.test");
 
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
-    assertProductionOnTestDependencies("project.test", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertProductionOnTestDependencies("project.test", ArrayUtilRt.EMPTY_STRING_ARRAY);
 
-    assertModuleModuleDepScope("project.api.test", "project.api.main", DependencyScope.COMPILE);
-    assertProductionOnTestDependencies("project.api.test", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    importing.assertModuleModuleDepScope("project.api.test", "project.api.main", DependencyScope.COMPILE);
+    importing.assertProductionOnTestDependencies("project.api.test", ArrayUtilRt.EMPTY_STRING_ARRAY);
 
-    assertModuleModuleDepScope("project.impl.test", "project.impl.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.impl.test", "project.api.test", DependencyScope.COMPILE);
-    assertProductionOnTestDependencies("project.impl.test", "project.api.test");
+    importing.assertModuleModuleDepScope("project.impl.test", "project.impl.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.impl.test", "project.api.test", DependencyScope.COMPILE);
+    importing.assertProductionOnTestDependencies("project.impl.test", "project.api.test");
 
-    assertModuleModuleDeps("project.impl.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    importing.assertModuleModuleDeps("project.impl.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.api", "project.impl");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.api", "project.impl");
 
-    assertModuleModuleDepScope("project.impl", "project.api", DependencyScope.TEST);
+    importing.assertModuleModuleDepScope("project.impl", "project.api", DependencyScope.TEST);
   }
 
   @Test
   public void testCustomSourceSetOnTestFixtureDependency() throws Exception {
-    createSettingsFile(including("common", "consumer"));
-    createProjectSubFile("common/build.gradle", createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("common", "consumer"));
+    importing.createProjectSubFile("common/build.gradle", importing.createBuildScriptBuilder()
       .withPlugin("java-library")
       .withPlugin("java-test-fixtures")
       .generate());
 
-    createProjectSubFile("consumer/build.gradle", createBuildScriptBuilder()
+    importing.createProjectSubFile("consumer/build.gradle", importing.createBuildScriptBuilder()
       .withPlugin("java-library")
       .withPlugin("java-test-fixtures")
       .addPostfix("""
@@ -965,23 +1002,24 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                     """)
       .generate());
 
-    importProject();
+    importing.importProject();
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.common", "project.common.main", "project.common.test", "project.common.testFixtures",
                   "project.consumer", "project.consumer.main", "project.consumer.test", "project.consumer.testFixtures",
                   "project.consumer.customTest");
-    assertProductionOnTestDependencies("project.consumer.customTest", "project.common.testFixtures");
+    importing.assertProductionOnTestDependencies("project.consumer.customTest", "project.common.testFixtures");
   }
 
 
   @Test
   public void testProjectDependencyOnCustomArtifacts() throws Exception {
-    createSettingsFile(including("api", "impl"));
-    String archiveBaseName = (isGradleOlderThan("7.0") ? "baseName" : "archiveBaseName") + " = 'my-archive'\n";
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("api", "impl"));
+    String archiveBaseName = (importing.isGradleOlderThan("7.0") ? "baseName" : "archiveBaseName") + " = 'my-archive'\n";
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .allprojects(TestGradleBuildScriptBuilder::withJavaPlugin)
         .project(":api", it -> {
           it
@@ -1002,20 +1040,21 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.api", "project.api.main", "project.api.test", "project.api.mySourceSet",
                   "project.impl", "project.impl.main", "project.impl.test");
 
-    assertModuleModuleDepScope("project.impl.main", "project.api.mySourceSet", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.impl.main", "project.api.mySourceSet", DependencyScope.COMPILE);
   }
 
   @Test
   public void testProjectDependencyOnCustomArtifacts2() throws Exception {
-    createSettingsFile(including("api", "impl"));
-    String archiveBaseName = (isGradleOlderThan("7.0") ? "baseName" : "archiveBaseName") + " = 'my-archive'\n";
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("api", "impl"));
+    String archiveBaseName = (importing.isGradleOlderThan("7.0") ? "baseName" : "archiveBaseName") + " = 'my-archive'\n";
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .allprojects(TestGradleBuildScriptBuilder::withJavaPlugin)
         .project(":api", it -> {
           it
@@ -1037,20 +1076,21 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.api", "project.api.main", "project.api.test", "project.api.mySourceSet",
                   "project.impl", "project.impl.main", "project.impl.test");
 
-    assertModuleModuleDepScope("project.impl.main", "project.api.mySourceSet", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.impl.main", "project.api.mySourceSet", DependencyScope.COMPILE);
   }
 
   @Test
   @TargetVersions("7.0+")
   public void testProjectJarTaskWithUnresolvableProvider() throws Exception {
-    createProjectSubFile("settings.gradle", settingsScript(it -> {
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("settings.gradle", importing.settingsScript(it -> {
       it.setProjectName("project");
     }));
-    createProjectSubFile("build.gradle", script(it -> {
+    importing.createProjectSubFile("build.gradle", importing.script(it -> {
       it.withJavaPlugin();
       it.addPostfix("""
                       tasks.create('customJar', Jar) {
@@ -1059,17 +1099,18 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                       }
                       """);
     }));
-    importProject();
+    importing.importProject();
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
   }
 
   @Test
   public void testProjectDependencyOnArtifactsContainingOnlySourceSetsOutputs() throws Exception {
-    createSettingsFile(including("api", "impl"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("api", "impl"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .allprojects(TestGradleBuildScriptBuilder::withJavaPlugin)
         .project(":api", it -> {
           it
@@ -1084,21 +1125,22 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.api", "project.api.main", "project.api.test", "project.api.extraSourceSet",
                   "project.impl", "project.impl.main", "project.impl.test");
 
-    assertModuleModuleDeps("project.impl.main", "project.api.extraSourceSet", "project.api.main");
-    assertModuleLibDeps("project.impl.main");
-    assertModuleModuleDeps("project.impl.test", "project.impl.main", "project.api.extraSourceSet", "project.api.main");
+    importing.assertModuleModuleDeps("project.impl.main", "project.api.extraSourceSet", "project.api.main");
+    importing.assertModuleLibDeps("project.impl.main");
+    importing.assertModuleModuleDeps("project.impl.test", "project.impl.main", "project.api.extraSourceSet", "project.api.main");
   }
 
 
   @Test
   public void testProjectDependencyOnShadowedArtifacts() throws Exception {
-    String shadowVersion = isGradleAtLeast("8.0") ? "8.1.1" : "5.2.0";
-    createSettingsFile(including("moduleA", "moduleB"));
-    createProjectSubFile("moduleA/build.gradle", script(it -> {
+    GradleImportingTestFixture importing = importingFixture.get();
+    String shadowVersion = importing.isGradleAtLeast("8.0") ? "8.1.1" : "5.2.0";
+    importing.createSettingsFile(importing.including("moduleA", "moduleB"));
+    importing.createProjectSubFile("moduleA/build.gradle", importing.script(it -> {
       it.withPlugin("com.github.johnrengelman.shadow", shadowVersion);
       it.withJavaLibraryPlugin();
       it.withMavenCentral();
@@ -1111,21 +1153,21 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                       """);
     }));
 
-    createProjectSubFile("moduleB/build.gradle",
-                         script(it -> {
+    importing.createProjectSubFile("moduleB/build.gradle",
+                         importing.script(it -> {
                            it.withJavaPlugin();
                            it.addImplementationDependency(it.project(":moduleA", "shadow"));
                          }));
 
-    importProject("");
+    importing.importProject("");
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.moduleA", "project.moduleA.main", "project.moduleA.test", "project.moduleA.extraSourceSet",
                   "project.moduleB", "project.moduleB.main", "project.moduleB.test");
 
-    assertModuleModuleDeps("project.moduleB.main", "project.moduleA.extraSourceSet", "project.moduleA.main");
-    assertModuleLibDeps((actual, expected) -> actual.endsWith(expected), "project.moduleB.main", "moduleA-all.jar");
-    assertModuleModuleDeps("project.moduleB.test", "project.moduleB.main", "project.moduleA.extraSourceSet", "project.moduleA.main");
+    importing.assertModuleModuleDeps("project.moduleB.main", "project.moduleA.extraSourceSet", "project.moduleA.main");
+    importing.assertModuleLibDeps((actual, expected) -> actual.endsWith(expected), "project.moduleB.main", "moduleA-all.jar");
+    importing.assertModuleModuleDeps("project.moduleB.test", "project.moduleB.main", "project.moduleA.extraSourceSet", "project.moduleA.main");
   }
 
 
@@ -1134,15 +1176,16 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
   @TargetJavaVersion(value = "17+", reason = "Spring Boot 4 Compatibility")
   @TestFor(issues = "IDEA-339492")
   public void testProjectDependencyOnBootJar4Artifact() throws Exception {
-    createSettingsFile(including("moduleA", "moduleB"));
-    createProjectSubFile("moduleB/build.gradle",
-                         script(it -> {
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("moduleA", "moduleB"));
+    importing.createProjectSubFile("moduleB/build.gradle",
+                         importing.script(it -> {
                            it.withJavaPlugin();
                            it.addImplementationDependency(it.project(":moduleA"));
                          }));
 
     String springBootVersion = "4.0.8";
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
                            it.withMavenCentral();
                            it.withPlugin("org.springframework.boot", springBootVersion);
                            it.allprojects(all -> {
@@ -1163,13 +1206,13 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                          }
     ));
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.moduleA", "project.moduleA.main", "project.moduleA.test",
                   "project.moduleB", "project.moduleB.main", "project.moduleB.test");
 
-    assertModuleModuleDeps("project.moduleB.main", "project.moduleA.main");
-    assertModuleLibDeps("project.moduleB.main");
-    assertModuleModuleDeps("project.moduleB.test", "project.moduleB.main", "project.moduleA.main");
+    importing.assertModuleModuleDeps("project.moduleB.main", "project.moduleA.main");
+    importing.assertModuleLibDeps("project.moduleB.main");
+    importing.assertModuleModuleDeps("project.moduleB.test", "project.moduleB.main", "project.moduleA.main");
   }
 
   @Test
@@ -1177,15 +1220,16 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
   @TargetJavaVersion(value = "17+", reason = "Spring Boot 3 Compatibility")
   @TestFor(issues = "IDEA-339492")
   public void testProjectDependencyOnBootJar3Artifact() throws Exception {
-    createSettingsFile(including("moduleA", "moduleB"));
-    createProjectSubFile("moduleB/build.gradle",
-                         script(it -> {
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("moduleA", "moduleB"));
+    importing.createProjectSubFile("moduleB/build.gradle",
+                         importing.script(it -> {
                            it.withJavaPlugin();
                            it.addImplementationDependency(it.project(":moduleA"));
                          }));
 
     String springBootVersion = "3.2.0";
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
                            it.withMavenCentral();
                            it.withPlugin("org.springframework.boot", springBootVersion);
                            it.allprojects(all -> {
@@ -1206,13 +1250,13 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                          }
     ));
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.moduleA", "project.moduleA.main", "project.moduleA.test",
                   "project.moduleB", "project.moduleB.main", "project.moduleB.test");
 
-    assertModuleModuleDeps("project.moduleB.main", "project.moduleA.main");
-    assertModuleLibDeps("project.moduleB.main");
-    assertModuleModuleDeps("project.moduleB.test", "project.moduleB.main", "project.moduleA.main");
+    importing.assertModuleModuleDeps("project.moduleB.main", "project.moduleA.main");
+    importing.assertModuleLibDeps("project.moduleB.main");
+    importing.assertModuleModuleDeps("project.moduleB.test", "project.moduleB.main", "project.moduleA.main");
   }
 
   @Test
@@ -1220,15 +1264,16 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
   @TargetJavaVersion(value = "<22", reason = "Spring Boot 2 Compatibility")
   @TestFor(issues = "IDEA-339492")
   public void testProjectDependencyOnBootJar2Artifact() throws Exception {
-    createSettingsFile(including("moduleA", "moduleB"));
-    createProjectSubFile("moduleB/build.gradle",
-                         script(it -> {
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("moduleA", "moduleB"));
+    importing.createProjectSubFile("moduleB/build.gradle",
+                         importing.script(it -> {
                            it.withJavaPlugin();
                            it.addImplementationDependency(it.project(":moduleA"));
                          }));
 
     String springBootVersion = "2.7.18";
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
                            it.withMavenCentral();
                            it.withPlugin("org.springframework.boot", springBootVersion);
                            it.allprojects(all -> {
@@ -1249,22 +1294,23 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                          }
     ));
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.moduleA", "project.moduleA.main", "project.moduleA.test",
                   "project.moduleB", "project.moduleB.main", "project.moduleB.test");
 
-    assertModuleModuleDeps("project.moduleB.main", "project.moduleA.main");
-    assertModuleLibDeps("project.moduleB.main");
-    assertModuleModuleDeps("project.moduleB.test", "project.moduleB.main", "project.moduleA.main");
+    importing.assertModuleModuleDeps("project.moduleB.main", "project.moduleA.main");
+    importing.assertModuleLibDeps("project.moduleB.main");
+    importing.assertModuleModuleDeps("project.moduleB.test", "project.moduleB.main", "project.moduleA.main");
   }
 
 
   @Test
   public void testCompileAndRuntimeConfigurationsTransitiveDependencyMerge() throws Exception {
-    createSettingsFile(including("project1", "project2", "project-tests"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2", "project-tests"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .subprojects(it -> {
           it
             .withMavenCentral()
@@ -1287,38 +1333,39 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.project1", "project.project1.main", "project.project1.test",
                   "project.project2", "project.project2.main", "project.project2.test",
                   "project.project-tests", "project.project-tests.main", "project.project-tests.test");
 
-    assertModuleModuleDepScope("project.project-tests.main", "project.project1.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.project-tests.main", "project.project2.main", DependencyScope.RUNTIME);
-    assertModuleLibDepScope("project.project-tests.main", "Gradle: org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.0",
+    importing.assertModuleModuleDepScope("project.project-tests.main", "project.project1.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project-tests.main", "project.project2.main", DependencyScope.RUNTIME);
+    importing.assertModuleLibDepScope("project.project-tests.main", "Gradle: org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.0",
                             DependencyScope.PROVIDED);
-    assertModuleLibDepScope("project.project-tests.main", "Gradle: org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.1.1",
+    importing.assertModuleLibDepScope("project.project-tests.main", "Gradle: org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.1.1",
                             DependencyScope.RUNTIME);
 
-    createProjectSubDirs("project1", "project2", "project-tests");
+    importing.createProjectSubDirs("project1", "project2", "project-tests");
     maybeAssertCompileClasspathOrderingWithEnabledClasspathPackaging("project.project-tests.main");
 
-    importProjectUsingSingeModulePerGradleProject();
+    importing.importProjectUsingSingeModulePerGradleProject();
 
-    assertMergedModuleCompileModuleDepScope("project.project-tests", "project.project1");
+    importing.assertMergedModuleCompileModuleDepScope("project.project-tests", "project.project1");
 
-    assertModuleModuleDepScope("project.project-tests", "project.project2", DependencyScope.RUNTIME, DependencyScope.TEST);
-    assertModuleLibDepScope("project.project-tests", "Gradle: org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.0",
+    importing.assertModuleModuleDepScope("project.project-tests", "project.project2", DependencyScope.RUNTIME, DependencyScope.TEST);
+    importing.assertModuleLibDepScope("project.project-tests", "Gradle: org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.0",
                             ar(DependencyScope.PROVIDED));
-    assertModuleLibDepScope("project.project-tests", "Gradle: org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.1.1",
+    importing.assertModuleLibDepScope("project.project-tests", "Gradle: org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.1.1",
                             ar(DependencyScope.RUNTIME, DependencyScope.TEST));
   }
 
   @Test
   public void testNonDefaultProjectConfigurationDependency() throws Exception {
-    createSettingsFile(including("project1", "project2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .subprojects(it -> {
           it.withMavenCentral();
         })
@@ -1340,32 +1387,33 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.project1", "project.project2", "project.project2.main", "project.project2.test");
+    importing.assertModules("project", "project.project1", "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleModuleDeps("project.project2.main");
-    assertModuleLibDepScope("project.project2.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project2.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.project2.main");
+    importing.assertModuleLibDepScope("project.project2.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project2.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.project1", "project.project2");
-    assertModuleModuleDepScope("project.project2", "project.project1");
-    assertMergedModuleCompileLibDepScope("project.project2", "Gradle: org.hamcrest:hamcrest-core:1.3");
-    assertMergedModuleCompileLibDepScope("project.project2", "Gradle: junit:junit:4.11");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.project1", "project.project2");
+    importing.assertModuleModuleDepScope("project.project2", "project.project1");
+    importing.assertMergedModuleCompileLibDepScope("project.project2", "Gradle: org.hamcrest:hamcrest-core:1.3");
+    importing.assertMergedModuleCompileLibDepScope("project.project2", "Gradle: junit:junit:4.11");
   }
 
   @Test
   public void testNonDefaultProjectConfigurationDependencyWithMultipleArtifacts() throws Exception {
-    createSettingsFile(including("project1", "project2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .project(":project1", it -> {
           it
             .withMavenCentral()
             .withJavaPlugin()
             .addPostfix("configurations { tests.extendsFrom testRuntime }")
             .withTask("testJar", "Jar", task -> {
-              if (isGradleOlderThan("8.0")) {
+              if (importing.isGradleOlderThan("8.0")) {
                 task.code("classifier 'test'");
               }
               else {
@@ -1387,35 +1435,36 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.project1", "project.project1.main", "project.project1.test",
                   "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleModuleDeps("project.project1.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
-    assertModuleLibDeps("project.project1.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
-    assertModuleLibDepScope("project.project1.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project1.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.project1.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    importing.assertModuleLibDeps("project.project1.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    importing.assertModuleLibDepScope("project.project1.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project1.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
 
-    assertModuleModuleDeps("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
-    assertModuleLibDeps("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
-    if (isGradleOlderThan("7.0")) {
-      assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.main", "project.project1.test");
-      assertModuleModuleDepScope("project.project2.test", "project.project1.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    importing.assertModuleLibDeps("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    if (importing.isGradleOlderThan("7.0")) {
+      importing.assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.main", "project.project1.test");
+      importing.assertModuleModuleDepScope("project.project2.test", "project.project1.main", DependencyScope.COMPILE);
     }
     else {
-      assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.test");
+      importing.assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.test");
     }
-    assertModuleModuleDepScope("project.project2.test", "project.project2.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.project2.test", "project.project1.test", DependencyScope.COMPILE);
-    assertProductionOnTestDependencies("project.project2.test", "project.project1.test");
+    importing.assertModuleModuleDepScope("project.project2.test", "project.project2.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project2.test", "project.project1.test", DependencyScope.COMPILE);
+    importing.assertProductionOnTestDependencies("project.project2.test", "project.project1.test");
   }
 
   @Test
   @TargetVersions("<=6.9.x")
   public void testDependencyOnDefaultConfigurationWithAdditionalArtifact() throws Exception {
-    createSettingsFile(including("project1", "project2"));
-    createProjectSubFile("project1/build.gradle",
-                         createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
+    importing.createProjectSubFile("project1/build.gradle",
+                         importing.createBuildScriptBuilder()
                            .withJavaPlugin()
                            .addPostfix(
                              "configurations {",
@@ -1437,34 +1486,35 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                            .generate()
     );
 
-    TestGradleBuildScriptBuilder builder = createBuildScriptBuilder();
-    createProjectSubFile("project2/build.gradle", builder
+    TestGradleBuildScriptBuilder builder = importing.createBuildScriptBuilder();
+    importing.createProjectSubFile("project2/build.gradle", builder
       .withJavaPlugin()
       .addImplementationDependency(builder.project(":project1"))
       .generate());
 
-    importProject("");
+    importing.importProject("");
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.project1", "project.project1.main", "project.project1.test", "project.project1.aParentSrc",
                   "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleModuleDeps("project.project2.main", "project.project1.main", "project.project1.aParentSrc");
+    importing.assertModuleModuleDeps("project.project2.main", "project.project1.main", "project.project1.aParentSrc");
   }
 
 
   @Test
   public void testTestModuleDependencyAsArtifactFromTestSourceSetOutput() throws Exception {
-    createSettingsFile(including("project1", "project2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .project(":project1", it -> {
           it
             .withJavaPlugin()
             .addPrefix("configurations { testArtifacts }")
             .withTask("testJar", "Jar", task -> {
-              if (isGradleOlderThan("8.0")) {
+              if (importing.isGradleOlderThan("8.0")) {
                 task.code("classifier 'test'");
               }
               else {
@@ -1483,31 +1533,32 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.project1", "project.project1.main", "project.project1.test",
                   "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleModuleDeps("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
-    assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.test");
-    assertProductionOnTestDependencies("project.project2.test", "project.project1.test");
+    importing.assertModuleModuleDeps("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    importing.assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.test");
+    importing.assertProductionOnTestDependencies("project.project2.test", "project.project1.test");
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.project1", "project.project2");
-    assertModuleModuleDeps("project.project2", "project.project1");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.project1", "project.project2");
+    importing.assertModuleModuleDeps("project.project2", "project.project1");
   }
 
   @Test
   public void testTestModuleDependencyAsArtifactFromTestSourceSetOutput2() throws Exception {
-    createSettingsFile(including("project1", "project2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .project(":project1", it -> {
           it
             .withJavaPlugin()
             .addPrefix("configurations { testArtifacts }")
             .withTask("testJar", "Jar", task -> {
-              if (isGradleOlderThan("8.0")) {
+              if (importing.isGradleOlderThan("8.0")) {
                 task.code("classifier 'test'");
               }
               else {
@@ -1527,25 +1578,26 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.project1", "project.project1.main", "project.project1.test",
                   "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleModuleDeps("project.project2.main", "project.project1.main");
-    assertProductionOnTestDependencies("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
-    assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.main", "project.project1.test");
-    assertProductionOnTestDependencies("project.project2.test", "project.project1.test");
+    importing.assertModuleModuleDeps("project.project2.main", "project.project1.main");
+    importing.assertProductionOnTestDependencies("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    importing.assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.main", "project.project1.test");
+    importing.assertProductionOnTestDependencies("project.project2.test", "project.project1.test");
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.project1", "project.project2");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.project1", "project.project2");
   }
 
   @Test
   public void testTestModuleDependencyAsArtifactFromTestSourceSetOutput3() throws Exception {
-    createSettingsFile(including("project1", "project2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .allprojects(p -> {
           p
             .withIdeaPlugin()
@@ -1563,7 +1615,7 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
             .withJavaPlugin()
             .addPrefix("configurations { testArtifacts }")
             .withTask("testJar", "Jar", task -> {
-              if (isGradleOlderThan("8.0")) {
+              if (importing.isGradleOlderThan("8.0")) {
                 task.code("classifier 'test'");
               }
               else {
@@ -1582,35 +1634,36 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.project1", "project.project1.main", "project.project1.test",
                   "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleOutput("project.project1.main", getProjectPath() + "/project1/build/classes/java/main", "");
-    assertModuleOutput("project.project1.test", "", getProjectPath() + "/project1/build/classes/java/test");
+    importing.assertModuleOutput("project.project1.main", importing.getProjectPath() + "/project1/build/classes/java/main", "");
+    importing.assertModuleOutput("project.project1.test", "", importing.getProjectPath() + "/project1/build/classes/java/test");
 
-    assertModuleOutput("project.project2.main", getProjectPath() + "/project2/build/classes/java/main", "");
-    assertModuleOutput("project.project2.test", "", getProjectPath() + "/project2/build/classes/java/test");
+    importing.assertModuleOutput("project.project2.main", importing.getProjectPath() + "/project2/build/classes/java/main", "");
+    importing.assertModuleOutput("project.project2.test", "", importing.getProjectPath() + "/project2/build/classes/java/test");
 
-    assertModuleModuleDeps("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
-    assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.test");
-    assertProductionOnTestDependencies("project.project2.test", "project.project1.test");
+    importing.assertModuleModuleDeps("project.project2.main", ArrayUtilRt.EMPTY_STRING_ARRAY);
+    importing.assertModuleModuleDeps("project.project2.test", "project.project2.main", "project.project1.test");
+    importing.assertProductionOnTestDependencies("project.project2.test", "project.project1.test");
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.project1", "project.project2");
-    assertModuleModuleDeps("project.project2", "project.project1");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.project1", "project.project2");
+    importing.assertModuleModuleDeps("project.project2", "project.project1");
   }
 
   @Test
   public void testProjectSubstitutions() throws Exception {
-    createSettingsFile(including("core", "service", "util"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("core", "service", "util"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .subprojects(p -> {
           p.withMavenCentral();
           p.withJavaPlugin();
-          if (isGradleOlderThan("8.0")) {
+          if (importing.isGradleOlderThan("8.0")) {
             p.addPrefix("configurations.all {",
                         "  resolutionStrategy.dependencySubstitution {",
                         "    substitute module('mygroup:core') with project(':core')",
@@ -1638,29 +1691,30 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.core", "project.core.main", "project.core.test",
                   "project.service", "project.service.main", "project.service.test",
                   "project.util", "project.util.main", "project.util.test");
 
-    assertModuleModuleDeps("project.service.main", "project.core.main");
-    assertModuleModuleDepScope("project.service.main", "project.core.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.service.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.service.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.service.main", "project.core.main");
+    importing.assertModuleModuleDepScope("project.service.main", "project.core.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.service.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.service.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.core", "project.service", "project.util");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.core", "project.service", "project.util");
 
-    assertMergedModuleCompileModuleDepScope("project.service", "project.core");
-    assertMergedModuleCompileLibDepScope("project.service", "Gradle: org.hamcrest:hamcrest-core:1.3");
-    assertMergedModuleCompileLibDepScope("project.service", "Gradle: junit:junit:4.11");
+    importing.assertMergedModuleCompileModuleDepScope("project.service", "project.core");
+    importing.assertMergedModuleCompileLibDepScope("project.service", "Gradle: org.hamcrest:hamcrest-core:1.3");
+    importing.assertMergedModuleCompileLibDepScope("project.service", "Gradle: junit:junit:4.11");
   }
 
   @Test
   public void testProjectSubstitutionsWithTransitiveDeps() throws Exception {
-    createSettingsFile(including("modA", "modB", "app"));
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("modA", "modB", "app"));
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .subprojects(it -> {
           it
             .withMavenCentral()
@@ -1670,7 +1724,7 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .project(":app", it -> {
           it.addRuntimeOnlyDependency("org.hamcrest:hamcrest-core:1.3")
             .addTestImplementationDependency("project:modA:1.0.0");
-          if (isGradleOlderThan("8.0")) {
+          if (importing.isGradleOlderThan("8.0")) {
             it.addPostfix("configurations.all {",
                           "  resolutionStrategy.dependencySubstitution {",
                           "    substitute module('project:modA:1.0.0') with project(':modA')",
@@ -1696,91 +1750,94 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.app", "project.app.main", "project.app.test",
+    importing.assertModules("project", "project.app", "project.app.main", "project.app.test",
                   "project.modA", "project.modA.main", "project.modA.test",
                   "project.modB", "project.modB.main", "project.modB.test");
 
-    assertModuleLibDepScope("project.app.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME);
-    assertModuleModuleDeps("project.app.main");
-    assertModuleLibDepScope("project.app.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleModuleDeps("project.app.test", "project.app.main", "project.modA.main", "project.modB.main");
+    importing.assertModuleLibDepScope("project.app.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME);
+    importing.assertModuleModuleDeps("project.app.main");
+    importing.assertModuleLibDepScope("project.app.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.app.test", "project.app.main", "project.modA.main", "project.modB.main");
 
-    assertModuleLibDepScope("project.modA.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleModuleDeps("project.modA.main", "project.modB.main");
-    assertModuleLibDepScope("project.modA.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleModuleDeps("project.modA.test", "project.modA.main", "project.modB.main");
+    importing.assertModuleLibDepScope("project.modA.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.modA.main", "project.modB.main");
+    importing.assertModuleLibDepScope("project.modA.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.modA.test", "project.modA.main", "project.modB.main");
 
-    assertModuleLibDepScope("project.modB.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleModuleDeps("project.modB.main");
-    assertModuleLibDepScope("project.modB.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleModuleDeps("project.modB.test", "project.modB.main");
+    importing.assertModuleLibDepScope("project.modB.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.modB.main");
+    importing.assertModuleLibDepScope("project.modB.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.modB.test", "project.modB.main");
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.app", "project.modA", "project.modB");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.app", "project.modA", "project.modB");
 
-    assertModuleModuleDeps("project.app", "project.modA", "project.modB");
-    assertModuleModuleDepScope("project.app", "project.modA", DependencyScope.TEST);
-    assertModuleModuleDepScope("project.app", "project.modB", DependencyScope.TEST);
-    assertModuleLibDepScope("project.app", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME, DependencyScope.TEST);
+    importing.assertModuleModuleDeps("project.app", "project.modA", "project.modB");
+    importing.assertModuleModuleDepScope("project.app", "project.modA", DependencyScope.TEST);
+    importing.assertModuleModuleDepScope("project.app", "project.modB", DependencyScope.TEST);
+    importing.assertModuleLibDepScope("project.app", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME, DependencyScope.TEST);
 
-    assertMergedModuleCompileModuleDepScope("project.modA", "project.modB");
-    assertMergedModuleCompileLibDepScope("project.modA", "Gradle: org.hamcrest:hamcrest-core:1.3");
+    importing.assertMergedModuleCompileModuleDepScope("project.modA", "project.modB");
+    importing.assertMergedModuleCompileLibDepScope("project.modA", "Gradle: org.hamcrest:hamcrest-core:1.3");
 
-    assertModuleModuleDeps("project.modB");
-    assertMergedModuleCompileLibDepScope("project.modB", "Gradle: org.hamcrest:hamcrest-core:1.3");
+    importing.assertModuleModuleDeps("project.modB");
+    importing.assertMergedModuleCompileLibDepScope("project.modB", "Gradle: org.hamcrest:hamcrest-core:1.3");
   }
 
   @Test
   public void testCompileOnlyScope() throws Exception {
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .withMavenCentral()
         .addDependency("compileOnly", "junit:junit:4.11")
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModules("project", "project.main", "project.test");
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
 
-    assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.PROVIDED);
-    assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.PROVIDED);
+    importing.assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.PROVIDED);
+    importing.assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.PROVIDED);
 
-    assertModuleLibDeps("project.test");
+    importing.assertModuleLibDeps("project.test");
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project");
 
-    assertModuleLibDepScope("project", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.PROVIDED);
-    assertModuleLibDepScope("project", "Gradle: junit:junit:4.11", DependencyScope.PROVIDED);
+    importing.assertModuleLibDepScope("project", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.PROVIDED);
+    importing.assertModuleLibDepScope("project", "Gradle: junit:junit:4.11", DependencyScope.PROVIDED);
   }
 
   @Test
   public void testCompileOnlyAndRuntimeScope() throws Exception {
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .addRuntimeOnlyDependency("org.hamcrest:hamcrest-core:1.3")
         .addCompileOnlyDependency("org.hamcrest:hamcrest-core:1.3")
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModules("project", "project.main", "project.test");
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
 
-    assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME);
+    importing.assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.RUNTIME);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project");
-    assertModuleLibDepScope("project", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project");
+    importing.assertModuleLibDepScope("project", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
   }
 
   @Test
   public void testCompileOnlyAndCompileScope() throws Exception {
-    createSettingsFile(including("app"));
-    TestGradleBuildScriptBuilder builder = createBuildScriptBuilder();
-    importProject(
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("app"));
+    TestGradleBuildScriptBuilder builder = importing.createBuildScriptBuilder();
+    importing.importProject(
       builder
         .withMavenCentral()
         .withJavaPlugin()
@@ -1794,25 +1851,26 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.app", "project.app.main", "project.app.test");
 
-    assertModuleModuleDepScope("project.main", "project.app.main", DependencyScope.PROVIDED);
-    assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.main", "project.app.main", DependencyScope.PROVIDED);
+    importing.assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
 
-    assertModuleModuleDeps("project.test", "project.main");
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDeps("project.test", "project.main");
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
   }
 
   @Test
   public void testJavaLibraryPluginConfigurations() throws Exception {
-    createSettingsFile(including("project1", "project2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .subprojects(it -> {
           it.withMavenCentral();
         })
@@ -1830,32 +1888,33 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.project1", "project.project1.main", "project.project1.test",
                   "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleModuleDepScope("project.project1.main", "project.project2.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project1.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
-    assertModuleLibDepScope("project.project1.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project1.main", "project.project2.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project1.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
+    importing.assertModuleLibDepScope("project.project1.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
 
-    assertModuleModuleDepScope("project.project1.test", "project.project1.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.project1.test", "project.project2.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project1.test", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
-    assertModuleLibDepScope("project.project1.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project1.test", "project.project1.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project1.test", "project.project2.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project1.test", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
+    importing.assertModuleLibDepScope("project.project1.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
 
-    assertModuleLibDepScope("project.project2.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project2.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.project2.test", "project.project2.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project2.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project2.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project2.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project2.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project2.test", "project.project2.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project2.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project2.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
   }
 
 
   @Test
   @TargetVersions("<=6.9.x")
   public void testNonTransitiveConfiguration() throws Exception {
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .withMavenCentral()
         .addPrefix("configurations { compile.transitive = false }")
@@ -1863,28 +1922,29 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModules("project", "project.main", "project.test");
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
 
-    assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
 
-    assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project");
 
-    assertMergedModuleCompileLibDepScope("project", "Gradle: junit:junit:4.11");
+    importing.assertMergedModuleCompileLibDepScope("project", "Gradle: junit:junit:4.11");
 
-    assertModuleLibDepScope("project", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
   }
 
   @Test
   public void testProvidedTransitiveDependencies() throws Exception {
-    createSettingsFile(including("projectA", "projectB", "projectC"));
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("projectA", "projectB", "projectC"));
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .project(":projectA", it -> {
           it.withJavaPlugin();
         })
@@ -1901,31 +1961,32 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.projectA", "project.projectA.main", "project.projectA.test",
                   "project.projectB", "project.projectB.main", "project.projectB.test",
                   "project.projectC", "project.projectC.main", "project.projectC.test");
 
-    assertModuleModuleDepScope("project.projectB.main", "project.projectA.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.projectC.main", "project.projectA.main", DependencyScope.PROVIDED);
-    assertModuleModuleDepScope("project.projectC.main", "project.projectB.main", DependencyScope.PROVIDED);
+    importing.assertModuleModuleDepScope("project.projectB.main", "project.projectA.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.projectC.main", "project.projectA.main", DependencyScope.PROVIDED);
+    importing.assertModuleModuleDepScope("project.projectC.main", "project.projectB.main", DependencyScope.PROVIDED);
 
-    createProjectSubDirs("projectA", "projectB", "projectC");
+    importing.createProjectSubDirs("projectA", "projectB", "projectC");
     maybeAssertCompileClasspathOrderingWithEnabledClasspathPackaging("project.projectC.main");
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project", "project.projectA", "project.projectB", "project.projectC");
-    assertMergedModuleCompileModuleDepScope("project.projectB", "project.projectA");
-    assertModuleModuleDepScope("project.projectC", "project.projectA", DependencyScope.PROVIDED);
-    assertModuleModuleDepScope("project.projectC", "project.projectB", DependencyScope.PROVIDED);
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project", "project.projectA", "project.projectB", "project.projectC");
+    importing.assertMergedModuleCompileModuleDepScope("project.projectB", "project.projectA");
+    importing.assertModuleModuleDepScope("project.projectC", "project.projectA", DependencyScope.PROVIDED);
+    importing.assertModuleModuleDepScope("project.projectC", "project.projectB", DependencyScope.PROVIDED);
   }
 
   @Test
   public void testProjectConfigurationDependencyWithDependencyOnTestOutput() throws Exception {
-    createSettingsFile(including("project1", "project2"));
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("project1", "project2"));
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .subprojects(it -> {
           it.withMavenCentral();
         })
@@ -1947,27 +2008,28 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project",
+    importing.assertModules("project",
                   "project.project1", "project.project1.main", "project.project1.test",
                   "project.project2", "project.project2.main", "project.project2.test");
 
-    assertModuleModuleDepScope("project.project1.test", "project.project1.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project1.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project1.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project1.test", "project.project1.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project1.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project1.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
 
-    assertModuleModuleDepScope("project.project2.main", "project.project1.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project2.main", "project.project1.main", DependencyScope.COMPILE);
 
-    assertModuleModuleDepScope("project.project2.test", "project.project2.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.project2.test", "project.project1.test", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.project2.test", "project.project1.main", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project2.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.project2.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project2.test", "project.project2.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project2.test", "project.project1.test", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.project2.test", "project.project1.main", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project2.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.project2.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
   }
 
   @Test
   public void testJavadocAndSourcesForDependencyWithMultipleArtifacts() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     GradleSystemSettings.getInstance().setDownloadSources(true);
-    createProjectSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/ivy-1.0-SNAPSHOT.xml",
+    importing.createProjectSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/ivy-1.0-SNAPSHOT.xml",
                          """
                            <?xml version="1.0" encoding="UTF-8"?>
                            <ivy-module version="2.0" xmlns:m="http://ant.apache.org/ivy/maven">
@@ -1988,15 +2050,15 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                              <dependencies/>
                            </ivy-module>
                            """);
-    VirtualFile classesJar = createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-1.0-SNAPSHOT.jar");
-    VirtualFile javadocJar = createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-1.0-SNAPSHOT-javadoc.jar");
-    VirtualFile sourcesJar = createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-1.0-SNAPSHOT-sources.jar");
-    createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-api-1.0-SNAPSHOT.jar");
-    createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-api-1.0-SNAPSHOT-javadoc.jar");
-    createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-api-1.0-SNAPSHOT-sources.jar");
+    VirtualFile classesJar = importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-1.0-SNAPSHOT.jar");
+    VirtualFile javadocJar = importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-1.0-SNAPSHOT-javadoc.jar");
+    VirtualFile sourcesJar = importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-1.0-SNAPSHOT-sources.jar");
+    importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-api-1.0-SNAPSHOT.jar");
+    importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-api-1.0-SNAPSHOT-javadoc.jar");
+    importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-api-1.0-SNAPSHOT-sources.jar");
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .addPrefix("repositories { ivy { url = file('repo') } }")
         .addImplementationDependency("depGroup:depArtifact:1.0-SNAPSHOT")
@@ -2005,28 +2067,29 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
 
     final String depName = "Gradle: depGroup:depArtifact:1.0-SNAPSHOT";
-    assertModuleLibDep("project.main", depName, classesJar.getUrl(), sourcesJar.getUrl(), javadocJar.getUrl());
-    assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
-    assertModuleLibDep("project.test", depName, classesJar.getUrl(), sourcesJar.getUrl(), javadocJar.getUrl());
-    assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.main", depName, classesJar.getUrl(), sourcesJar.getUrl(), javadocJar.getUrl());
+    importing.assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.test", depName, classesJar.getUrl(), sourcesJar.getUrl(), javadocJar.getUrl());
+    importing.assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("project");
+    importing.importProjectUsingSingeModulePerGradleProject();
+    importing.assertModules("project");
 
-    assertModuleLibDep("project", depName, classesJar.getUrl(), sourcesJar.getUrl(), javadocJar.getUrl());
-    assertMergedModuleCompileLibDepScope("project", depName);
+    importing.assertModuleLibDep("project", depName, classesJar.getUrl(), sourcesJar.getUrl(), javadocJar.getUrl());
+    importing.assertMergedModuleCompileLibDepScope("project", depName);
   }
 
   @Test
   public void testJavadocAndSourcesForDependencyWithMultipleArtifactsWithIvyLayout() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     GradleSystemSettings.getInstance().setDownloadSources(true);
     // IvyArtifactRepository.IVY_ARTIFACT_PATTERN = "[organisation]/[module]/[revision]/[type]s/[artifact](.[ext])"
-    createProjectSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/ivys/ivy.xml",
+    importing.createProjectSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/ivys/ivy.xml",
                          """
                            <?xml version="1.0" encoding="ISO-8859-1"?>
                            <ivy-module version="1.0">
@@ -2053,20 +2116,20 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                            </ivy-module>
                            """);
     List<String> classesPaths = List.of(
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/jars/depArtifact.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/jars/depArtifact-lib.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/jars/depArtifact-lib-core.jar").getUrl());
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/jars/depArtifact.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/jars/depArtifact-lib.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/jars/depArtifact-lib-core.jar").getUrl());
     List<String> sourcesPaths = List.of(
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/sources/depArtifact.src.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/sources/depArtifact-lib.src.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/sources/depArtifact-lib-core.src.jar").getUrl());
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/sources/depArtifact.src.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/sources/depArtifact-lib.src.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/sources/depArtifact-lib-core.src.jar").getUrl());
     List<String> javadocPaths = List.of(
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/javadocs/depArtifact.doc.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/javadocs/depArtifact-lib.doc.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/javadocs/depArtifact-lib-core.doc.jar").getUrl());
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/javadocs/depArtifact.doc.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/javadocs/depArtifact-lib.doc.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/javadocs/depArtifact-lib-core.doc.jar").getUrl());
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .addPrefix("repositories { ivy { url = file('repo') \n layout('ivy') } }")
         .addImplementationDependency("depGroup:depArtifact:1.0-SNAPSHOT")
@@ -2075,22 +2138,23 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
 
     final String depName = "Gradle: depGroup:depArtifact:1.0-SNAPSHOT";
-    assertModuleLibDep("project.main", depName, classesPaths, sourcesPaths, javadocPaths);
-    assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
-    assertModuleLibDep("project.test", depName, classesPaths, sourcesPaths, javadocPaths);
-    assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.main", depName, classesPaths, sourcesPaths, javadocPaths);
+    importing.assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.test", depName, classesPaths, sourcesPaths, javadocPaths);
+    importing.assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
   }
 
   @Test
   public void testJavadocAndSourcesForDependencyWithMultipleArtifactsWithCustomIvyLayout() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     GradleSystemSettings.getInstance().setDownloadSources(true);
     final String customIvyPattern = "[organisation]/[module]/[revision]/[module]_[artifact]_[revision]_[type].[ext]";
-    createProjectSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_ivy_1.0-SNAPSHOT_ivy.xml",
+    importing.createProjectSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_ivy_1.0-SNAPSHOT_ivy.xml",
                          """
                            <?xml version="1.0" encoding="ISO-8859-1"?>
                            <ivy-module version="1.0">
@@ -2115,20 +2179,20 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                            </ivy-module>
                            """);
     List<String> classesPaths = List.of(
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_1.0-SNAPSHOT_exec.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_1.0-SNAPSHOT_exec.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_core_1.0-SNAPSHOT_exec.jar").getUrl());
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_1.0-SNAPSHOT_exec.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_1.0-SNAPSHOT_exec.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_core_1.0-SNAPSHOT_exec.jar").getUrl());
     List<String> sourcesPaths = List.of(
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_1.0-SNAPSHOT_srcs.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_1.0-SNAPSHOT_srcs.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_core_1.0-SNAPSHOT_srcs.jar").getUrl());
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_1.0-SNAPSHOT_srcs.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_1.0-SNAPSHOT_srcs.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_core_1.0-SNAPSHOT_srcs.jar").getUrl());
     List<String> javadocPaths = List.of(
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_1.0-SNAPSHOT_docs.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_1.0-SNAPSHOT_docs.jar").getUrl(),
-      createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_core_1.0-SNAPSHOT_docs.jar").getUrl());
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_1.0-SNAPSHOT_docs.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_1.0-SNAPSHOT_docs.jar").getUrl(),
+      importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact_custom_lib_core_1.0-SNAPSHOT_docs.jar").getUrl());
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .addPrefix("repositories { ivy { artifactPattern('repo/" + customIvyPattern + "') } }")
         .addImplementationDependency("depGroup:depArtifact:1.0-SNAPSHOT")
@@ -2137,20 +2201,21 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
 
     final String depName = "Gradle: depGroup:depArtifact:1.0-SNAPSHOT";
-    assertModuleLibDep("project.main", depName, classesPaths, sourcesPaths, javadocPaths);
-    assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
-    assertModuleLibDep("project.test", depName, classesPaths, sourcesPaths, javadocPaths);
-    assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.main", depName, classesPaths, sourcesPaths, javadocPaths);
+    importing.assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.test", depName, classesPaths, sourcesPaths, javadocPaths);
+    importing.assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
   }
 
   @Test
   public void testScopeConflictOnDependencyWithMultipleConfigurations() throws Exception {
-    createProjectSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/ivy-1.0-SNAPSHOT.xml",
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/ivy-1.0-SNAPSHOT.xml",
                          """
                            <?xml version="1.0" encoding="ISO-8859-1"?>
                            <ivy-module version="1.0">
@@ -2166,11 +2231,11 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                              <dependencies/>
                            </ivy-module>
                            """);
-    String apiJar = createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-api-1.0-SNAPSHOT.jar").getUrl();
-    String runtimeJar = createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-runtime-1.0-SNAPSHOT.jar").getUrl();
+    String apiJar = importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-api-1.0-SNAPSHOT.jar").getUrl();
+    String runtimeJar = importing.createProjectJarSubFile("repo/depGroup/depArtifact/1.0-SNAPSHOT/depArtifact-runtime-1.0-SNAPSHOT.jar").getUrl();
 
-    importProject(
-      createBuildScriptBuilder()
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .addPrefix("repositories { ivy { url = file('repo') } }")
         .addPrefix("""
@@ -2183,9 +2248,9 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
 
     // Gradle itself can correctly resolve the above dependencies as follows:
     // - compileClasspath: listOf(apiJar)
@@ -2196,31 +2261,33 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
     // to provide assistance to the developer when they're writing code that uses the dependency.
     // For context, see IDEA-338741
     final String depName = "Gradle: depGroup:depArtifact:1.0-SNAPSHOT";
-    assertModuleLibDep("project.main", depName, List.of(apiJar, runtimeJar), null, null);
-    assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
-    assertModuleLibDep("project.test", depName, List.of(apiJar, runtimeJar), null, null);
-    assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.main", depName, List.of(apiJar, runtimeJar), null, null);
+    importing.assertModuleLibDepScope("project.main", depName, DependencyScope.COMPILE);
+    importing.assertModuleLibDep("project.test", depName, List.of(apiJar, runtimeJar), null, null);
+    importing.assertModuleLibDepScope("project.test", depName, DependencyScope.COMPILE);
   }
 
   @Test
   public void testAnnotationProcessorDependencies() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     var lombok = "org.projectlombok:lombok:1.16.2";
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
       it.withJavaPlugin();
       it.withMavenCentral();
       it.addDependency("compileOnly", lombok);
       it.addDependency("testCompileOnly", lombok);
       it.addDependency("annotationProcessor", lombok);
     }));
-    assertModuleLibDepScope("project.main", "Gradle: " + lombok, DependencyScope.PROVIDED);
+    importing.assertModuleLibDepScope("project.main", "Gradle: " + lombok, DependencyScope.PROVIDED);
   }
 
   @Test // https://youtrack.jetbrains.com/issue/IDEA-223152
   public void testTransformedProjectDependency() throws Exception {
-    createSettingsFile(including("lib-1", "lib-2"));
-    createProjectSubDirs("lib-1", "lib-2");
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("lib-1", "lib-2"));
+    importing.createProjectSubDirs("lib-1", "lib-2");
 
-    importProject(
+    importing.importProject(
       """
         import java.nio.file.Files
         import java.util.zip.ZipEntry
@@ -2298,52 +2365,53 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         }"""
     );
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.lib-1", "project.lib-1.main", "project.lib-1.test",
                   "project.lib-2", "project.lib-2.main", "project.lib-2.test");
 
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.lib-1.test", "project.lib-1.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.lib-2.test", "project.lib-2.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.lib-1.test", "project.lib-1.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.lib-2.test", "project.lib-2.main", DependencyScope.COMPILE);
 
-    assertModuleModuleDeps("project.main", "project.lib-1.main", "project.lib-2.main");
+    importing.assertModuleModuleDeps("project.main", "project.lib-1.main", "project.lib-2.main");
 
     runTask("build");
-    importProject();
+    importing.importProject();
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.lib-1", "project.lib-1.main", "project.lib-1.test",
                   "project.lib-2", "project.lib-2.main", "project.lib-2.test");
 
-    assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.lib-1.test", "project.lib-1.main", DependencyScope.COMPILE);
-    assertModuleModuleDepScope("project.lib-2.test", "project.lib-2.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.test", "project.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.lib-1.test", "project.lib-1.main", DependencyScope.COMPILE);
+    importing.assertModuleModuleDepScope("project.lib-2.test", "project.lib-2.main", DependencyScope.COMPILE);
 
-    assertModuleModuleDeps("project.main", ArrayUtil.EMPTY_STRING_ARRAY);
+    importing.assertModuleModuleDeps("project.main", ArrayUtil.EMPTY_STRING_ARRAY);
 
 
     BiPredicate<? super String, ? super String> predicate = (String actual, String expected) -> {
       return actual.equals(expected);
     };
 
-    assertModuleLibDeps(predicate, "project.main", "Gradle: lib-1.jar", "Gradle: lib-2.jar");
+    importing.assertModuleLibDeps(predicate, "project.main", "Gradle: lib-1.jar", "Gradle: lib-2.jar");
   }
 
   @Test
   public void testSourcesJavadocAttachmentFromGradleCache() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     var dependency = "junit:junit:4.12";
     var dependencyName = "Gradle: junit:junit:4.12";
     var dependencyJar = "junit-4.12.jar";
     var dependencySourcesJar = "junit-4.12-sources.jar";
     var dependencyJavadocJar = "junit-4.12-javadoc.jar";
 
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
       it.withJavaPlugin();
       it.withMavenCentral();
       // download classes and sources - the default import settings
       it.addTestImplementationDependency(dependency);
     }));
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
     WriteAction.runAndWait(() -> {
       LibraryOrderEntry regularLibFromGradleCache = assertSingleLibraryOrderEntry("project.test", dependencyName);
@@ -2351,7 +2419,7 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
       ApplicationManager.getApplication().runWriteAction(() -> library.getTable().removeLibrary(library));
     });
 
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
       it.withJavaPlugin();
       it.withIdeaPlugin();
       it.withMavenCentral();
@@ -2364,7 +2432,7 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         "}");
     }));
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
     LibraryOrderEntry regularLibFromGradleCache = assertSingleLibraryOrderEntry("project.test", dependencyName);
     assertThat(regularLibFromGradleCache.getRootFiles(OrderRootType.CLASSES))
@@ -2391,8 +2459,9 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
   @Test
   @TargetVersions({"6.1+", GRADLE_ANT_INTEGRATION_DEPRECATED})
   public void testSourcesJavadocAttachmentFromClassesFolder() throws Exception {
-    createSettingsFile(including("aLib"));
-    createProjectSubFile("aLib/build.gradle",
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createSettingsFile(importing.including("aLib"));
+    importing.createProjectSubFile("aLib/build.gradle",
                          """
                            plugins {
                                id 'java-library'
@@ -2467,14 +2536,14 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                                  }
                                }
                            }""");
-    importProject(createBuildScriptBuilder()
+    importing.importProject(importing.createBuildScriptBuilder()
                     .generate());
-    assertModules("project",
+    importing.assertModules("project",
                   "project.aLib", "project.aLib.main", "project.aLib.test");
 
     runTask(":aLib:moveALibToGradleUserHome");
     try {
-      importProject(createBuildScriptBuilder()
+      importing.importProject(importing.createBuildScriptBuilder()
                       .withJavaPlugin()
                       .withIdeaPlugin()
                       .addRepository(" maven { url = new File(gradle.gradleUserHomeDir, 'caches/ij_test_repo')} ")
@@ -2490,7 +2559,7 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
       runTask(":aLib:removeALibFromGradleUserHome");
     }
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.aLib", "project.aLib.main", "project.aLib.test");
 
     LibraryOrderEntry aLib = assertSingleLibraryOrderEntry("project.test", "Gradle: test:aLib:1.0-SNAPSHOT-1");
@@ -2507,8 +2576,9 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
 
   @Test
   public void testModifiedSourceSetClasspathFileCollectionDependencies() throws Exception {
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .withMavenCentral()
         .addImplementationDependency("junit:junit:4.11")
@@ -2522,21 +2592,22 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertModuleLibDeps("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", "Gradle: junit:junit:4.11");
-    assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
+    importing.assertModuleLibDeps("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", "Gradle: junit:junit:4.11");
+    importing.assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
 
-    assertModuleLibDeps("project.test", "Gradle: junit:junit:4.11", "Gradle: org.hamcrest:hamcrest-core:1.3");
-    assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDeps("project.test", "Gradle: junit:junit:4.11", "Gradle: org.hamcrest:hamcrest-core:1.3");
+    importing.assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
   }
 
   @Test
   public void testModifiedSourceSetClasspathFileCollectionCallableDependenciesFromCallable() throws Exception {
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .withMavenCentral()
         .addImplementationDependency("junit:junit:4.11")
@@ -2550,21 +2621,22 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertModuleLibDeps("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", "Gradle: junit:junit:4.11");
-    assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
+    importing.assertModuleLibDeps("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", "Gradle: junit:junit:4.11");
+    importing.assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
 
-    assertModuleLibDeps("project.test", "Gradle: junit:junit:4.11", "Gradle: org.hamcrest:hamcrest-core:1.3");
-    assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDeps("project.test", "Gradle: junit:junit:4.11", "Gradle: org.hamcrest:hamcrest-core:1.3");
+    importing.assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
   }
 
   @Test
   public void testModifiedSourceSetClasspathFileCollectionCallableDependenciesFromProvider() throws Exception {
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .withMavenCentral()
         .addImplementationDependency("junit:junit:4.11")
@@ -2578,21 +2650,22 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertModuleLibDeps("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", "Gradle: junit:junit:4.11");
-    assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
+    importing.assertModuleLibDeps("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", "Gradle: junit:junit:4.11");
+    importing.assertModuleLibDepScope("project.main", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.main", "Gradle: junit:junit:4.11", DependencyScope.RUNTIME);
 
-    assertModuleLibDeps("project.test", "Gradle: junit:junit:4.11", "Gradle: org.hamcrest:hamcrest-core:1.3");
-    assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
-    assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
+    importing.assertModuleLibDeps("project.test", "Gradle: junit:junit:4.11", "Gradle: org.hamcrest:hamcrest-core:1.3");
+    importing.assertModuleLibDepScope("project.test", "Gradle: org.hamcrest:hamcrest-core:1.3", DependencyScope.COMPILE);
+    importing.assertModuleLibDepScope("project.test", "Gradle: junit:junit:4.11", DependencyScope.COMPILE);
   }
 
   @Test
   public void testCompilationTaskClasspathDependencies() throws Exception {
-    importProject(
-      createBuildScriptBuilder()
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
+      importing.createBuildScriptBuilder()
         .withJavaPlugin()
         .withMavenCentral()
         .addPostfix(
@@ -2613,20 +2686,21 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
         .generate()
     );
 
-    assertModules("project", "project.main", "project.test", "project.customSrc");
-    assertModuleLibDeps("project.test");
-    assertModuleLibDeps("project.main", "Gradle: junit:junit:4.12", "Gradle: org.hamcrest:hamcrest-core:1.3");
-    assertModuleLibDeps("project.customSrc", "Gradle: org.hamcrest:hamcrest-core:1.3");
+    importing.assertModules("project", "project.main", "project.test", "project.customSrc");
+    importing.assertModuleLibDeps("project.test");
+    importing.assertModuleLibDeps("project.main", "Gradle: junit:junit:4.12", "Gradle: org.hamcrest:hamcrest-core:1.3");
+    importing.assertModuleLibDeps("project.customSrc", "Gradle: org.hamcrest:hamcrest-core:1.3");
   }
 
   @Test
   @TargetVersions("7.4+")
   public void testVersionCatalogsModelImport() throws Exception {
-    final VirtualFile toml1 = createProjectSubFile("my_versions.toml", "[libraries]\n" +
+    GradleImportingTestFixture importing = importingFixture.get();
+    final VirtualFile toml1 = importing.createProjectSubFile("my_versions.toml", "[libraries]\n" +
                                                                        "mylib = \"junit:junit:4.12\"");
-    final VirtualFile toml2 = createProjectSubFile("my_versions_2.toml", "[libraries]\n" +
+    final VirtualFile toml2 = importing.createProjectSubFile("my_versions_2.toml", "[libraries]\n" +
                                                                          "myOtherLib = \"org.hamcrest:hamcrest-core:1.3\"");
-    createSettingsFile("""
+    importing.createSettingsFile("""
                          dependencyResolutionManagement {
                              versionCatalogs {
                                  fooLibs {
@@ -2637,7 +2711,7 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                                  }
                              }
                          }""");
-    importProject(createBuildScriptBuilder()
+    importing.importProject(importing.createBuildScriptBuilder()
                     .withJavaPlugin()
                     .addPostfix(
                       "dependencies {",
@@ -2646,35 +2720,37 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
                       "}"
                     ).generate());
 
-    VersionCatalogsLocator locator = getMyProject().getService(VersionCatalogsLocator.class);
-    final Map<String, Path> stringStringMap = locator.getVersionCatalogsForModule(getModule("project.main"));
+    VersionCatalogsLocator locator = importing.getProject().getService(VersionCatalogsLocator.class);
+    final Map<String, Path> stringStringMap = locator.getVersionCatalogsForModule(importing.getModule("project.main"));
     assertThat(stringStringMap).containsOnly(entry("fooLibs", Path.of(toml1.getPath())),
                                              entry("barLibs", Path.of(toml2.getPath())));
   }
 
   @SuppressWarnings("SameParameterValue")
   private LibraryOrderEntry assertSingleLibraryOrderEntry(String moduleName, String depName) {
-    List<LibraryOrderEntry> moduleLibDeps = getModuleLibDeps(moduleName, depName);
+    GradleImportingTestFixture importing = importingFixture.get();
+    List<LibraryOrderEntry> moduleLibDeps = importing.getModuleLibDeps(moduleName, depName);
     assertThat(moduleLibDeps).hasSize(1);
     return moduleLibDeps.iterator().next();
   }
 
   private void runTask(String task) throws ExecutionException, InterruptedException {
+    GradleImportingTestFixture importing = importingFixture.get();
     ExternalSystemTaskExecutionSettings settings = new ExternalSystemTaskExecutionSettings();
     settings.setTaskNames(Collections.singletonList(task));
-    settings.setExternalProjectPath(getProjectPath());
+    settings.setExternalProjectPath(importing.getProjectPath());
     settings.setExternalSystemIdString(GradleConstants.SYSTEM_ID.toString());
 
     CompletableFuture<Boolean> taskResult = new CompletableFuture<>();
     TaskExecutionSpec spec = TaskExecutionSpec.create()
-      .withProject(getMyProject())
+      .withProject(importing.getProject())
       .withSystemId(GradleConstants.SYSTEM_ID)
       .withSettings(settings)
       .withCallback(taskResult)
       .withProgressExecutionMode(ProgressExecutionMode.IN_BACKGROUND_ASYNC)
       .build();
     ExternalSystemUtil.runTask(spec);
-    assertTrue(String.format("Gradle task '%s' execution failed", task), taskResult.get());
+    assertTrue(taskResult.get(), String.format("Gradle task '%s' execution failed", task));
   }
 
   private static void checkIfSourcesOrJavadocsCanBeAttached(String binaryPath,

@@ -22,8 +22,7 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isTaskConfigurationAvoidanceSupported
-import org.jetbrains.plugins.gradle.importing.BuildViewMessagesImportingTestCase.Companion.assertNodeWithDeprecatedGradleWarning
-import org.jetbrains.plugins.gradle.importing.syncAction.GradleProjectResolverTestCase.TestProjectResolverExtension
+import org.jetbrains.plugins.gradle.importing.syncAction.TestProjectResolverExtension
 import org.jetbrains.plugins.gradle.importing.syncAction.registerProjectResolverExtension
 import org.jetbrains.plugins.gradle.tooling.builder.FailingTestModelBuilder
 import org.jetbrains.plugins.gradle.util.GradleBundle

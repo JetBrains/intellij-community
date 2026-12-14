@@ -4,8 +4,9 @@ package org.jetbrains.plugins.gradle.importing
 import com.google.gson.Gson
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.process.ProcessOutputType
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.externalSystem.model.execution.ExternalSystemTaskExecutionSettings
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
@@ -15,11 +16,18 @@ import com.intellij.openapi.externalSystem.service.notification.ExternalSystemPr
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import com.intellij.openapi.module.Module
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class GradleSystemPropertiesTest: GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleSystemPropertiesTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
 
   @Test
   @TargetVersions("7.6+")
@@ -52,7 +60,7 @@ class GradleSystemPropertiesTest: GradleImportingTestCase() {
     val listener = createGradleTaskListener(taskOutputSystemProperties)
     notificationManager.addNotificationListener(listener)
     try {
-      val module: Module = getModule("project")
+      val module: Module = importing.getModule("project")
       val settings = ExternalSystemTaskExecutionSettings().apply {
         externalProjectPath = ExternalSystemApiUtil.getExternalProjectPath(module)
         taskNames = listOf("printSystemProperties")
@@ -60,7 +68,7 @@ class GradleSystemPropertiesTest: GradleImportingTestCase() {
         scriptParameters = "--quiet"
       }
       ExternalSystemUtil.runTask(
-        settings, DefaultRunExecutor.EXECUTOR_ID, myProject, GradleConstants.SYSTEM_ID, null, ProgressExecutionMode.NO_PROGRESS_SYNC
+        settings, DefaultRunExecutor.EXECUTOR_ID, importing.project, GradleConstants.SYSTEM_ID, null, ProgressExecutionMode.NO_PROGRESS_SYNC
       )
     } finally {
       notificationManager.removeNotificationListener(listener)
@@ -75,7 +83,7 @@ class GradleSystemPropertiesTest: GradleImportingTestCase() {
   }
 
   private fun importProjectWithPrintSystemPropertiesTask() {
-    importProject("""
+    importing.importProject("""
       import groovy.json.JsonBuilder
       
       task printSystemProperties() {       

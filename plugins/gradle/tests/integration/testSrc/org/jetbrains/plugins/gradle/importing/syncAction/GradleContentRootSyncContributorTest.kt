@@ -1,9 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing.syncAction
 
-import com.intellij.gradle.testFramework.util.createBuildFile
-import com.intellij.gradle.testFramework.util.createGradleWrapper
-import com.intellij.gradle.testFramework.util.createSettingsFile
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.getResolvedPath
@@ -17,6 +16,7 @@ import com.intellij.platform.testFramework.assertion.listenerAssertion.ListenerA
 import com.intellij.platform.testFramework.assertion.moduleAssertion.ContentRootAssertions.assertContentRoots
 import com.intellij.platform.testFramework.assertion.moduleAssertion.ModuleAssertions.assertModules
 import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntityId
 import org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntity
@@ -26,20 +26,26 @@ import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 import org.jetbrains.plugins.gradle.settings.GradleSettings
 import org.jetbrains.plugins.gradle.testFramework.assertions.assertGradleBuildEntity
 import org.jetbrains.plugins.gradle.testFramework.assertions.assertGradleProjectEntity
-import org.junit.Test
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.io.path.invariantSeparatorsPathString
 
-class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleContentRootSyncContributorTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
 
   @Test
   fun `test workspace entities creation in the multi-module Gradle project`() {
 
-    val projectRoot = myProjectRoot.toNioPath()
+    val projectRoot = importing.projectRoot.toNioPath()
 
     val externalProjectId = ExternalProjectEntityId(projectRoot.toCanonicalPath())
-    val rootBuildUrl = projectRoot.toVirtualFileUrl(myProject.workspaceModel.getVirtualFileUrlManager())
+    val rootBuildUrl = projectRoot.toVirtualFileUrl(importing.project.workspaceModel.getVirtualFileUrlManager())
     val rootBuildId = GradleBuildEntityId(externalProjectId, rootBuildUrl)
     val rootProjectId = GradleProjectEntityId(rootBuildId, ":")
 
@@ -49,50 +55,50 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
 
       whenSyncPhaseCompleted(GradleSyncPhase.PROJECT_MODEL_PHASE, disposable) {
         contentRootContributorAssertion.trace {
-          assertModules(myProject, "project")
+          assertModules(importing.project, "project")
 
-          assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-          assertEntities<GradleProjectEntity>(myProject, rootProjectId)
+          assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+          assertEntities<GradleProjectEntity>(importing.project, rootProjectId)
 
-          assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+          assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = rootBuildUrl,
+            importing.project, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
             moduleName = "project"
           )
 
-          assertContentRoots(myProject, "project", projectRoot)
+          assertContentRoots(importing.project, "project", projectRoot)
         }
       }
 
-      createSettingsFile {
+      importing.createSettingsFile {
         setProjectName("project")
       }
-      createBuildFile {
+      importing.createBuildFile {
         withJavaPlugin()
       }
 
-      importProject()
+      importing.importProject()
 
-      assertModules(myProject, "project", "project.main", "project.test")
+      assertModules(importing.project, "project", "project.main", "project.test")
 
-      assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-      assertEntities<GradleProjectEntity>(myProject, rootProjectId)
+      assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+      assertEntities<GradleProjectEntity>(importing.project, rootProjectId)
 
-      assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+      assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = rootBuildUrl,
+        importing.project, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
         moduleName = "project"
       )
 
-      assertContentRoots(myProject, "project", projectRoot)
-      assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-      assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
+      assertContentRoots(importing.project, "project", projectRoot)
+      assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+      assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
 
       contentRootContributorAssertion.assertListenerFailures()
       contentRootContributorAssertion.assertListenerState(1) {
@@ -109,76 +115,76 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
 
       whenSyncPhaseCompleted(GradleSyncPhase.PROJECT_MODEL_PHASE, disposable) {
         contentRootContributorAssertion.trace {
-          assertModules(myProject, "project", "project.main", "project.test", "project.module")
+          assertModules(importing.project, "project", "project.main", "project.test", "project.module")
 
-          assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-          assertEntities<GradleProjectEntity>(myProject, rootProjectId, rootSubprojectId)
+          assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+          assertEntities<GradleProjectEntity>(importing.project, rootProjectId, rootSubprojectId)
 
-          assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId, rootSubprojectId))
+          assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId, rootSubprojectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = rootBuildUrl,
+            importing.project, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
             moduleName = "project"
           )
           assertGradleProjectEntity(
-            myProject, projectUrl = rootSubprojectUrl,
+            importing.project, projectUrl = rootSubprojectUrl,
             buildId = rootBuildId, path = ":module",
             linkedProjectId = ":module", identityPath = ":module",
             moduleName = "project.module"
           )
 
-          assertContentRoots(myProject, "project", projectRoot)
-          assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-          assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
-          assertContentRoots(myProject, "project.module", projectRoot.resolve("module"))
+          assertContentRoots(importing.project, "project", projectRoot)
+          assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+          assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
+          assertContentRoots(importing.project, "project.module", projectRoot.resolve("module"))
         }
       }
 
-      createSettingsFile {
+      importing.createSettingsFile {
         setProjectName("project")
         include("module")
       }
-      createBuildFile {
+      importing.createBuildFile {
         withJavaPlugin()
       }
-      createBuildFile("module") {
+      importing.createBuildFile("module") {
         withJavaPlugin()
       }
 
-      importProject()
+      importing.importProject()
 
       assertModules(
-        myProject,
+        importing.project,
         "project", "project.main", "project.test",
         "project.module", "project.module.main", "project.module.test"
       )
 
-      assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-      assertEntities<GradleProjectEntity>(myProject, rootProjectId, rootSubprojectId)
+      assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+      assertEntities<GradleProjectEntity>(importing.project, rootProjectId, rootSubprojectId)
 
-      assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId, rootSubprojectId))
+      assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId, rootSubprojectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = rootBuildUrl,
+        importing.project, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
         moduleName = "project"
       )
       assertGradleProjectEntity(
-        myProject, projectUrl = rootSubprojectUrl,
+        importing.project, projectUrl = rootSubprojectUrl,
         buildId = rootBuildId, path = ":module",
         linkedProjectId = ":module", identityPath = ":module",
         moduleName = "project.module"
       )
 
-      assertContentRoots(myProject, "project", projectRoot)
-      assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-      assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
-      assertContentRoots(myProject, "project.module", projectRoot.resolve("module"))
-      assertContentRoots(myProject, "project.module.main", projectRoot.resolve("module/src/main"))
-      assertContentRoots(myProject, "project.module.test", projectRoot.resolve("module/src/test"))
+      assertContentRoots(importing.project, "project", projectRoot)
+      assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+      assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
+      assertContentRoots(importing.project, "project.module", projectRoot.resolve("module"))
+      assertContentRoots(importing.project, "project.module.main", projectRoot.resolve("module/src/main"))
+      assertContentRoots(importing.project, "project.module.test", projectRoot.resolve("module/src/test"))
 
       contentRootContributorAssertion.assertListenerFailures()
       contentRootContributorAssertion.assertListenerState(1) {
@@ -190,10 +196,10 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
   @Test
   fun `test workspace entities creation in the Gradle project with included build`() {
 
-    val projectRoot = myProjectRoot.toNioPath()
+    val projectRoot = importing.projectRoot.toNioPath()
 
     val externalProjectId = ExternalProjectEntityId(projectRoot.toCanonicalPath())
-    val rootBuildUrl = projectRoot.toVirtualFileUrl(myProject.workspaceModel.getVirtualFileUrlManager())
+    val rootBuildUrl = projectRoot.toVirtualFileUrl(importing.project.workspaceModel.getVirtualFileUrlManager())
     val rootBuildId = GradleBuildEntityId(externalProjectId, rootBuildUrl)
     val rootProjectId = GradleProjectEntityId(rootBuildId, ":")
 
@@ -207,81 +213,81 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
 
       whenSyncPhaseCompleted(GradleSyncPhase.PROJECT_MODEL_PHASE, disposable) {
         contentRootContributorAssertion.trace {
-          assertModules(myProject, "project", "includedProject1")
+          assertModules(importing.project, "project", "includedProject1")
 
-          assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId, firstIncludedBuildId)
-          assertEntities<GradleProjectEntity>(myProject, rootProjectId, firstIncludedProjectId)
+          assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId, firstIncludedBuildId)
+          assertEntities<GradleProjectEntity>(importing.project, rootProjectId, firstIncludedProjectId)
 
-          assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+          assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = rootBuildUrl,
+            importing.project, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
             moduleName = "project"
           )
 
-          assertGradleBuildEntity(myProject, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
+          assertGradleBuildEntity(importing.project, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = firstIncludedBuildUrl,
+            importing.project, projectUrl = firstIncludedBuildUrl,
             buildId = firstIncludedBuildId, path = ":",
             linkedProjectId = ":includedProject1", identityPath = ":includedProject1",
             moduleName = "includedProject1"
           )
 
-          assertContentRoots(myProject, "project", projectRoot)
-          assertContentRoots(myProject, "includedProject1", projectRoot.resolve("../includedProject1"))
+          assertContentRoots(importing.project, "project", projectRoot)
+          assertContentRoots(importing.project, "includedProject1", projectRoot.resolve("../includedProject1"))
         }
       }
 
-      createSettingsFile {
+      importing.createSettingsFile {
         setProjectName("project")
         includeBuild("../includedProject1")
       }
-      createBuildFile {
+      importing.createBuildFile {
         withJavaPlugin()
       }
-      createSettingsFile("../includedProject1") {
+      importing.createSettingsFile("../includedProject1") {
         setProjectName("includedProject1")
       }
-      createBuildFile("../includedProject1") {
+      importing.createBuildFile("../includedProject1") {
         withJavaPlugin()
       }
 
-      importProject()
+      importing.importProject()
 
       assertModules(
-        myProject,
+        importing.project,
         "project", "project.main", "project.test",
         "includedProject1", "includedProject1.main", "includedProject1.test",
       )
 
-      assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId, firstIncludedBuildId)
-      assertEntities<GradleProjectEntity>(myProject, rootProjectId, firstIncludedProjectId)
+      assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId, firstIncludedBuildId)
+      assertEntities<GradleProjectEntity>(importing.project, rootProjectId, firstIncludedProjectId)
 
-      assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+      assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = rootBuildUrl,
+        importing.project, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
         moduleName = "project"
       )
 
-      assertGradleBuildEntity(myProject, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
+      assertGradleBuildEntity(importing.project, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = firstIncludedBuildUrl,
+        importing.project, projectUrl = firstIncludedBuildUrl,
         buildId = firstIncludedBuildId, path = ":",
         linkedProjectId = ":includedProject1", identityPath = ":includedProject1",
         moduleName = "includedProject1"
       )
 
-      assertContentRoots(myProject, "project", projectRoot)
-      assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-      assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
-      assertContentRoots(myProject, "includedProject1", projectRoot.resolve("../includedProject1"))
-      assertContentRoots(myProject, "includedProject1.main", projectRoot.resolve("../includedProject1/src/main"))
-      assertContentRoots(myProject, "includedProject1.test", projectRoot.resolve("../includedProject1/src/test"))
+      assertContentRoots(importing.project, "project", projectRoot)
+      assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+      assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
+      assertContentRoots(importing.project, "includedProject1", projectRoot.resolve("../includedProject1"))
+      assertContentRoots(importing.project, "includedProject1.main", projectRoot.resolve("../includedProject1/src/main"))
+      assertContentRoots(importing.project, "includedProject1.test", projectRoot.resolve("../includedProject1/src/test"))
 
       contentRootContributorAssertion.assertListenerFailures()
       contentRootContributorAssertion.assertListenerState(1) {
@@ -300,117 +306,117 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       whenSyncPhaseCompleted(GradleSyncPhase.PROJECT_MODEL_PHASE, disposable) {
         contentRootContributorAssertion.trace {
           assertModules(
-            myProject,
+            importing.project,
             "project", "project.main", "project.test",
             "includedProject1", "includedProject1.main", "includedProject1.test",
             "includedProject2"
           )
 
-          assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId, firstIncludedBuildId, secondIncludedBuildId)
-          assertEntities<GradleProjectEntity>(myProject, rootProjectId, firstIncludedProjectId, secondIncludedProjectId)
+          assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId, firstIncludedBuildId, secondIncludedBuildId)
+          assertEntities<GradleProjectEntity>(importing.project, rootProjectId, firstIncludedProjectId, secondIncludedProjectId)
 
-          assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+          assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = rootBuildUrl,
+            importing.project, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
             moduleName = "project"
           )
 
-          assertGradleBuildEntity(myProject, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
+          assertGradleBuildEntity(importing.project, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = firstIncludedBuildUrl,
+            importing.project, projectUrl = firstIncludedBuildUrl,
             buildId = firstIncludedBuildId, path = ":",
             linkedProjectId = ":includedProject1", identityPath = ":includedProject1",
             moduleName = "includedProject1"
           )
 
-          assertGradleBuildEntity(myProject, secondIncludedBuildUrl, externalProjectId, listOf(secondIncludedProjectId))
+          assertGradleBuildEntity(importing.project, secondIncludedBuildUrl, externalProjectId, listOf(secondIncludedProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = secondIncludedBuildUrl,
+            importing.project, projectUrl = secondIncludedBuildUrl,
             buildId = secondIncludedBuildId, path = ":",
             linkedProjectId = ":includedProject2", identityPath = ":includedProject2",
             moduleName = "includedProject2"
           )
 
-          assertContentRoots(myProject, "project", projectRoot)
-          assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-          assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
-          assertContentRoots(myProject, "includedProject1", projectRoot.resolve("../includedProject1"))
-          assertContentRoots(myProject, "includedProject1.main", projectRoot.resolve("../includedProject1/src/main"))
-          assertContentRoots(myProject, "includedProject1.test", projectRoot.resolve("../includedProject1/src/test"))
-          assertContentRoots(myProject, "includedProject2", projectRoot.resolve("../includedProject2"))
+          assertContentRoots(importing.project, "project", projectRoot)
+          assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+          assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
+          assertContentRoots(importing.project, "includedProject1", projectRoot.resolve("../includedProject1"))
+          assertContentRoots(importing.project, "includedProject1.main", projectRoot.resolve("../includedProject1/src/main"))
+          assertContentRoots(importing.project, "includedProject1.test", projectRoot.resolve("../includedProject1/src/test"))
+          assertContentRoots(importing.project, "includedProject2", projectRoot.resolve("../includedProject2"))
         }
       }
 
-      createSettingsFile {
+      importing.createSettingsFile {
         setProjectName("project")
         includeBuild("../includedProject1")
         includeBuild("../includedProject2")
       }
-      createBuildFile {
+      importing.createBuildFile {
         withJavaPlugin()
       }
-      createSettingsFile("../includedProject1") {
+      importing.createSettingsFile("../includedProject1") {
         setProjectName("includedProject1")
       }
-      createBuildFile("../includedProject1") {
+      importing.createBuildFile("../includedProject1") {
         withJavaPlugin()
       }
-      createSettingsFile("../includedProject2") {
+      importing.createSettingsFile("../includedProject2") {
         setProjectName("includedProject2")
       }
-      createBuildFile("../includedProject2") {
+      importing.createBuildFile("../includedProject2") {
         withJavaPlugin()
       }
 
-      importProject()
+      importing.importProject()
 
       assertModules(
-        myProject,
+        importing.project,
         "project", "project.main", "project.test",
         "includedProject1", "includedProject1.main", "includedProject1.test",
         "includedProject2", "includedProject2.main", "includedProject2.test",
       )
 
-      assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId, firstIncludedBuildId, secondIncludedBuildId)
-      assertEntities<GradleProjectEntity>(myProject, rootProjectId, firstIncludedProjectId, secondIncludedProjectId)
+      assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId, firstIncludedBuildId, secondIncludedBuildId)
+      assertEntities<GradleProjectEntity>(importing.project, rootProjectId, firstIncludedProjectId, secondIncludedProjectId)
 
-      assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+      assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = rootBuildUrl,
+        importing.project, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
         moduleName = "project"
       )
 
-      assertGradleBuildEntity(myProject, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
+      assertGradleBuildEntity(importing.project, firstIncludedBuildUrl, externalProjectId, listOf(firstIncludedProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = firstIncludedBuildUrl,
+        importing.project, projectUrl = firstIncludedBuildUrl,
         buildId = firstIncludedBuildId, path = ":",
         linkedProjectId = ":includedProject1", identityPath = ":includedProject1",
         moduleName = "includedProject1"
       )
 
-      assertGradleBuildEntity(myProject, secondIncludedBuildUrl, externalProjectId, listOf(secondIncludedProjectId))
+      assertGradleBuildEntity(importing.project, secondIncludedBuildUrl, externalProjectId, listOf(secondIncludedProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = secondIncludedBuildUrl,
+        importing.project, projectUrl = secondIncludedBuildUrl,
         buildId = secondIncludedBuildId, path = ":",
         linkedProjectId = ":includedProject2", identityPath = ":includedProject2",
         moduleName = "includedProject2"
       )
 
-      assertContentRoots(myProject, "project", projectRoot)
-      assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-      assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
-      assertContentRoots(myProject, "includedProject1", projectRoot.resolve("../includedProject1"))
-      assertContentRoots(myProject, "includedProject1.main", projectRoot.resolve("../includedProject1/src/main"))
-      assertContentRoots(myProject, "includedProject1.test", projectRoot.resolve("../includedProject1/src/test"))
-      assertContentRoots(myProject, "includedProject2", projectRoot.resolve("../includedProject2"))
-      assertContentRoots(myProject, "includedProject2.main", projectRoot.resolve("../includedProject2/src/main"))
-      assertContentRoots(myProject, "includedProject2.test", projectRoot.resolve("../includedProject2/src/test"))
+      assertContentRoots(importing.project, "project", projectRoot)
+      assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+      assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
+      assertContentRoots(importing.project, "includedProject1", projectRoot.resolve("../includedProject1"))
+      assertContentRoots(importing.project, "includedProject1.main", projectRoot.resolve("../includedProject1/src/main"))
+      assertContentRoots(importing.project, "includedProject1.test", projectRoot.resolve("../includedProject1/src/test"))
+      assertContentRoots(importing.project, "includedProject2", projectRoot.resolve("../includedProject2"))
+      assertContentRoots(importing.project, "includedProject2.main", projectRoot.resolve("../includedProject2/src/main"))
+      assertContentRoots(importing.project, "includedProject2.test", projectRoot.resolve("../includedProject2/src/test"))
 
       contentRootContributorAssertion.assertListenerFailures()
       contentRootContributorAssertion.assertListenerState(1) {
@@ -424,12 +430,12 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
 
     // The buildSrc should be resolved on the second Gradle call for Gradle versions order than 8.0.
     // However, IDEA should keep the old buildSrc modules in the next re-syncs.
-    val isBuildSrcResolvedOnSecondCall = isGradleOlderThan("8.0")
+    val isBuildSrcResolvedOnSecondCall = importing.isGradleOlderThan("8.0")
 
-    val projectRoot = myProjectRoot.toNioPath()
+    val projectRoot = importing.projectRoot.toNioPath()
 
     val externalProjectId = ExternalProjectEntityId(projectRoot.toCanonicalPath())
-    val rootBuildUrl = projectRoot.toVirtualFileUrl(myProject.workspaceModel.getVirtualFileUrlManager())
+    val rootBuildUrl = projectRoot.toVirtualFileUrl(importing.project.workspaceModel.getVirtualFileUrlManager())
     val rootBuildId = GradleBuildEntityId(externalProjectId, rootBuildUrl)
     val rootProjectId = GradleProjectEntityId(rootBuildId, ":")
 
@@ -450,40 +456,40 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
         contentRootContributorAssertion.trace {
           when {
             !isBuildSrcShouldBeResolved.getAndSet(true) -> {
-              assertModules(myProject, "project")
+              assertModules(importing.project, "project")
 
-              assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-              assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-              assertEntities<GradleProjectEntity>(myProject, rootProjectId)
+              assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+              assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+              assertEntities<GradleProjectEntity>(importing.project, rootProjectId)
 
-              assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+              assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
               assertGradleProjectEntity(
-                myProject, projectUrl = rootBuildUrl,
+                importing.project, projectUrl = rootBuildUrl,
                 buildId = rootBuildId, path = ":",
                 linkedProjectId = "project", identityPath = ":",
                 moduleName = "project"
               )
 
-              assertContentRoots(myProject, "project", projectRoot)
+              assertContentRoots(importing.project, "project", projectRoot)
             }
             isBuildSrcResolvedOnSecondCall -> {
-              assertModules(myProject, "project", "project.main", "project.test", "project.buildSrc")
+              assertModules(importing.project, "project", "project.main", "project.test", "project.buildSrc")
 
-              assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-              assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
-              assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
+              assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+              assertEntities<GradleBuildEntity>(importing.project, rootBuildId, buildSrcBuildId)
+              assertEntities<GradleProjectEntity>(importing.project, rootProjectId, buildSrcProjectId)
 
-              assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+              assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
               assertGradleProjectEntity(
-                myProject, projectUrl = rootBuildUrl,
+                importing.project, projectUrl = rootBuildUrl,
                 buildId = rootBuildId, path = ":",
                 linkedProjectId = "project", identityPath = ":",
                 moduleName = "project"
               )
 
-              assertGradleBuildEntity(myProject, buildSrcBuildUrl, externalProjectId, listOf(buildSrcProjectId))
+              assertGradleBuildEntity(importing.project, buildSrcBuildUrl, externalProjectId, listOf(buildSrcProjectId))
               assertGradleProjectEntity(
-                myProject,
+                importing.project,
                 projectUrl = buildSrcBuildUrl,
                 buildId = buildSrcBuildId, path = ":",
                 // for Gradle < 8.0, linkedProjectId and identityPath are calculated incorrectly because buildSrc is synced separately
@@ -491,77 +497,77 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
                 moduleName = "project.buildSrc"
               )
 
-              assertContentRoots(myProject, "project", projectRoot)
-              assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-              assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
-              assertContentRoots(myProject, "project.buildSrc", projectRoot.resolve("buildSrc"))
+              assertContentRoots(importing.project, "project", projectRoot)
+              assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+              assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
+              assertContentRoots(importing.project, "project.buildSrc", projectRoot.resolve("buildSrc"))
             }
             else -> {
-              assertModules(myProject, "project", "project.buildSrc")
+              assertModules(importing.project, "project", "project.buildSrc")
 
-              assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-              assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
-              assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
+              assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+              assertEntities<GradleBuildEntity>(importing.project, rootBuildId, buildSrcBuildId)
+              assertEntities<GradleProjectEntity>(importing.project, rootProjectId, buildSrcProjectId)
 
-              assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+              assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
               assertGradleProjectEntity(
-                myProject, projectUrl = rootBuildUrl,
+                importing.project, projectUrl = rootBuildUrl,
                 buildId = rootBuildId, path = ":",
                 linkedProjectId = "project", identityPath = ":",
                 moduleName = "project"
               )
 
-              assertGradleBuildEntity(myProject, buildSrcBuildUrl, externalProjectId, listOf(buildSrcProjectId))
+              assertGradleBuildEntity(importing.project, buildSrcBuildUrl, externalProjectId, listOf(buildSrcProjectId))
               assertGradleProjectEntity(
-                myProject, projectUrl = buildSrcBuildUrl,
+                importing.project, projectUrl = buildSrcBuildUrl,
                 buildId = buildSrcBuildId, path = ":",
                 linkedProjectId = ":buildSrc", identityPath = ":buildSrc",
                 moduleName = "project.buildSrc"
               )
 
-              assertContentRoots(myProject, "project", projectRoot)
-              assertContentRoots(myProject, "project.buildSrc", projectRoot.resolve("buildSrc"))
+              assertContentRoots(importing.project, "project", projectRoot)
+              assertContentRoots(importing.project, "project.buildSrc", projectRoot.resolve("buildSrc"))
             }
           }
         }
       }
 
-      createSettingsFile {
+      importing.createSettingsFile {
         setProjectName("project")
       }
-      createSettingsFile("buildSrc") {}
-      createBuildFile("buildSrc") {
+      importing.createSettingsFile("buildSrc") {}
+      importing.createBuildFile("buildSrc") {
         withPlugin("groovy")
         addImplementationDependency(code("gradleApi()"))
         addImplementationDependency(code("localGroovy()"))
       }
-      createBuildFile {
+      importing.createBuildFile {
         withJavaPlugin()
       }
 
-      importProject()
+      importing.importProject()
 
       assertModules(
-        myProject,
+        importing.project,
         "project", "project.main", "project.test",
         "project.buildSrc", "project.buildSrc.main", "project.buildSrc.test"
       )
 
-      assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
-      assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
+      assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId, buildSrcBuildId)
+      assertEntities<GradleProjectEntity>(importing.project, rootProjectId, buildSrcProjectId)
 
-      assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+      assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = rootBuildUrl,
+        importing.project, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
         moduleName = "project"
       )
 
-      assertGradleBuildEntity(myProject, buildSrcBuildUrl, externalProjectId, listOf(buildSrcProjectId))
+      assertGradleBuildEntity(importing.project, buildSrcBuildUrl, externalProjectId, listOf(buildSrcProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = buildSrcBuildUrl,
+        importing.project, projectUrl = buildSrcBuildUrl,
         buildId = buildSrcBuildId, path = ":",
         // for Gradle < 8.0, linkedProjectId and identityPath are calculated incorrectly because buildSrc is synced separately
         linkedProjectId = when (isBuildSrcResolvedOnSecondCall) {
@@ -575,12 +581,12 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
         moduleName = "project.buildSrc"
       )
 
-      assertContentRoots(myProject, "project", projectRoot)
-      assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-      assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
-      assertContentRoots(myProject, "project.buildSrc", projectRoot.resolve("buildSrc"))
-      assertContentRoots(myProject, "project.buildSrc.main", projectRoot.resolve("buildSrc/src/main"))
-      assertContentRoots(myProject, "project.buildSrc.test", projectRoot.resolve("buildSrc/src/test"))
+      assertContentRoots(importing.project, "project", projectRoot)
+      assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+      assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
+      assertContentRoots(importing.project, "project.buildSrc", projectRoot.resolve("buildSrc"))
+      assertContentRoots(importing.project, "project.buildSrc.main", projectRoot.resolve("buildSrc/src/main"))
+      assertContentRoots(importing.project, "project.buildSrc.test", projectRoot.resolve("buildSrc/src/test"))
 
       contentRootContributorAssertion.assertListenerFailures()
       if (isBuildSrcResolvedOnSecondCall) {
@@ -603,51 +609,51 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
       whenSyncPhaseCompleted(GradleSyncPhase.PROJECT_MODEL_PHASE, disposable) {
         contentRootContributorAssertion.trace {
           assertModules(
-            myProject,
+            importing.project,
             "project", "project.main", "project.test",
             "project.buildSrc", "project.buildSrc.main", "project.buildSrc.test"
           )
-          assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
-          assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
+          assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId, buildSrcBuildId)
+          assertEntities<GradleProjectEntity>(importing.project, rootProjectId, buildSrcProjectId)
 
-          assertContentRoots(myProject, "project", projectRoot)
-          assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-          assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
-          assertContentRoots(myProject, "project.buildSrc", projectRoot.resolve("buildSrc"))
-          assertContentRoots(myProject, "project.buildSrc.main", projectRoot.resolve("buildSrc/src/main"))
-          assertContentRoots(myProject, "project.buildSrc.test", projectRoot.resolve("buildSrc/src/test"))
+          assertContentRoots(importing.project, "project", projectRoot)
+          assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+          assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
+          assertContentRoots(importing.project, "project.buildSrc", projectRoot.resolve("buildSrc"))
+          assertContentRoots(importing.project, "project.buildSrc.main", projectRoot.resolve("buildSrc/src/main"))
+          assertContentRoots(importing.project, "project.buildSrc.test", projectRoot.resolve("buildSrc/src/test"))
         }
       }
 
-      createSettingsFile {
+      importing.createSettingsFile {
         setProjectName("project")
       }
-      createBuildFile("buildSrc") {
+      importing.createBuildFile("buildSrc") {
         withPlugin("groovy")
         addImplementationDependency(code("gradleApi()"))
         addImplementationDependency(code("localGroovy()"))
       }
-      createBuildFile {
+      importing.createBuildFile {
         withJavaPlugin()
       }
 
-      importProject()
+      importing.importProject()
 
-      assertModules(
+      importing.assertModules(
         "project", "project.main", "project.test",
         "project.buildSrc", "project.buildSrc.main", "project.buildSrc.test"
       )
-      assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId, buildSrcBuildId)
-      assertEntities<GradleProjectEntity>(myProject, rootProjectId, buildSrcProjectId)
+      assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId, buildSrcBuildId)
+      assertEntities<GradleProjectEntity>(importing.project, rootProjectId, buildSrcProjectId)
 
-      assertContentRoots(myProject, "project", projectRoot)
-      assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"))
-      assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
-      assertContentRoots(myProject, "project.buildSrc", projectRoot.resolve("buildSrc"))
-      assertContentRoots(myProject, "project.buildSrc.main", projectRoot.resolve("buildSrc/src/main"))
-      assertContentRoots(myProject, "project.buildSrc.test", projectRoot.resolve("buildSrc/src/test"))
+      assertContentRoots(importing.project, "project", projectRoot)
+      assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"))
+      assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
+      assertContentRoots(importing.project, "project.buildSrc", projectRoot.resolve("buildSrc"))
+      assertContentRoots(importing.project, "project.buildSrc.main", projectRoot.resolve("buildSrc/src/main"))
+      assertContentRoots(importing.project, "project.buildSrc.test", projectRoot.resolve("buildSrc/src/test"))
 
       contentRootContributorAssertion.assertListenerFailures()
       if (isBuildSrcResolvedOnSecondCall) {
@@ -667,11 +673,11 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
   @Test
   fun `test workspace entities configuration outside project root`() {
 
-    val projectRoot = myProjectRoot.toNioPath()
-    val externalProjectRoot = myTestDir.resolve("external/project/root")
+    val projectRoot = importing.projectRoot.toNioPath()
+    val externalProjectRoot = importing.testDir.resolve("external/project/root")
 
     val externalProjectId = ExternalProjectEntityId(projectRoot.toCanonicalPath())
-    val rootBuildUrl = projectRoot.toVirtualFileUrl(myProject.workspaceModel.getVirtualFileUrlManager())
+    val rootBuildUrl = projectRoot.toVirtualFileUrl(importing.project.workspaceModel.getVirtualFileUrlManager())
     val rootBuildId = GradleBuildEntityId(externalProjectId, rootBuildUrl)
     val rootProjectId = GradleProjectEntityId(rootBuildId, ":")
 
@@ -689,55 +695,55 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
 
       whenSyncPhaseCompleted(GradleSyncPhase.SOURCE_SET_MODEL_PHASE, disposable) {
         contentRootContributorAssertion.trace {
-          assertModules(myProject, "project", "project.main", "project.test")
+          assertModules(importing.project, "project", "project.main", "project.test")
 
-          assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-          assertEntities<GradleProjectEntity>(myProject, rootProjectId)
+          assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+          assertEntities<GradleProjectEntity>(importing.project, rootProjectId)
 
-          assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+          assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = rootBuildUrl,
+            importing.project, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
             moduleName = "project"
           )
 
-          assertContentRoots(myProject, "project", projectRoot)
-          assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"), externalProjectRoot.resolve("src/main"))
-          assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
+          assertContentRoots(importing.project, "project", projectRoot)
+          assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"), externalProjectRoot.resolve("src/main"))
+          assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
         }
       }
 
-      createSettingsFile {
+      importing.createSettingsFile {
         setProjectName("project")
       }
-      createBuildFile {
+      importing.createBuildFile {
         withJavaPlugin()
         addPostfix("""
           |sourceSets.main.java.srcDirs += "${externalProjectRoot.resolve("src/main/java").invariantSeparatorsPathString}"
         """.trimMargin())
       }
 
-      importProject()
+      importing.importProject()
 
-      assertModules(myProject, "project", "project.main", "project.test")
+      assertModules(importing.project, "project", "project.main", "project.test")
 
-      assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-      assertEntities<GradleProjectEntity>(myProject, rootProjectId)
+      assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+      assertEntities<GradleProjectEntity>(importing.project, rootProjectId)
 
-      assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+      assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = rootBuildUrl,
+        importing.project, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
         moduleName = "project"
       )
 
-      assertContentRoots(myProject, "project", projectRoot)
-      assertContentRoots(myProject, "project.main", projectRoot.resolve("src/main"), externalProjectRoot.resolve("src/main"))
-      assertContentRoots(myProject, "project.test", projectRoot.resolve("src/test"))
+      assertContentRoots(importing.project, "project", projectRoot)
+      assertContentRoots(importing.project, "project.main", projectRoot.resolve("src/main"), externalProjectRoot.resolve("src/main"))
+      assertContentRoots(importing.project, "project.test", projectRoot.resolve("src/test"))
 
       contentRootContributorAssertion.assertListenerFailures()
       contentRootContributorAssertion.assertListenerState(1) {
@@ -749,10 +755,10 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
   @Test
   fun `test workspace entities configuration with single source root`() {
 
-    val projectRoot = myProjectRoot.toNioPath()
+    val projectRoot = importing.projectRoot.toNioPath()
 
     val externalProjectId = ExternalProjectEntityId(projectRoot.toCanonicalPath())
-    val rootBuildUrl = projectRoot.toVirtualFileUrl(myProject.workspaceModel.getVirtualFileUrlManager())
+    val rootBuildUrl = projectRoot.toVirtualFileUrl(importing.project.workspaceModel.getVirtualFileUrlManager())
     val rootBuildId = GradleBuildEntityId(externalProjectId, rootBuildUrl)
     val rootProjectId = GradleProjectEntityId(rootBuildId, ":")
 
@@ -762,30 +768,30 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
 
       whenSyncPhaseCompleted(GradleSyncPhase.SOURCE_SET_MODEL_PHASE, disposable) {
         contentRootContributorAssertion.trace {
-          assertModules(myProject, "project", "project.main", "project.test")
+          assertModules(importing.project, "project", "project.main", "project.test")
 
-          assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-          assertEntities<GradleProjectEntity>(myProject, rootProjectId)
+          assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+          assertEntities<GradleProjectEntity>(importing.project, rootProjectId)
 
-          assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+          assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = rootBuildUrl,
+            importing.project, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
             moduleName = "project"
           )
 
-          assertContentRoots(myProject, "project", projectRoot)
-          assertContentRoots(myProject, "project.main", projectRoot.resolve("src"))
-          assertContentRoots(myProject, "project.test")
+          assertContentRoots(importing.project, "project", projectRoot)
+          assertContentRoots(importing.project, "project.main", projectRoot.resolve("src"))
+          assertContentRoots(importing.project, "project.test")
         }
       }
 
-      createSettingsFile {
+      importing.createSettingsFile {
         setProjectName("project")
       }
-      createBuildFile {
+      importing.createBuildFile {
         withJavaPlugin()
         addPostfix("""
           |sourceSets.main.java.srcDirs = ["src"]
@@ -795,25 +801,25 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
         """.trimMargin())
       }
 
-      importProject()
+      importing.importProject()
 
-      assertModules(myProject, "project", "project.main", "project.test")
+      assertModules(importing.project, "project", "project.main", "project.test")
 
-      assertEntities<ExternalProjectEntity>(myProject, externalProjectId)
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId)
-      assertEntities<GradleProjectEntity>(myProject, rootProjectId)
+      assertEntities<ExternalProjectEntity>(importing.project, externalProjectId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId)
+      assertEntities<GradleProjectEntity>(importing.project, rootProjectId)
 
-      assertGradleBuildEntity(myProject, rootBuildUrl, externalProjectId, listOf(rootProjectId))
+      assertGradleBuildEntity(importing.project, rootBuildUrl, externalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = rootBuildUrl,
+        importing.project, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
         moduleName = "project"
       )
 
-      assertContentRoots(myProject, "project", projectRoot)
-      assertContentRoots(myProject, "project.main", projectRoot.resolve("src"))
-      assertContentRoots(myProject, "project.test")
+      assertContentRoots(importing.project, "project", projectRoot)
+      assertContentRoots(importing.project, "project.main", projectRoot.resolve("src"))
+      assertContentRoots(importing.project, "project.test")
 
       contentRootContributorAssertion.assertListenerFailures()
       contentRootContributorAssertion.assertListenerState(1) {
@@ -825,17 +831,17 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
   @Test
   fun `test workspace entities creation for a linked project`() {
 
-    val projectRoot = myProjectRoot.toNioPath()
-    createSettingsFile {}
-    createBuildFile {}
+    val projectRoot = importing.projectRoot.toNioPath()
+    importing.createSettingsFile {}
+    importing.createBuildFile {}
 
     val rootExternalProjectId = ExternalProjectEntityId(projectRoot.toCanonicalPath())
-    val virtualFileManager = myProject.workspaceModel.getVirtualFileUrlManager()
+    val virtualFileManager = importing.project.workspaceModel.getVirtualFileUrlManager()
     val rootBuildUrl = projectRoot.toVirtualFileUrl(virtualFileManager)
     val rootBuildId = GradleBuildEntityId(rootExternalProjectId, rootBuildUrl)
     val rootProjectId = GradleProjectEntityId(rootBuildId, ":")
 
-    importProject()
+    importing.importProject()
 
     val linkedProjectRoot = projectRoot.getResolvedPath("../linked-project")
     val linkedExternalProjectId = ExternalProjectEntityId(linkedProjectRoot.toCanonicalPath())
@@ -849,73 +855,73 @@ class GradleContentRootSyncContributorTest : GradlePhasedSyncTestCase() {
 
       whenSyncPhaseCompleted(GradleSyncPhase.PROJECT_MODEL_PHASE, disposable) {
         contentRootContributorAssertion.trace {
-          assertModules(myProject, "project", "linked-project")
+          assertModules(importing.project, "project", "linked-project")
 
-          assertEntities(myProject, rootExternalProjectId, linkedExternalProjectId)
-          assertEntities<GradleBuildEntity>(myProject, rootBuildId, linkedBuildId)
-          assertEntities<GradleProjectEntity>(myProject, rootProjectId, linkedProjectId)
+          assertEntities(importing.project, rootExternalProjectId, linkedExternalProjectId)
+          assertEntities<GradleBuildEntity>(importing.project, rootBuildId, linkedBuildId)
+          assertEntities<GradleProjectEntity>(importing.project, rootProjectId, linkedProjectId)
 
-          assertGradleBuildEntity(myProject, rootBuildUrl, rootExternalProjectId, listOf(rootProjectId))
+          assertGradleBuildEntity(importing.project, rootBuildUrl, rootExternalProjectId, listOf(rootProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = rootBuildUrl,
+            importing.project, projectUrl = rootBuildUrl,
             buildId = rootBuildId, path = ":",
             linkedProjectId = "project", identityPath = ":",
             moduleName = "project"
           )
 
-          assertGradleBuildEntity(myProject, linkedBuildUrl, linkedExternalProjectId, listOf(linkedProjectId))
+          assertGradleBuildEntity(importing.project, linkedBuildUrl, linkedExternalProjectId, listOf(linkedProjectId))
           assertGradleProjectEntity(
-            myProject, projectUrl = linkedBuildUrl,
+            importing.project, projectUrl = linkedBuildUrl,
             buildId = linkedBuildId, path = ":",
             linkedProjectId = "linked-project", identityPath = ":",
             moduleName = "linked-project"
           )
 
-          assertContentRoots(myProject, "project", projectRoot)
-          assertContentRoots(myProject, "linked-project", linkedProjectRoot)
+          assertContentRoots(importing.project, "project", projectRoot)
+          assertContentRoots(importing.project, "linked-project", linkedProjectRoot)
         }
       }
 
-      createSettingsFile("../linked-project") {
+      importing.createSettingsFile("../linked-project") {
         setProjectName("linked-project")
       }
-      createBuildFile("../linked-project") {
+      importing.createBuildFile("../linked-project") {
         withJavaPlugin()
       }
-      createGradleWrapper("../linked-project")
+      importing.createGradleWrapper("../linked-project")
 
-      val settings = GradleSettings.getInstance(myProject)
+      val settings = GradleSettings.getInstance(importing.project)
       val projectSettings = GradleProjectSettings(linkedProjectRoot.toCanonicalPath())
       settings.linkProject(projectSettings)
 
-      ExternalSystemUtil.refreshProject(linkedProjectRoot.toCanonicalPath(), createImportSpec())
+      ExternalSystemUtil.refreshProject(linkedProjectRoot.toCanonicalPath(), importing.createImportSpec())
 
-      assertModules(myProject, "project", "linked-project", "linked-project.main", "linked-project.test")
+      assertModules(importing.project, "project", "linked-project", "linked-project.main", "linked-project.test")
 
-      assertEntities(myProject, rootExternalProjectId, linkedExternalProjectId)
-      assertEntities<GradleBuildEntity>(myProject, rootBuildId, linkedBuildId)
-      assertEntities<GradleProjectEntity>(myProject, rootProjectId, linkedProjectId)
+      assertEntities(importing.project, rootExternalProjectId, linkedExternalProjectId)
+      assertEntities<GradleBuildEntity>(importing.project, rootBuildId, linkedBuildId)
+      assertEntities<GradleProjectEntity>(importing.project, rootProjectId, linkedProjectId)
 
-      assertGradleBuildEntity(myProject, rootBuildUrl, rootExternalProjectId, listOf(rootProjectId))
+      assertGradleBuildEntity(importing.project, rootBuildUrl, rootExternalProjectId, listOf(rootProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = rootBuildUrl,
+        importing.project, projectUrl = rootBuildUrl,
         buildId = rootBuildId, path = ":",
         linkedProjectId = "project", identityPath = ":",
         moduleName = "project"
       )
 
-      assertGradleBuildEntity(myProject, linkedBuildUrl, linkedExternalProjectId, listOf(linkedProjectId))
+      assertGradleBuildEntity(importing.project, linkedBuildUrl, linkedExternalProjectId, listOf(linkedProjectId))
       assertGradleProjectEntity(
-        myProject, projectUrl = linkedBuildUrl,
+        importing.project, projectUrl = linkedBuildUrl,
         buildId = linkedBuildId, path = ":",
         linkedProjectId = "linked-project", identityPath = ":",
         moduleName = "linked-project"
       )
 
-      assertContentRoots(myProject, "project", projectRoot)
-      assertContentRoots(myProject, "linked-project", linkedProjectRoot)
-      assertContentRoots(myProject, "linked-project.main", linkedProjectRoot.resolve("src/main"))
-      assertContentRoots(myProject, "linked-project.test", linkedProjectRoot.resolve("src/test"))
+      assertContentRoots(importing.project, "project", projectRoot)
+      assertContentRoots(importing.project, "linked-project", linkedProjectRoot)
+      assertContentRoots(importing.project, "linked-project.main", linkedProjectRoot.resolve("src/main"))
+      assertContentRoots(importing.project, "linked-project.test", linkedProjectRoot.resolve("src/test"))
 
       contentRootContributorAssertion.assertListenerFailures()
       contentRootContributorAssertion.assertListenerState(1) {

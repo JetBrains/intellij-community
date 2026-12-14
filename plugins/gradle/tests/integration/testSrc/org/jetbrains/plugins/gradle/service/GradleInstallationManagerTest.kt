@@ -1,9 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.service
 
+import com.intellij.gradle.testFramework.GradleImportingTestVersions
+import com.intellij.gradle.testFramework.GradleTestVersions.BASE_GRADLE_VERSION
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.gradle.StartParameter
 import org.gradle.util.GradleVersion
 import org.gradle.wrapper.PathAssembler
@@ -12,14 +15,30 @@ import org.gradle.wrapper.WrapperExecutor
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
 import org.jetbrains.plugins.gradle.settings.DistributionType
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.params.ParameterizedClass
 import java.io.File
 import java.net.URI
 import java.nio.file.Path
 import java.util.Properties
 import java.util.UUID
 
-class GradleInstallationManagerTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleInstallationManagerTest(private val gradleVersion: String) {
+
+  @BeforeEach
+  fun assumeGradleVersion(testInfo: TestInfo) {
+    val targetVersions = testInfo.testMethod.get().getAnnotation(TargetVersions::class.java)
+    assumeTrue(GradleImportingTestVersions.isTargetVersion(gradleVersion, targetVersions)) {
+      GradleImportingTestVersions.describeTargetVersions(targetVersions)
+    }
+  }
 
   @Test
   @TargetVersions(BASE_GRADLE_VERSION)

@@ -1,22 +1,33 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing.syncAction
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.use
 import com.intellij.platform.testFramework.assertion.listenerAssertion.ListenerAssertion
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.plugins.gradle.importing.TestModel
 import org.jetbrains.plugins.gradle.importing.TestModelProvider
 import org.jetbrains.plugins.gradle.service.project.GradlePartialResolverPolicy
 import org.jetbrains.plugins.gradle.service.project.ProjectResolverContext
-import org.junit.Test
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class GradlePartialSyncTest : GradlePartialSyncTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradlePartialSyncTest(gradleVersion: String) {
+
+  private val importingFixture = gradleImportingFixture(gradleVersion)
+  private val importing by importingFixture
+  private val projectResolver by importingFixture.gradleProjectResolverFixture()
 
   @Test
   fun `test partial Gradle sync consistency`() {
-    val projectInfo = multiModuleProjectInfo()
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo()
+    projectResolver.initProject(projectInfo)
 
     Disposer.newDisposable().use { disposable ->
 
@@ -25,10 +36,10 @@ class GradlePartialSyncTest : GradlePartialSyncTestCase() {
 
       val defaultModelClass = TestModel.Model1::class.java
       val partialModelClass = TestModel.Model2::class.java
-      addProjectResolverExtension(TestProjectResolverExtension::class.java, disposable) {
+      projectResolver.addProjectResolverExtension(TestProjectResolverExtension::class.java, disposable) {
         addModelProviders(TestModelProvider(defaultModelClass))
       }
-      addProjectResolverExtension(TestPartialProjectResolverExtension::class.java, disposable) {
+      projectResolver.addProjectResolverExtension(TestPartialProjectResolverExtension::class.java, disposable) {
         addModelProviders(TestModelProvider(partialModelClass))
       }
       whenModelFetchCompleted(disposable) { resolverContext ->
@@ -37,8 +48,8 @@ class GradlePartialSyncTest : GradlePartialSyncTestCase() {
         }
       }
 
-      importProject()
-      assertProjectStructure(projectInfo)
+      importing.importProject()
+      projectResolver.assertProjectStructure(projectInfo)
 
       modelFetchCompletionAssertion.assertListenerFailures()
       modelFetchCompletionAssertion.assertListenerState(1) {
@@ -63,9 +74,9 @@ class GradlePartialSyncTest : GradlePartialSyncTestCase() {
         }
       }
 
-      val projectDataStructure = getProjectDataStructure().graphCopy()
+      val projectDataStructure = projectResolver.getProjectDataStructure().graphCopy()
 
-      importProject(importSpec = {
+      projectResolver.importProject(importSpec = {
         projectResolverPolicy(GradlePartialResolverPolicy {
           it is TestPartialProjectResolverExtension
         })
@@ -93,8 +104,8 @@ class GradlePartialSyncTest : GradlePartialSyncTestCase() {
         }
       }
 
-      assertProjectStructure(projectInfo)
-      Assertions.assertEquals(projectDataStructure, getProjectDataStructure()) {
+      projectResolver.assertProjectStructure(projectInfo)
+      Assertions.assertEquals(projectDataStructure, projectResolver.getProjectDataStructure()) {
         "The project data structure shouldn't be changed after the partial Gradle sync"
       }
     }
