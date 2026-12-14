@@ -56,6 +56,7 @@ import kotlinx.coroutines.future.asCompletableFuture
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -791,6 +792,26 @@ internal class SmartPsiElementPointerVersioningTest {
         assertSame(v0.element, pointer.element, "The main timeline must still restore the anchored element after cache clear")
       }
     }
+
+  /**
+   * The pending events of the main timeline apply to the text of its last commit.
+   * After a commit that the frozen version does not see, they do not apply to the committed range of the frozen version.
+   * The frozen reader then gets its committed range, which matches its own text.
+   */
+  @Disabled // should be enabled after refactoring of isolated timelines after the double-document
+  @Test
+  fun `a frozen reader does not move its range by the pending events of a newer commit`(): Unit = pointerTest { pointer, v0 ->
+    mutateWhileFrozen(
+      mutation = {
+        editBeforeTarget("// committed\n", commit = true)
+        edit(0, "// pending\n", commit = false)
+      },
+      frozenAssertion = {
+        assertEquals(v0.psiRange, pointer.psiRange.asTextRange())
+        assertEquals(v0.range, pointer.range.asTextRange())
+      },
+    )
+  }
 
   /**
    * A commit that does not move the range of a pointer must keep the stored state of the pointer.
