@@ -298,6 +298,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TooManyListenersException;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
@@ -574,132 +575,141 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
              @Nullable VirtualFile file,
              @Nullable EditorHighlighter highlighter) {
     assertIsDispatchThread();
-    myProject = project;
-    myDocument = (DocumentEx)document;
-    myElfDocument = ElfFeatureFlag.isEnabled() ? (DocumentEx)Elf.getElf().getElfDocument(document) : myDocument;
-    myCoroutineScope = EditorCoroutineScopes.createEditorScope(myProject, myDisposable);
-    myVirtualFile = file;
-    myState = new EditorState();
-    myState.refreshAll();
-    EditorColorsScheme boundColorScheme = createBoundColorSchemeDelegate(null);
-    if (boundColorScheme instanceof EditorColorSchemeDelegate delegate) {
-      myScheme = delegate;
-    } else {
-      LOG.warn("createBoundColorSchemeDelegate created delegate of type '%s'. Will wrap it with MyColorSchemeDelegate".formatted(boundColorScheme.getClass()), new Throwable());
-      myScheme = new EditorColorSchemeDelegate(this, boundColorScheme);
-    }
-    myScrollPane = new MyScrollPane(); // create UI after scheme initialization
-    myScrollPane.setBackground(JBColor.lazy(this::getBackgroundColor));
-    myState.setViewer(viewer);
-    myKind = kind;
-    mySettings = new SettingsImpl(this, kind, project);
-
-    MarkupModelEx documentMarkup = (MarkupModelEx)DocumentMarkupModel.forDocument(myDocument, myProject, true);
-
-    mySelectionModel = new SelectionModelImpl(this);
-    myMarkupModel = new EditorMarkupModelImpl(this);
-    myDocumentFilteringMarkupModel = new EditorFilteringMarkupModelEx(this, documentMarkup);
-    myFoldingModel = new FoldingModelImpl(this);
-    myCaretModel = new CaretModelImpl(this);
-    myScrollingModel = new ScrollingModelImpl(this);
-    myInlayModel = new InlayModelImpl(this);
-    Disposer.register(myCaretModel, myInlayModel);
-    if (CustomWrapModel.isCustomWrapsSupportEnabled()) {
-      var model = new CustomWrapModelImpl(this);
-      Disposer.register(myCaretModel, model);
-      myCustomWrapModel = model;
-    }
-    else {
-      myCustomWrapModel = EmptyCustomWrapModel.INSTANCE;
-    }
-    mySoftWrapModel = new SoftWrapModelImpl(this);
-
-    myCommandProcessor = CommandProcessor.getInstance();
-
-    myImmediatePainter = new ImmediatePainter(this);
-
-    myMarkupRepainter = new EditorMarkupRepainter(this);
-
-    myIndentsModel = new IndentsModelImpl(this);
-
-    myState.setVerticalScrollBarOrientation(VERTICAL_SCROLLBAR_RIGHT);
-
-    setHighlighter(highlighter == null ? new NullEditorHighlighter() : highlighter);
-
-    FoldingPopupManager popupManager = new FoldingPopupManager(myDisposable);
-    addEditorMouseListener(popupManager);
-    addEditorMouseMotionListener(popupManager);
-
-    myEditorComponent = new EditorComponentImpl(this);
-    myVerticalScrollBar = (MyScrollBar)myScrollPane.getVerticalScrollBar();
-    if (shouldScrollBarBeOpaque()) {
-      myVerticalScrollBar.setOpaque(true);
-    }
-    myPanel = new JPanel();
-
-    myPanel.putClientProperty(UIUtil.NOT_IN_HIERARCHY_COMPONENTS, (Iterable<? extends Component>)(Iterable<JComponent>)() -> {
-      JComponent component = getPermanentHeaderComponent();
-      if (component != null && component.getParent() == null) {
-        return Collections.singleton(component).iterator();
+    boolean constructed = false;
+    try {
+      myProject = project;
+      myDocument = (DocumentEx)document;
+      myElfDocument = ElfFeatureFlag.isEnabled() ? (DocumentEx)Elf.getElf().getElfDocument(document) : myDocument;
+      myCoroutineScope = EditorCoroutineScopes.createEditorScope(myProject, myDisposable);
+      myVirtualFile = file;
+      myState = new EditorState();
+      myState.refreshAll();
+      EditorColorsScheme boundColorScheme = createBoundColorSchemeDelegate(null);
+      if (boundColorScheme instanceof EditorColorSchemeDelegate delegate) {
+        myScheme = delegate;
+      } else {
+        LOG.warn("createBoundColorSchemeDelegate created delegate of type '%s'. Will wrap it with MyColorSchemeDelegate".formatted(boundColorScheme.getClass()), new Throwable());
+        myScheme = new EditorColorSchemeDelegate(this, boundColorScheme);
       }
-      return Collections.emptyIterator();
-    });
-    myPanel.putClientProperty(DslComponentProperty.VERTICAL_COMPONENT_GAP, VerticalComponentGap.BOTH);
+      myScrollPane = new MyScrollPane(); // create UI after scheme initialization
+      myScrollPane.setBackground(JBColor.lazy(this::getBackgroundColor));
+      myVerticalScrollBar = (MyScrollBar)myScrollPane.getVerticalScrollBar();
+      myState.setViewer(viewer);
+      myKind = kind;
+      mySettings = new SettingsImpl(this, kind, project);
 
-    myHeaderPanel = new EditorHeaderPanel(this);
-    myGutterComponent = new EditorGutterComponentImpl(this);
-    myGutterComponent.putClientProperty(ColorKey.FUNCTION_KEY, (Function<ColorKey, Color>)key -> getColorsScheme().getColor(key));
-    initComponent();
+      MarkupModelEx documentMarkup = (MarkupModelEx)DocumentMarkupModel.forDocument(myDocument, myProject, true);
 
-    myStickyLinesManager = createStickyLinesPanel();
-    if (myStickyLinesManager != null) {
-      // remove the status component from the scroll pane and place it on the layered pane where the sticky panel lives,
-      // otherwise the sticky panel would overlap the status
-      myScrollPane.placeStatusOnTopOfStickyPanel();
+      mySelectionModel = new SelectionModelImpl(this);
+      myMarkupModel = new EditorMarkupModelImpl(this);
+      myDocumentFilteringMarkupModel = new EditorFilteringMarkupModelEx(this, documentMarkup);
+      myFoldingModel = new FoldingModelImpl(this);
+      myCaretModel = new CaretModelImpl(this);
+      myScrollingModel = new ScrollingModelImpl(this);
+      myInlayModel = new InlayModelImpl(this);
+      Disposer.register(myCaretModel, myInlayModel);
+      if (CustomWrapModel.isCustomWrapsSupportEnabled()) {
+        var model = new CustomWrapModelImpl(this);
+        Disposer.register(myCaretModel, model);
+        myCustomWrapModel = model;
+      }
+      else {
+        myCustomWrapModel = EmptyCustomWrapModel.INSTANCE;
+      }
+      mySoftWrapModel = new SoftWrapModelImpl(this);
+
+      myCommandProcessor = CommandProcessor.getInstance();
+
+      myImmediatePainter = new ImmediatePainter(this);
+
+      myMarkupRepainter = new EditorMarkupRepainter(this);
+
+      myIndentsModel = new IndentsModelImpl(this);
+
+      myState.setVerticalScrollBarOrientation(VERTICAL_SCROLLBAR_RIGHT);
+
+      setHighlighter(highlighter == null ? new NullEditorHighlighter() : highlighter);
+
+      FoldingPopupManager popupManager = new FoldingPopupManager(myDisposable);
+      addEditorMouseListener(popupManager);
+      addEditorMouseMotionListener(popupManager);
+
+      myEditorComponent = new EditorComponentImpl(this);
+      if (shouldScrollBarBeOpaque()) {
+        myVerticalScrollBar.setOpaque(true);
+      }
+      myPanel = new JPanel();
+
+      myPanel.putClientProperty(UIUtil.NOT_IN_HIERARCHY_COMPONENTS, (Iterable<? extends Component>)(Iterable<JComponent>)() -> {
+        JComponent component = getPermanentHeaderComponent();
+        if (component != null && component.getParent() == null) {
+          return Collections.singleton(component).iterator();
+        }
+        return Collections.emptyIterator();
+      });
+      myPanel.putClientProperty(DslComponentProperty.VERTICAL_COMPONENT_GAP, VerticalComponentGap.BOTH);
+
+      myHeaderPanel = new EditorHeaderPanel(this);
+      myGutterComponent = new EditorGutterComponentImpl(this);
+      myGutterComponent.putClientProperty(ColorKey.FUNCTION_KEY, (Function<ColorKey, Color>)key -> getColorsScheme().getColor(key));
+      initComponent();
+
+      myStickyLinesManager = createStickyLinesPanel();
+      if (myStickyLinesManager != null) {
+        // remove the status component from the scroll pane and place it on the layered pane where the sticky panel lives,
+        // otherwise the sticky panel would overlap the status
+        myScrollPane.placeStatusOnTopOfStickyPanel();
+      }
+
+      myFocusModeModel = new FocusModeModel(this);
+      Disposer.register(myDisposable, myFocusModeModel);
+
+      myEditorModel = new EditorModelImpl(this);
+
+      myPainterCache = new EditorPainterCache(this);
+      caretMutator = new EditorCaretMutator(this);
+      myView = new EditorView(this, myEditorModel, myPainterCache);
+      Disposer.register(myDisposable, myPainterCache);
+      Disposer.register(myDisposable, caretMutator);
+
+      myTextDrawingCallback = new EditorTextDrawingCallback(myView);
+
+      myView.reinitSettings();
+
+      if (LOG.isDebugEnabled()) {
+        float scaledEditorFontSize = UISettingsUtils.getInstance().getScaledEditorFontSize();
+        int currentFontSize = myScheme.getEditorFontSize();
+        LOG.debug(String.format(
+          "Creating editor view of type %s.\nCurrent font size: %d\nScaled font size: %f",
+          kind, currentFontSize, scaledEditorFontSize));
+      }
+      myScheme.setEditorFontSize(UISettingsUtils.getInstance().getScaledEditorFontSize());
+
+      myGutterComponent.updateSize();
+      myEditorComponent.setSize(getPreferredSize());
+
+      myLineExtensions = new EditorLineExtensions(myView, myProject, myVirtualFile);
+
+      updateCaretCursor();
+
+      if (!ApplicationManager.getApplication().isHeadlessEnvironment() && SystemInfoRt.isMac && SystemInfo.isJetBrainsJvm) {
+        MacGestureSupportInstaller.installOnComponent(getComponent(), _ -> myForcePushHappened = true);
+      }
+
+      myPopupHandlers.add(new DefaultPopupHandler());
+
+      myScrollingPositionKeeper = new EditorScrollingPositionKeeper(this);
+      Disposer.register(myDisposable, myScrollingPositionKeeper);
+
+      addListeners();
+      myMarkupRepainter.resolveExistingFontFamilies(myDocumentFilteringMarkupModel.getDelegate());
+      constructed = true;
     }
-
-    myFocusModeModel = new FocusModeModel(this);
-    Disposer.register(myDisposable, myFocusModeModel);
-
-    myEditorModel = new EditorModelImpl(this);
-
-    myPainterCache = new EditorPainterCache(this);
-    caretMutator = new EditorCaretMutator(this);
-    myView = new EditorView(this, myEditorModel, myPainterCache);
-    Disposer.register(myDisposable, myPainterCache);
-    Disposer.register(myDisposable, caretMutator);
-
-    myTextDrawingCallback = new EditorTextDrawingCallback(myView);
-
-    myView.reinitSettings();
-
-    if (LOG.isDebugEnabled()) {
-      float scaledEditorFontSize = UISettingsUtils.getInstance().getScaledEditorFontSize();
-      int currentFontSize = myScheme.getEditorFontSize();
-      LOG.debug(String.format(
-        "Creating editor view of type %s.\nCurrent font size: %d\nScaled font size: %f",
-        kind, currentFontSize, scaledEditorFontSize));
+    finally {
+      if (!constructed) {
+        releaseAfterFailedConstruction();
+      }
     }
-    myScheme.setEditorFontSize(UISettingsUtils.getInstance().getScaledEditorFontSize());
-
-    myGutterComponent.updateSize();
-    myEditorComponent.setSize(getPreferredSize());
-
-    myLineExtensions = new EditorLineExtensions(myView, myProject, myVirtualFile);
-
-    updateCaretCursor();
-
-    if (!ApplicationManager.getApplication().isHeadlessEnvironment() && SystemInfoRt.isMac && SystemInfo.isJetBrainsJvm) {
-      MacGestureSupportInstaller.installOnComponent(getComponent(), _ -> myForcePushHappened = true);
-    }
-
-    myPopupHandlers.add(new DefaultPopupHandler());
-
-    myScrollingPositionKeeper = new EditorScrollingPositionKeeper(this);
-    Disposer.register(myDisposable, myScrollingPositionKeeper);
-
-    addListeners();
-    myMarkupRepainter.resolveExistingFontFamilies(myDocumentFilteringMarkupModel.getDelegate());
   }
 
   private void addListeners() {
@@ -1566,6 +1576,34 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
       errorStripeDelayedRepaintAlarm.dispose();
       EditorView.reportInsetsMismatch(insetsMismatchBeforeRelease);
     });
+  }
+
+  /**
+   * Releases the parts that the constructor created before it failed, in the order of {@link #release()}.
+   */
+  private void releaseAfterFailedConstruction() {
+    executeNonCancelableBlock(() -> {
+      myTraceableDisposable.kill(null);
+      isReleased = true;
+      disposeIfCreated(caretMutator, Disposer::dispose);
+      disposeIfCreated(myPainterCache, Disposer::dispose);
+      disposeIfCreated(myFoldingModel, FoldingModelImpl::dispose);
+      disposeIfCreated(myMarkupModel, EditorMarkupModelImpl::dispose);
+      disposeIfCreated(myScrollingModel, ScrollingModelImpl::dispose);
+      disposeIfCreated(myCaretModel, Disposer::dispose);
+      disposeIfCreated(mySoftWrapModel, Disposer::dispose);
+      disposeIfCreated(myView, Disposer::dispose);
+      Disposer.dispose(myDisposable);
+    });
+  }
+
+  /**
+   * Disposes {@code part} if it exists. The {@link Disposer} logs a failure, so the next parts are still disposed.
+   */
+  private static <T> void disposeIfCreated(@Nullable T part, Consumer<? super T> disposal) {
+    if (part != null) {
+      Disposer.dispose(() -> disposal.accept(part));
+    }
   }
 
   private void clearCaretThread() {

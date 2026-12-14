@@ -75,6 +75,7 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
   };
 
   private final ChangeListener viewportChangeListener = new MyChangeListener();
+  private boolean listenersInstalled; // initListeners() has run, so dispose() has listeners to remove
 
   ScrollingModelImpl(EditorImpl editor) {
     this(new DefaultEditorSupplier(editor));
@@ -88,6 +89,7 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
   void initListeners() {
     supplier.getScrollPane().getViewport().addChangeListener(viewportChangeListener);
     supplier.getEditor().getElfDocument().addDocumentListener(documentListener);
+    listenersInstalled = true;
   }
 
   /**
@@ -349,8 +351,14 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
     return request;
   }
 
+  /**
+   * Removes the listeners that {@link #initListeners()} has added.
+   */
   @ApiStatus.Internal
   public void dispose() {
+    if (!listenersInstalled) {
+      return;
+    }
     supplier.getEditor().getElfDocument().removeDocumentListener(documentListener);
     supplier.getScrollPane().getViewport().removeChangeListener(viewportChangeListener);
   }
