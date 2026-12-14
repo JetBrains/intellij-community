@@ -14,6 +14,7 @@ import com.intellij.platform.feedback.impl.bundle.CommonFeedbackBundle
 import com.intellij.platform.feedback.impl.submitFeedback
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.ui.ScreenUtil
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.Panel
@@ -30,12 +31,15 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.awt.Dimension
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.Action
 import javax.swing.JComponent
 
 /** This number should be increased when [BlockBasedFeedbackDialog] fields changing */
 const val BLOCK_BASED_FEEDBACK_VERSION = 1
+
+private const val MAX_SCREEN_HEIGHT_FRACTION = 0.7
 
 /**
  * The base class for building feedback dialogs.
@@ -122,11 +126,23 @@ abstract class BlockBasedFeedbackDialog<T : SystemDataJsonSerializable>(
       dialog.border = JBEmptyBorder(0, 10, 0, 10)
     }
 
-    val scrollablePane = JBScrollPane(
+    val scrollablePane = object : JBScrollPane(
       mainPanel,
       JBScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
       JBScrollPane.HORIZONTAL_SCROLLBAR_NEVER
-    ).apply {
+    ) {
+      // DialogWrapper.fitToScreen does nothing on Wayland, so a long form must limit its own height
+      override fun getPreferredSize(): Dimension {
+        val size = super.getPreferredSize()
+        val screen = graphicsConfiguration?.let(ScreenUtil::getScreenRectangle) ?: return size
+        val maxHeight = (screen.height * MAX_SCREEN_HEIGHT_FRACTION).toInt()
+        if (maxHeight > 0 && size.height > maxHeight) {
+          size.height = maxHeight
+          size.width += verticalScrollBar.preferredSize.width
+        }
+        return size
+      }
+    }.apply {
       border = JBUI.Borders.empty()
     }
 
