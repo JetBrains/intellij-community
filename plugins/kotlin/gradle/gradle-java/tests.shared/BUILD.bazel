@@ -231,7 +231,6 @@ jvm_library(
         "//plugins/junit",
         "//plugins/groovy/testFramework",
         "//plugins/kotlin/highlighting/highlighting-minimal:kotlin-highlighting-minimal",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/external-system-api/testFramework",
