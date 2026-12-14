@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk.add.v2
 
+import com.jetbrains.python.run.parsePathOnEel
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.intellij.execution.target.BrowsableTargetEnvironmentType
 import com.intellij.execution.target.TargetBrowserHints
@@ -37,7 +38,6 @@ import com.intellij.platform.eel.provider.equalsMayBeUsingMachine
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.localEel
 import com.intellij.platform.eel.provider.toEelApi
-import com.intellij.platform.eel.provider.utils.Path
 import com.intellij.python.community.execService.Args
 import com.intellij.python.community.execService.BinOnEel
 import com.intellij.python.community.execService.BinOnTarget
@@ -238,23 +238,8 @@ data class EelFileSystem(
   }
 
   override fun parsePath(raw: String): PyResult<PathHolder.Eel> {
-    val mayBeFull = try {
-      Path(raw)
-    }
-    catch (_: InvalidPathException) {
-      null
-    }
-    if (mayBeFull != null && mayBeFull.getEelDescriptor().equalsMayBeUsingMachine(eelDescriptor)) {
-      return PyResult.success(PathHolder.Eel(mayBeFull))
-    }
-    else {
-      try {
-        return PyResult.success(PathHolder.Eel(Path(raw, eelDescriptor)))
-      }
-      catch (_: InvalidPathException) {
-        return PyResult.localizedError(PySdkBundle.message("path.validation.invalid", raw))
-      }
-    }
+    val path = parsePathOnEel(raw, eelDescriptor) ?: return PyResult.localizedError(PySdkBundle.message("path.validation.invalid", raw))
+    return PyResult.success(PathHolder.Eel(path))
   }
 
   override suspend fun validateExecutable(path: PathHolder.Eel): PyResult<Unit> {
