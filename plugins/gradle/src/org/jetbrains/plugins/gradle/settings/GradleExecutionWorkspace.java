@@ -9,8 +9,6 @@ import org.gradle.tooling.model.idea.IdeaModule;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.plugins.gradle.service.project.GradleProjectResolverUtil;
-import org.jetbrains.plugins.gradle.service.project.ProjectResolverContext;
 
 import java.io.File;
 import java.io.Serializable;
@@ -59,7 +57,7 @@ public class GradleExecutionWorkspace implements Serializable {
         return possiblePairs.get(0).first.getData();
       }
       else if (possiblePairs.size() > 1) {
-        LOG.warn("Detected duplicate idea module names during import. Use Gradle 4.0+ or consider renaming in Gradle: " + possiblePairs);
+        LOG.warn("Detected duplicate idea module names during import. Consider renaming in Gradle: " + possiblePairs);
         return possiblePairs.get(0).first.getData();
       }
     }
@@ -75,16 +73,6 @@ public class GradleExecutionWorkspace implements Serializable {
   @ApiStatus.Experimental
   public @Nullable ModuleData findModuleDataByModuleId(@NotNull String moduleId) {
     final Pair<DataNode<ModuleData>, IdeaModule> pair = myModuleIdIndex.get(moduleId);
-    if (pair != null) {
-      return pair.first.getData();
-    }
-    return null;
-  }
-
-  public @Nullable ModuleData findModuleDataByModule(@NotNull ProjectResolverContext resolverContext,
-                                                     @NotNull IdeaModule dependencyModule) {
-    final String id = GradleProjectResolverUtil.getModuleId(resolverContext, dependencyModule);
-    final Pair<DataNode<ModuleData>, IdeaModule> pair = myModuleIdIndex.get(id);
     if (pair != null) {
       return pair.first.getData();
     }

@@ -1,15 +1,12 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.service.project;
 
-import com.intellij.build.events.MessageEvent;
-import com.intellij.build.issue.BuildIssue;
 import com.intellij.gradle.toolingExtension.impl.model.buildScriptClasspathModel.GradleBuildScriptClasspathModelProvider;
 import com.intellij.gradle.toolingExtension.impl.model.projectModel.GradleExternalProjectModelProvider;
 import com.intellij.gradle.toolingExtension.impl.model.sourceSetDependencyModel.GradleSourceSetDependencyModelProvider;
 import com.intellij.gradle.toolingExtension.impl.model.sourceSetModel.GradleSourceSetModelProvider;
 import com.intellij.gradle.toolingExtension.impl.model.taskModel.GradleTaskModelProvider;
 import com.intellij.gradle.toolingExtension.impl.model.util.turnOffDefaultTasksModel.GradleTurnOffDefaultTasksModelProvider;
-import com.intellij.gradle.toolingExtension.util.GradleVersionUtil;
 import com.intellij.openapi.application.ApplicationNamesInfo;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.externalSystem.model.ConfigurationDataImpl;
@@ -43,7 +40,6 @@ import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.io.FileUtilRt;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.util.ReflectionUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.FileCollectionFactory;
 import com.intellij.util.containers.MultiMap;
@@ -52,7 +48,6 @@ import com.intellij.util.execution.ParametersListUtil;
 import org.gradle.tooling.model.DomainObjectSet;
 import org.gradle.tooling.model.GradleModuleVersion;
 import org.gradle.tooling.model.GradleTask;
-import org.gradle.tooling.model.UnsupportedMethodException;
 import org.gradle.tooling.model.idea.IdeaCompilerOutput;
 import org.gradle.tooling.model.idea.IdeaContentRoot;
 import org.gradle.tooling.model.idea.IdeaDependency;
@@ -95,8 +90,6 @@ import org.jetbrains.plugins.gradle.util.GradleModuleData;
 import org.jetbrains.plugins.gradle.util.GradleUtil;
 
 import java.io.File;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -239,13 +232,9 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
   }
 
   private static void populateBuildScriptSource(@NotNull IdeaModule ideaModule, @NotNull DataNode<? extends ModuleData> mainModuleNode) {
-    try {
-      File buildScriptSource = ideaModule.getGradleProject().getBuildScript().getSourceFile();
-      GradleProjectBuildScriptData buildProjectData = new GradleProjectBuildScriptData(buildScriptSource);
-      mainModuleNode.createChild(GradleProjectBuildScriptData.KEY, buildProjectData);
-    }
-    catch (UnsupportedMethodException ignore) {
-    }
+    File buildScriptSource = ideaModule.getGradleProject().getBuildScript().getSourceFile();
+    GradleProjectBuildScriptData buildProjectData = new GradleProjectBuildScriptData(buildScriptSource);
+    mainModuleNode.createChild(GradleProjectBuildScriptData.KEY, buildProjectData);
   }
 
   private static String @NotNull [] getIdeModuleGroup(String moduleName, IdeaModule gradleModule) {
@@ -315,9 +304,6 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
       File rootDirectory = gradleContentRoot.getRootDirectory();
       if (rootDirectory == null) continue;
 
-      boolean oldGradle = false;
-
-
       String contentRootPath = FileUtil.toCanonicalPath(rootDirectory.getPath());
 
       // don't add content root if one of source sets already have this content root
@@ -340,33 +326,17 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
       if (!resolverCtx.isResolveModulePerSourceSet() || sourceSetsAreNotConfigured) {
         List<? extends IdeaSourceDirectory> sourceDirectories = gradleContentRoot.getSourceDirectories().getAll();
         List<? extends IdeaSourceDirectory> testDirectories = gradleContentRoot.getTestDirectories().getAll();
-        List<? extends IdeaSourceDirectory> resourceDirectories = Collections.emptyList();
-        List<? extends IdeaSourceDirectory> testResourceDirectories = Collections.emptyList();
-        try {
-          final Set<File> notResourceDirs = collectExplicitNonResourceDirectories(externalProject);
+        List<? extends IdeaSourceDirectory> resourceDirectories = gradleContentRoot.getResourceDirectories().getAll();
+        List<? extends IdeaSourceDirectory> testResourceDirectories = gradleContentRoot.getTestResourceDirectories().getAll();
 
-          resourceDirectories = gradleContentRoot.getResourceDirectories().getAll();
-          removeDuplicateResources(sourceDirectories, resourceDirectories, notResourceDirs);
-          testResourceDirectories = gradleContentRoot.getTestResourceDirectories().getAll();
-          removeDuplicateResources(testDirectories, testResourceDirectories, notResourceDirs);
-        }
-        catch (UnsupportedMethodException e) {
-          oldGradle = true;
-          // org.gradle.tooling.model.idea.IdeaContentRoot.getResourceDirectories/getTestResourceDirectories methods supported since Gradle 4.7
-          LOG.debug(e.getMessage());
+        final Set<File> notResourceDirs = collectExplicitNonResourceDirectories(externalProject);
+        removeDuplicateResources(sourceDirectories, resourceDirectories, notResourceDirs);
+        removeDuplicateResources(testDirectories, testResourceDirectories, notResourceDirs);
 
-          if (externalProject == null) {
-            populateContentRoot(contentRootIndex, ExternalSystemSourceType.SOURCE, gradleContentRoot.getSourceDirectories());
-            populateContentRoot(contentRootIndex, ExternalSystemSourceType.TEST, gradleContentRoot.getTestDirectories());
-          }
-        }
-
-        if (!oldGradle) {
-          populateContentRoot(contentRootIndex, ExternalSystemSourceType.SOURCE, sourceDirectories);
-          populateContentRoot(contentRootIndex, ExternalSystemSourceType.TEST, testDirectories);
-          populateContentRoot(contentRootIndex, ExternalSystemSourceType.RESOURCE, resourceDirectories);
-          populateContentRoot(contentRootIndex, ExternalSystemSourceType.TEST_RESOURCE, testResourceDirectories);
-        }
+        populateContentRoot(contentRootIndex, ExternalSystemSourceType.SOURCE, sourceDirectories);
+        populateContentRoot(contentRootIndex, ExternalSystemSourceType.TEST, testDirectories);
+        populateContentRoot(contentRootIndex, ExternalSystemSourceType.RESOURCE, resourceDirectories);
+        populateContentRoot(contentRootIndex, ExternalSystemSourceType.TEST_RESOURCE, testResourceDirectories);
       }
     }
     Set<String> existsContentRoots = new LinkedHashSet<>();
@@ -726,7 +696,7 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
 
     for (GradleTask task : gradleModule.getGradleProject().getTasks()) {
       String taskName = task.getName();
-      String taskGroup = getTaskGroup(task);
+      String taskGroup = task.getGroup();
       if (taskName == null || taskName.trim().isEmpty() || isIdeaTask(taskName, taskGroup)) {
         continue;
       }
@@ -758,17 +728,6 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
     var moduleConfigPath = gradleModuleData.getGradleProjectDir();
     var directoryToRunTask = gradleModuleData.getDirectoryToRunTask();
     return directoryToRunTask.equals(moduleConfigPath);
-  }
-
-  private static @Nullable String getTaskGroup(GradleTask task) {
-    String taskGroup;
-    try {
-      taskGroup = task.getGroup();
-    }
-    catch (UnsupportedMethodException e) {
-      taskGroup = null;
-    }
-    return taskGroup;
   }
 
   @Override
@@ -838,9 +797,6 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
           dirSourceType = generatedType != null ? generatedType : dirSourceType;
         }
       }
-      catch (UnsupportedMethodException e) {
-        LOG.warn(e.getMessage());
-      }
       catch (Throwable e) {
         LOG.debug(e);
       }
@@ -882,17 +838,6 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
     throws IllegalStateException {
 
     final GradleExecutionSettings gradleExecutionSettings = resolverContext.getSettings();
-    if (GradleVersionUtil.isGradleOlderThan(resolverContext.getGradleVersion(), "4.0")) {
-      final IdeaModule dependencyModule = getDependencyModuleByReflection(dependency);
-      if (dependencyModule != null) {
-        final ModuleData moduleData =
-          gradleExecutionSettings.getExecutionWorkspace().findModuleDataByModule(resolverContext, dependencyModule);
-        if (moduleData != null) {
-          return new ModuleDependencyData(ownerModule.getData(), moduleData);
-        }
-      }
-    }
-
 
     final String moduleName = dependency.getTargetModuleName();
 
@@ -910,20 +855,6 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
       "Can't parse gradle module dependency '%s'. Reason: no module with such name (%s) is found. Registered modules: %s",
       dependency, moduleName, registeredModulesIndex.keySet()
     ));
-  }
-
-  private static @Nullable IdeaModule getDependencyModuleByReflection(@NotNull IdeaModuleDependency dependency) {
-    Method getDependencyModule = ReflectionUtil.getMethod(dependency.getClass(), "getDependencyModule");
-    if (getDependencyModule != null) {
-      try {
-        Object result = getDependencyModule.invoke(dependency);
-        return (IdeaModule)result;
-      }
-      catch (IllegalAccessException | InvocationTargetException e) {
-        LOG.info("Failed to get dependency module for [" + dependency + "]", e);
-      }
-    }
-    return null;
   }
 
   private @NotNull LibraryDependencyData buildDependency(@NotNull IdeaModule gradleModule,
@@ -950,13 +881,7 @@ public final class CommonGradleProjectResolverExtension extends AbstractProjectR
 
     if (moduleVersion == null) {
       if (binaryPath.isFile()) {
-        boolean isModuleLocalLibrary = false;
-        try {
-          isModuleLocalLibrary = FileUtil.isAncestor(gradleModule.getGradleProject().getProjectDirectory(), binaryPath, false);
-        }
-        catch (UnsupportedMethodException e) {
-          // ignore, generate project-level library for the dependency
-        }
+        boolean isModuleLocalLibrary = FileUtil.isAncestor(gradleModule.getGradleProject().getProjectDirectory(), binaryPath, false);
         if (isModuleLocalLibrary) {
           level = LibraryLevel.MODULE;
         }
