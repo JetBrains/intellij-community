@@ -29,6 +29,8 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.TextEditor
+import com.intellij.openapi.fileEditor.impl.EditorComposite
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
@@ -112,33 +114,46 @@ open class SelectInProjectViewImpl(
     }
   }
 
+  /** Selects the file of the selected editor of [composite]. The project of [composite] gives the file. */
+  fun selectInCurrentTarget(composite: EditorComposite, invokedManually: Boolean) {
+    invokeWithSemaphore("SelectInProjectViewImpl.selectInCurrentTarget") {
+      if (LOG.isDebugEnabled) {
+        LOG.debug("selectInCurrentTarget: composite=$composite, invokedManually=$invokedManually")
+      }
+      val editorsToCheck = listOfNotNull(composite.selectedEditor?.let { composite.project to it })
+      selectInCurrentTarget(invokedManually, editorsToCheck)
+    }
+  }
+
   private suspend fun doSelectInCurrentTarget(fileEditor: FileEditor?, invokedManually: Boolean) {
       if (LOG.isDebugEnabled) {
         LOG.debug("doSelectInCurrentTarget: fileEditor=$fileEditor, invokedManually=$invokedManually")
       }
-      val editorsToCheck = if (fileEditor == null) allEditors() else listOf(fileEditor)
+      // A given editor comes from a change of the selected tab of this project, see ProjectViewImpl.MyAutoScrollFromSourceHandler.
+      val editorsToCheck = if (fileEditor == null) allEditors() else listOf(project to fileEditor)
       selectInCurrentTarget(invokedManually, editorsToCheck)
   }
 
-  private suspend fun selectInCurrentTarget(invokedManually: Boolean, editorsToCheck: List<FileEditor>) {
-    for (fileEditor in editorsToCheck) {
+  /** Each entry of [editorsToCheck] is a file editor and the project whose file editor manager holds it. */
+  private suspend fun selectInCurrentTarget(invokedManually: Boolean, editorsToCheck: List<Pair<Project, FileEditor>>) {
+    for ((editorProject, fileEditor) in editorsToCheck) {
       if (
         !invokedManually &&
         AdvancedSettings.getBoolean("project.view.do.not.autoscroll.to.libraries") &&
-        readAction { fileEditor.file?.let { file -> ProjectFileIndex.getInstance(project).isInLibrary(file) } == true }
+        readAction { fileEditor.file?.let { file -> ProjectFileIndex.getInstance(editorProject).isInLibrary(file) } == true }
       ) {
         if (LOG.isDebugEnabled) {
           LOG.debug("Skipping $fileEditor because the file is in a library and autoscroll to libraries is off")
         }
         continue
       }
-      val psiFilePointer = getPsiFilePointer(fileEditor)
+      val psiFilePointer = getPsiFilePointer(editorProject, fileEditor)
       if (psiFilePointer != null) {
         if (LOG.isDebugEnabled) {
           LOG.debug("Trying to select using $fileEditor with psiFilePointer=$psiFilePointer")
         }
         withContext(Dispatchers.EDT) {
-          val selectInContext = createSelectInContext(psiFilePointer, fileEditor)
+          val selectInContext = createSelectInContext(editorProject, psiFilePointer, fileEditor)
           if (LOG.isDebugEnabled) {
             LOG.debug("Created select-in context and delegating to it: $selectInContext")
           }
@@ -149,15 +164,27 @@ open class SelectInProjectViewImpl(
     }
   }
 
-  private suspend fun allEditors(): List<FileEditor> = withContext(Dispatchers.EDT) {
-    val fileEditorManager = project.serviceAsync<FileEditorManager>()
-    val result = mutableListOf<FileEditor?>()
-    result.add(fileEditorManager.selectedEditor)
-    result.addAll(fileEditorManager.selectedEditors)
-    result.filterNotNull()
+  /**
+   * The selected editors of the frame and their projects: the selected tab first, then the selected tab of each window.
+   *
+   * The tabs of a frame can belong to several projects, see [WorkspaceFileEditorManager], and the file editor manager of
+   * one project answers only for its own tabs. So the workspace manager gives the selection, and each composite gives
+   * its project.
+   *
+   * A remote client has tabs of its own, outside of the tree, see [com.intellij.openapi.fileEditor.ClientFileEditorManager].
+   * Its selection comes from the file editor manager of the project.
+   */
+  private suspend fun allEditors(): List<Pair<Project, FileEditor>> = withContext(Dispatchers.EDT) {
+    if (!ClientId.isCurrentlyUnderLocalId) {
+      val fileEditorManager = project.serviceAsync<FileEditorManager>()
+      return@withContext (listOfNotNull(fileEditorManager.selectedEditor) + fileEditorManager.selectedEditors).distinct().map { project to it }
+    }
+    val workspaceManager = WorkspaceFileEditorManager.getInstanceAsync(project)
+    val composites = listOfNotNull(workspaceManager.selectedComposite) + workspaceManager.selectedComposites
+    composites.mapNotNull { composite -> composite.selectedEditor?.let { composite.project to it } }.distinct()
   }
 
-  private suspend fun getPsiFilePointer(fileEditor: FileEditor): SmartPsiElementPointer<PsiFile>? =
+  private suspend fun getPsiFilePointer(project: Project, fileEditor: FileEditor): SmartPsiElementPointer<PsiFile>? =
     withContext(Dispatchers.EDT) {
       if (fileEditor is TextEditor) {
         fileEditor.nullIfInvalid()?.editor?.nullIfDisposed()?.let { editor ->
@@ -182,7 +209,7 @@ open class SelectInProjectViewImpl(
       }
     }
 
-  private fun createSelectInContext(psiFilePointer: SmartPsiElementPointer<PsiFile>, fileEditor: FileEditor): SelectInContext {
+  private fun createSelectInContext(project: Project, psiFilePointer: SmartPsiElementPointer<PsiFile>, fileEditor: FileEditor): SelectInContext {
     val dataContext = DataManager.getInstance().getDataContext(fileEditor.component)
     val providedSelectInContext = dataContext.getData(SelectInContext.DATA_KEY)
     return when {
@@ -378,7 +405,7 @@ open class SelectInProjectViewImpl(
 
 private suspend fun SelectInContext.selectInCurrentTarget(project: Project, requestFocus: Boolean) {
   if (this is SimpleSelectInContext) {
-    selectInCurrentTarget(requestFocus) // simple, but overridable
+    selectInCurrentTarget(project, requestFocus) // simple, but overridable
   }
   else {
     simpleSelectInCurrentTarget(project, requestFocus)
@@ -404,8 +431,9 @@ private open class SimpleSelectInContext(
     project.serviceOrNull<FileEditorManager>()?.openFile (virtualFile, false)?.firstOrNull()
   }
 
-  open suspend fun selectInCurrentTarget(requestFocus: Boolean) {
-    simpleSelectInCurrentTarget(project, requestFocus)
+  /** Selects in the current target of the project view of [viewProject]. A frame guest has no project view, and its frame owner shows its files. */
+  open suspend fun selectInCurrentTarget(viewProject: Project, requestFocus: Boolean) {
+    simpleSelectInCurrentTarget(viewProject, requestFocus)
   }
 
   override fun toString(): String {
@@ -422,7 +450,7 @@ private class EditorSelectInContext(
 
   private val editor: Editor = fileEditor.editor
 
-  override suspend fun selectInCurrentTarget(requestFocus: Boolean) {
+  override suspend fun selectInCurrentTarget(viewProject: Project, requestFocus: Boolean) {
     withContext(Dispatchers.EDT) {
       while (true) {
         if (editor.isDisposed) {
@@ -444,7 +472,7 @@ private class EditorSelectInContext(
         }
         val newOffset = writeIntentReadAction { editor.caretModel.offset }
         if (newOffset == offset && PsiDocumentManager.getInstance(project).isCommitted(editor.document)) {
-          super.selectInCurrentTarget(requestFocus)
+          super.selectInCurrentTarget(viewProject, requestFocus)
           break
         }
       }

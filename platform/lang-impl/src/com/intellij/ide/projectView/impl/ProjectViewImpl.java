@@ -59,7 +59,9 @@ import com.intellij.openapi.extensions.TechnologyAwareProjectExtensionPointName;
 import com.intellij.openapi.extensions.TechnologyFilter;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.impl.EditorComposite;
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager;
 import com.intellij.openapi.module.GeneralModuleType;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
@@ -2195,26 +2197,25 @@ public class ProjectViewImpl extends ProjectView implements PersistentStateCompo
     // And no, there's no way to prevent that temporary focus.
     // See com.intellij.openapi.fileEditor.impl.EditorsSplitters.MyFocusWatcher for the gore details.
     SwingUtilities.invokeLater(() -> {
-      selectOpenedFile(getLastFocusedEditor());
+      EditorComposite lastFocused = getLastFocusedComposite();
+      if (lastFocused != null && lastFocused.getSelectedEditor() != null) {
+        LOG.debug("Invoking scroll from source because Select Opened File was performed manually");
+        project.getService(SelectInProjectViewImpl.class).selectInCurrentTarget(lastFocused, true);
+      }
+      else {
+        selectOpenedFile();
+      }
     });
   }
 
   @ApiStatus.Internal
   public void selectOpenedFile() {
-    selectOpenedFile(null);
-  }
-
-  private void selectOpenedFile(@Nullable FileEditor editor) {
     LOG.debug("Invoking scroll from source because Select Opened File was performed manually");
-    autoScrollFromSourceHandler.scrollFromSource(editor, true);
+    autoScrollFromSourceHandler.scrollFromSource(null, true);
   }
 
-  private @Nullable FileEditor getLastFocusedEditor() {
-    FileEditor result = null;
-    var fileEditorManager = FileEditorManager.getInstance(project);
-    if (fileEditorManager instanceof FileEditorManagerImpl fileEditorManagerImpl) {
-      result = fileEditorManagerImpl.getLastFocusedEditor();
-    }
+  private @Nullable EditorComposite getLastFocusedComposite() {
+    EditorComposite result = WorkspaceFileEditorManager.getInstance(project).getLastFocusedComposite();
     if (result != null) {
       if (LOG.isDebugEnabled()) {
         LOG.debug(

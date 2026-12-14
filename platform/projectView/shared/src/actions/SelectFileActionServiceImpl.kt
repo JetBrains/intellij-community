@@ -22,6 +22,7 @@ import com.intellij.openapi.keymap.KeymapUtil.getFirstKeyboardShortcutText
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.wm.ToolWindowId.PROJECT_VIEW
 import com.intellij.openapi.wm.ex.WindowManagerEx
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.ui.ComponentUtil
 
 private const val SELECT_CONTEXT_FILE = "SelectInProjectView"
@@ -107,6 +108,10 @@ internal class SelectFileActionServiceImpl : SelectFileActionService {
     return Selector(target, context)
   }
 
+  /**
+   * The Project View that shows the button. In the classic view, the project of the event can be a frame guest, which has
+   * no Project View: the Project View of its frame owner shows its files.
+   */
   private fun getView(event: AnActionEvent): View? {
     return if (isProjectViewSplit()) {
       event.project
@@ -115,7 +120,7 @@ internal class SelectFileActionServiceImpl : SelectFileActionService {
     }
     else {
       // do not force init of ProjectView from action update
-      event.project
+      IdeFrameGuests.frameOwnerOf(event)
         ?.let { project -> ProjectView.getInstanceIfCreated(project) as? ProjectViewImpl }
         ?.let { impl -> LegacyView(impl) }
     }
