@@ -16,6 +16,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
@@ -54,11 +55,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.job
@@ -242,8 +245,60 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
       return
     }
 
-    val task = InitialDumbTaskRequiredForSmartMode(project)
-    queueTask(task)
+    // A project waits for its first enabled technology that needs the backend.
+    // UNDISPATCHED queues the task before the call returns when there is no wait.
+    // The tests rely on it: IndexingTestUtil and ProjectRecovery look at the queue right after they set the flag.
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+      val technology = async(start = CoroutineStart.UNDISPATCHED) {
+        TechnologyFilter.getInstance().hasBackendTechnology(project).also { state -> state.first { it } }
+      }
+      // Without the hold, the end of another dumb task during the wait makes the project smart with no scan.
+      // The initial dumb task releases the hold.
+      val hold = if (technology.isCompleted) null else holdDumbMode()
+      val hasBackendTechnology = technology.await()
+      queueTask(InitialDumbTaskRequiredForSmartMode(project, hold))
+      holdDumbModeWithoutBackendTechnology(hasBackendTechnology)
+    }
+  }
+
+  /**
+   * Makes the project dumb again while [hasBackendTechnology] holds `false`, with a [DumbModeHold].
+   * The hold queues no task, so it shows no progress, and a cancel of the dumb tasks does not end it.
+   */
+  private suspend fun holdDumbModeWithoutBackendTechnology(hasBackendTechnology: StateFlow<Boolean>) {
+    if (!TechnologyFilter.getInstance().hasTechnologies()) return
+    while (true) {
+      hasBackendTechnology.first { !it }
+      val hold = holdDumbMode()
+      try {
+        hasBackendTechnology.first { it }
+      }
+      finally {
+        hold.release()
+      }
+    }
+  }
+
+  /** Keeps the project dumb until [DumbModeHold.release]. */
+  private suspend fun holdDumbMode(): DumbModeHold {
+    val trace = Throwable()
+    withContext(Dispatchers.EDT) {
+      incrementDumbCounterBlocking(trace)
+    }
+    return DumbModeHold()
+  }
+
+  /** A dumb counter increment of [holdDumbMode]. A second [release] changes nothing. */
+  internal inner class DumbModeHold {
+    private val released = AtomicBoolean(false)
+
+    fun release() {
+      if (released.compareAndSet(false, true)) {
+        scope.launch(Dispatchers.EDT) {
+          decrementDumbCounterBlocking()
+        }
+      }
+    }
   }
 
   override fun cancelTask(task: DumbModeTask) {

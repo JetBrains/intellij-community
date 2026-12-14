@@ -8,7 +8,15 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.startup.StartupActivity.RequiredForSmartMode
 import com.intellij.serviceContainer.AlreadyDisposedException
 
-internal class InitialDumbTaskRequiredForSmartMode(private val project: Project) : DumbModeTask() {
+internal class InitialDumbTaskRequiredForSmartMode(
+  private val project: Project,
+  private val hold: DumbServiceImpl.DumbModeHold?,
+) : DumbModeTask() {
+  /** Releases the [hold]. The queue disposes the task after the run, or when it drops the task. */
+  override fun dispose() {
+    hold?.release()
+  }
+
   override fun performInDumbMode(indicator: ProgressIndicator) {
     val logger = logger<InitialDumbTaskRequiredForSmartMode>()
     for (activity in ExtensionPointName<RequiredForSmartMode>("com.intellij.requiredForSmartModeStartupActivity").extensionList) {
