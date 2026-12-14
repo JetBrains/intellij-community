@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use {
     anyhow::{bail, Context, Result},
@@ -230,6 +230,7 @@ fn link_cef_sandbox(cef_dir: &Path) -> Result<()> {
         "Advapi32",
         "dbghelp",
         "Delayimp",
+        "mincore",
         "ntdll",
         "OleAut32",
         "PowrProf",
@@ -239,6 +240,7 @@ fn link_cef_sandbox(cef_dir: &Path) -> Result<()> {
         "Shell32",
         "shlwapi",
         "Shcore",
+        "User32",
         "Userenv",
         "version",
         "wbemuuid",
