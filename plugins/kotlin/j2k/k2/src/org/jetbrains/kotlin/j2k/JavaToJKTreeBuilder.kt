@@ -408,7 +408,7 @@ class JavaToJKTreeBuilder internal constructor(
                 val name = smartCastSubject()?.name ?: patternVariable.name
                 val typeElementForPattern =
                     with(declarationMapper) { JKTypeElement(type, psiTypeElement.annotationList()) }
-                // Executed for the side effect of binding the symbol to a valid target
+                // Binds the pattern variable symbol
                 JKParameter(typeElementForPattern, JKNameIdentifier(name)).also {
                     symbolProvider.provideUniverseSymbol(patternVariable, it)
                     it.psi = this
@@ -418,8 +418,7 @@ class JavaToJKTreeBuilder internal constructor(
             return expr
         }
 
-        // A pattern variable is rendered as the smart-cast subject, so nested patterns must follow the substitution
-        // transitively: in `o instanceof A a` / `a instanceof B b`, both `a` and `b` are rendered as `o`.
+        // In `o instanceof A a` and `a instanceof B b`, both `a` and `b` render as `o`
         private fun PsiInstanceOfExpression.smartCastSubject(): PsiVariable? {
             var instanceOf: PsiInstanceOfExpression? = this
             var subject: PsiVariable? = null
@@ -440,21 +439,18 @@ class JavaToJKTreeBuilder internal constructor(
         private fun PsiSuperExpression.toJK(): JKSuperExpression {
             val qualifyingType = qualifier?.resolve() as? PsiClass
             if (qualifyingType == null) {
-                // Case 0: plain "super.foo()" call
                 return JKSuperExpression(type.toJK())
             }
 
-            // Java's qualified super call syntax "A.super.foo()" is represented by two different cases in Kotlin.
-            // See https://kotlinlang.org/docs/inheritance.html#calling-the-superclass-implementation
             val isQualifiedSuperTypeCall = getContainingClass()?.supers?.contains(qualifyingType) == true
             var superTypeQualifier: JKClassSymbol? = null
             var outerTypeQualifier: JKLabel = JKLabelEmpty()
 
             if (isQualifiedSuperTypeCall) {
-                // Case 1: "super<A>.foo()" for accessing the superclass of the current class
+                // super<A>.foo()
                 superTypeQualifier = symbolProvider.provideDirectSymbol(qualifyingType) as? JKClassSymbol
             } else {
-                // Case 2: "super@A.foo()" for accessing the superclass of the outer class
+                // super@A.foo()
                 outerTypeQualifier = qualifier?.referenceName?.let { JKLabelText(JKNameIdentifier(it)) } ?: outerTypeQualifier
             }
 
@@ -463,7 +459,7 @@ class JavaToJKTreeBuilder internal constructor(
 
         private fun PsiConditionalExpression.toJK(): JKIfElseExpression {
             val condition = this.condition.toJK().let {
-                // Unwrap parentheses to avoid double-wrapping in Kotlin: `if ((condition))`
+                // Avoid `if ((condition))`
                 if (it is JKParenthesizedExpression) it::expression.detached() else it
             }
             val expression = JKIfElseExpression(
@@ -473,9 +469,7 @@ class JavaToJKTreeBuilder internal constructor(
                 type.toJK()
             )
 
-            // Prettify formatting with inner line breaks:
-            //  - put the close parenthesis of the resulting `if` expression on the same line as the condition
-            //  - put both branches on separate lines
+            // The condition and `)` on one line, each branch on its own line
             if (expression.condition.lineBreaksAfter > 0 || expression.thenBranch.lineBreaksAfter > 0) {
                 expression.condition.lineBreaksAfter = 0
                 expression.thenBranch.lineBreaksBefore = 1
@@ -608,7 +602,8 @@ class JavaToJKTreeBuilder internal constructor(
                         }
                         typeArgument.type.updateNullability(NotNull)
                     }
-                    PsiNullability.NULLABLE -> typeArgument.type.updateNullability(Nullable)
+                    PsiNullability.NULLABLE ->
+                        if (typeArgument.type.nullability == NotNull) typeArgument.type else typeArgument.type.updateNullability(Nullable)
                     else -> typeArgument.type
                 }
             }
@@ -616,7 +611,6 @@ class JavaToJKTreeBuilder internal constructor(
             return typeArgumentList
         }
 
-        //TODO mostly copied from old j2k, refactor
         private fun PsiMethodCallExpression.toJK(): JKExpression {
             val arguments = argumentList
             val explicitTypeArguments = getExplicitTypeArguments()
@@ -774,10 +768,7 @@ class JavaToJKTreeBuilder internal constructor(
             val target = semanticResolver.resolveReference(this)
 
             if (ignoreFacades && (target is KtLightClassForFacade || target is KtLightClassForDecompiledDeclaration)) {
-                // Normally, references to facade classes shouldn't be converted, because that would be
-                // an unresolved reference in Kotlin: hence the `JKStubExpression`.
-                // But in the case of copy-pasting a single facade class we handle it specially and just paste it as is.
-                // It will still be an unresolved reference in Kotlin, but at least the user won't be surprised by disappearing code.
+                // A facade class reference is unresolved in Kotlin
                 return JKStubExpression()
             }
 
@@ -1025,7 +1016,7 @@ class JavaToJKTreeBuilder internal constructor(
                 it.leftBrace.withFormattingFrom(
                     lBrace,
                     copyCommentsAfter = false
-                ) // do not capture comments which belongs to following declarations
+                )
                 it.rightBrace.withFormattingFrom(rBrace)
                 it.declarations.lastOrNull()?.let { lastMember ->
                     lastMember.withCommentsAfterWithParent(lastMember.psi)
@@ -1138,10 +1129,7 @@ class JavaToJKTreeBuilder internal constructor(
             return JKAnnotationList(plainAnnotations + listOfNotNull(deprecatedAnnotation))
         }
 
-        /**
-         * A `TYPE_USE` annotation that also targets the declaration is reported by PSI both here and on the
-         * modifier list. Emitting both duplicates it, so keep only the declaration-site copy (KTIJ-39453).
-         */
+        /** Skips a `TYPE_USE` annotation that also targets [declaration]: its modifier list has it too (KTIJ-39453). */
         fun PsiTypeElement?.annotationList(declaration: PsiModifierListOwner? = null): JKAnnotationList {
             val annotations = this?.applicableAnnotations.orEmpty()
                 .filterNot { declaration != null && it.targetsDeclarationOf(declaration) }
@@ -1179,10 +1167,7 @@ class JavaToJKTreeBuilder internal constructor(
                     }
                 }
             ).also {
-                // Not saving line breaks here is a compromise.
-                // It's easier to not save them here than to manually remove redundant line breaks
-                // after various processings (for example, when properties are moved to primary constructor, etc.)
-                // Usually, original line breaks in annotations are not important anyway.
+                // Later processings move annotations, so their line breaks would need cleanup
                 it.withFormattingFrom(this, copyLineBreaks = false)
             }
         }
@@ -1259,7 +1244,7 @@ class JavaToJKTreeBuilder internal constructor(
 
         private fun PsiMethod.isOverrideMethodWithRedundantVisibility(visibility: Visibility): Boolean {
             val superMethods = findSuperMethods()
-            if (superMethods.isEmpty()) return false // Unknown super method
+            if (superMethods.isEmpty()) return false
             return superMethods.any { superMethod ->
                 superMethod.overriddenMethodVisibility(referenceSearcher, semanticResolver).visibility == visibility
             }
@@ -1496,8 +1481,7 @@ class JavaToJKTreeBuilder internal constructor(
         }
         val rawName = (importReference?.canonicalText ?: return null) + if (isOnDemand) ".*" else ""
 
-        // We will save only unresolved imports and print all static calls with fqNames
-        // to avoid name clashes in future
+        // Keep only unresolved imports: static calls print with FQ names to avoid clashes
         if (!saveImports) {
             return if (target == null)
                 JKImportStatement(JKNameIdentifier(rawName))
@@ -1585,8 +1569,7 @@ class JavaToJKTreeBuilder internal constructor(
         this@withFormattingFrom
     }
 
-    // we don't want to capture comments of next declaration/statement
-    // unless it is the last declaration in scope
+    // A trailing comment belongs to the next member or statement
     private fun PsiElement.takeCommentsAfterNeeded(): Boolean = when (this) {
         is PsiMember -> getNextSiblingIgnoringWhitespaceAndComments() !is PsiMember
         is PsiStatement -> false
@@ -1606,7 +1589,6 @@ class JavaToJKTreeBuilder internal constructor(
     }
 }
 
-/** A top-level declaration and a member of an object are importable. A member of a class is not. */
 private fun PsiElement.isImportable(): Boolean =
     getStrictParentOfType<KtClassOrObject>().let { it == null || it is KtObjectDeclaration }
 

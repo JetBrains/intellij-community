@@ -1,11 +1,11 @@
 package test;
 
 public class View {
-    public int getVisibleLineCount() {
+    public Integer getVisibleLineCount() {
         return 0;
     }
 
-    public int getLineHeight() {
+    public Integer getLineHeight() {
         return 0;
     }
 }

@@ -6520,9 +6520,21 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         }
 
         @Test
+        @TestMetadata("typeArgumentFromPrimitiveLambdaResult.java")
+        fun testTypeArgumentFromPrimitiveLambdaResult() {
+            runTest("../../shared/tests/testData/newJ2k/nullabilityGenerics/typeArgumentFromPrimitiveLambdaResult.java")
+        }
+
+        @Test
         @TestMetadata("typeArgumentInAbstractMethod.java")
         fun testTypeArgumentInAbstractMethod() {
             runTest("../../shared/tests/testData/newJ2k/nullabilityGenerics/typeArgumentInAbstractMethod.java")
+        }
+
+        @Test
+        @TestMetadata("typeArgumentOfRepeatedCall.java")
+        fun testTypeArgumentOfRepeatedCall() {
+            runTest("../../shared/tests/testData/newJ2k/nullabilityGenerics/typeArgumentOfRepeatedCall.java")
         }
 
         @Test

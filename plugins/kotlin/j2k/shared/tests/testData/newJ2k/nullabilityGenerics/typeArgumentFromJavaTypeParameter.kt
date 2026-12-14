@@ -1,6 +1,5 @@
 // ERROR: NULL_FOR_NONNULL_TYPE
 // ERROR: UPPER_BOUND_VIOLATED
-// ERROR: UPPER_BOUND_VIOLATED
 class Foo {
     fun test(s: String) {
         J.unannotated<String>(s)
@@ -9,7 +8,7 @@ class Foo {
         J.notNullBound<String>(s)
 
         // the type argument is written explicitly: a different branch of getExplicitTypeArguments
-        J.notNullTypeParameter<String?>(s)
+        J.notNullTypeParameter<String>(s)
 
         // a null argument must keep the type argument nullable, or the result would not compile
         J.notNullTypeParameter<Any?>(null)

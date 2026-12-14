@@ -108,10 +108,7 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtParameter
 import com.intellij.codeInsight.Nullability as JavaNullability
 
-/**
- * Infers the nullability and the mutability of the types in [file] for J2K.
- * [inferredTypeArguments] are the type arguments that J2K prints for the calls without explicit type arguments.
- */
+/** [inferredTypeArguments]: the type arguments that J2K prints for calls without explicit ones. */
 internal fun inferTypes(
     file: PsiJavaFile,
     inferredTypeArguments: Map<PsiMethodCallExpression, PsiReferenceParameterList> = emptyMap(),
@@ -123,12 +120,9 @@ class J2KTypeInference(
     private val inferredTypeArguments: Map<PsiMethodCallExpression, PsiReferenceParameterList> = emptyMap(),
 ) {
     /**
-     * A type in the flow graph: the type of a declaration, of a call result, or of a type argument.
-     * [platformNullability] comes from an annotation or a framework, and the engine keeps it.
-     * [dataflowNullability] is the join of the values that flow in.
-     * [needsNotNull] tells that a use needs a not-null value.
-     * [mutable] tells that the collection must have a mutable Kotlin type, and then also each of [mutabilitySources] must have it.
-     * [mutabilityFixed] tells that a Kotlin declaration gives [mutable], and the engine keeps it.
+     * [platformNullability] comes from an annotation or a framework and stays.
+     * [mutabilitySources] become mutable together with this node.
+     * [mutabilityFixed]: a Kotlin declaration gives [mutable].
      */
     private class TypeNode(val type: PsiType, var platformNullability: Nullability?, val wildcard: PsiWildcardType? = null) {
         var dataflowNullability: Nullability? = null
@@ -178,7 +172,7 @@ class J2KTypeInference(
 
     private val nodes = LinkedHashMap<PsiModifierListOwner, TypeNode>()
 
-    /** Keyed by the method for a result without type arguments, otherwise by the call, the `new` expression, or the explicit type argument. */
+    /** Keyed by the method when all its calls share the node, otherwise by the call, the `new` expression, or the type argument. */
     private val callNodes = HashMap<PsiElement, TypeNode>()
     private val notPrinted = LinkedHashSet<PsiModifierListOwner>()
     private val methods = ArrayList<PsiMethod>()
@@ -186,13 +180,12 @@ class J2KTypeInference(
     private val reached = HashSet<PsiExpression>()
     private val expressionDfTypes = HashMap<PsiExpression, DfType>()
 
-    /** The expressions whose data flow facts the engine keeps, because the converter reads only them. */
+    /** The converter reads the DFA facts of these expressions only. */
     private val dataflowQueries = HashSet<PsiExpression>()
 
-    /** The type arguments that give the types of lambda parameters, see [linkLambdaParameters]. */
     private val lambdaParameterTypeArguments = HashMap<PsiParameter, TypeNode>()
 
-    /** The lambda parameters, for the mutability only: the converter prints their nullability from [lambdaParameterTypeArguments]. */
+    /** Mutability only: nullability comes from [lambdaParameterTypeArguments]. */
     private val lambdaParameterNodes = HashMap<PsiParameter, TypeNode>()
     private val elementLinks = ArrayList<ElementLink>()
     private val unseenArgumentOwners = ArrayList<TypeNode>()
@@ -335,7 +328,7 @@ class J2KTypeInference(
         }
     }
 
-    /** Visits the file once. A dataflow step waits until the end of the visit, because it can read the node of a later declaration. */
+    /** Dataflow steps run after the visit: they can read the nodes of later declarations. */
     @Suppress("UnsafeReturnStatementVisitor")
     private inner class FileVisitor(private val inFile: Boolean) : JavaRecursiveElementWalkingVisitor() {
         val components = ArrayList<PsiRecordComponent>()
@@ -472,9 +465,8 @@ class J2KTypeInference(
                     addEntryMutability(callExpression)
                     addLambdaParameterSources(callExpression)
                 }
-                // The nodes of the type arguments must exist before the DFA runs
+                // Type argument nodes must exist before the DFA
                 if (callExpression is PsiMethodCallExpression && typeArgumentElements(callExpression).isNotEmpty()) calleeNode(callExpression)
-                // The converter reads the nullability of the arguments of a generic method call
                 if (callExpression is PsiMethodCallExpression && callExpression.resolveMethod()?.hasTypeParameters() == true) {
                     dataflowQueries.addAll(callExpression.argumentList.expressions)
                 }
@@ -484,7 +476,6 @@ class J2KTypeInference(
         override fun visitTypeCastExpression(expression: PsiTypeCastExpression) {
             super.visitTypeCastExpression(expression)
             later {
-                // The converter reads the nullability of the cast operand
                 val operand = expression.operand ?: return@later
                 dataflowQueries += operand
                 (operand as? PsiParenthesizedExpression)?.expression?.let { dataflowQueries += it }
@@ -535,11 +526,11 @@ class J2KTypeInference(
         }
     }
 
-    /** The DFA analyzes a body together with the classes and lambdas inside it, so the engine does not analyze them alone. */
+    /** The DFA of a body also covers its nested classes and lambdas. */
     private fun isOutsideBodies(element: PsiElement): Boolean =
         PsiTreeUtil.getParentOfType(element, true, PsiMethod::class.java, PsiClassInitializer::class.java) == null
 
-    /** The declarations of `List<String> a, b;` have one type object, so the converter prints one mutability for both. */
+    /** `List<String> a, b;` has one type object, so both get one mutability. */
     private fun shareTypeElement(variable: PsiVariable, node: TypeNode) {
         val typeElement = variable.typeElement ?: return
         val other = typeElementNodes.putIfAbsent(typeElement, node) ?: return
@@ -729,7 +720,6 @@ class J2KTypeInference(
         }
     }
 
-    /** Returns each parameter of the lambda arguments of [call] with the type that the functional interface of [parameters] gives it. */
     private fun lambdaParameterTypes(call: PsiMethodCallExpression, parameters: Array<PsiParameter>): List<Pair<PsiParameter, PsiType>> = buildList {
         for ((position, argument) in call.argumentList.expressions.withIndex()) {
             val lambda = PsiUtil.skipParenthesizedExprDown(argument) as? PsiLambdaExpression ?: continue
@@ -860,7 +850,6 @@ class J2KTypeInference(
         else -> variableNode(stripped) ?: ((stripped as? PsiReferenceExpression)?.resolve() as? PsiParameter)?.let { lambdaParameterNodes[it] }
     }
 
-    /** Returns the reference that [expression] compares with `null`, like `x` in `x != null`. */
     private fun comparedWithNull(expression: PsiBinaryExpression): PsiReferenceExpression? {
         val operation = expression.operationTokenType
         if (operation != JavaTokenType.EQEQ && operation != JavaTokenType.NE) return null
@@ -934,10 +923,7 @@ class J2KTypeInference(
         }
     }
 
-    /**
-     * An override in another file must repeat the parameter types: a Kotlin override gives its types,
-     * and a Java override keeps them mutable, because its own conversion does the same for a super method in another file.
-     */
+    /** An override in another file repeats the parameter types: a Kotlin override gives them, a Java override keeps them mutable. */
     private fun addOverriderDataflow(method: PsiMethod) {
         val containingClass = method.containingClass ?: return
         if (method.isConstructor || method.hasModifierProperty(PsiModifier.PRIVATE) || method.hasModifierProperty(PsiModifier.STATIC) ||
@@ -955,7 +941,7 @@ class J2KTypeInference(
         }
     }
 
-    /** The extends clause prints the type argument of a type parameter mutable, so the override must print it mutable too. */
+    /** The extends clause prints type parameter arguments mutable, so the override must match. */
     private fun keepSubstitutedElementsMutable(superNode: TypeNode, node: TypeNode) {
         for ((superElement, element) in superNode.elements.zip(node.elements)) {
             if (PsiUtil.resolveClassInClassTypeOnly(superElement.type) is PsiTypeParameter) element.makeMutable()
@@ -1031,10 +1017,7 @@ class J2KTypeInference(
         }
     }
 
-    /**
-     * Returns `true` when [addStaticDataflow] of [expression] cannot change any result.
-     * A node with a platform nullability keeps it, so only a link to the node of [expression] could matter.
-     */
+    /** `true` when [addStaticDataflow] cannot change a result: [node] keeps its platform nullability and [expression] has no node. */
     private fun isIgnoredBy(node: TypeNode, expression: PsiExpression): Boolean {
         if (node.platformNullability == null) return false
         return when (val stripped = PsiUtil.skipParenthesizedExprDown(expression)) {
@@ -1087,8 +1070,7 @@ class J2KTypeInference(
 
         fun freshState(): DfaMemoryState = createMemoryState()
 
-        // The data flow analysis gives no default value to a field that something outside the code writes,
-        // but right after `new` such a field still holds its default value
+        // A field written outside the code still holds its default value right after `new`
         fun defaultState(fields: List<PsiField>): DfaMemoryState = freshState().also { state ->
             for (field in fields) {
                 if (field.hasInitializer() || field.hasModifierProperty(PsiModifier.FINAL) || field.hasModifierProperty(PsiModifier.STATIC)) continue
@@ -1245,17 +1227,18 @@ class J2KTypeInference(
         callNodes[method]?.let { return it }
         val enumValues = isEnumValues(method)
         if (method.containingFile == file && !enumValues) return null
-        val nullability = if (enumValues) Nullability.NotNull else effectiveNullability(method) ?: return null
+        val returnsTypeParameter = (PsiUtil.resolveClassInClassTypeOnly(type) as? PsiTypeParameter)?.owner == method
+        val nullability = if (enumValues) Nullability.NotNull
+        else effectiveNullability(method) ?: if (returnsTypeParameter) null else return null
         val elementNullability = if (enumValues) Nullability.NotNull else null
         val elements = createElements(type, elementNullability = elementNullability, callee = method)
         return TypeNode(type, nullability).also {
             it.elements = elements
-            callNodes[if (elements.isEmpty()) method else call] = it
-            if (elements.isNotEmpty()) linkTypeArguments(call, method, it)
+            callNodes[if (elements.isEmpty() && !method.hasTypeParameters()) method else call] = it
+            linkTypeArguments(call, method, it)
         }
     }
 
-    /** Returns the explicit type arguments of [call], otherwise the type arguments that J2K prints for it. */
     private fun typeArgumentElements(call: PsiMethodCallExpression): Array<PsiTypeElement> =
         call.typeArgumentList.typeParameterElements.takeIf { it.isNotEmpty() }
             ?: inferredTypeArguments[call]?.typeParameterElements
@@ -1283,6 +1266,10 @@ class J2KTypeInference(
             element.elements.forEach(::link)
         }
         node.elements.forEach(::link)
+        indexOf(method.returnType).takeIf { it >= 0 }?.let {
+            edge(node, arguments[it])
+            edge(arguments[it], node)
+        }
 
         val parameters = method.parameterList.parameters
         val isVarArgCall = MethodCallUtils.isVarArgCall(call)
@@ -1290,6 +1277,13 @@ class J2KTypeInference(
             val parameter = parameters.getOrNull(position) ?: parameters.lastOrNull()?.takeIf { isVarArgCall } ?: continue
             val index = indexOf(parameter.type)
             val componentIndex = indexOf((parameter.type as? PsiArrayType)?.componentType)
+            val lambda = PsiUtil.skipParenthesizedExprDown(argument) as? PsiLambdaExpression
+            val samMethod = lambda?.let { LambdaUtil.getFunctionalInterfaceMethod(parameter.type) }
+            if (samMethod != null) {
+                val substitutor = LambdaUtil.getSubstitutor(samMethod, PsiUtil.resolveGenericsClassInType(parameter.type))
+                val resultIndex = indexOf(substitutor.substitute(samMethod.returnType))
+                if (resultIndex >= 0) for (result in lambdaResults(lambda)) addSink(result, arguments[resultIndex])
+            }
             when {
                 parameter.isVarArgs && isVarArgCall -> if (componentIndex >= 0) addSink(argument, arguments[componentIndex])
                 index >= 0 -> addSink(argument, arguments[index])
@@ -1306,11 +1300,7 @@ class J2KTypeInference(
         linkLambdaParameters(call, parameters, typeParameters, arguments)
     }
 
-    /**
-     * Gives the parameters of the lambda arguments of [call] the type arguments that give their types,
-     * like `o` in `findAllAsArray(passes, o -> o.isDumbAware())` gets `T` of `findAllAsArray(T[], Condition<? super T>)`.
-     * A parameter only follows its type argument: the engine does not know all the arguments that constrain the type argument.
-     */
+    /** Lambda parameters follow their type arguments one way: other arguments can constrain a type argument too. */
     private fun linkLambdaParameters(
         call: PsiMethodCallExpression,
         parameters: Array<PsiParameter>,
