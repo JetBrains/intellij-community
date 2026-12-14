@@ -76,6 +76,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.emptyFlow
@@ -84,8 +87,12 @@ import kotlinx.coroutines.launch
 import org.jetbrains.concurrency.asDeferred
 import org.jetbrains.concurrency.await
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.milliseconds
 
 private val LOG = logger<BackendXBreakpointTypeApi>()
+
+private const val CANCELLED_TYPE_READ_RETRIES = 3
+private val CANCELLED_TYPE_READ_RETRY_DELAY = 100.milliseconds
 
 internal class BackendXBreakpointTypeApi : XBreakpointTypeApi {
   private val requestCounter = AtomicInteger()
@@ -93,8 +100,7 @@ internal class BackendXBreakpointTypeApi : XBreakpointTypeApi {
   override suspend fun getBreakpointTypeList(project: ProjectId): XBreakpointTypeList {
     val project = project.findProjectOrNull()
                   ?: return XBreakpointTypeList(emptyList(), emptyFlow<List<XBreakpointTypeDto>>().toRpc())
-    val initialTypes = getCurrentBreakpointTypeDtos(project)
-    // The listener sends only a change signal. The flow reads the list after each signal, so the last list sent is always current.
+    val initialTypes = readBreakpointTypesWithRetry(project).orEmpty()
     val typesFlow = callbackFlow {
       XBreakpointType.EXTENSION_POINT_NAME.addExtensionPointListener(this, object : ExtensionPointAdapter<XBreakpointType<*, *>>() {
         override fun extensionListChanged() {
@@ -103,7 +109,7 @@ internal class BackendXBreakpointTypeApi : XBreakpointTypeApi {
       })
       send(Unit)
       awaitClose()
-    }.conflate().mapNotNull { getCurrentBreakpointTypeDtosOrNull(project) }.conflate()
+    }.conflate().mapNotNull { readBreakpointTypeUpdate(project) }.conflate()
 
     return XBreakpointTypeList(
       initialTypes,
@@ -341,18 +347,32 @@ internal class BackendXBreakpointTypeApi : XBreakpointTypeApi {
     session.checkActiveNonLineBreakpointOnRemoval(breakpoint)
   }
 
-  private fun getCurrentBreakpointTypeDtos(project: Project): List<XBreakpointTypeDto> {
-    return XBreakpointType.EXTENSION_POINT_NAME.extensionList.map { it.toRpc(project) }
-  }
-
-  private fun getCurrentBreakpointTypeDtosOrNull(project: Project): List<XBreakpointTypeDto>? {
+  private suspend fun readBreakpointTypeUpdate(project: Project): List<XBreakpointTypeDto>? {
     try {
-      return getCurrentBreakpointTypeDtos(project)
+      return readBreakpointTypesWithRetry(project)
     }
     catch (e: Throwable) {
       rethrowControlFlowException(e)
       LOG.error("Failed to read the breakpoint types; dropping the update", e)
       return null
+    }
+  }
+
+  private suspend fun readBreakpointTypesWithRetry(project: Project): List<XBreakpointTypeDto>? {
+    var retries = 0
+    while (true) {
+      try {
+        return XBreakpointType.EXTENSION_POINT_NAME.extensionList.map { it.toRpc(project) }
+      }
+      catch (e: CancellationException) {
+        currentCoroutineContext().ensureActive()
+        if (retries == CANCELLED_TYPE_READ_RETRIES) {
+          LOG.warn("The breakpoint type read was cancelled ${retries + 1} times", IllegalStateException(e))
+          return null
+        }
+        retries++
+        delay(CANCELLED_TYPE_READ_RETRY_DELAY)
+      }
     }
   }
 
