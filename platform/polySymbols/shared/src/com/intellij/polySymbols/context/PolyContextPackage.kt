@@ -18,6 +18,10 @@ import com.intellij.polySymbols.context.impl.PolyContextPackageRegistry
  * If a package has `rescanOnChange`, a change of its version, or a change between present and absent, rescans the project.
  * Use it for a package whose version changes the parsing of files.
  * A change of another package restarts the code analysis only.
+ *
+ * The split-mode frontend gets the version of each package that the backend registers, for each open file.
+ * Register a package with `rescanOnChange` in a module that both sides load,
+ * because the frontend reads the flag from its own registrations.
  */
 data class PolyContextPackage<V : PolyContextPackageVersion>(
   val manager: PolyContextPackageManagerId<V>,

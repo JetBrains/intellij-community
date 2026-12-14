@@ -41,6 +41,7 @@ import com.intellij.polySymbols.context.PolyContextKindRules.EnablementRules
 import com.intellij.polySymbols.context.PolyContextPackage
 import com.intellij.polySymbols.context.PolyContextPackageManager
 import com.intellij.polySymbols.context.PolyContextPackageManager.FoundPackage
+import com.intellij.polySymbols.context.PolyContextPackageManagerId
 import com.intellij.polySymbols.context.PolyContextPackageVersion
 import com.intellij.polySymbols.context.PolyContextSourceProximityProvider
 import com.intellij.polySymbols.context.PolyContextSourceProximityProvider.Companion.mergeProximity
@@ -108,12 +109,32 @@ internal fun <V : PolyContextPackageVersion> findPackageVersion(pkg: PolyContext
   }
 
 /**
- * Stores the context that the backend sent for [file]. Only the split-mode frontend gets the context from the backend.
- * The stored context comes after the context providers and replaces the local discovery for [file].
+ * Gives the versions of all registered packages at [location], by the key of each package.
+ * The backend sends them to the split-mode frontend.
  */
-internal fun setSyncedPolyContext(project: Project, file: VirtualFile, context: Map<PolyContextKind, PolyContextName>) {
-  project.contextInfo.setSyncedContext(file, context)
+@RequiresReadLock
+internal fun buildSyncedPackageVersions(location: PsiElement): Map<String, SyncedPackageVersion>? =
+  forPsiLocation(location) { locationInfo ->
+    if (locationInfo.dir == null) return@forPsiLocation emptyMap()
+    PolyContextPackageRegistry.getInstance(locationInfo.project).getAll()
+      .mapNotNull { registration ->
+        withPackageChangeCheck(registration, PolyContextPackageManager.find(registration.packageManager)?.id, locationInfo)
+          ?.let { Pair(registration.key, SyncedPackageVersion(it.rawVersion, it.isInstalled)) }
+      }
+      .toMap()
+  }
+
+/**
+ * Stores the data that the backend sent for [file]. Only the split-mode frontend gets the data from the backend.
+ * The stored context comes after the context providers and replaces the local discovery for [file].
+ * The stored package versions replace the local discovery for [file].
+ */
+internal fun setSyncedPolyContext(project: Project, file: VirtualFile, data: PolyContextSyncedData) {
+  project.contextInfo.setSyncedData(file, data)
 }
+
+internal fun getSyncedPolyContext(project: Project, file: VirtualFile): PolyContextSyncedData? =
+  project.contextInfo.getSyncedData(file)
 
 private fun findPolyContext(kind: PolyContextKind, locationInfo: LocationInfo): PolyContextName? {
   locationInfo.psiFile
@@ -128,6 +149,11 @@ private fun findPolyContext(kind: PolyContextKind, locationInfo: LocationInfo): 
 }
 
 private fun <V : PolyContextPackageVersion> findPackageVersion(pkg: PolyContextPackage<V>, locationInfo: LocationInfo): V? {
+  // The backend checked the registration. A package that only the backend registers still has its version here.
+  locationInfo.synced?.let { synced ->
+    return synced.packages[PolyContextPackageRegistry.packageKey(pkg.manager.id, pkg.name)]
+      ?.let { pkg.manager.createVersion(it.rawVersion, it.isInstalled) }
+  }
   val registration = PolyContextPackageRegistry.getInstance(locationInfo.project).find(pkg.manager.id, pkg.name)
   if (registration == null) {
     LOG.error("PolyContext package $pkg is not registered. " +
@@ -135,17 +161,7 @@ private fun <V : PolyContextPackageVersion> findPackageVersion(pkg: PolyContextP
     return null
   }
   if (locationInfo.dir == null) return null
-  return withPackageChangeCheck(pkg, registration, locationInfo)
-}
-
-private fun <V : PolyContextPackageVersion> findPackageVersionInDirOrFile(pkg: PolyContextPackage<V>, locationInfo: LocationInfo): V? {
-  val dir = locationInfo.dir ?: return null
-  // File config overrides any automatic detection
-  locationInfo.fileConfigInDir
-    ?.findByFileName(PolyContextPackageRegistry.packageKey(pkg.manager.id, pkg.name), locationInfo.file?.name)
-    ?.let { return if (it == PolyContext.VALUE_NONE) null else pkg.manager.createVersion(it, true) }
-
-  val version = locationInfo.contextInfo.getPackages(dir, pkg.manager.id)[pkg.name]?.version
+  val version = withPackageChangeCheck(registration, pkg.manager, locationInfo)
                 ?: return null
   if (!pkg.manager.versionClass.isInstance(version)) {
     LOG.error("Package manager ${pkg.manager.id} gave a version of ${version.javaClass.name} for $pkg, " +
@@ -153,6 +169,33 @@ private fun <V : PolyContextPackageVersion> findPackageVersionInDirOrFile(pkg: P
     return null
   }
   return pkg.manager.versionClass.cast(version)
+}
+
+/**
+ * Finds the version of the package of [registration]. [managerId] builds the version of a `.ws-context` override.
+ * Without [managerId], an override gives an [OverriddenPackageVersion].
+ */
+private fun findPackageVersionInDirOrFile(
+  registration: PolyContextPackageRegistry.Registration,
+  managerId: PolyContextPackageManagerId<*>?,
+  locationInfo: LocationInfo,
+): PolyContextPackageVersion? {
+  val dir = locationInfo.dir ?: return null
+  // File config overrides any automatic detection
+  locationInfo.fileConfigInDir
+    ?.findByFileName(registration.key, locationInfo.file?.name)
+    ?.let {
+      return when {
+        it == PolyContext.VALUE_NONE -> null
+        managerId != null -> managerId.createVersion(it, true)
+        else -> OverriddenPackageVersion(it)
+      }
+    }
+  return locationInfo.contextInfo.getPackages(dir, registration.packageManager)[registration.name]?.version
+}
+
+private data class OverriddenPackageVersion(override val rawVersion: String) : PolyContextPackageVersion {
+  override val isInstalled: Boolean get() = true
 }
 
 private fun findPackages(project: Project, dir: VirtualFile, managerId: String): CachedValueProvider.Result<Map<String, FoundPackage<*>>> {
@@ -192,7 +235,7 @@ private fun <T> forVfsLocation(
   ProgressManager.checkCanceled()
   if (project.isDisposed) return null
   val originalFile = findOriginalFile(location)
-  val syncedContext = originalFile?.let { project.contextInfo.getSyncedContext(it) }
+  val synced = originalFile?.let { project.contextInfo.getSyncedData(it) }
   val virtualFile = originalFile?.takeIf { it.isInLocalFileSystem || it.fileSystem.getNioPath(it) != null }
 
   val dir =
@@ -201,9 +244,9 @@ private fun <T> forVfsLocation(
       virtualFile.isDirectory -> virtualFile
       else -> virtualFile.parent?.takeIf { it.isValid }
     }
-  if (dir == null && syncedContext == null) return null
+  if (dir == null && synced == null) return null
 
-  return action(LocationInfo(project, dir, psiFile, virtualFile?.takeIf { !it.isDirectory }, syncedContext))
+  return action(LocationInfo(project, dir, psiFile, virtualFile?.takeIf { !it.isDirectory }, synced))
 }
 
 private class LocationInfo(
@@ -211,8 +254,9 @@ private class LocationInfo(
   val dir: VirtualFile?,
   val psiFile: PsiFile?,
   val file: VirtualFile?,
-  val syncedContext: Map<PolyContextKind, PolyContextName>?,
+  val synced: PolyContextSyncedData?,
 ) {
+  val syncedContext: Map<PolyContextKind, PolyContextName>? get() = synced?.context
   val contextInfo: PolyContextDiscoveryInfo = project.contextInfo
   val rulesConfigInDir: ContextRulesConfigInDir? by lazyUnsafe { dir?.let { contextInfo.getContextRulesConfigInDir(it) } }
   val fileConfigInDir: ContextFileConfigInDir? by lazyUnsafe { dir?.let { contextInfo.getContextFileConfigInDir(it) } }
@@ -495,17 +539,22 @@ private fun withContextChangeCheck(kind: PolyContextKind, locationInfo: Location
 
 private val ABSENT_PACKAGE = Any()
 
-private fun <V : PolyContextPackageVersion> withPackageChangeCheck(
-  pkg: PolyContextPackage<V>,
+/**
+ * Finds the version and compares it with the previous version at the same location.
+ * The comparison uses the raw version and the install state, because a version is a function of these two values.
+ */
+private fun withPackageChangeCheck(
   registration: PolyContextPackageRegistry.Registration,
+  managerId: PolyContextPackageManagerId<*>?,
   locationInfo: LocationInfo,
-): V? {
-  val currentState = findPackageVersionInDirOrFile(pkg, locationInfo)
+): PolyContextPackageVersion? {
+  val currentState = findPackageVersionInDirOrFile(registration, managerId, locationInfo)
+  val currentKey: Any = currentState?.let { SyncedPackageVersion(it.rawVersion, it.isInstalled) } ?: ABSENT_PACKAGE
 
   val contextFile = locationInfo.file ?: locationInfo.dir ?: return currentState
-  val prevState = locationInfo.contextInfo.updatePackageVersion(contextFile, registration.key, currentState ?: ABSENT_PACKAGE)
-  if (prevState != null && prevState != (currentState ?: ABSENT_PACKAGE)) {
-    val prevVersion = (prevState as? PolyContextPackageVersion)?.rawVersion ?: "none"
+  val prevState = locationInfo.contextInfo.updatePackageVersion(contextFile, registration.key, currentKey)
+  if (prevState != null && prevState != currentKey) {
+    val prevVersion = (prevState as? SyncedPackageVersion)?.rawVersion ?: "none"
     val newVersion = currentState?.rawVersion ?: "none"
     if (registration.rescanOnChange) {
       reloadProject("package ${registration.key}", prevVersion, newVersion, locationInfo.project, contextFile)
@@ -572,7 +621,7 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
 
   private val previousContext = ConcurrentHashMap<PolyContextKind, MutableMap<VirtualFile, String>>()
   private val previousPackageVersions = ConcurrentHashMap<String, MutableMap<VirtualFile, Any>>()
-  private val syncedContext: ConcurrentMap<VirtualFile, Map<PolyContextKind, PolyContextName>> = Java11Shim.INSTANCE.createConcurrentWeakMap()
+  private val syncedData: ConcurrentMap<VirtualFile, PolyContextSyncedData> = Java11Shim.INSTANCE.createConcurrentWeakMap()
   private val cachedData: ConcurrentMap<VirtualFile, CachedData> = Java11Shim.INSTANCE.createConcurrentWeakMap()
 
   init {
@@ -649,11 +698,11 @@ private class PolyContextDiscoveryInfo(private val project: Project, private val
       }
       .value
 
-  fun getSyncedContext(file: VirtualFile): Map<PolyContextKind, PolyContextName>? =
-    syncedContext[file]
+  fun getSyncedData(file: VirtualFile): PolyContextSyncedData? =
+    syncedData[file]
 
-  fun setSyncedContext(file: VirtualFile, context: Map<PolyContextKind, PolyContextName>) {
-    syncedContext[file] = context
+  fun setSyncedData(file: VirtualFile, data: PolyContextSyncedData) {
+    syncedData[file] = data
   }
 
   fun updateContext(contextFile: VirtualFile, kind: PolyContextKind, name: PolyContextName): String? =

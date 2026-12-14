@@ -25,41 +25,62 @@ import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 
 /**
- * Sends the [PolyContext] of a file from the backend to the frontend in split mode.
+ * The wire form of [PolyContextSyncedData]: the context, and the raw version and the install state of each package.
+ * The wire form uses only types with built-in serializers, so the module needs no serialization plugin.
+ */
+internal typealias PolyContextSyncedWireData = Pair<Map<PolyContextKind, PolyContextName>, Map<String, Pair<String, Boolean>>>
+
+/**
+ * Sends the [PolyContext] and the package versions of a file from the backend to the frontend in split mode.
  *
- * The backend sends the context of each file that the frontend opens. It sends nothing for a file whose context it cannot compute,
+ * The backend sends the data of each file that the frontend opens. It sends nothing for a file whose context it cannot compute,
  * so that the frontend keeps its own discovery for that file.
- * It sends the context again after each [PolyContextChangeListener] event, if the context changed.
- * The frontend stores the context, and [PolyContext.get] uses it.
- * The context providers of the frontend come first, and the local discovery runs only for a file without a stored context.
- * When the context of a parsed file changes, the frontend reparses the file and publishes a [PolyContextChangeListener] event.
+ * It sends the data again after each [PolyContextChangeListener] event, if the data changed.
+ * The frontend stores the data, and [PolyContext.get] and [PolyContext.getPackageVersion] use it.
+ * The context providers of the frontend come first, and the local discovery runs only for a file without stored data.
+ * When the context of a parsed file changes, or the version of a package with `rescanOnChange` changes,
+ * the frontend reparses the file and publishes a [PolyContextChangeListener] event.
+ * A change of another package only publishes the event.
  */
 internal class PolyContextCustomDataSynchronizer
-  : VirtualFileCustomDataProvider<Map<PolyContextKind, PolyContextName>>,
-    VirtualFileCustomDataConsumer<Map<PolyContextKind, PolyContextName>> {
+  : VirtualFileCustomDataProvider<PolyContextSyncedWireData>,
+    VirtualFileCustomDataConsumer<PolyContextSyncedWireData> {
 
   override val id: String = "polyContext"
 
   override val dataType: KType
-    get() = typeOf<Map<PolyContextKind, PolyContextName>>()
+    get() = typeOf<PolyContextSyncedWireData>()
 
-  override fun getValues(project: Project, virtualFile: VirtualFile): Flow<Map<PolyContextKind, PolyContextName>> =
+  override fun getValues(project: Project, virtualFile: VirtualFile): Flow<PolyContextSyncedWireData> =
     project.messageBus.subscribeAsFlow(PolyContextChangeListener.TOPIC) {
       trySend(Unit)
       PolyContextChangeListener { trySend(Unit) }
     }.mapNotNull {
       readAction {
         VirtualFileCustomDataProvider.getPsiFileSafe(virtualFile, project)
-          ?.let { buildPolyContextMap(it) }
-      }
+          ?.let { file ->
+            buildPolyContextMap(file)?.let { PolyContextSyncedData(it, buildSyncedPackageVersions(file) ?: emptyMap()) }
+          }
+      }?.toWireData()
     }.distinctUntilChanged()
 
-  override suspend fun consumeValue(project: Project, virtualFile: VirtualFile, value: Map<PolyContextKind, PolyContextName>) {
+  override suspend fun consumeValue(project: Project, virtualFile: VirtualFile, value: PolyContextSyncedWireData) {
+    val data = value.toSyncedData()
     val contextBefore = readAction { getParsedFileContext(project, virtualFile) }
-    setSyncedPolyContext(project, virtualFile, value)
-    if (contextBefore == null || contextBefore == readAction { getParsedFileContext(project, virtualFile) }) return
-    withContext(Dispatchers.EDT) {
-      FileContentUtilCore.reparseFiles(virtualFile)
+    // The first data from the backend counts as a change of each package that it holds.
+    val packagesBefore = getSyncedPolyContext(project, virtualFile)?.packages ?: emptyMap()
+    setSyncedPolyContext(project, virtualFile, data)
+    if (contextBefore == null) return
+
+    val rescanPackageChanged = PolyContextPackageRegistry.getInstance(project).getAll()
+      .any { it.rescanOnChange && packagesBefore[it.key] != data.packages[it.key] }
+    if (rescanPackageChanged || contextBefore != readAction { getParsedFileContext(project, virtualFile) }) {
+      withContext(Dispatchers.EDT) {
+        FileContentUtilCore.reparseFiles(virtualFile)
+      }
+    }
+    else if (packagesBefore == data.packages) {
+      return
     }
     project.messageBus.syncPublisher(PolyContextChangeListener.TOPIC).contextMayHaveChanged()
   }
@@ -70,3 +91,9 @@ internal class PolyContextCustomDataSynchronizer
     return viewProvider.getPsi(viewProvider.baseLanguage)?.let { buildPolyContextMap(it) } ?: emptyMap()
   }
 }
+
+private fun PolyContextSyncedData.toWireData(): PolyContextSyncedWireData =
+  Pair(context, packages.mapValues { (_, version) -> Pair(version.rawVersion, version.isInstalled) })
+
+private fun PolyContextSyncedWireData.toSyncedData(): PolyContextSyncedData =
+  PolyContextSyncedData(first, second.mapValues { (_, version) -> SyncedPackageVersion(version.first, version.second) })

@@ -6,6 +6,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileCustomDataConsumer
+import com.intellij.openapi.vfs.VirtualFileCustomDataProvider
 import com.intellij.polySymbols.context.impl.PolyContextProviderExtensionPoint
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
@@ -17,9 +18,11 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
+import kotlinx.coroutines.flow.first
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
 
@@ -77,11 +80,93 @@ class PolyContextSyncedContextTest(testInfo: TestInfo) {
     }
   }
 
-  private suspend fun consume(context: Map<String, String>) {
+  @Test
+  fun `the package version from the backend gives the version`(): Unit = timeoutRunBlocking {
+    PolyContextPackage.register(project, pkg, disposableFixture.get())
+    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.2.3", true)))
+    assertEquals(TestVersion("1.2.3", true), getVersion())
+  }
+
+  @Test
+  fun `the package version from the backend needs no registration on the frontend`(): Unit = timeoutRunBlocking {
+    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.2.3", true)))
+    assertEquals(TestVersion("1.2.3", true), getVersion())
+  }
+
+  @Test
+  fun `the data from the backend hides the local package manager`(): Unit = timeoutRunBlocking {
+    PolyContextPackage.register(project, pkg, disposableFixture.get())
+    registerManager(TestVersion("1.0.0", true))
+    assertEquals(TestVersion("1.0.0", true), getVersion())
+    consume(emptyMap(), emptyMap())
+    assertNull(getVersion())
+  }
+
+  @Test
+  fun `the backend sends the versions of the registered packages`(): Unit = timeoutRunBlocking {
+    PolyContextPackage.register(project, pkg, disposableFixture.get())
+    registerManager(TestVersion("^2.0.0", false))
+    val value = VirtualFileCustomDataProvider.EP_NAME.extensionList
+      .single { it.id == "polyContext" }
+      .getValues(project, virtualFile)
+      .first()
+    assertEquals(Pair(emptyMap<String, String>(), mapOf(pkg.toString() to Pair("^2.0.0", false))), value)
+  }
+
+  @Test
+  fun `a version change of a package with rescanOnChange reparses the parsed file`(): Unit = timeoutRunBlocking {
+    PolyContextPackage.register(project, pkg, disposableFixture.get(), rescanOnChange = true)
+    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.0.0", true)))
+    val fileBefore = readAction { findPsiFile() }
+    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.1.0", true)))
+    readAction {
+      assertFalse(fileBefore.isValid)
+    }
+  }
+
+  @Test
+  fun `a version change of another package publishes the change and keeps the parsed file`(): Unit = timeoutRunBlocking {
+    PolyContextPackage.register(project, pkg, disposableFixture.get())
+    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.0.0", true)))
+    val fileBefore = readAction { findPsiFile() }
+    var changes = 0
+    project.messageBus.connect(disposableFixture.get()).subscribe(PolyContextChangeListener.TOPIC, PolyContextChangeListener {
+      changes++
+    })
+    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.1.0", true)))
+    readAction {
+      assertTrue(fileBefore.isValid)
+    }
+    // The registration can also publish a change, after a delay.
+    assertTrue(changes >= 1, "changes: $changes")
+  }
+
+  private val pkg = PolyContextPackageManagerId.create("test-pm-$kind") { rawVersion, isInstalled ->
+    TestVersion(rawVersion, isInstalled)
+  }.pkg("pkg")
+
+  private suspend fun consume(context: Map<String, String>, packages: Map<String, Pair<String, Boolean>> = emptyMap()) {
     VirtualFileCustomDataConsumer.EP_NAME.extensionList
       .single { it.id == "polyContext" }
-      .consumeValueAny(project, virtualFile, context)
+      .consumeValueAny(project, virtualFile, Pair(context, packages))
   }
+
+  private suspend fun getVersion(): TestVersion? =
+    readAction { PolyContext.getPackageVersion(pkg, findPsiFile()) }
+
+  private fun registerManager(version: TestVersion) {
+    PolyContextPackageManager.EP_NAME.point.registerExtension(object : PolyContextPackageManager<TestVersion> {
+      override val id: PolyContextPackageManagerId<TestVersion> = pkg.manager
+      override fun findPackages(project: Project, dir: VirtualFile, names: Set<String>): PolyContextPackageManager.Result<TestVersion> =
+        PolyContextPackageManager.Result(mapOf(pkg.name to PolyContextPackageManager.FoundPackage(0.0, version)),
+                                         listOf(ModificationTracker.NEVER_CHANGED))
+    }, disposableFixture.get())
+  }
+
+  private data class TestVersion(
+    override val rawVersion: String,
+    override val isInstalled: Boolean,
+  ) : PolyContextPackageVersion
 
   private suspend fun getContext(): String? =
     readAction { PolyContext.get(kind, findPsiFile()) }
