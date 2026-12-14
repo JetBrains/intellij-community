@@ -451,6 +451,14 @@ public class InjectedLanguageUtilBase {
     return (ConcurrentList<DocumentWindow>)injected;
   }
 
+  /**
+   * Returns the cached injected documents of {@code hostPsiFile}, or an empty list. Unlike {@link #getCachedInjectedDocuments}, it creates no cache.
+   */
+  static @NotNull List<DocumentWindow> getCachedInjectedDocumentsIfAny(@NotNull PsiFile hostPsiFile) {
+    List<DocumentWindow> injected = hostPsiFile.getUserData(INJECTED_DOCS_KEY);
+    return injected == null ? List.of() : injected;
+  }
+
   static @Unmodifiable @NotNull List<DocumentWindow> getCachedInjectedDocumentsInRange(@NotNull PsiFile hostPsiFile, @NotNull TextRange range) {
     List<DocumentWindow> injected = getCachedInjectedDocuments(hostPsiFile);
 
@@ -525,17 +533,16 @@ public class InjectedLanguageUtilBase {
     VirtualFile delegate = virtualFile.getDelegate();
     if (!delegate.isValid()) return;
 
-    FileViewProvider viewProvider = psiManagerEx.getFileManager().findCachedViewProvider(delegate);
-    if (viewProvider == null) return;
-
-    for (PsiFile hostFile : ((AbstractFileViewProvider)viewProvider).getCachedPsiFiles()) {
-      // modification of cachedInjectedDocuments must be under InjectedLanguageManagerImpl.ourInjectionPsiLock
-      synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
-        List<DocumentWindow> cachedInjectedDocuments = getCachedInjectedDocuments(hostFile);
-        for (int i = cachedInjectedDocuments.size() - 1; i >= 0; i--) {
-          DocumentWindow cachedInjectedDocument = cachedInjectedDocuments.get(i);
-          if (cachedInjectedDocument == documentWindow) {
-            cachedInjectedDocuments.remove(i);
+    for (FileViewProvider viewProvider : psiManagerEx.getFileManager().findCachedViewProviders(delegate)) {
+      for (PsiFile hostFile : ((AbstractFileViewProvider)viewProvider).getCachedPsiFiles()) {
+        // modification of cachedInjectedDocuments must be under InjectedLanguageManagerImpl.ourInjectionPsiLock
+        synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
+          List<DocumentWindow> cachedInjectedDocuments = getCachedInjectedDocumentsIfAny(hostFile);
+          for (int i = cachedInjectedDocuments.size() - 1; i >= 0; i--) {
+            DocumentWindow cachedInjectedDocument = cachedInjectedDocuments.get(i);
+            if (cachedInjectedDocument == documentWindow) {
+              cachedInjectedDocuments.remove(i);
+            }
           }
         }
       }
