@@ -3,10 +3,8 @@
 `PolyContext` answers "what coding environment am I in right now." It is a general-purpose platform
 mechanism. Use it for each "is feature X relevant here" check in place of an ad-hoc cached provider,
 not only for web framework detection. A call is cheap: the results are cached, and it needs only a
-read lock (`RequiresReadLock`). Non-web examples: `PolyContext.kt` holds the `PKG_MANAGER_RUBY_GEMS`
-and `PKG_MANAGER_SYMFONY_BUNDLES` constants next to `PKG_MANAGER_NODE_PACKAGES`.
-`ruby/tests/.../gem/GemContextTest.kt` queries the `"timecop-context"` kind (is the `timecop` Ruby
-gem present?).
+read lock (`RequiresReadLock`). Non-web example: `ruby/tests/.../gem/GemContextTest.kt` queries the
+`"timecop-context"` kind (is the `timecop` Ruby gem present?).
 
 For any given context **`kind`** (e.g. `"framework"`), at most one **`name`** is active at a
 location, or `null` if none applies.
@@ -81,11 +79,14 @@ Under a top-level `contexts-config` property in a Web Types JSON file (see
 **Proximity scoring** (lower = closer/stronger match; the winning `name` for a `kind` is whichever
 rule has the lowest total):
 - `file-extensions` / `file-name-patterns` → `0.0` (perfect match)
-- `ide-libraries` / `ruby-gems` → `Double.MAX_VALUE` (project/module-level match)
+- `ide-libraries` / `ruby-gems` / `symfony-bundles` → `Double.MAX_VALUE` (project/module-level match)
 - `node-packages` → computed from `package.json` location + dependency type: same directory as
   base `0.0`, `+1.0` per parent directory walked up, plus importance modifiers —
   `peerDependencies +0.1`, `bundledDependencies +0.2`, `dependencies +0.3`,
   `optionalDependencies +0.4`, `devDependencies +0.5`, indirect (`node_modules`) `+0.6`.
+  A package in `bundledDependencies` is also in `dependencies`, so it gets `+0.3`.
+
+The package managers of the next section compute the proximity of the package manager rule kinds.
 
 Web Types shipping a context rule are registered at EP `com.intellij.polySymbols.webTypes`
 (currently Node Package Manager only, requires the JS plugin) with two naming strategies: set the
@@ -99,6 +100,44 @@ and override `getContextRulesProviders(project, dir): List<PolyContextRulesProvi
 `com.intellij.polySymbols.queryConfigurator`. **Rule output must be stable** — a change triggers
 project rescanning and cache invalidation.
 
+## Package versions
+
+Do not use a context rule only to test the version of a package. Ask for the version:
+
+```kotlin
+val ANGULAR_CORE = NODE_PACKAGES.pkg("@angular/core")
+PolyContext.getPackageVersion(ANGULAR_CORE, psiElement)?.isAtLeast(17) // NodePackageVersion?
+PolyContext.getPackageVersion(ANGULAR_CORE, virtualFile, project)    // indexing-safe overload
+```
+
+Register each package that you query. A query of a package that is not registered logs an error
+and gives `null`.
+
+- Static: `<polySymbols.contextPackage packageManager="node-packages" name="@angular/core"/>`.
+- Dynamic and project-level: `PolyContextPackage.register(project, pkg, parentDisposable)`.
+
+Set `rescanOnChange="true"` when the package selects the language of a file, as `@angular/core`
+and `vue` do. A change of the version, or of the presence of the package, then rescans the project.
+Put such a registration in a module that the split-mode frontend also loads.
+`PolyContextCustomDataSynchronizer` sends the version of each registered package of an open file
+to the frontend.
+
+Each package manager defines its own version type, because a gem version is not SemVer:
+
+| Manager id | Version | Plugin module |
+|---|---|---|
+| `NODE_PACKAGES` (`node-packages`) | `NodePackageVersion` | `intellij.javascript.web.common` |
+| `RUBY_GEMS` (`ruby-gems`) | `GemPackageVersion` | `intellij.ruby.backend` |
+| `SYMFONY_BUNDLES` (`symfony-bundles`) | `SymfonyBundleVersion` | `intellij.symfony` |
+
+A version has `rawVersion` and `isInstalled`. If a node package is declared but not installed,
+`rawVersion` is the declared range, and `NodePackageVersion.semVer` is its lower bound.
+
+To add a package manager, implement `PolyContextPackageManager` and register it at EP
+`com.intellij.polySymbols.packageManager`. `findPackages()` gives the proximity and the version of
+each found package. Return `modificationTrackers` also for an empty result. Keep the tracker count
+minimal, because the trackers feed **every** `PolyContext.get()` call.
+
 ## `.ws-context` — user override file
 
 Since 2024.1.2, users can force context values with a `.ws-context` JSON file:
@@ -109,13 +148,16 @@ Since 2024.1.2, users can force context values with a `.ws-context` JSON file:
 When multiple patterns match a file, resolution priority is: (1) most path segments excluding `**`,
 (2) prefer patterns with an actual file-name match (not ending in `**`/`/`), (3) first-defined wins.
 
+A `<manager id>:<package name>` key overrides a package version, for example
+`"node-packages:@angular/core": "19.2.0"`. The version is installed. The value `"none"` hides the
+package.
+
 ## `PolyContextSourceProximityProvider`
 
-For integrating a new package manager or a language with a global-library concept, register at EP
-`com.intellij.polySymbols.contextSourceProximityProvider` and implement `calculateProximity()`,
-computing proximity per `sourceNames` entry matching a `sourceKind` (e.g. a dependency type). Return
-a `Result` with `modificationTrackers` — keep the tracker count minimal since it feeds **every**
-`PolyContext.get()` call.
+For a language with a global-library concept, register at EP
+`com.intellij.polySymbols.contextSourceProximityProvider` and implement `calculateProximity()` for
+the `IdeLibrary` or `ProjectToolExecutable` source kind. For a package manager, implement
+`PolyContextPackageManager` instead. `SourceKind.PackageManagerDependency` is deprecated.
 
 ## Related
 
