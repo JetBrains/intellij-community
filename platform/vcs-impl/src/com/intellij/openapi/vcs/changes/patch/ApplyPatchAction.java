@@ -1,4 +1,4 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.changes.patch;
 
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
@@ -65,13 +65,13 @@ public final class ApplyPatchAction extends DumbAwareAction {
       final VirtualFile toSelect = settings.PATCH_STORAGE_LOCATION == null ? null :
                                    StandardFileSystems.local().refreshAndFindFileByPath(new File(settings.PATCH_STORAGE_LOCATION).getAbsolutePath());
 
-      FileChooser.chooseFile(descriptor, project, toSelect, file -> {
-        final VirtualFile parent = file.getParent();
-        if (parent != null) {
-          settings.PATCH_STORAGE_LOCATION = parent.getPath();
-        }
-        showApplyPatch(project, file);
-      });
+      VirtualFile file = FileChooser.chooseFile(descriptor, project, toSelect);
+      if (file == null) return;
+      final VirtualFile parent = file.getParent();
+      if (parent != null) {
+        settings.PATCH_STORAGE_LOCATION = parent.getPath();
+      }
+      showApplyPatch(project, file);
     }
   }
 

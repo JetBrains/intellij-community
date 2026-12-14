@@ -362,7 +362,7 @@ internal fun browseExecutablePath(
   // The lookup is unavoidable for converting the picked file back to a VirtualFile, and the
   // chooser keeps the EDT busy by design, so wrap the call in a known-issue suppression.
   SlowOperations.knownIssue("PY-89945").use {
-    FileChooser.chooseFile(descriptor, project, parent, null) { file ->
+    FileChooser.chooseFile(descriptor, parent, project, null)?.let { file ->
       onPathChosen(file.path)
     }
   }

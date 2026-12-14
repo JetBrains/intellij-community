@@ -1,4 +1,4 @@
-// Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.actions;
 
 import com.intellij.ide.trustedProjects.TrustedProjects;
@@ -63,33 +63,33 @@ public class GitInit extends DumbAwareAction {
   }
 
   private static void doInit(@NotNull Project project, @NotNull FileChooserDescriptor fcd, VirtualFile baseDir) {
-    FileChooser.chooseFile(fcd, project, baseDir, root -> {
-      if (GitUtil.isUnderGit(root) && Messages.showYesNoDialog(project,
-                                                               XmlStringUtil.wrapInHtml(
-                                                                 GitBundle.message("init.warning.already.under.git",
-                                                                                   StringUtil.escapeXmlEntities(root.getPresentableUrl()))),
-                                                               GitBundle.message("init.warning.title"),
-                                                               Messages.getWarningIcon()) != Messages.YES) {
-        return;
-      }
+    VirtualFile root = FileChooser.chooseFile(fcd, project, baseDir);
+    if (root == null) return;
+    if (GitUtil.isUnderGit(root) && Messages.showYesNoDialog(project,
+                                                             XmlStringUtil.wrapInHtml(
+                                                               GitBundle.message("init.warning.already.under.git",
+                                                                                 StringUtil.escapeXmlEntities(root.getPresentableUrl()))),
+                                                             GitBundle.message("init.warning.title"),
+                                                             Messages.getWarningIcon()) != Messages.YES) {
+      return;
+    }
 
-      new Task.Backgroundable(project, GitBundle.message("common.refreshing")) {
-        @Override
-        public void run(@NotNull ProgressIndicator indicator) {
-          GitCommandResult result = Git.getInstance().init(project, root);
-          if (!result.success()) {
-            VcsNotifier.getInstance(project).notifyError(INIT_FAILED, GitBundle.message("action.Git.Init.error"), result.getErrorOutputAsHtmlString(), true);
-            return;
-          }
-
-          if (project.isDefault()) {
-            return;
-          }
-
-          refreshAndConfigureVcsMappings(project, root, root.getPath());
+    new Task.Backgroundable(project, GitBundle.message("common.refreshing")) {
+      @Override
+      public void run(@NotNull ProgressIndicator indicator) {
+        GitCommandResult result = Git.getInstance().init(project, root);
+        if (!result.success()) {
+          VcsNotifier.getInstance(project).notifyError(INIT_FAILED, GitBundle.message("action.Git.Init.error"), result.getErrorOutputAsHtmlString(), true);
+          return;
         }
-      }.queue();
-    });
+
+        if (project.isDefault()) {
+          return;
+        }
+
+        refreshAndConfigureVcsMappings(project, root, root.getPath());
+      }
+    }.queue();
   }
 
   public static void refreshAndConfigureVcsMappings(@NotNull Project project, @NotNull VirtualFile root, @NotNull String path) {

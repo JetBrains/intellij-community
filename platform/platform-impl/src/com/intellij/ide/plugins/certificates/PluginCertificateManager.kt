@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins.certificates
 
 import com.intellij.ide.IdeBundle
@@ -10,7 +10,6 @@ import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.ToolbarDecorator
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.dsl.builder.Align
@@ -164,9 +163,8 @@ class PluginCertificateManager :
   }
 
   private fun chooseFileAndAdd() {
-    FileChooser.chooseFile(CertificateConfigurable.CERTIFICATE_DESCRIPTOR, null, null) { file: VirtualFile ->
-      val path = file.path
-      val certificate = CertificateUtil.loadX509Certificate(path)
+    FileChooser.chooseFile(CertificateConfigurable.CERTIFICATE_DESCRIPTOR, null, null)?.let { file ->
+      val certificate = CertificateUtil.loadX509Certificate(file.path)
       when {
         certificate == null -> {
           Messages.showErrorDialog(
