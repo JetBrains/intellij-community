@@ -340,8 +340,8 @@ def load_qt(api_options):
     for api in api_options:
         if api not in loaders:
             raise RuntimeError(
-                "Invalid Qt API %r, valid values are: %r, %r, %r, %r, %r, %r, %r"
-                % (api, QT_API_PYSIDE, QT_API_PYSIDE2, QT_API_PYQT, QT_API_PYQTv1, QT_API_PYQT_DEFAULT, QT_API_PYQT5, QT_API_PYQT6)
+                "Invalid Qt API %r, valid values are: %r, %r, %r, %r, %r, %r, %r, %r"
+                % (api, QT_API_PYSIDE, QT_API_PYSIDE2, QT_API_PYSIDE6, QT_API_PYQT, QT_API_PYQTv1, QT_API_PYQT_DEFAULT, QT_API_PYQT5, QT_API_PYQT6)
             )
 
         if not can_import(api):

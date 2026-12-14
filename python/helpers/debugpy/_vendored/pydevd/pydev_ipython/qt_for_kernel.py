@@ -39,6 +39,7 @@ from pydev_ipython.qt_loaders import (
     load_qt,
     QT_API_PYSIDE,
     QT_API_PYSIDE2,
+    QT_API_PYSIDE6,
     QT_API_PYQT,
     QT_API_PYQT_DEFAULT,
     loaded_api,
@@ -121,7 +122,7 @@ def get_options():
 
     if os.environ.get("QT_API", None) is None:
         # no ETS variable. Ask mpl, then use either
-        return matplotlib_options(mpl) or [QT_API_PYQT_DEFAULT, QT_API_PYSIDE, QT_API_PYSIDE2, QT_API_PYQT5, QT_API_PYQT6]
+        return matplotlib_options(mpl) or [QT_API_PYQT_DEFAULT, QT_API_PYSIDE, QT_API_PYSIDE2, QT_API_PYQT5, QT_API_PYQT6, QT_API_PYSIDE6]
 
     # ETS variable present. Will fallback to external.qt
     return None
