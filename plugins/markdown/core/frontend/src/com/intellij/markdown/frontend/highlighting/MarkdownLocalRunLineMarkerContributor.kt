@@ -47,7 +47,7 @@ internal class MarkdownLocalRunLineMarkerContributor : RunLineMarkerContributorB
   override fun getInfo(element: PsiElement): InfoBase? {
     val runnableFence = findRunnableFence(element) ?: return null
     val runner = runnableFence.runner
-    val fence = runnableFence.fence
+    val fence = runnableFence.toCodeFence()
     val runAction = RunCodeFenceAction(fence, runner.title())
     val gutterAction: AnAction = if (runner.hasRunConfiguration()) {
       CodeFenceGutterGroup(fence, runAction, ModifyCodeFenceRunConfigurationAction(fence))
@@ -65,9 +65,11 @@ internal class MarkdownLocalRunLineMarkerContributor : RunLineMarkerContributorB
   }
 
   companion object {
+    internal fun canRun(element: PsiElement): Boolean = findRunnableFence(element) != null
+
     internal fun createRunAction(element: PsiElement): AnAction? {
       val runnableFence = findRunnableFence(element) ?: return null
-      return RunCodeFenceAction(runnableFence.fence, runnableFence.runner.title())
+      return RunCodeFenceAction(runnableFence.toCodeFence(), runnableFence.runner.title())
     }
 
     private fun findRunnableFence(element: PsiElement): RunnableFence? {
@@ -77,14 +79,26 @@ internal class MarkdownLocalRunLineMarkerContributor : RunLineMarkerContributorB
       val language = CodeFenceLanguageGuesser.guessLanguageForExecution(fenceLanguage)
       val runner = MarkdownCodeFenceRunner.findRunner(language) ?: return null
       val fence = element.parent as? MarkdownCodeFence ?: return null
-      val content = MarkdownCodeFence.obtainFenceContent(fence, withWhitespaces = false)?.joinToString("") { it.text } ?: return null
-      val command = if (language?.id == "PowerShell") content else trimMarkdownCommandPrompt(content, fenceLanguage)
+      val content = MarkdownCodeFence.obtainFenceContent(fence, withWhitespaces = false) ?: return null
       val sourceFile = element.containingFile.virtualFile ?: return null
-      return RunnableFence(CodeFence(sourceFile, element.textOffset, fenceLanguage, command), runner)
+      return RunnableFence(sourceFile, element.textOffset, fenceLanguage, content, language?.id == "PowerShell", runner)
     }
   }
 
-  private class RunnableFence(val fence: CodeFence, val runner: MarkdownCodeFenceRunner)
+  private class RunnableFence(
+    private val sourceFile: VirtualFile,
+    private val offset: Int,
+    private val fenceLanguage: String,
+    private val content: List<PsiElement>,
+    private val isPowerShell: Boolean,
+    val runner: MarkdownCodeFenceRunner,
+  ) {
+    fun toCodeFence(): CodeFence {
+      val text = content.joinToString("") { it.text }
+      val command = if (isPowerShell) text else trimMarkdownCommandPrompt(text, fenceLanguage)
+      return CodeFence(sourceFile, offset, fenceLanguage, command)
+    }
+  }
 
   private class CodeFence(
     val sourceFile: VirtualFile,
