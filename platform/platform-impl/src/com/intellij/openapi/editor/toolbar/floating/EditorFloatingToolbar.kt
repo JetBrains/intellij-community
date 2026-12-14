@@ -7,6 +7,7 @@ import com.intellij.openapi.diagnostic.getOrLogException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.event.EditorMouseEvent
 import com.intellij.openapi.editor.event.EditorMouseMotionListener
+import com.intellij.openapi.editor.ex.util.EditorUIUtil
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.createExtensionDisposable
@@ -25,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
+import java.awt.Color
 import java.awt.FlowLayout
 import java.awt.Point
 import java.awt.Rectangle
@@ -60,7 +62,7 @@ class EditorFloatingToolbar(editor: EditorImpl) :
   }
 
   private class EditorFloatingToolbarComponent(
-    editor: EditorImpl,
+    private val editor: EditorImpl,
     provider: FloatingToolbarProvider,
     parentDisposable: Disposable,
   ) : AbstractFloatingToolbarComponent(
@@ -74,7 +76,19 @@ class EditorFloatingToolbar(editor: EditorImpl) :
              component.parent?.isFocusAncestor() == true
     }
 
+    override fun backgroundColor(): Color {
+      if (!EditorUIUtil.isColorsSchemeOppositeToTheme(editor)) {
+        return super.backgroundColor()
+      }
+      if (EditorUIUtil.isDarkColorsScheme(editor)) {
+        return DARK_BACKGROUND
+      } else {
+        return LIGHT_BACKGROUND
+      }
+    }
+
     init {
+      setCustomButtonLook(EditorFloatingToolbarButtonLook(editor))
       backgroundAlpha = provider.backgroundAlpha
       showingTime = provider.showingTime
       hidingTime = provider.hidingTime

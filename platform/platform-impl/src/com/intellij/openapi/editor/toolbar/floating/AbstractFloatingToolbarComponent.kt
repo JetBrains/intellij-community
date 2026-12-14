@@ -13,12 +13,19 @@ import com.intellij.ui.JBColor
 import com.intellij.ui.paint.useCopy
 import org.jetbrains.annotations.ApiStatus
 import java.awt.AlphaComposite
+import java.awt.Color
 import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.RenderingHints
 import javax.swing.JComponent
 
-private val BACKGROUND = JBColor.namedColor("Toolbar.Floating.background", JBColor(0xEDEDED, 0x454A4D))
+@Suppress("UseJBColor") // an editor picks the variant by its color scheme
+internal val LIGHT_BACKGROUND = Color(0xEDEDED)
+
+@Suppress("UseJBColor") // an editor picks the variant by its color scheme
+internal val DARK_BACKGROUND = Color(0x454A4D)
+
+private val BACKGROUND = JBColor.namedColor("Toolbar.Floating.background", JBColor(LIGHT_BACKGROUND, DARK_BACKGROUND))
 
 @ApiStatus.NonExtendable
 abstract class AbstractFloatingToolbarComponent(
@@ -42,6 +49,12 @@ abstract class AbstractFloatingToolbarComponent(
   override var autoHideable: Boolean by componentAnimator::autoHideable
 
   protected open fun isComponentOnHold(): Boolean = false
+
+  /**
+   * Returns the color of the toolbar background.
+   */
+  @ApiStatus.Internal
+  protected open fun backgroundColor(): Color = BACKGROUND
 
   init {
     targetComponent = ownerComponent
@@ -73,7 +86,7 @@ abstract class AbstractFloatingToolbarComponent(
       val opacity = transparentComponent.getOpacity() * backgroundAlpha
       graphics.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, opacity)
       graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-      graphics.color = BACKGROUND
+      graphics.color = backgroundColor()
       graphics.fillRoundRect(0, 0, bounds.width, bounds.height, 6, 6)
 
       super.paintComponent(graphics)
