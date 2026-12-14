@@ -117,6 +117,19 @@ abstract class WelcomeScreenProjectProvider {
       return getWelcomeScreenProjectProvider()?.canOpenFilesFromSystemFileManager(filePath) ?: false
     }
 
+    /**
+     * Tells if the open of the welcome project removes [entry], an entry of the welcome project directory.
+     * The open moves each such entry to the Bin, see [getWelcomeScreenProjectPathForInternalUsage].
+     * It keeps the `.idea` directory, the module files, and the `.venv` directory of PyCharm.
+     */
+    @Internal
+    fun isRemovedOnOpen(entry: Path): Boolean {
+      val name = entry.name
+      return name != ".idea" &&
+             !(entry.extension == "iml" && entry.isRegularFile(LinkOption.NOFOLLOW_LINKS)) &&
+             !(PlatformUtils.isPyCharm() && name == ".venv")
+    }
+
     fun getProjectPaneToActivateId(): String? {
       return getWelcomeScreenProjectProvider()?.doGetProjectPaneToActivateId()
     }
@@ -168,14 +181,7 @@ abstract class WelcomeScreenProjectProvider {
       try {
         val toTrash = TrashBin.isSupported()
         projectPath.forEachDirectoryEntry { child ->
-          val name = child.name
-          if (name == ".idea") {
-            return@forEachDirectoryEntry
-          }
-          if (child.extension == "iml" && child.isRegularFile(LinkOption.NOFOLLOW_LINKS)) {
-            return@forEachDirectoryEntry
-          }
-          if (PlatformUtils.isPyCharm() && name == ".venv") {
+          if (!isRemovedOnOpen(child)) {
             return@forEachDirectoryEntry
           }
           try {
