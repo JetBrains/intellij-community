@@ -9,52 +9,60 @@ import com.intellij.compose.ide.plugin.codeInsight.enableComposeInTest
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.testFramework.UITestUtil
+import com.intellij.testFramework.runInEdtAndWait
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 
 abstract class PreviewInspectionTestCase : KotlinLightCodeInsightFixtureTestCase() {
-  override fun setUp() {
-    super.setUp()
+  override fun runInDispatchThread(): Boolean = false
 
-    myFixture.enableComposeInTest()
-    myFixture.addFileToProject(
-      "JetpackPreview.kt",
-      //language=kotlin
-      """
-        package $JETPACK_PREVIEW_TOOLING_PACKAGE
-            
-        annotation class Preview(val name: String = "", val locale: String = "")
-        annotation class PreviewParameter(val provider: KClass<out PreviewParameterProvider<*>>)
-        interface PreviewParameterProvider<T> {
-          val values: Sequence<T>
-        }
-      """.trimIndent(),
-    )
-    myFixture.addFileToProject(
-      "MultiplatformPreview.kt",
-      //language=kotlin
-      """
-        package $MULTIPLATFORM_PREVIEW_TOOLING_PACKAGE
-            
-        annotation class Preview
-        annotation class PreviewParameter(val provider: KClass<out PreviewParameterProvider<*>>)
-        interface PreviewParameterProvider<T> {
-          val values: Sequence<T>
-        }
-      """.trimIndent(),
-    )
+  override fun setUp() {
+    UITestUtil.replaceIdeEventQueueSafely()
+    runInEdtAndWait {
+      super.setUp()
+
+      myFixture.enableComposeInTest()
+      myFixture.addFileToProject(
+        "JetpackPreview.kt",
+        //language=kotlin
+        """
+          package $JETPACK_PREVIEW_TOOLING_PACKAGE
+
+          annotation class Preview(val name: String = "", val locale: String = "")
+          annotation class PreviewParameter(val provider: KClass<out PreviewParameterProvider<*>>)
+          interface PreviewParameterProvider<T> {
+            val values: Sequence<T>
+          }
+        """.trimIndent(),
+      )
+      myFixture.addFileToProject(
+        "MultiplatformPreview.kt",
+        //language=kotlin
+        """
+          package $MULTIPLATFORM_PREVIEW_TOOLING_PACKAGE
+
+          annotation class Preview
+          annotation class PreviewParameter(val provider: KClass<out PreviewParameterProvider<*>>)
+          interface PreviewParameterProvider<T> {
+            val values: Sequence<T>
+          }
+        """.trimIndent(),
+      )
+    }
   }
+
+  override fun tearDown() = runInEdtAndWait { super.tearDown() }
 
   internal fun runPreviewInspectionTest(
     inspection: BasePreviewAnnotationInspection,
     @Language("kotlin") fileContent: String,
     expectedOutput: String,
   ) {
-    myFixture.enableInspections(
-      inspection as InspectionProfileEntry
-    )
-
-    myFixture.configureByText("Test.kt", fileContent)
+    runInEdtAndWait {
+      myFixture.enableInspections(inspection as InspectionProfileEntry)
+      myFixture.configureByText("Test.kt", fileContent)
+    }
     val inspections =
       myFixture
         .doHighlighting(HighlightSeverity.ERROR)

@@ -24,6 +24,8 @@ import com.intellij.compose.ide.plugin.codeInsight.enableComposeInTest
 import com.intellij.compose.ide.plugin.codeInsight.invokeQuickFix
 import com.intellij.compose.ide.plugin.codeInsight.setUpCompilerArgumentsForComposeCompilerPlugin
 import com.intellij.openapi.application.runUndoTransparentWriteAction
+import com.intellij.testFramework.UITestUtil
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 
@@ -35,11 +37,18 @@ import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescrip
 class AddComposableAnnotationQuickFixTest : KotlinLightCodeInsightFixtureTestCase() {
   override fun getProjectDescriptor() = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
 
+  override fun runInDispatchThread(): Boolean = false
+
   override fun setUp() {
-    super.setUp()
-    myFixture.enableComposeInTest()
-    setUpCompilerArgumentsForComposeCompilerPlugin(myFixture.project)
+    UITestUtil.replaceIdeEventQueueSafely()
+    runInEdtAndWait {
+      super.setUp()
+      myFixture.enableComposeInTest()
+      setUpCompilerArgumentsForComposeCompilerPlugin(myFixture.project)
+    }
   }
+
+  override fun tearDown() = runInEdtAndWait { super.tearDown() }
 
   private fun testQuickFix(before: String, vararg checks: QuickFixCheck) {
     require(checks.isNotEmpty()) { "At least one QuickFixCheck is required" }
@@ -73,7 +82,7 @@ class AddComposableAnnotationQuickFixTest : KotlinLightCodeInsightFixtureTestCas
         content()
       }
       """)
-    runUndoTransparentWriteAction { file.virtualFile.isWritable = false }
+    runInEdtAndWait { runUndoTransparentWriteAction { file.virtualFile.isWritable = false } }
 
     testQuickFix(
       before = """

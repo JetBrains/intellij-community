@@ -5,17 +5,26 @@ import com.intellij.codeInspection.InspectionProfileEntry
 import com.intellij.compose.ide.plugin.shared.ComposeIdeBundle
 import com.intellij.compose.ide.plugin.codeInsight.enableComposeInTest
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.testFramework.UITestUtil
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 
 internal class ComposeMissingPluginInspectionWithoutConfigurationExtensionTest : KotlinLightCodeInsightFixtureTestCase() {
 
+  override fun runInDispatchThread(): Boolean = false
+
   override fun setUp() {
-    super.setUp()
-    // No extra module configuration is performed here, so the module is perceived as simple JPS module for which there is
-    // no Compose configuration extension.
-    myFixture.enableComposeInTest()
-    myFixture.enableInspections(ComposeMissingPluginInspection() as InspectionProfileEntry)
+    UITestUtil.replaceIdeEventQueueSafely()
+    runInEdtAndWait {
+      super.setUp()
+      // No extra module configuration is performed here, so the module is perceived as simple JPS module for which there is
+      // no Compose configuration extension.
+      myFixture.enableComposeInTest()
+      myFixture.enableInspections(ComposeMissingPluginInspection() as InspectionProfileEntry)
+    }
   }
+
+  override fun tearDown() = runInEdtAndWait { super.tearDown() }
 
   fun `test inspection is skipped when there is no applicable configuration extension`() {
     myFixture.configureByText(

@@ -28,6 +28,7 @@ import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinCommonCompilerArgumentsHolder
 import org.jetbrains.kotlin.psi.KtFile
@@ -154,7 +155,7 @@ fun CodeInsightTestFixture.invokeQuickFix(
   caretAnchor: String = "",
   fixFilter: (IntentionAction) -> Boolean,
 ) {
-  if (caretAnchor.isNotEmpty()) moveCaret(caretAnchor)
+  if (caretAnchor.isNotEmpty()) runInEdtAndWait { moveCaret(caretAnchor) }
 
   doHighlighting()
 
@@ -175,7 +176,7 @@ fun CodeInsightTestFixture.assertQuickFixNotAvailable(
   caretAnchor: String = "",
   fixFilter: (IntentionAction) -> Boolean,
 ) {
-  if (caretAnchor.isNotEmpty()) moveCaret(caretAnchor)
+  if (caretAnchor.isNotEmpty()) runInEdtAndWait { moveCaret(caretAnchor) }
 
   doHighlighting()
   val actions = availableIntentions.filter(fixFilter)

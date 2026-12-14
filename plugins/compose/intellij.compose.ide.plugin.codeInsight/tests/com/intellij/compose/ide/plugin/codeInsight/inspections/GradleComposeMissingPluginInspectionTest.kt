@@ -6,18 +6,30 @@ import com.intellij.compose.ide.plugin.shared.ComposeIdeBundle
 import com.intellij.compose.ide.plugin.codeInsight.enableComposeInTest
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.externalSystem.ExternalSystemModulePropertyManager
+import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.UITestUtil
+import com.intellij.testFramework.runInEdtAndWait
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.plugins.gradle.util.GradleConstants
 
 internal class GradleComposeMissingPluginInspectionTest : KotlinLightCodeInsightFixtureTestCase() {
 
+  override fun runInDispatchThread(): Boolean = false
+
   override fun setUp() {
-    super.setUp()
-    myFixture.enableComposeInTest()
-    ExternalSystemModulePropertyManager.getInstance(myFixture.module).setExternalId(GradleConstants.SYSTEM_ID)
-    myFixture.enableInspections(ComposeMissingPluginInspection() as InspectionProfileEntry)
+    UITestUtil.replaceIdeEventQueueSafely()
+    runInEdtAndWait {
+      super.setUp()
+      myFixture.enableComposeInTest()
+      val moduleProperties = ExternalSystemModulePropertyManager.getInstance(myFixture.module)
+      moduleProperties.setExternalId(GradleConstants.SYSTEM_ID)
+      Disposer.register(myFixture.testRootDisposable) { moduleProperties.unlinkExternalOptions() }
+      myFixture.enableInspections(ComposeMissingPluginInspection() as InspectionProfileEntry)
+    }
   }
+
+  override fun tearDown() = runInEdtAndWait { super.tearDown() }
 
   private data class ExpectedError(val text: String, val line: Int? = null)
 

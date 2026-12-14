@@ -3,17 +3,26 @@ package com.intellij.compose.ide.plugin.resources.inspections
 
 import com.intellij.compose.ide.plugin.shared.ComposeIdeBundle
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.testFramework.UITestUtil
+import com.intellij.testFramework.runInEdtAndWait
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 
 internal class ComposeResourcesImageResourceInspectionTest : KotlinLightCodeInsightFixtureTestCase() {
 
+  override fun runInDispatchThread(): Boolean = false
+
   override fun setUp() {
-    super.setUp()
-    addComposeStubs()
-    addComposeResourcesStubs()
-    myFixture.enableInspections(ComposeResourcesImageResourceInspection())
+    UITestUtil.replaceIdeEventQueueSafely()
+    runInEdtAndWait {
+      super.setUp()
+      addComposeStubs()
+      addComposeResourcesStubs()
+      myFixture.enableInspections(ComposeResourcesImageResourceInspection())
+    }
   }
+
+  override fun tearDown() = runInEdtAndWait { super.tearDown() }
 
   fun `test reports vector resource loaded with imageResource`() = assertImageResourceProblems(
     """
@@ -439,10 +448,12 @@ internal class ComposeResourcesImageResourceInspectionTest : KotlinLightCodeInsi
       .filter { it.description == imageResourceProblemDescription }
 
     assertEquals(expectedCount, problems.size)
-    val document = myFixture.editor.document
-    problems.forEach {
-      val highlightedText = document.getText(com.intellij.openapi.util.TextRange(it.startOffset, it.endOffset))
-      assertEquals(expectedHighlightedText, highlightedText)
+    runInEdtAndWait {
+      val document = myFixture.editor.document
+      problems.forEach {
+        val highlightedText = document.getText(com.intellij.openapi.util.TextRange(it.startOffset, it.endOffset))
+        assertEquals(expectedHighlightedText, highlightedText)
+      }
     }
   }
 
@@ -450,7 +461,8 @@ internal class ComposeResourcesImageResourceInspectionTest : KotlinLightCodeInsi
     configureUsageFile(before)
 
     myFixture.doHighlighting()
-    myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(imageResourceQuickFixName))
+    val intention = myFixture.findSingleIntention(imageResourceQuickFixName)
+    runInEdtAndWait { myFixture.checkPreviewAndLaunchAction(intention) }
 
     myFixture.checkResult(after.trimIndent())
   }
@@ -466,7 +478,7 @@ internal class ComposeResourcesImageResourceInspectionTest : KotlinLightCodeInsi
   }
 
   private fun configureUsageFile(@Language("kotlin") code: String) {
-    myFixture.configureByText("Usage.kt", code.trimIndent())
+    runInEdtAndWait { myFixture.configureByText("Usage.kt", code.trimIndent()) }
   }
 
   private fun addComposeStubs() {
