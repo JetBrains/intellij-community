@@ -9,6 +9,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.util.containers.HashingStrategy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -492,6 +493,20 @@ class CoroutineUtilTest {
 
       expectNoEvents()
     }
+  }
+
+  @Test
+  fun `changesFlow sends the initial value before the collector suspends`() = timeoutRunBlocking {
+    val underlying = MutableStateFlow(listOf(1, 2, 3))
+
+    var firstChanges: List<ComputedListChange<Int>>? = null
+    val job = launch(start = CoroutineStart.UNDISPATCHED) {
+      underlying.changesFlow().collect {
+        if (firstChanges == null) firstChanges = it
+      }
+    }
+    assertThat(firstChanges).isEqualTo(listOf(Insert(0, listOf(1, 2, 3))))
+    job.cancel()
   }
 
   @Test

@@ -661,20 +661,28 @@ sealed interface ComputedListChange<out V> {
 
 /**
  * Performs a simple array-based diff over different states for the list flow and emits changes.
- * At first, it emits an initial value for the list as a sort of baseline. Afterwards, only changes
+ * At first, it emits the current value of the list as a sort of baseline. Afterwards, only changes
  * are emitted. To maintain consistency of the list, every single change of this flow MUST be consumed.
  * This flow may skip list updates and conflate them into a single bigger update if collection is not
- * done before a new list update is sent.
+ * done before a new list update is sent. An update that does not change the list emits nothing.
+ *
+ * The baseline is emitted in the collecting coroutine without suspension, so a collector that starts in place
+ * shows the current list before it suspends.
  *
  * Changes can only be reported for immutable items, as we do not store a deep copy previous state.
  */
 @ApiStatus.Internal
-fun <T> StateFlow<Iterable<T>>.changesFlow(): Flow<List<ComputedListChange<T>>> =
-  channelFlow {
-    val stateFlow = this@changesFlow
+fun <T> StateFlow<Iterable<T>>.changesFlow(): Flow<List<ComputedListChange<T>>> = flow {
+  val baseline = value.toList()
+  emit(if (baseline.isEmpty()) emptyList() else listOf(ComputedListChange.Insert(0, baseline)))
+  emitAll(changesAfter(baseline))
+}
 
-    // Send an initial state
-    var list = emptyList<T>()
+private fun <T> StateFlow<Iterable<T>>.changesAfter(baseline: List<T>): Flow<List<ComputedListChange<T>>> =
+  channelFlow {
+    val stateFlow = this@changesAfter
+
+    var list = baseline
     stateFlow.collectLatest {
       val newList = it.toList()
 
@@ -700,6 +708,9 @@ fun <T> StateFlow<Iterable<T>>.changesFlow(): Flow<List<ComputedListChange<T>>> 
           }
         }
       }
+
+      // the consumer already shows this list
+      if (computedChanges.isEmpty()) return@collectLatest
 
       // Update the inner state and outer state in a single non-cancellable block
       withContext(NonCancellable) {

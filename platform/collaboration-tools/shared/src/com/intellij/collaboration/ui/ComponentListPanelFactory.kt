@@ -3,11 +3,9 @@ package com.intellij.collaboration.ui
 
 import com.intellij.collaboration.async.ComputedListChange
 import com.intellij.collaboration.async.changesFlow
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.COMPONENT_SCOPE_KEY
 import com.intellij.collaboration.ui.util.BindingAccess
 import com.intellij.collaboration.ui.util.launchUiBindingCoroutine
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UiImmediate
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.ClientProperty
@@ -19,10 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import javax.swing.JComponent
 import javax.swing.JPanel
@@ -146,13 +141,13 @@ object ComponentListPanelFactory {
    */
   fun <T : Any> createVertical(
     parentCs: CoroutineScope,
-    items: Flow<List<T>>,
+    items: StateFlow<List<T>>,
     panelInitializer: JPanel.() -> Unit = {},
     gap: Int = 0,
     componentFactory: CoroutineScope.(T) -> JComponent,
   ): JPanel {
     val panel = VerticalListPanel(gap).apply(panelInitializer)
-    parentCs.launchNow(CoroutineName("List panel scope") + Dispatchers.EDT) {
+    parentCs.launchUiBindingCoroutine(BindingAccess.MODEL, CoroutineName("List panel scope")) {
       panel.showItems(items, componentFactory)
     }
     return panel
@@ -162,7 +157,7 @@ object ComponentListPanelFactory {
    * @param T must implement proper equals/hashCode
    */
   fun <T : Any> createVertical(
-    items: Flow<List<T>>,
+    items: StateFlow<List<T>>,
     gap: Int = 0,
     componentFactory: CoroutineScope.(T) -> JComponent,
   ): JPanel {
@@ -180,19 +175,19 @@ object ComponentListPanelFactory {
    */
   fun <T : Any> createHorizontal(
     parentCs: CoroutineScope,
-    items: Flow<List<T>>,
+    items: StateFlow<List<T>>,
     panelInitializer: JPanel.() -> Unit = {},
     gap: Int = 0,
     componentFactory: CoroutineScope.(T) -> JComponent,
   ): JPanel {
     val panel = HorizontalListPanel(gap).apply(panelInitializer)
-    parentCs.launchNow(CoroutineName("List panel scope") + Dispatchers.EDT) {
+    parentCs.launchUiBindingCoroutine(BindingAccess.MODEL, CoroutineName("List panel scope")) {
       panel.showItems(items, componentFactory)
     }
     return panel
   }
 
-  private suspend fun <T : Any> JPanel.showItems(items: Flow<List<T>>, componentFactory: CoroutineScope.(T) -> JComponent): Nothing {
+  private suspend fun <T : Any> JPanel.showItems(items: StateFlow<List<T>>, componentFactory: CoroutineScope.(T) -> JComponent): Nothing {
     coroutineScope {
       val cs = this
       fun addComponent(idx: Int, item: T) {
@@ -210,8 +205,7 @@ object ComponentListPanelFactory {
         remove(idx)
       }
 
-      val itemsState = items as? StateFlow ?: items.stateIn(this, SharingStarted.Eagerly, emptyList())
-      itemsState.changesFlow().collect { changes ->
+      items.changesFlow().collect { changes ->
         // apply changes. changesFlow should already order them in an applicable way
         for (change in changes) {
           when (change) {
