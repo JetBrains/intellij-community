@@ -1,8 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures
 
+import com.intellij.testFramework.UsefulTestCase.IS_UNDER_SAFE_PUSH
 import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradleImportingTestCase
-import org.jetbrains.kotlin.idea.codeInsight.gradle.MultiplePluginVersionGradleImportingTestCase
+import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradlePluginVersions
+import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradlePluginVersions.V_1_7_21
+import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradlePluginVersions.V_1_8_22
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.params.provider.Arguments
@@ -47,7 +50,7 @@ class KotlinGradleImportingVersionsArgumentsProvider : ArgumentsProvider {
 }
 
 /**
- * Gives the (Gradle version, Kotlin Gradle plugin version) pairs of the JUnit 4 `MultiplePluginVersionGradleImportingTestCase.data()`
+ * Gives the (Gradle version, Kotlin Gradle plugin version) pairs of [MultiplePluginVersionsArgumentsProvider.versions]
  * to a `@ParameterizedClass`. The arguments are the Gradle version as a [String] and a [KotlinPluginVersionParam].
  *
  * ```
@@ -66,9 +69,39 @@ annotation class MultiplePluginVersionsSource
 
 class MultiplePluginVersionsArgumentsProvider : ArgumentsProvider {
     override fun provideArguments(parameters: ParameterDeclarations, context: ExtensionContext): Stream<out Arguments> {
-        return MultiplePluginVersionGradleImportingTestCase.data().stream().map { (gradleVersion, param) ->
-            param as MultiplePluginVersionGradleImportingTestCase.KotlinPluginVersionParam
-            Arguments.of(gradleVersion as String, KotlinPluginVersionParam(param.version, param.name))
+        return versions().stream().map { (gradleVersion, kotlinPluginVersion) -> Arguments.of(gradleVersion, kotlinPluginVersion) }
+    }
+
+    companion object {
+        /**
+         * Gives the (Gradle version, Kotlin Gradle plugin version) pairs of [MultiplePluginVersionsSource].
+         * Under Safe Push, it gives only the pairs with the latest pinned Kotlin Gradle plugin.
+         */
+        @JvmStatic
+        fun versions(): List<Pair<String, KotlinPluginVersionParam>> {
+            val parameters = mutableListOf<Pair<String, KotlinPluginVersionParam>>()
+
+            fun addVersions(
+                gradleVersion: String, kotlinVersion: KotlinToolingVersion, kotlinVersionName: String = kotlinVersion.toString()
+            ) = parameters.add(gradleVersion to KotlinPluginVersionParam(kotlinVersion, kotlinVersionName))
+
+            if (!IS_UNDER_SAFE_PUSH) {
+                addVersions("7.4.2", V_1_7_21)
+                addVersions("7.6", V_1_8_22)
+            }
+
+            val kgpVersion = KotlinGradlePluginVersions.latestPinned
+            addVersions(
+                "7.6.3", kgpVersion,
+                "${kgpVersion.major}.${kgpVersion.minor}"
+            )
+
+            addVersions(
+                "8.14.4", kgpVersion,
+                "${kgpVersion.major}.${kgpVersion.minor}"
+            )
+
+            return parameters
         }
     }
 }

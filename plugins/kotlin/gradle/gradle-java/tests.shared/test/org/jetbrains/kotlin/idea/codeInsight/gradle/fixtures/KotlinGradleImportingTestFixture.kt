@@ -92,7 +92,7 @@ import kotlin.reflect.KClass
 
 /**
  * The hooks of [kotlinGradleImportingFixture].
- * Each property replaces one overridable member of the JUnit 4 `KotlinGradleImportingTestCase` or `MultiplePluginVersionGradleImportingTestCase`.
+ * Each property replaces one overridable member of the JUnit 4 `KotlinGradleImportingTestCase` or changes one default of the fixture.
  */
 class KotlinGradleImportingFixtureOptions {
 
@@ -116,12 +116,12 @@ class KotlinGradleImportingFixtureOptions {
 }
 
 /**
- * Creates the JUnit 6 form of the JUnit 4 `KotlinGradleImportingTestCase` and, with [kotlinPluginVersion], of `MultiplePluginVersionGradleImportingTestCase`.
+ * Creates the JUnit 6 form of the JUnit 4 `KotlinGradleImportingTestCase`.
+ * With [kotlinPluginVersion], the test also runs with this Kotlin Gradle plugin version.
  *
  * It creates a [gradleImportingFixture] with the Kotlin JDK choice, the Kotlin Gradle VM options, the Kotlin import failure message,
  * and warnings allowed below Gradle 8.0. [KotlinGradleImportingTestFixture.importing] is that fixture.
- * Before the project setup, it applies the checks of the JUnit 4 rules: `@PluginTargetVersions`, [AndroidImportingTest],
- * and the Android Studio skip.
+ * Before the project setup, it applies the checks of `@PluginTargetVersions` and [AndroidImportingTest], and the Android Studio skip.
  *
  * Declare it as an instance property, so that each test gets a new project:
  * ```
@@ -145,7 +145,7 @@ fun kotlinGradleImportingFixture(
     val testClass = context.extensionContext.testClass.orNull()
     val testMethod = context.extensionContext.testMethod.orNull()
 
-    // The JUnit 4 rules of MultiplePluginVersionGradleImportingTestCase ran before setUp
+    // These checks run before the project setup
     var androidProperties = emptyMap<String, String>()
     if (kotlinPluginVersion != null && testMethod != null) {
         checkPluginTargetVersions(testMethod, GradleVersion.version(gradleVersion), kotlinPluginVersion.version)
@@ -256,7 +256,10 @@ private fun checkPluginTargetVersions(method: Method, gradleVersion: GradleVersi
     }
 }
 
-/** The check of the JUnit 4 `AndroidImportingTestRule`. It returns the Android Gradle plugin properties. */
+/**
+ * Aborts a test with [AndroidImportingTest] below Gradle 8.2.
+ * It returns the Android Gradle plugin properties, or an empty map when the test has no such annotation.
+ */
 private fun checkAndroidImportingTest(method: Method, gradleVersion: GradleVersion): Map<String, String> {
     method.getAnnotation(AndroidImportingTest::class.java)
     ?: method.declaringClass
@@ -276,7 +279,7 @@ private fun checkAndroidImportingTest(method: Method, gradleVersion: GradleVersi
 }
 
 /**
- * The members of the JUnit 4 `KotlinGradleImportingTestCase` and `MultiplePluginVersionGradleImportingTestCase`.
+ * The members of the JUnit 4 `KotlinGradleImportingTestCase`, and the members for a Kotlin Gradle plugin version.
  * [kotlinGradleImportingFixture] creates it.
  * The members of the platform base are on [importing].
  * The members that need a Kotlin Gradle plugin version fail when the fixture has no such version.
@@ -619,7 +622,7 @@ class KotlinGradleImportingTestFixture internal constructor(
     fun getModule(name: String): Module = importing.getModule(name)
 
     // ---------------------------------------------------------------------------------------------------------------------------------
-    // MultiplePluginVersionGradleImportingTestCase
+    // Members for a Kotlin Gradle plugin version
     // ---------------------------------------------------------------------------------------------------------------------------------
 
     fun repositories(useKts: Boolean): String = GradleKotlinTestUtils.listRepositories(

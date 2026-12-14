@@ -4,8 +4,15 @@
 
 package org.jetbrains.kotlin.idea.codeInsight.gradle
 
-import org.jetbrains.kotlin.idea.codeInsight.gradle.MultiplePluginVersionGradleImportingTestCase.KotlinVersionRequirement
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
+
+/** A requirement on the Kotlin Gradle plugin version. [parseKotlinVersionRequirement] creates it from a string. */
+sealed class KotlinVersionRequirement {
+    data class Exact(val version: KotlinToolingVersion) : KotlinVersionRequirement()
+    data class Range(
+        val lowestIncludedVersion: KotlinToolingVersion?, val highestIncludedVersion: KotlinToolingVersion?
+    ) : KotlinVersionRequirement()
+}
 
 fun KotlinVersionRequirement.matches(kotlinVersionString: String): Boolean {
     return matches(KotlinToolingVersion(kotlinVersionString))

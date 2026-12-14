@@ -67,7 +67,7 @@ fun interface UnexpectedErrorsChecker {
 }
 
 /**
- * Creates the JUnit 6 form of the JUnit 4 `AbstractGradleMultiFileQuickFixTest`.
+ * Creates the fixture of a multi-file quick fix test on a Kotlin Gradle project.
  * It creates a [kotlinGradleCodeInsightFixture], enables the auto-reload of the Gradle project, and prepares the `after` directory.
  *
  * The importing fixture needs [KotlinGradleMultiFileQuickFixTestFixture.configureImporting]:
@@ -79,8 +79,8 @@ fun interface UnexpectedErrorsChecker {
  * private val quickFix by kotlinGradleFixture.kotlinGradleMultiFileQuickFixFixture { mainFile, ktFile, fileText -> }
  * ```
  *
- * [checkUnexpectedErrors] replaces the abstract `checkUnexpectedErrors`.
- * [actionPrefix] and [additionalToolDirectives] replace the open properties of the same names.
+ * [checkUnexpectedErrors] checks the unexpected diagnostics in the main file.
+ * [actionPrefix] and [additionalToolDirectives] go to [KotlinGradleMultiFileQuickFixTestFixture].
  */
 @TestOnly
 fun TestFixture<KotlinGradleImportingTestFixture>.kotlinGradleMultiFileQuickFixFixture(
@@ -107,7 +107,7 @@ fun TestFixture<KotlinGradleImportingTestFixture>.kotlinGradleMultiFileQuickFixF
 }
 
 /**
- * The members of the JUnit 4 `AbstractGradleMultiFileQuickFixTest`. [kotlinGradleMultiFileQuickFixFixture] creates it.
+ * The members of a multi-file quick fix test on a Kotlin Gradle project. [kotlinGradleMultiFileQuickFixFixture] creates it.
  */
 class KotlinGradleMultiFileQuickFixTestFixture internal constructor(
     val kotlinGradle: KotlinGradleImportingTestFixture,
@@ -322,7 +322,7 @@ class KotlinGradleMultiFileQuickFixTestFixture internal constructor(
         private const val AFTER_PREFIX = "after/"
 
         /**
-         * Sets the importing options of the JUnit 4 base: the test data directory name `fixes` and the JDK table with the
+         * Sets the importing options of a multi-file quick fix test: the test data directory name `fixes` and the JDK table with the
          * "Gradle JDK" that [gradleJdk] chooses.
          * The JDKs come from the environment variables `JDK_18`, `JDK_11`, `JDK_17_0` and `JAVA_HOME`, and from their aliases.
          */
@@ -365,7 +365,7 @@ class KotlinGradleMultiFileQuickFixTestFixture internal constructor(
             importing.populateJdkTable(listOf(gradle))
         }
 
-        /** The `gradleJdk` of the JUnit 4 base: JDK 17 for Gradle 7.3 and later, else JDK 11 or older. */
+        /** The default "Gradle JDK": JDK 17 for Gradle 7.3 and later, else JDK 11 or older. */
         @JvmField
         val DEFAULT_GRADLE_JDK_CHOOSER: GradleJdkChooser = GradleJdkChooser { gradleVersion, jdk8Home, jdk11Home, jdk17Home, javaHome ->
             if (gradleVersion >= GradleVersion.version("7.3")) {
@@ -378,7 +378,7 @@ class KotlinGradleMultiFileQuickFixTestFixture internal constructor(
     }
 }
 
-/** Chooses the home path of the "Gradle JDK". It replaces the open `gradleJdk` of the JUnit 4 base. */
+/** Chooses the home path of the "Gradle JDK". */
 fun interface GradleJdkChooser {
     fun gradleJdk(gradleVersion: GradleVersion, jdk8Home: String?, jdk11Home: String?, jdk17Home: String?, javaHome: String): String
 }

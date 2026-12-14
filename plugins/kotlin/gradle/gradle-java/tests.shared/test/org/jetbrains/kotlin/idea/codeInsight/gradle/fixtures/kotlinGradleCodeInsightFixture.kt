@@ -16,9 +16,8 @@ import java.nio.file.Path
 
 /**
  * Creates a [CodeInsightTestFixture] on the project of [kotlinGradleImportingFixture].
- * It replaces the code insight fixture of the JUnit 4 `MultiplePluginVersionGradleImportingCodeInsightTestCase`.
  *
- * The fixture has its own temporary directory. Its test data path is not set, as in the JUnit 4 base.
+ * The fixture has its own temporary directory. It does not set the test data path.
  * Declare it as an instance property after the importing fixture:
  * ```
  * private val kotlinGradleFixture = kotlinGradleImportingFixture(gradleVersion, kotlinPluginVersion)
