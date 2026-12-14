@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
+import kotlinx.collections.immutable.persistentListOf
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
@@ -82,6 +83,31 @@ class BazelDistInstallersTest {
 
     manifest.writeText("intellij.python.plugin\tpython\t\n")
     assertThatThrownBy { readPublishedPluginManifest(manifest) }.hasMessageContaining("has 3 fields, not 4")
+  }
+
+  @Test
+  fun `a published zip of one platform takes the layout of that platform`() {
+    val perPlatform = SUPPORTED_DISTRIBUTIONS.associate { distribution ->
+      bazelDistPlatform(distribution.os, distribution.arch) to PluginLayout.pluginAuto(PLUGIN_MODULE) { spec ->
+        spec.bundlingRestrictions.supportedOs = persistentListOf(distribution.os)
+        spec.bundlingRestrictions.supportedArch = persistentListOf(distribution.arch)
+      }
+    }
+    val marketplace = PluginLayout.pluginAuto(PLUGIN_MODULE) { spec -> spec.bundlingRestrictions.marketplace = true }
+    val layouts = perPlatform.values.toList() + marketplace
+    for ((platform, layout) in perPlatform) {
+      assertThat(publishedPluginLayout(layouts, PublishedPluginZip(PLUGIN_MODULE, "my", platform, "my-$platform.zip"))).isSameAs(layout)
+    }
+    assertThat(publishedPluginLayout(layouts, PublishedPluginZip(PLUGIN_MODULE, "my", "", "my.zip"))).isSameAs(marketplace)
+
+    val single = PluginLayout.pluginAuto(PLUGIN_MODULE) {}
+    assertThat(publishedPluginLayout(listOf(single), PublishedPluginZip(PLUGIN_MODULE, "my", "linux_x64", "my.zip"))).isSameAs(single)
+
+    val twoLinux = listOf(perPlatform.getValue("linux_x64"), PluginLayout.pluginAuto(PLUGIN_MODULE) { spec ->
+      spec.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.LINUX)
+    })
+    assertThatThrownBy { publishedPluginLayout(twoLinux, PublishedPluginZip(PLUGIN_MODULE, "my", "linux_x64", "my.zip")) }
+      .hasMessageContaining("has 2 layouts for linux_x64")
   }
 
   @Test

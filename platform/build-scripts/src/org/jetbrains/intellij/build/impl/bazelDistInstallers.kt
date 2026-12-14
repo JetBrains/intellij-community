@@ -15,6 +15,7 @@ import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
+import org.jetbrains.intellij.build.PluginBundlingRestrictions
 import org.jetbrains.intellij.build.SignNativeFileMode
 import org.jetbrains.intellij.build.dev.LayoutAssetOwner
 import org.jetbrains.intellij.build.dev.LayoutAssetSpec
@@ -527,15 +528,18 @@ internal fun readPublishedPluginManifest(manifest: Path): List<PublishedPluginZi
  * files in addition to its pool.
  *
  * Such a generator runs in the build of the scripts while it lays out the plugin, such as the pre-built shared index of the
- * JavaScript plugin. Each generator checks its own build step, as in that build.
+ * JavaScript plugin. Each generator checks its own build step, as in that build. The generators of a zip are the ones of
+ * the layout of its platform, see [publishedPluginLayout].
  */
 private fun generateOmittedPluginResources(context: BuildContext, zips: List<PublishedPluginZip>, generatedDir: Path): Map<String, Path> {
   val layouts = getPluginLayoutsByJpsModuleNames(modules = zips.map { it.module }.distinct(), productLayout = context.productProperties.productLayout, toPublish = true)
-    .associateBy { it.mainModule }
+    .groupBy { it.mainModule }
   val result = LinkedHashMap<String, Path>()
   for (zip in zips) {
-    val generators = layouts.get(zip.module)?.resourceGenerators?.filter { it is LayoutAssetOwner && it.layoutAssetSpec.omitted } ?: continue
-    if (generators.isEmpty()) {
+    val generators = publishedPluginLayout(layouts.get(zip.module) ?: continue, zip)
+      ?.resourceGenerators
+      ?.filter { it is LayoutAssetOwner && it.layoutAssetSpec.omitted }
+    if (generators.isNullOrEmpty()) {
       continue
     }
     val dir = generatedDir.resolve(zip.path)
@@ -551,6 +555,25 @@ private fun generateOmittedPluginResources(context: BuildContext, zips: List<Pub
     }
   }
   return result
+}
+
+/**
+ * The layout of [layouts] that [zip] publishes, or `null` when no layout serves it. A plugin with one layout publishes it.
+ * A zip of one platform takes the one layout whose restrictions admit that platform. A zip of all platforms takes the
+ * marketplace layout. Each per-platform layout of a plugin has the same main module, so the main module alone does not
+ * select a layout.
+ */
+internal fun publishedPluginLayout(layouts: List<PluginLayout>, zip: PublishedPluginZip): PluginLayout? {
+  layouts.singleOrNull()?.let { return it }
+  if (zip.platform.isEmpty()) {
+    return layouts.singleOrNull { it.bundlingRestrictions == PluginBundlingRestrictions.MARKETPLACE }
+  }
+  val distribution = SUPPORTED_DISTRIBUTIONS.firstOrNull { bazelDistPlatform(it.os, it.arch) == zip.platform }
+                     ?: error("The zip ${zip.path} has the unknown platform ${zip.platform}")
+  val admitting = layouts.filter {
+    it.bundlingRestrictions.supportedOs.contains(distribution.os) && it.bundlingRestrictions.supportedArch.contains(distribution.arch)
+  }
+  return admitting.singleOrNull() ?: error("The zip ${zip.path} of ${zip.module} has ${admitting.size} layouts for ${zip.platform}, and it needs one")
 }
 
 /**
