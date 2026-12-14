@@ -19,7 +19,6 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.backend.workspace.VirtualFileUrls;
 import com.intellij.platform.backend.workspace.WorkspaceModel;
 import com.intellij.platform.workspace.jps.entities.InheritedSdkDependency;
-import com.intellij.platform.workspace.jps.entities.LibraryDependency;
 import com.intellij.platform.workspace.jps.entities.LibraryEntity;
 import com.intellij.platform.workspace.jps.entities.LibraryId;
 import com.intellij.platform.workspace.jps.entities.LibraryRoot;
@@ -340,24 +339,7 @@ public final class LibraryScopeCache {
   }
 
   private static @Unmodifiable Set<Module> findModulesWithLibraryId(LibraryId libraryId, ImmutableEntityStorage currentSnapshot, ModuleDependenciesGraph exportedDependentsGraph) {
-    Set<ModuleEntity> modulesWithLibrary = new HashSet<>();
-    var ownerModules = SequencesKt.toList(currentSnapshot.referrers(libraryId, ModuleEntity.class));
-
-    for (var module : ownerModules) {
-      modulesWithLibrary.add(module);
-      if (exportsLibrary(module, libraryId)) {
-        modulesWithLibrary.addAll(exportedDependentsGraph.getModuleDependants(module));
-      }
-    }
-    return ContainerUtil.map2Set(modulesWithLibrary, (moduleEntity) -> ModuleBridges.findModule(moduleEntity, currentSnapshot));
-  }
-
-  private static boolean exportsLibrary(ModuleEntity module, LibraryId libraryId) {
-    for (var moduleDependency : module.getDependencies()) {
-      if (moduleDependency instanceof  LibraryDependency libraryDependency) {
-        if (libraryDependency.getLibrary().equals(libraryId) && libraryDependency.getExported()) return true;
-      }
-    }
-    return false;
+    return ContainerUtil.map2Set(exportedDependentsGraph.getAllLibraryOrSdkDependants(libraryId),
+                                 (moduleEntity) -> ModuleBridges.findModule(moduleEntity, currentSnapshot));
   }
 }
