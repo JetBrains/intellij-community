@@ -294,7 +294,7 @@ fn test_file_failure(files: &[PathBuf], root: &Path) -> Option<String> {
     } else {
         Some(format!(
             "{} Rust test files have more than {} lines. Split each one by topic, see the tests section of \
-             community/.agents/skills/rust-code-style/SKILL.md:\n{}",
+             community/.agents/skills/code-style/references/rust/rust.md:\n{}",
             long.len(),
             test_files::MAX_LINES,
             long.join("\n")

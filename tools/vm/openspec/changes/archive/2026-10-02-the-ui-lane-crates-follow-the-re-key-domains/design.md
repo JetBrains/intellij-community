@@ -23,8 +23,8 @@ two golden conventions and duplicated mechanisms. This change sets one rule for 
 2. **Each shipped binary pins its closure.** Each shipped binary has a `closure.txt` and a `<bin>_closure_test`. So a
    new crate in a closure is a diff that a reviewer sees.
 3. **The audience of a binary picks its error model and its command line.** The
-   [Rust Code Style](../../../../../../.agents/skills/rust-code-style/SKILL.md) skill states the rule for every Rust
-   tool workspace.
+   [Rust](../../../../../../.agents/skills/code-style/references/rust/rust.md) reference of the Code Style skill
+   states the rule for every Rust tool workspace.
    - The shared `refusal` crate of BT holds `Refusal`, with the exit vocabulary as a type parameter. The controller
      uses `avl_base::Exit`, `air-trace` its own closed `Exit`, and the guest agent the closed `AgentExit`.
    - A conversion maps an exit by its meaning, never by its number. So exit 6 stays a red lane of the controller.

@@ -1,6 +1,6 @@
 # dist-tools: agent rules
 
-Read [`README.md`](README.md) first. Read [Rust Code Style](../../.agents/skills/rust-code-style/SKILL.md) for the
+Read [`README.md`](README.md) first. Read [Rust Code Style](../../.agents/skills/code-style/references/rust/rust.md) for the
 idioms: the error model, the command line, the crate rule, the subset rule, the test layout, the lints and the banned
 methods. These rules apply to both workspaces, this one and `build/dist-tools` in the ultimate root.
 

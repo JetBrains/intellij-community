@@ -9,7 +9,7 @@ One row per skill in this directory. `SKILL.md` holds the full instructions.
 | [accio](accio/SKILL.md) | Search code with accio.cmd instead of grep, rg or find. |
 | [actions](actions/SKILL.md) | Implement or change IntelliJ `AnAction` actions and registrations. |
 | [bazel-test-migration](bazel-test-migration/SKILL.md) | Migrate IntelliJ JPS module tests to Bazel; debug Bazel-only failures. |
-| [code-style](code-style/SKILL.md) | Apply IntelliJ Kotlin and Java code style when writing or reviewing. |
+| [code-style](code-style/SKILL.md) | Apply IntelliJ code style for Kotlin, Java and Rust when writing or reviewing. |
 | [commits](commits/SKILL.md) | Read before each commit, amend or reword: the subject SafePush accepts and the body. |
 | [compare-python-typecheckers](compare-python-typecheckers/SKILL.md) | Compare Python type inference with ty, pyrefly, and basedpyright. |
 | [compose-ui](compose-ui/SKILL.md) | Write or audit Compose Desktop UI state, effects, and boundaries. |
@@ -39,7 +39,6 @@ One row per skill in this directory. `SKILL.md` holds the full instructions.
 | [py-code-insight-counters](py-code-insight-counters/SKILL.md) | Count Python code insight work in tests with PyCodeInsightCounters. |
 | [registry](registry/SKILL.md) | Use the IntelliJ Registry API for registry keys and feature flags. |
 | [run-dev-ide](run-dev-ide/SKILL.md) | Launch IntelliJ IDEA or another IDE from sources with bazel run, open a project, read its log, debug it. |
-| [rust-code-style](rust-code-style/SKILL.md) | Write or review Rust in the build tools. |
 | [safe-push](safe-push/SKILL.md) | Push IntelliJ repository changes through Safe Push. |
 | [settings-v2-migration](settings-v2-migration/SKILL.md) | Move PSC to settings v2. Explicit invocation only. |
 | [ssr](ssr/SKILL.md) | Create or modify IntelliJ Structural Search and Replace patterns. |

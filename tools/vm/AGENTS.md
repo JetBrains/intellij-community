@@ -1,7 +1,7 @@
 # vm: agent rules
 
 Read [`README.md`](README.md) first. Read
-[Rust Code Style](../../.agents/skills/rust-code-style/SKILL.md) for the idioms: the error model,
+[Rust Code Style](../../.agents/skills/code-style/references/rust/rust.md) for the idioms: the error model,
 the command line, the crate rule, the test layout, the lints and the banned methods.
 [The UI-lane crates follow the re-key domains, and the audience of each binary picks its error model](openspec/changes/archive/2026-10-02-the-ui-lane-crates-follow-the-re-key-domains/design.md) records the crate rule here.
 

@@ -207,7 +207,7 @@ same test of that copy.
 
 ## The idioms
 
-The [Rust Code Style](../../.agents/skills/rust-code-style/SKILL.md) skill states how the code of a workspace is
+The [Rust Code Style](../../.agents/skills/code-style/references/rust/rust.md) of the `code-style` skill states how the code of a workspace is
 written: the error model and the command line by audience, the crate rule, the test layout, and the versions.
 
 ## The rules of the table
