@@ -1,4 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+@file:Suppress("SuspiciousPackagePrivateAccess")
+
 package com.intellij.codeInsight.folding.impl
 
 import com.intellij.codeInsight.folding.CodeFoldingManager
@@ -322,7 +324,9 @@ class DocumentFoldingInfoTest {
         withContext(Dispatchers.EDT) {
           var listedWhileDisposed = false
           var update: Runnable? = null
-          Disposer.register((releasedEditor as EditorImpl).disposable) {
+          @Suppress("DEPRECATION")
+          val releasedEditorDisposable = (releasedEditor as EditorImpl).disposable
+          Disposer.register(releasedEditorDisposable) {
             listedWhileDisposed = releasedEditor.isDisposed && isListed(releasedEditor)
             update = updateInBackground(editor)
           }
