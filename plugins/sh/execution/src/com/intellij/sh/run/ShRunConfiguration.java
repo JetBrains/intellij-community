@@ -103,27 +103,36 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
         throw new RuntimeConfigurationError(message("sh.run.script.not.found"));
       }
       if (StringUtil.isNotEmpty(myInterpreterPath) || isInterpreterRequired()) {
-        EelPath interpreterPath = getInterpreterEelPath(computeEelDescriptor());
-        if (interpreterPath == null) {
-          if (!isTerminalShellPath(myInterpreterPath)) {
-            throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
-          }
-        }
-        else {
-          Path interpreterNioPath = toNioPathOrNull(interpreterPath);
-          PathVerdict interpreter = interpreterNioPath != null ? cache.getVerdict(interpreterNioPath) : null;
-          if (interpreter != null && Boolean.FALSE.equals(interpreter.getExists())) {
-            throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
-          }
-          if (interpreter != null && Boolean.FALSE.equals(interpreter.getExecutable())) {
-            throw new RuntimeConfigurationError(message("sh.run.interpreter.should.be.executable"));
-          }
-        }
+        checkInterpreterConfiguration(computeEelDescriptor());
       }
     }
     Path workingDirectory = toPathOrNull(myScriptWorkingDirectory);
     if (workingDirectory == null || Boolean.FALSE.equals(cache.getVerdict(workingDirectory).getExists())) {
       throw new RuntimeConfigurationError(message("sh.run.working.dir.not.found"));
+    }
+  }
+
+  void checkInterpreterConfiguration(@NotNull EelDescriptor target) throws RuntimeConfigurationError {
+    var interpreterPath = getInterpreterEelPath(target);
+    Path path;
+    if (interpreterPath != null) {
+      path = toNioPathOrNull(interpreterPath);
+      if (path == null) return;
+    }
+    else {
+      path = toPathOrNull(myInterpreterPath);
+      if (path == null || !path.isAbsolute() || getEelDescriptor(path) != LocalEelDescriptor.INSTANCE) {
+        if (isTerminalShellPath(myInterpreterPath)) return;
+        throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
+      }
+    }
+
+    var interpreter = AsyncPathVerdictCache.getInstance().getVerdict(path);
+    if (Boolean.FALSE.equals(interpreter.getExists())) {
+      throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
+    }
+    if (Boolean.FALSE.equals(interpreter.getExecutable())) {
+      throw new RuntimeConfigurationError(message("sh.run.interpreter.should.be.executable"));
     }
   }
 

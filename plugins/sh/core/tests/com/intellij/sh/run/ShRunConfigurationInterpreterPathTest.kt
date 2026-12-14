@@ -12,7 +12,10 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import java.nio.file.Files
+import java.nio.file.Path
 
 private val CONTAINER = object : EelDescriptor {
   override val name: String = "container"
@@ -45,6 +48,14 @@ internal class ShRunConfigurationInterpreterPathTest {
     assertThat(path).isNotNull()
     assertThat(path!!.descriptor).isEqualTo(LocalEelDescriptor)
     assertThat(path.toString()).isEqualTo(interpreter)
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `a Windows host executable passes validation for a POSIX target`() {
+    val interpreter = Path.of(System.getProperty("java.home"), "bin", "java.exe")
+
+    configuration(interpreter.toString()).checkInterpreterConfiguration(CONTAINER)
   }
 
   @Test
