@@ -114,13 +114,16 @@ open class SelectInProjectViewImpl(
     }
   }
 
-  /** Selects the file of the selected editor of [composite]. The project of [composite] gives the file. */
-  fun selectInCurrentTarget(composite: EditorComposite, invokedManually: Boolean) {
+  /**
+   * Selects the file of the selected editor of [composite]. The project of [composite] gives the file. A `null` [composite]
+   * or a composite with no selected editor stands for the selected editors of the frame.
+   */
+  fun selectInCurrentTarget(composite: EditorComposite?, invokedManually: Boolean) {
     invokeWithSemaphore("SelectInProjectViewImpl.selectInCurrentTarget") {
       if (LOG.isDebugEnabled) {
         LOG.debug("selectInCurrentTarget: composite=$composite, invokedManually=$invokedManually")
       }
-      val editorsToCheck = listOfNotNull(composite.selectedEditor?.let { composite.project to it })
+      val editorsToCheck = composite?.let { c -> c.selectedEditor?.let { listOf(c.project to it) } } ?: allEditors()
       selectInCurrentTarget(invokedManually, editorsToCheck)
     }
   }
