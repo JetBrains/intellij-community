@@ -109,10 +109,9 @@ mod tests {
         // hardcoded VM options
         assert_vm_option_presence(&dump, &format!("-Didea.home.path={}", test.dist_root.display()));
         assert_vm_option_presence(&dump, "-Dide.native.launcher=true");
-
-        dump.vmOptions.iter().find(|s| s.starts_with("-XX:ErrorFile="))
+        let crash_log_path = dump.vmOptions.iter().find(|s| s.starts_with("-XX:ErrorFile="))
             .unwrap_or_else(|| panic!("'-XX:ErrorFile=' is not in {:?}", dump.vmOptions));
-
+        assert!(crash_log_path.ends_with("_%p.log"), "The crash log name has no process ID: {crash_log_path}");
         let heap_dump_path = dump.vmOptions.iter().find(|s| s.starts_with("-XX:HeapDumpPath="))
             .unwrap_or_else(|| panic!("'-XX:HeapDumpPath=' is not in {:?}", dump.vmOptions));
         assert!(heap_dump_path.ends_with("_%p.hprof"), "The heap dump name has no process ID: {heap_dump_path}");
