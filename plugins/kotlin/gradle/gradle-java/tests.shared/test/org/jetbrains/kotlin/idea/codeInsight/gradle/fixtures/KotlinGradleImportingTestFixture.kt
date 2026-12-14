@@ -34,8 +34,10 @@ import com.intellij.openapi.util.io.toCanonicalPath
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.common.ThreadLeakTracker
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
+import com.intellij.util.application
 import com.intellij.util.containers.orNull
 import org.gradle.util.GradleVersion
 import org.jetbrains.annotations.TestOnly
@@ -80,6 +82,7 @@ import java.lang.reflect.Method
 import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Consumer
 import java.util.function.Function
 import java.util.function.Predicate
@@ -149,6 +152,7 @@ fun kotlinGradleImportingFixture(
         androidProperties = checkAndroidImportingTest(testMethod, GradleVersion.version(gradleVersion))
     }
     Assumptions.assumeFalse(AndroidStudioTestUtils.skipIncompatibleTestAgainstAndroidStudio())
+    allowAndroidLongRunningThreads()
 
     val importing = gradleImportingFixture(gradleVersion) { importingOptions ->
         importingOptions.isWarningsAllowed = Predicate { it.baseVersion < GradleVersion.version("8.0") }
@@ -174,6 +178,15 @@ fun kotlinGradleImportingFixture(
 }
 
 private val LOG = logger<KotlinGradleImportingTestFixture>()
+
+private val ANDROID_LONG_RUNNING_THREADS_ALLOWED = AtomicBoolean(false)
+
+/** The Android plugin starts these threads in the background. They live until the application ends. */
+private fun allowAndroidLongRunningThreads() {
+    if (ANDROID_LONG_RUNNING_THREADS_ALLOWED.compareAndSet(false, true)) {
+        ThreadLeakTracker.longRunningThreadCreated(application, "AndroidAdbSessionHost", "InnocuousThread-")
+    }
+}
 
 /** The `requireJdkHome` of the JUnit 4 `KotlinGradleImportingTestCase`. See https://docs.gradle.org/current/userguide/compatibility.html. */
 private fun kotlinRequireJdkHome(importing: GradleImportingTestFixture): String {
