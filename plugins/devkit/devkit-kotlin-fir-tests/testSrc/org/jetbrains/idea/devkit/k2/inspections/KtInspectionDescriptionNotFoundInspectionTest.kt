@@ -6,12 +6,15 @@ import com.intellij.lang.LanguageExtensionPoint
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.PathUtil
 import org.jetbrains.idea.devkit.inspections.InspectionDescriptionNotFoundInspection
 import org.jetbrains.idea.devkit.kotlin.DevkitKtTestsUtil
 
 @TestDataPath("\$CONTENT_ROOT/testData/inspections/inspectionDescription")
 class KtInspectionDescriptionNotFoundInspectionTest : JavaCodeInsightFixtureTestCase() {
+
+  override fun runInDispatchThread(): Boolean = false
 
   override fun getBasePath(): String {
     return DevkitKtTestsUtil.TESTDATA_PATH + "inspections/inspectionDescription"
@@ -23,7 +26,7 @@ class KtInspectionDescriptionNotFoundInspectionTest : JavaCodeInsightFixtureTest
   }
 
   @Throws(Exception::class)
-  override fun setUp() {
+  override fun setUp() = runInEdtAndWait {
     super.setUp()
     myFixture.enableInspections(InspectionDescriptionNotFoundInspection::class.java)
   }
@@ -41,12 +44,12 @@ class KtInspectionDescriptionNotFoundInspectionTest : JavaCodeInsightFixtureTest
   }
 
   fun testWithDescription() {
-    myFixture.copyDirectoryToProject("inspectionDescriptions", "inspectionDescriptions")
+    runInEdtAndWait { myFixture.copyDirectoryToProject("inspectionDescriptions", "inspectionDescriptions") }
     myFixture.testHighlighting("MyWithDescriptionInspection.kt")
   }
 
   fun testWithDescriptionCustomShortName() {
-    myFixture.copyDirectoryToProject("inspectionDescriptions", "inspectionDescriptions")
+    runInEdtAndWait { myFixture.copyDirectoryToProject("inspectionDescriptions", "inspectionDescriptions") }
     myFixture.testHighlighting("MyWithDescriptionCustomShortNameInspection.kt")
   }
 

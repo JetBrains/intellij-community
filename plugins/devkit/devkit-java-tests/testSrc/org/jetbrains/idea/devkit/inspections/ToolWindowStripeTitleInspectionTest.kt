@@ -1,13 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
-import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PathManager
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Test
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.name
@@ -39,7 +37,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, wrongBundle)
     }
   }
@@ -62,7 +60,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, bundle)
     }
   }
@@ -87,7 +85,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, bundle)
     }
   }
@@ -120,7 +118,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, moduleXml, pluginBundle)
     }
   }
@@ -153,7 +151,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, moduleXml, bundle)
     }
   }
@@ -185,7 +183,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, optionalXml, wrongBundle)
     }
   }
@@ -218,7 +216,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, optionalXml, parentBundle)
     }
   }
@@ -238,7 +236,7 @@ class ToolWindowStripeTitleInspectionTest {
     )
     val bundle = stripeTitle.addFile("messages/MyBundle.properties", "toolwindow.stripe.My_Tool_Window=My Tool Window\n")
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, bundle)
     }
   }
@@ -258,7 +256,7 @@ class ToolWindowStripeTitleInspectionTest {
     )
     stripeTitle.addFile("messages/MyBundle.properties", "unrelated.key=Value\n")
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml)
     }
   }
@@ -295,7 +293,7 @@ class ToolWindowStripeTitleInspectionTest {
     // The key side cannot find this extension. See resolveToolWindowExtension.
     stripeTitle.addFile("messages/WrongBundle.properties", "toolwindow.stripe.My_Tool_Window=My Tool Window\n")
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml)
     }
   }
@@ -328,7 +326,7 @@ class ToolWindowStripeTitleInspectionTest {
     stripeTitle.addFile("messages/RightBundle.properties", "unrelated.key=Value\n")
     val wrongBundle = stripeTitle.addFile("messages/WrongBundle.properties", "toolwindow.stripe.My_Tool_Window=My Tool Window\n")
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, wrongBundle)
     }
   }
@@ -360,7 +358,7 @@ class ToolWindowStripeTitleInspectionTest {
     stripeTitle.addFile("messages/RightBundle.properties", "unrelated.key=Value\n")
     val wrongBundle = stripeTitle.addFile("messages/WrongBundle.properties", "toolwindow.stripe.My_Tool_Window=My Tool Window\n")
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, wrongBundle)
     }
   }
@@ -390,7 +388,7 @@ class ToolWindowStripeTitleInspectionTest {
     )
     val bundle = stripeTitle.addFile("messages/MyBundle.properties", "toolwindow.stripe.My_Tool_Window=My Tool Window\n")
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, bundle)
     }
   }
@@ -426,7 +424,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, wrongBundle)
     }
   }
@@ -465,7 +463,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, wrongBundle)
     }
   }
@@ -503,7 +501,7 @@ class ToolWindowStripeTitleInspectionTest {
       """.trimIndent()
     )
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml, wrongBundle)
     }
   }
@@ -524,7 +522,7 @@ class ToolWindowStripeTitleInspectionTest {
     stripeTitle.addFile("messages/MyBundle.properties", "toolwindow.stripe.My_Tool_Window=My Tool Window\n")
     val localizationBundle = stripeTitle.addFile("localization/zh/messages/MyBundle.properties", "toolwindow.stripe.My_Tool_Window=Translated\n")
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, localizationBundle)
     }
   }
@@ -551,7 +549,7 @@ class ToolWindowStripeTitleInspectionTest {
     )
     stripeTitle.addFile("messages/MyBundle.properties", "unrelated.key=Value\n")
 
-    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+    timeoutRunBlocking(timeout = 1.minutes) {
       myFixture.testHighlightingAllFiles(true, false, false, pluginXml)
     }
   }

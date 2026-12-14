@@ -2,6 +2,7 @@
 package com.intellij.compose.ide.plugin.resources.intentions.quickfix
 
 import com.intellij.codeInsight.intention.IntentionAction
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesAccessorsMode
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesAllSourceSets
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesCodeInsightTestCase
 import com.intellij.compose.ide.plugin.resources.ResourceType
@@ -23,8 +24,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.test.assertNotNull as kAssertNotNull
 
-@ComposeResourcesAllSourceSets
-internal class CreateStringResourceQuickFixTest : ComposeResourcesCodeInsightTestCase() {
+internal abstract class CreateStringResourceQuickFixTest : ComposeResourcesCodeInsightTestCase() {
 
   @Test
   fun `test quickfix adds string entry`() = doQuickFix(codeLine = "Res.string.new_string_resource")
@@ -152,4 +152,16 @@ private fun parseResReference(codeLine: String): Pair<ResourceType, String> {
     .map { it.trim() }
   val resourceType = ResourceType.fromAccessor(accessor)
   return resourceType to resourceName
+}
+
+@ComposeResourcesAllSourceSets
+internal class PhysicalFilesCreateStringResourceQuickFixTest : CreateStringResourceQuickFixTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
+}
+
+@ComposeResourcesAllSourceSets
+internal class ResolveExtensionCreateStringResourceQuickFixTest : CreateStringResourceQuickFixTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.RESOLVE_EXTENSION
 }

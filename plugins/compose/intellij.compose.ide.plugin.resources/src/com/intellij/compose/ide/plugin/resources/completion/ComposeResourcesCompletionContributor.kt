@@ -15,7 +15,6 @@ import com.intellij.compose.ide.plugin.resources.getResourceItem
 import com.intellij.compose.ide.plugin.resources.isComposeResClass
 import com.intellij.compose.ide.plugin.resources.isComposeResourceProperty
 import com.intellij.openapi.vfs.VirtualFile
-import org.jetbrains.kotlin.idea.base.util.module
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtProperty
@@ -35,7 +34,9 @@ internal class ComposeResourcesCompletionContributor : CompletionContributor() {
       }
 
       if (psiElement !is KtProperty || !psiElement.isComposeResourceProperty) return@runRemainingContributors
-      val result = if (resourceType == ResourceType.DRAWABLE) completionResult.decorateDrawable(psiElement, iconCache) else completionResult
+      val result =
+        if (resourceType == ResourceType.DRAWABLE) completionResult.decorateDrawable(psiElement, iconCache)
+        else completionResult
       resultSet.passResult(result)
     }
   }
@@ -50,7 +51,10 @@ private fun getComposeResourceType(parameters: CompletionParameters): ResourceTy
   return ResourceType.entries.firstOrNull { it.accessorName == accessorName }
 }
 
-private fun CompletionResult.decorateDrawable(psiElement: KtProperty, iconCache: ComposeResourcesGutterIconCache): CompletionResult {
+private fun CompletionResult.decorateDrawable(
+  psiElement: KtProperty,
+  iconCache: ComposeResourcesGutterIconCache,
+): CompletionResult {
   val resourceFile = psiElement.resolveResourceFile() ?: return this
   val original = lookupElement
   val cachedIcon = iconCache.getIconIfCached(resourceFile)
@@ -63,9 +67,8 @@ private fun CompletionResult.decorateDrawable(psiElement: KtProperty, iconCache:
 }
 
 private fun KtProperty.resolveResourceFile(): VirtualFile? {
-  val module = module ?: return null
   val resourceItem = getResourceItem(this) ?: return null
-  val composeResourcesDir = module.getComposeResourcesDir() ?: return null
+  val composeResourcesDir = resourceItem.module?.getComposeResourcesDir() ?: return null
   return resourceItem.paths.firstNotNullOfOrNull { path ->
     composeResourcesDir.findFileByRelativePath(path)
   }

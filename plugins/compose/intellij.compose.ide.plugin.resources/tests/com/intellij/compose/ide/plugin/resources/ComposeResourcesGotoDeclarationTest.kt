@@ -4,6 +4,7 @@ package com.intellij.compose.ide.plugin.resources
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationAction
 import com.intellij.compose.ide.plugin.resources.psi.asUnderscoredIdentifier
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.psi.util.parentOfType
 import com.intellij.psi.xml.XmlTag
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -14,8 +15,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-@ComposeResourcesAllSourceSets
-class ComposeResourcesGotoDeclarationTest : ComposeResourcesCodeInsightTestCase() {
+abstract class ComposeResourcesGotoDeclarationTest : ComposeResourcesCodeInsightTestCase() {
 
   @Test
   fun `test composeResources are accessible`() = testComposeResourcesProject {
@@ -51,6 +51,30 @@ class ComposeResourcesGotoDeclarationTest : ComposeResourcesCodeInsightTestCase(
 
       val actualTypeName = if (expectedType.isStringType) it.parentOfType<XmlTag>()?.name else it.parent.namedUnwrappedElement?.name?.asUnderscoredIdentifier()
       assertTrue(actualTypeName?.startsWith(expectedType.typeName) == true)
+    }
+  }
+}
+
+@ComposeResourcesAllSourceSets
+class PhysicalFilesComposeResourcesGotoDeclarationTest : ComposeResourcesGotoDeclarationTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
+}
+
+@ComposeResourcesAllSourceSets
+class ResolveExtensionComposeResourcesGotoDeclarationTest : ComposeResourcesGotoDeclarationTest() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.RESOLVE_EXTENSION
+
+  @Test
+  fun `a light property identifies its resource without a usage site`() = testComposeResourcesProject {
+    timeoutRunBlocking {
+      smartReadAction(project) {
+        val property = requireNotNull(resolveTestDrawable())
+        val item = requireNotNull(getResourceItem(property))
+        val expected = canonicalProjectFile("composeApp/src/commonMain/composeResources/drawable/test.png")
+        assertEquals(expected, item.getPsiElements().single().containingFile.virtualFile)
+      }
     }
   }
 }

@@ -10,6 +10,8 @@ import com.intellij.execution.junit.JUnitUtil;
 import com.intellij.execution.junit2.info.MethodLocation;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.RunMethodInEdt;
 import com.intellij.testIntegration.TestFramework;
 import org.junit.jupiter.api.Test;
 
@@ -198,9 +200,13 @@ public abstract class JUnitAcceptanceCodeInsightTestBase extends JUnitCodeInsigh
   }
 
   @Test
+  @RunMethodInEdt(writeIntent = RunMethodInEdt.WriteIntentMode.False)
   void libraryAdjustments() {
-    myFixture.configureByText("MyTest.java",
-                              "class MyTest {@org.junit.jupiter.api.<error descr=\"Cannot resolve symbol 'BeforeEach'\">Before<caret>Each</error> void method() {}}");
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.configureByText(
+      "MyTest.java",
+      "class MyTest {@org.junit.jupiter.api.<error descr=\"Cannot resolve symbol 'BeforeEach'\">Before<caret>Each</error>" +
+      " void method() {}}"
+    ));
     myFixture.testHighlighting(false, false, false);
     final Set<String> frameworks = myFixture.getAllQuickFixes().stream()
       .map(action -> action.getText())
@@ -208,8 +214,11 @@ public abstract class JUnitAcceptanceCodeInsightTestBase extends JUnitCodeInsigh
     assertAll("Detected frameworks: " + frameworks,
               () -> assertTrue(frameworks.contains(addToClasspathFixText())));
 
-    myFixture.configureByText("MyTest.java",
-                              "class MyTest {@<error descr=\"Cannot resolve symbol 'DisplayName'\">DisplayName</error> void method() {}}");
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.configureByText(
+      "MyTest.java",
+      "class MyTest {@<error descr=\"Cannot resolve symbol 'DisplayName'\">DisplayName</error>" +
+      " void method() {}}"
+    ));
     myFixture.testHighlighting(false, false, false);
 
     Set<String> displayNameFrameworks = myFixture.getAllQuickFixes().stream()

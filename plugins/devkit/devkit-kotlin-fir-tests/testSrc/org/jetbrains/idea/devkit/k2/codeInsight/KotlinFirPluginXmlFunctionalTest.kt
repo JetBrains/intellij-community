@@ -13,6 +13,7 @@ import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.components.JBList
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.PathUtil
@@ -24,7 +25,9 @@ import org.jetbrains.kotlin.idea.artifacts.TestKotlinArtifacts
 
 class KotlinFirPluginXmlFunctionalTest : JavaCodeInsightFixtureTestCase() {
 
-  override fun setUp() {
+  override fun runInDispatchThread(): Boolean = false
+
+  override fun setUp() = runInEdtAndWait {
     super.setUp()
     myFixture.enableInspections(PluginXmlDomInspection::class.java)
   }
@@ -60,7 +63,8 @@ class KotlinFirPluginXmlFunctionalTest : JavaCodeInsightFixtureTestCase() {
   }
 
   fun testRegistryKeyIdHighlighting() {
-    myFixture.addFileToProject("Registry.kt", """
+    runInEdtAndWait {
+      myFixture.addFileToProject("Registry.kt", """
 package com.intellij.openapi.util.registry
 
 class Registry {
@@ -77,18 +81,20 @@ class Registry {
   }
 }
 """)
-    myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection())
+      myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection())
+    }
 
     myFixture.testHighlighting(true, false, false, "RegistryKeyId.kt", "registryKeyId.xml")
   }
 
   fun testKotlinClassInPackageWithoutDirectory() {
-    myFixture.addFileToProject("MyService.kt", """
+    runInEdtAndWait {
+      myFixture.addFileToProject("MyService.kt", """
 package acme.corp.tools
 
 interface MyService
 """)
-    myFixture.configureByText("plugin.xml", """
+      myFixture.configureByText("plugin.xml", """
 <idea-plugin>
   <id>com.intellij.myPlugin</id>
   <vendor>JetBrains</vendor>
@@ -99,6 +105,7 @@ interface MyService
   </extensionPoints>
 </idea-plugin>
 """)
+    }
     myFixture.checkHighlighting(false, false, false)
   }
 }

@@ -17,7 +17,6 @@ import com.intellij.platform.testFramework.core.FileComparisonFailedError
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
-import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ExceptionUtil
 import com.intellij.util.currentJavaVersion
@@ -252,9 +251,8 @@ class LocalInspectionTester(
         return localFixAction
     }
 
-    private fun collectHighlightInfos(): List<HighlightInfo> = runInEdtAndGet {
+    private fun collectHighlightInfos(): List<HighlightInfo> =
         fixture.collectLocalInspectionHighlights(passesToIgnore)
-    }
 
     /**
      * Selects and returns a list of [HighlightInfo.IntentionActionDescriptor] with the most specific ranges.

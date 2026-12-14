@@ -62,12 +62,13 @@ class K2HighlightingOutsideSourceSetTest {
                 )
             }
 
-            withContext(Dispatchers.EDT) {
-                val data = ExpectedHighlightingData(myFixture.editor.document, true, false, false)
-                data.checkSymbolNames()
-                data.init()
-                (myFixture as CodeInsightTestFixtureImpl).collectAndCheckHighlighting(data)
+            val data = withContext(Dispatchers.EDT) {
+                ExpectedHighlightingData(myFixture.editor.document, true, false, false).apply {
+                    checkSymbolNames()
+                    init()
+                }
             }
+            (myFixture as CodeInsightTestFixtureImpl).collectAndCheckHighlighting(data)
         }
     }
 

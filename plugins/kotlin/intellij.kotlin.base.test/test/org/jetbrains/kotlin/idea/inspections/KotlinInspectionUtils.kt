@@ -11,6 +11,7 @@ import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper
 import com.intellij.codeInspection.ui.InspectionToolPresentation
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager
@@ -98,11 +99,13 @@ fun checkLocalInspectionHighlights(
 }
 
 fun CodeInsightTestFixture.collectLocalInspectionHighlights(passIdsToIgnore: IntArray): List<HighlightInfo> {
-    val caretOffset = this.caretOffset
+    val psiFile = file
+    val (caretOffset, isScript) = runReadActionBlocking {
+        this.caretOffset to ((psiFile as? KtFile)?.isScript() == true)
+    }
     return AbstractHighlightingPassBase.ignoreThesePassesInTests {
-        CodeInsightTestFixtureImpl.instantiateAndRun(
-            file, editor, passIdsToIgnore, (file as? KtFile)?.isScript() == true
-        ).filter { it.description != null && caretOffset in it.startOffset..it.endOffset }
+        CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, passIdsToIgnore, isScript)
+            .filter { it.description != null && caretOffset in it.startOffset..it.endOffset }
     }
 }
 

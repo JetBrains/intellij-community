@@ -8,6 +8,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.util.ProjectIconsAccessor;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
@@ -23,14 +24,21 @@ import org.jetbrains.uast.UastContextKt;
 public class KtPresentationAnnotationInspectionTest extends JavaCodeInsightFixtureTestCase {
 
   @Override
+  protected boolean runInDispatchThread() {
+    return false;
+  }
+
+  @Override
   protected String getBasePath() {
     return DevkitKtTestsUtil.TESTDATA_PATH + "inspections/presentation";
   }
 
   @Override
   protected void setUp() throws Exception {
-    super.setUp();
-    myFixture.enableInspections(PresentationAnnotationInspection.class);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      super.setUp();
+      myFixture.enableInspections(PresentationAnnotationInspection.class);
+    });
   }
 
   @Override
@@ -43,24 +51,28 @@ public class KtPresentationAnnotationInspectionTest extends JavaCodeInsightFixtu
   public void testValidIcon() {
     myFixture.testHighlighting("ValidIcon.kt");
 
-    PsiReference reference = myFixture.getReferenceAtCaretPosition("ValidIcon.kt");
-    assertNotNull(reference);
-    PsiElement resolved = reference.resolve();
-    assertNotNull(resolved);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PsiReference reference = myFixture.getReferenceAtCaretPosition("ValidIcon.kt");
+      assertNotNull(reference);
+      PsiElement resolved = reference.resolve();
+      assertNotNull(resolved);
 
-    PsiField resolvedField = assertInstanceOf(resolved, PsiField.class);
-    String qualifiedName = resolvedField.getContainingClass().getQualifiedName();
-    assertEquals(AllIcons.Actions.class.getCanonicalName(), qualifiedName);
+      PsiField resolvedField = assertInstanceOf(resolved, PsiField.class);
+      String qualifiedName = resolvedField.getContainingClass().getQualifiedName();
+      assertEquals(AllIcons.Actions.class.getCanonicalName(), qualifiedName);
+    });
   }
 
   public void testProjectIconsAccessorResolveIconFileInKotlin() {
-    myFixture.copyFileToProject("customIcon.svg");
-    myFixture.configureByFile("CustomIcon.kt");
-    PsiElement element = myFixture.getElementAtCaret();
-    UField uElement = UastContextKt.toUElement(element, UField.class);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.copyFileToProject("customIcon.svg");
+      myFixture.configureByFile("CustomIcon.kt");
+      PsiElement element = myFixture.getElementAtCaret();
+      UField uElement = UastContextKt.toUElement(element, UField.class);
 
-    VirtualFile iconFile = ProjectIconsAccessor.getInstance(getProject()).resolveIconFile(uElement.getUastInitializer());
-    assertNotNull(iconFile);
-    assertEquals("customIcon.svg", iconFile.getName());
+      VirtualFile iconFile = ProjectIconsAccessor.getInstance(getProject()).resolveIconFile(uElement.getUastInitializer());
+      assertNotNull(iconFile);
+      assertEquals("customIcon.svg", iconFile.getName());
+    });
   }
 }

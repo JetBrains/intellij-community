@@ -104,6 +104,13 @@ jvm_library(
         "//plugins/kotlin/code-insight/api",
         "//plugins/kotlin/base/code-insight",
         "//plugins/kotlin/base/analysis-api/analysis-api-utils:kotlin-base-analysis-utils",
+        "//java/java-psi-impl:psi-impl",
+        "//plugins/kotlin/base/project-structure",
+        "//plugins/kotlin/base/analysis",
+        "//libraries/kotlinc/kotlin-analysis-api-platform-interface:libraries-kotlinc-kotlin-analysis-api-platform-interface",
+        "//platform/external-system-impl:externalSystem-impl",
+        "//platform/diagnostic/telemetry",
+        "//libraries/opentelemetry",
     ],
 )
 ### auto-generated section `build intellij.compose.ide.plugin.resources` end

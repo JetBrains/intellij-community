@@ -2,6 +2,9 @@
 package com.intellij.compose.ide.plugin.resources.gradle
 
 import com.intellij.compose.ide.plugin.gradleTooling.rt.ComposeResourcesModel
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesGenerationService
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesModule
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
 import com.intellij.compose.ide.plugin.shared.associateNotNull
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.Service.Level
@@ -13,6 +16,7 @@ import com.intellij.openapi.externalSystem.service.project.ProjectDataManager
 import com.intellij.openapi.externalSystem.service.project.manage.ProjectDataImportListener
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.project.Project
+import org.jetbrains.plugins.gradle.model.data.GradleSourceSetData
 import org.jetbrains.plugins.gradle.util.GradleConstants.SYSTEM_ID
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
@@ -50,12 +54,21 @@ internal class GradleComposeResourcesManager(private val project: Project) {
 
   private fun loadComposeResources(): Map<String, GradleComposeResources>? =
     composeResourcesModels?.associateNotNull { node ->
-      val moduleData = node.parent?.data as? ModuleData ?: return@associateNotNull null
+      val parent = node.parent ?: return@associateNotNull null
+      val moduleData = parent.data as? ModuleData ?: return@associateNotNull null
       val moduleName = moduleData.moduleName
       val projectGroupName = moduleData.group.orEmpty()
+      val sourceModules = ExternalSystemApiUtil.findAll(parent, GradleSourceSetData.KEY).associate { sourceSet ->
+        val data = sourceSet.data
+        data.moduleName to ComposeResourcesModule(data.internalName, isTest = data.productionModuleId != null)
+      }
       val dirs = node.data.customComposeResourcesDirs.mapValues { (sourceSetName, customDirectoryPath) ->
         val (directoryPath, isCustom) = customDirectoryPath
-        GradleComposeResourcesDir(moduleName, sourceSetName, Path.of(directoryPath), projectGroupName, isCustom)
+        val sourceModule = sourceModules[sourceSetName] ?: when (sourceSetName) {
+          "androidMain" -> sourceModules["main"].takeUnless { "main" in node.data.customComposeResourcesDirs }
+          else -> null
+        }
+        GradleComposeResourcesDir(moduleName, sourceSetName, Path.of(directoryPath), projectGroupName, sourceModule, isCustom)
       }
       moduleName to GradleComposeResources(
         moduleName = moduleName,
@@ -70,6 +83,8 @@ internal class GradleComposeResourcesManager(private val project: Project) {
   internal class ComposeResourcesProjectDataImportListener(private val project: Project) : ProjectDataImportListener {
     override fun onImportFinished(projectPath: String?) {
       project.service<GradleComposeResourcesManager>().refresh()
+      if (!isResolveExtensionFileGenerationEnabled) return
+      project.service<ComposeResourcesGenerationService>().scheduleComposeResourceAccessorGenerationWhenSmart(afterImport = true)
     }
   }
 

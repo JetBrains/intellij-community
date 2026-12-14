@@ -38,14 +38,14 @@ class OrphanOutsiderHighlightingTest {
         document.setReadOnly(false) // For 'ExpectedHighlightingData'
 
         val psiFile = readAction { PsiDocumentManager.getInstance(project).getPsiFile(document)!! }
-        withContext(Dispatchers.EDT) {
+        val data = withContext(Dispatchers.EDT) {
             myFixture.openFileInEditor(psiFile.virtualFile)
-            val data = ExpectedHighlightingData(
-                myFixture.editor.getDocument(), true, false, false, false)
-            data.checkSymbolNames()
-            data.init()
-            (myFixture as CodeInsightTestFixtureImpl).collectAndCheckHighlighting(data)
+            ExpectedHighlightingData(myFixture.editor.document, true, false, false, false).apply {
+                checkSymbolNames()
+                init()
+            }
         }
+        (myFixture as CodeInsightTestFixtureImpl).collectAndCheckHighlighting(data)
     }
 
     companion object {

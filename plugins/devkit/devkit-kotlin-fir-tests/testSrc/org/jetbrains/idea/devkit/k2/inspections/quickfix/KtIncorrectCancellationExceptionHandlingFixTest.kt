@@ -52,19 +52,21 @@ class KtIncorrectCancellationExceptionHandlingFixTest {
   @Test
   fun testInsertRethrowHelperBeforeLogInBroadCatch(): Unit = timeoutRunBlocking {
     myFixture.testHighlighting(myFixture.getTestName(false) + ".kt")
+    assertThat(myFixture.filterAvailableIntentions(
+      DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"))).isEmpty()
+    val intention = myFixture.findSingleIntention(
+      DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name"))
     withContext(Dispatchers.EDT) {
-      assertThat(myFixture.filterAvailableIntentions(
-        DevKitBundle.message("inspections.incorrect.cancellation.exception.remove.logging.fix.name"))).isEmpty()
-      myFixture.launchAction(myFixture.findSingleIntention(
-        DevKitBundle.message("inspections.incorrect.cancellation.exception.insert.rethrow.helper.fix.name")))
+      myFixture.launchAction(intention)
       myFixture.checkResultByFile(myFixture.getTestName(false) + "_after.kt")
     }
   }
 
   private suspend fun doFixTest(fixName: String) {
     myFixture.testHighlighting(myFixture.getTestName(false) + ".kt")
+    val intention = myFixture.findSingleIntention(fixName)
     withContext(Dispatchers.EDT) {
-      myFixture.launchAction(myFixture.findSingleIntention(fixName))
+      myFixture.launchAction(intention)
       myFixture.checkResultByFile(myFixture.getTestName(false) + "_after.kt")
     }
   }

@@ -68,7 +68,7 @@ import kotlin.time.Duration.Companion.minutes
  * [navigationCheck] compares the targets of the marker with the text after the `TARGETS` line of such a comment.
  * Without it, the tester uses [checkNavigation].
  *
- * The test configures the files and reads the test data on a background thread. It runs the highlighting check on the EDT.
+ * The test waits for highlighting on a background thread. It checks the line markers and navigation targets on the EDT.
  */
 @TestOnly
 class KotlinLineMarkersTester(
@@ -90,14 +90,14 @@ class KotlinLineMarkersTester(
     }
 
     /**
-     * Runs the test of the main file [path], and then runs [additionalCheck] on the EDT.
+     * Runs the test of the main file [path], and then runs [additionalCheck] on a background thread.
      *
      * The `CONFIGURE_LIBRARY` directives of the main file add libraries to the module for the test.
      * The `METHOD_SEPARATORS` directive shows the method separators. An `// OPTION: -<name>` line disables the line marker
      * option `<name>` of [KotlinLineMarkerOptions].
      * The tester opens each `<main file>.dependency.kt` file and the other dependency files that exist before the main file.
      */
-    fun doTest(path: String, additionalCheck: () -> Unit): Unit = timeoutRunBlocking(1.minutes) {
+    private fun doTest(path: String, additionalCheck: suspend () -> Unit): Unit = timeoutRunBlocking(1.minutes) {
         val dataFile = File(path)
         val testDataDirectory = File(fixture.testDataPath)
         val fileName = dataFile.relativeTo(testDataDirectory).path
@@ -133,20 +133,16 @@ class KotlinLineMarkersTester(
             }
 
             fixture.configureByFile(fileName)
-            withContext(Dispatchers.EDT) {
-                val document = fixture.editor.document
-                val ktFile = fixture.file as KtFile
-
-                val data = KotlinExpectedHighlightingData(document)
+            val data = withContext(Dispatchers.EDT) {
+                val data = KotlinExpectedHighlightingData(fixture.editor.document)
                 data.init()
-
                 PsiDocumentManager.getInstance(fixture.project).commitAllDocuments()
-
-                val markers = doAndCheckHighlighting(ktFile, document, data, dataFile)
-
-                assertNavigationElements(markers)
-                additionalCheck()
+                data
             }
+
+            val markers = doAndCheckHighlighting(data, dataFile)
+            withContext(Dispatchers.EDT) { assertNavigationElements(markers) }
+            additionalCheck()
         } catch (exc: Exception) {
             throw RuntimeException(exc)
         } finally {
@@ -186,20 +182,22 @@ class KotlinLineMarkersTester(
             doTest(path) {
                 val fileSystem = VirtualFileManager.getInstance().getFileSystem("file")
                 for (file in libraryOriginal.walkTopDown().filter { !it.isDirectory }) {
-                    fixture.openFileInEditor(fileSystem.findFileByPath(file.absolutePath)!!)
-                    val data = KotlinExpectedHighlightingData(fixture.editor.document)
-                    data.init()
+                    val data = withContext(Dispatchers.EDT) {
+                        fixture.openFileInEditor(fileSystem.findFileByPath(file.absolutePath)!!)
+                        val data = KotlinExpectedHighlightingData(fixture.editor.document)
+                        data.init()
 
-                    val librarySourceFile = libraryCleanDirectory.resolve(file.relativeTo(libraryOriginal).path)
-                    fixture.openFileInEditor(fileSystem.findFileByPath(librarySourceFile.absolutePath)!!)
-                    val document = fixture.editor.document
-                    PsiDocumentManager.getInstance(fixture.project).commitAllDocuments()
+                        val librarySourceFile = libraryCleanDirectory.resolve(file.relativeTo(libraryOriginal).path)
+                        fixture.openFileInEditor(fileSystem.findFileByPath(librarySourceFile.absolutePath)!!)
+                        PsiDocumentManager.getInstance(fixture.project).commitAllDocuments()
 
-                    if (!RootKindFilter.librarySources.matches(fixture.file)) {
-                        throw AssertionError("File ${fixture.file.virtualFile.path} should be in library sources!")
+                        if (!RootKindFilter.librarySources.matches(fixture.file)) {
+                            throw AssertionError("File ${fixture.file.virtualFile.path} should be in library sources!")
+                        }
+                        data
                     }
 
-                    doAndCheckHighlighting(fixture.file, document, data, file)
+                    doAndCheckHighlighting(data, file)
                 }
             }
         } finally {
@@ -284,19 +282,14 @@ class KotlinLineMarkersTester(
         task()
     }
 
-    /**
-     * Highlights the file of the editor, and compares the line markers of [documentToAnalyze] with [expectedHighlighting].
-     * On a mismatch, it compares the actual line markers with [expectedFile]. Call it on the EDT.
-     */
-    fun doAndCheckHighlighting(
-        psiFile: PsiFile,
-        documentToAnalyze: Document,
+    private suspend fun doAndCheckHighlighting(
         expectedHighlighting: KotlinExpectedHighlightingData,
         expectedFile: File,
     ): List<LineMarkerInfo<*>> {
         fixture.doHighlighting()
-
-        return checkHighlighting(fixture.project, psiFile, documentToAnalyze, expectedHighlighting, expectedFile)
+        return withContext(Dispatchers.EDT) {
+            checkHighlighting(fixture.project, fixture.file, fixture.editor.document, expectedHighlighting, expectedFile)
+        }
     }
 
     private fun assertNavigationElements(markers: List<LineMarkerInfo<*>>) {

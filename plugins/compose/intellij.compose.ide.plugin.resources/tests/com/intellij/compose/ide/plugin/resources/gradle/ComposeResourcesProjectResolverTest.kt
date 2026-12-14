@@ -57,7 +57,15 @@ class ComposeResourcesProjectResolverTest {
     )
 
     assertEquals(setOf("main"), dirs.keys)
+    assertEquals("main", composeResourcesSourceSetName("project.app.main", isAndroid = true, dirs.keys))
     dirs.assertDefaultComposeResourcesDir("main", "/nestedProject/app/androidApp/src/main/composeResources")
+  }
+
+  @Test
+  fun `Android main uses the multiplatform alias only when the model omits main`() {
+    val sourceSets = setOf("commonMain", "androidMain")
+    assertEquals("androidMain", composeResourcesSourceSetName("project.app.main", isAndroid = true, sourceSets))
+    assertEquals("main", composeResourcesSourceSetName("project.app.main", isAndroid = true, sourceSets + "main"))
   }
 
   @Test

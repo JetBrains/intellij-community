@@ -3,8 +3,12 @@ package com.intellij.compose.ide.plugin.resources.psi
 
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesData
 import com.intellij.compose.ide.plugin.resources.ResourceType
+import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
+import com.intellij.platform.diagnostic.telemetry.helpers.useWithScope
 import com.intellij.util.createDocumentBuilder
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
@@ -16,41 +20,66 @@ import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.relativeTo
 
-internal suspend fun Project.generateAccessorsFrom(changedComposeResourcesDataSet: Set<ComposeResourcesData>) {
-  for (changedComposeResourcesData in changedComposeResourcesDataSet) {
-    val composeResourcesDirectoryPath = changedComposeResourcesData.directoryPath
-    val dirs = composeResourcesDirectoryPath.listNotHiddenFiles()
-    dirs.forEach { dir ->
-      if (!Files.isDirectory(dir)) {
-        error("${dir.name} is not a directory! Raw files should be placed in the '${composeResourcesDirectoryPath.name}/files' directory.")
-      }
+internal suspend fun Project.generateAccessorsFrom(
+  groups: Set<ComposeResourcesData>,
+  onError: (IllegalStateException) -> Unit = { throw it },
+): Unit = composeResourcesTracer.spanBuilder("compose.resources.generateAccessors").useWithScope {
+  for (group in groups) {
+    try {
+      generateAccessorsFor(group)
     }
-
-    val resources = dirs
-      .flatMap { dir ->
-        dir.listNotHiddenFiles()
-          .mapNotNull { file -> file.toResourceItems(this, composeResourcesDirectoryPath) }
-          .flatten()
-      }
-      .groupBy { it.type }
-      .mapValues { (_, items) -> items.groupBy { it.name } }
-
-    // android's ResourceAccessors source root isn't created by default -- in that case we temporarily store them in the ResourceCollectors one
-    val resourcesAccessorsDir = readAction { changedComposeResourcesData.accessorsDirectory } ?: return
-    val packageOfResClass = changedComposeResourcesData.packageOfResClass
-    val moduleDir = resourcesAccessorsDir.findFileByRelativePath(packageOfResClass.replace('.', '/')) ?: return
-    val isPublicResClass = changedComposeResourcesData.isPublicResClass
-    val nameOfResClass = changedComposeResourcesData.nameOfResClass
-    getAccessorsSpecs(
-      resources = resources,
-      packageName = packageOfResClass,
-      sourceSetName = changedComposeResourcesData.accessorsQualifier,
-      moduleDir = moduleDir.path,
-      isPublicResClass = isPublicResClass,
-      nameOfResClass = nameOfResClass,
-    )
+    catch (e: IllegalStateException) {
+      rethrowControlFlowException(e)
+      onError(e)
+    }
   }
 }
+
+private suspend fun Project.generateAccessorsFor(data: ComposeResourcesData) {
+  val composeResourcesDirectoryPath = data.directoryPath
+  if (!Files.exists(composeResourcesDirectoryPath)) return
+
+  val dirs = composeResourcesDirectoryPath.listNotHiddenFiles()
+  dirs.forEach { dir ->
+    if (!Files.isDirectory(dir)) {
+      error("${dir.name} is not a directory! Raw files should be placed in the '${composeResourcesDirectoryPath.name}/files' directory.")
+    }
+  }
+
+  val resources = dirs
+    .flatMap { dir ->
+      dir.listNotHiddenFiles()
+        .mapNotNull { file -> file.toResourceItems(this, composeResourcesDirectoryPath) }
+        .flatten()
+    }
+    .groupBy { it.type }
+    .mapValues { (_, items) -> items.groupBy { it.name } }
+
+  // Resolve Extension files are generated in-memory and don't depend on the physical build-output directory.
+  // Only the physical-file generation path needs a resolved module directory on disk. Resolving it
+  // is both unnecessary and unreliable for Resolve Extension files right after a Gradle sync (the build-output
+  // dirs may not be indexed yet, or the directory for a freshly changed package doesn't exist on disk),
+  // which would otherwise silently skip regeneration until an unrelated PSI change.
+  val moduleDir: String? = if (isResolveExtensionFileGenerationEnabled) {
+    null
+  }
+  else {
+    // android's ResourceAccessors source root isn't created by default -- in that case we temporarily store them in the ResourceCollectors one
+    val resourcesAccessorsDir = readAction {
+      data.accessorsDirectory
+    } ?: return
+    val packageName = data.packageOfResClass
+    resourcesAccessorsDir.findFileByRelativePath(packageName.replace('.', '/'))?.path ?: return
+  }
+
+  getAccessorsSpecs(
+    resources = resources,
+    data = data,
+    moduleDir = moduleDir,
+    project = this
+  )
+}
+
 
 private fun getItemRecord(node: Node): ValueResourceRecord {
   val type = ResourceType.fromString(node.nodeName)
@@ -195,4 +224,6 @@ internal data class ResourceAccessorItem(
   val path: Path,
   val offset: Long = -1,
   val size: Long = -1,
-)
+) {
+  val qualifierText: String = buildQualifierText()
+}

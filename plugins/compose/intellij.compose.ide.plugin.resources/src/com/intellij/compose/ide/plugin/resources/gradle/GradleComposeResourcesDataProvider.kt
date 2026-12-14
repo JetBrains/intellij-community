@@ -23,13 +23,18 @@ internal class GradleComposeResourcesDataProvider : ComposeResourcesDataProvider
   }
 
   override fun getComposeDataForModule(module: Module): ComposeResourcesData? {
-    val sourceSetName = module.getSourceSetNameFromComposeResourcesDir()
-    val composeResourcesDir = module.composeResourcesDirsByName[sourceSetName] ?: module.composeResourcesDirsByName["commonMain"] ?: run {
+    val directories = module.composeResourcesDirsByName
+    val sourceSetName = composeResourcesSourceSetName(module.name, module.isAndroidModule(), directories.keys)
+    val composeResourcesDir = directories[sourceSetName] ?: directories["commonMain"] ?: run {
       log.warn("No Compose resources directory found for module ${module.name} and source set $sourceSetName.")
       return null
     }
     return composeResourcesDir.toResourcesData(module.project)
   }
+
+  /** The default would log a warning for each module without resources and repeat the `commonMain` data. */
+  override fun getAllComposeData(project: Project): List<ComposeResourcesData> =
+    project.getAllComposeResourcesDirs().mapNotNull { it.toResourcesData(project) }
 
   override fun getComposeDataForResourceFile(file: PsiFile): ComposeResourcesData? {
     val resourceDirectory = file.parent ?: return null
@@ -60,23 +65,6 @@ internal class GradleComposeResourcesDataProvider : ComposeResourcesDataProvider
   }
 
   /**
-   * Returns sourceSet name from a module name as expected by the Compose resources model
-   *
-   * - `projectName.composeApp.commonMain` -> `commonMain`
-   * - `projectName.composeApp.iosMain` -> `iosMain`
-   *
-   * Notable cases:
-   * - `projectName.composeApp.desktopMain` -> `desktopMain` (old project layout)
-   * - `projectName.desktopApp.main` -> `main` (new project layout)
-   *
-   * - `projectName.composeApp.main` -> `androidMain` (old project layout)
-   * - `projectName.shared.androidMain` -> `androidMain` (new project layout)
-   * - `projectName.app.androidApp.main` -> `main` (new project layout)
-   */
-  private fun Module.getSourceSetNameFromComposeResourcesDir(): String =
-    name.substringAfterLast('.').takeUnless { isAndroidModule() && it == "main" } ?: "androidMain"
-
-  /**
    * Retrieves the module name for the Compose resources task of the given module.
    *
    * example:
@@ -93,4 +81,10 @@ internal class GradleComposeResourcesDataProvider : ComposeResourcesDataProvider
     get() = getModuleNameForComposeResourcesTask()?.let { moduleName ->
       project.service<GradleComposeResourcesManager>().composeResourcesByModulePath[moduleName]?.directoriesBySourceSetName.orEmpty()
     } ?: emptyMap()
+}
+
+internal fun composeResourcesSourceSetName(moduleName: String, isAndroid: Boolean, sourceSets: Set<String>): String {
+  val name = moduleName.substringAfterLast('.')
+  if (name in sourceSets) return name
+  return if (isAndroid && name == "main") "androidMain" else name
 }

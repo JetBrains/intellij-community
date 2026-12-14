@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test
 
 @ComposeResourcesCommonMainOnly
 class ComposeResourcesDrawableXmlSchemaProviderTest : ComposeResourcesCodeInsightTestCase() {
+  override val accessorsMode: ComposeResourcesAccessorsMode
+    get() = ComposeResourcesAccessorsMode.PHYSICAL_FILES
 
   @Test
   fun `test vector drawable highlighting has no unresolved tag errors`() = checkHighlightingWarnings(

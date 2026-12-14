@@ -231,7 +231,7 @@ abstract class CodeMetaInfoTestCase(
  *
  * The directory holds a directory for each module. With a `dependencies.txt` file, the file gives the modules and their dependencies.
  * The test checks each file of each source root against the file with the same relative path in the directory.
- * The project setup and the checks run on the EDT.
+ * The project setup runs on the EDT.
  */
 @TestOnly
 fun doCodeMetaInfoTest(
@@ -262,9 +262,7 @@ fun doCodeMetaInfoTest(
                     true
                 }
                 for (file in files) {
-                    withContext(Dispatchers.EDT) {
-                        checker.checkFile(file, file.findCorrespondingFileInTestDir(sourceRoot, testRoot), project)
-                    }
+                    checker.checkFile(file, file.findCorrespondingFileInTestDir(sourceRoot, testRoot), project)
                 }
             }
         }

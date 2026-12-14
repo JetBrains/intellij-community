@@ -7,11 +7,14 @@
     <module name="intellij.compose.ide.plugin.gradleTooling.rt"/>
     <module name="intellij.compose.ide.plugin.shared"/>
     <module name="intellij.java.psi"/>
+    <module name="intellij.java.psi.impl"/>
+    <module name="intellij.kotlin.base.analysis"/>
     <module name="intellij.kotlin.base.analysis.utils"/>
     <module name="intellij.kotlin.base.codeInsight"/>
     <module name="intellij.kotlin.base.facet"/>
     <module name="intellij.kotlin.base.indices"/>
     <module name="intellij.kotlin.base.projectModel"/>
+    <module name="intellij.kotlin.base.projectStructure"/>
     <module name="intellij.kotlin.base.psi"/>
     <module name="intellij.kotlin.base.util"/>
     <module name="intellij.kotlin.codeInsight.api"/>
@@ -19,16 +22,20 @@
     <module name="intellij.kotlin.refactorings.base"/>
     <module name="intellij.kotlin.references"/>
     <module name="intellij.libraries.kotlin.reflect"/>
-    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
-    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.surface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
+    <module name="intellij.libraries.opentelemetry"/>
     <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.codeStyle"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
     <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.diagnostic.telemetry"/>
     <module name="intellij.platform.editor.ui"/>
     <module name="intellij.platform.externalSystem"/>
+    <module name="intellij.platform.externalSystem.impl"/>
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.ide.impl"/>
     <module name="intellij.platform.ide.observable"/>
@@ -103,6 +110,10 @@
     <completion.contributor language="kotlin"
                             implementationClass="com.intellij.compose.ide.plugin.resources.completion.ComposeResourcesCompletionContributor"
                             order="first, before KotlinCompletionContributor"/>
+    <registryKey key="compose.resources.light.class.generation.enabled"
+                 defaultValue="false"
+                 description="Enable Res Resolve Extension file generation for Compose Multiplatform resources"
+                 restartRequired="true"/>
     <gotoDeclarationHandler implementation="com.intellij.compose.ide.plugin.resources.ComposeResourcesGotoDeclarationHandler"/>
     <renamePsiElementProcessor id="ComposeResources"
                                implementation="com.intellij.compose.ide.plugin.resources.rename.ComposeResourcesRenameProcessor"
@@ -179,5 +190,10 @@
 
   <extensions defaultExtensionNs="org.jetbrains.plugins.gradle">
     <projectResolve implementation="com.intellij.compose.ide.plugin.resources.gradle.ComposeResourcesProjectResolver"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="org.jetbrains.kotlin">
+    <kaResolveExtensionProvider
+      implementation="com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionProvider"/>
   </extensions>
 </idea-plugin>

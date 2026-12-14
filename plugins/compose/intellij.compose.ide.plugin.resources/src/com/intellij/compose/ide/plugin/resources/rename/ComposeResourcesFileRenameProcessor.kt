@@ -8,12 +8,11 @@ import com.intellij.psi.PsiElement
 import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider
 import com.intellij.refactoring.rename.RenamePsiFileProcessor
 import org.jetbrains.kotlin.idea.refactoring.rename.RenameKotlinPropertyProcessor
-import org.jetbrains.kotlin.idea.stubindex.KotlinPropertyShortNameIndex
 
 /**
  * Rename Compose resource files and propagate to code usages
  *
- * Extracts the specific Compose resource property from [KotlinPropertyShortNameIndex]
+ * Finds the corresponding Compose resource property
  * and delegates the rename to [RenameKotlinPropertyProcessor]
  * */
 internal class ComposeResourcesFileRenameProcessor : RenamePsiFileProcessor(), ComposeResourcesFileBase {

@@ -26,9 +26,9 @@ abstract class AbstractK2KmpLightFixtureHighlightingTest {
     }
 
     private suspend fun doTest(path: String) {
-        withContext(Dispatchers.EDT) {
-            val allFiles = myFixture.configureMultiPlatformModuleStructure(path).allFiles
-            myFixture.testHighlightingAllFiles(true, false, false, *allFiles.toTypedArray())
+        val allFiles = withContext(Dispatchers.EDT) {
+            myFixture.configureMultiPlatformModuleStructure(path).allFiles
         }
+        myFixture.testHighlightingAllFiles(true, false, false, *allFiles.toTypedArray())
     }
 }

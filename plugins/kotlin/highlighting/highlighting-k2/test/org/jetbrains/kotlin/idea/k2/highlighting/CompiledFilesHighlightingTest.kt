@@ -21,6 +21,7 @@ import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.io.URLUtil
 import kotlinx.coroutines.Dispatchers
@@ -140,10 +141,8 @@ class CompiledFilesHighlightingTest {
                 val highlightingSetting =
                     readAction { HighlightingSettingsPerFile.getInstance(project).getHighlightingSettingForRoot(openedPsiFile) }
                 assertEquals(expectedHighlightingSetting, highlightingSetting)
-                withContext(Dispatchers.EDT) {
-                    myFixture.openFileInEditor(fileToOpen)
-                    doTest(expectedDuplicatedHighlighting)
-                }
+                withContext(Dispatchers.EDT) { myFixture.openFileInEditor(fileToOpen) }
+                doTest(expectedDuplicatedHighlighting)
             }
         }
     }
@@ -163,15 +162,18 @@ class CompiledFilesHighlightingTest {
         }
     }
 
-    private fun doTest(expectedDuplicatedHighlighting: Boolean) {
+    private suspend fun doTest(expectedDuplicatedHighlighting: Boolean) {
         val fileText = FileUtil.loadFile(File(myFixture.testDataPath, fileName.replace('/', '.') + ".txt"), true)
         try {
             withCustomCompilerOptions(fileText, myFixture.project, myFixture.module) {
                 val fixture = myFixture as CodeInsightTestFixtureImpl
                 fixture.canChangeDocumentDuringHighlighting(false)
-                val data = ExpectedHighlightingData(DocumentImpl(fileText), true, true, true)
-                data.checkSymbolNames()
-                data.init()
+                val data = runInEdtAndGet {
+                    ExpectedHighlightingData(DocumentImpl(fileText), true, true, true).apply {
+                        checkSymbolNames()
+                        init()
+                    }
+                }
                 val check: () -> Unit = { fixture.collectAndCheckHighlighting(data) }
                 if (expectedDuplicatedHighlighting) {
                     ExpectedHighlightingData.expectedDuplicatedHighlighting(check)
@@ -180,10 +182,11 @@ class CompiledFilesHighlightingTest {
                 }
             }
         } catch (e: FileComparisonFailedError) {
-            val highlights =
-                DaemonCodeAnalyzerImpl.getHighlights(myFixture.getDocument(myFixture.getFile()), null, myFixture.getProject())
-            val text = myFixture.getFile().getText()
-            println(TagsTestDataUtil.insertInfoTags(highlights, text))
+            withContext(Dispatchers.EDT) {
+                val file = myFixture.file
+                val highlights = DaemonCodeAnalyzerImpl.getHighlights(myFixture.getDocument(file), null, myFixture.project)
+                println(TagsTestDataUtil.insertInfoTags(highlights, file.text))
+            }
             throw e
         }
     }

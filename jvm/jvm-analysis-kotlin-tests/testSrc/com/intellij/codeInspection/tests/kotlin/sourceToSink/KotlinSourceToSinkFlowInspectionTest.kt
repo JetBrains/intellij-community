@@ -94,10 +94,10 @@ class KotlinSourceToSinkFlowInspectionTest {
   @Test
   fun testKotlinPropertyPropagateFix(): Unit = timeoutRunBlocking {
     myFixture.prepareCheckFramework()
+    myFixture.configureByFile("Property.kt")
+    val propagateAction = myFixture.getAvailableIntention(
+      JvmAnalysisBundle.message("jvm.inspections.source.unsafe.to.sink.flow.propagate.safe.text"))!!
     withContext(Dispatchers.EDT) {
-      myFixture.configureByFile("Property.kt")
-      val propagateAction = myFixture.getAvailableIntention(
-        JvmAnalysisBundle.message("jvm.inspections.source.unsafe.to.sink.flow.propagate.safe.text"))!!
       myFixture.launchAction(propagateAction)
       myFixture.checkResultByFile("Property.after.kt")
     }

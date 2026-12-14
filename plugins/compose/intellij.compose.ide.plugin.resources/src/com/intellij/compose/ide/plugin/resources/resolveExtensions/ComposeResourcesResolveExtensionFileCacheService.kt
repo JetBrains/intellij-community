@@ -1,0 +1,64 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+@file:OptIn(KaPlatformInterface::class)
+
+package com.intellij.compose.ide.plugin.resources.resolveExtensions
+
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesModule
+import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
+import com.intellij.openapi.application.backgroundWriteAction
+import com.intellij.openapi.components.Service
+import com.intellij.platform.diagnostic.telemetry.helpers.useWithScope
+import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
+import org.jetbrains.kotlin.analysis.api.platform.modification.KotlinModuleStateModificationKind
+import org.jetbrains.kotlin.analysis.api.platform.modification.publishModuleOutOfBlockModificationEvent
+import org.jetbrains.kotlin.analysis.api.platform.modification.publishModuleStateModificationEvent
+import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
+import org.jetbrains.kotlin.idea.base.projectStructure.KaSourceModuleKind
+import org.jetbrains.kotlin.idea.base.projectStructure.openapiModule
+import org.jetbrains.kotlin.idea.base.projectStructure.sourceModuleKind
+import java.util.concurrent.ConcurrentHashMap
+
+internal val KaSourceModule.composeResourcesModule: ComposeResourcesModule
+  get() = when (sourceModuleKind) {
+    KaSourceModuleKind.PRODUCTION -> ComposeResourcesModule(name, isTest = false)
+    KaSourceModuleKind.TEST -> ComposeResourcesModule(name, isTest = true)
+  }
+
+@Service(Service.Level.PROJECT)
+internal class ComposeResourcesResolveExtensionFileCacheService {
+
+  private val moduleCache = ConcurrentHashMap<ComposeResourcesModule, ModuleCacheEntry>()
+
+  private class ModuleCacheEntry(
+    val module: KaSourceModule,
+    val files: List<ComposeResourcesResolveExtensionFile>,
+  )
+
+  /** Returns null until generation succeeds, and an empty list after the last resource is removed. */
+  fun getComposeResourcesDirectoryFiles(owner: ComposeResourcesModule): List<ComposeResourcesResolveExtensionFile>? =
+    moduleCache[owner]?.files
+
+  internal suspend fun updateComposeResourcesDirectoryFiles(
+    module: KaSourceModule,
+    files: List<ComposeResourcesResolveExtensionFile>,
+  ): Unit = composeResourcesTracer.spanBuilder("compose.resources.updateLightClassCache").useWithScope {
+    backgroundWriteAction {
+      val previous = moduleCache.put(module.composeResourcesModule, ModuleCacheEntry(module, files))
+      if (previous == null) {
+        module.publishModuleStateModificationEvent(KotlinModuleStateModificationKind.UPDATE)
+      }
+      module.publishModuleOutOfBlockModificationEvent()
+    }
+  }
+
+  suspend fun clearAll(): Unit = backgroundWriteAction {
+    val entries = moduleCache.values.toList()
+    moduleCache.clear()
+    for (entry in entries) {
+      if (!entry.module.openapiModule.isDisposed) {
+        entry.module.publishModuleStateModificationEvent(KotlinModuleStateModificationKind.UPDATE)
+        entry.module.publishModuleOutOfBlockModificationEvent()
+      }
+    }
+  }
+}

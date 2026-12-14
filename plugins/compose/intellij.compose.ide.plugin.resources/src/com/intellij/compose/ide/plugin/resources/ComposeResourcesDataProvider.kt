@@ -4,6 +4,7 @@ package com.intellij.compose.ide.plugin.resources
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDirectory
@@ -45,6 +46,14 @@ interface ComposeResourcesDataProvider {
    * [Module] corresponds to the Gradle source set or Kotlin fragment.
    */
   fun getComposeDataForModule(module: Module): ComposeResourcesData?
+
+  /**
+   * Returns the Compose resources data of every resources group in [project].
+   *
+   * The default asks [getComposeDataForModule] for each module of [project].
+   */
+  fun getAllComposeData(project: Project): List<ComposeResourcesData> =
+    ModuleManager.getInstance(project).modules.mapNotNull(::getComposeDataForModule)
 
   /**
    * Returns the Compose resources data associated with the given resource [file] (e.g., drawable, font, etc.).

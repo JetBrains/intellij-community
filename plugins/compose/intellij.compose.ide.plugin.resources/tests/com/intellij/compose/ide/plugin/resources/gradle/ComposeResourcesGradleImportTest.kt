@@ -2,6 +2,8 @@
 package com.intellij.compose.ide.plugin.resources.gradle
 
 import com.intellij.compose.ide.plugin.gradleTooling.rt.ComposeResourcesModel
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesModule
+import com.intellij.compose.ide.plugin.shared.ANDROID_MAIN
 import com.intellij.compose.ide.plugin.shared.TARGET_GRADLE_VERSION
 import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.openapi.externalSystem.service.project.ProjectDataManager
@@ -60,6 +62,15 @@ class ComposeResourcesGradleImportTest : ComposeResourcesGradleImportingTestCase
     kAssertNotNull(composeResources)
     assertTrue(composeResources.first.endsWith("composeApp/customDir"))
     assertTrue(composeResources.second)
+
+    val provider = GradleComposeResourcesDataProvider()
+    val data = provider.getAllComposeData(myProject).single { it.isCustomDirectory }
+    val modules = ModuleManager.getInstance(myProject)
+    val owner = modules.findModuleByName("ComposeResources.composeApp.$sourceSetName")
+                ?: if (sourceSetName == ANDROID_MAIN) modules.findModuleByName("ComposeResources.composeApp.main") else null
+    kAssertNotNull(owner)
+    kAssertEquals(ComposeResourcesModule(owner.name, isTest = false), data.sourceModule)
+    kAssertEquals(data.directoryPath, provider.getComposeDataForModule(owner)?.directoryPath)
 
     SOURCE_SETS.minus(sourceSetName).forEach { sourceSetName ->
       val composeResourcesModel = composeResourcesModel.customComposeResourcesDirs[sourceSetName]

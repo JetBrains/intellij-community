@@ -1,10 +1,16 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.compose.ide.plugin.resources.psi
 
+import com.intellij.compose.ide.plugin.resources.ComposeResourcesData
 import com.intellij.compose.ide.plugin.resources.ResourceType
-import com.intellij.openapi.application.runUndoTransparentWriteAction
+import com.intellij.compose.ide.plugin.resources.composeResourcesTracer
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.generateResolveExtensionFileContent
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.runUndoTransparentWriteAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.project.Project
+import com.intellij.platform.diagnostic.telemetry.helpers.useWithScope
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import java.nio.file.Path
 import java.util.TreeMap
@@ -24,82 +30,85 @@ private const val COMPOSE_RESOURCES_FQN = "org.jetbrains.compose.resources"
 internal suspend fun getAccessorsSpecs(
   //type -> id -> items
   resources: Map<ResourceType, Map<String, List<ResourceAccessorItem>>>,
-  packageName: String,
-  sourceSetName: String,
-  moduleDir: String,
-  isPublicResClass: Boolean,
-  nameOfResClass: String,
+  data: ComposeResourcesData,
+  moduleDir: String?,
+  project: Project,
 ) {
 
-
-  //we need to sort it to generate the same code on different platforms
-  // todo[alexandru.resiga] this can lead to "file cache conflict" while renaming
-  sortResources(resources).forEach { (type, idToResources) ->
-    val chunks = idToResources.keys.chunked(ITEMS_PER_FILE_LIMIT)
-
-    chunks.forEachIndexed { index, ids ->
-      getChunkFileSpec(
-        type = type,
-        fileName = type.accessorName.uppercaseFirstChar() + index + "." + sourceSetName + ".kt",
-        packageName = packageName,
-        moduleDir = moduleDir,
-        idToResources = idToResources.subMap(ids.first(), true, ids.last(), true),
-        isPublicResClass = isPublicResClass,
-        nameOfResClass = nameOfResClass,
-      )
+  val sorted = sortResources(resources)
+  if (isResolveExtensionFileGenerationEnabled) {
+    composeResourcesTracer.spanBuilder("compose.resources.generateLightClasses").useWithScope {
+      generateResolveExtensionFileContent(project, sorted, data)
+    }
+  }
+  else {
+    composeResourcesTracer.spanBuilder("compose.resources.generatePhysicalFiles").useWithScope {
+      // the physical-file generation path always resolves a module directory on disk before calling this
+      val moduleDir = requireNotNull(moduleDir) { "moduleDir is required when Resolve Extension file generation is disabled" }
+      //we need to sort it to generate the same code on different platforms
+      // todo[alexandru.resiga] this can lead to "file cache conflict" while renaming
+      sorted.toAccessorFileChunks(data.accessorsQualifier).forEach { chunk ->
+        writeAccessors(moduleDir, chunk.fileName, chunk.buildFileText(data.packageOfResClass, data.isPublicResClass, data.nameOfResClass))
+      }
     }
   }
 
 }
 
-private suspend fun getChunkFileSpec(
-  type: ResourceType,
-  fileName: String,
-  packageName: String,
-  moduleDir: String,
-  idToResources: Map<String, List<ResourceAccessorItem>>,
-  isPublicResClass: Boolean,
-  nameOfResClass: String,
-) {
-  val content = buildString {
-    append("""
-        @file:OptIn($INTERNAL_RESOURCE_API::class)
+/**
+ * One accessor file: the accessors of at most [ITEMS_PER_FILE_LIMIT] resources of one [type].
+ */
+internal class AccessorFileChunk(
+  val type: ResourceType,
+  val fileName: String,
+  val idToResources: Map<String, List<ResourceAccessorItem>>,
+)
 
-        package $packageName
-
-        import kotlin.OptIn
-        import $COMPOSE_RESOURCES_FQN.$INTERNAL_RESOURCE_API
-        import $COMPOSE_RESOURCES_FQN.${type.resourceName}
-        import $COMPOSE_RESOURCES_FQN.$RESOURCE_ITEM_CLASS
-        import $COMPOSE_RESOURCES_FQN.$LANGUAGE_QUALIFIER
-        import $COMPOSE_RESOURCES_FQN.$REGION_QUALIFIER
-        import $COMPOSE_RESOURCES_FQN.$THEME_QUALIFIER
-        import $COMPOSE_RESOURCES_FQN.$DENSITY_QUALIFIER
-        
-      """.trimIndent())
-    appendLine()
-    val visibilityModifier = if (isPublicResClass) "public" else "internal"
-    idToResources.forEach { (resName, items) ->
-      appendLine(
-        buildString {
-          append("$visibilityModifier val $nameOfResClass.${type.accessorName}.${resName}: ${type.resourceName} by lazy { ")
-          append("${type.resourceName}(\"${type.typeName}:${resName}\", ${if (type.isStringType) "\"$resName\", " else ""}")
-          append(items.joinToString(prefix = "setOf(", postfix = ")) }") { item ->
-            buildString {
-              append("${RESOURCE_ITEM_CLASS}(")
-              append("setOf(${item.addQualifiers()}),")
-              append("\"${item.path.invariantSeparatorsPathString}\",")
-              append("${item.offset},")
-              append(item.size)
-              append(")")
-            }
-          })
-        }
+/**
+ * Splits the sorted resources into accessor files.
+ *
+ * The physical files and the Resolve Extension files use this split.
+ * Both declare the same accessors in files with the same names.
+ */
+internal fun TreeMap<ResourceType, TreeMap<String, List<ResourceAccessorItem>>>.toAccessorFileChunks(
+  sourceSetName: String,
+): List<AccessorFileChunk> =
+  flatMap { (type, idToResources) ->
+    idToResources.keys.chunked(ITEMS_PER_FILE_LIMIT).mapIndexed { index, ids ->
+      AccessorFileChunk(
+        type = type,
+        fileName = type.accessorName.uppercaseFirstChar() + index + "." + sourceSetName + ".kt",
+        idToResources = idToResources.subMap(ids.first(), true, ids.last(), true),
       )
     }
   }
 
-  writeAccessors(moduleDir, fileName, content)
+/**
+ * Builds the Kotlin text of the accessor file.
+ */
+internal fun AccessorFileChunk.buildFileText(packageName: String, isPublicResClass: Boolean, nameOfResClass: String): String =
+  buildString {
+    append(accessorFileHeaderText(packageName, type))
+    appendLine()
+    val visibilityModifier = if (isPublicResClass) "public" else "internal"
+    idToResources.forEach { (resourceName, items) ->
+      appendAccessor(visibilityModifier, nameOfResClass, type, resourceName, items)
+    }
+  }
+
+private fun StringBuilder.appendAccessor(
+  visibilityModifier: String,
+  nameOfResClass: String,
+  type: ResourceType,
+  resourceName: String,
+  items: List<ResourceAccessorItem>,
+) {
+  append("$visibilityModifier val $nameOfResClass.${type.accessorName}.${resourceName}: ${type.resourceName} by lazy { ")
+  append("${type.resourceName}(\"${type.typeName}:${resourceName}\", ${if (type.isStringType) "\"$resourceName\", " else ""}")
+  items.joinTo(buffer = this, prefix = "setOf(", postfix = ")) }") { item ->
+    "$RESOURCE_ITEM_CLASS(setOf(${item.qualifierText}),\"${item.path.invariantSeparatorsPathString}\",${item.offset},${item.size})"
+  }
+  appendLine()
 }
 
 /**
@@ -162,7 +171,7 @@ private inline fun String.transformFirstCharIfNeeded(
   return this
 }
 
-private fun ResourceAccessorItem.addQualifiers(): String = buildString {
+internal fun ResourceAccessorItem.buildQualifierText(): String = buildString {
   val languageRegex = Regex("[a-z]{2,3}")
   val regionRegex = Regex("r[A-Z]{2}")
 
@@ -221,3 +230,23 @@ private fun ResourceAccessorItem.addQualifiers(): String = buildString {
     append("$REGION_QUALIFIER(\"${q.takeLast(2)}\"), ")
   }
 }
+
+/**
+ * Returns the header of one accessor file with the accessors of [type]: the opt-in, the package and the imports.
+ */
+private fun accessorFileHeaderText(packageName: String, type: ResourceType): String = // language=kotlin
+  """
+  @file:OptIn($INTERNAL_RESOURCE_API::class)
+
+  package $packageName
+
+  import kotlin.OptIn
+  import $COMPOSE_RESOURCES_FQN.$INTERNAL_RESOURCE_API
+  import $COMPOSE_RESOURCES_FQN.${type.resourceName}
+  import $COMPOSE_RESOURCES_FQN.$RESOURCE_ITEM_CLASS
+  import $COMPOSE_RESOURCES_FQN.$LANGUAGE_QUALIFIER
+  import $COMPOSE_RESOURCES_FQN.$REGION_QUALIFIER
+  import $COMPOSE_RESOURCES_FQN.$THEME_QUALIFIER
+  import $COMPOSE_RESOURCES_FQN.$DENSITY_QUALIFIER
+
+  """.trimIndent()

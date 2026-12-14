@@ -3,21 +3,31 @@ package com.intellij.compose.ide.plugin.resources
 
 import com.intellij.compose.ide.plugin.resources.psi.ComposeResourcesPsiChangesListener
 import com.intellij.compose.ide.plugin.resources.psi.generateAccessorsFrom
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.ComposeResourcesResolveExtensionFileCacheService
+import com.intellij.compose.ide.plugin.resources.resolveExtensions.isResolveExtensionFileGenerationEnabled
 import com.intellij.compose.ide.plugin.shared.ComposeIdeBundle
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.externalSystem.service.project.manage.ExternalProjectsManager
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.platform.util.coroutines.flow.debounceBatch
 import com.intellij.psi.PsiManager
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.annotations.TestOnly
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -30,6 +40,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Service(Service.Level.PROJECT)
 internal class ComposeResourcesGenerationService(private val project: Project, private val scope: CoroutineScope) : Disposable {
   private val notificationService = ComposeResourcesNotificationService.getInstance(project)
+  private val generationMutex = Mutex()
 
   private val composeResourcesPsiChangesFlow = MutableSharedFlow<ComposeResourcesData>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -45,16 +56,51 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
     composeResourcesPsiChangesFlow
       .debounceBatch(950.milliseconds)
       .collectLatest { eventsChunk ->
-        val changedComposeResourcesDirs = eventsChunk.toSet()
-        try {
-          project.generateAccessorsFrom(changedComposeResourcesDirs)
-        }
-        catch (e: IllegalStateException) {
-          notificationService.notifyError(
-            ComposeIdeBundle.message("compose.resources.name"), e.message ?: "Unknown error. Please rebuild the project.",
-          )
+        generateChangedAccessors(eventsChunk.toSet())
+      }
+
+  internal suspend fun generateChangedAccessors(changed: Set<ComposeResourcesData>) = generationMutex.withLock {
+    val groups: Set<ComposeResourcesData> = if (isResolveExtensionFileGenerationEnabled) {
+      readAction {
+        val provider = ComposeResourcesDataProvider.findProviderForProject(project) ?: return@readAction emptySet()
+        val modules = ModuleManager.getInstance(project)
+        val owners = changed.mapNotNullTo(mutableSetOf()) { it.sourceModule }
+        owners.mapNotNullTo(mutableSetOf()) { owner ->
+          val module = modules.findModuleByName(owner.name) ?: return@mapNotNullTo null
+          provider.getComposeDataForModule(module)?.takeIf { it.sourceModule == owner }
         }
       }
+    }
+    else changed
+    project.generateAccessorsFrom(groups, ::notifyGenerationError)
+  }
+
+  internal fun scheduleComposeResourceAccessorGenerationWhenSmart(afterImport: Boolean = false) {
+    ExternalProjectsManager.getInstance(project).runWhenInitialized {
+      scope.launch {
+        generationMutex.withLock {
+          if (afterImport) project.service<ComposeResourcesResolveExtensionFileCacheService>().clearAll()
+          val groups = smartReadAction(project) { getAllComposeResourcesData() }.ifEmpty { return@launch }
+          project.generateAccessorsFrom(groups, ::notifyGenerationError)
+        }
+      }
+    }
+  }
+
+  private fun notifyGenerationError(error: IllegalStateException) {
+    notificationService.notifyError(
+      ComposeIdeBundle.message("compose.resources.name"),
+      error.message ?: ComposeIdeBundle.message("compose.resources.unknown.error"),
+    )
+  }
+
+  @RequiresReadLock
+  internal fun getAllComposeResourcesData(): Set<ComposeResourcesData> =
+    ComposeResourcesDataProvider.findProviderForProject(project)
+      ?.getAllComposeData(project)
+      ?.toSet()
+      .orEmpty()
+
 
   companion object {
     fun getInstance(project: Project): ComposeResourcesGenerationService = project.service()
@@ -67,6 +113,11 @@ internal class ComposeResourcesGenerationService(private val project: Project, p
       if (ApplicationManager.getApplication().isUnitTestMode) return
       val composeResourcesGenerationService = project.service<ComposeResourcesGenerationService>()
       PsiManager.getInstance(project).addPsiTreeChangeListener(ComposeResourcesPsiChangesListener(project), composeResourcesGenerationService)
+
+      if (isResolveExtensionFileGenerationEnabled) {
+        composeResourcesGenerationService.scheduleComposeResourceAccessorGenerationWhenSmart()
+      }
+
       composeResourcesGenerationService.handleComposeResourcesPsiChanges()
     }
   }
