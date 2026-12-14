@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -143,6 +144,16 @@ internal class VisualLineFragmentsIteratorTest {
       editor.fragmentsAt(wrap.start, beforeSoftWrap = true),
       "beforeSoftWrap selects the first visual line",
     )
+  }
+
+  @Test
+  fun `an inlay at a soft wrap after a fold region is on the next visual line`(): Unit = withEditor("abc de") { editor ->
+    editor.addCollapsedFoldRegion(0, 3, "")
+    EditorTestUtil.addInlay(editor, 3, true, 100)
+    EditorTestUtil.configureSoftWraps(editor, 5)
+    assertNotNull(editor.softWrapModel.getSoftWrap(3), "the soft wrap must be at the fold region end")
+    assertEquals(listOf(Kind.FOLD_REGION), editor.fragmentsAt(0).map { it.kind }, "the visual line before the wrap")
+    assertEquals(Kind.INLAY, editor.fragmentsAt(3).first().kind, "the visual line after the wrap")
   }
 
   @Test

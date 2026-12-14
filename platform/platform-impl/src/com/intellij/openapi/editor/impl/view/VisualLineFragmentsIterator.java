@@ -488,9 +488,11 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     boolean normalLineEnd = segmentEndOffset < foldRegionStartOffset &&
                             (segmentEndOffset < getNextWrapOffset() || myNextWrap instanceof CustomWrapToSoftWrapAdapter);
     int effectiveEndOffset = normalLineEnd ? segmentEndOffset : segmentEndOffset - 1;
-    int endOffsetForInlays = Math.max(segmentStartOffset, effectiveEndOffset);
+    if (effectiveEndOffset < segmentStartOffset) {
+      return List.of();
+    }
     // including inlays at line end
-    List<Inlay<?>> inlays = myInlayModel.getInlineElementsInRange(segmentStartOffset, endOffsetForInlays);
+    List<Inlay<?>> inlays = myInlayModel.getInlineElementsInRange(segmentStartOffset, effectiveEndOffset);
     if (myNextWrap instanceof CustomWrapToSoftWrapAdapter customWrap &&
         customWrap.getStart() == segmentEndOffset) {
       for (int i = inlays.size() - 1; i >= 0; i--) {
