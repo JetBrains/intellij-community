@@ -76,7 +76,7 @@ internal object SplitModeInspectionUtil {
     hint: @Nls String? = null,
   ): String {
     val shortMessage = buildModuleKindMismatchShortMessage(apiName, expectedModuleKind, actualModuleKind)
-    return buildDetailedPlainTextMessage(shortMessage, withModuleKindHint(hint, actualModuleKind), actualModuleKind.reasoning)
+    return buildDetailedPlainTextMessage(shortMessage, withModuleKindHint(hint, expectedModuleKind, actualModuleKind), actualModuleKind.reasoning)
   }
 
   fun buildModuleKindMismatchTooltipMessage(
@@ -86,15 +86,22 @@ internal object SplitModeInspectionUtil {
     hint: @Nls String? = null,
   ): String {
     val shortMessage = buildModuleKindMismatchShortMessage(apiName, expectedModuleKind, actualModuleKind)
-    return buildDetailedHtmlMessage(shortMessage, withModuleKindHint(hint, actualModuleKind), actualModuleKind.reasoning)
+    return buildDetailedHtmlMessage(shortMessage, withModuleKindHint(hint, expectedModuleKind, actualModuleKind), actualModuleKind.reasoning)
   }
 
   /**
-   * Adds the hint of the actual module kind after the [hint] of the API entry, with an empty line between them.
-   * Only [SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE] has a hint of its own.
+   * Adds the hint of the backend baseline rule after the [hint] of the API entry, with an empty line between them.
+   * The rule applies to a module behind `intellij.platform.backend.baseline` and to an API that a backend module may use.
+   * The hint does not apply to a frontend or a shared API, because `backendBaseline` in its entry does not help.
    */
-  private fun withModuleKindHint(hint: @Nls String?, actualModuleKind: ResolvedModuleKind): @Nls String? {
-    if (actualModuleKind.kind != SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE) {
+  private fun withModuleKindHint(
+    hint: @Nls String?,
+    expectedModuleKind: SplitModeApiRestrictionsService.ModuleKind,
+    actualModuleKind: ResolvedModuleKind,
+  ): @Nls String? {
+    val isBackendBaselineModule = actualModuleKind.kind == SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE
+                                  || actualModuleKind.kind == SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT
+    if (!isBackendBaselineModule || !expectedModuleKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND)) {
       return hint
     }
     val moduleKindHint = DevKitBundle.message("inspection.remote.dev.backend.baseline.hint")

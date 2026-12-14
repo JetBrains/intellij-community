@@ -36,6 +36,7 @@ import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeAnalysi
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeModuleKindResolver
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.getExplicitPlatformDependencyName
+import org.jetbrains.idea.devkit.inspections.remotedev.analysis.isBackendBaselineDependency
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.recognizeExplicitDependencyKind
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.idea.devkit.util.DescriptorUtil
@@ -513,7 +514,10 @@ private fun buildResolvableRuntimeDependenciesRemovalPlan(
         val dependencyName = moduleOrderEntry.moduleName
         val dependencyModule = currentDependencyModuleManager.findModuleByName(dependencyName)
         val dependencyKind = resolveCompileDependencyKind(dependencyName, dependencyModule)
-        dependencyName.takeIf { shouldRemoveResolvedDependency(dependencyKind, desiredModuleKind) }
+        dependencyName.takeIf {
+          isBackendBaselineDependencyToRemove(dependencyName, desiredModuleKind)
+          || shouldRemoveResolvedDependency(dependencyKind, desiredModuleKind)
+        }
       }
       .toSet()
   }
@@ -549,8 +553,25 @@ private fun addRuntimeDependencyToRemovalPlan(
   dependencyModule: Module?,
   desiredModuleKind: SplitModeApiRestrictionsService.ModuleKind,
 ): Set<String> {
+  if (isBackendBaselineDependencyToRemove(dependencyName, desiredModuleKind)) {
+    return runtimeDependenciesToRemove + dependencyName
+  }
   val dependencyKind = resolveRuntimeDependencyKind(dependencyName, dependencyDescriptor, dependencyModule)
   return if (shouldRemoveResolvedDependency(dependencyKind, desiredModuleKind)) runtimeDependenciesToRemove + dependencyName else runtimeDependenciesToRemove
+}
+
+/**
+ * A frontend-only or a backend-only module must not depend on `intellij.platform.backend.baseline`.
+ * With the marker, a frontend dependency makes the module load only in the monolith IDE and in the local JetBrains Light.
+ * A backend-only module does not load in JetBrains Light, so the marker has no effect in it.
+ */
+private fun isBackendBaselineDependencyToRemove(
+  dependencyName: String,
+  desiredModuleKind: SplitModeApiRestrictionsService.ModuleKind,
+): Boolean {
+  val isSplitKind = desiredModuleKind == SplitModeApiRestrictionsService.ModuleKind.FRONTEND
+                    || desiredModuleKind == SplitModeApiRestrictionsService.ModuleKind.BACKEND
+  return isSplitKind && isBackendBaselineDependency(dependencyName)
 }
 
 private fun findQuickFixTargetDescriptor(descriptor: ProblemDescriptor): IdeaPlugin? {
@@ -625,6 +646,9 @@ private fun shouldRemoveDependency(
   dependencyName: String,
   desiredModuleKind: SplitModeApiRestrictionsService.ModuleKind,
 ): Boolean {
+  if (isBackendBaselineDependencyToRemove(dependencyName, desiredModuleKind)) {
+    return true
+  }
   val dependencyKind = resolveDependencyKindForQuickFix(project, dependencyName)
   return when (desiredModuleKind) {
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> {

@@ -1032,8 +1032,6 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
           <extensions defaultExtensionNs="com.intellij">
             <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'shared' module type. Actual module type is 'backendBaseline'.
 
-$BACKEND_BASELINE_HINT
-
 Computed module kind reasoning:
 
 Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor 'plugin.xml' in module 'unique.module.name.102'">lang.parserDefinition</warning>/>
@@ -1058,8 +1056,6 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
             <<warning descr="'com.intellij.toolWindow' should be used in 'frontend' module type. Actual module type is 'backendBaseline'.
-
-$BACKEND_BASELINE_HINT
 
 Computed module kind reasoning:
 
