@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.k2.navigation
 
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.coroutines.runBlocking
@@ -35,6 +36,7 @@ class K2MainKtsGotoTypeDeclarationTest : AbstractScriptGotoDeclarationMultifileT
 
         runBlocking {
             KotlinScriptService.getInstance(project).load(mainFile.virtualFile)
+            IndexingTestUtil.suspendUntilIndexesAreReady(project)
         }
 
         runInEdtAndWait {

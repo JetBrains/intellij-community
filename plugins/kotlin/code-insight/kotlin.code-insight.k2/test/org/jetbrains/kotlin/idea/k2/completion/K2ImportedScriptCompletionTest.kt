@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.k2.completion
 
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.coroutines.runBlocking
@@ -37,7 +38,10 @@ class K2ImportedScriptCompletionTest : AbstractScriptGotoDeclarationMultifileTes
         val mainFile = files.first() as KtFile
 
         runInEdtAndWait { myFixture.configureFromExistingVirtualFile(mainFile.virtualFile) }
-        runBlocking { KotlinScriptService.getInstance(project).load(mainFile.virtualFile) }
+        runBlocking {
+            KotlinScriptService.getInstance(project).load(mainFile.virtualFile)
+            IndexingTestUtil.suspendUntilIndexesAreReady(project)
+        }
 
         runInEdtAndWait {
             myFixture.completeBasic()

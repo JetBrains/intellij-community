@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.core.script.completion
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -91,7 +92,10 @@ class KotlinCustomImportScriptDefinitionCompletionTest {
         )
 
         onEdt { myFixture.configureFromExistingVirtualFile(mainFile) }
-        runBlocking { KotlinScriptService.getInstance(project).load(mainFile) }
+        runBlocking {
+            KotlinScriptService.getInstance(project).load(mainFile)
+            IndexingTestUtil.suspendUntilIndexesAreReady(project)
+        }
 
         onEdt {
             myFixture.completeBasic()
