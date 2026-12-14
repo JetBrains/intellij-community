@@ -423,7 +423,7 @@ private fun listNames(openedPaths: Set<String>, recentPaths: Set<String>, recent
 }
 
 private fun namesOfProjectsWithNoLocation(recentPaths: Set<String>): Map<String, @NlsSafe String> {
-  if (ProjectOwnLocationSuppressor.EP_NAME.extensionsIfPointIsRegistered.isEmpty()) {
+  if (ProjectOwnLocationSuppressor.EP_NAME.extensionList.isEmpty()) {
     return emptyMap()
   }
 

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.wm.ex
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
@@ -11,7 +12,6 @@ import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.ApiStatus.Experimental
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.SystemIndependent
-import java.util.concurrent.CancellationException
 
 /**
  * Names the project directories that are internal to the product.
@@ -47,14 +47,12 @@ interface ProjectOwnLocationSuppressor {
 @Internal
 @Experimental
 fun nameOfProjectWithNoLocation(projectPath: @SystemIndependent String): @NlsSafe String? {
-  for (suppressor in ProjectOwnLocationSuppressor.EP_NAME.extensionsIfPointIsRegistered) {
+  for (suppressor in ProjectOwnLocationSuppressor.EP_NAME.extensionList) {
     try {
       suppressor.nameOfProjectWithNoLocation(projectPath)?.let { return it }
     }
-    catch (e: CancellationException) {
-      throw e
-    }
     catch (e: Throwable) {
+      rethrowControlFlowException(e)
       logger<ProjectOwnLocationSuppressor>().error(e)
     }
   }
