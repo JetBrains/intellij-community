@@ -3,11 +3,8 @@ package com.intellij.database.dump;
 import com.intellij.database.DataGridBundle;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridDataConsumer;
-import com.intellij.database.datagrid.GridDataRequest;
 import com.intellij.database.datagrid.GridRow;
 import com.intellij.database.datagrid.ModelIndexSet;
-import com.intellij.database.datagrid.ObjectNormalizer;
-import com.intellij.database.datagrid.ObjectNormalizerProvider;
 import com.intellij.database.extractors.DataExtractor;
 import com.intellij.database.extractors.DefaultValuesExtractor;
 import com.intellij.database.extractors.ExtractionConfig;
@@ -65,8 +62,7 @@ public class DumpRequestDelegate implements GridDataConsumer {
   }
 
   @Override
-  public void setColumns(GridDataRequest.@NotNull Context context, int subQueryIndex, int resultSetIndex,
-                         GridColumn @NotNull [] columns, int firstRowNum) {
+  public void setColumns(int subQueryIndex, int resultSetIndex, GridColumn @NotNull [] columns, int firstRowNum) {
     LOG.assertTrue(resultSetIndex == myResultSetNumber);
     myColumns = columns;
     myFirstRowNum = firstRowNum;
@@ -78,7 +74,7 @@ public class DumpRequestDelegate implements GridDataConsumer {
   }
 
   @Override
-  public void updateColumns(GridDataRequest.@NotNull Context context, GridColumn @NotNull [] columns) {
+  public void updateColumns(GridColumn @NotNull [] columns) {
     if (myExtraction == null) {
       myColumns = columns;
     }
@@ -88,11 +84,10 @@ public class DumpRequestDelegate implements GridDataConsumer {
   }
 
   @Override
-  public void addRows(GridDataRequest.@NotNull Context context, @NotNull List<? extends GridRow> rows) {
+  public void addRows(@NotNull List<? extends GridRow> rows) {
     if (myExtraction == null) myExtraction = startExtraction();
     myProgressIndicator.checkCanceled();
     if (rows.isEmpty()) return;
-    ObjectNormalizer.convertRows(ObjectNormalizerProvider.getCache().fun(context), rows, Arrays.stream(myColumns).toList());
     // todo handle raw blob / clob
     int maxRow = rows.get(rows.size() - 1).getRowNum();
     if (rows.get(0).getRowNum() > myFirstRowNum &&
@@ -112,7 +107,7 @@ public class DumpRequestDelegate implements GridDataConsumer {
   }
 
   @Override
-  public void afterLastRowAdded(GridDataRequest.@NotNull Context context, int total) {
+  public void afterLastRowAdded(int total) {
     if (myExtraction == null) myExtraction = startExtraction();
     myExtraction.complete();
   }

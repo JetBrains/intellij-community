@@ -15,27 +15,26 @@ import java.util.Set;
  */
 public interface GridDataConsumer {
 
-  default void setColumns(@NotNull GridDataRequest.Context context, GridColumn @NotNull [] columns) {
-    setColumns(context, 0, 0, columns, 0);
+  default void setColumns(GridColumn @NotNull [] columns) {
+    setColumns(0, 0, columns, 0);
   }
 
-  default void setColumns(@NotNull GridDataRequest.Context context, int subQueryIndex, int resultSetIndex,
-                          GridColumn @NotNull [] columns, int firstRowNum) {
+  default void setColumns(int subQueryIndex, int resultSetIndex, GridColumn @NotNull [] columns, int firstRowNum) {
   }
 
-  default void setInReference(@NotNull GridDataRequest.Context context, @NotNull Object reference) {
+  default void setInReference(@NotNull Object reference) {
   }
 
-  default void updateColumns(@NotNull GridDataRequest.Context context, GridColumn @NotNull [] columns) {
+  default void updateColumns(GridColumn @NotNull [] columns) {
   }
 
-  default void setOutReferences(@NotNull GridDataRequest.Context context, @NotNull Set<Object> references) {
+  default void setOutReferences(@NotNull Set<Object> references) {
   }
 
-  default void addRows(@NotNull GridDataRequest.Context context, @NotNull List<? extends GridRow> rows) {
+  default void addRows(@NotNull List<? extends GridRow> rows) {
   }
 
-  default void afterLastRowAdded(@NotNull GridDataRequest.Context context, int total) {
+  default void afterLastRowAdded(int total) {
   }
 
 
@@ -259,45 +258,44 @@ public interface GridDataConsumer {
     }
 
     @Override
-    public void setColumns(@NotNull GridDataRequest.Context context, int subQueryIndex, int resultSetIndex,
-                           GridColumn @NotNull [] columns, int firstRowNum) {
+    public void setColumns(int subQueryIndex, int resultSetIndex, GridColumn @NotNull [] columns, int firstRowNum) {
       for (GridDataConsumer delegate : delegates) {
-        delegate.setColumns(context, subQueryIndex, resultSetIndex, columns, firstRowNum);
+        delegate.setColumns(subQueryIndex, resultSetIndex, columns, firstRowNum);
       }
     }
 
     @Override
-    public void setInReference(@NotNull GridDataRequest.Context context, @NotNull Object reference) {
+    public void setInReference(@NotNull Object reference) {
       for (GridDataConsumer delegate : delegates) {
-        delegate.setInReference(context, reference);
+        delegate.setInReference(reference);
       }
     }
 
     @Override
-    public void updateColumns(@NotNull GridDataRequest.Context context, GridColumn @NotNull [] columns) {
+    public void updateColumns(GridColumn @NotNull [] columns) {
       for (GridDataConsumer delegate : delegates) {
-        delegate.updateColumns(context, columns);
+        delegate.updateColumns(columns);
       }
     }
 
     @Override
-    public void setOutReferences(@NotNull GridDataRequest.Context context, @NotNull Set<Object> references) {
+    public void setOutReferences(@NotNull Set<Object> references) {
       for (GridDataConsumer delegate : delegates) {
-        delegate.setOutReferences(context, references);
+        delegate.setOutReferences(references);
       }
     }
 
     @Override
-    public void addRows(@NotNull GridDataRequest.Context context, @NotNull List<? extends GridRow> rows) {
+    public void addRows(@NotNull List<? extends GridRow> rows) {
       for (GridDataConsumer delegate : delegates) {
-        delegate.addRows(context, rows);
+        delegate.addRows(rows);
       }
     }
 
     @Override
-    public void afterLastRowAdded(@NotNull GridDataRequest.Context context, int total) {
+    public void afterLastRowAdded(int total) {
       for (GridDataConsumer delegate : delegates) {
-        delegate.afterLastRowAdded(context, total);
+        delegate.afterLastRowAdded(total);
       }
     }
   }

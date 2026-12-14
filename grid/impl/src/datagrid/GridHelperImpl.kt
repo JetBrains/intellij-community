@@ -90,11 +90,12 @@ open class GridHelperImpl(
     return object : BaseGridHandler(grid.getProject(), grid, gridSource.nameProvider, manager, factory, config) {
       override fun createProducer(grid: DataGrid, index: Int): GridDataProducer {
         val model = grid.getDataModel(DataAccessType.DATABASE_DATA)
-        return IdentityDataProducerImpl(GridDataConsumer.Composite(),
-                                        model.getColumns(),
-                                        ArrayList<GridRow?>(model.getRows()),
-                                        0,
-                                        0)
+        return IdentityDataProducer(GridDataConsumer.Composite(),
+                                    model.getColumns(),
+                                    ArrayList<GridRow?>(model.getRows()),
+                                    0,
+                                    0,
+                                    BaseObjectNormalizer())
       }
     }
   }

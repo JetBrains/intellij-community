@@ -1,5 +1,6 @@
 package com.intellij.database.dump;
 
+import com.intellij.database.datagrid.BaseObjectNormalizer;
 import com.intellij.database.datagrid.DataGrid;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridDataConsumer;
@@ -8,7 +9,7 @@ import com.intellij.database.datagrid.GridDataRequest;
 import com.intellij.database.datagrid.GridModel;
 import com.intellij.database.datagrid.GridPagingModel;
 import com.intellij.database.datagrid.GridRow;
-import com.intellij.database.datagrid.IdentityDataProducerImpl;
+import com.intellij.database.datagrid.IdentityDataProducer;
 import com.intellij.database.extractors.DataExtractor;
 import com.intellij.database.extractors.DataExtractorFactory;
 import com.intellij.database.extractors.ExtractionConfig;
@@ -49,11 +50,12 @@ public abstract class BaseGridHandler extends GridHandler {
     GridPagingModel<GridRow, GridColumn> pageModel = source.getDataHookup().getPageModel();
     GridModel<GridRow, GridColumn> model = source.getDataModel(DATABASE_DATA);
     if (pageModel.isFirstPage() && pageModel.isLastPage() && !hasTruncatedData(model.getColumns(), model.getRows())) {
-      return new IdentityDataProducerImpl(new GridDataConsumer.Composite(),
-                                              model.getColumns(),
-                                              new ArrayList<>(model.getRows()),
-                                              0,
-                                              0);
+      return new IdentityDataProducer(new GridDataConsumer.Composite(),
+                                      model.getColumns(),
+                                      new ArrayList<>(model.getRows()),
+                                      0,
+                                      0,
+                                      new BaseObjectNormalizer());
     }
     return createProducer(source, resulSetIndex);
   }
