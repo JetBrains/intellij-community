@@ -597,3 +597,56 @@ fn a_write_deletes_the_installs_of_the_registry_agents_of_the_lane() {
         .mode();
     assert_eq!(mode & 0o777, 0o755);
 }
+
+/// A second write with a changed fake agent replaces the copy by a rename. A process that opened the old copy keeps its
+/// bytes, the next process opens the new ones, and the copy stays executable. A refresh with the same inputs replaces
+/// nothing.
+#[test]
+fn a_changed_input_replaces_its_copy_and_a_running_process_keeps_the_old_file() {
+    let (document, runtimes) = (document(), runtimes());
+    let identity = identity(&document, &runtimes);
+    let prepared = prepared();
+    let inputs = tempfile::tempdir().unwrap();
+    let (old_agent, new_agent) = (inputs.path().join("old-agent"), inputs.path().join("new-agent"));
+    fs::write(&old_agent, "the old fake agent").unwrap();
+    fs::write(&new_agent, "the new fake agent").unwrap();
+    let genui = fixture_genui_jar();
+    let context = |agent| LaneContext {
+        document: &document,
+        identity: &identity,
+        java: Path::new(FIXTURE_JAVA),
+        fake_agent: agent,
+        genui_fixture_jar: &genui,
+        runtimes: &runtimes,
+        live: None,
+    };
+    context(&old_agent).write(&prepared.paths).unwrap();
+    let home = Path::new(&prepared.paths.home_dir);
+    let copy = home.join(FAKE_AGENT);
+    let mut running = fs::File::open(&copy).unwrap();
+
+    context(&new_agent).write(&prepared.paths).unwrap();
+    let mut seen = String::new();
+    io::Read::read_to_string(&mut running, &mut seen).unwrap();
+    assert_eq!(seen, "the old fake agent", "the running process keeps the file it opened");
+    assert_eq!(fs::read_to_string(&copy).unwrap(), "the new fake agent");
+    assert_eq!(fs::metadata(&copy).unwrap().permissions().mode() & 0o777, 0o755);
+    assert_eq!(
+        context(&new_agent).refresh_inputs(home).unwrap(),
+        RefreshedInputs::default(),
+        "the copies hold the pushed bytes already"
+    );
+    assert_eq!(
+        context(&old_agent).refresh_inputs(home).unwrap(),
+        RefreshedInputs {
+            fake_agent: true,
+            genui_fixture_jar: false
+        }
+    );
+    let staged: Vec<String> = fs::read_dir(copy.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".staged"))
+        .collect();
+    assert_eq!(staged, Vec::<String>::new(), "no staged file stays");
+}

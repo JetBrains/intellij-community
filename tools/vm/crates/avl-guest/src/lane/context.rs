@@ -22,6 +22,10 @@
 //! change. Only a launch writes the files. An IDE that a later generation adopts keeps its installs, because it runs
 //! its agents from them.
 //!
+//! Each iteration on a held IDE refreshes the two copies of the lane inputs, see [`LaneContext::refresh_inputs`]. The
+//! IDE starts each agent process and each GenUI fixture app server from these paths, so the next process runs the
+//! pushed input, and the IDE keeps running.
+//!
 //! A bare IDE gets the option files, the files of [`BARE_OPTION_FILES`] and the token of the bridge only, see
 //! [`write_bare`].
 //!
@@ -336,15 +340,8 @@ impl LaneContext<'_> {
             Some(file) => write_private(&control, &json_document(&file)?)?,
             None => remove_file_if_present(&control)?,
         }
+        self.refresh_inputs(home)?;
         let agent = home.join(FAKE_AGENT);
-        copy_input(self.fake_agent, &agent, "the fake agent")?;
-        fs::set_permissions(&agent, fs::Permissions::from_mode(0o755))
-            .map_err(|error| write_failure(format!("cannot make {} executable: {error}", agent.display())))?;
-        copy_input(
-            self.genui_fixture_jar,
-            &home.join(GENUI_FIXTURE_JAR),
-            "the jar of the GenUI fixture app server",
-        )?;
         if let Some(acp_json) = self.acp_json(&agent) {
             write_file(&home.join(ACP_JSON), acp_json.as_bytes())?;
         }
@@ -360,6 +357,20 @@ impl LaneContext<'_> {
             live.seed(paths)?;
         }
         Ok(ports)
+    }
+
+    /// Replaces each copy of a lane input below `home` whose bytes differ from the pushed input, and answers which copies
+    /// it replaced. The copy of the fake agent is executable by the owner.
+    pub(crate) fn refresh_inputs(&self, home: &Path) -> Result<RefreshedInputs, AgentRefusal> {
+        Ok(RefreshedInputs {
+            fake_agent: replace_copy(self.fake_agent, &home.join(FAKE_AGENT), 0o755, "the fake agent")?,
+            genui_fixture_jar: replace_copy(
+                self.genui_fixture_jar,
+                &home.join(GENUI_FIXTURE_JAR),
+                0o644,
+                "the jar of the GenUI fixture app server",
+            )?,
+        })
     }
 
     /// The `home_config` of the declared Codex runtime, which ends the Codex configuration. A lane without the Codex
@@ -456,14 +467,51 @@ impl LaneContext<'_> {
     }
 }
 
-/// Copies the pushed lane input `input`, which `what` names, to `copy`.
-fn copy_input(input: &Path, copy: &Path, what: &str) -> Result<(), AgentRefusal> {
-    if let Some(parent) = copy.parent() {
-        create_dirs(parent)?;
+/// Which copies of the lane inputs a refresh replaced.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RefreshedInputs {
+    pub fake_agent: bool,
+    pub genui_fixture_jar: bool,
+}
+
+/// Replaces `copy` with the bytes of the pushed lane input `input`, which `what` names, with the mode `mode`. A copy
+/// with the same bytes stays, and the answer is `false`.
+///
+/// The bytes go into a staged file beside `copy`, and a rename moves it to `copy`. So a process that runs the old copy
+/// keeps its file, a process that starts next opens the new one, and no process sees a half-written file.
+fn replace_copy(input: &Path, copy: &Path, mode: u32, what: &str) -> Result<bool, AgentRefusal> {
+    let bytes = fs::read(input).map_err(|error| write_failure(format!("cannot read {what} {}: {error}", input.display())))?;
+    match fs::read(copy) {
+        Ok(held) if held == bytes => return Ok(false),
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(write_failure(format!("cannot read the copy {}: {error}", copy.display()))),
     }
-    fs::copy(input, copy)
-        .map(drop)
-        .map_err(|error| write_failure(format!("cannot copy {what} {} to {}: {error}", input.display(), copy.display())))
+    let (Some(parent), Some(name)) = (copy.parent(), copy.file_name()) else {
+        return Err(AgentRefusal::internal(format!(
+            "the copy {} has no parent directory",
+            copy.display()
+        )));
+    };
+    create_dirs(parent)?;
+    let staged = parent.join(format!(".{}.staged", name.to_string_lossy()));
+    remove_file_if_present(&staged)?;
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(mode)
+        .open(&staged)
+        .and_then(|mut opened| opened.write_all(&bytes))
+        .and_then(|()| fs::set_permissions(&staged, fs::Permissions::from_mode(mode)))
+        .and_then(|()| fs::rename(&staged, copy))
+        .map_err(|error| {
+            write_failure(format!(
+                "cannot replace {} with {what} {}: {error}",
+                copy.display(),
+                input.display()
+            ))
+        })?;
+    Ok(true)
 }
 
 /// Deletes each install of a registry agent of `document` that the context of `paths` holds: the directory of its

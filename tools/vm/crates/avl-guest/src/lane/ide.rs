@@ -16,6 +16,11 @@
 //! A reload that fails is a `relaunch`, with the failure as its reason ([`super::reload`]). Each decision is a
 //! `decision` record of the run stream.
 //!
+//! No decision reads the lane inputs. A decision other than `fresh` refreshes the copies of the fake agent and of the
+//! GenUI fixture jar in the context of the IDE, and the registry of the lane services serves the package of the pushed
+//! fake agent. So an edit of the fake agent reaches the next agent process, and the IDE keeps running. A suite installs
+//! a registry agent again after its reset, so the install downloads the new package.
+//!
 //! A suite of the launch profile `bare` gets an IDE of its own: the owner quits the IDE of the lane and keeps its record,
 //! launches a bare IDE on a fresh context of the launch key of the suite, and holds the record of the lane IDE again
 //! when the suite ends. The next run then relaunches the lane IDE on its context.
@@ -244,6 +249,17 @@ impl LaneServices {
             feedback: ports.feedback.map(|port| feedback::start(port, &token)).transpose()?,
             _codex: ports.codex.map(|port| codex::start(port, &token)).transpose()?,
         })
+    }
+
+    /// Makes the registry serve the package of the fake agent `agent`, and answers whether the package changed. Services
+    /// without a registry answer `false`.
+    fn refresh_registry(&self, agent: &Path) -> Result<bool, AgentRefusal> {
+        let Some(registry) = &self.registry else {
+            return Ok(false);
+        };
+        Ok(registry
+            .handler()
+            .replace_packages(Packages::assemble(agent, package::guest_platform())?))
     }
 
     /// The launch properties that point the IDE at these services.
@@ -503,6 +519,7 @@ impl IdeOwner {
         }
         let decision = self.decide(launch, &key);
         records.decide(&decision);
+        self.refresh_lane_inputs(&context, decision.action, records)?;
         let bridge = Bridge::new(BRIDGE_PORT, &launch.identity.secret(BRIDGE_TOKEN_PURPOSE))?;
         let decision = match decision.action {
             IdeAction::Reuse => decision,
@@ -537,6 +554,36 @@ impl IdeOwner {
         self.emit_ready(ready, records);
         readiness::ping(&bridge)?;
         Ok(decision)
+    }
+
+    /// Gives the pushed lane inputs of `context` to the IDE before the decision `action` runs, and notes each change. The
+    /// registry of the lane services serves the package of the pushed fake agent. Each action but `fresh` also refreshes
+    /// the copies in the context of the held IDE. A fresh launch writes them with the other context files.
+    fn refresh_lane_inputs(&self, context: &LaneContext<'_>, action: IdeAction, records: &mut Records<'_>) -> Result<(), AgentRefusal> {
+        if let Some(services) = &self.services
+            && services.refresh_registry(context.fake_agent)?
+        {
+            records.note(format!(
+                "the fake agent changed: the registry of '{}' serves its new package",
+                services.key
+            ));
+        }
+        let Some(held) = self.held.as_ref().filter(|_| action != IdeAction::Fresh) else {
+            return Ok(());
+        };
+        let refreshed = context.refresh_inputs(Path::new(&held.paths.home_dir))?;
+        for (replaced, what) in [
+            (refreshed.fake_agent, "the fake agent"),
+            (refreshed.genui_fixture_jar, "the jar of the GenUI fixture app server"),
+        ] {
+            if replaced {
+                records.note(format!(
+                    "{what} changed: the copy in the context of '{}' is replaced, and the next process runs it",
+                    held.key
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Makes the record of the IDE of `key` the held one. A held IDE of another key quits. The owner keeps the record of

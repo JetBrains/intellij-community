@@ -384,10 +384,12 @@ The rest of the scenario matrix is in
   [@test] ../crates/avl-vm/src/daemon/build/tests.rs
 
 - The runtime descriptor names four lane inputs. Two are the fake agent of the guest and the jar of the GenUI fixture
-  app server. The others are the jars of the suite documents and of the lane documents. The controller pushes them by digest with the context plugin files. No identity reads them, so
-  an edit of the fake agent refreshes no share, keeps the IDE and keeps the daemon. The descriptor refuses a lane input
-  that the data or another field of the descriptor also names. Each iteration names the digest of each lane input in
-  the journal.
+  app server. The others are the jars of the suite documents and of the lane documents. The controller pushes them by
+  digest with the context plugin files. No identity reads them, so an edit of the fake agent refreshes no share, keeps
+  the IDE and keeps the daemon. The guest agent still gives the new fake agent to the next agent process, as
+  [the context files](#the-lane-identity-and-the-context-files) state. The descriptor refuses a lane input that the
+  data or another field of the descriptor also names. Each iteration names the digest of each lane input in the
+  journal.
   [@test] ../crates/avl-wire/src/runtime/tests.rs (`every_way_the_descriptor_can_be_wrong_is_its_own_refusal`)
   [@test] ../crates/avl-vm/src/daemon/build/tests.rs (`a_changed_fake_agent_changes_no_identity_and_only_its_pushed_digest`)
   [@test] ../crates/avl-vm/src/daemon/run/tests/push.rs (`push_jars_uploads_only_missing_digests`)
@@ -592,6 +594,16 @@ Before a launch, the lane daemon writes these files into the context:
 
 - The daemon never writes or deletes `control-next-start.json`. An existing `ide.general.xml` stays.
   [@test] ../crates/avl-guest/src/lane/context/tests.rs (`a_second_write_keeps_the_general_settings_and_the_next_start_file_and_drops_a_stale_control_file`)
+
+- Each iteration on a held IDE compares the copies of the fake agent and of the GenUI fixture jar with the pushed
+  inputs. A rename replaces a copy that differs, so a running agent process keeps its old file. The next process runs
+  the new copy, and the IDE keeps running. A fresh launch writes the copies with the other files.
+  [@test] ../crates/avl-guest/src/lane/context/tests.rs (`a_changed_input_replaces_its_copy_and_a_running_process_keeps_the_old_file`)
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh`)
+
+- Before each decision about the IDE, the fake registry of the lane takes the package of the pushed fake agent. A
+  suite installs a registry agent again after its reset, so that install gets the new fake agent.
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh`)
 
 - The daemon refuses with `lane_context_input` other CLI runtimes and other services, and a live lane outside a live
   run. The reader of the lane document refuses a controlled agent without a control owner.
