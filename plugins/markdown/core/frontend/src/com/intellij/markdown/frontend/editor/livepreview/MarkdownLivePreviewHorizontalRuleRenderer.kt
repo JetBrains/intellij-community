@@ -41,7 +41,7 @@ internal class MarkdownLivePreviewHorizontalRuleRenderer(private val editor: Edi
   }
 }
 
-/** Paints a rule across the viewport without changing editor layout or input handling. */
+/** Paints a rule from the text start to the right viewport edge without changing editor layout or input handling. */
 private object MarkdownHorizontalRulePainter : CustomHighlighterRenderer {
   override fun paint(editor: Editor, highlighter: RangeHighlighter, graphics: Graphics) {
     if (editor.isDisposed || !highlighter.isValid) return
@@ -57,7 +57,7 @@ private object MarkdownHorizontalRulePainter : CustomHighlighterRenderer {
     try {
       child.color = color
       LinePainter2D.paint(
-        child, visibleArea.x.toDouble(), y.toDouble(),
+        child, maxOf(visibleArea.x, editor.contentComponent.insets.left).toDouble(), y.toDouble(),
         (visibleArea.x + visibleArea.width).toDouble(), y.toDouble()
       )
     }

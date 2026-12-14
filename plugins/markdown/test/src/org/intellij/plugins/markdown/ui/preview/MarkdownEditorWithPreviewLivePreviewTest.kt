@@ -375,28 +375,30 @@ class MarkdownEditorWithPreviewLivePreviewTest {
   }
 
   @Test
-  fun testLivePreviewLayoutAddsAndRemovesTheTopPadding(): Unit = timeoutRunBlocking {
+  fun testLivePreviewLayoutAddsAndRemovesThePaddings(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val editorWithPreview = createEditor()
       val contentComponent = editorWithPreview.editor.contentComponent
 
       editorWithPreview.setLivePreviewLayout()
       editorWithPreview.waitForFont(StartupUiUtil.labelFont.fontName)
-      assertEquals(Insets(editorWithPreview.topPadding(), 0, 0, 0), contentComponent.insets, "Live preview must add the top padding")
+      val paddings = Insets(editorWithPreview.topPadding(), editorWithPreview.leftPadding(), 0, 0)
+      assertEquals(paddings, contentComponent.insets, "Live preview must add the top padding and the left padding")
 
       editorWithPreview.setLayout(Layout.SHOW_EDITOR)
       editorWithPreview.waitForFont(EditorColorsManager.getInstance().globalScheme.editorFontName)
-      assertEquals(Insets(0, 0, 0, 0), contentComponent.insets, "Editor Only must remove the top padding")
+      assertEquals(Insets(0, 0, 0, 0), contentComponent.insets, "Editor Only must remove the paddings")
     }
   }
 
   @Test
-  fun testPreviewFontSizeChangeUpdatesTheTopPadding(): Unit = timeoutRunBlocking {
+  fun testPreviewFontSizeChangeUpdatesThePaddings(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val editorWithPreview = createEditor()
       editorWithPreview.setLivePreviewLayout()
       editorWithPreview.waitForFont(StartupUiUtil.labelFont.fontName)
       val oldPadding = editorWithPreview.editor.contentComponent.insets.top
+      val oldLeftPadding = editorWithPreview.editor.contentComponent.insets.left
 
       val previewFontSize = changePreviewFontSize()
       editorWithPreview.waitForFontSize(UISettingsUtils.getInstance().scaleFontSize(previewFontSize.toFloat()))
@@ -404,6 +406,9 @@ class MarkdownEditorWithPreviewLivePreviewTest {
       val newPadding = editorWithPreview.editor.contentComponent.insets.top
       assertEquals(editorWithPreview.topPadding(), newPadding, "A font size change must update the top padding")
       assertTrue(newPadding > oldPadding, "A larger font size must make the top padding larger")
+      val newLeftPadding = editorWithPreview.editor.contentComponent.insets.left
+      assertEquals(editorWithPreview.leftPadding(), newLeftPadding, "A font size change must update the left padding")
+      assertTrue(newLeftPadding > oldLeftPadding, "A larger font size must make the left padding larger")
     }
   }
 
@@ -425,9 +430,10 @@ class MarkdownEditorWithPreviewLivePreviewTest {
       editor.layOutScrollPane(textWidth + 400)
       val right = editor.extraViewportRightInset()
       assertTrue(right > 0, "A wide editor must reserve the width on the right of the text column")
-      assertEquals(right, gutter.preferredSize.width, "The gutter must be as wide as the right margin")
-      val visibleWidth = editor.scrollingModel.visibleArea.width
-      assertTrue(visibleWidth - textWidth in 0..1, "The visible area must be 55 font sizes wide ($visibleWidth and $textWidth)")
+      val leftPadding = editorWithPreview.leftPadding()
+      assertEquals(right, gutter.preferredSize.width + leftPadding, "The gutter and the left padding must be as wide as the right margin")
+      val visibleWidth = editor.scrollingModel.visibleArea.width - leftPadding
+      assertTrue(visibleWidth - textWidth in 0..1, "The text area must be 55 font sizes wide ($visibleWidth and $textWidth)")
 
       editorWithPreview.setLayout(Layout.SHOW_EDITOR)
       editorWithPreview.waitForFont(EditorColorsManager.getInstance().globalScheme.editorFontName)
@@ -751,6 +757,8 @@ class MarkdownEditorWithPreviewLivePreviewTest {
   }
 
   private fun MarkdownEditorWithPreview.topPadding(): Int = (editor.colorsScheme.editorFontSize2D * 2).roundToInt()
+
+  private fun MarkdownEditorWithPreview.leftPadding(): Int = (editor.colorsScheme.editorFontSize2D * 0.5f).roundToInt()
 
   private fun MarkdownEditorWithPreview.waitForSoftWraps(enabled: Boolean) {
     waitFor({ "The editor soft wraps are ${editor.settings.isUseSoftWraps} instead of $enabled" }) {
