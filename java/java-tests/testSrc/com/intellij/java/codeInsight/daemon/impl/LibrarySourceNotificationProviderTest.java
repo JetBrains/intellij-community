@@ -135,6 +135,49 @@ public class LibrarySourceNotificationProviderTest {
     assertNull(collectNotificationData(sourceFile));
   }
 
+  private static final String TWO_DIFFERENT_INTERFACES = """
+  package lib;
+  class Foo {
+    public interface Inner {}
+  }
+  class Bar {
+    public interface Inner {}
+  }
+  """;
+
+  private static final String SAME_INTERFACE_THROUGH_INHERITANCE = """
+  package lib;
+  class Foo {
+    public interface Inner {}
+  }
+  class Bar extends Foo {}
+  """;
+
+
+  private static final String TO_COMPILE_WITH_FOO_INNER = """
+  class Main { public void take(Foo.Inner inner){} }
+  """;
+
+  private static final String SOURCE_WITH_BAR_INNER = """
+  class Main { public void take(Bar.Inner inner){} }
+  """;
+
+  @Test
+  public void differntClassReferencesAreRecognized() throws IOException {
+    PsiJavaFile sourceFile = prepareLibrarySource(TWO_DIFFERENT_INTERFACES + SOURCE_WITH_BAR_INNER,
+                                                  TWO_DIFFERENT_INTERFACES + TO_COMPILE_WITH_FOO_INNER);
+    ReadAction.runBlocking(() -> assertInstanceOf(PsiCompiledElement.class, sourceFile.getClasses()[0].getOriginalElement()));
+    assertNotNull(collectNotificationData(sourceFile));
+  }
+
+  @Test
+  public void sameClassesThroughInheritanceAreAccepted() throws IOException {
+    PsiJavaFile sourceFile = prepareLibrarySource(SAME_INTERFACE_THROUGH_INHERITANCE + SOURCE_WITH_BAR_INNER,
+                                                  SAME_INTERFACE_THROUGH_INHERITANCE + TO_COMPILE_WITH_FOO_INNER);
+    ReadAction.runBlocking(() -> assertInstanceOf(PsiCompiledElement.class, sourceFile.getClasses()[0].getOriginalElement()));
+    assertNull(collectNotificationData(sourceFile));
+  }
+
   private PsiJavaFile prepareLibrarySource(String source, String sourceToCompile) throws IOException {
     return prepareLibrarySource(source, sourceToCompile, null);
   }
