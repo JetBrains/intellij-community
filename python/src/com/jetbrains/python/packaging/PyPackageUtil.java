@@ -20,6 +20,7 @@ import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.AsyncFileListener;
 import com.intellij.openapi.vfs.StandardFileSystems;
+import com.intellij.openapi.vfs.VFileProperty;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -60,6 +61,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -292,19 +294,8 @@ public final class PyPackageUtil {
         }
         final Set<VirtualFile> roots = getPackagingAwareSdkRoots(sdk, remoteMapping.get());
         if (roots.isEmpty()) return null;
-        allEvents:
         for (VFileEvent event : events) {
-          if (event instanceof VFileContentChangeEvent || event instanceof VFilePropertyChangeEvent) continue;
-          // In case of create event getFile() returns null as the file hasn't been created yet
-          VirtualFile parent = null;
-          if (event instanceof VFileCreateEvent) {
-            parent = ((VFileCreateEvent)event).getParent();
-          }
-          else {
-            VirtualFile file = event.getFile();
-            if (file != null) parent = file.getParent();
-          }
-
+          VirtualFile parent = parentOfChangedChild(event);
           if (parent != null && roots.contains(parent)) {
             InterpreterChangeEvents.LOG.debug("Interpreter change in " + parent + " indicated by " + event +
                                               " (all events: " + events + ")");
@@ -313,13 +304,60 @@ public final class PyPackageUtil {
               updateRemoteMapping.run();
               runnable.run();
             });
-            break allEvents;
+            return null;
           }
         }
+        // The refresh reports the change under the root itself, and that event runs the runnable.
+        List<VirtualFile> linked = rootsChangedThroughLink(events, roots);
+        if (!linked.isEmpty()) VfsUtil.markDirtyAndRefresh(true, true, true, linked.toArray(VirtualFile.EMPTY_ARRAY));
         // No continuation in write action is needed
         return null;
       }
     }, parentDisposable);
+  }
+
+  /**
+   * The directory whose children {@code event} changes, or {@code null}. A change of the content or of a property changes
+   * no children.
+   */
+  private static @Nullable VirtualFile parentOfChangedChild(@NotNull VFileEvent event) {
+    if (event instanceof VFileContentChangeEvent || event instanceof VFilePropertyChangeEvent) return null;
+    // A create event has no file yet, only its parent.
+    if (event instanceof VFileCreateEvent createEvent) return createEvent.getParent();
+    VirtualFile file = event.getFile();
+    return file != null ? file.getParent() : null;
+  }
+
+  /**
+   * The roots of {@code roots} whose children {@code events} change through a symlink: the parent of the changed child is
+   * another path of the root. The file watcher of WSL can report a change with a path through a link, such as
+   * {@code lib64 -> lib} of a Linux virtual environment. The VFS then refreshes only that path, and the root stays stale.
+   */
+  private static @NotNull List<VirtualFile> rootsChangedThroughLink(@NotNull List<? extends VFileEvent> events,
+                                                                    @NotNull Set<VirtualFile> roots) {
+    Set<String> rootNames = new HashSet<>();
+    for (VirtualFile root : roots) rootNames.add(root.getName());
+    // A root can be under a link itself, such as /var -> /private/var on macOS, so both sides compare without links.
+    Map<VirtualFile, VirtualFile> rootsByCanonical = null;
+    List<VirtualFile> result = new ArrayList<>();
+    for (VFileEvent event : events) {
+      VirtualFile parent = parentOfChangedChild(event);
+      // A path through a link to a directory keeps the name of the root, unless the link is the parent itself. So any
+      // other event costs one lookup, and only these resolve their links.
+      if (parent == null || (!rootNames.contains(parent.getName()) && !parent.is(VFileProperty.SYMLINK))) continue;
+      VirtualFile canonicalParent = parent.getCanonicalFile();
+      if (canonicalParent == null) continue;
+      if (rootsByCanonical == null) {
+        rootsByCanonical = new HashMap<>();
+        for (VirtualFile root : roots) {
+          VirtualFile canonicalRoot = root.getCanonicalFile();
+          rootsByCanonical.put(canonicalRoot != null ? canonicalRoot : root, root);
+        }
+      }
+      VirtualFile root = rootsByCanonical.get(canonicalParent);
+      if (root != null && !root.equals(parent) && !result.contains(root)) result.add(root);
+    }
+    return result;
   }
 
   /**
