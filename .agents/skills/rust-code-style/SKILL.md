@@ -63,7 +63,7 @@ A person- or agent-facing CLI uses clap derive: help, environment variables, sug
 
 ## 3. Format
 
-- The width is 140 columns, as in the root `.editorconfig`. The synced `rustfmt.toml` of each workspace sets it.
+- The root `.editorconfig` sets the width. The synced `rustfmt.toml` of each workspace repeats it for rustfmt.
 - Run `cargo fmt` in the workspace directory before every commit.
 - The test `<crate>-rustfmt` of each crate runs the rustfmt of the Bazel toolchain with `rustfmt.toml` of rust-tools.
   It fails on a file that `cargo fmt` would change.
@@ -96,6 +96,7 @@ A person- or agent-facing CLI uses clap derive: help, environment variables, sug
 ## 6. Types
 
 - Use an enum where a Go port used flags or a struct of options. A match then covers every case.
+- Match an enum of the workspace exhaustively, with no `_` arm. A new variant then fails the build at each match.
 - Use `Path` and `PathBuf` for every host path. Use `str` only for a slash-form path inside a distribution or a jar.
   `distpath` validates such a path once, at the input boundary.
 - Write `pub(crate)` inside a binary. The `unreachable_pub` lint is on.
@@ -153,8 +154,6 @@ pub(crate) fn is_versioned_module_info(name: &str) -> bool {
 
 - The `README.md` of a workspace holds the crate map and the gates.
 - The `API.md` of a crate under the subset rule holds the supported subset and a refusal table.
-- A doc comment documents a declaration. The rationale of a change goes in the commit message or an ADR, not in a
-  comment.
 
 ## 10. Versions
 
