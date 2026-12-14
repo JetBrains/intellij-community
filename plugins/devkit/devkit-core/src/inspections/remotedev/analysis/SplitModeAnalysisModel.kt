@@ -69,13 +69,4 @@ internal data class DependencyFacts(
   fun representativeDependencies(): List<DependencyInfo> {
     return listOfNotNull(monolithEvidence, frontendEvidence, backendEvidence, rpcEvidence)
   }
-
-  fun mapTraces(transform: (DependencyTrace) -> DependencyTrace): DependencyFacts {
-    return DependencyFacts(
-      frontendEvidence = frontendEvidence?.let { it.copy(trace = transform(it.trace)) },
-      backendEvidence = backendEvidence?.let { it.copy(trace = transform(it.trace)) },
-      monolithEvidence = monolithEvidence?.let { it.copy(trace = transform(it.trace)) },
-      rpcEvidence = rpcEvidence?.let { it.copy(trace = transform(it.trace)) },
-    )
-  }
 }

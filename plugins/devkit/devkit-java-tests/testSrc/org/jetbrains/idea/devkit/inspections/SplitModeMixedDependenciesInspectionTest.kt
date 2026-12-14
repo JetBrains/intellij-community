@@ -4,7 +4,6 @@ package org.jetbrains.idea.devkit.inspections
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.runReadActionBlocking
-import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.IntelliJProjectUtil
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.psi.PsiFile
@@ -40,8 +39,6 @@ internal class SplitModeMixedDependenciesInspectionTest {
   @BeforeEach
   fun setUp() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
-    RegistryManager.getInstance().get("devkit.split.mode.analysis.containing.plugins")
-      .setValue(true, myFixture.testRootDisposable)
     RegistryManager.getInstance().get("devkit.split.mode.inspections.enable.in.implicit.module.kind")
       .setValue(true, myFixture.testRootDisposable)
 
@@ -165,85 +162,6 @@ Backend dependency 'intellij.platform.backend' from descriptor 'unique.module.na
       """.trimIndent()
     )
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testMixedDependenciesInContentModuleOfBackendOnlyPlugin() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.21",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <id>com.example.backend.plugin</id>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.22"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.22",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.22.xml",
-      pluginXmlContent = """
-        <<error descr="This module effectively depends on frontend-only and backend-only modules simultaneously. It will not get loaded in Split Mode.
-
-Computed module kind reasoning:
-
-Frontend dependency 'intellij.platform.plugins.frontend.split' from descriptor 'unique.module.name.22.xml' in module 'unique.module.name.22'
-
-Backend dependency 'intellij.platform.backend' from containing plugin descriptor 'plugin.xml' in module 'unique.module.name.21'">idea-plugin</error>>
-          <dependencies>
-            <module name="intellij.platform.plugins.frontend.split"/>
-          </dependencies>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testMixedDependenciesInContentModuleOfFrontendOnlyPlugin() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.23",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <id>com.example.frontend.plugin</id>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-            <module name="intellij.platform.rpc"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.24"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.24",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.24.xml",
-      pluginXmlContent = """
-        <<error descr="This module effectively depends on frontend-only and backend-only modules simultaneously. It will not get loaded in Split Mode.
-
-Computed module kind reasoning:
-
-Frontend dependency 'intellij.platform.frontend' from containing plugin descriptor 'plugin.xml' in module 'unique.module.name.23'
-
-Backend dependency 'intellij.platform.backend' from descriptor 'unique.module.name.24.xml' in module 'unique.module.name.24'">idea-plugin</error>>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
 
     myFixture.checkHighlighting()
   }
@@ -505,105 +423,6 @@ via dependency 'unique.module.name.51.backend.support' -> descriptor 'unique.mod
   }
 
   @Test
-  fun testContentModuleWithDifferentContainingPluginKindsByNamingConventionIsShared() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.30.frontend",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <content>
-            <module name="unique.module.name.32"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.31.backend",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <content>
-            <module name="unique.module.name.32"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.32",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.32.xml",
-      pluginXmlContent = """
-        <idea-plugin/>
-      """.trimIndent()
-    )
-
-    assertSharedModuleKindWithContainingPluginsOfDifferentKinds("unique.module.name.32")
-  }
-
-  @Test
-  fun testContentModuleWithDifferentContainingPluginKindsByTransitiveDependenciesIsShared() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.33",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <dependencies>
-            <module name="unique.module.name.35"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.37"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.34",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <dependencies>
-            <module name="unique.module.name.36"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.37"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.35",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.35.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-            <module name="intellij.platform.rpc"/>
-          </dependencies>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.36",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.36.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.37",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.37.xml",
-      pluginXmlContent = """
-        <idea-plugin/>
-      """.trimIndent()
-    )
-
-    assertSharedModuleKindWithContainingPluginsOfDifferentKinds("unique.module.name.37")
-  }
-
-  @Test
   fun testRecognizeModuleKindApiReturnsKindAndReasoning() {
     val contentModuleDescriptor = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.38",
@@ -740,24 +559,6 @@ via dependency 'unique.module.name.51.backend.support' -> descriptor 'unique.mod
     }
     assertEquals("backend", secondAnalysis.resolvedModuleKind.kind.id)
     assertEquals(firstAnalysis, secondAnalysis)
-  }
-
-  private fun assertSharedModuleKindWithContainingPluginsOfDifferentKinds(moduleName: String) {
-    val module = ModuleManager.getInstance(project).findModuleByName(moduleName)
-    assertNotNull(module, "Module $moduleName was not created")
-
-    val moduleAnalysis = runReadActionBlocking {
-      SplitModeModuleKindResolver.getOrComputeModuleAnalysis(module!!)
-    }
-    assertEquals(SplitModeApiRestrictionsService.ModuleKind.SHARED, moduleAnalysis.resolvedModuleKind.kind)
-    assertTrue(
-      moduleAnalysis.resolvedModuleKind.reasoning.isNotBlank(),
-      "Computed module kind reasoning should not be blank for shared module '$moduleName'",
-    )
-    assertTrue(
-      moduleAnalysis.resolvedModuleKind.reasoning.contains("containing plugin.xml files do"),
-      "Shared module reasoning should mention containing plugin descriptors.\nReasoning: ${moduleAnalysis.resolvedModuleKind.reasoning}",
-    )
   }
 
   private fun moveCaretToIdeaPluginTag() {

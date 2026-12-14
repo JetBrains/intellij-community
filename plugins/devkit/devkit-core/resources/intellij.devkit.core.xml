@@ -164,8 +164,6 @@
                  key="devkit.new.remdev.module.action"/>
     <registryKey key="devkit.split.mode.analysis.transitive.dependencies" defaultValue="true"
                  description="Enables transitive descriptor dependency analysis for DevKit split-mode inspections."/>
-    <registryKey key="devkit.split.mode.analysis.containing.plugins" defaultValue="false"
-                 description="Enables containing plugin descriptor analysis for DevKit split-mode inspections."/>
     <registryKey key="devkit.split.mode.inspections.skip.predefined" defaultValue="true"
                  description="Skips DevKit Split Mode inspections in modules and XML descriptors with predefined module kinds."/>
     <registryKey key="devkit.split.mode.inspections.enable.in.implicit.module.kind" defaultValue="false"

@@ -26,18 +26,11 @@ internal sealed interface ModuleKindReason {
    */
   data class OwnDependency(val evidence: KindEvidence?, val isRpcMissing: Boolean) : ModuleKindReason
 
-  /** The descriptor, or its containing plugins, have both frontend and backend dependencies. */
+  /** The descriptor has both frontend and backend dependencies. */
   data class MixedDependencies(val frontendEvidence: KindEvidence?, val backendEvidence: KindEvidence?) : ModuleKindReason
 
-  /** The content module has no own frontend or backend dependencies, and its containing plugins give the kind. */
-  data class ContainingPlugins(val plugins: List<ContainingPluginKind>) : ModuleKindReason
-
-  /**
-   * The analysis found no frontend or backend dependency.
-   *
-   * @property dependencyNames the dependencies that the analysis found and that give no kind.
-   */
-  data class NoPlatformDependencies(val target: AnalysisTarget, val dependencyNames: List<String>) : ModuleKindReason
+  /** The analysis found no frontend or backend dependency. */
+  data class NoPlatformDependencies(val target: AnalysisTarget) : ModuleKindReason
 }
 
 /**
@@ -47,16 +40,6 @@ internal sealed interface ModuleKindReason {
 internal data class KindEvidence(
   val kind: ModuleKind,
   val dependency: DependencyInfo,
-)
-
-/**
- * @property pluginId the plugin id of the containing plugin descriptor, or its plugin name.
- */
-internal data class ContainingPluginKind(
-  val moduleName: String,
-  val descriptorName: String,
-  val pluginId: String?,
-  val kind: ModuleKind,
 )
 
 internal data class AnalysisTarget(
@@ -82,9 +65,6 @@ internal sealed interface DependencyTraceStep {
 
   /** The previous descriptor loads a content module with [loadingRule]. The next step is in this content module. */
   data class ContentModule(val loadingRule: ModuleLoadingRule) : DependencyTraceStep
-
-  /** The next step is in a plugin descriptor that includes the analyzed content module. */
-  data object ContainingPlugin : DependencyTraceStep
 
   /**
    * The split-mode configuration predefines the kind of the module [moduleName].
@@ -116,23 +96,7 @@ internal fun ModuleKindReason.toPlainText(): @NlsSafe String {
       frontendEvidence?.toPlainText(),
       backendEvidence?.toPlainText(),
     ).joinToString("\n\n")
-    is ModuleKindReason.ContainingPlugins -> {
-      if (plugins.isEmpty()) {
-        "No containing plugin descriptors were found"
-      }
-      else {
-        "Module declares no own FE/BE dependencies, but the containing plugin.xml files do:\n" +
-        plugins.joinToString("\n") { plugin -> "Module '${plugin.moduleName}'  -> ${plugin.kind.id}" }
-      }
-    }
-    is ModuleKindReason.NoPlatformDependencies -> {
-      if (dependencyNames.isEmpty()) {
-        "No frontend or backend dependencies were found for ${target.toPlainText()}"
-      }
-      else {
-        "No frontend or backend dependencies were found among:\n${dependencyNames.joinToString("\n") { "'$it'" }}"
-      }
-    }
+    is ModuleKindReason.NoPlatformDependencies -> "No frontend or backend dependencies were found for ${target.toPlainText()}"
   }
 }
 
@@ -172,7 +136,6 @@ internal fun DependencyTrace.toPlainText(): @NlsSafe String {
         }
         is DependencyTraceStep.ViaDependency -> append("\nvia dependency '").append(step.dependencyName).append("' -> ")
         is DependencyTraceStep.ContentModule -> append(step.loadingRule.value).append(" content module ")
-        DependencyTraceStep.ContainingPlugin -> append("containing plugin ")
         is DependencyTraceStep.Predefined -> append(step.reasoning)
         is DependencyTraceStep.ImpliedRpc -> append("\nvia predefined ${step.kind.id} dependency '${step.dependencyName}'")
       }

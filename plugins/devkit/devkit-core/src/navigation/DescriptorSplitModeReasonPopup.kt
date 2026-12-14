@@ -261,33 +261,7 @@ private class ReasonHtmlBuilder(
         reason.frontendEvidence?.let { add(evidenceChain(it)) }
         reason.backendEvidence?.let { add(evidenceChain(it)) }
       }
-      is ModuleKindReason.ContainingPlugins -> {
-        if (reason.plugins.isEmpty()) {
-          listOf(text(DevKitBundle.message("inlay.split.mode.reason.popup.no.containing.plugins")))
-        }
-        else {
-          listOf(
-            text(DevKitBundle.message("inlay.split.mode.reason.popup.containing.plugins")),
-            chain(reason.plugins.map { plugin ->
-              ChainRow.Node(descriptorIcon(plugin.descriptorName, plugin.moduleName),
-                            HtmlBuilder()
-                              .append(descriptorNode(plugin.descriptorName, plugin.moduleName, plugin.pluginId))
-                              .append(" → ")
-                              .append(kindIcon(plugin.kind))
-                              .append(" ")
-                              .append(HtmlChunk.text(getPresentableModuleKind(plugin.kind)).bold())
-                              .toFragment())
-            }),
-          )
-        }
-      }
-      is ModuleKindReason.NoPlatformDependencies -> buildList {
-        add(text(DevKitBundle.message("inlay.split.mode.reason.popup.no.platform.dependencies")))
-        if (reason.dependencyNames.isNotEmpty()) {
-          add(text(DevKitBundle.message("inlay.split.mode.reason.popup.checked.dependencies")))
-          add(chain(reason.dependencyNames.map { ChainRow.Node(moduleIcon(), code(it)) }))
-        }
-      }
+      is ModuleKindReason.NoPlatformDependencies -> listOf(text(DevKitBundle.message("inlay.split.mode.reason.popup.no.platform.dependencies")))
     }
   }
 
@@ -320,7 +294,6 @@ private class ReasonHtmlBuilder(
             is DependencyTraceStep.Predefined -> nextStep.moduleName == step.dependencyName
             is DependencyTraceStep.ViaDependency,
             is DependencyTraceStep.ContentModule,
-            DependencyTraceStep.ContainingPlugin,
             is DependencyTraceStep.ImpliedRpc,
             null,
               -> false
@@ -330,7 +303,6 @@ private class ReasonHtmlBuilder(
         }
         is DependencyTraceStep.ContentModule -> rows.add(ChainRow.Edge(edgeLabel("inlay.split.mode.reason.popup.edge.content.module",
                                                                                  text(step.loadingRule.value))))
-        DependencyTraceStep.ContainingPlugin -> rows.add(ChainRow.Edge(edgeLabel("inlay.split.mode.reason.popup.edge.containing.plugin")))
         // The kind icon shows the kind that the configuration predefines, so the node does not use the file icon.
         is DependencyTraceStep.Predefined -> rows.add(ChainRow.Node(kindIcon(evidence.kind), HtmlBuilder()
           .append(descriptorNode(step.descriptorName, step.moduleName, step.pluginId))
@@ -353,7 +325,6 @@ private class ReasonHtmlBuilder(
       is DependencyTraceStep.Predefined,
       is DependencyTraceStep.ViaDependency,
       is DependencyTraceStep.ContentModule,
-      DependencyTraceStep.ContainingPlugin,
         -> {}
     }
     return rows

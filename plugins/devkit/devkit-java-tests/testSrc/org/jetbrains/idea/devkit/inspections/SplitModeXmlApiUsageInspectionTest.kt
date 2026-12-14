@@ -33,8 +33,6 @@ internal class SplitModeXmlApiUsageInspectionTest {
   @BeforeEach
   fun setUp() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
-    RegistryManager.getInstance().get("devkit.split.mode.analysis.containing.plugins")
-      .setValue(true, myFixture.testRootDisposable)
     RegistryManager.getInstance().get("devkit.split.mode.inspections.enable.in.implicit.module.kind")
       .setValue(true, myFixture.testRootDisposable)
 
@@ -282,100 +280,6 @@ Frontend dependency 'intellij.platform.frontend' from descriptor 'unique.module.
   }
 
   @Test
-  fun testFrontendExtensionInContentModuleOfBackendOnlyPlugin() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.5",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      """
-        <idea-plugin>
-          <id>com.example.backend.plugin</id>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.6"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.6",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.6.xml",
-      """
-        <idea-plugin>
-          <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
-
-Computed module kind reasoning:
-
-Module declares no own FE/BE dependencies, but the containing plugin.xml files do:
-Module 'unique.module.name.5'  -> backend">typedHandler</warning>/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testFrontendAndBackendExtensionsInSharedContentModuleWithMultipleContainingPlugins() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.7",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      """
-        <idea-plugin>
-          <id>com.example.frontend.plugin</id>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-            <module name="intellij.platform.rpc"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.9"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.8",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      """
-        <idea-plugin>
-          <id>com.example.backend.plugin</id>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.9"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.9",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.9.xml",
-      """
-        <idea-plugin>
-          <extensions defaultExtensionNs="com.intellij">
-            <typedHandler/>
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'shared'.
-
-Computed module kind reasoning:
-
-Module declares no own FE/BE dependencies, but the containing plugin.xml files do:
-Module 'unique.module.name.7'  -> frontend
-Module 'unique.module.name.8'  -> backend">localInspection</warning>/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
   fun testFrontendExtensionInTransitivelyFrontendModule() {
     addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.11",
@@ -575,190 +479,6 @@ via dependency 'unique.module.name.40' -> required content module Predefined mod
   }
 
   @Test
-  fun testBackendExtensionInContentModuleWithMultipleContainingFrontendPlugins() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.14",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      """
-        <idea-plugin>
-          <id>com.example.frontend.plugin.one</id>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-            <module name="intellij.platform.rpc"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.16"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.15",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      """
-        <idea-plugin>
-          <id>com.example.frontend.plugin.two</id>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-            <module name="intellij.platform.rpc"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.16"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.16",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.16.xml",
-      """
-        <idea-plugin>
-          <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'frontend'.
-
-Computed module kind reasoning:
-
-Module declares no own FE/BE dependencies, but the containing plugin.xml files do:
-Module 'unique.module.name.14'  -> frontend
-Module 'unique.module.name.15'  -> frontend">localInspection</warning>/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testBackendExtensionInContentModuleOfPluginModuleWithOwnContentDescriptor() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.17",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      """
-        <idea-plugin>
-          <id>com.example.plugin.with.content.descriptor</id>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.17"/>
-            <module name="unique.module.name.18"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.17",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.17.xml",
-      """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.18",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.18.xml",
-      """
-        <idea-plugin>
-          <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
-
-Computed module kind reasoning:
-
-Module declares no own FE/BE dependencies, but the containing plugin.xml files do:
-Module 'unique.module.name.17'  -> backend">typedHandler</warning>/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testBackendExtensionInContentModuleOfPredefinedSharedContainingPlugin() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.42",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <module value="com.intellij.modules.lang"/>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.43"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.43",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.43.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'shared'.
-
-Computed module kind reasoning:
-
-Module declares no own FE/BE dependencies, but the containing plugin.xml files do:
-Module 'unique.module.name.42'  -> shared">localInspection</warning>/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testBackendExtensionInMutuallyContainingContentModules() {
-    val originalContentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.19",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.19.xml",
-      """
-        <idea-plugin>
-          <content>
-            <module name="unique.module.name.20"/>
-          </content>
-          <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
-
-Computed module kind reasoning:
-
-Module declares no own FE/BE dependencies, but the containing plugin.xml files do:
-Module 'unique.module.name.20'  -> backend">typedHandler</warning>/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.20",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.20.xml",
-      """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.19"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(originalContentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
   fun testBackendExtensionInModuleWithCyclicTransitiveFrontendDependency() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.25",
@@ -793,126 +513,6 @@ via dependency 'unique.module.name.26' -> descriptor 'unique.module.name.26.xml'
       """.trimIndent()
     )
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testBackendExtensionInOwnContentDescriptorOfBackendPluginModule() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.27",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      """
-        <idea-plugin>
-          <id>com.example.self.including.backend.plugin</id>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.27"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.27",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.27.xml",
-      """
-        <idea-plugin>
-          <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
-
-Computed module kind reasoning:
-
-Module declares no own FE/BE dependencies, but the containing plugin.xml files do:
-Module 'unique.module.name.27'  -> backend">typedHandler</warning>/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testFrontendExtensionInOwnEmbeddedContentDescriptorOfPluginModuleWithRequiredBackendSibling() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.37",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      """
-        <idea-plugin>
-          <content>
-            <module name="unique.module.name.37" loading="embedded"/>
-            <module name="unique.module.name.38" loading="required"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.37",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.37.xml",
-      """
-        <idea-plugin>
-          <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.typedHandler' should be used in 'shared' module type. Actual module type is 'backend'.
-
-Computed module kind reasoning:
-
-Module declares no own FE/BE dependencies, but the containing plugin.xml files do:
-Module 'unique.module.name.37'  -> backend">typedHandler</warning>/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.38",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.38.xml",
-      """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-        </idea-plugin>
-      """.trimIndent()
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testPredefinedSharedContainingPluginOverridesFrontendNamingConvention() {
-    addModuleWithXmlDescriptor(
-      moduleName = "intellij.platform.resources",
-      descriptorRelativePathToResourcesDirectory = "META-INF/WorkspaceModel.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <content>
-            <module name="unique.module.name.39" loading="embedded"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent(),
-      resourceRootDirectoryName = "src",
-    )
-    val contentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.39",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.39.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <extensions defaultExtensionNs="com.intellij">
-            <typedHandler/>
-            <<warning descr="'com.intellij.localInspection' should be used in 'backend' module type. Actual module type is 'shared'.
-
-Computed module kind reasoning:
-
-Module declares no own FE/BE dependencies, but the containing plugin.xml files do:
-Module 'intellij.platform.resources'  -> shared">localInspection</warning>/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
 
     myFixture.checkHighlighting()
   }
@@ -1120,16 +720,13 @@ via dependency 'unique.module.name.40' -> descriptor 'unique.module.name.40.xml'
   }
 
   @Test
-  fun testBackendExtensionInContentModuleWithContainingPluginAnalysisDisabled() {
-    RegistryManager.getInstance().get("devkit.split.mode.analysis.containing.plugins")
-      .setValue(false, myFixture.testRootDisposable)
-
+  fun testContainingPluginDependenciesDoNotAffectContentModuleKind() {
     addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.46",
       descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
       """
         <idea-plugin>
-          <id>com.example.backend.only.plugin.with.flag.disabled</id>
+          <id>com.example.backend.only.plugin</id>
           <dependencies>
             <module name="intellij.platform.backend"/>
           </dependencies>
@@ -1157,8 +754,6 @@ No frontend or backend dependencies were found for descriptor 'unique.module.nam
     myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
 
     myFixture.checkHighlighting()
-    RegistryManager.getInstance().get("devkit.split.mode.analysis.containing.plugins")
-      .setValue(true, myFixture.testRootDisposable)
   }
 
   @Test

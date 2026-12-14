@@ -11,10 +11,6 @@ internal object SplitModeAnalysisFlags {
     return RegistryManager.getInstance().`is`("devkit.split.mode.analysis.transitive.dependencies")
   }
 
-  fun isContainingPluginsAnalysisEnabled(): Boolean {
-    return RegistryManager.getInstance().`is`("devkit.split.mode.analysis.containing.plugins")
-  }
-
   fun isSkippingInspectionsForPredefinedModuleKindsEnabled(): Boolean {
     return RegistryManager.getInstance().`is`("devkit.split.mode.inspections.skip.predefined")
   }

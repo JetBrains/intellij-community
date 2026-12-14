@@ -31,8 +31,6 @@ internal class SplitModeXmlApiUsageInspectionSuppressionTest {
   @BeforeEach
   fun setUp() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
-    RegistryManager.getInstance().get("devkit.split.mode.analysis.containing.plugins")
-      .setValue(true, myFixture.testRootDisposable)
     RegistryManager.getInstance().get("devkit.split.mode.inspections.enable.in.implicit.module.kind")
       .setValue(false, myFixture.testRootDisposable)
 
@@ -154,52 +152,6 @@ Backend dependency 'intellij.platform.backend' from descriptor 'plugin.xml' in m
   }
 
   @Test
-  fun testMixedDependenciesInMutuallyContainingContentModules() {
-    val originalContentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.21",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.21.xml",
-      pluginXmlContent = """
-        <<error descr="This module effectively depends on frontend-only and backend-only modules simultaneously. It will not get loaded in Split Mode.
-
-Computed module kind reasoning:
-
-Frontend dependency 'intellij.platform.frontend' from descriptor 'unique.module.name.21.xml' in module 'unique.module.name.21'
-
-Backend dependency 'intellij.platform.backend' from containing plugin descriptor 'unique.module.name.22.xml' in module 'unique.module.name.22'">idea-plugin</error>>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-            <module name="intellij.platform.rpc"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.22"/>
-          </content>
-          <extensions defaultExtensionNs="com.intellij">
-            <typedHandler/>
-            <localInspection/>
-          </extensions>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.22",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.22.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-          <content>
-            <module name="unique.module.name.21"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    myFixture.configureFromExistingVirtualFile(originalContentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-  }
-
-  @Test
   fun testPluginXmlWithExplicitFrontendDependencyKeepsXmlWarnings() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.62",
@@ -300,56 +252,6 @@ Backend dependency 'intellij.platform.backend' from embedded content module desc
     myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
 
     myFixture.checkHighlighting()
-  }
-
-  @Test
-  fun testFrontendContentModuleIsMixedWhenContainingPluginRequiresBackendSiblingModule() {
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.34",
-      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <content>
-            <module name="unique.module.name.35"/>
-            <module name="unique.module.name.36" loading="required"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    val frontendContentModuleDescriptor = addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.35",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.35.xml",
-      pluginXmlContent = """
-        <<error descr="This module effectively depends on frontend-only and backend-only modules simultaneously. It will not get loaded in Split Mode.
-
-Computed module kind reasoning:
-
-Frontend dependency 'intellij.platform.frontend' from descriptor 'unique.module.name.35.xml' in module 'unique.module.name.35'
-
-Backend dependency 'intellij.platform.backend' from containing plugin required content module descriptor 'unique.module.name.36.xml' in module 'unique.module.name.36'">idea-plugin</error>>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-            <module name="intellij.platform.rpc"/>
-          </dependencies>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    addModuleWithXmlDescriptor(
-      moduleName = "unique.module.name.36",
-      descriptorRelativePathToResourcesDirectory = "unique.module.name.36.xml",
-      pluginXmlContent = """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.backend"/>
-          </dependencies>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    myFixture.configureFromExistingVirtualFile(frontendContentModuleDescriptor.virtualFile)
-
-    myFixture.checkHighlighting()
-    myFixture.findSingleIntention("Make module 'unique.module.name.35' work in 'frontend' only")
-    myFixture.findSingleIntention("Make module 'unique.module.name.35' work in 'backend' only")
   }
 
   private fun addModuleWithXmlDescriptor(

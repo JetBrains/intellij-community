@@ -12,7 +12,6 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.javaModuleCodeInsightFixture
 import com.intellij.testFramework.junit5.TestApplication
-import org.jetbrains.idea.devkit.build.PluginBuildConfiguration
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeMixedDependenciesInspection
 import org.jetbrains.idea.devkit.inspections.remotedev.SplitModeXmlApiUsageInspection
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService
@@ -21,7 +20,6 @@ import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeModuleK
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
@@ -34,8 +32,6 @@ internal class SplitModeLiteModuleKindTest {
   @BeforeEach
   fun setUp() {
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
-    RegistryManager.getInstance().get("devkit.split.mode.analysis.containing.plugins")
-      .setValue(true, myFixture.testRootDisposable)
     RegistryManager.getInstance().get("devkit.split.mode.inspections.enable.in.implicit.module.kind")
       .setValue(true, myFixture.testRootDisposable)
 
@@ -239,89 +235,6 @@ internal class SplitModeLiteModuleKindTest {
     assertModuleKind(ModuleKind.SHARED, descriptor)
   }
 
-  @Test
-  fun testContentModuleInheritsLiteFrontendKindFromContainingPlugin() {
-    addPluginModule(
-      "lite.plugin",
-      """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-          </dependencies>
-          <content>
-            <module name="lite.plugin.content"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    val descriptor = addContentModule("lite.plugin.content", "<idea-plugin/>")
-
-    assertModuleKind(ModuleKind.LITE_FRONTEND, descriptor)
-  }
-
-  @Test
-  fun testContentModuleWithOwnRpcInheritsFrontendKindFromLiteContainingPlugin() {
-    addPluginModule(
-      "lite.plugin",
-      """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-          </dependencies>
-          <content>
-            <module name="lite.plugin.content"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    val descriptor = addContentModule(
-      "lite.plugin.content",
-      """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.rpc"/>
-          </dependencies>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-
-    assertModuleKind(ModuleKind.FRONTEND, descriptor)
-  }
-
-  @Test
-  fun testContentModuleOfRegularAndLiteFrontendPluginsIsFrontend() {
-    addPluginModule(
-      "lite.plugin",
-      """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-          </dependencies>
-          <content>
-            <module name="shared.content"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    addPluginModule(
-      "regular.plugin",
-      """
-        <idea-plugin>
-          <dependencies>
-            <module name="intellij.platform.frontend"/>
-            <module name="intellij.platform.rpc"/>
-          </dependencies>
-          <content>
-            <module name="shared.content"/>
-          </content>
-        </idea-plugin>
-      """.trimIndent(),
-    )
-    val descriptor = addContentModule("shared.content", "<idea-plugin/>")
-
-    assertModuleKind(ModuleKind.FRONTEND, descriptor)
-  }
-
   private fun assertModuleKind(expectedModuleKind: ModuleKind, descriptor: PsiFile) {
     val resolvedModuleKind = runReadActionBlocking {
       SplitModeModuleKindResolver.getOrComputeDescriptorAnalysis(descriptor as XmlFile).resolvedModuleKind
@@ -330,28 +243,9 @@ internal class SplitModeLiteModuleKindTest {
   }
 
   private fun addContentModule(moduleName: String, descriptorContent: String): PsiFile {
-    return addModuleWithXmlDescriptor(moduleName, "$moduleName.xml", descriptorContent)
-  }
-
-  private fun addPluginModule(moduleName: String, pluginXmlContent: String): PsiFile {
-    return addModuleWithXmlDescriptor(moduleName, "META-INF/plugin.xml", pluginXmlContent)
-  }
-
-  private fun addModuleWithXmlDescriptor(
-    moduleName: String,
-    descriptorRelativePathToResourcesDirectory: String,
-    descriptorContent: String,
-  ): PsiFile {
     val addedModule =
       PsiTestUtil.addModule(project, PluginModuleType.getInstance(), moduleName, myFixture.tempDirFixture.findOrCreateDir(moduleName))
     PsiTestUtil.addSourceRoot(addedModule, myFixture.tempDirFixture.findOrCreateDir("$moduleName/resources"), JavaResourceRootType.RESOURCE)
-    val createdDescriptorFile =
-      myFixture.addFileToProject("$moduleName/resources/$descriptorRelativePathToResourcesDirectory", descriptorContent)
-    if (descriptorRelativePathToResourcesDirectory == "META-INF/plugin.xml") {
-      val buildConfiguration = PluginBuildConfiguration.getInstance(addedModule)
-      assertNotNull(buildConfiguration, "Plugin build configuration for module $moduleName was not created")
-      buildConfiguration!!.setPluginXmlFromVirtualFile(createdDescriptorFile.virtualFile)
-    }
-    return createdDescriptorFile
+    return myFixture.addFileToProject("$moduleName/resources/$moduleName.xml", descriptorContent)
   }
 }
