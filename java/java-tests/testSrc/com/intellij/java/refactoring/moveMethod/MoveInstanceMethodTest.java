@@ -13,6 +13,7 @@ import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.VisibilityUtil;
+import com.intellij.util.containers.ContainerUtil;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -205,7 +206,7 @@ public class MoveInstanceMethodTest {
       assertThrows(BaseRefactoringProcessor.ConflictsInTestsException.class, () -> doTest(true, 0));
     assertEquals(List.of("Method C.m(B) uses 'super'. In class B, this reference refers to a different object.",
                          "Method will override method m() of the super class OriginalClass"),
-                 List.copyOf(exception.getMessages()));
+                 ContainerUtil.sorted(exception.getMessages()));
   }
 
   @Test
