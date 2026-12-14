@@ -10,6 +10,7 @@ import com.intellij.util.TimeoutUtil
 import org.junit.jupiter.api.Assertions.assertTrue
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
+import kotlin.reflect.KClass
 
 @Suppress("MemberVisibilityCanBePrivate")
 internal object FileWatcherTestUtil {
@@ -18,13 +19,13 @@ internal object FileWatcherTestUtil {
   internal const val NATIVE_PROCESS_DELAY = 60_000L  // time to wait for a native watcher's response
   internal const val SHORT_PROCESS_DELAY = 5_000L    // time to wait when no native watcher's response is expected
 
-  internal fun startup(watcher: FileWatcher, notifier: ((String) -> Unit)?) {
-    watcher.startup(notifier)
+  internal fun startup(watcher: FileWatcher, implClass: KClass<out PluggableFileWatcher>? = null, notifier: ((String) -> Unit)? = null) {
+    watcher.startup(notifier, implClass?.java)
     wait { !watcher.isOperational }
   }
 
-  internal fun shutdown(watcher: FileWatcher) {
-    watcher.shutdown()
+  internal fun shutdown(watcher: FileWatcher, implClass: KClass<out PluggableFileWatcher>? = null) {
+    watcher.shutdown(implClass?.java)
     wait { watcher.isOperational }
   }
 

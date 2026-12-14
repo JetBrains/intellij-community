@@ -1,4 +1,4 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vfs.impl.local
 
 import com.intellij.openapi.application.runWriteAction
@@ -43,7 +43,7 @@ class WatchRootsManagerPerformanceTest {
 
   @BeforeEach fun setUp(testInfo: TestInfo) {
     val testName = testInfo.testMethod.get().name.removePrefix("test")
-    LOG.debug("================== setting up " + testName + " ==================")
+    LOG.debug("================== setting up ${testName} ==================")
 
     fs = LocalFileSystem.getInstance()
     vfsTempDir = refresh(tempDir.rootPath)
@@ -53,14 +53,14 @@ class WatchRootsManagerPerformanceTest {
 
     watcher = (fs as LocalFileSystemImpl).fileWatcher
     assertFalse(watcher.isOperational)
-    startup(watcher) { }
+    startup(watcher)
 
-    LOG.debug("================== setting up " + testName + " ==================")
+    LOG.debug("================== setting up ${testName} ==================")
   }
 
   @AfterEach fun tearDown(testInfo: TestInfo) {
     val testName = testInfo.testMethod.get().name.removePrefix("test")
-    LOG.debug("================== tearing down " + testName + " ==================")
+    LOG.debug("================== tearing down ${testName} ==================")
 
     RunAll(
       { if (this::watcher.isInitialized) shutdown(watcher) },
@@ -72,7 +72,7 @@ class WatchRootsManagerPerformanceTest {
       },
     ).run()
 
-    LOG.debug("================== tearing down " + testName + " ==================")
+    LOG.debug("================== tearing down ${testName} ==================")
   }
   //</editor-fold>
 

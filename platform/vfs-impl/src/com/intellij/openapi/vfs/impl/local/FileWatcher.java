@@ -321,7 +321,7 @@ public final class FileWatcher implements AppLifecycleListener {
   public static final String RESET = "(reset)";
   public static final String OTHER = "(other)";
 
-  private volatile Consumer<String> myTestNotifier;
+  private volatile @Nullable Consumer<String> myTestNotifier;
 
   private void notifyOnEvent(String path) {
     var notifier = myTestNotifier;
@@ -330,10 +330,15 @@ public final class FileWatcher implements AppLifecycleListener {
 
   @TestOnly
   public void startup(@Nullable Consumer<String> notifier) throws Exception {
+    startup(notifier, null);
+  }
+
+  @TestOnly
+  public void startup(@Nullable Consumer<String> notifier, @Nullable Class<? extends PluggableFileWatcher> klass) throws Exception {
     myTestNotifier = notifier;
     myFileWatcherExecutor.submit(() -> {
       for (var watcher : PluggableFileWatcher.EP_NAME.getIterable()) {
-        if (watcher != null) {
+        if (watcher != null && (klass == null || klass.isInstance(watcher))) {
           watcher.startup();
         }
       }
@@ -343,9 +348,14 @@ public final class FileWatcher implements AppLifecycleListener {
 
   @TestOnly
   public void shutdown() throws Exception {
+    shutdown(null);
+  }
+
+  @TestOnly
+  public void shutdown(@Nullable Class<? extends PluggableFileWatcher> klass) throws Exception {
     myFileWatcherExecutor.submit(() -> {
       for (var watcher : PluggableFileWatcher.EP_NAME.getIterable()) {
-        if (watcher != null) {
+        if (watcher != null && (klass == null || klass.isInstance(watcher))) {
           watcher.shutdown();
         }
       }

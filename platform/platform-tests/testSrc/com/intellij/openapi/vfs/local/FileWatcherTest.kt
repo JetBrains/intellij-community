@@ -106,7 +106,7 @@ class FileWatcherTest {
     watcher = (fs as LocalFileSystemImpl).fileWatcher
     assertFalse(watcher.isOperational)
     watchedPaths += tempDir.rootPath.toString()
-    startup(watcher) { path ->
+    startup(watcher, implClass = NativeFileWatcherImpl::class) { path ->
       if (path == FileWatcher.RESET || path != FileWatcher.OTHER && watchedPaths.any { path.startsWith(it) }) {
         scheduledJob.getAndSet(JobScheduler.getScheduler().schedule(watcherEvents::up, INTER_RESPONSE_DELAY, TimeUnit.MILLISECONDS))?.cancel(false)
         if (path == FileWatcher.RESET) resetHappened.set(true)
@@ -122,7 +122,7 @@ class FileWatcherTest {
 
     RunAll(
       { scheduledJob.getAndSet(null)?.cancel(false) },
-      { if (this::watcher.isInitialized) shutdown(watcher) },
+      { if (this::watcher.isInitialized) shutdown(watcher, implClass = NativeFileWatcherImpl::class) },
       {
         runInEdtAndWait {
           if (this::vfsTempDir.isInitialized) runWriteAction { vfsTempDir.delete(this) }
