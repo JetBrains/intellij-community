@@ -63,6 +63,8 @@
                     interface="com.intellij.terminal.frontend.view.portForwarding.TerminalPortForwardingManager"/>
     <extensionPoint qualifiedName="org.jetbrains.plugins.terminal.activityTracker" dynamic="true"
                     interface="com.intellij.terminal.frontend.session.TerminalActivityTracker"/>
+    <extensionPoint qualifiedName="org.jetbrains.plugins.terminal.fileHyperlinkClickHandler" dynamic="true"
+                    interface="com.intellij.terminal.frontend.view.hyperlinks.TerminalFileHyperlinkClickHandler"/>
   </extensionPoints>
 
   <extensions defaultExtensionNs="com.intellij">

@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.view.hyperlinks
 
+// @spec community/plugins/terminal/openspec/specs/hyperlinks/spec.md
+
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.execution.impl.EditorTextDecoration
 import com.intellij.execution.impl.EditorTextDecorationApplier
@@ -11,7 +13,9 @@ import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.diagnostic.trace
+import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.event.EditorMouseEvent
+import com.intellij.openapi.extensions.forEachExtensionSafeInline
 import com.intellij.openapi.project.Project
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.project.projectId
@@ -54,6 +58,7 @@ import org.jetbrains.plugins.terminal.hyperlinks.session.TerminalHyperlinkClicke
 import org.jetbrains.plugins.terminal.hyperlinks.session.TerminalHyperlinksInputEvent
 import org.jetbrains.plugins.terminal.hyperlinks.session.TerminalHyperlinksOutputEvent
 import org.jetbrains.plugins.terminal.hyperlinks.session.TerminalHyperlinksSession
+import org.jetbrains.plugins.terminal.hyperlinks.session.TerminalHyperlinksSessionId
 import org.jetbrains.plugins.terminal.hyperlinks.session.toDto
 import org.jetbrains.plugins.terminal.hyperlinks.session.toFilterResultInfo
 import org.jetbrains.plugins.terminal.hyperlinks.toPlatformId
@@ -109,7 +114,9 @@ private suspend fun processHyperlinks(
   val onLinkClicked: (TerminalHyperlinkId, EditorMouseEvent) -> Unit = { id, mouseEvent ->
     scope.launch {
       try {
-        session.handleHyperlinkClick(TerminalHyperlinkClickedEvent(id, mouseEvent))
+        if (id !in fileHyperlinkIds || !openedByHandler(mouseEvent.editor, session.id, id)) {
+          session.handleHyperlinkClick(TerminalHyperlinkClickedEvent(id, mouseEvent))
+        }
       }
       catch (e: Exception) {
         rethrowControlFlowException(e)
@@ -139,6 +146,16 @@ private suspend fun processHyperlinks(
       fileHyperlinkIds = fileHyperlinkIds,
     )
   }
+}
+
+private suspend fun openedByHandler(editor: Editor, sessionId: TerminalHyperlinksSessionId, id: TerminalHyperlinkId): Boolean {
+  var opened = false
+  TerminalFileHyperlinkClickHandler.EP_NAME.forEachExtensionSafeInline { handler ->
+    if (!opened) {
+      opened = handler.openFileHyperlink(editor, sessionId, id)
+    }
+  }
+  return opened
 }
 
 @OptIn(AwaitCancellationAndInvoke::class)

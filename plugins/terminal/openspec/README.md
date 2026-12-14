@@ -65,6 +65,7 @@ A markdown link stays relative to the spec file. A delta writes it from the fold
 | Spec | Contract |
 |---|---|
 | [`clipboard-protocols`](specs/clipboard-protocols/spec.md) | A program in a Reworked terminal tab writes the clipboard of the user with OSC 52, OSC 1337 `Copy` or OSC 5522. |
+| [`hyperlinks`](specs/hyperlinks/spec.md) | A plugin opens the file of a clicked file hyperlink of a Reworked terminal in place of the terminal. |
 | [`persistent-sessions`](specs/persistent-sessions/spec.md) | The backend keeps the shell process of a Reworked terminal tab in Remote Development, and a client attaches to it. |
 | [`startup-metrics`](specs/startup-metrics/spec.md) | The times from the user action that opens a Reworked terminal tab to its startup events, in FUS and in two OpenTelemetry spans. |
 

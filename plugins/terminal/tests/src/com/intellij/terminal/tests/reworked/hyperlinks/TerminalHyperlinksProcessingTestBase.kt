@@ -326,16 +326,21 @@ internal abstract class TerminalHyperlinksProcessingTestBase {
 
       for (clickLocator in clicks) {
         val expectedSize = clickedLinks.value.size + 1
-        val absoluteOffset = clickLocator.locateOffset(outputModel)
-        val relativeOffset = absoluteOffset.toRelative(outputModel)
-        val point = editor.offsetToXY(relativeOffset)
-        val component = editor.contentComponent
-        val ts = System.currentTimeMillis()
-        component.dispatchEvent(MouseEvent(component, MouseEvent.MOUSE_PRESSED, ts, 0, point.x, point.y, 1, false, MouseEvent.BUTTON1))
-        component.dispatchEvent(MouseEvent(component, MouseEvent.MOUSE_RELEASED, ts + 1, 0, point.x, point.y, 1, false, MouseEvent.BUTTON1))
+        dispatchClick(clickLocator)
         // Await the click is processed
         clickedLinks.first { it.size == expectedSize }
       }
+    }
+
+    /** Clicks [at] and does not wait until the backend follows the link. */
+    fun dispatchClick(at: LinkLocator) {
+      val absoluteOffset = at.locateOffset(outputModel)
+      val relativeOffset = absoluteOffset.toRelative(outputModel)
+      val point = editor.offsetToXY(relativeOffset)
+      val component = editor.contentComponent
+      val ts = System.currentTimeMillis()
+      component.dispatchEvent(MouseEvent(component, MouseEvent.MOUSE_PRESSED, ts, 0, point.x, point.y, 1, false, MouseEvent.BUTTON1))
+      component.dispatchEvent(MouseEvent(component, MouseEvent.MOUSE_RELEASED, ts + 1, 0, point.x, point.y, 1, false, MouseEvent.BUTTON1))
     }
 
     fun assertClickedLinks(vararg expectedLinks: String) {
