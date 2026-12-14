@@ -7,6 +7,7 @@ import com.intellij.ide.highlighter.ArchiveFileType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.impl.LaterInvocator
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.PathValidationException
@@ -35,6 +36,8 @@ import java.awt.FileDialog
 import java.awt.KeyboardFocusManager
 import java.nio.file.FileSystems
 import java.nio.file.Path
+
+private val LOG = logger<FileChooserDialogHelper>()
 
 @OptIn(LowLevelLocalMachineAccess::class)
 internal class FileChooserDialogHelper(private val descriptor: FileChooserDescriptor) : Disposable {
@@ -169,23 +172,30 @@ internal class FileChooserDialogHelper(private val descriptor: FileChooserDescri
       null
     }
 
-  fun validatePaths(
-    paths: List<Path>,
-    validator: ThrowableConsumer<List<Path>, Exception>,
-    parent: Component?,
-    title: @NlsContexts.DialogTitle String,
-  ): Boolean {
-    val owner = if (parent != null) ModalTaskOwner.component(parent) else ModalTaskOwner.guess()
-    try {
-      runWithModalProgressBlocking(owner, IdeBundle.message("universal.file.chooser.progress.validating.files")) {
-        withContext(Dispatchers.IO) { validator.consume(paths) }
+  companion object {
+    /**
+     * Calls [validator] for [paths] on a background thread and shows a modal progress.
+     * When [validator] throws [PathValidationException], shows its message and returns `false`.
+     */
+    @JvmStatic
+    fun validatePaths(
+      paths: List<Path>,
+      validator: ThrowableConsumer<List<Path>, Exception>,
+      parent: Component?,
+      title: @NlsContexts.DialogTitle String,
+    ): Boolean {
+      val owner = if (parent != null) ModalTaskOwner.component(parent) else ModalTaskOwner.guess()
+      try {
+        runWithModalProgressBlocking(owner, IdeBundle.message("universal.file.chooser.progress.validating.files")) {
+          withContext(Dispatchers.IO) { validator.consume(paths) }
+        }
+        return true
       }
-      return true
-    }
-    catch (e: PathValidationException) {
-      thisLogger().debug("the validator rejected $paths: ${e.message}")
-      Messages.showErrorDialog(parent, e.message, title)
-      return false
+      catch (e: PathValidationException) {
+        LOG.debug("the validator rejected $paths: ${e.message}")
+        Messages.showErrorDialog(parent, e.message, title)
+        return false
+      }
     }
   }
 }

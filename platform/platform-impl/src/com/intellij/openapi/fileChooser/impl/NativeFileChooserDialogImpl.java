@@ -124,7 +124,9 @@ final class NativeFileChooserDialogImpl implements FileChooserDialog, PathChoose
 
     var selectedPaths = showDialogAndGetPaths();
     if (!selectedPaths.isEmpty()) {
-      if (myPathValidator != null && !myHelper.validatePaths(selectedPaths, myPathValidator, myParent, myTitle)) return List.of();
+      if (myPathValidator != null && !FileChooserDialogHelper.validatePaths(selectedPaths, myPathValidator, myParent, myTitle)) {
+        return List.of();
+      }
       FileChooserUtil.setLastOpenedFile(myProject, selectedPaths.getFirst());
     }
     return selectedPaths;
