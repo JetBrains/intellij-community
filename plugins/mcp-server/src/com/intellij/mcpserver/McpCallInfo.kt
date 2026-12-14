@@ -1,6 +1,7 @@
 package com.intellij.mcpserver
 
 import com.intellij.concurrency.IntelliJContextElement
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.mcpserver.impl.McpServerService
 import com.intellij.mcpserver.impl.util.projectPathParameterName
 import com.intellij.mcpserver.util.getPathForMcp
@@ -115,16 +116,34 @@ val CoroutineContext.project: Project
 val CoroutineContext.projectOrNull: Project?
   get() {
     val projectFromContext = mcpCallInfo.project
-    if (projectFromContext != null) return projectFromContext
+    if (projectFromContext != null) {
+      checkProjectTrusted(projectFromContext)
+      return projectFromContext
+    }
     val openProjects = ProjectManager.getInstance().openProjects
     when (openProjects.size) {
       0 -> return null
-      1 -> return openProjects[0]
+      1 -> {
+        checkProjectTrusted(openProjects[0])
+        return openProjects[0]
+      }
       else -> {
         throw noSuitableProjectError("No exact project is specified while multiple projects are opened.")
       }
     }
   }
+
+/**
+ * Rejects a call into an untrusted project. The IDE opens an untrusted project in safe mode and runs no code from it,
+ * so the MCP server runs no tool in it either.
+ */
+internal fun checkProjectTrusted(project: Project) {
+  if (!TrustedProjects.isProjectTrusted(project)) {
+    throw McpExpectedError(
+      "The project '${project.name}' is open in safe mode because the user has not trusted it. " +
+      "MCP tools are not available for an untrusted project. Ask the user to trust the project in the IDE.")
+  }
+}
 
 fun noSuitableProjectError(messagePrefix: String): McpExpectedError {
   val openProjects = ProjectManager.getInstance().openProjects
