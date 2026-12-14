@@ -1,6 +1,7 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "kt_javac_options")
+
+### skip generation section `test intellij.platform.benchmarks`
 
 ### auto-generated section `build intellij.platform.benchmarks` start
 kt_javac_options(
@@ -55,10 +56,3 @@ jps_module(
     target = "benchmarks_test_lib",
 )
 ### auto-generated section `iml intellij.platform.benchmarks` end
-
-### auto-generated section `test intellij.platform.benchmarks` start
-jps_test(
-    name = "benchmarks_test",
-    runtime_deps = [":benchmarks_test_lib"],
-)
-### auto-generated section `test intellij.platform.benchmarks` end
