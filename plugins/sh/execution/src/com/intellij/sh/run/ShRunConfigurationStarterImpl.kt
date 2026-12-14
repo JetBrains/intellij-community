@@ -151,7 +151,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
         ?: createMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
       }
 
-      registerAndSelectIfNeeded(settings)
+      registerAndSelectIfNeeded(settings, refreshUsage = true)
       settings
     }
 
@@ -200,11 +200,14 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
   private fun hasEnabledBeforeRunTask(configuration: RunConfiguration): Boolean =
     configuration.beforeRunTasks.any { it.isEnabled }
 
-  private suspend fun registerAndSelectIfNeeded(settings: RunnerAndConfigurationSettings) {
+  private suspend fun registerAndSelectIfNeeded(settings: RunnerAndConfigurationSettings, refreshUsage: Boolean = false) {
     withContext(Dispatchers.EDT) {
       val runManager = RunManager.getInstanceAsync(project)
       if (!runManager.hasSettings(settings)) {
         runManager.setTemporaryConfiguration(settings)
+      }
+      else if (refreshUsage && settings.isTemporary) {
+        runManager.refreshUsagesList(settings.configuration)
       }
 
       if (runManager.shouldSetRunConfigurationFromContext()) {

@@ -13,6 +13,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
+import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.platform.project.projectId
@@ -232,6 +233,28 @@ internal class ShRunConfigurationStarterTest {
       withContext(Dispatchers.EDT) {
         runManager.removeConfiguration(settings)
       }
+    }
+  }
+
+  @Test
+  fun `a repeated Markdown command stays when the temporary configuration limit is exceeded`(): Unit = timeoutRunBlocking {
+    val limit = "temporary.configurations.limit"
+    val previousLimit = AdvancedSettings.getInt(limit)
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    withContext(Dispatchers.EDT) { AdvancedSettings.setInt(limit, 2) }
+    try {
+      val first = starter.prepareCommand("echo first", directory, "README.md: bash", "bash")
+      val second = starter.prepareCommand("echo second", directory, "README.md: bash", "bash")
+      assertThat(starter.prepareCommand("echo first", directory, "README.md: bash", "bash")).isSameAs(first)
+
+      val third = starter.prepareCommand("echo third", directory, "README.md: bash", "bash")
+
+      assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactlyInAnyOrder(first, third)
+      assertThat(runManager.hasSettings(second)).isFalse()
+    }
+    finally {
+      withContext(Dispatchers.EDT) { AdvancedSettings.setInt(limit, previousLimit) }
     }
   }
 
