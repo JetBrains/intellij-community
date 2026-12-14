@@ -9,6 +9,7 @@ import com.intellij.testFramework.replaceService
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilityDataParser
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
+import org.junit.jupiter.api.Assertions.assertNotEquals
 
 class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
 
@@ -254,20 +255,16 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
     assertEquals(17, suggestOldestSupportedJavaVersion(FUTURE_GRADLE_VERSION))
   }
 
-  fun `test Gradle version format`() {
-    assertSupportedGradleVersion("4.5") { minOrNull() }
-    assertSupportedGradleVersion("4.10.3") { maxOrNull() }
-    assertSupportedGradleVersion("5.0") { minOrNull() }
-    assertSupportedGradleVersion("5.6.2") { maxOrNull() }
-    assertSupportedGradleVersion("6.0") { minOrNull() }
-    assertSupportedGradleVersion("6.9") { maxOrNull() }
-    assertSupportedGradleVersion("7.0") { minOrNull() }
-    assertSupportedGradleVersion("7.6") { maxOrNull() }
-    assertSupportedGradleVersion("8.0") { minOrNull() }
-    assertSupportedGradleVersion("8.14.8") { maxOrNull() }
-    assertSupportedGradleVersion("9.0.0") { minOrNull() }
-    assertSupportedGradleVersion("9.2.0") { maxOrNull() }
-
-    assertSupportedGradleVersion(LATEST_GRADLE_VERSION) { maxOrNull() }
+  fun `test Gradle versions match Gradle release names`() {
+    for (gradleVersion in GradleJvmSupportMatrix.getInstance().state!!.supportedGradleVersions) {
+      val components = gradleVersion.split('.')
+      if (GradleVersion.version(gradleVersion).majorVersion >= 9) {
+        assertEquals(3, components.size)
+      }
+      else {
+        assertTrue(components.size in 2..3)
+        assertNotEquals("0", components.getOrNull(2))
+      }
+    }
   }
 }
