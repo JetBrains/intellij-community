@@ -88,7 +88,6 @@ suspend fun openProjectForLightProduct(
   // Every startup activity may ask for the host path, so it is set before the project is initialized rather than
   // after the open call returns - post-startup activities are not joined before then. `ThinClientRdProjectViewSession`
   // sets the descriptor and both paths together for the same reason.
-  val hostPath = path.asEelPath().toString()
   val options = OpenProjectTask {
     isNewProject = !ProjectUtil.isValidProjectPath(projectFile)
     this.showWelcomeScreen = showWelcomeScreen
@@ -101,11 +100,7 @@ suspend fun openProjectForLightProduct(
     this.projectToClose = projectToClose
     beforeInitTasks += { project ->
       beforeInit(project)
-      @OptIn(EelDelicateApi::class)
-      project.setEelDescriptor(eelDescriptor)
-      // `getRemoteProjectBaseNioPath` reads the descriptor, so it has to be set first.
-      project.setRemoteProjectBaseNioPath(hostPath)
-      project.setRemoteProjectIdentityNioPath(hostPath)
+      project.setEelDescriptorAndBasePath(path)
     }
     projectName = path.name
   }
@@ -130,6 +125,23 @@ suspend fun openProjectForLightProduct(
   }
 
   return project
+}
+
+/**
+ * Stores the Eel descriptor of [path] on the project, then the base path and the identity path of the project as the host
+ * path of [path].
+ *
+ * Call it before the project is initialized, see `OpenProjectTask.beforeInitTasks`. The project may sit on a store of the
+ * product while [path] is on another Eel environment. The three values must agree. So one function stores them.
+ * The descriptor comes first, because `getRemoteProjectBaseNioPath` reads it to parse the stored path.
+ */
+@ApiStatus.Internal
+fun Project.setEelDescriptorAndBasePath(path: Path) {
+  val hostPath = path.asEelPath().toString()
+  @OptIn(EelDelicateApi::class)
+  setEelDescriptor(path.getEelDescriptor())
+  setRemoteProjectBaseNioPath(hostPath)
+  setRemoteProjectIdentityNioPath(hostPath)
 }
 
 /**
