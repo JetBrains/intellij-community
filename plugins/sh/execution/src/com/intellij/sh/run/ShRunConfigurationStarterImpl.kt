@@ -60,19 +60,26 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    */
   internal suspend fun prepare(file: PsiFile): RunnerAndConfigurationSettings? =
     registrationMutex.withLock {
-      val script = readAction { readScriptFile(file) } ?: return@withLock null
-      val settings = withContext(Dispatchers.IO) {
-        val existing = script.existing
-        val settings = existing ?: createScriptFileConfiguration(script)
-        if (existing == null || existing.isTemporary && (existing.configuration as ShRunConfiguration).isInterpreterFromFile) {
-          setInterpreter(settings.configuration as ShRunConfiguration, script)
-        }
-        settings
-      }
-
+      val settings = findOrCreateScriptFileConfiguration(file) ?: return@withLock null
       registerAndSelectIfNeeded(settings)
       settings
     }
+
+  /**
+   * Finds the configuration of [file], or creates one that is not in the run manager yet.
+   * The caller holds [registrationMutex].
+   */
+  private suspend fun findOrCreateScriptFileConfiguration(file: PsiFile): RunnerAndConfigurationSettings? {
+    val script = readAction { readScriptFile(file) } ?: return null
+    return withContext(Dispatchers.IO) {
+      val existing = script.existing
+      val settings = existing ?: createScriptFileConfiguration(script)
+      if (existing == null || existing.isTemporary && (existing.configuration as ShRunConfiguration).isInterpreterFromFile) {
+        setInterpreter(settings.configuration as ShRunConfiguration, script)
+      }
+      settings
+    }
+  }
 
   private fun readScriptFile(file: PsiFile): ScriptFileContext? {
     if (!file.isValid) return null
@@ -143,17 +150,28 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     shell: String?,
   ): RunnerAndConfigurationSettings =
     registrationMutex.withLock {
-      val runManager = RunManager.getInstanceAsync(project)
-      val commandShell = shell.orEmpty()
-
-      val settings = withContext(Dispatchers.IO) {
-        findMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
-        ?: createMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
-      }
-
+      val settings = findOrCreateCommandConfiguration(command, workingDirectory, name, shell)
       registerAndSelectIfNeeded(settings, refreshUsage = true)
       settings
     }
+
+  /**
+   * Finds the command configuration of [prepareCommand], or creates one that is not in the run manager yet.
+   * The caller holds [registrationMutex].
+   */
+  private suspend fun findOrCreateCommandConfiguration(
+    command: String,
+    workingDirectory: String,
+    name: @NlsSafe String,
+    shell: String?,
+  ): RunnerAndConfigurationSettings {
+    val runManager = RunManager.getInstanceAsync(project)
+    val commandShell = shell.orEmpty()
+    return withContext(Dispatchers.IO) {
+      findMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
+      ?: createMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
+    }
+  }
 
   private fun findMarkdownConfiguration(
     runManager: RunManager,
