@@ -306,17 +306,19 @@ private fun <T, R> Flow<T>.mapScoped2(supervisor: Boolean, mapper: suspend Corou
       // need a breaker to allow re-emitting in the same coroutine that started the flow
       val breaker = Channel<R>()
       launch(start = CoroutineStart.UNDISPATCHED) {
-        val mapperCs = this
-        var lastScope: Job? = null
         try {
-          collect { state ->
-            lastScope?.cancelAndJoin()
-            lastScope = mapperCs.launch(start = CoroutineStart.UNDISPATCHED) {
-              val scopeBody: suspend CoroutineScope.() -> Unit = {
-                val result = mapper(state)
-                breaker.send(result)
+          coroutineScope {
+            val mapperCs = this
+            var lastScope: Job? = null
+            collect { state ->
+              lastScope?.cancelAndJoin()
+              lastScope = mapperCs.launch(start = CoroutineStart.UNDISPATCHED) {
+                val scopeBody: suspend CoroutineScope.() -> Unit = {
+                  val result = mapper(state)
+                  breaker.send(result)
+                }
+                if (supervisor) supervisorScope(scopeBody) else coroutineScope(scopeBody)
               }
-              if (supervisor) supervisorScope(scopeBody) else coroutineScope(scopeBody)
             }
           }
         }
