@@ -39,7 +39,6 @@ jvm_library(
     deps = [
         # do not sort,
         "//libraries/mockito",
-        "//libraries/junit4",
         "//plugins/gradle",
         "//libraries/jna",
         "//plugins/gradle/testFramework",

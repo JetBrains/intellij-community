@@ -17,15 +17,15 @@ package org.jetbrains.plugins.gradle.service.execution.helper;
 
 import com.google.common.collect.ImmutableList;
 import org.jetbrains.plugins.gradle.service.execution.GradleInitScriptUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 
 import static org.jetbrains.plugins.gradle.service.execution.GradleExecutionHelper.obfuscatePasswordParameters;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 public class GradleExecutionHelperTest {
 

@@ -9,14 +9,23 @@ import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUt
 import com.intellij.openapi.externalSystem.service.internal.AbstractExternalSystemTask
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ui.configuration.SdkLookupProvider
-import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 import org.jetbrains.plugins.gradle.settings.GradleSettings
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
-class LocalGradleExecutionAwareTest : LightPlatformTestCase() {
+@TestApplication
+class LocalGradleExecutionAwareTest {
 
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val project: Project get() = projectFixture.get()
+
+  @Test
   fun `test Given project using valid JAVA_INTERNAL When prepare JVM execution Then SDK info is returned as resolved`(): Unit = runBlocking {
     GradleSettings.getInstance(project).linkedProjectsSettings = listOf(GradleProjectSettings().apply {
       this.externalProjectPath = project.basePath
@@ -28,6 +37,7 @@ class LocalGradleExecutionAwareTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test Given project using Daemon Jvm criteria When prepare JVM execution Then any validation is skipped`(): Unit = runBlocking {
     VfsTestUtil.createFile(project.baseDir, "gradle/gradle-daemon-jvm.properties", "toolchainVersion=17")
     GradleSettings.getInstance(project).linkedProjectsSettings = listOf(GradleProjectSettings().apply {
