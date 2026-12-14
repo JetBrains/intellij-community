@@ -135,7 +135,7 @@ private fun isSemicolonRequired(semicolon: PsiElement): Boolean {
  * The parser takes modifiers after them as the modifiers of the primary constructor.
  */
 private fun KtClassOrObject.endsWithNameOrTypeParameters(): Boolean {
-    val lastChild = lastChild?.takeUnless { it is PsiWhiteSpace || it is PsiComment } ?: return false
+    val lastChild = lastChild?.getPrevSiblingIgnoringWhitespaceAndComments(withItself = true) ?: return false
     return lastChild == nameIdentifier || lastChild is KtTypeParameterList
 }
 

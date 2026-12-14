@@ -24812,6 +24812,18 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("classWithCommentBeforeCompanionBlock.kt")
+            fun testClassWithCommentBeforeCompanionBlock() {
+                runTest("testData/inspectionsLocal/redundantSemicolon/classWithCommentBeforeCompanionBlock.kt")
+            }
+
+            @Test
+            @TestMetadata("classWithParametersAndCommentBeforeCompanionBlock.kt")
+            fun testClassWithParametersAndCommentBeforeCompanionBlock() {
+                runTest("testData/inspectionsLocal/redundantSemicolon/classWithParametersAndCommentBeforeCompanionBlock.kt")
+            }
+
+            @Test
             @TestMetadata("classWithParametersBeforeCompanionBlock.kt")
             fun testClassWithParametersBeforeCompanionBlock() {
                 runTest("testData/inspectionsLocal/redundantSemicolon/classWithParametersBeforeCompanionBlock.kt")
@@ -24869,6 +24881,12 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("genericClassBeforeCompanionBlock.kt")
             fun testGenericClassBeforeCompanionBlock() {
                 runTest("testData/inspectionsLocal/redundantSemicolon/genericClassBeforeCompanionBlock.kt")
+            }
+
+            @Test
+            @TestMetadata("genericClassWithCommentBeforeCompanionBlock.kt")
+            fun testGenericClassWithCommentBeforeCompanionBlock() {
+                runTest("testData/inspectionsLocal/redundantSemicolon/genericClassWithCommentBeforeCompanionBlock.kt")
             }
 
             @Test
