@@ -1,12 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.yaml
 
-import com.intellij.lang.ASTFactory
 import com.intellij.lang.ASTNode
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.platform.syntax.SyntaxElementType
 import com.intellij.psi.impl.source.tree.TreeUtil
+import com.intellij.psi.impl.source.tree.copyLeafWithText
 import com.intellij.psi.tree.IReparseableLeafElementType
 import com.intellij.yaml.syntax.lexer.canReplaceYamlToken
 import org.jetbrains.annotations.ApiStatus
@@ -33,9 +33,7 @@ class YamlReparseableTokenType(debugName: String, private val syntaxType: Syntax
     val lineTail = lineTail(leaf, limit - leafLength - linePrefix.length) ?: return null
     if (!canReplaceYamlToken(syntaxType, linePrefix, leaf.chars, newText, lineTail)) return null
 
-    // A copy, because the new text can be a view of the document, and the leaf must not keep the document text reachable.
-    val newLeaf = ASTFactory.leaf(this, newText.toString())
-    return if (newLeaf.javaClass == leaf.javaClass) newLeaf else null
+    return copyLeafWithText(leaf, newText)
   }
 
   /**

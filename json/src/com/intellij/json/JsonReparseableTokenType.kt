@@ -4,7 +4,6 @@ package com.intellij.json
 import com.intellij.json.psi.JsonFile
 import com.intellij.json.syntax.SUFFIX_LOOKAHEAD
 import com.intellij.json.syntax.canReplaceJsonToken
-import com.intellij.lang.ASTFactory
 import com.intellij.lang.ASTNode
 import com.intellij.lang.tree.util.parents
 import com.intellij.openapi.progress.ProgressManager
@@ -12,7 +11,10 @@ import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.platform.syntax.SyntaxElementType
 import com.intellij.psi.TokenType
 import com.intellij.psi.impl.source.tree.LazyParseableElement
-import com.intellij.psi.impl.source.tree.LeafElement
+import com.intellij.psi.impl.source.tree.TreeUtil
+import com.intellij.psi.impl.source.tree.copyLeafWithText
+import com.intellij.psi.impl.source.tree.nextTokenNode
+import com.intellij.psi.impl.source.tree.previousTokenNode
 import com.intellij.psi.tree.IReparseableLeafElementType
 import org.jetbrains.annotations.ApiStatus
 
@@ -34,8 +36,7 @@ class JsonReparseableTokenType(debugName: String, private val syntaxType: Syntax
     val lexer = JsonElementFactory.findLexer(JsonDialectUtil.getLanguageOrDefaultJson(file))
     if (!canReplaceJsonToken(lexer, syntaxType, previousTokenText(leaf), newText, nextTokenText(leaf))) return null
 
-    val newLeaf = ASTFactory.leaf(this, newText.toString())
-    return if (newLeaf.javaClass == leaf.javaClass) newLeaf else null
+    return copyLeafWithText(leaf, newText)
   }
 }
 
@@ -67,73 +68,18 @@ private fun isNamedByError(leaf: ASTNode): Boolean {
   }
 }
 
-/** Returns the text of the token before [leaf], or an empty text at the file start. */
-private fun previousTokenText(leaf: ASTNode): CharSequence {
-  var node: ASTNode = leaf
-  while (true) {
-    val previous = node.treePrev
-    if (previous == null) {
-      node = node.treeParent ?: return ""
-    }
-    else if (previous.textLength == 0) {
-      node = previous
-    }
-    else {
-      return lastTokenText(previous)
-    }
-  }
-}
-
-/** Returns the first [SUFFIX_LOOKAHEAD] chars of the token after [leaf], or an empty text at the file end. */
-private fun nextTokenText(leaf: ASTNode): CharSequence {
-  var node: ASTNode = leaf
-  while (true) {
-    val next = node.treeNext
-    if (next == null) {
-      node = node.treeParent ?: return ""
-    }
-    else if (next.textLength == 0) {
-      node = next
-    }
-    else {
-      return firstTokenText(next)
-    }
-  }
-}
-
 /**
- * Returns the text of the last token of [node], which has a text.
+ * Returns the text of the token before [leaf], or an empty text at the file start.
  * An unparsed object or array stays unparsed: its last token is its closing brace.
  * Without the closing brace, it ends at the file end, and the result is its full text.
  */
-private fun lastTokenText(node: ASTNode): CharSequence {
-  var current = node
-  while (true) {
-    if (current is LazyParseableElement && !current.isParsed) {
-      val chars = current.chars
-      val last = chars[chars.length - 1]
-      return if (last == '}' || last == ']') chars.subSequence(chars.length - 1, chars.length) else chars
-    }
-    if (current is LeafElement) return current.chars
-    var child = current.lastChildNode
-    while (child != null && child.textLength == 0) child = child.treePrev
-    current = child ?: return ""
-  }
+private fun previousTokenText(leaf: ASTNode): CharSequence {
+  val token = previousTokenNode(leaf) ?: return ""
+  val chars = token.chars
+  if (!TreeUtil.isCollapsedChameleon(token)) return chars
+  val last = chars[chars.length - 1]
+  return if (last == '}' || last == ']') chars.subSequence(chars.length - 1, chars.length) else chars
 }
 
-/**
- * Returns the first [SUFFIX_LOOKAHEAD] chars of the first token of [node], which has a text.
- * An unparsed object or array stays unparsed.
- */
-private fun firstTokenText(node: ASTNode): CharSequence {
-  var current = node
-  while (true) {
-    if (current is LazyParseableElement && !current.isParsed || current is LeafElement) {
-      val chars = current.chars
-      return chars.subSequence(0, minOf(chars.length, SUFFIX_LOOKAHEAD))
-    }
-    var child = current.firstChildNode
-    while (child != null && child.textLength == 0) child = child.treeNext
-    current = child ?: return ""
-  }
-}
+/** Returns the first [SUFFIX_LOOKAHEAD] chars of the token after [leaf], or an empty text at the file end. */
+private fun nextTokenText(leaf: ASTNode): CharSequence = nextTokenNode(leaf)?.chars?.take(SUFFIX_LOOKAHEAD) ?: ""
