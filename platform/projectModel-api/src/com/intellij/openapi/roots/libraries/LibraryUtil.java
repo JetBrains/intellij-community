@@ -138,6 +138,11 @@ public final class LibraryUtil {
     return result.get();
   }
 
+  /**
+   * @deprecated use {@link com.intellij.openapi.roots.ProjectFileIndex#findContainingLibraries(VirtualFile)} and
+   * {@link com.intellij.openapi.roots.ProjectFileIndex#findContainingSdks(VirtualFile)} instead
+   */
+  @Deprecated
   public static @Nullable OrderEntry findLibraryEntry(@NotNull VirtualFile file, @NotNull Project project) {
     List<OrderEntry> entries = ProjectRootManager.getInstance(project).getFileIndex().getOrderEntriesForFile(file);
     for (OrderEntry entry : entries) {
