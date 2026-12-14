@@ -6,7 +6,6 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 jps_test(
     name = "turboComplete-tests_test",
     timeout = "moderate",
-    tags = ["community-aggregator"],
     runtime_deps = [":turboComplete-tests_test_lib"],
 )
 ### skip generation section `test intellij.turboComplete.tests`

@@ -6,7 +6,6 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 jps_test(
     name = "findUsagesMl-tests_test",
     timeout = "moderate",
-    tags = ["community-aggregator"],
     runtime_deps = [":findUsagesMl-tests_test_lib"],
 )
 ### skip generation section `test intellij.findUsagesMl.tests`
