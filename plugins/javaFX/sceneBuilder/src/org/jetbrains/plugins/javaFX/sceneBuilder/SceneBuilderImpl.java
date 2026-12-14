@@ -4,22 +4,27 @@ package org.jetbrains.plugins.javaFX.sceneBuilder;// Copyright 2000-2019 JetBrai
 import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
+import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.JavaSdkVersion;
 import com.intellij.openapi.projectRoots.JavaSdkVersionUtil;
+import com.intellij.openapi.projectRoots.ProjectJdkTable;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ModuleRootManager;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.OrderEnumerator;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
-import com.intellij.openapi.roots.libraries.LibraryUtil;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.io.StreamUtil;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.workspace.jps.entities.LibraryEntity;
+import com.intellij.platform.workspace.jps.entities.ModuleId;
+import com.intellij.platform.workspace.jps.entities.SdkEntity;
 import com.intellij.platform.workspace.jps.serialization.impl.LibraryNameGenerator;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.projectModel.ModuleDependenciesGraph;
+import com.intellij.projectModel.ModuleDependenciesGraphService;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiModifier;
@@ -369,19 +374,32 @@ public class SceneBuilderImpl implements SceneBuilder {
     return !ProjectFileIndex.getInstance(psiClass.getProject()).findContainingSdks(file).isEmpty();
   }
 
+  /**
+   * Returns the SDK of a module that depends on a library that contains {@code file}.
+   * If {@code file} is in an SDK, the function returns that SDK.
+   */
+  private static @Nullable Sdk findSdkOfLibraryFile(@NotNull Project project, @NotNull VirtualFile file) {
+    ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(project);
+    ModuleDependenciesGraph graph = ModuleDependenciesGraphService.getInstance(project).getModuleDependenciesGraph();
+    for (LibraryEntity library : fileIndex.findContainingLibraries(file)) {
+      for (ModuleId moduleId : graph.getLibraryOrSdkDependants(library.getSymbolicId()).keySet()) {
+        Module module = ModuleManager.getInstance(project).findModuleByName(moduleId.getName());
+        if (module != null) {
+          return ModuleRootManager.getInstance(module).getSdk();
+        }
+      }
+    }
+    SdkEntity sdk = ContainerUtil.getFirstItem(fileIndex.findContainingSdks(file));
+    return sdk == null ? null : ProjectJdkTable.getInstance(project).findJdk(sdk.getName(), sdk.getType());
+  }
+
   private static boolean isCompatibleLanguageLevel(@NotNull PsiClass aClass, @Nullable LanguageLevel targetLevel) {
     if (targetLevel == null) return true;
     final Project project = aClass.getProject();
     final VirtualFile vFile = PsiUtilCore.getVirtualFile(aClass);
     if (vFile == null) return true;
     Module module = ProjectRootManager.getInstance(project).getFileIndex().getModuleForFile(vFile);
-    if (module == null) {
-      final OrderEntry entry = LibraryUtil.findLibraryEntry(vFile, project);
-      if (entry != null) {
-        module = entry.getOwnerModule();
-      }
-    }
-    Sdk jdk = module != null ? ModuleRootManager.getInstance(module).getSdk() : null;
+    Sdk jdk = module != null ? ModuleRootManager.getInstance(module).getSdk() : findSdkOfLibraryFile(project, vFile);
     if (jdk == null) {
       jdk = ProjectRootManager.getInstance(project).getProjectSdk();
     }
