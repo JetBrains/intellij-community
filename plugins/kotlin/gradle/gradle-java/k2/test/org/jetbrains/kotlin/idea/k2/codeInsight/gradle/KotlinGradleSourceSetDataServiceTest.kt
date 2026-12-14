@@ -9,33 +9,42 @@ import com.intellij.openapi.externalSystem.model.ProjectSystemId
 import com.intellij.openapi.externalSystem.model.project.ProjectData
 import com.intellij.openapi.externalSystem.service.project.ProjectDataManager
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
-import junit.framework.AssertionFailedError
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.gradle.facetSettings
-import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradleImportingTestCase
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
 import org.jetbrains.kotlin.idea.gradle.configuration.KotlinSourceSetData
 import org.jetbrains.kotlin.idea.gradleJava.configuration.KotlinGradleProjectDataService
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedClass
 
 @IJIgnore(issue = "KTIJ-38911")
-class KotlinGradleSourceSetDataServiceTest : KotlinGradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@KotlinGradleImportingVersionsSource
+class KotlinGradleSourceSetDataServiceTest(gradleVersion: String) {
+
+    private val kotlinGradle by kotlinGradleImportingFixture(gradleVersion) { it.testDataDirName = "gradleSourceSetDataServiceTest" }
+    private val importing get() = kotlinGradle.importing
 
     @Test
     @TargetVersions("7.6+")
     fun testSingleFacetPerModule() {
-        configureByFiles()
+        kotlinGradle.configureByFiles()
         // This means a single module called project is imported rather than one per source set
-        currentExternalProjectSettings.isResolveModulePerSourceSet = false
-        importProject()
+        importing.currentExternalProjectSettings.isResolveModulePerSourceSet = false
+        importing.importProject()
         assertDoesNotThrow {
-            facetSettings("project")
+            kotlinGradle.facetSettings("project")
         }
-        org.junit.jupiter.api.assertThrows<AssertionFailedError> {
-            facetSettings("project.main")
+        assertThrows<AssertionError> {
+            kotlinGradle.facetSettings("project.main")
         }
-        org.junit.jupiter.api.assertThrows<AssertionFailedError> {
-            facetSettings("project.test")
+        assertThrows<AssertionError> {
+            kotlinGradle.facetSettings("project.test")
         }
     }
 
@@ -45,20 +54,20 @@ class KotlinGradleSourceSetDataServiceTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testExternalSystem() {
-        configureByFiles()
-        currentExternalProjectSettings.isResolveModulePerSourceSet = false
-        importProject()
+        kotlinGradle.configureByFiles()
+        importing.currentExternalProjectSettings.isResolveModulePerSourceSet = false
+        importing.importProject()
         assertDoesNotThrow {
-            facetSettings("project")
+            kotlinGradle.facetSettings("project")
         }
 
         val service = KotlinGradleProjectDataService()
-        val currentSettings = currentExternalProjectSettings
+        val currentSettings = importing.currentExternalProjectSettings
         // Fake external system projectData
-        val projectData = ProjectData(testSystemId, "TestSystem", myProject.projectFilePath!!, currentSettings.externalProjectPath)
+        val projectData = ProjectData(testSystemId, "TestSystem", importing.project.projectFilePath!!, currentSettings.externalProjectPath)
 
         // Find the module nodes
-        val gradleProjectData = ProjectDataManager.getInstance().getExternalProjectsData(myProject, GradleConstants.SYSTEM_ID).first()
+        val gradleProjectData = ProjectDataManager.getInstance().getExternalProjectsData(importing.project, GradleConstants.SYSTEM_ID).first()
         val externalProjectData = gradleProjectData!!.externalProjectStructure!!
         val modulesNodes = ExternalSystemApiUtil.findAll(externalProjectData, ProjectKeys.MODULE)
 
@@ -70,19 +79,17 @@ class KotlinGradleSourceSetDataServiceTest : KotlinGradleImportingTestCase() {
         ExternalSystemApiUtil.getChildren(mainModule, KotlinSourceSetData.KEY).forEach {
             it.clear(true)
         }
-        val modifiableProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(myProject)
+        val modifiableProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(importing.project)
 
         // We pretend that an external system has imported this project, including the existing Kotlin facet.
         // This call should NOT remove facets from other systems
-        service.postProcess(modulesNodes, projectData, myProject, modifiableProvider)
+        service.postProcess(modulesNodes, projectData, importing.project, modifiableProvider)
         runWriteActionAndWait {
             modifiableProvider.commit()
         }
 
         assertDoesNotThrow {
-            facetSettings("project")
+            kotlinGradle.facetSettings("project")
         }
     }
-
-    override fun testDataDirName(): String = "gradleSourceSetDataServiceTest"
 }

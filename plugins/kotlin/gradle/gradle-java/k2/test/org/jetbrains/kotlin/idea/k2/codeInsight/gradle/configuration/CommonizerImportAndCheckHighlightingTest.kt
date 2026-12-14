@@ -10,38 +10,50 @@ import com.intellij.openapi.roots.DependencyScope.PROVIDED
 import com.intellij.openapi.roots.LibraryOrderEntry
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.util.SystemInfo
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradlePluginVersions
-import org.jetbrains.kotlin.idea.codeInsight.gradle.MultiplePluginVersionGradleImportingTestCase
-import org.jetbrains.kotlin.idea.codeInsight.gradle.isKgpDependencyResolutionEnabled
-import org.jetbrains.kotlin.idea.codeInsight.gradle.nativeDistLibraryDependency
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinPluginVersionParam
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.MultiplePluginVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
-import org.junit.Assume
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.util.Locale
+import java.util.function.Consumer
 
-class CommonizerImportAndCheckHighlightingTest : MultiplePluginVersionGradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = KotlinGradleImportingTestFixture.KOTLIN_AND_GRADLE_PARAMETERS_NAME, quoteTextArguments = false)
+@MultiplePluginVersionsSource
+class CommonizerImportAndCheckHighlightingTest(gradleVersion: String, kotlinPluginVersionParam: KotlinPluginVersionParam) {
 
-    override fun testDataDirName(): String = "multiplatform/commonizerImportAndCheckHighlighting"
-
-    override fun setUp() {
-        val testedVersions = setOf(KotlinGradlePluginVersions.latestStable, KotlinGradlePluginVersions.latestPinned)
-        Assume.assumeTrue(
-            "CommonizerImportAndCheckHighlightingTest only runs against $testedVersions but got: ${kotlinPluginVersion.version}",
-            kotlinPluginVersion.version in testedVersions,
-        )
-        super.setUp()
+    private val kotlinGradle by kotlinGradleImportingFixture(gradleVersion, kotlinPluginVersionParam) {
+        it.testDataDirName = "multiplatform/commonizerImportAndCheckHighlighting"
+        it.importing = Consumer { importingOptions ->
+            importingOptions.beforeSetUp = Runnable {
+                val testedVersions = setOf(KotlinGradlePluginVersions.latestStable, KotlinGradlePluginVersions.latestPinned)
+                Assumptions.assumeTrue(
+                    kotlinPluginVersionParam.version in testedVersions,
+                    "CommonizerImportAndCheckHighlightingTest only runs against $testedVersions but got: ${kotlinPluginVersionParam.version}",
+                )
+            }
+        }
     }
+    private val kotlinPluginVersion get() = kotlinGradle.kotlinPluginVersion
 
     @Test
-    @Ignore("KTIJ-38760")
+    @Disabled("KTIJ-38760")
     fun testWithPosix() {
-        configureByFiles()
-        importProject(false)
-        val highlightingCheck = createHighlightingCheck()
+        kotlinGradle.configureByFiles()
+        kotlinGradle.importProject(false)
+        val highlightingCheck = kotlinGradle.createHighlightingCheck()
 
-        checkProjectStructure(false, false, false) {
-            val scope = if (isKgpDependencyResolutionEnabled()) COMPILE else PROVIDED
+        kotlinGradle.checkProjectStructure(false, false, false) {
+            val scope = if (kotlinGradle.isKgpDependencyResolutionEnabled()) COMPILE else PROVIDED
 
             module("project.p1.nativeMain") {
                 highlightingCheck(module)
@@ -142,12 +154,12 @@ class CommonizerImportAndCheckHighlightingTest : MultiplePluginVersionGradleImpo
 
     @Test
     fun testSingleNativeTarget() {
-        configureByFiles()
-        importProject()
-        val highlightingCheck = createHighlightingCheck()
+        kotlinGradle.configureByFiles()
+        kotlinGradle.importing.importProject()
+        val highlightingCheck = kotlinGradle.createHighlightingCheck()
 
-        checkProjectStructure(false, false, false) {
-            val scope = if (isKgpDependencyResolutionEnabled()) COMPILE else PROVIDED
+        kotlinGradle.checkProjectStructure(false, false, false) {
+            val scope = if (kotlinGradle.isKgpDependencyResolutionEnabled()) COMPILE else PROVIDED
 
             module("project.p1.nativeMain") {
                 highlightingCheck(module)
@@ -164,16 +176,16 @@ class CommonizerImportAndCheckHighlightingTest : MultiplePluginVersionGradleImpo
 
     @Test
     fun testSingleSupportedNativeTargetDependencyPropagation() {
-        configureByFiles()
-        importProject()
-        val highlightingCheck = createHighlightingCheck(severityLevel = HighlightSeverity.ERROR)
+        kotlinGradle.configureByFiles()
+        kotlinGradle.importing.importProject()
+        val highlightingCheck = kotlinGradle.createHighlightingCheck(severityLevel = HighlightSeverity.ERROR)
 
-        checkProjectStructure(false, false, false) {
+        kotlinGradle.checkProjectStructure(false, false, false) {
             module("project.p1.commonMain") {
                 highlightingCheck(module)
             }
 
-            val scope = if (isKgpDependencyResolutionEnabled()) COMPILE else PROVIDED
+            val scope = if (kotlinGradle.isKgpDependencyResolutionEnabled()) COMPILE else PROVIDED
 
             module("project.p1.nativeMainParent") {
                 highlightingCheck(module)
@@ -208,10 +220,10 @@ class CommonizerImportAndCheckHighlightingTest : MultiplePluginVersionGradleImpo
     @Test
     @TargetVersions("7.6.3+")
     fun testLibraryNamesAndLevel() {
-        configureByFiles()
-        importProject(true)
+        kotlinGradle.configureByFiles()
+        kotlinGradle.importProject(true)
 
-        checkProjectStructure(false, false, false) {
+        kotlinGradle.checkProjectStructure(false, false, false) {
             module("project.p1.nativeMain") {
 
                 /**
@@ -219,23 +231,23 @@ class CommonizerImportAndCheckHighlightingTest : MultiplePluginVersionGradleImpo
                  * has a proper libraryName and is considered 'project level'
                  */
                 run {
-                    val posixLibraryNameRegex = nativeDistLibraryDependency("posix", libraryPlatform = null)
+                    val posixLibraryNameRegex = kotlinGradle.nativeDistLibraryDependency("posix", libraryPlatform = null)
 
                     val posixEntriesMatchingNamingScheme = module.rootManager.orderEntries
                         .filterIsInstance<LibraryOrderEntry>()
                         .filter { it.libraryName.orEmpty().matches(posixLibraryNameRegex) }
 
                     assertEquals(
-                        "Expected exactly one library matching the posix naming schema",
-                        1, posixEntriesMatchingNamingScheme.size
+                        1,
+                        posixEntriesMatchingNamingScheme.size, "Expected exactly one library matching the posix naming schema"
                     )
 
                     val posix = posixEntriesMatchingNamingScheme.single()
 
                     assertEquals(
-                        "Expected posix being 'PROJECT' level",
                         LibraryLevel.PROJECT.name.lowercase(Locale.getDefault()),
                         posix.libraryLevel.lowercase(Locale.getDefault()),
+                        "Expected posix being 'PROJECT' level",
                     )
                 }
 
@@ -255,18 +267,18 @@ class CommonizerImportAndCheckHighlightingTest : MultiplePluginVersionGradleImpo
                         .filter { it.libraryName.orEmpty().matches(withPosixLibraryNameRegex) }
 
                     assertEquals(
-                        "Expected exactly one library matching 'withPosix' naming schema\n" +
-                                "Libraries: ${libraryOrderEntries.map { it.libraryName }}",
-                        1, withPosixEntriesMatchingNamingScheme.size
+                        1,
+                        withPosixEntriesMatchingNamingScheme.size, "Expected exactly one library matching 'withPosix' naming schema\n" +
+                                "Libraries: ${libraryOrderEntries.map { it.libraryName }}"
                     )
 
                     val withPosix = withPosixEntriesMatchingNamingScheme.single()
 
-                    if (!isKgpDependencyResolutionEnabled()) { // FIXME: KTIJ-24560
+                    if (!kotlinGradle.isKgpDependencyResolutionEnabled()) { // FIXME: KTIJ-24560
                         assertEquals(
-                            "Expected 'withPosix' (c-interop) to be 'module level'",
                             LibraryLevel.MODULE.name.lowercase(Locale.getDefault()),
-                            withPosix.libraryLevel.lowercase(Locale.getDefault())
+                            withPosix.libraryLevel.lowercase(Locale.getDefault()),
+                            "Expected 'withPosix' (c-interop) to be 'module level'"
                         )
                     }
                 }
@@ -279,22 +291,22 @@ class CommonizerImportAndCheckHighlightingTest : MultiplePluginVersionGradleImpo
                  * and is considered 'project level' for a leaf source set
                  */
                 run {
-                    val posixLibraryNameRegex = nativeDistLibraryDependency("posix", null)
+                    val posixLibraryNameRegex = kotlinGradle.nativeDistLibraryDependency("posix", null)
 
                     val posixEntriesMatchingNamingScheme = module.rootManager.orderEntries
                         .filterIsInstance<LibraryOrderEntry>()
                         .filter { it.libraryName.orEmpty().matches(posixLibraryNameRegex) }
 
                     assertTrue(
-                        "Expected one or two posix order entries for posix on a leaf source set",
-                        posixEntriesMatchingNamingScheme.isNotEmpty() && posixEntriesMatchingNamingScheme.size <= 2
+                        posixEntriesMatchingNamingScheme.isNotEmpty() && posixEntriesMatchingNamingScheme.size <= 2,
+                        "Expected one or two posix order entries for posix on a leaf source set"
                     )
 
                     posixEntriesMatchingNamingScheme.forEach { posix ->
                         assertEquals(
-                            "Expected posix being 'PROJECT' level",
                             LibraryLevel.PROJECT.name.lowercase(Locale.getDefault()),
                             posix.libraryLevel.lowercase(Locale.getDefault()),
+                            "Expected posix being 'PROJECT' level",
                         )
                     }
                 }
@@ -312,17 +324,17 @@ class CommonizerImportAndCheckHighlightingTest : MultiplePluginVersionGradleImpo
                         .filter { it.libraryName.orEmpty().matches(withPosixLibraryNameRegex) }
 
                     assertEquals(
-                        "Expected exactly one library matching 'withPosixLibraryNameRegex'",
-                        1, withPosixEntriesMatchingNamingScheme.size
+                        1,
+                        withPosixEntriesMatchingNamingScheme.size, "Expected exactly one library matching 'withPosixLibraryNameRegex'"
                     )
 
                     val withPosix = withPosixEntriesMatchingNamingScheme.single()
 
-                    if (!isKgpDependencyResolutionEnabled()) { // FIXME: KTIJ-24560
+                    if (!kotlinGradle.isKgpDependencyResolutionEnabled()) { // FIXME: KTIJ-24560
                         assertEquals(
-                            "Expected 'withPosix' (c-interop) to be 'module level'",
                             LibraryLevel.MODULE.name.lowercase(Locale.getDefault()),
-                            withPosix.libraryLevel.lowercase(Locale.getDefault())
+                            withPosix.libraryLevel.lowercase(Locale.getDefault()),
+                            "Expected 'withPosix' (c-interop) to be 'module level'"
                         )
                     }
                 }

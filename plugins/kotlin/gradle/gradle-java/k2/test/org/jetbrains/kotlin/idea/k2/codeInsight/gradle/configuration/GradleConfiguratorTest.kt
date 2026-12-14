@@ -22,12 +22,16 @@ import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.ExternalLibraryDescriptor
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.containers.ContainerUtil
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.projectStructure.ExternalCompilerVersionProvider
 import org.jetbrains.kotlin.idea.base.projectStructure.toModuleGroup
-import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradleImportingTestCase
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
 import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinPluginLayout
 import org.jetbrains.kotlin.idea.configuration.ConfigurationResultBuilder
@@ -52,15 +56,27 @@ import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestTasksProvide
 import org.jetbrains.plugins.gradle.service.project.GradleProjectResolverUtil
 import org.jetbrains.plugins.gradle.service.project.GradleProjectResolverUtil.getGradleIdentityPathOrNull
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
+import org.junit.jupiter.params.ParameterizedClass
 import java.util.concurrent.Callable
 import java.util.concurrent.atomic.AtomicInteger
 
-class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@KotlinGradleImportingVersionsSource
+class GradleConfiguratorTest(gradleVersion: String) {
+
+    private val kotlinGradle by kotlinGradleImportingFixture(gradleVersion) { it.testDataDirName = "configurator" }
+    private val importing get() = kotlinGradle.importing
     private lateinit var foojayPropertyMap: Map<String, String>
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUp() {
         val defaultFoojayVersion = GradleToPluginsCompatibilityStore.getDefaultFoojayVersion()
         foojayPropertyMap = mapOf("FOOJAY_VERSION" to defaultFoojayVersion)
     }
@@ -79,7 +95,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
 
         val counter = AtomicInteger(0)
         try {
-            val connection = myProject.messageBus.connect(testRootDisposable)
+            val connection = importing.project.messageBus.connect(importing.testRootDisposable)
             connection.subscribe(Notifications.TOPIC, object : Notifications {
                 override fun notify(notification: Notification) {
                     if (notificationText == notification.content) {
@@ -94,14 +110,14 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
             connection.deliverImmediately()
             assertEquals(0, counter.get())
 
-            importProjectFromTestData()
+            kotlinGradle.importProjectFromTestData()
 
             runInEdtAndWait {
                 runWriteAction {
                     // Create not configured build.gradle for project
-                    myProject.guessProjectDir()!!.createChildData(null, "build.gradle")
+                    importing.project.guessProjectDir()!!.createChildData(null, "build.gradle")
 
-                    val module = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                    val module = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                     val moduleGroup = module.toModuleGroup()
                     // We have a Kotlin runtime in build.gradle but not in the classpath, so it doesn't make sense
                     // to suggest configuring it
@@ -109,9 +125,9 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
                 }
             }
 
-            val externalCompilerVersion = ExternalCompilerVersionProvider.findLatest(myProject)
+            val externalCompilerVersion = ExternalCompilerVersionProvider.findLatest(importing.project)
             assertEquals(
-                IdeKotlinVersion.get(LATEST_STABLE_GRADLE_PLUGIN_VERSION),
+                IdeKotlinVersion.get(KotlinGradleImportingTestFixture.LATEST_STABLE_GRADLE_PLUGIN_VERSION),
                 externalCompilerVersion
             )
 
@@ -123,12 +139,12 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
             connection.deliverImmediately() // the first notification from import action
             assertEquals(expectedCountAfter, counter.get())
 
-            showNewKotlinCompilerAvailableNotificationIfNeeded(myProject)
+            showNewKotlinCompilerAvailableNotificationIfNeeded(importing.project)
 
             runInEdtAndWait { NonBlockingReadActionImpl.waitForAsyncTaskCompletion() }
             connection.deliverImmediately()
 
-            showNewKotlinCompilerAvailableNotificationIfNeeded(myProject)
+            showNewKotlinCompilerAvailableNotificationIfNeeded(importing.project)
 
             runInEdtAndWait { NonBlockingReadActionImpl.waitForAsyncTaskCompletion() }
             connection.deliverImmediately()
@@ -143,10 +159,10 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testProjectWithSubmodule() {
-        importProjectFromTestData()
+        kotlinGradle.importProjectFromTestData()
         runInEdtAndWait {
             runWriteAction {
-                val module = ModuleManager.getInstance(myProject).findModuleByName("project.submodule.main")!!
+                val module = ModuleManager.getInstance(importing.project).findModuleByName("project.submodule.main")!!
                 val moduleGroup = module.toModuleGroup()
                 assertEquals(ConfigureKotlinStatus.CAN_BE_CONFIGURED, findGradleModuleConfigurator().getStatus(moduleGroup))
             }
@@ -156,10 +172,10 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testProjectWithSubmoduleKts() {
-        importProjectFromTestData()
+        kotlinGradle.importProjectFromTestData()
         runInEdtAndWait {
             runWriteAction {
-                val module = ModuleManager.getInstance(myProject).findModuleByName("project.submodule.main")!!
+                val module = ModuleManager.getInstance(importing.project).findModuleByName("project.submodule.main")!!
                 val moduleGroup = module.toModuleGroup()
                 assertEquals(ConfigureKotlinStatus.CAN_BE_CONFIGURED, findGradleModuleConfigurator().getStatus(moduleGroup))
             }
@@ -170,7 +186,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("<9.0.0")
     fun testConfigure10() {
         doTest("1.0.6", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -178,21 +194,21 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("<=6.8.3")
     fun testConfigureKotlinWithPluginsBlock() {
         doTest("1.0.6", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     @Test
     fun testConfigureKotlinDevVersion() {
         doTest("1.2.60-dev-286", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     @Test
     fun testConfigureGradleKtsKotlinDevVersion() {
         doTest("1.2.60-dev-286", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -200,7 +216,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("<=6.8.3")
     fun testConfigureJvmWithBuildGradle() {
         doTest("1.2.40", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -208,7 +224,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("<=6.8.3")
     fun testConfigureJvmWithBuildGradleKts() {
         doTest("1.2.40", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -216,7 +232,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("5.6.4 <=> 6.8.3")
     fun testConfigureJvmMilestoneWithBuildGradle() {
         doTest("1.6.20-M1", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -224,7 +240,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("5.6.4 <=> 6.8.3")
     fun testConfigureJvmMilestoneWithBuildGradleKts() {
         doTest("1.6.20-M1", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -232,7 +248,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("<=6.8.3")
     fun testConfigureJvmKotlin17WithBuildGradleSourceCompat16() { // jvmTarget = 1.8 expected to be used instead of 1.6
         doTest("1.7.0", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -240,7 +256,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("<=6.8.3")
     fun testConfigureJvmKotlin17WithBuildGradleTargetCompat16() { // jvmTarget = 1.8 expected to be used instead of 1.6
         doTest("1.7.0", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -249,7 +265,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     fun testConfigureAllModulesInJvmProjectGroovy() {
         doTest("2.3.20", listOf("project", "project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -258,7 +274,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     fun testConfigureAllModulesInJvmProjectKts() {
         doTest("2.3.20", listOf("project", "project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -270,7 +286,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         // Both modules are covered by allprojects, so the configurator does not add repositories blocks.
         doTest("2.3.20", listOf("project", "project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -281,7 +297,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         // Both projects still need a top-level dependency repositories block.
         doTest("2.3.20", listOf("project", "project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -293,7 +309,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         // The root project is not covered by subprojects, so the configurator adds its own repositories block.
         doTest("2.3.20", listOf("project", "project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -305,7 +321,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         // Both modules are covered by allprojects, so the configurator does not add repositories blocks.
         doTest("2.3.20", listOf("project", "project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -317,7 +333,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         // The root project is not covered by subprojects, so the configurator adds its own repositories block.
         doTest("2.3.20", listOf("project", "project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -331,7 +347,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         // The root project does not inherit from subprojects, so the configurator adds its own repositories block.
         doTest("2.3.20", listOf("project", "project.app", "project.app.feature")) { files ->
             val subModules = listOf("modules/app", "components/feature")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -346,7 +362,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         // repositories block while `feature` does not.
         doTest("2.3.20", listOf("project", "project.app", "project.app.feature")) { files ->
             val subModules = listOf("app", "app/feature")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -359,7 +375,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         // Every project already has an effective repository, so no top-level repositories blocks are added.
         doTest("2.3.20", listOf("project", "project.app", "project.app.feature")) { files ->
             val subModules = listOf("app", "app/feature")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -371,7 +387,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         // dependency repositories block.
         doTest("2.3.20", listOf("project", "project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -380,7 +396,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     fun testConfigureRootModuleInJvmProjectGroovy() {
         doTest("2.3.0", listOf("project")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -389,7 +405,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     fun testConfigureRootModuleInJvmProjectKts() {
         doTest("2.3.0", listOf("project")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -587,7 +603,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
 
     private fun doSettingsRepositoriesTest(kotlinVersion: String = "2.3.0") {
         doTest(kotlinVersion, listOf("project")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -596,7 +612,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     fun testConfigureSubModuleInJvmProjectGroovy() {
         doTest("2.2.0", listOf("project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -605,7 +621,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     fun testConfigureSubModuleInJvmProjectKts() {
         doTest("2.2.0", listOf("project.app")) { files ->
             val subModules = listOf("app")
-            checkFilesInMultimoduleProject(files, subModules)
+            kotlinGradle.checkFilesInMultimoduleProject(files, subModules)
         }
     }
 
@@ -616,17 +632,17 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     }
 
     private fun doTest(kotlinVersion: String, moduleNames: List<String>, check: (List<VirtualFile>) -> Unit) {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
-            val modules = moduleNames.map { ModuleManager.getInstance(myProject).findModuleByName(it)!! }
+            val modules = moduleNames.map { ModuleManager.getInstance(importing.project).findModuleByName(it)!! }
             val configurator = findGradleModuleConfigurator()
-            val collector = NotificationMessageCollector.create(myProject)
-            val kotlinVersionsAndModules = getKotlinVersionsAndModules(myProject, configurator).first
-            val notificationHolder = configurator.notificationHolder(myProject)
+            val collector = NotificationMessageCollector.create(importing.project)
+            val kotlinVersionsAndModules = getKotlinVersionsAndModules(importing.project, configurator).first
+            val notificationHolder = configurator.notificationHolder(importing.project)
 
             configurator.doInternalConfigure(
-                project = myProject,
+                project = importing.project,
                 kotlinVersion = IdeKotlinVersion.get(kotlinVersion),
                 modules = modules,
                 collector = collector,
@@ -640,12 +656,12 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     }
 
     private fun doKaptConfiguratorTest() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
-            val module = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+            val module = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
             KaptGradleKotlinCompilerPluginProjectConfigurator().configureModule(module, ConfigurationResultBuilder())
-            checkFilesInMultimoduleProject(files, listOf("app"))
+            kotlinGradle.checkFilesInMultimoduleProject(files, listOf("app"))
         }
     }
 
@@ -657,13 +673,13 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("<9.0.0")
     fun testConfigureGSK() {
         doTest("1.1.2", listOf("project.app")) { files ->
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     private fun runJvmToolchainTest() {
         doTest("2.3.20", listOf("project")) { files ->
-            checkFiles(files, foojayPropertyMap)
+            kotlinGradle.checkFiles(files, foojayPropertyMap)
         }
     }
 
@@ -829,32 +845,32 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("<9.0.0")
     fun testListNonConfiguredModules() {
-        importProjectFromTestData()
+        kotlinGradle.importProjectFromTestData()
 
         val configurator = findGradleModuleConfigurator()
 
         val (modules, ableToRunConfigurators) = ReadAction
-            .nonBlocking(Callable { getConfigurationPossibilitiesForConfigureNotification(myProject) })
+            .nonBlocking(Callable { getConfigurationPossibilitiesForConfigureNotification(importing.project) })
             .executeSynchronously()
         assertTrue(ableToRunConfigurators.any { it is KotlinGradleModuleConfigurator })
         val moduleNames = modules.map { it.baseModule.name }
-        assertSameElements(moduleNames, "project.app")
+        assertThat(moduleNames).containsOnly("project.app")
 
         val moduleNamesFromConfigurator = ReadAction
-            .nonBlocking(Callable { getCanBeConfiguredModules(myProject, configurator).map { it.name } })
+            .nonBlocking(Callable { getCanBeConfiguredModules(importing.project, configurator).map { it.name } })
             .executeSynchronously()
-        assertSameElements(moduleNamesFromConfigurator, "project.app")
+        assertThat(moduleNamesFromConfigurator).containsOnly("project.app")
 
         val moduleNamesWithKotlinFiles = ReadAction
-            .nonBlocking(Callable { getCanBeConfiguredModulesWithKotlinFiles(myProject, configurator).map { it.name } })
+            .nonBlocking(Callable { getCanBeConfiguredModulesWithKotlinFiles(importing.project, configurator).map { it.name } })
             .executeSynchronously()
-        assertSameElements(moduleNamesWithKotlinFiles, "project.app")
+        assertThat(moduleNamesWithKotlinFiles).containsOnly("project.app")
     }
 
     private fun testProjectWithOneModule() {
-        importProjectFromTestData()
+        kotlinGradle.importProjectFromTestData()
 
-        myProject.modules.forEach {
+        importing.project.modules.forEach {
             val configurators = ReadAction
                 .nonBlocking(Callable { getAbleToRunConfigurators(it) })
                 .executeSynchronously()
@@ -892,15 +908,15 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         testProjectWithOneModule()
     }
 
-    @Ignore
+    @Disabled
     @Test
     fun testTestTasksAreImported() {
-        importProjectFromTestData()
+        kotlinGradle.importProjectFromTestData()
 
         @Suppress("DEPRECATION")
-        val testTasks = getTasksToRun(myTestFixture.module)
+        val testTasks = getTasksToRun(importing.testFixture.module)
 
-        assertTrue("There should be at least one test task", testTasks.isNotEmpty())
+        assertTrue(testTasks.isNotEmpty(), "There should be at least one test task")
     }
 
     @Deprecated("restored from org.jetbrains.plugins.gradle.execution.test.runner.GradleTestRunConfigurationProducer#getTasksToRun")
@@ -916,13 +932,13 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         val projectPath = ExternalSystemApiUtil.getExternalProjectPath(module)
             ?: return ContainerUtil.emptyList()
         val externalProjectInfo =
-            ExternalSystemUtil.getExternalProjectInfo(module.project, GradleConstants.SYSTEM_ID, projectPath)
+            ExternalSystemUtil.getExternalProjectInfo(module.project, GradleConstants.SYSTEM_ID, importing.projectPath)
                 ?: return ContainerUtil.emptyList()
         val tasks: List<String>
         val gradlePath = getGradleIdentityPathOrNull(module)
             ?: return ContainerUtil.emptyList()
         val taskPrefix = if (StringUtil.endsWithChar(gradlePath, ':')) gradlePath else "$gradlePath:"
-        val moduleNode = GradleProjectResolverUtil.findModule(externalProjectInfo.externalProjectStructure, projectPath)
+        val moduleNode = GradleProjectResolverUtil.findModule(externalProjectInfo.externalProjectStructure, importing.projectPath)
             ?: return ContainerUtil.emptyList()
         val taskNode: DataNode<TaskData>?
         val sourceSetId = StringUtil.substringAfter(externalProjectId, moduleNode.data.externalName + ':')
@@ -949,127 +965,127 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
 
     @Test
     fun testAddNonKotlinLibraryGSK() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
-            myTestFixture.project.executeWriteCommand("") {
+            importing.testFixture.project.executeWriteCommand("") {
                 KotlinWithGradleConfigurator.addKotlinLibraryToModule(
-                    myTestFixture.module,
+                    importing.testFixture.module,
                     DependencyScope.COMPILE,
                     object : ExternalLibraryDescriptor("org.a.b", "lib", "1.0.0", "1.0.0") {
                         override fun getLibraryClassesRoots() = emptyList<String>()
                     })
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     @Test
     fun testAddTestLibraryGSK() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
-            myTestFixture.project.executeWriteCommand("") {
+            importing.testFixture.project.executeWriteCommand("") {
                 KotlinWithGradleConfigurator.addKotlinLibraryToModule(
-                    myTestFixture.module,
+                    importing.testFixture.module,
                     DependencyScope.TEST,
                     object : ExternalLibraryDescriptor("junit", "junit", "4.12", "4.12") {
                         override fun getLibraryClassesRoots() = emptyList<String>()
                     })
 
                 KotlinWithGradleConfigurator.addKotlinLibraryToModule(
-                    myTestFixture.module,
+                    importing.testFixture.module,
                     DependencyScope.TEST,
                     object : ExternalLibraryDescriptor("org.jetbrains.kotlin", "kotlin-test", "1.1.2", "1.1.2") {
                         override fun getLibraryClassesRoots() = emptyList<String>()
                     })
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     @Test
     fun testAddLibraryGSK() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
-            myTestFixture.project.executeWriteCommand("") {
+            importing.testFixture.project.executeWriteCommand("") {
                 KotlinWithGradleConfigurator.addKotlinLibraryToModule(
-                    myTestFixture.module,
+                    importing.testFixture.module,
                     DependencyScope.COMPILE,
                     object : ExternalLibraryDescriptor("org.jetbrains.kotlin", "kotlin-reflect", "1.0.0", "1.0.0") {
                         override fun getLibraryClassesRoots() = emptyList<String>()
                     })
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     @Test
     @TargetVersions("<9.0.0")
     fun testAddLanguageVersion() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                KotlinWithGradleConfigurator.changeLanguageVersion(myTestFixture.module, "1.1", null, false)
+                KotlinWithGradleConfigurator.changeLanguageVersion(importing.testFixture.module, "1.1", null, false)
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     @Test
     fun testAddLanguageVersionModernKotlinSyntax() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                KotlinWithGradleConfigurator.changeLanguageVersion(myTestFixture.module, "1.8", null, false)
+                KotlinWithGradleConfigurator.changeLanguageVersion(importing.testFixture.module, "1.8", null, false)
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     @Test
     fun testAddLanguageVersionGSK() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                KotlinWithGradleConfigurator.changeLanguageVersion(myTestFixture.module, "1.1", null, false)
+                KotlinWithGradleConfigurator.changeLanguageVersion(importing.testFixture.module, "1.1", null, false)
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     @Test
     fun testAddLanguageVersionGSKModernKotlinSyntax() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                KotlinWithGradleConfigurator.changeLanguageVersion(myTestFixture.module, "1.8", null, false)
+                KotlinWithGradleConfigurator.changeLanguageVersion(importing.testFixture.module, "1.8", null, false)
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     private fun changeLanguageVersion(languageVersion: String) {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                KotlinWithGradleConfigurator.changeLanguageVersion(myTestFixture.module, languageVersion, null, false)
+                KotlinWithGradleConfigurator.changeLanguageVersion(importing.testFixture.module, languageVersion, null, false)
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1118,16 +1134,16 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     }
 
     private fun addLanguageFeature(feature: LanguageFeature, state: LanguageFeature.State = LanguageFeature.State.ENABLED) {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
                 KotlinWithGradleConfigurator.changeFeatureConfiguration(
-                    myTestFixture.module, feature, state, false
+                    importing.testFixture.module, feature, state, false
                 )
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1179,27 +1195,27 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("<9.0.0")
     fun testChangeLanguageVersion() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                KotlinWithGradleConfigurator.changeLanguageVersion(myTestFixture.module, "1.1", null, false)
+                KotlinWithGradleConfigurator.changeLanguageVersion(importing.testFixture.module, "1.1", null, false)
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
     @Test
     fun testChangeLanguageVersionGSK() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                KotlinWithGradleConfigurator.changeLanguageVersion(myTestFixture.module, "1.1", null, false)
+                KotlinWithGradleConfigurator.changeLanguageVersion(importing.testFixture.module, "1.1", null, false)
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1212,19 +1228,19 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("<9.0.0")
     fun testAddLibrary() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
-            myTestFixture.project.executeWriteCommand("") {
+            importing.testFixture.project.executeWriteCommand("") {
                 KotlinWithGradleConfigurator.addKotlinLibraryToModule(
-                    myTestFixture.module,
+                    importing.testFixture.module,
                     DependencyScope.COMPILE,
                     object : ExternalLibraryDescriptor("org.jetbrains.kotlin", "kotlin-reflect", "1.0.0", "1.0.0") {
                         override fun getLibraryClassesRoots() = emptyList<String>()
                     })
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1235,7 +1251,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     }
 
     // compilerOptions + same option with another value
-    @Ignore("KTIJ-38636")
+    @Disabled("KTIJ-38636")
     @Test
     fun testChangeFeatureSupportCompilerOptionsKts() {
         addLanguageFeature(LanguageFeature.InlineClasses)
@@ -1267,16 +1283,16 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("<9.0.0")
     fun testDisableFeatureSupport() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
                 KotlinWithGradleConfigurator.changeFeatureConfiguration(
-                    myTestFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.DISABLED, false
+                    importing.testFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.DISABLED, false
                 )
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1291,16 +1307,16 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("<9.0.0")
     fun testEnableFeatureSupport() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
                 KotlinWithGradleConfigurator.changeFeatureConfiguration(
-                    myTestFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.ENABLED, false
+                    importing.testFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.ENABLED, false
                 )
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1312,20 +1328,20 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("<9.0.0")
     fun testEnableFeatureSupportToExistentArguments() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
                 KotlinWithGradleConfigurator.changeFeatureConfiguration(
-                    myTestFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.ENABLED, false
+                    importing.testFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.ENABLED, false
                 )
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
-    @Ignore("KTIJ-38636")
+    @Disabled("KTIJ-38636")
     @Test
     fun testEnableFeatureSupportToExistentArgumentsKts() {
         addLanguageFeature(LanguageFeature.InlineClasses)
@@ -1338,7 +1354,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     }
 
 
-    @Ignore("KTIJ-38636")
+    @Disabled("KTIJ-38636")
     @Test
     fun testEnableFeatureSupportToExistentArgumentsCompilerOptionsKts() {
         addLanguageFeature(LanguageFeature.InlineClasses)
@@ -1356,7 +1372,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         addLanguageFeature(LanguageFeature.ProhibitAllMultipleDefaultsInheritedFromSupertypes)
     }
 
-    @Ignore("KTIJ-38636")
+    @Disabled("KTIJ-38636")
     @Test
     fun testAddToAddAllInFreeCompilerArgsWhenChangingSomeOption() {
         addLanguageFeature(LanguageFeature.MangleClassMembersReturningInlineClasses, state = LanguageFeature.State.DISABLED)
@@ -1389,16 +1405,16 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("<9.0.0")
     fun testEnableFeatureSupportGSKWithoutFoundKotlinVersion() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
                 KotlinWithGradleConfigurator.changeFeatureConfiguration(
-                    myTestFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.ENABLED, false
+                    importing.testFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.ENABLED, false
                 )
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1414,16 +1430,16 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
 
     @Test
     fun testChangeFeatureSupportGSK() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
                 KotlinWithGradleConfigurator.changeFeatureConfiguration(
-                    myTestFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.DISABLED, false
+                    importing.testFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.DISABLED, false
                 )
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1434,16 +1450,16 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
 
     @Test
     fun testDisableFeatureSupportGSK() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
                 KotlinWithGradleConfigurator.changeFeatureConfiguration(
-                    myTestFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.DISABLED, false
+                    importing.testFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.DISABLED, false
                 )
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1453,16 +1469,16 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
 
     @Test
     fun testEnableFeatureSupportGSK() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
                 KotlinWithGradleConfigurator.changeFeatureConfiguration(
-                    myTestFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.ENABLED, false
+                    importing.testFixture.module, LanguageFeature.InlineClasses, LanguageFeature.State.ENABLED, false
                 )
             }
 
-            checkFiles(files)
+            kotlinGradle.checkFiles(files)
         }
     }
 
@@ -1492,7 +1508,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("9.1.0+") // Not launched on CI so far, will be launched when KTIJ-36754 is fixed
     fun testAddToolchainAndNewFoojayKts() {
         doTest("2.2.21", listOf("project")) { files ->
-            checkFiles(files, foojayPropertyMap)
+            kotlinGradle.checkFiles(files, foojayPropertyMap)
         }
     }
 
@@ -1506,7 +1522,7 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     @TargetVersions("9.1.0+") // Not launched on CI so far, will be launched when KTIJ-36754 is fixed
     fun testAddToolchainAndNewFoojayGroovy() {
         doTest("2.2.21", listOf("project")) { files ->
-            checkFiles(files, foojayPropertyMap)
+            kotlinGradle.checkFiles(files, foojayPropertyMap)
         }
     }
 
@@ -1528,5 +1544,4 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
         runJvmToolchainTest()
     }
 
-    override fun testDataDirName(): String = "configurator"
 }

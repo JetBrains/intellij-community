@@ -2,13 +2,24 @@
 package org.jetbrains.kotlin.idea.k2.codeInsight.gradle.configuration
 
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import org.jetbrains.kotlin.idea.codeInsight.gradle.AbstractGradleMultiFileQuickFixTest
-import org.jetbrains.kotlin.psi.KtFile
-import org.junit.Test
-import java.io.File
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleMultiFileQuickFixTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinPluginVersionParam
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.MultiplePluginVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleMultiFileQuickFixFixture
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class KaptKotlinGradleInspectionTest : AbstractGradleMultiFileQuickFixTest() {
-    override fun checkUnexpectedErrors(mainFile: File, ktFile: KtFile, fileText: String) {}
+@TestApplication
+@ParameterizedClass(name = KotlinGradleImportingTestFixture.KOTLIN_AND_GRADLE_PARAMETERS_NAME, quoteTextArguments = false)
+@MultiplePluginVersionsSource
+class KaptKotlinGradleInspectionTest(gradleVersion: String, kotlinPluginVersion: KotlinPluginVersionParam) {
+    private val kotlinGradleFixture = kotlinGradleImportingFixture(gradleVersion, kotlinPluginVersion) {
+        KotlinGradleMultiFileQuickFixTestFixture.configureImporting(it)
+    }
+    private val quickFix by kotlinGradleFixture.kotlinGradleMultiFileQuickFixFixture { _, _, _ -> }
 
     @Test
     @TargetVersions("8.0.0+")
@@ -77,6 +88,6 @@ class KaptKotlinGradleInspectionTest : AbstractGradleMultiFileQuickFixTest() {
     }
 
     private fun doKaptQuickFixTest() {
-        doMultiFileQuickFixTest(ignoreChangesInBuildScriptFiles = false)
+        quickFix.doMultiFileQuickFixTest(ignoreChangesInBuildScriptFiles = false)
     }
 }

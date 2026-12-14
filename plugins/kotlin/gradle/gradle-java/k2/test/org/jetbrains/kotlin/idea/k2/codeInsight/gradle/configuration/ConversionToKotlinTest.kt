@@ -4,8 +4,10 @@ package org.jetbrains.kotlin.idea.k2.codeInsight.gradle.configuration
 import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.module.ModuleManager
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
-import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradleImportingTestCase
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
 import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
 import org.jetbrains.kotlin.idea.configuration.KotlinProjectConfigurator
 import org.jetbrains.kotlin.idea.configuration.NotificationMessageCollector
@@ -13,34 +15,43 @@ import org.jetbrains.kotlin.idea.configuration.getCanBeConfiguredModules
 import org.jetbrains.kotlin.idea.configuration.getKotlinVersionsAndModules
 import org.jetbrains.kotlin.idea.gradleJava.configuration.KotlinGradleModuleConfigurator
 import org.jetbrains.kotlin.tools.projectWizard.compatibility.GradleToPluginsCompatibilityStore
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@KotlinGradleImportingVersionsSource
+class ConversionToKotlinTest(gradleVersion: String) {
+
+    private val kotlinGradle by kotlinGradleImportingFixture(gradleVersion) { it.testDataDirName = "kotlinVersionUplift" }
+    private val importing get() = kotlinGradle.importing
 
     private lateinit var foojayPropertyMap: Map<String, String>
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUp() {
         val defaultFoojayVersion = GradleToPluginsCompatibilityStore.getDefaultFoojayVersion()
         foojayPropertyMap = mapOf("FOOJAY_VERSION" to defaultFoojayVersion)
     }
 
     private fun runSimpleTestcase(kotlinVersion: String) {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val rootModule = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val rootModule = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(rootModule),
                     IdeKotlinVersion.get(kotlinVersion),
                     collector,
                     kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -48,16 +59,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testRootModuleContainsAnotherKotlinVersion() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(subModule),
                     IdeKotlinVersion.get("2.2.0"),
                     collector,
@@ -65,7 +76,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app", "app1")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -73,16 +84,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testRootAndSubmoduleContainTheSameKotlinVersion() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(subModule),
                   IdeKotlinVersion.get("2.2.20"),
                   collector,
@@ -90,7 +101,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app", "app1")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -98,22 +109,22 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testConfigureProjectWithoutSubmodulesGroovy() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val rootModule = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val rootModule = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(rootModule),
                   IdeKotlinVersion.get("2.3.0"),
                   collector,
                   kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -121,22 +132,22 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testConfigureProjectWithoutSubmodulesKts() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val rootModule = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val rootModule = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(rootModule),
                   IdeKotlinVersion.get("2.3.0"),
                   collector,
                   kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -144,22 +155,22 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testAddVersionToRootIfNoSettingsFile() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val rootModule = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val rootModule = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(rootModule),
                   IdeKotlinVersion.get("2.3.20"),
                   collector,
                   kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -167,16 +178,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testInheritVersionFromRootBuildScript() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(subModule),
                   IdeKotlinVersion.get("2.2.0"),
                   collector,
@@ -184,7 +195,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -192,16 +203,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testInheritVersionFromSettingsFile() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(subModule),
                   IdeKotlinVersion.get("2.2.20"),
                   collector,
@@ -209,7 +220,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -217,16 +228,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testAddKotlinToSubmoduleAndNotToRootBuildGradle() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(subModule),
                   IdeKotlinVersion.get("2.3.0"),
                   collector,
@@ -234,7 +245,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -242,17 +253,17 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testGroovyModuleInKotlinProject() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val rootModule = ModuleManager.getInstance(myProject).findModuleByName("project")!!
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val rootModule = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(subModule, rootModule),
                   IdeKotlinVersion.get("2.3.20"),
                   collector,
@@ -260,7 +271,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -268,17 +279,17 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testKotlinModuleInGroovyProject() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val rootModule = ModuleManager.getInstance(myProject).findModuleByName("project")!!
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val rootModule = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(subModule, rootModule),
                   IdeKotlinVersion.get("2.3.20"),
                   collector,
@@ -286,7 +297,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -294,16 +305,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testConfigureGroovyModuleInKotlinProject() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(subModule),
                   IdeKotlinVersion.get("2.2.0"),
                   collector,
@@ -311,7 +322,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -319,16 +330,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testConfigureKotlinModuleInGroovyProject() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(subModule),
                   IdeKotlinVersion.get("2.2.0"),
                   collector,
@@ -336,7 +347,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -344,22 +355,22 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testSettingsFileHasPluginManagementGroovy() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val rootModule = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val rootModule = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(rootModule),
                   IdeKotlinVersion.get("2.2.20"),
                   collector,
                   kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -367,22 +378,22 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testSettingsFileHasPluginManagementKts() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val rootModule = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val rootModule = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                  myProject,
+                  importing.project,
                   listOf(rootModule),
                   IdeKotlinVersion.get("2.2.20"),
                   collector,
                   kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -390,16 +401,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testProjectWithoutRootBuildScriptAndWithDifferentKotlinVersion() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val moduleApp = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val moduleApp = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(moduleApp),
                     IdeKotlinVersion.get("2.3.0-RC"),
                     collector,
@@ -407,7 +418,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app", "app1")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -415,16 +426,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testProjectWithoutRootBuildScriptAndWithSameKotlinVersion() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val moduleApp = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val moduleApp = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(moduleApp),
                     IdeKotlinVersion.get("2.3.20"),
                     collector,
@@ -432,7 +443,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app", "app1")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -440,16 +451,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testBuildScriptWithWhitespacesKts() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val moduleApp = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val moduleApp = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(moduleApp),
                     IdeKotlinVersion.get("2.2.0"),
                     collector,
@@ -457,7 +468,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("app", "app1")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -465,22 +476,22 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testReusePluginManagementVersionGroovy() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val moduleApp = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val moduleApp = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(moduleApp),
                     IdeKotlinVersion.get("2.2.20"),
                     collector,
                     kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -489,22 +500,22 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testReusePluginManagementVersionKts() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val moduleApp = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val moduleApp = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(moduleApp),
                     IdeKotlinVersion.get("2.2.20"),
                     collector,
                     kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -512,22 +523,22 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testDontReusePluginManagementDiffVersionGroovy() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val moduleApp = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val moduleApp = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(moduleApp),
                     IdeKotlinVersion.get("2.3.0"),
                     collector,
                     kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -536,22 +547,22 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testDontReusePluginManagementDiffVersionKts() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val moduleApp = ModuleManager.getInstance(myProject).findModuleByName("project")!!
+                val moduleApp = ModuleManager.getInstance(importing.project).findModuleByName("project")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(moduleApp),
                     IdeKotlinVersion.get("2.3.0"),
                     collector,
                     kotlinVersionsAndModules,
                 )
-                checkFiles(files, foojayPropertyMap)
+                kotlinGradle.checkFiles(files, foojayPropertyMap)
             }
         }
     }
@@ -559,16 +570,16 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testConfigureKotlinConventionPluginsGroovy() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val module = ModuleManager.getInstance(myProject).findModuleByName("conventions.javamodule")!!
+                val module = ModuleManager.getInstance(importing.project).findModuleByName("conventions.javamodule")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(module),
                     IdeKotlinVersion.get("2.3.20"),
                     collector,
@@ -576,7 +587,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("javamodule", "kotlinmodule", "buildSrc")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -584,17 +595,17 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testConfigureKotlinConventionPluginsKotlin() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val module = ModuleManager.getInstance(myProject).findModuleByName("conventions.javamodule")!!
+                val module = ModuleManager.getInstance(importing.project).findModuleByName("conventions.javamodule")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
 
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(module),
                     IdeKotlinVersion.get("2.3.20"),
                     collector,
@@ -602,7 +613,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("javamodule", "kotlinmodule", "buildSrc")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -610,20 +621,20 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testIgnoreConventionPluginKotlinGroovy() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val module = ModuleManager.getInstance(myProject).findModuleByName("conventions.javamodule")!!
+                val module = ModuleManager.getInstance(importing.project).findModuleByName("conventions.javamodule")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
 
                 // buildSrc Kotlin version should be ignored
                 assertTrue(kotlinVersionsAndModules.isEmpty())
 
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(module),
                     IdeKotlinVersion.get("2.2.0"),
                     collector,
@@ -631,7 +642,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("javamodule", "buildSrc")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -639,20 +650,20 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testIgnoreConventionPluginKotlinKts() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val module = ModuleManager.getInstance(myProject).findModuleByName("conventions.javamodule")!!
+                val module = ModuleManager.getInstance(importing.project).findModuleByName("conventions.javamodule")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, rootModuleKotlinVersion) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, rootModuleKotlinVersion) = getKotlinVersionsAndModules(importing.project, configurator)
 
                 // buildSrc Kotlin version should be ignored
                 assertTrue(kotlinVersionsAndModules.isEmpty())
 
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(module),
                     IdeKotlinVersion.get("1.9.0"),
                     collector,
@@ -660,7 +671,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("javamodule", "buildSrc")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -668,23 +679,23 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testIgnoreConventionPluginKotlinGroovy2() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
-            val module = ModuleManager.getInstance(myProject).findModuleByName("conventions.javamodule")!!
+            val module = ModuleManager.getInstance(importing.project).findModuleByName("conventions.javamodule")!!
             val configurator = findGradleModuleConfigurator()
             //buildSrc should be ignored
-            assertTrue(getCanBeConfiguredModules(myProject, configurator).none { it.name.contains("buildSrc") })
+            assertTrue(getCanBeConfiguredModules(importing.project, configurator).none { it.name.contains("buildSrc") })
 
             runWriteAction {
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
 
                 // buildSrc Kotlin version should be ignored
                 assertTrue(kotlinVersionsAndModules.isEmpty())
 
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(module),
                     IdeKotlinVersion.get("2.2.0"),
                     collector,
@@ -692,7 +703,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("javamodule", "buildSrc")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -700,24 +711,24 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     @Test
     @TargetVersions("7.6+")
     fun testIgnoreConventionPluginKotlinKts2() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
-            val module = ModuleManager.getInstance(myProject).findModuleByName("conventions.javamodule")!!
+            val module = ModuleManager.getInstance(importing.project).findModuleByName("conventions.javamodule")!!
             val configurator = findGradleModuleConfigurator()
             //buildSrc should be ignored
-            assertTrue(getCanBeConfiguredModules(myProject, configurator).none { it.name.contains("buildSrc") })
+            assertTrue(getCanBeConfiguredModules(importing.project, configurator).none { it.name.contains("buildSrc") })
 
             runWriteAction {
 
-                val collector = NotificationMessageCollector.create(myProject)
-                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(myProject, configurator)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val (kotlinVersionsAndModules, _) = getKotlinVersionsAndModules(importing.project, configurator)
 
                 // buildSrc Kotlin version should be ignored
                 assertTrue(kotlinVersionsAndModules.isEmpty())
 
                 configurator.configureWithVersion(
-                    myProject,
+                    importing.project,
                     listOf(module),
                     IdeKotlinVersion.get("2.2.0"),
                     collector,
@@ -725,7 +736,7 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
                 )
 
                 val subModules = listOf("javamodule", "buildSrc")
-                checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayPropertyMap)
             }
         }
     }
@@ -777,18 +788,18 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
     /*    @Test
     @TargetVersions("7.6+")
     fun testRootModuleAndSubModuleContainsSameKotlinVersionAndSubmoduleDifferent() {
-        val files = importProjectFromTestData()
+        val files = kotlinGradle.importProjectFromTestData()
 
         runInEdtAndWait {
             runWriteAction {
-                val subModule = ModuleManager.getInstance(myProject).findModuleByName("project.app")!!
+                val subModule = ModuleManager.getInstance(importing.project).findModuleByName("project.app")!!
                 val configurator = findGradleModuleConfigurator()
-                val collector = NotificationMessageCollector.create(myProject)
-                val kotlinVersionsAndModules = getKotlinVersionsAndModules(myProject, configurator)
-                configurator.configureWithVersion(myProject, listOf(subModule), IdeKotlinVersion.get("1.8.0"), collector, kotlinVersionsAndModules)
+                val collector = NotificationMessageCollector.create(importing.project)
+                val kotlinVersionsAndModules = getKotlinVersionsAndModules(importing.project, configurator)
+                configurator.configureWithVersion(importing.project, listOf(subModule), IdeKotlinVersion.get("1.8.0"), collector, kotlinVersionsAndModules)
 
                 val subModules = listOf("app", "app1, app2")
-                checkFilesInMultimoduleProject(files, subModules, foojayValueMap)
+                kotlinGradle.checkFilesInMultimoduleProject(files, subModules, foojayValueMap)
             }
         }
     }*/
@@ -797,5 +808,4 @@ class ConversionToKotlinTest : KotlinGradleImportingTestCase() {
         return KotlinProjectConfigurator.EP_NAME.findExtensionOrFail(KotlinGradleModuleConfigurator::class.java)
     }
 
-    override fun testDataDirName(): String = "kotlinVersionUplift"
 }

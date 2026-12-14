@@ -1,54 +1,39 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.codeInsight.gradle.configuration
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.fixtures.application.GradleProjectTestApplication
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.LoadTextUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.testFramework.core.FileComparisonFailedError
 import com.intellij.testFramework.TestDataPath
-import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
-import com.intellij.util.ThrowableRunnable
 import org.jetbrains.kotlin.idea.base.test.TestRoot
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.gradleImportingCodeInsightFixture
 import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
-import org.jetbrains.kotlin.idea.test.runAll
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.io.File
-import kotlin.reflect.KMutableProperty0
 
 
-@GradleProjectTestApplication
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
 @TestRoot("idea/tests/testData/")
 @TestDataPath("/")
 @TestMetadata("../../../idea/tests/testData/gradle/languageFeature/")
-class GradleUpdateConfigurationQuickFixTest : GradleImportingTestCase() {
-    private lateinit var codeInsightTestFixture: CodeInsightTestFixture
+class GradleUpdateConfigurationQuickFixTest(gradleVersion: String) {
+    private val importingFixture = gradleImportingFixture(gradleVersion)
+    private val importing by importingFixture
+    private val codeInsightTestFixture by importingFixture.gradleImportingCodeInsightFixture()
 
     private fun getTestDataDirectory(): File {
-        return IDEA_TEST_DATA_DIR.resolve("gradle/languageFeature").resolve(getTestName(true).substringBefore('_'))
-    }
-
-    override fun setUpFixtures() {
-        myTestFixture = IdeaTestFixtureFactory.getFixtureFactory().createFixtureBuilder(getName()).fixture
-        codeInsightTestFixture = IdeaTestFixtureFactory.getFixtureFactory().createCodeInsightFixture(myTestFixture)
-        codeInsightTestFixture.setUp()
-    }
-
-    override fun tearDownFixtures() {
-        runAll(
-            ThrowableRunnable { codeInsightTestFixture.tearDown() },
-            ThrowableRunnable {
-                @Suppress("UNCHECKED_CAST")
-                (this::codeInsightTestFixture as KMutableProperty0<CodeInsightTestFixture?>).set(null)
-            },
-            ThrowableRunnable { resetTestFixture() }
-        )
+        return IDEA_TEST_DATA_DIR.resolve("gradle/languageFeature").resolve(importing.getTestName(true).substringBefore('_'))
     }
 
     @Test
@@ -99,12 +84,12 @@ class GradleUpdateConfigurationQuickFixTest : GradleImportingTestCase() {
     private fun doTest(intentionName: String, srcFilePath: String = "src/main/kotlin/src.kt") {
         val gradleKtsFile = File(getTestDataDirectory(), "build.gradle.kts")
         val buildGradleVFile = if (gradleKtsFile.exists()) {
-            createProjectSubFile("build.gradle.kts", gradleKtsFile.readText())
+            importing.createProjectSubFile("build.gradle.kts", gradleKtsFile.readText())
         } else {
-            createProjectSubFile("build.gradle", File(getTestDataDirectory(), "build.gradle").readText())
+            importing.createProjectSubFile("build.gradle", File(getTestDataDirectory(), "build.gradle").readText())
         }
-        val sourceVFile = createProjectSubFile(srcFilePath, File(getTestDataDirectory(), "src.kt").readText())
-        importProject()
+        val sourceVFile = importing.createProjectSubFile(srcFilePath, File(getTestDataDirectory(), "src.kt").readText())
+        importing.importProject()
         runInEdtAndWait { codeInsightTestFixture.configureFromExistingVirtualFile(sourceVFile) }
         val intention = codeInsightTestFixture.findSingleIntention(intentionName)
         runInEdtAndWait {

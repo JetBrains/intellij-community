@@ -163,6 +163,7 @@ jvm_library(
         "//plugins/kotlin/gradle/gradle",
         "//libraries/junit6",
         "//libraries/junit6-params",
+        "//libraries/assertj-core",
         "//platform/lang-api:lang",
         "//plugins/gradle/java/testFramework",
         "//platform/scratch/plugin",

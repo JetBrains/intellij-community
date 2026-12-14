@@ -7,15 +7,27 @@ import com.intellij.codeInspection.ProblemDescriptorBase
 import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.openapi.util.Ref
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
-import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradleImportingTestCase
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinPluginLayout
 import org.jetbrains.kotlin.idea.groovy.inspections.DifferentKotlinGradleVersionInspection
 import org.jetbrains.kotlin.idea.inspections.runInspection
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.io.File
 
-class GradleInspectionTest4 : KotlinGradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@KotlinGradleImportingVersionsSource
+class GradleInspectionTest4(gradleVersion: String) {
+
+    private val kotlinGradle by kotlinGradleImportingFixture(gradleVersion) { it.testDataDirName = "inspections" }
+    private val importing get() = kotlinGradle.importing
 
     @Test
     @TargetVersions("6.8.3") // Configuration method 'compile' is deprecated. The test with `implementation` is below
@@ -60,7 +72,7 @@ class GradleInspectionTest4 : KotlinGradleImportingTestCase() {
 
         assertEquals(1, problems.size)
         assertEquals(
-            "Plugin version ($LATEST_STABLE_GRADLE_PLUGIN_VERSION) is not the same as library version (2.0.20)",
+            "Plugin version (${KotlinGradleImportingTestFixture.LATEST_STABLE_GRADLE_PLUGIN_VERSION}) is not the same as library version (2.0.20)",
             problems.single()
         )
     }
@@ -71,9 +83,9 @@ class GradleInspectionTest4 : KotlinGradleImportingTestCase() {
         val problems = getInspectionResultFromTestDataProject(tool)
 
         assertEquals(
-            problems.joinToString(separator = "\n"),
             "Kotlin version that is used for building with Gradle (1.9.0) is not properly supported in the IDE plugin (${KotlinPluginLayout.ideCompilerVersion.languageVersion})",
-            problems.single()
+            problems.single(),
+            problems.joinToString(separator = "\n")
         )
     }
 
@@ -81,18 +93,18 @@ class GradleInspectionTest4 : KotlinGradleImportingTestCase() {
     fun testNoDifferentStdlibCommonGradleVersion() {
         val problems = getInspectionResultFromTestDataProject()
 
-        assertTrue("The inspection result should be empty but contains the following elements: [$problems].", problems.isEmpty())
+        assertTrue(problems.isEmpty(), "The inspection result should be empty but contains the following elements: [$problems].")
     }
 
     @Test
     fun testNoDifferentStdlibJdk7GradleVersion() {
         val problems = getInspectionResultFromTestDataProject()
 
-        assertTrue("The inspection result should be empty but contains the following elements: [$problems].", problems.isEmpty())
+        assertTrue(problems.isEmpty(), "The inspection result should be empty but contains the following elements: [$problems].")
     }
 
     private fun getInspectionResultFromTestDataProject(explicitTool: LocalInspectionTool? = null): List<String> {
-        val buildGradle = importProjectFromTestData().find { it.name == "build.gradle" }!!
+        val buildGradle = kotlinGradle.importProjectFromTestData().find { it.name == "build.gradle" }!!
         val tool = explicitTool ?: run {
             val toolName = File(buildGradle.path).readLines().find { it.startsWith(TOOL) }!!.substring(TOOL.length)
             val inspectionClass = Class.forName(toolName)
@@ -105,8 +117,8 @@ class GradleInspectionTest4 : KotlinGradleImportingTestCase() {
     private fun getInspectionResult(tool: LocalInspectionTool, file: VirtualFile): List<String> {
         val resultRef = Ref<List<String>>()
         runInEdtAndWait {
-            runTestRunnable {
-                val presentation = runInspection(tool, myProject, listOf(file))
+            run {
+                val presentation = runInspection(tool, importing.project, listOf(file))
 
                 val foundProblems = presentation.problemElements
                     .values
@@ -120,7 +132,6 @@ class GradleInspectionTest4 : KotlinGradleImportingTestCase() {
         return resultRef.get()
     }
 
-    override fun testDataDirName(): String = "inspections"
 
     companion object {
         private const val TOOL = "// TOOL: "

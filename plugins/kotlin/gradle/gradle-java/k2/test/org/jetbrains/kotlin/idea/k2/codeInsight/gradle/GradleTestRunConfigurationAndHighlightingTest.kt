@@ -16,33 +16,42 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.PopupChooserBuilder
 import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.replaceService
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.JBList
 import com.intellij.ui.popup.PopupFactoryImpl
 import com.intellij.util.application
-import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradleImportingTestCase
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
 import org.jetbrains.kotlin.idea.run.KotlinRunConfiguration
 import org.jetbrains.kotlin.idea.test.TagsTestDataUtil
 import org.jetbrains.plugins.gradle.service.execution.GradleRunConfiguration
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.awt.Point
 import java.io.File
 import java.util.Locale
 
-class GradleTestRunConfigurationAndHighlightingTest23 : KotlinGradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@KotlinGradleImportingVersionsSource
+class GradleTestRunConfigurationAndHighlightingTest23(gradleVersion: String) {
+
+    private val kotlinGradle by kotlinGradleImportingFixture(gradleVersion) { it.testDataDirName = "multiplatform/testRunConfigurations" }
+    private val importing get() = kotlinGradle.importing
 
     @Test
     @TargetVersions("<7.6")
-    @Ignore("KTIJ-38801")
+    @Disabled("KTIJ-38801")
     fun testExpectClassWithTests() {
         doTest()
     }
 
     @Test
     @TargetVersions("<7.6")
-    @Ignore("KTIJ-38801")
+    @Disabled("KTIJ-38801")
     fun testMultiplatformInheritedTests() {
         mockInheritorPopup()
         doTest()
@@ -55,7 +64,7 @@ class GradleTestRunConfigurationAndHighlightingTest23 : KotlinGradleImportingTes
     fun multiplatformTestsInObject() = doTest()
 
     @Test
-    @Ignore("KTIJ-38801")
+    @Disabled("KTIJ-38801")
     fun testMultiProjectBuild() = doTest()
 
     @Test
@@ -63,13 +72,13 @@ class GradleTestRunConfigurationAndHighlightingTest23 : KotlinGradleImportingTes
 
 
     private fun doTest() {
-        val files = importProjectFromTestData()
-        val project = myTestFixture.project
+        val files = kotlinGradle.importProjectFromTestData()
+        val project = importing.testFixture.project
 
         checkFiles(
             files.filter { it.extension == "kt" },
             project,
-            LineMarkerTagAnalyzer(testRootDisposable)
+            LineMarkerTagAnalyzer(importing.testRootDisposable)
         )
     }
 
@@ -183,9 +192,8 @@ class GradleTestRunConfigurationAndHighlightingTest23 : KotlinGradleImportingTes
                 }
                 override fun guessBestPopupLocation(dataContext: DataContext) = RelativePoint(Point())
             },
-            testRootDisposable
+            importing.testRootDisposable
         )
     }
 
-    override fun testDataDirName(): String = "multiplatform/testRunConfigurations"
 }

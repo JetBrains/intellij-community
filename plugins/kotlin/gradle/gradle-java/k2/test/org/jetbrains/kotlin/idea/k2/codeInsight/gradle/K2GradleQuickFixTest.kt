@@ -3,25 +3,36 @@
 package org.jetbrains.kotlin.idea.k2.codeInsight.gradle
 
 import com.intellij.openapi.module.ModuleManager
-import org.jetbrains.kotlin.idea.codeInsight.gradle.AbstractGradleMultiFileQuickFixTest
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleMultiFileQuickFixTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinPluginVersionParam
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.MultiplePluginVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleMultiFileQuickFixFixture
 import org.jetbrains.kotlin.idea.configuration.KotlinLibraryVersionProvider
 import org.jetbrains.kotlin.idea.fir.K2DirectiveBasedActionUtils
-import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
-import org.junit.Ignore
-import org.junit.Test
-import java.io.File
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
+@TestApplication
+@ParameterizedClass(name = KotlinGradleImportingTestFixture.KOTLIN_AND_GRADLE_PARAMETERS_NAME, quoteTextArguments = false)
+@MultiplePluginVersionsSource
+class K2GradleQuickFixTest(gradleVersion: String, kotlinPluginVersion: KotlinPluginVersionParam) {
 
-    override fun checkUnexpectedErrors(mainFile: File, ktFile: KtFile, fileText: String) {
+    private val kotlinGradleFixture = kotlinGradleImportingFixture(gradleVersion, kotlinPluginVersion) {
+        KotlinGradleMultiFileQuickFixTestFixture.configureImporting(it)
+    }
+    private val quickFix by kotlinGradleFixture.kotlinGradleMultiFileQuickFixFixture { mainFile, ktFile, fileText ->
         K2DirectiveBasedActionUtils.checkForUnexpectedErrors(mainFile, ktFile, fileText)
     }
 
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testAddKotlinTestLibraryJvm() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -30,7 +41,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testAddKotlinReflectJvm() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -39,7 +50,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "1.9.20+")
     fun testAddKotlinTestLibraryKmp() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -48,7 +59,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testFastjson2MissingKotlinReflectGroovy() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle" }
         )
@@ -57,7 +68,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testFastjson2MissingKotlinReflectKts() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -67,7 +78,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testFastjson2MissingKotlinReflectStringExtension() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -76,7 +87,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testFastjson2MissingKotlinReflectTransitiveFastjson2() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -85,7 +96,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testNoWarningFastjson2WhenKotlinReflectFromJackson() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -94,7 +105,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testNoWarningFastjson2WhenKotlinReflectPresent() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -103,7 +114,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testNoWarningFastjson2ForNonTargetedCall() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -112,7 +123,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.0+")
     fun testNoWarningFastjson2WhenKotlinReflectTransitive() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -121,11 +132,11 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "1.9.20+")
     fun testAddKotlinCoroutinesLibraryKmpNativeMain() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" },
             afterDirectorySanitizer = { _, text ->
-                val nativeMain = ModuleManager.getInstance(myProject).findModuleByName("project.nativeMain")
+                val nativeMain = ModuleManager.getInstance(quickFix.kotlinGradle.project).findModuleByName("project.nativeMain")
                     ?: error("Missing 'nativeMain' module")
 
                 val version = KotlinLibraryVersionProvider.EP_NAME.extensionList
@@ -147,7 +158,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableMultiDollarInterpolationJvm() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -156,7 +167,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testDoNotSuggestEnableFeaturesWithoutXFlagJvm() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -165,7 +176,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableMultiDollarInterpolationJvmTest() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -174,7 +185,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.0 <=> 2.1.255")
     fun testEnableMultiDollarInterpolationKmp() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -183,17 +194,17 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "1.8.22")
     fun testDoNotEnableMultiDollarInterpolationLowKgpVersion() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
     }
 
     @Test
-    @Ignore("KTIJ-32414")
+    @Disabled("KTIJ-32414")
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableMultiDollarInterpolationJvmWithOtherFlagsAdd() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -202,7 +213,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableMultiDollarInterpolationJvmWithOtherFlagsAddAll() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -211,7 +222,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableMultiDollarInterpolationNewLine() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false
         )
     }
@@ -219,7 +230,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableMultiDollarInterpolationSameLine() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false
         )
     }
@@ -227,7 +238,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableMultiDollarInterpolationComma() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false
         )
     }
@@ -235,7 +246,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableMultiDollarInterpolationComments() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false
         )
     }
@@ -243,7 +254,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableUpdatedAnnotationDefaultingRule() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -252,7 +263,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1+")
     fun testEnableUpdatedAnnotationDefaultingRuleField() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -261,7 +272,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.0 <=> 2.1.255")
     fun testEnableContextParametersKotlin22() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -270,7 +281,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.0 <=> 2.1.255")
     fun testEnableContextParametersNoFixKotlin21() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )
@@ -279,7 +290,7 @@ class K2GradleQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.0 <=> 2.1.255")
     fun testEnableContextParametersNoFixKotlin22WithAFlag() {
-        doMultiFileQuickFixTest(
+        quickFix.doMultiFileQuickFixTest(
             ignoreChangesInBuildScriptFiles = false,
             additionalResultFileFilter = { file -> file.name != "settings.gradle.kts" }
         )

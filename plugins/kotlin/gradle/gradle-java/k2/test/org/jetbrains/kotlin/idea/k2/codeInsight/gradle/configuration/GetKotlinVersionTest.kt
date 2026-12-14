@@ -6,47 +6,61 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.vfs.writeText
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
-import org.jetbrains.kotlin.idea.codeInsight.gradle.MultiplePluginVersionGradleImportingTestCase
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinPluginVersionParam
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.MultiplePluginVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
 import org.jetbrains.kotlin.idea.gradleCodeInsightCommon.GradleBuildScriptSupport
 import org.jetbrains.kotlin.idea.gradleCodeInsightCommon.getBuildScriptPsiFile
 import org.jetbrains.kotlin.idea.gradleCodeInsightCommon.getTopLevelBuildScriptPsiFile
 import org.jetbrains.kotlin.tooling.core.toKotlinVersion
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class GetKotlinVersionTest : MultiplePluginVersionGradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = KotlinGradleImportingTestFixture.KOTLIN_AND_GRADLE_PARAMETERS_NAME, quoteTextArguments = false)
+@MultiplePluginVersionsSource
+class GetKotlinVersionTest(gradleVersion: String, kotlinPluginVersionParam: KotlinPluginVersionParam) {
+
+    private val kotlinGradle by kotlinGradleImportingFixture(gradleVersion, kotlinPluginVersionParam)
+    private val importing get() = kotlinGradle.importing
+    private val kotlinPluginVersion get() = kotlinGradle.kotlinPluginVersion
 
     @Test
     @TargetVersions("7.6.3+")
     fun testVersionInBuildGradleScript() {
         runInEdtAndWait {
             ApplicationManager.getApplication().runWriteAction {
-                createProjectSubFile("settings.gradle.kts").writeText(
+                importing.createProjectSubFile("settings.gradle.kts").writeText(
                     """
                 pluginManagement {
                     repositories {
-                        ${repositories(true)}
+                        ${kotlinGradle.repositories(true)}
                     }
                 }
                 """.trimIndent()
                 )
 
 
-                createProjectSubFile("build.gradle.kts").writeText(
+                importing.createProjectSubFile("build.gradle.kts").writeText(
                     """
                 plugins {
                     kotlin("jvm") version "$kotlinPluginVersion"
                 }
                 
                 repositories {
-                    ${repositories(true)} 
+                    ${kotlinGradle.repositories(true)} 
                 }
                 """.trimIndent()
                 )
             }
         }
 
-        importProject(true)
+        kotlinGradle.importProject(true)
 
         assertKotlinPluginVersion(kotlinPluginVersion.version.toKotlinVersion(), getTopLevelBuildScriptPsiFile())
     }
@@ -56,32 +70,32 @@ class GetKotlinVersionTest : MultiplePluginVersionGradleImportingTestCase() {
     fun testSpecificKotlinVersionInBuildGradleScript() {
         runInEdtAndWait {
             ApplicationManager.getApplication().runWriteAction {
-                createProjectSubFile("settings.gradle.kts").writeText(
+                importing.createProjectSubFile("settings.gradle.kts").writeText(
                     """
                 pluginManagement {
                     repositories {
-                        ${repositories(true)}
+                        ${kotlinGradle.repositories(true)}
                     }
                 }
                 """.trimIndent()
                 )
 
 
-                createProjectSubFile("build.gradle.kts").writeText(
+                importing.createProjectSubFile("build.gradle.kts").writeText(
                     """
                 plugins {
                     kotlin("jvm") version "2.3.0"
                 }
                 
                 repositories {
-                    ${repositories(true)} 
+                    ${kotlinGradle.repositories(true)} 
                 }
                 """.trimIndent()
                 )
             }
         }
 
-        importProject(true)
+        kotlinGradle.importProject(true)
 
         assertKotlinPluginVersion(KotlinVersion(2, 3, 0), getTopLevelBuildScriptPsiFile())
     }
@@ -91,21 +105,21 @@ class GetKotlinVersionTest : MultiplePluginVersionGradleImportingTestCase() {
     fun testVersionInSettingsGradle() {
         runInEdtAndWait {
             ApplicationManager.getApplication().runWriteAction {
-                createProjectSubFile("settings.gradle.kts").writeText(
+                importing.createProjectSubFile("settings.gradle.kts").writeText(
                     """
                 pluginManagement {
                     plugins {
                         kotlin("jvm") version "$kotlinPluginVersion"
                     }
                     repositories {
-                        ${repositories(true)}
+                        ${kotlinGradle.repositories(true)}
                     }
                 }
                 """.trimIndent()
                 )
 
 
-                createProjectSubFile("build.gradle.kts").writeText(
+                importing.createProjectSubFile("build.gradle.kts").writeText(
                     """
                 plugins {
                     id("java")
@@ -113,21 +127,21 @@ class GetKotlinVersionTest : MultiplePluginVersionGradleImportingTestCase() {
                 }
                 
                 repositories {
-                    ${repositories(true)} 
+                    ${kotlinGradle.repositories(true)} 
                 }
                 """.trimIndent()
                 )
             }
         }
 
-        importProject(true)
+        kotlinGradle.importProject(true)
 
         assertKotlinPluginVersion(kotlinPluginVersion.version.toKotlinVersion(), getTopLevelBuildScriptPsiFile())
     }
 
     private fun getTopLevelBuildScriptPsiFile(): PsiFile {
         val topLevelBuildScriptPsiFile = runReadActionBlocking {
-            myProject.getTopLevelBuildScriptPsiFile()
+            importing.project.getTopLevelBuildScriptPsiFile()
         }
         assertNotNull(topLevelBuildScriptPsiFile)
         return topLevelBuildScriptPsiFile!!
@@ -147,25 +161,25 @@ class GetKotlinVersionTest : MultiplePluginVersionGradleImportingTestCase() {
     fun testVersionInSubmodules() {
         runInEdtAndWait {
             ApplicationManager.getApplication().runWriteAction {
-                createProjectSubFile("settings.gradle.kts").writeText(
+                importing.createProjectSubFile("settings.gradle.kts").writeText(
                     """
                 pluginManagement {
                     repositories {
-                        ${repositories(true)}
+                        ${kotlinGradle.repositories(true)}
                     }
                 }
                 """.trimIndent()
                 )
 
 
-                createProjectSubFile("build.gradle.kts").writeText(
+                importing.createProjectSubFile("build.gradle.kts").writeText(
                     """
                 plugins {
                     kotlin("multiplatform") version "2.1.0"
                 }
                 
                 repositories {
-                    ${repositories(true)}
+                    ${kotlinGradle.repositories(true)}
                 }
                 
                 kotlin {
@@ -176,10 +190,10 @@ class GetKotlinVersionTest : MultiplePluginVersionGradleImportingTestCase() {
                 )
             }
         }
-        importProject(true)
+        kotlinGradle.importProject(true)
         runInEdtAndWait {
             listOf("project", "project.jvmMain", "project.jvmTest", "project.linuxX64Main", "project.linuxX64Test").forEach { moduleName ->
-                val module = getModule(moduleName)
+                val module = importing.getModule(moduleName)
                 val buildScriptFile = module.getBuildScriptPsiFile()
                 assertNotNull(buildScriptFile)
                 assertKotlinPluginVersion(KotlinVersion(2, 1, 0), buildScriptFile!!)
