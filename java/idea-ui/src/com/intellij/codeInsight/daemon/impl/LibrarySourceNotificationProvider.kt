@@ -13,6 +13,7 @@ import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.CommonClassNames
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiJavaFile
@@ -20,6 +21,8 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiSubstitutor
+import com.intellij.psi.PsiType
+import com.intellij.psi.util.MethodSignatureUtil
 import com.intellij.psi.util.PsiFormatUtil.SHOW_EXTENDS_IMPLEMENTS
 import com.intellij.psi.util.PsiFormatUtil.SHOW_FQ_CLASS_NAMES
 import com.intellij.psi.util.PsiFormatUtil.SHOW_NAME
@@ -29,6 +32,7 @@ import com.intellij.psi.util.PsiFormatUtil.SHOW_TYPE
 import com.intellij.psi.util.PsiFormatUtil.formatClass
 import com.intellij.psi.util.PsiFormatUtil.formatMethod
 import com.intellij.psi.util.PsiFormatUtil.formatVariable
+import com.intellij.psi.util.TypeConversionUtil
 import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.EditorNotificationProvider
 import com.intellij.ui.LightColors
@@ -83,13 +87,30 @@ internal class LibrarySourceNotificationProvider : EditorNotificationProvider {
   private fun differs(src: PsiClass): Boolean {
     val cls = src.originalElement
     return cls !== src && cls is PsiClass &&
-           (differs(fields(src), fields(cls), ::format) ||
-            differs(methods(src), methods(cls), ::format) ||
-            differs(inners(src), inners(cls), ::format))
+           (differs(fields(src), fields(cls), ::sameField) ||
+            differs(methods(src), methods(cls), ::sameMethod) ||
+            differs(inners(src), inners(cls), ::sameHeader))
   }
 
-  private fun <T : PsiMember> differs(srcMembers: List<T>, clsMembers: List<T>, format: (T) -> String) =
-    srcMembers.size != clsMembers.size || srcMembers.map(format).sorted() != clsMembers.map(format).sorted()
+  private fun <T : PsiMember> differs(srcMembers: List<T>, clsMembers: List<T>, same: (T, T) -> Boolean): Boolean {
+    if (srcMembers.size != clsMembers.size) return true
+    val clsByName = clsMembers.groupBy { it.name }
+    return srcMembers.any { s -> clsByName[s.name].orEmpty().none { c -> same(s, c) } }
+  }
+
+  private fun sameField(s: PsiField, c: PsiField): Boolean =
+    TypeConversionUtil.erasure(s.type) == TypeConversionUtil.erasure(c.type)
+
+  private fun sameMethod(s: PsiMethod, c: PsiMethod): Boolean =
+    MethodSignatureUtil.areErasedParametersEqual(s.getSignature(PsiSubstitutor.EMPTY), c.getSignature(PsiSubstitutor.EMPTY))
+
+  private fun sameHeader(s: PsiClass, c: PsiClass): Boolean =
+    supertypes(s) == supertypes(c)
+
+  private fun supertypes(c: PsiClass): List<PsiType> =
+    (c.extendsListTypes + c.implementsListTypes)
+      .map { TypeConversionUtil.erasure(it) }
+      .filterNot { it.equalsToText(CommonClassNames.JAVA_LANG_OBJECT) }
 
   private fun fields(c: PsiClass): List<PsiField> =
     c.fields.asList()
