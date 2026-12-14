@@ -200,14 +200,16 @@ public class JUnitNestedClassLineMarkerTest {
 
   @NotNull
   private RunConfiguration startConfigurationFromGutter(String expectedRunTitle) {
-    return EdtTestUtil.runInEdtAndGet(() -> doStartConfigurationFromGutter(expectedRunTitle));
-  }
-
-  private @NotNull RunConfiguration doStartConfigurationFromGutter(String expectedRunTitle) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     List<GutterMark> marks = myFixture.findGuttersAtCaret();
     assertEquals(1, marks.size());
     GutterIconRenderer mark = (GutterIconRenderer)marks.get(0);
+    return EdtTestUtil.runInEdtAndGet(() -> doStartConfigurationFromGutter(myFixture, mark, expectedRunTitle));
+  }
+
+  private @NotNull RunConfiguration doStartConfigurationFromGutter(LightJavaCodeInsightTestFixture myFixture,
+                                                                   GutterIconRenderer mark,
+                                                                   String expectedRunTitle) {
     ActionGroup group = mark.getPopupMenuActions();
     assertNotNull(group);
     PresentationFactory factory = new PresentationFactory();
