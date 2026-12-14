@@ -69,9 +69,13 @@ public final class RunAnythingRecentProjectProvider extends RunAnythingAnActionP
       myValue = value;
     }
 
+    /**
+     * The path of the project, or {@code null} for a project with no path to display,
+     * see {@link ReopenProjectAction#getProjectPathToDisplay()}.
+     */
     @Override
-    public @NotNull String getDescription() {
-      return FileUtil.toSystemDependentName(myValue.getProjectPath());
+    public @Nullable String getDescription() {
+      return myValue.getProjectPathToDisplay() == null ? null : FileUtil.toSystemDependentName(myValue.getProjectPath());
     }
   }
 
