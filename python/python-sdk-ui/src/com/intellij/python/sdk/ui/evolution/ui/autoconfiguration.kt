@@ -1,6 +1,7 @@
 package com.intellij.python.sdk.ui.evolution.ui
 
 import com.intellij.icons.AllIcons
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.python.community.impl.uv.common.icons.PythonCommunityImplUVCommonIcons
@@ -36,7 +37,10 @@ private class AutoconfigSelectSdkProvider() : EvoSelectSdkProvider {
     text = PySdkUiBundle.message("evo.sdk.status.bar.popup.shortcuts.best.options"),
     icon = AllIcons.General.Layout
   ) {
-    val createSdkInfoWithTools = PyProjectSdkConfigurationExtension.findAllSortedForModule(evoModuleSdk.module)
+    // The files of an untrusted project can put any binary in the place of its environment, and the extensions run it.
+    val module = evoModuleSdk.module
+    val createSdkInfoWithTools =
+      if (TrustedProjects.isProjectTrusted(module.project)) PyProjectSdkConfigurationExtension.findAllSortedForModule(module) else emptyList()
 
     val section = EvoTreeSection(
       label = null,
