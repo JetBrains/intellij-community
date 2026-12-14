@@ -14,6 +14,7 @@ internal interface EditorSkeletonFrames {
 
   /**
    * Paints a frame of [width] by [height] with [colors] into [g]. [scale] is the user scale of the IDE.
+   * Use fills only: [EditorSkeletonMetalFrames] calls it under the AWT lock, where an image operation can deadlock (JBR-10960).
    */
   fun paint(g: Graphics2D, width: Int, height: Int, scale: Float, colors: SkeletonFrameColor)
 }

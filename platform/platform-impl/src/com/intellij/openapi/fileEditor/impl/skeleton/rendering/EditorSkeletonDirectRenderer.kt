@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import java.awt.AlphaComposite
 import java.awt.Component
 import java.awt.Container
 import java.awt.Frame
@@ -27,6 +28,7 @@ import java.awt.event.HierarchyListener
 import java.awt.event.WindowEvent
 import java.awt.event.WindowStateListener
 import java.awt.geom.Area
+import java.awt.image.VolatileImage
 import java.beans.PropertyChangeEvent
 import java.beans.PropertyChangeListener
 import java.util.Collections
@@ -68,6 +70,7 @@ internal class EditorSkeletonDirectRenderer(private val frames: EditorSkeletonFr
   private var trackedWindow: Window? = null
 
   private val backBuffer = EditorSkeletonBackBuffer()
+  private val metalFrames = EditorSkeletonMetalFrames(frames) // JBR-10960
   private var renderedTarget: EditorSkeletonWindowTarget? = null
   private var renderedColors: SkeletonFrameColor? = null
   private var lastChangeNanos = 0L
@@ -143,15 +146,12 @@ internal class EditorSkeletonDirectRenderer(private val frames: EditorSkeletonFr
       return
     }
     lastChangeNanos = now
-    if (target.covered) {
+    val buffer = paintBuffer(target, colors)
+    if (buffer == null) {
       repaint()
       rendered(target, colors)
       settled = true
       return
-    }
-    val buffer = backBuffer.createOrUpdateImageBuffer(target.graphicsConfiguration, target.width, target.height)
-    buffer.createGraphics().use { g ->
-      frames.paint(g, target.width, target.height, target.scale, colors)
     }
     if (buffer.contentsLost()) {
       return
@@ -163,6 +163,7 @@ internal class EditorSkeletonDirectRenderer(private val frames: EditorSkeletonFr
         g.clip(clipWithoutOverlays(target))
       }
       if (isCurrent(target)) {
+        g.composite = AlphaComposite.Src
         g.drawImage(buffer, target.origin.x, target.origin.y, null)
       } else {
         false
@@ -183,6 +184,7 @@ internal class EditorSkeletonDirectRenderer(private val frames: EditorSkeletonFr
    */
   fun releaseBackBuffer() {
     backBuffer.release()
+    metalFrames.release() // JBR-10960
     rendered(target = null, colors = null)
     settled = true
   }
@@ -197,6 +199,30 @@ internal class EditorSkeletonDirectRenderer(private val frames: EditorSkeletonFr
     renderThread.unregister(this)
     repaint()
     return first
+  }
+
+  /**
+   * Paints the frame of [target] with [colors] off screen and returns the image to draw at the origin of [target].
+   * Returns `null` when Swing must paint the frame, for example while [target] is covered.
+   */
+  private fun paintBuffer(target: EditorSkeletonWindowTarget, colors: SkeletonFrameColor): VolatileImage? {
+    if (target.covered) {
+      return null
+    }
+    if (EditorSkeletonMetalFrames.isNeeded) { // JBR-10960
+      return metalFrames.render(target, colors)
+    }
+    val buffer = backBuffer.createOrUpdateImageBuffer(target.graphicsConfiguration, target.width, target.height)
+    buffer.createGraphics().use { g ->
+      frames.paint(
+        g,
+        target.width,
+        target.height,
+        target.scale,
+        colors,
+      )
+    }
+    return buffer
   }
 
   private fun rendered(target: EditorSkeletonWindowTarget?, colors: SkeletonFrameColor?) {
