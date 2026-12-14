@@ -4,6 +4,7 @@ package com.intellij.openapi.vcs.roots
 import com.intellij.openapi.components.service
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.VcsTestUtil.assertEqualCollections
 import com.intellij.openapi.vcs.impl.DefaultVcsRootPolicy
 import com.intellij.openapi.vfs.VirtualFile
@@ -282,6 +283,21 @@ class VcsRootDetectorTest : VcsRootBaseTest() {
 
     // Expected only `project/symlink/repo-root`
     expect(vcsRoot)
+  }
+
+  fun `test cached roots follow a change of the directory mappings`() {
+    // Both checkouts exist before the change, so no VCS directory appears or goes away, as when a Unity package moves.
+    val oldCheckout = VfsTestUtil.createDir(testRoot, "old_checkout").also(::initRepository)
+    val newCheckout = VfsTestUtil.createDir(testRoot, "new_checkout").also(::initRepository)
+    PsiTestUtil.addContentRoot(rootModule, oldCheckout)
+    val detector = project.service<VcsRootDetector>()
+    assertEqualCollections(detector.detect().map { it.path }, listOf(oldCheckout))
+
+    PsiTestUtil.removeContentEntry(rootModule, oldCheckout)
+    PsiTestUtil.addContentRoot(rootModule, newCheckout)
+    project.messageBus.syncPublisher(ProjectLevelVcsManager.VCS_CONFIGURATION_CHANGED).directoryMappingChanged()
+
+    assertEqualCollections(detector.getOrDetect().map { it.path }, listOf(newCheckout))
   }
 
   private fun createVcsRoots(vararg relativePaths: String, registerContentRoot: Boolean = true): List<VirtualFile> {

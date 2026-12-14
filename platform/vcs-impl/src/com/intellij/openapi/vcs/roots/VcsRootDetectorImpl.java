@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 import static com.intellij.openapi.vcs.ex.ProjectLevelVcsManagerEx.MAPPING_DETECTION_LOG;
@@ -41,6 +42,8 @@ final class VcsRootDetectorImpl implements VcsRootDetector {
   private final @NotNull Project myProject;
   private final @NotNull Object LOCK = new Object();
   private @Nullable Collection<DetectedVcsRoot> myDetectedRoots;
+  private long myDetectedRootsGeneration;
+  private final AtomicLong myMappingsGeneration = new AtomicLong();
 
   VcsRootDetectorImpl(@NotNull Project project) {
     myProject = project;
@@ -50,11 +53,13 @@ final class VcsRootDetectorImpl implements VcsRootDetector {
   public @NotNull Collection<VcsRoot> detect() {
     MAPPING_DETECTION_LOG.debug("VcsRootDetectorImpl.detect");
     synchronized (LOCK) {
+      long mappingsGeneration = myMappingsGeneration.get();
       Activity activity = StartUpMeasurer.startActivity("VcsRootDetector.detect");
       Collection<VcsRoot> roots = scanForRootsInContentRoots();
       activity.end();
 
       myDetectedRoots = ContainerUtil.map(roots, DetectedVcsRoot::new);
+      myDetectedRootsGeneration = mappingsGeneration;
       return roots;
     }
   }
@@ -70,11 +75,19 @@ final class VcsRootDetectorImpl implements VcsRootDetector {
   public @NotNull @Unmodifiable Collection<VcsRoot> getOrDetect() {
     MAPPING_DETECTION_LOG.debug("VcsRootDetectorImpl.getOrDetect");
     synchronized (LOCK) {
-      if (myDetectedRoots != null) {
+      if (myDetectedRoots != null && myDetectedRootsGeneration == myMappingsGeneration.get()) {
         return ContainerUtil.mapNotNull(myDetectedRoots, it -> it.toVcsRoot(myProject));
       }
       return detect();
     }
+  }
+
+  /**
+   * Makes the detected roots stale, so that the next {@link #getOrDetect()} scans again.
+   * It takes no lock, because {@link #detect()} keeps the lock for the whole scan.
+   */
+  void markDetectedRootsStale() {
+    myMappingsGeneration.incrementAndGet();
   }
 
   private @NotNull Set<VcsRoot> scanForDirectory(@NotNull VirtualFile dirToScan) {
