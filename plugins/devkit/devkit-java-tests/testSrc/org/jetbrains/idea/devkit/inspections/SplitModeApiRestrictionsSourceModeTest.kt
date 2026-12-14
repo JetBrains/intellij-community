@@ -109,6 +109,7 @@ internal class SplitModeApiRestrictionsSourceModeTest {
     }
   }
 
+  @Test
   fun testBackendBaselineTargetAcceptsBackendAndBackendBaseline() {
     withApiRestrictionsSourceMode(
       "project",
@@ -119,9 +120,9 @@ internal class SplitModeApiRestrictionsSourceModeTest {
       """.trimIndent(),
     ) { service ->
       val targetKind = service.getCodeApiKind("custom.split.mode.api", null)!!
-      Assert.assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND))
-      Assert.assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE))
-      Assert.assertFalse(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.FRONTEND))
+      assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND))
+      assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE))
+      assertFalse(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.FRONTEND))
     }
   }
 
