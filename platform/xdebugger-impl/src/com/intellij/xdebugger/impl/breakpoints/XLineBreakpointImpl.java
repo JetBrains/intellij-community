@@ -99,14 +99,18 @@ public final class XLineBreakpointImpl<P extends XBreakpointProperties> extends 
 
   @Override
   public XSourcePosition getSourcePosition() {
-    if (mySourcePosition != null) {
-      return mySourcePosition;
+    // resetSourcePosition can clear the cache from another thread at any time (BackendXBreakpointApi.updatePosition):
+    // return the position this call read or computed, not the field read again (IJPL-265029)
+    XSourcePosition position = mySourcePosition;
+    if (position != null) {
+      return position;
     }
-    mySourcePosition = super.getSourcePosition();
-    if (mySourcePosition == null) {
-      mySourcePosition = XDebuggerUtil.getInstance().createPosition(getFile(), getLine());
+    position = super.getSourcePosition();
+    if (position == null) {
+      position = XDebuggerUtil.getInstance().createPosition(getFile(), getLine());
     }
-    return mySourcePosition;
+    mySourcePosition = position;
+    return position;
   }
 
   @SuppressWarnings("deprecation") // for API compatibility
