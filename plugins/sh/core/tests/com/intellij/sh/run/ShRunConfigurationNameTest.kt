@@ -4,7 +4,6 @@ package com.intellij.sh.run
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.configurations.RunConfiguration
-import com.intellij.execution.impl.NameGeneratingListenerDecorator
 import com.intellij.execution.impl.ProjectRunConfigurationConfigurable
 import com.intellij.execution.impl.SingleConfigurationConfigurable
 import com.intellij.openapi.application.EDT
@@ -135,17 +134,15 @@ internal class ShRunConfigurationNameTest {
   }
 
   @Test
-  fun `a rename of the script file keeps the name of a configuration without a command`(): Unit = timeoutRunBlocking {
+  fun `a Command configuration has no rename listener for its former script`(): Unit = timeoutRunBlocking {
     val script = scriptFixture.get()
     val configuration = createSettings("run.sh", nameChangedByUser = false).configuration as ShRunConfiguration
     configuration.scriptPath = script.virtualFile.path
     configuration.scriptText = ""
 
-    readAction {
-      NameGeneratingListenerDecorator(configuration, configuration.getRefactoringElementListener(script)!!).elementRenamed(script)
-    }
+    val listener = readAction { configuration.getRefactoringElementListener(script) }
 
-    assertThat(configuration.name).isEqualTo("run.sh")
+    assertThat(listener).isNull()
   }
 
   /** Creates a configuration with the Command run kind and the command "npm test". */
