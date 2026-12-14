@@ -1,15 +1,27 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.debugger.engine
 
+import com.intellij.debugger.jdi.StackFrameProxyImpl
+import com.intellij.debugger.memory.utils.StackFrameItem
+import com.intellij.execution.configurations.JavaParameters
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
 import org.jetbrains.annotations.ApiStatus
-import java.nio.file.Path
 
 @ApiStatus.Internal
 interface DebuggerAgentProvider {
-  fun getAgentArtifactPath(project: Project?, disposable: Disposable?): Path?
+  fun addDebuggerAgent(
+    parameters: JavaParameters,
+    project: Project?,
+    checkJdkVersion: Boolean,
+    disposable: Disposable?,
+    matchWithExecutionTarget: Boolean,
+  )
+
+  fun setupAsyncStackAgent(process: DebugProcessImpl)
+
+  fun getRelatedStack(frame: StackFrameProxyImpl, suspendContext: SuspendContextImpl): List<StackFrameItem?>?
 
   companion object {
     @JvmField

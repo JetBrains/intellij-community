@@ -3,51 +3,27 @@ package com.intellij.debugger.engine;
 
 import com.intellij.debugger.JavaDebuggerBundle;
 import com.intellij.debugger.SourcePosition;
-import com.intellij.debugger.engine.evaluation.EvaluateException;
-import com.intellij.debugger.engine.evaluation.EvaluationContextImpl;
-import com.intellij.debugger.engine.events.SuspendContextCommandImpl;
 import com.intellij.debugger.impl.DebuggerUtilsEx;
 import com.intellij.debugger.impl.DebuggerUtilsImpl;
 import com.intellij.debugger.jdi.StackFrameProxyImpl;
 import com.intellij.debugger.jdi.VirtualMachineProxyImpl;
 import com.intellij.debugger.memory.utils.StackFrameItem;
-import com.intellij.debugger.settings.CaptureSettingsProvider;
 import com.intellij.debugger.settings.DebuggerSettings;
-import com.intellij.debugger.ui.breakpoints.JavaCollectionBreakpointType;
 import com.intellij.execution.configurations.JavaParameters;
-import com.intellij.execution.configurations.ParametersList;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.Disposable;
-import com.intellij.openapi.application.AccessToken;
-import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.projectRoots.JavaSdk;
-import com.intellij.openapi.projectRoots.JavaSdkVersion;
-import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.util.Key;
-import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.registry.Registry;
-import com.intellij.platform.eel.provider.utils.EelPathUtils;
-import com.intellij.platform.eel.provider.utils.EelProjectUtils;
 import com.intellij.ui.ColoredTextContainer;
 import com.intellij.ui.SimpleTextAttributes;
-import com.intellij.util.SlowOperations;
-import com.intellij.util.containers.ContainerUtil;
 import com.intellij.xdebugger.frame.XCompositeNode;
 import com.intellij.xdebugger.frame.XStackFrame;
 import com.intellij.xdebugger.frame.XValueChildrenList;
 import com.intellij.xdebugger.impl.XDebugSessionImpl;
 import com.intellij.xdebugger.impl.frame.XStackFrameWithSeparatorAbove;
-import com.sun.jdi.ClassType;
-import com.sun.jdi.IncompatibleThreadStateException;
 import com.sun.jdi.Location;
-import com.sun.jdi.Method;
-import com.sun.jdi.ObjectReference;
-import com.sun.jdi.StringReference;
-import com.sun.jdi.ThreadReference;
-import com.sun.jdi.Value;
 import com.sun.jdi.VirtualMachine;
-import com.sun.jdi.event.LocatableEvent;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -55,25 +31,12 @@ import org.jetbrains.annotations.Nullable;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Properties;
-
-import static com.intellij.platform.eel.provider.EelNioBridgeServiceKt.asEelPath;
 
 public final class AsyncStacksUtils {
-  private static final Logger LOG = Logger.getInstance(AsyncStacksUtils.class);
-  // TODO: obtain CaptureStorage fqn from the class somehow
-  public static final String CAPTURE_STORAGE_CLASS_NAME = "com.intellij.rt.debugger.agent.CaptureStorage";
-  public static final String CAPTURE_AGENT_CLASS_NAME = "com.intellij.rt.debugger.agent.CaptureAgent";
-  private static final String AGENT_JAR_NAME = "debugger-agent.jar";
   private static final Key<Boolean> ASYNC_STACKS_ENABLED = Key.create("ASYNC_STACKS_ENABLED");
 
   @ApiStatus.Internal
@@ -87,7 +50,12 @@ public final class AsyncStacksUtils {
   }
 
   public static boolean isAgentEnabled() {
-    return isAgentAvailable() && DebuggerSettings.getInstance().INSTRUMENTING_AGENT;
+    return getEnabledAgent() != null;
+  }
+
+  private static @Nullable DebuggerAgentProvider getEnabledAgent() {
+    var provider = DebuggerAgentProvider.getInstance();
+    return provider != null && DebuggerSettings.getInstance().INSTRUMENTING_AGENT ? provider : null;
   }
 
   public static boolean isAgentAvailable() {
@@ -105,75 +73,8 @@ public final class AsyncStacksUtils {
    * otherwise only returns captured async stack trace for the current thread and null for other threads.
    */
   public static @Nullable List<@Nullable StackFrameItem> getAgentRelatedStack(@NotNull StackFrameProxyImpl frame, @NotNull SuspendContextImpl suspendContext) {
-    if (!isAgentEnabled()) {
-      return null;
-    }
-    try {
-      Method method = DebuggerUtilsEx.getMethod(frame.location());
-      // TODO: use com.intellij.rt.debugger.agent.CaptureStorage.GENERATED_INSERT_METHOD_POSTFIX
-      if (method != null && method.name().endsWith("$$$capture")) {
-        return getCapturedStackForThread(new EvaluationContextImpl(suspendContext, suspendContext.getFrameProxy()), frame.threadProxy().getThreadReference());
-      }
-    }
-    catch (EvaluateException e) {
-      ObjectReference targetException = e.getExceptionFromTargetVM();
-      if (e.getCause() instanceof IncompatibleThreadStateException) {
-        LOG.warn(e);
-      }
-      else if (targetException != null && DebuggerUtils.instanceOf(targetException.type(), "java.lang.StackOverflowError")) {
-        LOG.warn(e);
-      }
-      else {
-        LOG.error(e);
-      }
-    }
-    return null;
-  }
-
-  private static final Key<Pair<ClassType, Method>> CAPTURE_STORAGE_METHOD = Key.create("CAPTURE_STORAGE_METHOD");
-  private static final Pair<ClassType, Method> NO_CAPTURE_AGENT = Pair.empty();
-
-  private static List<StackFrameItem> getCapturedStackForThread(EvaluationContextImpl evalContext, ThreadReference threadReference)
-    throws EvaluateException {
-    EvaluationContextImpl evaluationContext = evalContext.withAutoLoadClasses(false);
-
-    DebugProcessImpl process = evaluationContext.getDebugProcess();
-    VirtualMachineProxyImpl virtualMachineProxy = evalContext.getVirtualMachineProxy();
-    Pair<ClassType, Method> methodPair = virtualMachineProxy.getUserData(CAPTURE_STORAGE_METHOD);
-
-    if (methodPair == null) {
-      try {
-        ClassType captureClass = (ClassType)process.findClass(evaluationContext, CAPTURE_STORAGE_CLASS_NAME, null);
-        if (captureClass == null) {
-          methodPair = NO_CAPTURE_AGENT;
-          LOG.debug("Error loading debug agent", "agent class not found");
-        }
-        else {
-          methodPair = Pair.create(captureClass, DebuggerUtils.findMethod(captureClass, "getCapturedStackForThread", null));
-        }
-      }
-      catch (EvaluateException e) {
-        methodPair = NO_CAPTURE_AGENT;
-        LOG.debug("Error loading debug agent", e);
-      }
-      virtualMachineProxy.putUserData(CAPTURE_STORAGE_METHOD, methodPair);
-    }
-
-    if (methodPair == NO_CAPTURE_AGENT) {
-      return null;
-    }
-
-    Pair<ClassType, Method> finalMethodPair = methodPair;
-    List<Value> args = Arrays.asList(evaluationContext.getVirtualMachineProxy().mirrorOf(getMaxStackLength()), threadReference);
-    String value = DebuggerUtils.getInstance().processCollectibleValue(
-      () -> process.invokeMethod(evaluationContext, finalMethodPair.first, finalMethodPair.second,
-                                 args, ObjectReference.INVOKE_SINGLE_THREADED, true),
-      result -> result instanceof StringReference reference ? reference.value() : null,
-      evaluationContext);
-    if (value != null) {
-      return parseAgentAsyncStackTrace(value, virtualMachineProxy);
-    }
-    return null;
+    var provider = getEnabledAgent();
+    return provider == null ? null : provider.getRelatedStack(frame, suspendContext);
   }
 
   /**
@@ -222,85 +123,9 @@ public final class AsyncStacksUtils {
   }
 
   public static void setupAgent(DebugProcessImpl process) {
-    if (!isAgentEnabled()) {
-      return;
-    }
-
-    // set debug mode
-    if (Registry.is("debugger.capture.points.agent.debug")) {
-      enableAgentDebug(process);
-    }
-
-    initializeOverheadDetector(process);
-
-    // add points
-    if (DebuggerUtilsImpl.isRemote(process)) {
-      Properties properties = CaptureSettingsProvider.getPointsProperties(process.getProject());
-      if (!properties.isEmpty()) {
-        process.addDebugProcessListener(new DebugProcessAdapterImpl() {
-          @Override
-          public void paused(SuspendContextImpl suspendContext) {
-            if (process.isEvaluationPossible()) { // evaluation is possible
-              try {
-                try {
-                  addAgentCapturePoints(new EvaluationContextImpl(suspendContext, suspendContext.getFrameProxy()), properties);
-                  process.removeDebugProcessListener(this);
-                }
-                finally {
-                  process.onHotSwapFinished();
-                }
-              }
-              catch (Exception e) {
-                LOG.debug(e);
-              }
-            }
-          }
-
-          @Override
-          public void processDetached(DebugProcessImpl process, boolean closedByUser) {
-            process.removeDebugProcessListener(this);
-          }
-        });
-      }
-    }
-  }
-
-  private static void enableAgentDebug(DebugProcessImpl process) {
-    DebuggerManagerThreadImpl.assertIsManagerThread();
-    DebuggerUtilsEx.setStaticBooleanField(process, CAPTURE_STORAGE_CLASS_NAME, "DEBUG", true);
-  }
-
-  public static void addAgentCapturePoints(EvaluationContextImpl evalContext, Properties properties) {
-    EvaluationContextImpl evaluationContext = evalContext.withAutoLoadClasses(false);
-    DebugProcessImpl process = evaluationContext.getDebugProcess();
-    try {
-      ClassType captureClass = (ClassType)process.findClass(evaluationContext, CAPTURE_AGENT_CLASS_NAME, null);
-      if (captureClass == null) {
-        LOG.debug("Error loading debug agent", "agent class not found");
-      }
-      else {
-        Method method = DebuggerUtils.findMethod(captureClass, "addCapturePoints", null);
-        if (method != null) {
-          StringWriter writer = new StringWriter();
-          try {
-            properties.store(writer, null);
-            var stringArgs = DebuggerUtilsEx.mirrorOfString(writer.toString(), evalContext);
-            List<StringReference> args = Collections.singletonList(stringArgs);
-            try {
-              process.invokeMethod(evaluationContext, captureClass, method, args, ObjectReference.INVOKE_SINGLE_THREADED, true);
-            }
-            finally {
-              DebuggerUtilsEx.enableCollection(stringArgs);
-            }
-          }
-          catch (Exception e) {
-            DebuggerUtilsImpl.logError(e);
-          }
-        }
-      }
-    }
-    catch (EvaluateException e) {
-      LOG.debug("Error loading debug agent", e);
+    var provider = getEnabledAgent();
+    if (provider != null) {
+      provider.setupAsyncStackAgent(process);
     }
   }
 
@@ -324,111 +149,10 @@ public final class AsyncStacksUtils {
                                       boolean checkJdkVersion,
                                       @Nullable Disposable disposable,
                                       boolean matchWithExecutionTarget) {
-    if (isAgentEnabled()) {
-      String prefix = "-javaagent:";
-      ParametersList parametersList = parameters.getVMParametersList();
-      if (!ContainerUtil.exists(parametersList.getParameters(), p -> p.startsWith(prefix) && p.contains(AGENT_JAR_NAME))) {
-        Sdk jdk = parameters.getJdk();
-        if (checkJdkVersion && jdk == null) {
-          return;
-        }
-        JavaSdkVersion sdkVersion = jdk != null ? JavaSdk.getInstance().getVersion(jdk) : null;
-        if (checkJdkVersion && (sdkVersion == null || !sdkVersion.isAtLeast(JavaSdkVersion.JDK_1_7))) {
-          LOG.warn("Capture agent is not supported for JRE " + sdkVersion);
-          return;
-        }
-
-        extendParametersForAgent(project, disposable, parametersList, prefix, matchWithExecutionTarget);
-      }
+    var provider = getEnabledAgent();
+    if (provider != null) {
+      provider.addDebuggerAgent(parameters, project, checkJdkVersion, disposable, matchWithExecutionTarget);
     }
-  }
-
-  private static void extendParametersForAgent(@Nullable Project project,
-                                               @Nullable Disposable disposable,
-                                               @NotNull ParametersList parametersList,
-                                               @NotNull String prefix,
-                                               boolean targetedPath) {
-    Path agentNativePath = getAgentArtifactPath(project, disposable);
-    if (agentNativePath == null) {
-      // errors are reported by getAgentArtifactPath
-      return;
-    }
-    String agentPath = targetedPath ? asEelPath(agentNativePath).toString() : agentNativePath.toString();
-
-    try (AccessToken ignore = SlowOperations.knownIssue("IDEA-307303, EA-835503")) {
-      parametersList.prepend(prefix + agentPath + generateAgentSettings(project));
-    }
-    if (Registry.is("debugger.async.stacks.coroutines", false)) {
-      parametersList.addProperty("kotlinx.coroutines.debug.enable.creation.stack.trace", "false");
-      parametersList.addProperty("debugger.agent.enable.coroutines", "true");
-      if (Registry.is("debugger.async.stacks.flows", false)) {
-        parametersList.addProperty("kotlinx.coroutines.debug.enable.flows.stack.trace", "true");
-      }
-      if (Registry.is("debugger.async.stacks.state.flows", false)) {
-        parametersList.addProperty("kotlinx.coroutines.debug.enable.mutable.state.flows.stack.trace", "true");
-      }
-    }
-    if (!Registry.is("debugger.async.stack.trace.for.exceptions.printing", false)) {
-      parametersList.addProperty("debugger.agent.support.throwable", "false");
-    }
-    if (Registry.is("debugger.async.stack.trace.for.all.threads")) {
-      parametersList.addProperty("debugger.async.stack.trace.for.all.threads", "true");
-    }
-
-    for (var modifier : DebuggerAgentParametersModifier.getAgentModifiers()) {
-      modifier.modifyParameters(parametersList, project);
-    }
-  }
-
-  private static @Nullable Path getAgentArtifactPath(@Nullable Project project, @Nullable Disposable disposable) {
-    DebuggerAgentProvider provider = DebuggerAgentProvider.getInstance();
-    return provider == null ? null : provider.getAgentArtifactPath(project, disposable);
-  }
-
-  private static String generateAgentSettings(@Nullable Project project) {
-    Properties properties = CaptureSettingsProvider.getPointsProperties(project);
-    for (var modifier : DebuggerAgentParametersModifier.getAgentModifiers()) {
-      modifier.modifyProperties(properties, project);
-    }
-    if (isSuspendHelperEnabled()) {
-      properties.setProperty("suspendHelper", "true");
-    }
-    boolean throttling = DebuggerSettings.getInstance().AGENT_THROTTLING;
-    properties.setProperty("throttling", Boolean.toString(throttling));
-    double overhead = Registry.doubleValue("debugger.async.stack.trace.overhead.percent");
-    properties.setProperty("overheadPercent", Double.toString(overhead));
-    if (JavaCollectionBreakpointType.isEnabled()) {
-      properties.setProperty("collectionBreakpoints", "true");
-    }
-    if (!properties.isEmpty()) {
-      try {
-        Path path = EelProjectUtils.createTemporaryFile(project, "capture", ".props", true);
-        try (OutputStream out = Files.newOutputStream(path)) {
-          properties.store(out, null);
-          return "=" + EelPathUtils.getUriLocalToEel(path).toASCIIString();
-        }
-      }
-      catch (IOException e) {
-        LOG.error(e);
-      }
-    }
-    return "";
-  }
-
-  private static void initializeOverheadDetector(DebugProcessImpl process) {
-    AsyncStackTracesOverheadUtilsKt.initializeOverheadListener(process);
-
-    String className = "com.intellij.rt.debugger.agent.OverheadDetector";
-    String methodName = "overheadDetected";
-    var breakpoint = new SyntheticMethodBreakpoint(className, methodName, null, process.getProject()) {
-      @Override
-      public boolean processLocatableEvent(@NotNull SuspendContextCommandImpl action, LocatableEvent event) {
-        AsyncStackTracesOverheadUtilsKt.onOverheadDetected(process);
-        return false;
-      }
-    };
-    breakpoint.setSuspendPolicy(DebuggerSettings.SUSPEND_THREAD);
-    breakpoint.createRequest(process);
   }
 
   private static class ThrottledStackFrameItem extends StackFrameItem {
