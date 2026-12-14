@@ -14,12 +14,15 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.Async
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.annotations.VisibleForTesting
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 
-private sealed interface LogQueueItem
+@Internal
+sealed interface LogQueueItem
 
-internal data class LogEvent @Async.Schedule constructor(
+@Internal
+data class LogEvent @Async.Schedule constructor(
   val julLogger: java.util.logging.Logger,
   val level: LogLevel,
   val message: String?,
@@ -28,8 +31,9 @@ internal data class LogEvent @Async.Schedule constructor(
   val unhandledExceptionKind: UnhandledExceptionKind,
 ) : LogQueueItem
 
+/** [continuation] gets `true` when the queue processes the event, and `false` when the queue is closed. */
 private class AwaitQueueEvent(
-  val continuation: Continuation<Unit>,
+  val continuation: Continuation<Boolean>,
 ) : LogQueueItem
 
 internal fun LogEvent.log() {
@@ -89,7 +93,13 @@ internal fun shutdownLogProcessing() {
   asyncLog?.shutdown()
 }
 
-private class AsyncLog {
+/**
+ * Writes each [LogEvent] in one background coroutine, in the order of [log].
+ * After [shutdown], [log] writes the event at once in the thread of the caller. A call of a logger never throws.
+ */
+@Internal
+@VisibleForTesting
+class AsyncLog {
 
   private val queue: Channel<LogQueueItem> = Channel(capacity = Channel.UNLIMITED)
 
@@ -108,23 +118,29 @@ private class AsyncLog {
             System.err.println("Logger failure while trying to log $event")
             t.printStackTrace()
           }
-          is AwaitQueueEvent -> event.continuation.resume(Unit)
+          is AwaitQueueEvent -> event.continuation.resume(true)
         }
       }
     }
   }
 
   fun log(event: LogEvent) {
-    val result = queue.trySend(event)
-    check(result.isSuccess) {
-      result
+    // The queue is unlimited, so `trySend` fails only after `shutdown`.
+    if (queue.trySend(event).isClosed) {
+      logNow(event)
     }
   }
 
   fun awaitQueueProcessed() {
     runSuspend {
-      suspendCancellableCoroutine {
-        check(queue.trySend(AwaitQueueEvent(it)).isSuccess)
+      val processed = suspendCancellableCoroutine { continuation ->
+        if (queue.trySend(AwaitQueueEvent(continuation)).isClosed) {
+          continuation.resume(false)
+        }
+      }
+      if (!processed) {
+        // A closed queue still writes the events that it holds, until the job ends.
+        job.join()
       }
     }
   }
