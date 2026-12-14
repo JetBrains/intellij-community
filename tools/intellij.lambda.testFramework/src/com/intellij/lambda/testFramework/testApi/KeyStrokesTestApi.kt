@@ -26,54 +26,61 @@ private suspend fun pressKeyStrokes(keyStrokes: List<KeyStrokeAdapter>, repeat: 
 
   val component = serviceAsync<WindowManager>().getIdeFrame(getProject())?.component
   val ideEventQueue = IdeEventQueue.getInstance()
+  val timeline = KeyEventTimeline(latency)
   repeat(repeat) {
     for (keyStroke in keyStrokes) {
       delay(latency)
+      val time = timeline.next()
       frameworkLogger.info("Pressing $keyStroke")
 
-      ideEventQueue.postEvent(createKeyEvent(source = component, id = KeyEvent.KEY_PRESSED, keyStroke = keyStroke))
+      ideEventQueue.postEvent(createKeyEvent(source = component, time = time, id = KeyEvent.KEY_PRESSED, keyStroke = keyStroke))
       if (keyStroke.keyChar != KeyEvent.CHAR_UNDEFINED) {
         ideEventQueue.postEvent(createKeyEvent(source = component,
+                                                   time = time,
                                                    id = KeyEvent.KEY_TYPED,
                                                    keyStroke = keyStroke,
                                                    keyCode = KeyEvent.VK_UNDEFINED,
                                                    keyLocation = KeyEvent.KEY_LOCATION_UNKNOWN))
       }
       ideEventQueue.postEvent(
-        createKeyEvent(source = component, id = KeyEvent.KEY_RELEASED, keyStroke = keyStroke))
+        createKeyEvent(source = component, time = time, id = KeyEvent.KEY_RELEASED, keyStroke = keyStroke))
     }
   }
 }
 
 context(lambdaIdeContext: LambdaIdeContext)
 private suspend fun pressKeyStrokesDirectly(component: Component, keyStrokes: List<KeyStrokeAdapter>, repeat: Int = 1, latency: Duration = defaultTestLatency) {
+  val timeline = KeyEventTimeline(latency)
   repeat(repeat) {
     for (keyStroke in keyStrokes) {
       delay(latency)
+      val time = timeline.next()
       frameworkLogger.info("Pressing $keyStroke directly to $component")
 
-      component.dispatchEvent(createKeyEvent(source = component, id = KeyEvent.KEY_PRESSED, keyStroke = keyStroke))
+      component.dispatchEvent(createKeyEvent(source = component, time = time, id = KeyEvent.KEY_PRESSED, keyStroke = keyStroke))
       if (keyStroke.keyChar != KeyEvent.CHAR_UNDEFINED) {
         component.dispatchEvent(createKeyEvent(source = component,
+                                                   time = time,
                                                    id = KeyEvent.KEY_TYPED,
                                                    keyStroke = keyStroke,
                                                    keyCode = KeyEvent.VK_UNDEFINED,
                                                    keyLocation = KeyEvent.KEY_LOCATION_UNKNOWN))
       }
       component.dispatchEvent(
-        createKeyEvent(source = component, id = KeyEvent.KEY_RELEASED, keyStroke = keyStroke))
+        createKeyEvent(source = component, time = time, id = KeyEvent.KEY_RELEASED, keyStroke = keyStroke))
     }
   }
 }
 
 private fun createKeyEvent(source: Component?,
+                           time: Long,
                            id: Int,
                            keyStroke: KeyStrokeAdapter,
                            keyCode: Int = keyStroke.keyCode,
                            keyLocation: Int = KeyEvent.KEY_LOCATION_STANDARD): KeyEvent {
   return KeyEvent(/* source = */ source,
                   /* id = */ id,
-                  /* when = */ 0,
+                  /* when = */ time,
                   /* modifiers = */ keyStroke.modifiers,
                   /* keyCode = */ keyCode,
                   /* keyChar = */ keyStroke.keyChar,
@@ -106,6 +113,20 @@ suspend fun typeWithEventQueue(string: CharSequence, latency: Duration = default
     KeyStrokeAdapter(keyCode, c, modifier)
   }
   pressKeyStrokes(keyStrokes, repeat = 1, latency)
+}
+
+/**
+ * Gives the keys of one call the times of a real user: the start of the call, plus [latency] for each key.
+ * A key never gets a time later than the clock, because each key waits [latency] first.
+ * A time of 0 is older than each real key, and `ModifierKeyDoubleClickHandler` then drops a double Shift.
+ * A time from the clock depends on the load of the agent, and a slow agent breaks the 300 ms limit of a double Shift.
+ */
+private class KeyEventTimeline(latency: Duration) {
+  private val start = System.currentTimeMillis()
+  private val step = latency.inWholeMilliseconds
+  private var keys = 0
+
+  fun next(): Long = start + step * ++keys
 }
 
 /**
