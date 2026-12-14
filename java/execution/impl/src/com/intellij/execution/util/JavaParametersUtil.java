@@ -21,15 +21,17 @@ import com.intellij.openapi.projectRoots.ProjectJdkTable;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.projectRoots.ex.PathUtilEx;
 import com.intellij.openapi.roots.CompilerModuleExtension;
-import com.intellij.openapi.roots.DependencyScope;
-import com.intellij.openapi.roots.ExportableOrderEntry;
 import com.intellij.openapi.roots.ModuleFileIndex;
 import com.intellij.openapi.roots.ModuleRootManager;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.JarFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.workspace.jps.entities.DependencyScope;
+import com.intellij.platform.workspace.jps.entities.LibraryDependency;
+import com.intellij.platform.workspace.jps.entities.ModuleDependency;
+import com.intellij.platform.workspace.jps.entities.ModuleDependencyItem;
+import com.intellij.projectModel.ModuleDependenciesGraphService;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiFile;
@@ -42,6 +44,7 @@ import com.intellij.util.PathsList;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.lang.JavaVersion;
 import org.intellij.lang.annotations.MagicConstant;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -125,15 +128,28 @@ public final class JavaParametersUtil {
       return !fileIndex.isInTestSourceContent(virtualFile);
     }
     // the mainClass is located in libraries
-    for (OrderEntry entry : fileIndex.getOrderEntriesForFile(virtualFile)) {
-      if (entry instanceof ExportableOrderEntry && ((ExportableOrderEntry)entry).getScope() == DependencyScope.TEST) {
-        return false;
-      }
+    if (hasTestDependencyOnFile(classModule, virtualFile)) {
+      return false;
     }
     if (rootManager.getSourceRoots(false).length == 0) {
       return false; // there are no 'non-test' sources in the module
     }
     return true;
+  }
+
+  /**
+   * Returns {@code true} if a library dependency or a module dependency of {@code module} gives {@code file} to the module in the test scope.
+   */
+  @ApiStatus.Internal
+  public static boolean hasTestDependencyOnFile(@NotNull Module module, @NotNull VirtualFile file) {
+    ModuleDependenciesGraphService graphService = ModuleDependenciesGraphService.getInstance(module.getProject());
+    for (ModuleDependencyItem dependency : graphService.getDependenciesWithFile(module, file)) {
+      if (dependency instanceof LibraryDependency libraryDependency && libraryDependency.getScope() == DependencyScope.TEST ||
+          dependency instanceof ModuleDependency moduleDependency && moduleDependency.getScope() == DependencyScope.TEST) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public static void configureModule(final RunConfigurationModule runConfigurationModule,
