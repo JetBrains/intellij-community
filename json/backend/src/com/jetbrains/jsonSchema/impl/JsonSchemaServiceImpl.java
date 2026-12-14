@@ -676,7 +676,12 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
       ProviderGeneration current = myGeneration.get();
       ProviderIndex index = current.getIndexIfComputed();
       if (index == null) return false;
-      if (current.hasSkippedFactories && !ReadAction.computeBlocking(() -> DumbService.isDumb(myProject))) return false;
+      if (current.hasSkippedFactories) {
+        boolean isDumb = ReadAction.nonBlocking(() -> DumbService.isDumb(myProject))
+          .expireWith(JsonSchemaServiceImpl.this)
+          .executeSynchronously();
+        if (!isDumb) return false;
+      }
       return index.getProvider(file) != null;
     }
 
@@ -686,31 +691,38 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
 
     private @NotNull ProviderGeneration getGeneration() {
       ProviderGeneration current = myGeneration.get();
-      if (current.isPopulated() && !current.hasSkippedFactories) {
-        return current;
-      }
-      boolean[] upgraded = {false};
-      ProviderGeneration result = ReadAction.computeBlocking(() -> {
-        ProviderGeneration latest = myGeneration.get();
-        if (latest.isPopulated() && (!latest.hasSkippedFactories || DumbService.isDumb(myProject))) {
-          return latest;
-        }
-        ProviderGeneration next = computeGeneration();
-        if (publish(latest, next)) {
-          upgraded[0] = latest.hasSkippedFactories && !next.hasSkippedFactories;
+      if (current.isPopulated() && !current.hasSkippedFactories) return current;
+      return ReadAction.nonBlocking(this::getOrComputeGeneration)
+        .expireWith(JsonSchemaServiceImpl.this)
+        .executeSynchronously();
+    }
+
+    private @NotNull ProviderGeneration getOrComputeGeneration() {
+      ProviderGeneration latest = myGeneration.get();
+      if (isReusableInCurrentMode(latest)) return latest;
+      ProviderGeneration next = computeGeneration();
+      if (publish(latest, next)) {
+        if (latest.hasSkippedFactories && !next.hasSkippedFactories) {
+          scheduleProvidersReplacedNotification();
         }
         return next;
-      });
-      if (upgraded[0]) {
-        myAnyChangeCount.incrementAndGet();
-        // The reader can be canceled at once. Its context must not drop the reset actions of the published generation.
-        ThreadContext.resetThreadContext(() -> {
-          ApplicationManager.getApplication()
-            .invokeLater(JsonSchemaServiceImpl.this::notifyProvidersReplaced, ModalityState.any(), myProject.getDisposed());
-          return null;
-        });
       }
-      return result;
+      ProviderGeneration published = myGeneration.get();
+      return isReusableInCurrentMode(published) ? published : next;
+    }
+
+    private boolean isReusableInCurrentMode(@NotNull ProviderGeneration generation) {
+      return generation.isPopulated() && (!generation.hasSkippedFactories || DumbService.isDumb(myProject));
+    }
+
+    private void scheduleProvidersReplacedNotification() {
+      myAnyChangeCount.incrementAndGet();
+      // The reader can be canceled at once. Its context must not drop the reset actions of the published generation.
+      ThreadContext.resetThreadContext(() -> {
+        ApplicationManager.getApplication()
+          .invokeLater(JsonSchemaServiceImpl.this::notifyProvidersReplaced, ModalityState.any(), myProject.getDisposed());
+        return null;
+      });
     }
 
     private boolean publish(@NotNull ProviderGeneration expected, @NotNull ProviderGeneration next) {
@@ -902,7 +914,7 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
   }
 
   private @Nullable VirtualFile getAllowedSchemaForProvider(@NotNull VirtualFile referent,
-                                                             @NotNull JsonSchemaFileProvider provider) {
+                                                            @NotNull JsonSchemaFileProvider provider) {
     boolean restrictReference = shouldRestrictSchemaReferences(referent);
     VirtualFile schemaFile = restrictReference ? provider.getSchemaFile() : getSchemaForProvider(myProject, provider);
     if (schemaFile == null || !restrictReference || isBundledSchemaProvider(provider)) return schemaFile;

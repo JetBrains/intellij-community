@@ -16,6 +16,7 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
@@ -195,18 +197,16 @@ class JsonSchemaServiceDumbModeTest {
     val token = DumbModeTestUtils.startEternalDumbModeTask(project)
     try {
       var dumbRead: CompletableFuture<List<String>>? = null
-      var exit: CompletableFuture<Void>? = null
       try {
         dumbRead = CompletableFuture.supplyAsync({ providerNames() }, AppExecutorUtil.getAppExecutorService())
         await(gate.entered)
-        exit = CompletableFuture.runAsync({ DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(project, token) },
-                                          AppExecutorUtil.getAppExecutorService())
+        DumbModeTestUtils.endEternalDumbModeTask(token)
       }
       finally {
         gate.release.countDown()
         dumbRead?.get(30, TimeUnit.SECONDS)
-        exit?.get(30, TimeUnit.SECONDS)
       }
+      IndexingTestUtil.waitUntilIndexesAreReady(project)
     }
     finally {
       DumbModeTestUtils.endEternalDumbModeTask(token)
@@ -236,6 +236,30 @@ class JsonSchemaServiceDumbModeTest {
     assertEquals(1, gate.calls.get())
     assertEquals(listOf(DUMB_AWARE), providerNames())
     assertEquals(2, gate.calls.get())
+  }
+
+  @Test
+  fun `concurrent provider lookups return the same published schema file`() {
+    val target = myFixture.configureByText("target.json", "{}").virtualFile
+    val factory = BarrierLightFileFactory()
+    val schemaService = service
+    registerFactories(factory)
+
+    val first = CompletableFuture.supplyAsync({ runReadActionBlocking { schemaService.getSchemaFilesForFile(target) } },
+                                              AppExecutorUtil.getAppExecutorService())
+    val second = CompletableFuture.supplyAsync({ runReadActionBlocking { schemaService.getSchemaFilesForFile(target) } },
+                                               AppExecutorUtil.getAppExecutorService())
+    try {
+      await(factory.bothEntered)
+    }
+    finally {
+      factory.release.countDown()
+    }
+
+    val firstFile = first.get(30, TimeUnit.SECONDS).single()
+    val secondFile = second.get(30, TimeUnit.SECONDS).single()
+    assertSame(firstFile, secondFile)
+    assertNotNull(schemaService.getSchemaProvider(firstFile))
   }
 
   @Test
@@ -395,6 +419,19 @@ private class GatedFactory : JsonSchemaProviderFactory, DumbAware {
       check(release.await(30, TimeUnit.SECONDS)) { "The gate was not released" }
     }
     return listOf(TestProvider(DUMB_AWARE))
+  }
+}
+
+private class BarrierLightFileFactory : JsonSchemaProviderFactory, DumbAware {
+  val bothEntered = CountDownLatch(2)
+  val release = CountDownLatch(1)
+  private val calls = AtomicInteger()
+
+  override fun getProviders(project: Project): List<JsonSchemaFileProvider> {
+    val index = calls.incrementAndGet()
+    bothEntered.countDown()
+    check(release.await(30, TimeUnit.SECONDS)) { "The barrier was not released" }
+    return listOf(TestProvider("dynamic", LightVirtualFile("dynamic-$index.json", "{}")))
   }
 }
 
