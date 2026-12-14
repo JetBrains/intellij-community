@@ -2,13 +2,13 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
-### auto-generated section `dev intellij.xml.ui.common` start
-content_module_jar(module = ":ui-common")
-### auto-generated section `dev intellij.xml.ui.common` end
+### auto-generated section `dev intellij.xml.common` start
+content_module_jar(module = ":common")
+### auto-generated section `dev intellij.xml.common` end
 
-### auto-generated section `build intellij.xml.ui.common` start
+### auto-generated section `build intellij.xml.common` start
 jvm_library(
-    name = "ui-common",
+    name = "common",
     srcs = glob(
         [
             "src/**/*.kt",
@@ -17,7 +17,7 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    module_name = "intellij.xml.ui.common",
+    module_name = "intellij.xml.common",
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
@@ -47,17 +47,17 @@ jvm_library(
         "//platform/forms_rt:java-guiForms-rt",
     ],
 )
-### auto-generated section `build intellij.xml.ui.common` end
+### auto-generated section `build intellij.xml.common` end
 
-### auto-generated section `iml intellij.xml.ui.common` start
+### auto-generated section `iml intellij.xml.common` start
 jps_module(
-    name = "intellij.xml.ui.common",
-    descriptors = ["resources/intellij.xml.ui.common.xml"],
-    target = "ui-common",
+    name = "intellij.xml.common",
+    descriptors = ["resources/intellij.xml.common.xml"],
+    target = "common",
     exports = [
         "resources/colorSchemes/XmlDarcula.xml",
         "resources/colorSchemes/XmlHighContrast.xml",
         "resources/colorSchemes/XmlIntelliJLight.xml",
     ],
 )
-### auto-generated section `iml intellij.xml.ui.common` end
+### auto-generated section `iml intellij.xml.common` end

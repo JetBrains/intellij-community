@@ -23,6 +23,6 @@
     <orderEntry type="module" module-name="intellij.platform.lang.impl" />
     <orderEntry type="module" module-name="intellij.platform.backend" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.editor.ui" />
-    <orderEntry type="module" module-name="intellij.xml.ui.common" />
+    <orderEntry type="module" module-name="intellij.xml.common" />
   </component>
 </module>

@@ -117,7 +117,7 @@ jvm_library(
         "//libraries/hamcrest",
         "//platform/eel-provider",
         "//xml/xml-psi-impl:psi-impl",
-        "//xml/xml-ui-common:ui-common",
+        "//xml/xml-common:common",
         "//platform/execution",
         "//platform/consoleView",
         "//plugins/repository-search/completion",

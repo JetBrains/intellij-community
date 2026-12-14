@@ -39,7 +39,7 @@ jvm_library(
         "//platform/util",
         "//platform/code-style-api:codeStyle",
         "//xml/xml-parser:parser",
-        "//xml/xml-ui-common:ui-common",
+        "//xml/xml-common:common",
         "//spellchecker",
         "//spellchecker/xml",
     ],

@@ -37,7 +37,7 @@ ij_plugin(
         "//xml/emmet/shared",
         "//xml/emmet/backend",
         "//xml/emmet/frontend",
-        "//xml/xml-ui-common:ui-common",
+        "//xml/xml-common:common",
         "//xml/xml-parser:parser",
         "//xml/xml-syntax:syntax",
         "//xml/relaxng:relaxng_plugin_module",

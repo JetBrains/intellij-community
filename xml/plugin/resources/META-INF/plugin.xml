@@ -25,7 +25,7 @@
     <module name="intellij.xml.emmet.shared"/>
     <module name="intellij.xml.emmet.backend"/>
     <module name="intellij.xml.emmet.frontend"/>
-    <module name="intellij.xml.ui.common"/>
+    <module name="intellij.xml.common"/>
     <module name="intellij.xml.parser" loading="required"/>
     <module name="intellij.xml.syntax" loading="required"/>
     <module name="intellij.relaxng"/>

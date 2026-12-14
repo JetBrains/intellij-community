@@ -30,7 +30,7 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "//xml/xml-ui-common:ui-common",
+        "//xml/xml-common:common",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
     ],
     deps = [

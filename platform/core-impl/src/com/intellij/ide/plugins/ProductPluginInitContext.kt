@@ -608,7 +608,7 @@ private val contentModulesExtractedInCorePluginWhichCanBeUsedFromExternalPlugins
   "intellij.xml.psi.impl",
   "intellij.regexp",
   "intellij.xml.syntax",
-  "intellij.xml.ui.common",
+  "intellij.xml.common",
   "intellij.platform.webide",
   "intellij.platform.webide.impl",
   "intellij.platform.wsl.impl",

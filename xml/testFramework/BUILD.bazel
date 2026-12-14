@@ -43,7 +43,7 @@ jvm_library(
         "//platform/core-ui",
         "//platform/lang-impl",
         "//xml/emmet",
-        "//xml/xml-ui-common:ui-common",
+        "//xml/xml-common:common",
         "//platform/ide-core",
         "//platform/projectModel-api:projectModel",
         "//libraries/jackson3/jackson:libraries-jackson3",

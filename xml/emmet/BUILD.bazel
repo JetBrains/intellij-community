@@ -49,7 +49,7 @@ jvm_library(
         "//xml/xml-parser:parser",
         "//platform/analysis-api:analysis",
         "//platform/core-impl",
-        "//xml/xml-ui-common:ui-common",
+        "//xml/xml-common:common",
         "//platform/ide-core",
         "//platform/platform-impl:ide-impl",
         "//platform/editor-ui-ex:editor-ex",

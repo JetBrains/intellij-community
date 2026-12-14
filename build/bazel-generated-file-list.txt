@@ -2351,6 +2351,7 @@ xml/vcs intellij.xml.vcs
 xml/xml-analysis-api intellij.xml.analysis
 xml/xml-analysis-impl intellij.xml.analysis.impl
 xml/xml-analysis-inspections intellij.xml.analysis.inspections
+xml/xml-common intellij.xml.common
 xml/xml-parser intellij.xml.parser
 xml/xml-psi-api intellij.xml.psi
 xml/xml-psi-impl intellij.xml.psi.impl
@@ -2358,5 +2359,4 @@ xml/xml-psi-impl/regexp intellij.xml.psi.impl.regexp
 xml/xml-structure-view-api intellij.xml.structureView
 xml/xml-structure-view-impl intellij.xml.structureView.impl
 xml/xml-syntax intellij.xml.syntax
-xml/xml-ui-common intellij.xml.ui.common
 xml/xmlbeans intellij.xml.xmlbeans intellij.xml.xmlbeans.tests
