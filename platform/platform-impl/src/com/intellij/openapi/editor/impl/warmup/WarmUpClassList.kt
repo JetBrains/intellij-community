@@ -8,6 +8,7 @@ import com.intellij.platform.util.coroutines.forEachConcurrent
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
 
 private val LOG = logger<WarmUpClassList>()
@@ -69,6 +70,17 @@ internal class WarmUpClassList(val initialize: List<String>, val loadOnly: List<
       }
     }
   }
+}
+
+/**
+ * Loads and links the classes of the warm-up list at the [path] of the [classLoader].
+ */
+@ApiStatus.Internal
+@RequiresBackgroundThread
+suspend fun warmUpClassList(classLoader: ClassLoader, path: String) {
+  val list = WarmUpClassList.read(classLoader, path)
+  warmUpClasses(list.initialize, initialize = true) { classLoader }
+  warmUpClasses(list.loadOnly, initialize = false) { classLoader }
 }
 
 /** The classes of one sequential batch. */

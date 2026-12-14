@@ -63,6 +63,7 @@ public abstract class AbstractViewManager implements ViewManager, BuildProgressL
     myPinnedViews = ConcurrentCollectionFactory.createConcurrentSet();
     myDispatcher = new BuildProgressDispatcher(project);
     myDispatcher.addListener(this, this::onEventImpl);
+    BuildStartPreparationKt.startBuildStartClassesPreparation();
   }
 
   private MultipleBuildsView createMultipleBuildsView() {
@@ -106,6 +107,7 @@ public abstract class AbstractViewManager implements ViewManager, BuildProgressL
   private void onEventImpl(@NotNull Object buildId, @NotNull BuildEvent event) {
     MultipleBuildsView buildsView;
     if (event instanceof StartBuildEvent) {
+      BuildStartPreparationKt.prepareClassesBeforeBuildStart();
       configurePinnedContent();
       buildsView = myBuildsViewValue.getValue();
     }
