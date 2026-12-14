@@ -182,8 +182,8 @@ class KotlinTestFinder : TestFinder {
             FilenameIndex.processFilesByName(name + KotlinFileType.DOT_DEFAULT_EXTENSION, false, scope) { virtualFile ->
                 if (virtualFile == containingFile.virtualFile) return@processFilesByName true
                 val ktFile = psiManager.findFile(virtualFile) as? KtFile
-                ktFile?.let {
-                    addElementWithWeight(it, weight + 10)
+                if (ktFile != null && ktFile.declarations.none { it is KtClassOrObject && it.name == name }) {
+                    addElementWithWeight(ktFile, weight + 10)
                 }
                 true
             }

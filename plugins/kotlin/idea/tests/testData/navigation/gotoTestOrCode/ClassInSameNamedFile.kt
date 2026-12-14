@@ -1,0 +1,3 @@
+class ClassInSameNamedFile {
+    fun foo() {}
+}

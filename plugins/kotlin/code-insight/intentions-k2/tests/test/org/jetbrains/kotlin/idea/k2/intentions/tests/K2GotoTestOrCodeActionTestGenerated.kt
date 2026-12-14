@@ -18,6 +18,12 @@ import org.junit.jupiter.api.Test
 @TestMetadata("../../../idea/tests/testData/navigation/gotoTestOrCode")
 class K2GotoTestOrCodeActionTestGenerated : AbstractK2GotoTestOrCodeActionTest() {
     @Test
+    @TestMetadata("ClassInSameNamedFile.main.kt")
+    fun testClassInSameNamedFile() {
+        runTest("../../../idea/tests/testData/navigation/gotoTestOrCode/ClassInSameNamedFile.main.kt")
+    }
+
+    @Test
     @TestMetadata("fromJavaClassToTest.main.java")
     fun testFromJavaClassToTest() {
         runTest("../../../idea/tests/testData/navigation/gotoTestOrCode/fromJavaClassToTest.main.java")
