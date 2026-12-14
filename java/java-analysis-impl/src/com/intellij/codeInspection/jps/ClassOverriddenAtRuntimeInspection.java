@@ -52,7 +52,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -154,11 +153,10 @@ public final class ClassOverriddenAtRuntimeInspection extends AbstractBaseJavaLo
     VirtualFile runtimeFile = PsiUtilCore.getVirtualFile(runtimeClass);
     if (compileFile == null || runtimeFile == null) return OverrideInfo.EMPTY;
 
-    ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(module.getProject());
-    String runtimeEntryName = findTopLevelEntryName(module, fileIndex.getOrderEntriesForFile(runtimeFile),
+    String runtimeEntryName = findTopLevelEntryName(module, runtimeFile,
                                                     m -> m.getModuleRuntimeScope(includeTests).contains(runtimeFile));
 
-    String compileEntryName = findTopLevelEntryName(module, fileIndex.getOrderEntriesForFile(compileFile),
+    String compileEntryName = findTopLevelEntryName(module, compileFile,
                                                     m -> ContainerUtil.exists(getExportedDependencies(m, includeTests),
                                                                               root -> VfsUtilCore.isAncestor(root, compileFile, false)));
     if (runtimeEntryName == null || compileEntryName == null) return OverrideInfo.EMPTY;
@@ -198,7 +196,7 @@ public final class ClassOverriddenAtRuntimeInspection extends AbstractBaseJavaLo
   }
 
   private static @Nullable String findTopLevelEntryName(@NotNull Module module,
-                                                        List<OrderEntry> fileEntries,
+                                                        @NotNull VirtualFile file,
                                                         @NotNull Predicate<Module> check) {
     for (OrderEntry direct : ModuleRootManager.getInstance(module).getOrderEntries()) {
       if (direct instanceof ModuleSourceOrderEntry) continue;
@@ -211,7 +209,7 @@ public final class ClassOverriddenAtRuntimeInspection extends AbstractBaseJavaLo
         continue;
       }
 
-      if (fileEntries.contains(direct)) {
+      if (ContainerUtil.exists(direct.getFiles(OrderRootType.CLASSES), root -> VfsUtilCore.isAncestor(root, file, false))) {
         return entryName(direct);
       }
     }
