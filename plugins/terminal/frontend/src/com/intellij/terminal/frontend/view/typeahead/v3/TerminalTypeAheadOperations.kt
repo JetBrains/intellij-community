@@ -33,37 +33,28 @@ internal class TerminalTypeAheadOperations(
     if (text.isEmpty()) return state
     if (text.any { it.isISOControl() }) return null
 
-    val rightBorder = if (isAlternateBuffer) hardRightBorder else null
-
-    val newCursorPosition = cursorPosition.columnIndex.toLong() + text.length
-    if (newCursorPosition > Int.MAX_VALUE) return null
+    val newCursorColumn = cursorPosition.columnIndex.toLong() + text.length
+    if (newCursorColumn > Int.MAX_VALUE) return null
 
     val lineText = state.text.padEnd(cursorOffset)
     val resultText = lineText.substring(0, cursorOffset) + text + lineText.substring(cursorOffset)
-    if (!isAlternateBuffer) {
-      return state.copy(
-        text = resultText,
-        cursorPosition = cursorPosition.copy(columnIndex = newCursorPosition.toInt()),
-      )
-    }
 
-    val lineLength = rightBorder!!.columnIndex - startPosition.columnIndex
-    val newLineText = resultText.truncateLine(lineLength)
-    if (newCursorPosition < rightBorder.columnIndex) {
-      return state.copy(
-        text = newLineText,
-        cursorPosition = cursorPosition.copy(columnIndex = newCursorPosition.toInt()),
-      )
-    }
-
-    return state.copy(
-      text = newLineText + '\n',
-      cursorPosition = TerminalLogicalPosition(startPosition.lineIndex + 1, 0),
-    )
+    return createPrediction(resultText, newCursorColumn)
   }
 
   private fun overwrite(text: String): TerminalTypeAheadPrediction? {
-    TODO()
+    if (text.isEmpty()) return state
+    if (text.any { it.isISOControl() }) return null
+
+    val newCursorColumn = cursorPosition.columnIndex.toLong() + text.length
+    if (newCursorColumn > Int.MAX_VALUE) return null
+
+    val lineText = state.text.padEnd(cursorOffset)
+    val replacementEndOffset = cursorOffset + minOf(text.length, lineText.length - cursorOffset)
+    val remainingText = lineText.substringAfterOverwrite(replacementEndOffset)
+    val resultText = lineText.substring(0, cursorOffset) + text + remainingText
+
+    return createPrediction(resultText, newCursorColumn)
   }
 
   private fun backspace(): TerminalTypeAheadPrediction? {
@@ -80,15 +71,46 @@ internal class TerminalTypeAheadOperations(
       return false
     }
     if (isAlternateBuffer) {
-      val border = hardRightBorder ?: return false
-      if (border.lineIndex != startPosition.lineIndex ||
-          border.columnIndex <= startPosition.columnIndex ||
-          cursorPosition.columnIndex >= border.columnIndex) {
+      if (hardRightBorder == null) return false
+      if (hardRightBorder.lineIndex != startPosition.lineIndex ||
+          hardRightBorder.columnIndex <= startPosition.columnIndex ||
+          cursorPosition.columnIndex >= hardRightBorder.columnIndex) {
         return false
       }
     }
     if (cursorOffset in 1 until state.text.length && !state.text.isCodePointBoundary(cursorOffset)) return false
     return true
+  }
+
+  private fun createPrediction(text: String, cursorColumn: Long): TerminalTypeAheadPrediction {
+    val lineText = if (isAlternateBuffer) {
+      text.truncateLine(hardRightBorder!!.columnIndex - startPosition.columnIndex)
+    }
+    else {
+      text
+    }
+    val isWrapped = isAlternateBuffer && cursorColumn >= hardRightBorder!!.columnIndex
+    val newCursorPosition = if (isWrapped) {
+      TerminalLogicalPosition(startPosition.lineIndex + 1, 0)
+    }
+    else {
+      cursorPosition.copy(columnIndex = cursorColumn.toInt())
+    }
+
+    return state.copy(
+      text = if (isWrapped) lineText + '\n' else lineText,
+      cursorPosition = newCursorPosition,
+    )
+  }
+
+  /** Keeps the remaining text and replaces a split surrogate at its start with a space. */
+  private fun String.substringAfterOverwrite(offset: Int): String {
+    return if (offset in 1 until length && !isCodePointBoundary(offset)) {
+      " " + substring(offset + 1)
+    }
+    else {
+      substring(offset)
+    }
   }
 
   /** Truncates the line and replaces a split surrogate at its end with a space. */
