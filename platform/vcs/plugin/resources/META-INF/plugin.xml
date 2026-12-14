@@ -36,6 +36,7 @@
     <module name="intellij.platform.vcs.dvcs"/>
     <module name="intellij.platform.vcs.dvcs.impl"/>
     <module name="intellij.platform.vcs.impl.backend" required-if-available="intellij.platform.backend"/>
+    <module name="intellij.platform.vcs.patch.lang"/>
 
     <!-- Ultimate-only modules, ignored on CE build -->
     <module name="intellij.platform.vcs.common.split"/>

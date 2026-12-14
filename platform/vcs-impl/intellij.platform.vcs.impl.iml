@@ -106,5 +106,6 @@
     <orderEntry type="module" module-name="intellij.platform.eel" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.util.annotations" />
     <orderEntry type="module" module-name="intellij.platform.rpc.topics" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.patch.lang" />
   </component>
 </module>

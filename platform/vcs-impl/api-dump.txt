@@ -1540,18 +1540,6 @@ f:com.intellij.openapi.vcs.changes.patch.PatchDiffRequestFactory
 - s:createDiffRequest(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.changes.Change,java.lang.String,com.intellij.openapi.util.UserDataHolder,com.intellij.openapi.progress.ProgressIndicator):com.intellij.diff.requests.DiffRequest
 - s:createMergeRequest(com.intellij.openapi.project.Project,com.intellij.openapi.editor.Document,com.intellij.openapi.vfs.VirtualFile,java.lang.String,java.lang.String,java.lang.String,com.intellij.util.Consumer):com.intellij.diff.merge.MergeRequest
 - s:createMergeRequest(com.intellij.openapi.project.Project,com.intellij.openapi.editor.Document,com.intellij.openapi.vfs.VirtualFile,java.util.List,java.lang.String,java.util.List,com.intellij.util.Consumer):com.intellij.diff.merge.MergeRequest
-c:com.intellij.openapi.vcs.changes.patch.PatchFileType
-- com.intellij.openapi.fileTypes.FileType
-- sf:INSTANCE:com.intellij.openapi.vcs.changes.patch.PatchFileType
-- sf:NAME:java.lang.String
-- getDefaultExtension():java.lang.String
-- getDescription():java.lang.String
-- getDisplayName():java.lang.String
-- getIcon():javax.swing.Icon
-- getName():java.lang.String
-- isBinary():Z
-- s:isPatchFile(com.intellij.openapi.vfs.VirtualFile):Z
-- s:isPatchFile(java.io.File):Z
 f:com.intellij.openapi.vcs.changes.patch.PatchWriter
 - <init>():V
 - s:calculateBaseDirForWritingPatch(com.intellij.openapi.project.Project,java.util.Collection):java.nio.file.Path

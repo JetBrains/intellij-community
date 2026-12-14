@@ -114,6 +114,7 @@ jvm_library(
         "//platform/consoleView/impl",
         "//platform/util/annotations",
         "//platform/remote-topics/shared:rpc-topics",
+        "//platform/vcs-patch/lang",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.impl` end
@@ -204,6 +205,7 @@ jvm_library(
         "//libraries/kotlinx/serialization/json",
         "//platform/vcs-impl/shared/testFramework",
         "//platform/progress/shared:ide-progress",
+        "//platform/vcs-patch/lang",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.impl.tests` end
