@@ -5,15 +5,16 @@ import com.intellij.serialization.ObjectSerializer
 import com.intellij.serialization.ReadConfiguration
 import com.intellij.serialization.WriteConfiguration
 import org.jetbrains.plugins.gradle.nativeplatform.tooling.model.impl.CppProjectImpl
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+class SerializationDataTest {
+  private val testData = CppProjectTestData()
 
-class SerializationDataTest : SerializationDataTestCase() {
   @Test
   fun `test cpp project serialization`() {
-    val original = generateCppProject()
+    val original = testData.generateCppProject()
     val bytes = ObjectSerializer.instance.writeAsBytes(original, WriteConfiguration(allowAnySubTypes = true))
     val deserialized = ObjectSerializer.instance.read(CppProjectImpl::class.java, bytes, ReadConfiguration(allowAnySubTypes = true))
-    assertEquals(original, deserialized)
+    testData.assertEquals(original, deserialized)
   }
 }

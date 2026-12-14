@@ -14,11 +14,14 @@ import org.jetbrains.plugins.gradle.nativeplatform.tooling.model.impl.CppTestSui
 import org.jetbrains.plugins.gradle.nativeplatform.tooling.model.impl.LinkageDetailsImpl
 import org.jetbrains.plugins.gradle.nativeplatform.tooling.model.impl.MacroDirectiveImpl
 import org.jetbrains.plugins.gradle.nativeplatform.tooling.model.impl.SourceFileImpl
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.io.File
 
-abstract class SerializationDataTestCase {
+/**
+ * Generates a [CppProject] with deterministic random content, and compares two of them field by field.
+ */
+class CppProjectTestData {
   private val generator = DeterminedEntityGenerator()
 
   private val boolean get() = generator.nextBoolean()
@@ -96,9 +99,9 @@ abstract class SerializationDataTestCase {
     testComponent = testSuite
   }
 
-  protected fun generateCppProject() = CppProjectImpl().configure()
+  fun generateCppProject() = CppProjectImpl().configure()
 
-  protected fun assertEquals(expected: CppProject?, actual: CppProject?) {
+  fun assertEquals(expected: CppProject?, actual: CppProject?) {
     assertTrue((expected == null) == (actual == null))
     if (expected == null || actual == null) return
     assertEquals(expected.mainComponent, actual.mainComponent)
