@@ -82,14 +82,20 @@ internal object TestsDurationBucketingUtils {
     return filters
   }
 
+  /**
+   * An empty season file has no data yet, so the bucketing treats it as a missing file.
+   * The test duration data update fills the file.
+   */
+  private fun hasSeasonData(file: Path): Boolean = Files.isRegularFile(file) && Files.size(file) > 0
+
   private fun loadSeasonData(season: String, reportFailure: Boolean): Path? {
     val files = if (BazelRunfiles.isRunningFromBazel) {
       val label = BazelLabel.fromString("//:tests/classes-duration")
       val file = BazelRunfiles.getFileByLabelOrNull(label)?.absolute()?.resolve("seasons/$season.csv")
-      listOfNotNull(file?.takeIf { Files.isRegularFile(it) })
+      listOfNotNull(file?.takeIf(::hasSeasonData))
     }
     else {
-      getDataDirectories().map { it.resolve("seasons/$season.csv") }.filter { Files.isRegularFile(it) }.distinct().toList()
+      getDataDirectories().map { it.resolve("seasons/$season.csv") }.filter(::hasSeasonData).distinct().toList()
     }
     if (files.isEmpty()) {
       val msg = "No CSV file for season '$season' found"
