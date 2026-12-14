@@ -9,15 +9,16 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.OrderEnumerator;
 import com.intellij.openapi.roots.OrderRootType;
+import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.JarFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.workspace.jps.entities.LibraryEntity;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
@@ -30,8 +31,6 @@ import de.plushnikov.intellij.plugin.Version;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 public final class LombokLibraryUtil {
 
@@ -108,10 +107,12 @@ public final class LombokLibraryUtil {
     if (aPackage != null) {
       PsiDirectory[] directories = aPackage.getDirectories();
       if (directories.length > 0) {
-        List<OrderEntry> entries =
-          ProjectRootManager.getInstance(project).getFileIndex().getOrderEntriesForFile(directories[0].getVirtualFile());
-        if (!entries.isEmpty()) {
-          return Version.parseLombokVersion(entries.get(0));
+        VirtualFile directory = directories[0].getVirtualFile();
+        for (LibraryEntity library : ProjectFileIndex.getInstance(project).findContainingLibraries(directory)) {
+          String version = Version.parseLombokVersion(library.getName());
+          if (version != null) {
+            return version;
+          }
         }
       }
     }

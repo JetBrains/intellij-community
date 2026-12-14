@@ -79,6 +79,8 @@ jvm_library(
         "//java/java-frontback-psi-api:frontback-psi",
         "//platform/ide-core-impl",
         "//platform/ide-core",
+        "//platform/workspace/jps",
+        "//platform/workspace/storage",
     ],
 )
 ### auto-generated section `build intellij.lombok` end

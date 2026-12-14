@@ -2,9 +2,9 @@
 package de.plushnikov.intellij.plugin;
 
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.regex.Matcher;
@@ -32,15 +32,11 @@ public interface Version {
     }
   }
 
-  static @Nullable String parseLombokVersion(@Nullable OrderEntry orderEntry) {
-    String result = null;
-    if (orderEntry != null) {
-      final String presentableName = orderEntry.getPresentableName();
-      final Matcher matcher = VERSION_PATTERN.matcher(presentableName);
-      if (matcher.find()) {
-        result = matcher.group(2);
-      }
-    }
-    return result;
+  /**
+   * Returns the version from the name of a Lombok library, for example {@code Maven: org.projectlombok:lombok:1.18.30}.
+   */
+  static @Nullable String parseLombokVersion(@NotNull String libraryName) {
+    final Matcher matcher = VERSION_PATTERN.matcher(libraryName);
+    return matcher.find() ? matcher.group(2) : null;
   }
 }

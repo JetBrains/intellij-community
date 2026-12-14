@@ -1,41 +1,27 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package de.plushnikov.intellij.plugin;
 
-import com.intellij.openapi.roots.OrderEntry;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 public class VersionTest {
-  private OrderEntry orderEntry;
-
-  @BeforeEach
-  public void setUp() {
-    orderEntry = mock(OrderEntry.class);
-  }
-
   @Test
   public void parseLombokVersionFromGradle() {
-    when(orderEntry.getPresentableName()).thenReturn("Gradle: org.projectlombok:lombok:1.16.8");
-    assertEquals("1.16.8", Version.parseLombokVersion(orderEntry));
+    assertEquals("1.16.8", Version.parseLombokVersion("Gradle: org.projectlombok:lombok:1.16.8"));
   }
 
   @Test
   public void parseLombokVersionFromMaven() {
-    when(orderEntry.getPresentableName()).thenReturn("Maven: org.projectlombok:lombok:1.16.6");
-    assertEquals("1.16.6", Version.parseLombokVersion(orderEntry));
+    assertEquals("1.16.6", Version.parseLombokVersion("Maven: org.projectlombok:lombok:1.16.6"));
   }
 
   @Test
   public void parseLombokVersionFromUnknown() {
-    when(orderEntry.getPresentableName()).thenReturn("lombok");
-    assertNull(Version.parseLombokVersion(orderEntry));
+    assertNull(Version.parseLombokVersion("lombok"));
   }
 
   @Test

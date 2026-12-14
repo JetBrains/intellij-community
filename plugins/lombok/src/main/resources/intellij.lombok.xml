@@ -17,6 +17,7 @@
     <module name="intellij.libraries.guava"/>
     <module name="intellij.libraries.kotlinx.collections.immutable"/>
     <module name="intellij.lombok.generated"/>
+    <module name="intellij.lombok.shared"/>
     <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.analysis.impl"/>
     <module name="intellij.platform.codeStyle"/>
@@ -32,9 +33,10 @@
     <module name="intellij.platform.lang"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.refactoring"/>
-    <module name="intellij.lombok.shared"/>
     <module name="intellij.platform.structureView"/>
     <module name="intellij.platform.util.ui"/>
+    <module name="intellij.platform.workspace.jps"/>
+    <module name="intellij.platform.workspace.storage"/>
   </dependencies>
   <!-- endregion -->
 
