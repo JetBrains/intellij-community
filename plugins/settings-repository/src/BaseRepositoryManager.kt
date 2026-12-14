@@ -163,16 +163,13 @@ suspend fun resolveConflicts(files: List<VirtualFile>, mergeProvider: MergeProvi
     return files
   }
 
-  var processedFiles: List<VirtualFile>? = null
-  withContext(Dispatchers.EDT) {
-    val fileMergeDialog =
-      MultipleFileMergeDialog(ProjectManager.getInstance().defaultProject, files, mergeProvider, object : MergeDialogCustomizer() {
-        override fun getMultipleFileDialogTitle() = icsMessage("merge.settings.dialog.title")
-      })
-    fileMergeDialog.show()
-    processedFiles = fileMergeDialog.processedFiles
+  return withContext(Dispatchers.EDT) {
+    val mergeDialogCustomizer = object : MergeDialogCustomizer() {
+      override fun getMultipleFileDialogTitle() = icsMessage("merge.settings.dialog.title")
+    }
+    MultipleFileMergeDialog.showAndGetResult(ProjectManager.getInstance().defaultProject, files, mergeProvider, mergeDialogCustomizer)
+      .processedFiles
   }
-  return processedFiles!!
 }
 
 class RepositoryVirtualFile(private val path: String) :

@@ -13,7 +13,6 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.FileEditorOpenRequest;
@@ -443,10 +442,8 @@ public class AbstractVcsHelperImpl extends AbstractVcsHelper {
                                                          @NotNull MergeDialogCustomizer mergeDialogCustomizer) {
     if (files.isEmpty()) return new MergeDialogResultImpl(Collections.emptyList(), true);
     ApplicationManager.getApplication().runWriteAction(() -> RefreshVFsSynchronously.refreshVirtualFiles(files));
-    final MultipleFileMergeDialog fileMergeDialog = new MultipleFileMergeDialog(myProject, files, provider, mergeDialogCustomizer);
     AppIcon.getInstance().requestAttention(myProject, true);
-    fileMergeDialog.show();
-    return new MergeDialogResultImpl(fileMergeDialog.getProcessedFiles(), fileMergeDialog.getShouldFinishMergeAfterClosing());
+    return MultipleFileMergeDialog.showAndGetResult(myProject, files, provider, mergeDialogCustomizer);
   }
 
   @Override

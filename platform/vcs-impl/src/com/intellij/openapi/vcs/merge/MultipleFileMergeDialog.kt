@@ -13,8 +13,10 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.MessageDialogBuilder
 import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.vcs.AbstractVcsHelper
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsConfiguration
+import com.intellij.openapi.vcs.impl.MergeDialogResultImpl
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -31,16 +33,14 @@ import javax.swing.JComponent
 import javax.swing.SwingUtilities
 
 /**
- * @param beforeResolve prepares the files for a resolution, for example opens them for edit. It returns false to keep them as they are.
- *   The dialog calls it on the EDT before Resolve All Simple Conflicts and before it opens files in the merge viewer, and on a background
- *   thread under the modal progress of Accept Yours/Theirs.
+ * The Conflicts dialog. [showAndGetResult] shows it.
  */
-class MultipleFileMergeDialog @JvmOverloads constructor(
+class MultipleFileMergeDialog internal constructor(
   private val project: Project,
   files: List<VirtualFile>,
   mergeProvider: MergeProvider,
   private val mergeDialogCustomizer: MergeDialogCustomizer,
-  beforeResolve: @JvmSuppressWildcards (Collection<VirtualFile>) -> Boolean = { true },
+  beforeResolve: (Collection<VirtualFile>) -> Boolean = { true },
 ) : DialogWrapper(project) {
   private val model = MultipleFileMergeModel(project = project,
                                              files = files,
@@ -52,7 +52,7 @@ class MultipleFileMergeDialog @JvmOverloads constructor(
                                              parentDisposable = disposable)
 
   /** The files that the dialog resolved, in the order of the dialog. */
-  val processedFiles: List<VirtualFile> get() = model.state.value.processedFiles
+  internal val processedFiles: List<VirtualFile> get() = model.state.value.processedFiles
 
   private var popupCloseListener: ComponentAdapter? = null
 
@@ -248,10 +248,10 @@ class MultipleFileMergeDialog @JvmOverloads constructor(
     super.doCancelAction()
   }
 
-  var shouldFinishMergeAfterClosing: Boolean = false
+  internal var shouldFinishMergeAfterClosing: Boolean = false
     private set
 
-  fun acceptAndFinish() {
+  private fun acceptAndFinish() {
     isClosing = true
     shouldFinishMergeAfterClosing = true
     model.finishResolution()
@@ -261,5 +261,29 @@ class MultipleFileMergeDialog @JvmOverloads constructor(
   private fun onAcceptAndFinishClick() {
     MergeStatisticsCollector.logDialogAccept(project, model.state.value.areUnprocessedFilesResolvedAndReviewed)
     acceptAndFinish()
+  }
+
+  companion object {
+    /**
+     * Shows the Conflicts dialog for the [files] and returns what the user resolved.
+     *
+     * @param beforeResolve prepares the files for a resolution, for example opens them for edit. It returns false to keep them as they
+     *   are. The dialog calls it on the EDT before Resolve All Simple Conflicts and before it opens files in the merge viewer, and on a
+     *   background thread under the modal progress of Accept Yours/Theirs.
+     */
+    @JvmStatic
+    @JvmOverloads
+    @RequiresEdt
+    fun showAndGetResult(
+      project: Project,
+      files: List<VirtualFile>,
+      mergeProvider: MergeProvider,
+      mergeDialogCustomizer: MergeDialogCustomizer,
+      beforeResolve: @JvmSuppressWildcards (Collection<VirtualFile>) -> Boolean = { true },
+    ): AbstractVcsHelper.MergeDialogResult {
+      val dialog = MultipleFileMergeDialog(project, files, mergeProvider, mergeDialogCustomizer, beforeResolve)
+      dialog.show()
+      return MergeDialogResultImpl(dialog.processedFiles, dialog.shouldFinishMergeAfterClosing)
+    }
   }
 }
