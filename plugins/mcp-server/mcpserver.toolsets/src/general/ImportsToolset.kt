@@ -24,6 +24,7 @@ import com.intellij.modcommand.ModCommandExecutor
 import com.intellij.modcommand.ModUpdateFileText
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -261,7 +262,8 @@ private suspend fun addMissingImports(
   optimize: Boolean,
 ): ImportsToolset.ImportsFileResult {
   // One read action, so the report and the change come from one state of the file.
-  val analysis = readAction { analyzeFile(project, file.virtualFile, takeBestCandidate, optimize) }
+  // A smart read action, because the scanner can start dumb mode after the wait for indexing.
+  val analysis = smartReadAction(project) { analyzeFile(project, file.virtualFile, takeBestCandidate, optimize) }
   if (analysis is FileAnalysis.Skipped) return notAnalyzed(file, analysis.reason)
   val (document, textBefore, textAfter, psiModificationCount, psiFile, report) = analysis as FileAnalysis.Planned
 
