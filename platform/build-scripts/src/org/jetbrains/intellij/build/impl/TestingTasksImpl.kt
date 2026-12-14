@@ -657,6 +657,9 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
     return snapshotsDir
   }
 
+  private fun customMemoryOptions(): List<String>? =
+    options.jvmMemoryOptions?.trim()?.split(Regex("\\s+"))?.takeIf { it.isNotEmpty() }
+
   override fun prepareEnvForTestRun(
     jvmArgs: MutableList<String>,
     systemProperties: MutableMap<String, String>,
@@ -669,7 +672,7 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
     val hprofSnapshotFilePath = snapshotsDir.resolve("intellij-tests-oom-${System.currentTimeMillis()}.hprof").toString()
     jvmArgs.addAll(0, listOf("-XX:+HeapDumpOnOutOfMemoryError", "-XX:HeapDumpPath=${hprofSnapshotFilePath}"))
 
-    val customMemoryOptions = options.jvmMemoryOptions?.trim()?.split(Regex("\\s+"))?.takeIf { it.isNotEmpty() }
+    val customMemoryOptions = customMemoryOptions()
     jvmArgs.addAll(
       index = 0,
       elements = generateVmOptions(
@@ -1323,7 +1326,7 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
       args.add(mainClass)
     }
     else {
-      devBuildModeSettings.apply(mainClass, mainModule, args, environment)
+      devBuildModeSettings.apply(mainClass, mainModule, args, environment, overridingJvmArgs = customMemoryOptions().orEmpty())
     }
 
     args.add(suiteName)

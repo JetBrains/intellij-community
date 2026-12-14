@@ -73,7 +73,16 @@ data class DevBuildServerSettings(
       }
   }
 
-  fun apply(mainClass: String, mainModule: String, args: MutableList<String>, environment: MutableMap<String, String>) {
+  /**
+   * Adds the runner [jvmArgs] and then [overridingJvmArgs] to [args], so a value in [overridingJvmArgs] wins over the runner value.
+   */
+  fun apply(
+    mainClass: String,
+    mainModule: String,
+    args: MutableList<String>,
+    environment: MutableMap<String, String>,
+    overridingJvmArgs: List<String> = emptyList(),
+  ) {
     environment.putAll(envs.map {
       val (key, value) = it.split('=', limit = 2)
       key to value.replacePlaceholders(mainModule)
@@ -84,6 +93,7 @@ data class DevBuildServerSettings(
       val effectiveArg = if (additionalModules != null && it.startsWith("-Dadditional.modules=")) "$it,$additionalModules" else it
       effectiveArg.replacePlaceholders(mainModule)
     })
+    args.addAll(overridingJvmArgs)
 
     if (this.mainClass.isEmpty()) {
       // A runner without a main class only adds its JVM arguments and environment variables, as the IDE does.
