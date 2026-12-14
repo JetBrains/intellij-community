@@ -20,6 +20,7 @@ import com.intellij.openapi.wm.ex.WelcomeScreenProjectProvider.Companion.getWelc
 import com.intellij.platform.PlatformProjectOpenProcessor.Companion.createOptionsToOpenDotIdeaOrCreateNewIfNotExists
 import com.intellij.platform.ide.nonModalWelcomeScreen.NonModalWelcomeScreenBundle
 import com.intellij.platform.ide.nonModalWelcomeScreen.WelcomeScreenAppScopeHolder
+import com.intellij.platform.ide.nonModalWelcomeScreen.homeFolderNotification.findEntryRemovedOnOpen
 import com.intellij.platform.ide.nonModalWelcomeScreen.isWelcomeExperienceProjectSync
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.EditorNotificationPanel
@@ -114,6 +115,10 @@ abstract class WelcomeScreenOpenFileNotificationProvider : EditorNotificationPro
         WelcomeFilesRootType.Util.isWelcomeFile(project, file) ||
         file.extension == "http"
     ) {
+      return null
+    }
+    // WelcomeHomeFolderNotificationProvider shows its notification for this file
+    if (findEntryRemovedOnOpen(file) != null) {
       return null
     }
 

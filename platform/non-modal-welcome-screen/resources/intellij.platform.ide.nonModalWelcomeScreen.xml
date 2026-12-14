@@ -64,6 +64,9 @@
 
     <platform.ide.welcomeScreenAccessPoint implementation="com.intellij.platform.ide.nonModalWelcomeScreen.NonModalWelcomeAccessPoint"/>
 
+    <editorNotificationProvider
+      implementation="com.intellij.platform.ide.nonModalWelcomeScreen.homeFolderNotification.WelcomeHomeFolderNotificationProvider"/>
+
     <editorEmptyStateComponentProvider implementation="com.intellij.platform.ide.nonModalWelcomeScreen.emptyState.WelcomeScreenEmptyStateProvider" order="first"/>
   </extensions>
 
