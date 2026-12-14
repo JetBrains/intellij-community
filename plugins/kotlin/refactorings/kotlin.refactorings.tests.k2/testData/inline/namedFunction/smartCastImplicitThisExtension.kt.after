@@ -1,0 +1,5 @@
+fun test(s: Any) {
+    s is String && s.hasContent()
+}
+
+fun String.hasContent() = length > 0

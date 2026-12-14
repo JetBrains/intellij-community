@@ -1,0 +1,8 @@
+open class Base {
+}
+
+class Derived(val length: Int) : Base()
+
+fun test(s: Base) {
+    s is Derived && s.length > 0
+}

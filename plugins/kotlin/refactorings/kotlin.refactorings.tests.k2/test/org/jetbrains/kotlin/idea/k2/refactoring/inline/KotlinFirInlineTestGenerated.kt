@@ -3702,6 +3702,24 @@ abstract class KotlinFirInlineTestGenerated {
             }
 
             @Test
+            @TestMetadata("smartCastImplicitDispatchReceiver.kt")
+            fun testSmartCastImplicitDispatchReceiver() {
+                runTest("testData/inline/namedFunction/smartCastImplicitDispatchReceiver.kt")
+            }
+
+            @Test
+            @TestMetadata("smartCastImplicitThis.kt")
+            fun testSmartCastImplicitThis() {
+                runTest("testData/inline/namedFunction/smartCastImplicitThis.kt")
+            }
+
+            @Test
+            @TestMetadata("smartCastImplicitThisExtension.kt")
+            fun testSmartCastImplicitThisExtension() {
+                runTest("testData/inline/namedFunction/smartCastImplicitThisExtension.kt")
+            }
+
+            @Test
             @TestMetadata("smartCastInThis.kt")
             fun testSmartCastInThis() {
                 runTest("testData/inline/namedFunction/smartCastInThis.kt")

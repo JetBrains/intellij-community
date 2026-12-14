@@ -400,17 +400,17 @@ internal fun encodeInternalReferences(codeToInline: MutableCodeToInline, origina
                 val (receiverValue, isSameReceiverType, deleteReceiver) = analyze(expression) {
                     val singleCall = expression.tryResolveExpressionCall()?.single?.simple
 
-                    val value =
-                        (singleCall?.extensionReceiver ?: singleCall?.dispatchReceiver) as? KaImplicitReceiverValue
+                    val extensionReceiver = singleCall?.extensionReceiver?.unwrapSmartCasts()
+                    val dispatchReceiver = singleCall?.dispatchReceiver?.unwrapSmartCasts()
+                    val value = (extensionReceiver ?: dispatchReceiver) as? KaImplicitReceiverValue
                     val originalSymbol =
                         ((originalDeclaration as? KtPropertyAccessor)?.property ?: originalDeclaration).symbol as? KaCallableSymbol
                     val originalSymbolReceiverType = originalSymbol?.receiverType
                     val originalSymbolDispatchType = originalSymbol?.dispatchReceiverType
                     if (value != null && !(resolve is KtParameter && resolve.ownerDeclaration == originalDeclaration)) {
-                        require(singleCall != null)
                         val receiverToDelete = originalSymbolReceiverType != null
-                                && (singleCall.extensionReceiver as? KaImplicitReceiverValue)?.symbol !is KaReceiverParameterSymbol
-                                && (singleCall.dispatchReceiver as? KaImplicitReceiverValue)?.symbol !is KaReceiverParameterSymbol
+                                && (extensionReceiver as? KaImplicitReceiverValue)?.symbol !is KaReceiverParameterSymbol
+                                && (dispatchReceiver as? KaImplicitReceiverValue)?.symbol !is KaReceiverParameterSymbol
                         val isSameReceiverType =
                             originalSymbolReceiverType != null && value.type.semanticallyEquals(originalSymbolReceiverType) ||
                                     originalSymbolDispatchType != null && value.type.semanticallyEquals(originalSymbolDispatchType)
