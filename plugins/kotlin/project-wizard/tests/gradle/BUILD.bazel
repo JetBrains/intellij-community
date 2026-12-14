@@ -59,7 +59,6 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//libraries/kotlin/reflect",
-        "//libraries/junit4",
         "//platform/analysis-api:analysis",
         "//platform/code-style-api:codeStyle",
         "//platform/core-api:core",

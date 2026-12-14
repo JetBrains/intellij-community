@@ -4,12 +4,16 @@ package org.jetbrains.kotlin.tools.projectWizard.wizard
 import com.intellij.application.options.CodeStyle
 import com.intellij.ide.projectWizard.NewProjectWizardConstants.Language.JAVA
 import com.intellij.ide.projectWizard.NewProjectWizardConstants.Language.KOTLIN
-import com.intellij.ide.projectWizard.NewProjectWizardTestCase
+import com.intellij.ide.projectWizard.NewProjectWizard
 import com.intellij.ide.projectWizard.ProjectWizardJdkIntent
+import com.intellij.ide.projectWizard.createModuleFromTemplateBlocking
+import com.intellij.ide.projectWizard.createProjectFromTemplateBlocking
+import com.intellij.ide.projectWizard.projectWizardFixture
 import com.intellij.ide.wizard.NewProjectWizardBaseData.Companion.baseData
 import com.intellij.ide.wizard.NewProjectWizardStep
 import com.intellij.java.library.getMavenCoordinates
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
@@ -21,6 +25,8 @@ import com.intellij.openapi.projectRoots.SimpleJavaSdkType
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.ProjectRootManager
+import com.intellij.openapi.roots.ui.configuration.DefaultModulesProvider
+import com.intellij.openapi.roots.ui.configuration.ModulesProvider
 import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.util.Disposer
@@ -35,10 +41,16 @@ import com.intellij.testFramework.TestObservation
 import com.intellij.testFramework.assertEqualsToFile
 import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.junit5.fixture.testNameFixture
 import com.intellij.testFramework.useProject
 import com.intellij.ui.UiInterceptors
 import com.intellij.ui.UiInterceptors.UiInterceptor
 import com.intellij.util.SystemProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.jetbrains.kotlin.config.ApiVersion
@@ -63,23 +75,42 @@ import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.tools.projectWizard.IntelliJKotlinNewProjectWizardData.Companion.kotlinData
 import org.jetbrains.kotlin.tools.projectWizard.Versions
 import org.jetbrains.kotlin.tools.projectWizard.wizard.ui.StdlibVersionChooserDialog
-import org.junit.Assert.assertNotEquals
-import org.junit.Rule
-import org.junit.rules.TestName
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.net.URL
 import kotlin.time.Duration.Companion.minutes
 
+@TestApplication
 @TestRoot("project-wizard/tests")
 @TestMetadata("testData")
-class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
+class IntelliJKotlinNewProjectWizardTest {
     companion object {
         private const val ONBOARDING_TIPS_SEARCH_STR = "with your caret at the highlighted text"
+
+        private val projectFixture = projectFixture(openAfterCreation = true)
     }
 
-    @Rule
-    @JvmField
-    val testName: TestName = TestName()
+    private val contentRootFixture = tempPathFixture()
+    private val contentRootPath by contentRootFixture
+
+    // the wizard of each project and module gets the content root as its directory, as in `NewProjectWizardTestCase`
+    private val wizards by projectWizardFixture(projectFixture, contentRootFixture) { project, _ ->
+        val modulesProvider = if (project == null) ModulesProvider.EMPTY_MODULES_PROVIDER else DefaultModulesProvider(project)
+        NewProjectWizard(project, modulesProvider, contentRootPath.toString())
+    }
+
+    private val testName by testNameFixture()
+
+    private val contentRoot: File
+        get() = contentRootPath.toFile()
 
     private lateinit var mySdk: Sdk
     private lateinit var otherSdk: Sdk
@@ -109,15 +140,16 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
             val relativePath = testFolderPath.toPath().relativize(f.toPath()).toString().removeSuffix(".after")
             val pathInProject = File(contentRoot, relativePath)
             assertTrue(
+                pathInProject.exists() && pathInProject.isFile,
                 "Expected ${outputName} file to exist in output, but it could not be found.",
-                pathInProject.exists() && pathInProject.isFile
             )
             assertEqualsToFile("Expected correct file after generation", f, pathInProject.readText())
         }
     }
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUp() {
+        wizards.removeOtherSdks()
         testDisposable = Disposer.newDisposable()
         kotlinVersion = IdeKotlinVersion.parse(Versions.KOTLIN.text).getOrThrow()
         copyTestData()
@@ -129,21 +161,21 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
             jdkTable.addJdk(mySdk, testDisposable)
             jdkTable.addJdk(otherSdk, testDisposable)
         }
-        IndexingTestUtil.waitUntilIndexesAreReady(project)
+        IndexingTestUtil.waitUntilIndexesAreReady(wizards.project)
     }
 
-    override fun tearDown() {
+    @AfterEach
+    fun tearDown() {
         runAll(
             // needed because creating Kotlin projects alters the code style
             { CodeStyle.getDefaultSettings().clearCodeStyleSettings() },
             { KotlinSdkType.removeKotlinSdkInTests() },
             { Disposer.dispose(testDisposable) },
-            { super.tearDown() }
         )
     }
 
     private fun getTestFolderName(): String {
-        return name.removePrefix("test").decapitalizeAsciiOnly()
+        return testName.removePrefix("test").decapitalizeAsciiOnly()
     }
 
     private fun getTestDataFolder(): File {
@@ -177,8 +209,8 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         useCompactProjectStructure: Boolean = true
     ): Project {
         return timeoutRunBlocking(1.minutes) {
-            TestObservation.awaitProjectActivity(myProject) {
-                createProjectFromTemplate(KOTLIN) {
+            TestObservation.awaitProjectActivity(wizards.project) {
+                wizards.createProjectFromTemplate(KOTLIN) {
                     it.setWizardData(
                         name = name,
                         relativePath = "",
@@ -222,7 +254,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
 
     private fun Project.assertHasKotlinJavaRuntime() {
         val kotlinRuntime = findLibrary("KotlinJavaRuntime")
-        assertNotNull("Project should contain Kotlin runtime", kotlinRuntime)
+        assertNotNull(kotlinRuntime, "Project should contain Kotlin runtime")
         assertEquals("kotlin-stdlib", kotlinRuntime!!.getMavenCoordinates()?.artifactId)
     }
 
@@ -273,7 +305,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         useCompactProjectStructure: Boolean = true,
         sdk: Sdk = mySdk
     ): Module {
-        val module = createModuleFromTemplate(this, KOTLIN) {
+        val module = wizards.createModuleFromTemplateBlocking(this, KOTLIN) {
             (it as NewProjectWizardStep).setWizardData(
                 name = name,
                 relativePath = relativePath,
@@ -299,49 +331,52 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         val testResourceSource = sourceFolders.find { it.rootType == JavaResourceRootType.TEST_RESOURCE }
         assertNotNull(testResourceSource)
         if (useCompactProjectStructure) {
-            assertTrue("src folder should exist", resolvePathInProject("$pathToModule/src").exists())
+            assertTrue(resolvePathInProject("$pathToModule/src").exists(), "src folder should exist")
             assertSamePath(resolvePathInProject("$pathToModule/src").path, URL(mainSource!!.url).path)
             assertSamePath(resolvePathInProject("$pathToModule/resources").path, URL(resourceSource!!.url).path)
             assertSamePath(resolvePathInProject("$pathToModule/test").path, URL(testSource!!.url).path)
             assertSamePath(resolvePathInProject("$pathToModule/testResources").path, URL(testResourceSource!!.url).path)
 
-            assertFalse("src/main folder should not exist", resolvePathInProject("$pathToModule/src/main").exists())
-            assertFalse("src/test folder should not exist", resolvePathInProject("$pathToModule/src/test").exists())
+            assertFalse(resolvePathInProject("$pathToModule/src/main").exists(), "src/main folder should not exist")
+            assertFalse(resolvePathInProject("$pathToModule/src/test").exists(), "src/test folder should not exist")
 
             // These folders are not created when using the compact structure, only the JPS source roots are registered
-            assertFalse("resources folder should not exist", resolvePathInProject("$pathToModule/resources").exists())
-            assertFalse("test folder should not exist", resolvePathInProject("$pathToModule/test").exists())
-            assertFalse("testResources folder should not exist", resolvePathInProject("$pathToModule/testResources").exists())
+            assertFalse(resolvePathInProject("$pathToModule/resources").exists(), "resources folder should not exist")
+            assertFalse(resolvePathInProject("$pathToModule/test").exists(), "test folder should not exist")
+            assertFalse(resolvePathInProject("$pathToModule/testResources").exists(), "testResources folder should not exist")
         } else {
-            assertTrue("src folder should exist", resolvePathInProject("$pathToModule/src/main/kotlin").exists())
-            assertTrue("test folder should exist", resolvePathInProject("$pathToModule/src/test/kotlin").exists())
+            assertTrue(resolvePathInProject("$pathToModule/src/main/kotlin").exists(), "src folder should exist")
+            assertTrue(resolvePathInProject("$pathToModule/src/test/kotlin").exists(), "test folder should exist")
             assertSamePath(resolvePathInProject("$pathToModule/src/main/kotlin").path, URL(mainSource!!.url).path)
             assertSamePath(resolvePathInProject("$pathToModule/src/main/resources").path, URL(resourceSource!!.url).path)
             assertSamePath(resolvePathInProject("$pathToModule/src/test/kotlin").path, URL(testSource!!.url).path)
             assertSamePath(resolvePathInProject("$pathToModule/src/test/resources").path, URL(testResourceSource!!.url).path)
 
-            assertFalse("Java folder should not exist", resolvePathInProject("$pathToModule/src/main/java").exists())
-            assertFalse("Java test folder should not exist", resolvePathInProject("$pathToModule/src/test/java").exists())
-            assertFalse("compact resources folder should not exist", resolvePathInProject("$pathToModule/resources").exists())
-            assertFalse("compact test folder should not exist", resolvePathInProject("$pathToModule/test").exists())
-            assertFalse("compact testResources folder should not exist", resolvePathInProject("$pathToModule/testResources").exists())
+            assertFalse(resolvePathInProject("$pathToModule/src/main/java").exists(), "Java folder should not exist")
+            assertFalse(resolvePathInProject("$pathToModule/src/test/java").exists(), "Java test folder should not exist")
+            assertFalse(resolvePathInProject("$pathToModule/resources").exists(), "compact resources folder should not exist")
+            assertFalse(resolvePathInProject("$pathToModule/test").exists(), "compact test folder should not exist")
+            assertFalse(resolvePathInProject("$pathToModule/testResources").exists(), "compact testResources folder should not exist")
         }
     }
 
     // New project tests
 
+    @Test
     fun testSimpleProject() {
         runProjectTestCase(addSampleCode = false, useCompactProjectStructure = false) {
-            assertFalse("Sample file should not exist", resolvePathInProject("project/src/Main.kt").exists())
+            assertFalse(resolvePathInProject("project/src/Main.kt").exists(), "Sample file should not exist")
         }
     }
 
+    @Test
     fun testSimpleProjectCompact() {
         runProjectTestCase(addSampleCode = false, useCompactProjectStructure = true) {
-            assertFalse("Sample file should not exist", resolvePathInProject("project/src/Main.kt").exists())
+            assertFalse(resolvePathInProject("project/src/Main.kt").exists(), "Sample file should not exist")
         }
     }
 
+    @Test
     fun testSampleCode() {
         runProjectTestCase(addSampleCode = true, useCompactProjectStructure = false) { _ ->
             val mainFile = getOutputFile("project/src/main/kotlin/Main.kt")
@@ -352,6 +387,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testSampleCodeCompact() {
         runProjectTestCase(addSampleCode = true, useCompactProjectStructure = true) { _ ->
             val mainFile = getOutputFile("project/src/Main.kt")
@@ -362,6 +398,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testSampleCodeRawOnboardingTips() {
         Registry.get("doc.onboarding.tips.render").withValue(false) {
             runProjectTestCase(addSampleCode = true, useCompactProjectStructure = true) { _ ->
@@ -376,6 +413,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
 
     // New module tests
 
+    @Test
     fun testSimpleNewModule() {
         createProjectWithData().useProject { project ->
             project.createModuleWithData("module", "project", useCompactProjectStructure = false)
@@ -390,6 +428,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testSimpleNewModuleCompact() {
         createProjectWithData().useProject { project ->
             project.createModuleWithData("module", "project", useCompactProjectStructure = true)
@@ -404,6 +443,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testNewModuleSampleCode() {
         createProjectWithData().useProject { project ->
             project.createModuleWithData("module", "project", addSampleCode = true)
@@ -413,16 +453,17 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
             project.checkKotlinSettings()
             assertCorrectContent()
             assertModules(project, "project", "module")
-            assertTrue("src folder should exist", resolvePathInProject("project/module/src").exists())
+            assertTrue(resolvePathInProject("project/module/src").exists(), "src folder should exist")
         }
     }
 
     private fun createJavaProject(): Project {
-        return createProjectFromTemplate(JAVA) { step ->
+        return wizards.createProjectFromTemplateBlocking(JAVA) { step ->
             step.baseData!!.name = "project"
         }
     }
 
+    @Test
     fun testNewModuleNoExistingRuntime() {
         // Simple Java project without runtime
         createJavaProject().useProject { project ->
@@ -443,18 +484,24 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
     }
 
     private fun Project.createKotlinLibrary(libraryName: String = "SomeOtherRuntimeName", addToModule: String?) {
-        WriteAction.run<Throwable> {
-            val libraryTable = LibraryTablesRegistrar.getInstance().getLibraryTable(this).modifiableModel
-            val newLibrary = libraryTable.createLibrary(libraryName)
-            libraryTable.commit()
+        // addDependency calls invokeAndWait, which a background write action does not allow
+        timeoutRunBlocking {
+            withContext(Dispatchers.EDT) {
+                WriteAction.run<Throwable> {
+                    val libraryTable = LibraryTablesRegistrar.getInstance().getLibraryTable(this@createKotlinLibrary).modifiableModel
+                    val newLibrary = libraryTable.createLibrary(libraryName)
+                    libraryTable.commit()
 
-            newLibrary.modifiableModel.apply { addKotlinLibraryRoots() }.commit()
-            addToModule?.let {
-                modules.first { it.name == addToModule }.addDependency(newLibrary)
+                    newLibrary.modifiableModel.apply { addKotlinLibraryRoots() }.commit()
+                    addToModule?.let {
+                        modules.first { it.name == addToModule }.addDependency(newLibrary)
+                    }
+                }
             }
         }
     }
 
+    @Test
     fun testAddKotlinRuntimeWithoutDependencyOnProjectLibrary() {
         createJavaProject().useProject { project ->
             project.createKotlinLibrary(addToModule = null)
@@ -467,6 +514,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testNewModuleSingleOtherRuntime() {
         createJavaProject().useProject { project ->
             project.createKotlinLibrary(addToModule = "project")
@@ -481,15 +529,17 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testNewModuleMultipleOtherRuntimes() {
         createJavaProject().useProject { project ->
             project.createKotlinLibrary(libraryName = "SomeOtherRuntimeName", addToModule = "project")
             project.createKotlinLibrary(libraryName = "SecondLibrary", addToModule = "project")
             IndexingTestUtil.waitUntilIndexesAreReady(project)
             project.assertDoesNotHaveKotlinJavaRuntime()
+            val dialogDisposable = Disposer.newDisposable("StdlibVersionChooserDialog")
             UiInterceptors.register(object : UiInterceptor<StdlibVersionChooserDialog>(StdlibVersionChooserDialog::class.java) {
                 override fun doIntercept(dialog: StdlibVersionChooserDialog) {
-                    Disposer.register(testRootDisposable, dialog.disposable)
+                    Disposer.register(dialogDisposable, dialog.disposable)
                     val libraries = dialog.availableLibraries
                     assertEquals(2, libraries.size)
                     assertEquals(setOf("SecondLibrary", "SomeOtherRuntimeName"), libraries.map { it.value.libraryName }.toSet())
@@ -501,10 +551,17 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
                 project.assertHasOfficialCodeStyle()
             } finally {
                 UiInterceptors.clear()
+                // DialogWrapper.dispose requires the EDT
+                timeoutRunBlocking {
+                    withContext(Dispatchers.EDT) {
+                        Disposer.dispose(dialogDisposable)
+                    }
+                }
             }
         }
     }
 
+    @Test
     fun testNewModuleExistingModuleLevelKotlinLibrary() {
         createJavaProject().useProject { project ->
             WriteAction.run<Throwable> {
@@ -523,6 +580,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testKeepExistingKotlinSettings() {
         createProjectWithData().useProject { project ->
             project.updateKotlinSettings("11", "1.8", "1.7")
@@ -533,6 +591,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testInheritProjectSdk() {
         createProjectWithData().useProject { project ->
             val createdModule = project.createModuleWithData("module", "project")
@@ -545,6 +604,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testCustomModuleSdk() {
         createProjectWithData().useProject { project ->
             val createdModule = project.createModuleWithData("module", "project", sdk = otherSdk)
@@ -557,6 +617,7 @@ class IntelliJKotlinNewProjectWizardTest : NewProjectWizardTestCase() {
         }
     }
 
+    @Test
     fun testKeepObsoleteCodeStyle() {
         createProjectWithData().useProject { project ->
             ProjectCodeStyleImporter.apply(project, KotlinObsoleteCodeStyle.INSTANCE)
