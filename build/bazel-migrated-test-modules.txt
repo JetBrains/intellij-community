@@ -61,7 +61,6 @@ intellij.vcs.hg.tests
 intellij.vcs.svn.tests
 intellij.xml.tests.js
 language-server.*
-intellij.agentGuidelines.tests
 intellij.air.frontend.session.view.tests
 intellij.ant.jps.tests
 intellij.ant.tests

@@ -338,10 +338,9 @@ describe('render-guides skills', () => {
     }
   })
 
-  // NOTE: The committed-skill-output freshness / collision check lives in the Kotlin test
-  // `AgentGuidelinesConsistencyTest.committed skill outputs are up to date and free of source collisions`,
-  // which runs as `//tests/agentGuidelines:agentGuidelines-tests_test` in the smoke suite on CI. Keep it the single
-  // source of truth for that invariant. The tests below still exercise the generator's rendering behavior directly.
+  // NOTE: `//tests/agentGuidelines:skills_test` checks the committed skill outputs in the smoke suite on CI. It runs
+  // `renderSkillsUnder` on a copy of the skill trees, so the renderer is the only implementation of the skill rules.
+  // The tests below exercise the rendering behavior directly.
 
   it('in ULTIMATE, keeps ultimate-only sources and cleans stale generated dirs', async () => {
     const {rootDir, communitySourceDir, agentsDir} = createFixture()

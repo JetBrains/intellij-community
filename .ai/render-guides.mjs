@@ -948,7 +948,7 @@ function rewriteRelativePaths(text, sourceDir, targetDir, skillsSourceRoot = dir
 /**
  * Writes a generated SKILL.md that embeds the full source content (with a generated marker).
  */
-async function writeSkillStub(targetDir, skillDirName, sourceContent, sourcePath) {
+async function writeSkillStub(targetDir, skillDirName, sourceContent, sourcePath, rootDir) {
   const skillDir = join(targetDir, skillDirName);
   await mkdir(skillDir, {recursive: true});
 
@@ -976,7 +976,7 @@ async function writeSkillStub(targetDir, skillDirName, sourceContent, sourcePath
   }
 
   const targetPath = join(skillDir, "SKILL.md");
-  const relSource = toPosixPath(relative(repoRoot, sourcePath));
+  const relSource = toPosixPath(relative(rootDir, sourcePath));
   const frontmatter = extractFrontmatter(sourceContent);
   let body = frontmatter ? sourceContent.slice(frontmatter.length).replace(/^\n+/, "") : sourceContent;
   if (sourceDir !== skillDir) {
@@ -1054,6 +1054,7 @@ async function planSkillOutputs(options = {}) {
 }
 
 export async function renderSkills(options = {}) {
+  const {rootDir = repoRoot} = options;
   const {edition, descriptionBytes, targetDirs, stubs, indexes} = await planSkillOutputs(options);
 
   // Remove stale generated stubs no longer represented by current sources.
@@ -1063,7 +1064,7 @@ export async function renderSkills(options = {}) {
   }
 
   for (const {targetDir, dirName, content, sourcePath} of stubs) {
-    await writeSkillStub(targetDir, dirName, content, sourcePath);
+    await writeSkillStub(targetDir, dirName, content, sourcePath, rootDir);
   }
 
   for (const {dir, skills} of indexes) {
@@ -1071,6 +1072,19 @@ export async function renderSkills(options = {}) {
   }
 
   return {edition, descriptionBytes};
+}
+
+/**
+ * Renders the skill outputs of the checkout copy under `rootDir` in place. `//tests/agentGuidelines:skills_test` calls
+ * it on a copy of the skill trees. A copy that the call changes holds stale outputs.
+ */
+export async function renderSkillsUnder(rootDir, edition) {
+  return await renderSkills({
+    communitySourceDir: join(rootDir, "community", ".agents", "skills"),
+    agentsDir: join(rootDir, ".agents", "skills"),
+    edition,
+    rootDir,
+  });
 }
 
 /**

@@ -72,6 +72,12 @@ exports_files(
     visibility = ["//visibility:public"],
 )
 
+# The renderer of the skill outputs, which `//tests/agentGuidelines:skills_test` of the ultimate root runs.
+exports_files(
+    [".ai/render-guides.mjs"],
+    visibility = ["//visibility:public"],
+)
+
 # The community skill sources, which `//tests/agentGuidelines` of the ultimate root checks.
 source_tree_files(
     name = "skills_tree_files",

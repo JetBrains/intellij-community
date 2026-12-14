@@ -194,11 +194,14 @@ If placeholders remain after rendering, the renderer fails fast.
 ## Validation and tests
 
 - Renderer test: `community/.ai/render-guides.test.mjs`
+- Skill output check: `//tests/agentGuidelines:skills_test` of the ultimate root. It runs `renderSkillsUnder` on a
+  copy of the skill trees and fails when the render changes a committed file. The smoke builds on CI run it.
 
 Run:
 
 ```bash
 node --test community/.ai/render-guides.test.mjs
+./bazel.cmd test //tests/agentGuidelines:skills_test
 ```
 
 ## Troubleshooting
