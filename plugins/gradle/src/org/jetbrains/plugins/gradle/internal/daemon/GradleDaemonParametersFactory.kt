@@ -36,9 +36,7 @@ fun getDaemonParameters(layout: BuildLayoutParameters): DaemonParameters {
       GradleVersionUtil.isCurrentGradleAtLeast("6.6") -> daemonParameters6Dot6(layout)
       GradleVersionUtil.isCurrentGradleAtLeast("6.4") -> daemonParameters6Dot4(layout)
       GradleVersionUtil.isCurrentGradleAtLeast("6.3") -> daemonParameters6Dot3(layout)
-      GradleVersionUtil.isCurrentGradleAtLeast("6.0") -> daemonParameters6Dot0(layout)
-      GradleVersionUtil.isCurrentGradleAtLeast("5.3") -> daemonParameters5Dot3(layout)
-      else -> daemonParametersPre5Dot3(layout)
+      else -> daemonParameters6Dot0(layout)
     }
   }
   catch (e: ReflectiveOperationException) {
@@ -216,29 +214,6 @@ private fun daemonParameters6Dot0(layout: BuildLayoutParameters): DaemonParamete
     FileCollectionFactory::class.java
   )
   return daemonParametersConstructor.newInstance(layout, factory)
-}
-
-/**
- * DaemonParameters(BuildLayoutParameters, FileCollectionFactory) with DefaultFileCollectionFactory constructor with no parameters
- */
-private fun daemonParameters5Dot3(layout: BuildLayoutParameters): DaemonParameters {
-  val daemonParametersConstructor = DaemonParameters::class.java.getConstructor(
-    BuildLayoutParameters::class.java,
-    FileCollectionFactory::class.java
-  )
-  return daemonParametersConstructor.newInstance(
-    layout,
-    DefaultFileCollectionFactory::class.java.getConstructor().newInstance()
-  )
-}
-
-/**
- * DaemonParameters(BuildLayoutParameters)
- */
-private fun daemonParametersPre5Dot3(layout: BuildLayoutParameters): DaemonParameters {
-  return DaemonParameters::class.java
-    .getConstructor(BuildLayoutParameters::class.java)
-    .newInstance(layout)
 }
 
 private fun getPatternSetFactoryPre8dot14(): Factory<PatternSet> {

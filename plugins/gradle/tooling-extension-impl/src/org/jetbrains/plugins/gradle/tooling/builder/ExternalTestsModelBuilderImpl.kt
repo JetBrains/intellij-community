@@ -14,7 +14,6 @@ import org.jetbrains.plugins.gradle.model.tests.ExternalTestsModel
 import org.jetbrains.plugins.gradle.tooling.Message
 import org.jetbrains.plugins.gradle.tooling.ModelBuilderContext
 import org.jetbrains.plugins.gradle.tooling.ModelBuilderService
-import java.io.File
 
 class ExternalTestsModelBuilderImpl : ModelBuilderService {
   override fun canBuild(modelName: String?): Boolean {
@@ -37,7 +36,7 @@ class ExternalTestsModelBuilderImpl : ModelBuilderService {
     val taskToClassesDirs = LinkedHashMap<Test, MutableSet<String>>()
     val tasks = project.tasks.withType(Test::class.javaObjectType)
     for (task in tasks) {
-      taskToClassesDirs[task] = getClassesDirs(task)
+      taskToClassesDirs[task] = LinkedHashSet(getPaths(task.testClassesDirs))
     }
     val sourceSetContainer = JavaPluginUtil.getSourceSetContainer(project) ?: return emptyList()
     val classesDirToSourceDirs = LinkedHashMap<String, MutableSet<String>>()
@@ -72,20 +71,6 @@ class ExternalTestsModelBuilderImpl : ModelBuilderService {
       testSourceMappings.add(defaultExternalTestSourceMapping)
     }
     return testSourceMappings
-  }
-
-  private fun getClassesDirs(test: Test): MutableSet<String> {
-    val testClassesDirs = LinkedHashSet<String>()
-    if (test.hasProperty("testClassesDirs")) {
-      testClassesDirs.addAll(getPaths(test.testClassesDirs))
-    }
-    else if (test.hasProperty("testClassesDir")) {
-      val testClassesDir: File? = test.property("testClassesDir") as? File
-      if (testClassesDir != null) {
-        testClassesDirs.add(testClassesDir.absolutePath)
-      }
-    }
-    return testClassesDirs
   }
 
   private fun getPaths(files: FileCollection): MutableSet<String> {

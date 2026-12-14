@@ -11,7 +11,6 @@ import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
-import org.gradle.cli.CommandLineArgumentException;
 import org.gradle.tooling.UnsupportedVersionException;
 import org.gradle.tooling.model.build.BuildEnvironment;
 import org.jetbrains.annotations.ApiStatus.Internal;
@@ -21,7 +20,6 @@ import org.jetbrains.plugins.gradle.issue.GradleIssueChecker;
 import org.jetbrains.plugins.gradle.issue.GradleIssueData;
 import org.jetbrains.plugins.gradle.issue.GradleIssueFailure;
 import org.jetbrains.plugins.gradle.service.execution.GradleExecutionErrorHandler;
-import org.jetbrains.plugins.gradle.service.notification.OpenGradleSettingsCallback;
 
 import java.io.FileNotFoundException;
 import java.io.PrintWriter;
@@ -91,15 +89,6 @@ public class BaseProjectImportErrorHandler extends AbstractProjectImportErrorHan
     }
 
     final String rootCauseMessage = rootCause.getMessage();
-    // CommandLineArgumentException class can be loaded by different classloaders
-    if (rootCause.getClass().getName().equals(CommandLineArgumentException.class.getName())) {
-      if (StringUtil.contains(rootCauseMessage, "Unknown command-line option '--include-build'")) {
-        String msg = String.format(
-          "Gradle composite build support available for Gradle 3.1 or better version (<a href=\"%s\">Fix Gradle settings</a>)",
-          OpenGradleSettingsCallback.ID);
-        return createUserFriendlyError(msg, location, OpenGradleSettingsCallback.ID);
-      }
-    }
 
     if (rootCause instanceof ClassNotFoundException) {
       String msg = String.format("Unable to load class '%1$s'.", rootCauseMessage) + EMPTY_LINE +

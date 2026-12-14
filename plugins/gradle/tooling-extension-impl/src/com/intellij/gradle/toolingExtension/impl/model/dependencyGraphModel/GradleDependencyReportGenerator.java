@@ -141,11 +141,9 @@ public class GradleDependencyReportGenerator {
 
     node.setResolutionState(ResolutionState.RESOLVED);
     ComponentSelectionReason selectionReason = resolvedComponent.getSelectionReason();
-    if (DefaultGroovyMethods.asBoolean(DefaultGroovyMethods.hasProperty(selectionReason, "descriptions"))) {
-      List<? extends ComponentSelectionDescriptor> descriptions = selectionReason.getDescriptions();
-      if (!descriptions.isEmpty()) {
-        node.setSelectionReason(DefaultGroovyMethods.last(descriptions).getDescription());
-      }
+    List<? extends ComponentSelectionDescriptor> descriptions = selectionReason.getDescriptions();
+    if (!descriptions.isEmpty()) {
+      node.setSelectionReason(DefaultGroovyMethods.last(descriptions).getDescription());
     }
 
     added.put(id, node);
