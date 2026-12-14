@@ -280,10 +280,10 @@ private class ReasonHtmlBuilder(
       ))
       .toFragment()
     val builder = HtmlBuilder().append(title).append(chain(buildChainRows(evidence.dependency, evidence.kind)))
-    evidence.rpc?.let { rpc ->
+    evidence.lightExclusion?.let { exclusion ->
       builder
-        .append(HtmlChunk.div().addRaw(DevKitBundle.message("inlay.split.mode.reason.popup.marker.rpc", code(RPC_MODULE_NAME))))
-        .append(chain(buildChainRows(rpc, kind = null)))
+        .append(HtmlChunk.div().addRaw(DevKitBundle.message("inlay.split.mode.reason.popup.marker.rpc", code(exclusion.name))))
+        .append(chain(buildChainRows(exclusion, kind = null)))
     }
     return builder.toFragment()
   }
