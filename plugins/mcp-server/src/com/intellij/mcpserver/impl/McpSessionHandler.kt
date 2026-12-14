@@ -19,6 +19,7 @@ import com.intellij.mcpserver.McpToolSideEffectEvent
 import com.intellij.mcpserver.McpToolsProvider
 import com.intellij.mcpserver.McpToolset
 import com.intellij.mcpserver.ToolCallListener
+import com.intellij.mcpserver.checkProjectTrusted
 import com.intellij.mcpserver.impl.util.network.httpRequestOrNull
 import com.intellij.mcpserver.impl.util.projectPathParameterName
 import com.intellij.mcpserver.mcpCallInfoOrNull
@@ -403,6 +404,8 @@ internal class McpSessionHandler(
                         val sideEffectEvents = mutableListOf<McpToolSideEffectEvent>()
                         @Suppress("IncorrectCancellationExceptionHandling")
                         try {
+                            additionalData.project?.let { checkProjectTrusted(it) }
+
                             application.messageBus.syncPublisher(ToolCallListener.TOPIC)
                                 .beforeMcpToolCall(mcpTool.descriptor, additionalData)
 
