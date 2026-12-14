@@ -214,6 +214,8 @@ data class EelFileSystem(
       .filter { sdk ->
         if (sdk.isCondaVirtualEnv) return@filter false
         if (sdk.sdkAdditionalData is PyRemoteSdkAdditionalDataMarker) return@filter false
+        // An SDK without Python data is broken: the dialog cannot apply it.
+        if (sdk.sdkAdditionalData !is PythonSdkAdditionalData) return@filter false
 
         try {
           val associatedModulePath = sdk.associatedModulePath?.let { Path(it) } ?: return@filter true
