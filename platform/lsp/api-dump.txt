@@ -398,6 +398,7 @@ f:com.intellij.platform.lsp.api.customization.LspHoverDisabled
 c:com.intellij.platform.lsp.api.customization.LspHoverSupport
 - com.intellij.platform.lsp.api.customization.LspHoverCustomizer
 - <init>():V
+- resolveLinkLocation(java.lang.String):org.eclipse.lsp4j.Location
 - shouldAskServerForHover(com.intellij.openapi.vfs.VirtualFile):Z
 f:com.intellij.platform.lsp.api.customization.LspInheritanceMarker
 - <init>(com.intellij.platform.lsp.api.customization.LspInheritanceMarkerKind,java.lang.String,org.eclipse.lsp4j.SymbolKind,java.util.List):V

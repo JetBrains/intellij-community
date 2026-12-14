@@ -3,12 +3,12 @@ package com.intellij.platform.lsp.impl.features.documentation
 import com.intellij.codeInsight.CodeInsightBundle
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.model.Pointer
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.backend.documentation.DocumentationResult
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.documentation.DocumentationTargetProvider
 import com.intellij.platform.backend.presentation.TargetPresentation
+import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.customization.LspHoverSupport
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
@@ -49,17 +49,18 @@ internal class LspDocumentationTargetProvider : DocumentationTargetProvider {
         val presentableText =
           textRangeAndMarkupContent.textRange.takeIf { it.length > 0 && it.endOffset <= hostPsiFile.textLength }
             ?.substring(hostPsiFile.text)
-        LspDocumentationTarget(presentableText, textRangeAndMarkupContent.markupContent, project)
+        LspDocumentationTarget(presentableText, textRangeAndMarkupContent.markupContent, lspClient)
       }
     }
   }
 }
 
+/** The hover of [lspClient]. [LspDocumentationLinkHandler] handles the links in it. */
 private class LspDocumentationTarget(
   private val presentableText: @NlsSafe String?,
   private val markupContent: MarkupContent,
-  private val project: Project,
-) : DocumentationTarget {
+  override val lspClient: LspClient,
+) : LspHoverTarget {
   override fun createPointer() = Pointer.hardPointer(this)
 
   override fun computePresentation(): TargetPresentation =
@@ -70,5 +71,5 @@ private class LspDocumentationTarget(
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   override fun computeDocumentation(): DocumentationResult =
     createLspDocumentationData(markupContent)
-      .toQuickDocHtml(project)
+      .toQuickDocHtml(lspClient.project)
 }

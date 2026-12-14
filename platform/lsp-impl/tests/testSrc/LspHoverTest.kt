@@ -1,10 +1,16 @@
 package com.intellij.platform.lsp
 
 import com.intellij.lang.documentation.ide.IdeDocumentationTargetProvider
+import com.intellij.model.Pointer
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.documentation.DocumentationData
+import com.intellij.platform.backend.documentation.DocumentationTarget
+import com.intellij.platform.backend.documentation.impl.InternalLinkResult
+import com.intellij.platform.backend.documentation.impl.computeDocumentationAsync
+import com.intellij.platform.backend.documentation.impl.handleLink
+import com.intellij.platform.backend.documentation.impl.resolveLinkToTarget
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspHoverCustomizer
 import com.intellij.platform.lsp.api.customization.LspHoverSupport
@@ -16,9 +22,11 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.Hover
 import org.eclipse.lsp4j.HoverRegistrationOptions
+import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.MarkedString
 import org.eclipse.lsp4j.MarkupContent
 import org.eclipse.lsp4j.MarkupKind
@@ -28,10 +36,13 @@ import org.eclipse.lsp4j.Registration
 import org.eclipse.lsp4j.RegistrationParams
 import org.eclipse.lsp4j.jsonrpc.messages.Either
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
+
+private const val TARGET_LINK: String = "test:target"
 
 @TestApplication
 internal class LspHoverTest {
@@ -245,6 +256,66 @@ internal class LspHoverTest {
       assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.HOVER),
                    "Expected no textDocument/hover for a file that the customizer declines")
       assertTrue(targets.isEmpty(), "Expected no documentation targets for a file that the customizer declines")
+    }
+  }
+
+  @Nested
+  inner class HoverLinks {
+    private val targetLocation = Location("file:///library/Target.java", Range(Position(3, 4), Position(3, 4)))
+
+    private val fakeLspIntegration by hoverIntegrationFixture(object : LspCustomization() {
+      override val hoverCustomizer: LspHoverCustomizer = object : LspHoverSupport() {
+        override fun resolveLinkLocation(url: String): Location? = if (url == TARGET_LINK) targetLocation else null
+      }
+    })
+
+    private suspend fun hoverTarget(): Pointer<out DocumentationTarget> {
+      val virtualFile = codeInsightFixture.configureByText("links.txt", "hello world").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.HOVER, { it.textDocument.uri == fileUri }) {
+        Hover(MarkupContent(MarkupKind.MARKDOWN, "See [Target]($TARGET_LINK)"))
+      }
+      val offset = withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset }
+      val targets = readAction {
+        IdeDocumentationTargetProvider.getInstance(project).documentationTargets(codeInsightFixture.editor, codeInsightFixture.file, offset)
+      }
+      serverSession.awaitExpected()
+      return targets.single().createPointer()
+    }
+
+    @Test
+    fun `a resolved link shows the hover at its location`() = timeoutRunBlocking {
+      val hoverTarget = hoverTarget()
+      val linkTarget = checkNotNull(resolveLinkToTarget(hoverTarget, TARGET_LINK)) { "Expected the customizer to resolve the link" }
+
+      val serverSession = fakeLspIntegration.serverSession()
+      serverSession.expectRequest(serverSession.HOVER, { it.textDocument.uri == targetLocation.uri && it.position == Position(3, 4) }) {
+        Hover(MarkupContent(MarkupKind.PLAINTEXT, "Target documentation"))
+      }
+      val html = coroutineScope { computeDocumentationAsync(linkTarget).await() }?.html
+      serverSession.awaitExpected()
+
+      assertEquals("<div class='content'>Target documentation</div>", html)
+      readAction {
+        val target = linkTarget.dereference()!!
+        assertEquals("Target.java", target.computePresentation().presentableText)
+        assertNotNull(target.navigatable, "Expected navigation to the link location")
+      }
+    }
+
+    @Test
+    fun `an unresolved link of another scheme does not go to the browser`() = timeoutRunBlocking {
+      val result = handleLink(hoverTarget(), "command:vscode.open?%5B%5D")
+
+      assertTrue(result is InternalLinkResult.Updater, "Expected an update that keeps the page, got $result")
+    }
+
+    @Test
+    fun `a web link goes to the browser`() = timeoutRunBlocking {
+      val result = handleLink(hoverTarget(), "https://example.com")
+
+      assertEquals(InternalLinkResult.CannotResolve, result, "Expected the platform to open the link in the browser")
     }
   }
 

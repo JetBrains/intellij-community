@@ -110,6 +110,8 @@
               implementationClass="com.intellij.platform.lsp.impl.features.usages.LspUsageSearcher"/>
     <platform.backend.documentation.targetProvider id="LspDocumentationTargetProvider"
                                                    implementation="com.intellij.platform.lsp.impl.features.documentation.LspDocumentationTargetProvider"/>
+    <platform.backend.documentation.linkHandler
+        implementation="com.intellij.platform.lsp.impl.features.documentation.LspDocumentationLinkHandler"/>
     <formattingService id="LspFormattingService" implementation="com.intellij.platform.lsp.impl.features.formatter.LspFormattingService"/>
     <lang.importOptimizer language="" implementationClass="com.intellij.platform.lsp.impl.features.formatter.LspImportOptimizer" order="last"/>
     <lang.foldingBuilder language="" implementationClass="com.intellij.platform.lsp.impl.features.folding.LspFoldingBuilder"/>

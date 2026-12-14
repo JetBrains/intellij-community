@@ -18,26 +18,31 @@ data class TextRangeAndMarkupContent(val textRange: TextRange, val markupContent
       }
       else TextRange(offset, offset)
 
-      val markupContent = hover.contents.right
-      if (markupContent != null) {
-        if (markupContent.value.isNullOrBlank()) return null
-        return TextRangeAndMarkupContent(textRange, markupContent)
-      }
-
-      val markup = hover.contents.left!!.joinToString("\n\n") { markupOrMarkedString ->
-        if (markupOrMarkedString.isLeft) {
-          markupOrMarkedString.left
-        }
-        else {
-          val markedString = markupOrMarkedString.right!!
-          val codeSnippet = markedString.value
-          val language = markedString.language
-          "```${language ?: ""}\n$codeSnippet\n```"
-        }
-      }
-
-      if (markup.isBlank()) return null
-      return TextRangeAndMarkupContent(textRange, MarkupContent(MarkupKind.MARKDOWN, markup))
+      val markupContent = hoverMarkupContent(hover) ?: return null
+      return TextRangeAndMarkupContent(textRange, markupContent)
     }
   }
+}
+
+/** The contents of [hover] as one [MarkupContent], or null when the contents are blank. */
+internal fun hoverMarkupContent(hover: Hover): MarkupContent? {
+  val markupContent = hover.contents.right
+  if (markupContent != null) {
+    return markupContent.takeUnless { it.value.isNullOrBlank() }
+  }
+
+  val markup = hover.contents.left!!.joinToString("\n\n") { markupOrMarkedString ->
+    if (markupOrMarkedString.isLeft) {
+      markupOrMarkedString.left
+    }
+    else {
+      val markedString = markupOrMarkedString.right!!
+      val codeSnippet = markedString.value
+      val language = markedString.language
+      "```${language ?: ""}\n$codeSnippet\n```"
+    }
+  }
+
+  if (markup.isBlank()) return null
+  return MarkupContent(MarkupKind.MARKDOWN, markup)
 }
