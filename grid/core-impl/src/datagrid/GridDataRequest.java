@@ -10,7 +10,4 @@ import org.jetbrains.concurrency.AsyncPromise;
 public interface GridDataRequest extends UserDataHolder {
   @NotNull
   AsyncPromise<Void> getPromise();
-
-  interface Context {
-  }
 }
