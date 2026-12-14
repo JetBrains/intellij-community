@@ -2,12 +2,17 @@
 package org.jetbrains.plugins.gradle.util
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationInfo
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.util.Disposer
+import com.intellij.platform.testFramework.assertion.collectionAssertion.CollectionAssertions.assertNotEmpty
+import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.replaceService
 import com.intellij.util.lang.JavaVersion
 import org.gradle.util.GradleVersion
+import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilityDataParser
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilitySupportUpdater
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
 import org.junit.jupiter.api.Assertions
@@ -27,6 +32,14 @@ class GradleJvmSupportMatricesTest {
     private const val FUTURE_JAVA_VERSION = 100
     private const val BUNDLED_GRADLE_VERSION = "9.9.0"
     private const val LATEST_GRADLE_VERSION = "9.9.3"
+
+    private val IDE_VERSION_PATTERN = """"ideVersion"\s*:\s*"([^"-]+)""".toRegex()
+
+    private val VULNERABLE_GRADLE_VERSIONS = listOf(
+      // https://github.com/gradle/gradle/security/advisories/GHSA-3cfg-jpcr-gfp3
+      GradleVersion.version("7.0")..GradleVersion.version("8.14.6"),
+      GradleVersion.version("9.0.0")..GradleVersion.version("9.9.0"),
+    )
   }
 
   @TestDisposable
@@ -173,6 +186,46 @@ class GradleJvmSupportMatricesTest {
     assertEquals(LATEST_GRADLE_VERSION, suggestLatestSupportedGradleVersion(27))
 
     assertEquals(null, suggestLatestSupportedGradleVersion(FUTURE_JAVA_VERSION))
+  }
+
+  @Test
+  fun `test suggesting no vulnerable gradle version`() {
+    val compatibilityJson = javaClass.classLoader.getResource("compatibility/compatibility.json")!!.readText()
+    val ideVersions = IDE_VERSION_PATTERN.findAll(compatibilityJson).map { it.groupValues[1] }.toList()
+    assertNotEmpty(ideVersions)
+
+    runAll(ideVersions) { ideVersion ->
+      val testDisposable = Disposer.newDisposable()
+      try {
+        val state = GradleCompatibilityDataParser.parseVersionedJson(compatibilityJson, ideVersion)!!.also {
+          // The matrix replaces a state of another IDE version with the bundled one.
+          it.ideVersion = ApplicationInfo.getInstance().fullVersion
+        }
+        val matrix = GradleJvmSupportMatrix().also {
+          it.loadState(state)
+        }
+        ApplicationManager.getApplication().replaceService(GradleJvmSupportMatrix::class.java, matrix, testDisposable)
+
+        assertNoVulnerableGradleVersionSuggestions(ideVersion)
+      }
+      finally {
+        Disposer.dispose(testDisposable)
+      }
+    }
+  }
+
+  private fun assertNonVulnerable(gradleVersion: GradleVersion?, ideVersion: String, source: () -> String) {
+    if (gradleVersion == null) return
+
+    assertFalse(VULNERABLE_GRADLE_VERSIONS.any { gradleVersion.baseVersion in it }) {
+      "Vulnerable $gradleVersion is suggested by ${source()} for IDE $ideVersion"
+    }
+  }
+
+  private fun assertNoVulnerableGradleVersionSuggestions(ideVersion: String) {
+    assertNonVulnerable(GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea(), ideVersion) {
+      "suggestRecommendedGradleVersionByIdea()"
+    }
   }
 
   @Test
