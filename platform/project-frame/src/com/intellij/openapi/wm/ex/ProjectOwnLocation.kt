@@ -4,6 +4,7 @@ package com.intellij.openapi.wm.ex
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.ApiStatus.Experimental
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -33,5 +34,8 @@ fun guessProjectDirForUser(project: Project): VirtualFile? {
     return null
   }
   val directory = project.guessProjectDir() ?: return null
-  return if (isOwnLocationSuppressed(project) && directory.path == project.basePath) null else directory
+  val basePath = project.basePath
+  // The file system decides whether two paths name one directory: the letter case of the base path can differ from the file.
+  val isOwnDirectory = basePath != null && VfsUtilCore.pathEqualsTo(directory, basePath)
+  return if (isOwnDirectory && isOwnLocationSuppressed(project)) null else directory
 }

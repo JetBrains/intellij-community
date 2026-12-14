@@ -11,6 +11,8 @@ import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.fileChooser.impl.FileChooserUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
+import com.intellij.openapi.project.guessProjectDir
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
@@ -28,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
@@ -130,10 +133,29 @@ internal class ProjectOwnLocationSuppressedTest {
     }
   }
 
+  @Test
+  fun `a base path in another letter case is still the own directory of a project with no location`(): Unit = timeoutRunBlocking(TEST_TIMEOUT) {
+    assumeFalse(SystemInfo.isFileSystemCaseSensitive, "A case-sensitive file system has a directory for each letter case")
+    val directory = directory("$INTERNAL_DIR/chooser")
+    val internal = openAt(directory.resolveSibling("CHOOSER"))
+
+    withContext(Dispatchers.EDT) {
+      // the file of the directory has the letter case of the file system, and the base path has the letter case of the open
+      assertThat(internal.guessProjectDir()?.path).isNotEqualTo(internal.basePath).isEqualToIgnoringCase(internal.basePath)
+      assertThat(guessProjectDirForUser(internal)).isNull()
+      assertThat(FileChooserUtil.getProjectDir(internal)).isNull()
+    }
+  }
+
   private fun contextOf(project: Project) = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).build()
 
-  private suspend fun open(relativePath: String): Project {
-    val directory = withContext(Dispatchers.IO) { directoryFixture.get().resolve(relativePath).createDirectories() }
+  private suspend fun open(relativePath: String): Project = openAt(directory(relativePath))
+
+  private suspend fun directory(relativePath: String): Path = withContext(Dispatchers.IO) {
+    directoryFixture.get().resolve(relativePath).createDirectories()
+  }
+
+  private suspend fun openAt(directory: Path): Project {
     val options = OpenProjectTask(createTestOpenProjectOptions()) { isNewProject = true }
     val project = checkNotNull(ProjectManagerEx.getInstanceEx().openProjectAsync(directory, options)) { "No project opened at $directory" }
     openedProjects.add(project)
