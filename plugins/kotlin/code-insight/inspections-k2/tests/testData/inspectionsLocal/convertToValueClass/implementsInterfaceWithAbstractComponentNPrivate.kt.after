@@ -2,6 +2,7 @@
 // FIX: Convert to value class
 // CHOSEN_OPTION: No extra functions
 // COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
+// COMPILER_ARGUMENTS: -Xname-based-destructuring=only-syntax
 
 interface I { operator fun component2(): String }
 

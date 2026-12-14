@@ -20157,6 +20157,12 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("notApplicable_noNameBasedDestructuring.kt")
+            fun testNotApplicable_noNameBasedDestructuring() {
+                runTest("testData/inspectionsLocal/convertToValueClass/notApplicable_noNameBasedDestructuring.kt")
+            }
+
+            @Test
             @TestMetadata("notApplicable_notDataClass.kt")
             fun testNotApplicable_notDataClass() {
                 runTest("testData/inspectionsLocal/convertToValueClass/notApplicable_notDataClass.kt")

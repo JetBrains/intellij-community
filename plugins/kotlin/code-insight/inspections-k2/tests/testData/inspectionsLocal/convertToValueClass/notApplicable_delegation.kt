@@ -1,5 +1,6 @@
 // PROBLEM: none
 // COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
+// COMPILER_ARGUMENTS: -Xname-based-destructuring=only-syntax
 
 interface Named {
     fun name(): String

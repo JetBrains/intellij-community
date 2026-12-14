@@ -2,5 +2,6 @@
 // FIX: Convert to value class
 // CHOSEN_OPTION: No extra functions
 // COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
+// COMPILER_ARGUMENTS: -Xname-based-destructuring=only-syntax
 
 value class User(val firstName: String, val lastName: String)

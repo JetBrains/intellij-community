@@ -45,7 +45,7 @@ import org.jetbrains.kotlin.psi.classVisitor
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 
 // new feature support
-// requires -XXLanguage:+FullValueClasses
+// requires -XXLanguage:+FullValueClasses and -Xname-based-destructuring
 @ApiStatus.Internal
 class ConvertDataClassToValueClassInspection :
     KotlinApplicableInspectionBase<KtClass, ConvertDataClassToValueClassInspection.Context>() {
@@ -59,7 +59,8 @@ class ConvertDataClassToValueClassInspection :
 
     override fun isAvailableForFile(file: PsiFile): Boolean =
         super.isAvailableForFile(file) &&
-                file.languageVersionSettings.supportsFeature(LanguageFeature.FullValueClasses)
+                file.languageVersionSettings.supportsFeature(LanguageFeature.FullValueClasses) &&
+                file.languageVersionSettings.supportsFeature(LanguageFeature.NameBasedDestructuring)
 
     override fun buildVisitor(
         holder: ProblemsHolder,

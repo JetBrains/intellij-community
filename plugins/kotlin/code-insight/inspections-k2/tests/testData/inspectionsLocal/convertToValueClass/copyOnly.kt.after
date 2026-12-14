@@ -2,6 +2,7 @@
 // FIX: Convert to value class
 // CHOSEN_OPTION: Generate 'copy' function
 // COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
+// COMPILER_ARGUMENTS: -Xname-based-destructuring=only-syntax
 
 value class User(val firstName: String, val lastName: String) {
     fun copy(firstName: String = this.firstName, lastName: String = this.lastName): User = User(firstName, lastName)
