@@ -215,9 +215,9 @@ class GitUntrackedFilesHolder internal constructor(
       val (untracked, ignored) = refreshFiles(dirtyScope)
       activity.finished()
 
-      val newUntracked = untracked.filterNot(untrackedFiles::containsExplicitly)
       val filteredUntracked = removePathsUnderOtherRoots(untracked, "unversioned")
       val filteredIgnored = removePathsUnderOtherRoots(ignored, "ignored")
+      val newUntracked = filteredUntracked.filterNot(untrackedFiles::containsExplicitly)
 
       val (oldIgnored, newIgnored) = applyRefreshResult(filteredUntracked, filteredIgnored, dirtyScope)
 
