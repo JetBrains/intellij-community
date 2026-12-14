@@ -4,8 +4,8 @@ package com.intellij.python.sdk.backend
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.util.NlsSafe
+import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.flavors.PythonSdkFlavor
-import com.jetbrains.python.sdk.pySdkAdditionalData
 
 /**
  * Lets the tool that owns an interpreter write its short label, where the default one reads badly.
@@ -41,9 +41,12 @@ interface PythonInterpreterPresentationProvider {
     internal val EP: ExtensionPointName<PythonInterpreterPresentationProvider> =
       ExtensionPointName.create("Pythonid.interpreterPresentationProvider")
 
-    /** The short label the tool of [sdk] writes. It is `null` when the tool has no provider, or it keeps the default. */
+    /**
+     * The short label the tool of [sdk] writes. It is `null` when the tool has no provider, or it keeps the default, or
+     * [sdk] has no Python data.
+     */
     internal fun shortNameFor(sdk: Sdk): @NlsSafe String? {
-      val flavor = sdk.pySdkAdditionalData.flavor
+      val flavor = (sdk.sdkAdditionalData as? PythonSdkAdditionalData)?.flavor ?: return null
       return EP.extensionList.firstOrNull { it.flavorType.isInstance(flavor) }?.getShortName(sdk)
     }
   }

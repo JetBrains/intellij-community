@@ -16,9 +16,10 @@ import com.intellij.util.SystemProperties
 import com.jetbrains.python.PythonInfo
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyResult
+import com.jetbrains.python.parser.icons.PythonParserIcons
 import com.jetbrains.python.psi.LanguageLevel
+import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.isRunAsRootViaSudo
-import com.jetbrains.python.sdk.pySdkAdditionalData
 import org.jetbrains.annotations.Nls
 import javax.swing.Icon
 
@@ -29,11 +30,13 @@ import javax.swing.Icon
  * Detecting the environment does; that happened when the [PythonInterpreter] was obtained.
  */
 internal fun PythonInterpreter.buildItem(customName: String? = null): PyInterpreterItem {
+  val sdk = sdk
+  // An SDK without Python data is broken. The row flags it, so that the user can find and remove it.
+  val isBroken = sdk.sdkAdditionalData !is PythonSdkAdditionalData
   // One question, asked once: it carries both the version the row shows and the reason it is flagged.
-  val info = getPythonInfo()
+  val info = if (isBroken) PyResult.localizedError(message("python.sdk.broken.configuration", sdk.name)) else getPythonInfo()
   val problem = problemFrom(info)
 
-  val sdk = sdk
   val sudo = if (sdk.isRunAsRootViaSudo()) "[sudo]" else null
   // The version the interpreter reports about itself, which for an environment that states one is more exact than the
   // SDK's. A flagged interpreter has none to show, and the marker says why instead.
@@ -118,13 +121,14 @@ internal fun isNameDerivedFromHomePath(name: String, homePath: String?): Boolean
 }
 
 /**
- * The flavor icon, crossed out when [problem] says the interpreter cannot be used.
+ * The flavor icon, or the Python file icon for an SDK without Python data, crossed out when [problem] says the
+ * interpreter cannot be used.
  *
  * @see PythonInterpreter.getPythonInfo
  * @see LanguageLevel.SUPPORTED_LEVELS
  */
 private fun PythonInterpreter.icon(problem: PythonInterpreterProblem?): Icon {
-  val icon = sdk.pySdkAdditionalData.flavor.icon
+  val icon = (sdk.sdkAdditionalData as? PythonSdkAdditionalData)?.flavor?.icon ?: PythonParserIcons.PythonFile
   return if (problem == null) icon else wrapIconWithWarningDecorator(icon)
 }
 
