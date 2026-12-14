@@ -12,6 +12,8 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.util.Disposer
+import com.intellij.platform.backend.observation.launchTracked
+import com.intellij.platform.backend.observation.trackActivityBlocking
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.python.sdk.backend.PythonInterpreterUpdater.Companion.MAX_UPDATES
 import com.jetbrains.python.NON_INTERACTIVE_ROOT_TRACE_CONTEXT
@@ -117,7 +119,12 @@ class PythonInterpreterUpdater(private val project: Project, private val corouti
       map + (key to Waiting(sdk, map[key]?.request?.mergedWith(request) ?: request))
     }
     // The queue runs for no user: its processes are background ones.
-    if (start) coroutineScope.launch(Dispatchers.IO + NON_INTERACTIVE_ROOT_TRACE_CONTEXT) { runUpdates(key) }
+    if (start) {
+      // Tracked, so that the headless warmup waits for the update of an interpreter that the project gets late.
+      project.trackActivityBlocking(PythonActivityKey) {
+        coroutineScope.launchTracked(Dispatchers.IO + NON_INTERACTIVE_ROOT_TRACE_CONTEXT) { runUpdates(key) }
+      }
+    }
     return true
   }
 
