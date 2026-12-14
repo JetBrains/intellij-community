@@ -27,6 +27,7 @@ import com.intellij.util.JavaModuleOptions
 import com.intellij.util.PlatformUtils
 import com.intellij.util.io.createParentDirectories
 import com.intellij.util.system.OS
+import kotlinx.coroutines.runBlocking
 import java.io.Closeable
 import java.io.File
 import java.nio.file.Files
@@ -218,7 +219,12 @@ class IdeFromCodeInstaller(private val useInstallationCache: Boolean = true) : I
   companion object {
     private val cachedInstallationDirectories = mutableMapOf<InstallationCacheKey, Path>()
 
-    // usually is only needed to save agent's space
+    /**
+     * Deletes the cached installation directories that match [filter], when the runner owns them.
+     *
+     * It saves the disk space of a CI agent. On CI, `DevBuildServerListener` deletes all of them at the end of each test
+     * plan, because a new test process builds each IDE again.
+     */
     @OptIn(ExperimentalPathApi::class)
     suspend fun cleanUpCachedInstallationDirectories(filter: (IdeInfo) -> Boolean = { true }) {
       if (!DevBuildServerRunner.instance.ownsInstallationDirectory) {
@@ -234,6 +240,16 @@ class IdeFromCodeInstaller(private val useInstallationCache: Boolean = true) : I
         cachedInstallationDirectories.remove(it.key)
         it.value.deleteRecursively()
       }
+    }
+
+    /**
+     * Deletes all cached installation directories, as [cleanUpCachedInstallationDirectories] does, and blocks the caller.
+     *
+     * Use it from code outside coroutines, such as a JUnit listener at the end of the test plan.
+     */
+    fun cleanUpAllCachedInstallationDirectoriesBlocking() {
+      @Suppress("SSBasedInspection")
+      runBlocking { cleanUpCachedInstallationDirectories() }
     }
   }
 
