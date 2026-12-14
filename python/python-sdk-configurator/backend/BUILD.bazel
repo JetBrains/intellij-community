@@ -56,6 +56,7 @@ jvm_library(
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
         "//platform/eel-provider",
         "//platform/platform-impl:ide-impl",
+        "//platform/backend/observation",
     ],
 )
 
@@ -94,6 +95,7 @@ jvm_library(
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable_test_lib",
         "//platform/eel-provider:eel-provider_test_lib",
         "//platform/platform-impl:ide-impl_test_lib",
+        "//platform/backend/observation:observation_test_lib",
     ],
 )
 ### auto-generated section `build intellij.python.sdkConfigurator.backend` end

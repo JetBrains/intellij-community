@@ -87,6 +87,7 @@ jvm_library(
         "//platform/platform-impl/rpc",
         "//platform/project/shared:project",
         "//platform/lang-impl",
+        "//platform/backend/observation",
     ],
 )
 
@@ -155,6 +156,7 @@ jvm_library(
         "//platform/platform-impl/rpc:rpc_test_lib",
         "//platform/project/shared:project_test_lib",
         "//platform/lang-impl:lang-impl_test_lib",
+        "//platform/backend/observation:observation_test_lib",
     ],
 )
 ### auto-generated section `build intellij.python.sdk.backend` end
