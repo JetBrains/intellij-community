@@ -6,16 +6,21 @@ import com.intellij.ide.hierarchy.HierarchyBrowserBaseEx;
 import com.intellij.ide.hierarchy.JavaHierarchyUtil;
 import com.intellij.ide.hierarchy.actions.BrowseTypeHierarchyAction;
 import com.intellij.ide.hierarchy.call.CalleeMethodsTreeStructure;
+import com.intellij.ide.hierarchy.call.CallHierarchyNodeDescriptor;
 import com.intellij.ide.hierarchy.call.CallerMethodsTreeStructure;
+import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.ide.highlighter.XmlFileType;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiField;
+import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMember;
+import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.impl.light.LightDefaultConstructor;
 import com.intellij.psi.search.ProjectScope;
@@ -29,8 +34,10 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static com.intellij.testFramework.codeInsight.hierarchy.HierarchyViewFixture.hierarchyViewFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,7 +56,7 @@ public class JavaCallHierarchyTest {
       PsiMember method = psiClass.findMethodsByName(methodName, false) [0];
       assertNotNull(method, "Method '" + methodName + "' not found in " + classFqn + ". Available methods are " +
                             Arrays.toString(psiClass.getMethods()));
-      return new CallerMethodsTreeStructure(project, method, HierarchyBrowserBaseEx.SCOPE_PROJECT);
+      return new CallerMethodsTreeStructure(project, method, HierarchyBrowserBaseEx.SCOPE_PROJECT, true);
     }, JavaHierarchyUtil.getComparator(project), fileNames);
   }
 
@@ -66,6 +73,42 @@ public class JavaCallHierarchyTest {
   @Test
   public void testDirectRecursion() {
     doCallerHierarchyTest("A", "recursive", "A.java");
+  }
+
+  @Test
+  public void testCallersWithMultipleUsages() {
+    HierarchyViewFixture fixture = hierarchyFixture.get();
+    PsiJavaFile file = (PsiJavaFile)fixture.configureByText(JavaFileType.INSTANCE, """
+      class Calls {
+        void target() {}
+        void caller() { target(); target(); }
+      }
+      """);
+    ReadAction.runBlocking(() -> {
+      Project project = fixture.getProject();
+      PsiClass psiClass = file.getClasses()[0];
+      PsiMethod target = psiClass.findMethodsByName("target", false)[0];
+      PsiMethod caller = psiClass.findMethodsByName("caller", false)[0];
+      CallerMethodsTreeStructure merged = new CallerMethodsTreeStructure(project, target, HierarchyBrowserBaseEx.SCOPE_CLASS, true);
+      Object[] mergedChildren = merged.getChildElements(merged.getRootElement());
+      assertEquals(1, mergedChildren.length);
+      assertEquals(2, ((CallHierarchyNodeDescriptor)mergedChildren[0]).getReferences().size());
+
+      CallerMethodsTreeStructure split = new CallerMethodsTreeStructure(project, target, HierarchyBrowserBaseEx.SCOPE_CLASS, false);
+      Object[] usages = split.getChildElements(split.getRootElement());
+      assertEquals(2, usages.length);
+      for (Object usage : usages) {
+        CallHierarchyNodeDescriptor descriptor = (CallHierarchyNodeDescriptor)usage;
+        assertEquals(caller, descriptor.getEnclosingElement());
+        assertEquals(1, descriptor.getReferences().size());
+        assertTrue(descriptor.canNavigate());
+      }
+      List<Integer> offsets = Arrays.stream(usages)
+        .map(usage -> ((CallHierarchyNodeDescriptor)usage).getTargetElement().getTextOffset())
+        .toList();
+      String text = file.getText();
+      assertEquals(List.of(text.indexOf("target();"), text.lastIndexOf("target();")), offsets);
+    });
   }
 
   @Test
@@ -114,7 +157,7 @@ public class JavaCallHierarchyTest {
     Project project = fixture.getProject();
     fixture.doHierarchyTest(() -> {
       PsiClass aClass = JavaPsiFacade.getInstance(project).findClass("Sweet", ProjectScope.getProjectScope(project));
-      return new CallerMethodsTreeStructure(project, LightDefaultConstructor.create(aClass), HierarchyBrowserBaseEx.SCOPE_PROJECT);
+      return new CallerMethodsTreeStructure(project, LightDefaultConstructor.create(aClass), HierarchyBrowserBaseEx.SCOPE_PROJECT, true);
     }, JavaHierarchyUtil.getComparator(project), "Tastes.java");
   }
   
@@ -129,7 +172,7 @@ public class JavaCallHierarchyTest {
     Project project = fixture.getProject();
     fixture.doHierarchyTest(() -> {
       PsiClass aClass = JavaPsiFacade.getInstance(project).findClass("Person", ProjectScope.getProjectScope(project));
-      return new CallerMethodsTreeStructure(project, aClass, HierarchyBrowserBaseEx.SCOPE_PROJECT);
+      return new CallerMethodsTreeStructure(project, aClass, HierarchyBrowserBaseEx.SCOPE_PROJECT, true);
     }, JavaHierarchyUtil.getComparator(project), "Action.java");
   }
 
@@ -160,7 +203,7 @@ public class JavaCallHierarchyTest {
     fixture.doHierarchyTest(() -> {
       PsiClass aClass = JavaPsiFacade.getInstance(project).findClass("Value", ProjectScope.getProjectScope(project));
       PsiRecordComponent component = aClass.getRecordComponents()[0];
-      return new CallerMethodsTreeStructure(project, component, HierarchyBrowserBaseEx.SCOPE_PROJECT);
+      return new CallerMethodsTreeStructure(project, component, HierarchyBrowserBaseEx.SCOPE_PROJECT, true);
     }, JavaHierarchyUtil.getComparator(project), "Value.java");
   }
 
@@ -176,7 +219,7 @@ public class JavaCallHierarchyTest {
     fixture.doHierarchyTest(() -> {
       PsiClass psiClass = JavaPsiFacade.getInstance(project).findClass("A", ProjectScope.getProjectScope(project));
       PsiField field = psiClass.findFieldByName("testField", false);
-      return new CallerMethodsTreeStructure(project, field, HierarchyBrowserBaseEx.SCOPE_PROJECT);
+      return new CallerMethodsTreeStructure(project, field, HierarchyBrowserBaseEx.SCOPE_PROJECT, true);
     }, JavaHierarchyUtil.getComparator(project),"A.java");
   }
 
@@ -187,7 +230,7 @@ public class JavaCallHierarchyTest {
     fixture.doHierarchyTest(() -> {
       PsiClass psiClass = JavaPsiFacade.getInstance(project).findClass("java.util.Collections", ProjectScope.getAllScope(project));
       PsiMember field = psiClass.findFieldByName("EMPTY_LIST", false);
-      return new CallerMethodsTreeStructure(project, field, HierarchyBrowserBaseEx.SCOPE_PROJECT);
+      return new CallerMethodsTreeStructure(project, field, HierarchyBrowserBaseEx.SCOPE_PROJECT, true);
     }, JavaHierarchyUtil.getComparator(project), "A.java");
   }
 

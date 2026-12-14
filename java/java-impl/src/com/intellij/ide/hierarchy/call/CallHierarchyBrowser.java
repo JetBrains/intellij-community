@@ -1,14 +1,21 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.hierarchy.call;
 
+import com.intellij.icons.AllIcons;
 import com.intellij.ide.hierarchy.CallHierarchyBrowserBase;
 import com.intellij.ide.hierarchy.HierarchyNodeDescriptor;
 import com.intellij.ide.hierarchy.HierarchyTreeStructure;
 import com.intellij.ide.hierarchy.JavaHierarchyUtil;
+import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.ide.util.treeView.NodeDescriptor;
+import com.intellij.java.JavaBundle;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.IdeActions;
+import com.intellij.openapi.actionSystem.ToggleAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiClass;
@@ -27,9 +34,18 @@ import java.util.Map;
 
 public class CallHierarchyBrowser extends CallHierarchyBrowserBase {
   private static final Logger LOG = Logger.getInstance(CallHierarchyBrowser.class);
+  private static final String MERGE_USAGES_PROPERTY = "java.call.hierarchy.merge.usages";
+  private boolean myMergeUsages;
 
   public CallHierarchyBrowser(@NotNull Project project, @NotNull PsiMember method) {
     super(project, method);
+    myMergeUsages = PropertiesComponent.getInstance(project).getBoolean(MERGE_USAGES_PROPERTY, true);
+  }
+
+  @Override
+  protected void prependActions(@NotNull DefaultActionGroup actionGroup) {
+    super.prependActions(actionGroup);
+    actionGroup.add(new MergeUsagesAction());
   }
 
   @Override
@@ -73,7 +89,7 @@ public class CallHierarchyBrowser extends CallHierarchyBrowserBase {
   @Override
   protected HierarchyTreeStructure createHierarchyTreeStructure(@NotNull String typeName, @NotNull PsiElement psiElement) {
     if (getCallerType().equals(typeName)) {
-      return new CallerMethodsTreeStructure(myProject, (PsiMember)psiElement, getCurrentScopeType());
+      return new CallerMethodsTreeStructure(myProject, (PsiMember)psiElement, getCurrentScopeType(), myMergeUsages);
     }
     if (getCalleeType().equals(typeName)) {
       return new CalleeMethodsTreeStructure(myProject, (PsiMember)psiElement, getCurrentScopeType());
@@ -87,6 +103,35 @@ public class CallHierarchyBrowser extends CallHierarchyBrowserBase {
   @Override
   protected Comparator<NodeDescriptor<?>> getComparator() {
     return JavaHierarchyUtil.getComparator(myProject);
+  }
+
+  private final class MergeUsagesAction extends ToggleAction {
+    private MergeUsagesAction() {
+      super(JavaBundle.messagePointer("action.call.hierarchy.merge.usages"), AllIcons.Toolbar.Filterdups);
+    }
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+      return ActionUpdateThread.EDT;
+    }
+
+    @Override
+    public void update(@NotNull AnActionEvent event) {
+      super.update(event);
+      event.getPresentation().setEnabledAndVisible(getCallerType().equals(getCurrentViewType()));
+    }
+
+    @Override
+    public boolean isSelected(@NotNull AnActionEvent event) {
+      return myMergeUsages;
+    }
+
+    @Override
+    public void setSelected(@NotNull AnActionEvent event, boolean state) {
+      myMergeUsages = state;
+      PropertiesComponent.getInstance(myProject).setValue(MERGE_USAGES_PROPERTY, state, true);
+      doRefresh(true);
+    }
   }
 
   public static final class BaseOnThisMethodAction extends CallHierarchyBrowserBase.BaseOnThisMethodAction {

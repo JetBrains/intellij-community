@@ -13,11 +13,13 @@ import com.intellij.openapi.editor.colors.EditorColors;
 import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ui.util.CompositeAppearance;
 import com.intellij.openapi.util.Comparing;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.TextRange;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.pom.Navigatable;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
@@ -29,31 +31,47 @@ import com.intellij.psi.PsiNameIdentifierOwner;
 import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.PsiSubstitutor;
+import com.intellij.psi.SmartPointerManager;
+import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.presentation.java.ClassPresentationUtil;
 import com.intellij.psi.util.JavaPsiRecordUtil;
 import com.intellij.psi.util.PsiEditorUtil;
 import com.intellij.psi.util.PsiFormatUtil;
 import com.intellij.psi.util.PsiFormatUtilBase;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.psi.util.PsiUtilCore;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.Icon;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 public final class CallHierarchyNodeDescriptor extends JavaHierarchyNodeDescriptor implements Navigatable, ReferenceAwareNodeDescriptor {
   private int myUsageCount = 1;
   private final List<PsiReference> myReferences = new ArrayList<>();
   private final boolean myNavigateToReference;
+  private final @Nullable SmartPsiElementPointer<PsiMember> myCaller;
 
   public CallHierarchyNodeDescriptor(@NotNull Project project,
                                      HierarchyNodeDescriptor parentDescriptor,
                                      @NotNull PsiElement element,
                                      boolean isBase,
                                      boolean navigateToReference) {
+    this(project, parentDescriptor, element, isBase, navigateToReference, null);
+  }
+
+  private CallHierarchyNodeDescriptor(@NotNull Project project,
+                                      @Nullable HierarchyNodeDescriptor parentDescriptor,
+                                      @NotNull PsiElement element,
+                                      boolean isBase,
+                                      boolean navigateToReference,
+                                      @Nullable SmartPsiElementPointer<PsiMember> caller) {
     super(project, parentDescriptor, element, isBase);
     myNavigateToReference = navigateToReference;
+    myCaller = caller;
   }
 
   /**
@@ -62,10 +80,14 @@ public final class CallHierarchyNodeDescriptor extends JavaHierarchyNodeDescript
   @Override
   public @Nullable PsiMember getEnclosingElement() {
     PsiElement element = getPsiElement();
+    if (element == null) return null;
+    if (myCaller != null) {
+      return myCaller.getElement();
+    }
     if (element instanceof PsiClass aClass && aClass.isRecord()) {
       return JavaPsiRecordUtil.findCanonicalConstructor(aClass);
     }
-    return element == null ? null : getEnclosingElement(element);
+    return getEnclosingElement(element);
   }
 
   public static PsiMember getEnclosingElement(PsiElement element) {
@@ -162,8 +184,36 @@ public final class CallHierarchyNodeDescriptor extends JavaHierarchyNodeDescript
     return myReferences;
   }
 
+  @NotNull Stream<CallHierarchyNodeDescriptor> individualUsages() {
+    if (myReferences.isEmpty()) {
+      return Stream.of(this);
+    }
+    PsiMember enclosingElement = getEnclosingElement();
+    if (enclosingElement == null) {
+      return Stream.of(this);
+    }
+    SmartPsiElementPointer<PsiMember> caller = SmartPointerManager.createPointer(enclosingElement);
+    return myReferences.stream().distinct()
+      .sorted(Comparator.comparingInt(reference -> reference.getElement().getTextOffset()))
+      .map(reference -> {
+        CallHierarchyNodeDescriptor usage =
+          new CallHierarchyNodeDescriptor(myProject, (HierarchyNodeDescriptor)getParentDescriptor(), reference.getElement(), false, true,
+                                          caller);
+        usage.addReference(reference);
+        return usage;
+      });
+  }
+
   @Override
   public void navigate(boolean requestFocus) {
+    if (myCaller != null) {
+      PsiElement target = getTargetElement();
+      VirtualFile file = PsiUtilCore.getVirtualFile(target);
+      if (target != null && file != null) {
+        new OpenFileDescriptor(myProject, file, target.getTextOffset()).navigate(requestFocus);
+      }
+      return;
+    }
     if (!myNavigateToReference) {
       PsiElement element = getPsiElement();
       if (element instanceof Navigatable navigatable && navigatable.canNavigate()) {
@@ -204,6 +254,9 @@ public final class CallHierarchyNodeDescriptor extends JavaHierarchyNodeDescript
 
   @Override
   public boolean canNavigate() {
+    if (myCaller != null) {
+      return PsiUtilCore.getVirtualFile(getTargetElement()) != null;
+    }
     if (!myNavigateToReference) {
       return getPsiElement() instanceof Navigatable navigatable && navigatable.canNavigate();
     }

@@ -167,6 +167,6 @@ public class LombokCallHierarchyTest {
     PsiField field = psiClass.findFieldByName(fieldName, false);
     assertNotNull(field, "Field '" + fieldName + "' not found in " + className);
 
-    return new CallerMethodsTreeStructure(myFixture.getProject(), field, HierarchyBrowserBaseEx.SCOPE_PROJECT);
+    return new CallerMethodsTreeStructure(myFixture.getProject(), field, HierarchyBrowserBaseEx.SCOPE_PROJECT, true);
   }
 }

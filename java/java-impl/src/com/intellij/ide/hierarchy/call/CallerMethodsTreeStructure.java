@@ -42,13 +42,15 @@ import java.util.stream.Stream;
 
 public final class CallerMethodsTreeStructure extends HierarchyTreeStructure {
   private final String myScopeType;
+  private final boolean myMergeUsages;
 
   /**
    * Should be called in read action
    */
-  public CallerMethodsTreeStructure(@NotNull Project project, @NotNull PsiMember member, String scopeType) {
+  public CallerMethodsTreeStructure(@NotNull Project project, @NotNull PsiMember member, String scopeType, boolean mergeUsages) {
     super(project, new CallHierarchyNodeDescriptor(project, null, member, true, false));
     myScopeType = scopeType;
+    myMergeUsages = mergeUsages;
   }
 
   @Override
@@ -152,7 +154,12 @@ public final class CallerMethodsTreeStructure extends HierarchyTreeStructure {
         }
       }
 
-      return ArrayUtil.toObjectArray(methodToDescriptorMap.values());
+      if (myMergeUsages) {
+        return ArrayUtil.toObjectArray(methodToDescriptorMap.values());
+      }
+      return methodToDescriptorMap.values().stream()
+        .flatMap(node -> node instanceof CallHierarchyNodeDescriptor caller ? caller.individualUsages() : Stream.of(node))
+        .toArray();
     }
 
     assert enclosingElement instanceof PsiField || enclosingElement instanceof PsiRecordComponent

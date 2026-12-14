@@ -74,7 +74,8 @@ abstract class AbstractFirHierarchyTest {
         CallerMethodsTreeStructure(
             fixture.project,
             getElementAtCaret(LanguageCallHierarchy.INSTANCE) as PsiMember,
-            HierarchyBrowserBaseEx.SCOPE_PROJECT
+            HierarchyBrowserBaseEx.SCOPE_PROJECT,
+            true
         )
     }
 
