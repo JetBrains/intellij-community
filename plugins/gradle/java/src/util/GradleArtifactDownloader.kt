@@ -21,6 +21,7 @@ import kotlinx.coroutines.future.asCompletableFuture
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gradle.GradleJavaCoroutineScope.gradleCoroutineScope
+import org.jetbrains.plugins.gradle.service.execution.ARTIFACT_DOWNLOADER_SCRIPT_NAME
 import org.jetbrains.plugins.gradle.service.execution.loadDownloadArtifactInitScript
 import org.jetbrains.plugins.gradle.service.task.GradleTaskManager
 import java.nio.file.Path
@@ -139,7 +140,8 @@ object GradleArtifactDownloader {
           })
           .withProgressExecutionMode(ProgressExecutionMode.IN_BACKGROUND_ASYNC)
           .withUserData(UserDataHolderBase().apply {
-            putUserData(GradleTaskManager.VERSION_SPECIFIC_SCRIPTS_KEY, initScript)
+            putUserData(GradleTaskManager.INIT_SCRIPT_PREFIX_KEY, ARTIFACT_DOWNLOADER_SCRIPT_NAME)
+            putUserData(GradleTaskManager.INIT_SCRIPT_KEY, initScript)
           })
           .withActivateToolWindowBeforeRun(false)
           .withActivateToolWindowOnFailure(false)

@@ -151,34 +151,12 @@ fun loadDownloadArtifactInitScript(
   taskName: String,
   downloadTarget: EelPath,
   projectPath: EelPath,
-): List<VersionSpecificInitScript> {
-  return listOf(
-    LazyVersionSpecificInitScript(
-      filePrefix = ARTIFACT_DOWNLOADER_SCRIPT_NAME,
-      isApplicable = { GradleVersionUtil.isGradleAtLeast(it, "5.6") },
-      scriptSupplier = {
-        loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/downloadArtifact.gradle", mapOf(
-          "DEPENDENCY_NOTATION" to dependencyNotation.toGroovyStringLiteral(),
-          "TARGET_PATH" to downloadTarget.toString().toGroovyStringLiteral(),
-          "GRADLE_TASK_NAME" to taskName.toGroovyStringLiteral(),
-          "GRADLE_PROJECT_PATH" to projectPath.toString().toGroovyStringLiteral(),
-        ))
-      }
-    ),
-    LazyVersionSpecificInitScript(
-      filePrefix = ARTIFACT_DOWNLOADER_SCRIPT_NAME,
-      isApplicable = { GradleVersionUtil.isGradleOlderThan(it, "5.6") },
-      scriptSupplier = {
-        loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/legacyDownloadArtifact.gradle", mapOf(
-          "DEPENDENCY_NOTATION" to dependencyNotation.toGroovyStringLiteral(),
-          "TARGET_PATH" to downloadTarget.toString().toGroovyStringLiteral(),
-          "GRADLE_TASK_NAME" to taskName.toGroovyStringLiteral(),
-          "GRADLE_PROJECT_PATH" to projectPath.toString().toGroovyStringLiteral(),
-        ))
-      }
-    )
-  )
-}
+): String = loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/downloadArtifact.gradle", mapOf(
+  "DEPENDENCY_NOTATION" to dependencyNotation.toGroovyStringLiteral(),
+  "TARGET_PATH" to downloadTarget.toString().toGroovyStringLiteral(),
+  "GRADLE_TASK_NAME" to taskName.toGroovyStringLiteral(),
+  "GRADLE_PROJECT_PATH" to projectPath.toString().toGroovyStringLiteral(),
+))
 
 @ApiStatus.Internal
 fun loadCollectDependencyInitScript(
