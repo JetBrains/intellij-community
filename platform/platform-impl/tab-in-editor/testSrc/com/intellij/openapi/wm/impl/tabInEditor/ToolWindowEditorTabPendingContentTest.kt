@@ -36,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -73,12 +74,22 @@ class ToolWindowEditorTabPendingContentTest {
   private val provider = FakeToolWindowEditorTabPersistenceProvider(deserializeAction = { _, _ -> restoredContent })
   private lateinit var fileEditorManager: RecordingFileEditorManager
 
+  /**
+   * The parent of the editors that a test creates. The platform disposes a file editor on the EDT, so [tearDown] disposes it there.
+   */
+  private val editorDisposable = Disposer.newDisposable("ToolWindowEditorTabPendingContentTest editors")
+
   @BeforeEach
   fun setUp(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     registryFixture.get()
     registerSupportAndProvider(toolWindowId, provider)
     fileEditorManager = RecordingFileEditorManager(project)
     project.replaceService(FileEditorManager::class.java, fileEditorManager, disposable)
+  }
+
+  @AfterEach
+  fun tearDown(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    Disposer.dispose(editorDisposable)
   }
 
   @Test
@@ -152,7 +163,7 @@ class ToolWindowEditorTabPendingContentTest {
     val content = createTabContent(displayName = "moved")
     val file = createTabFile(project = project, toolWindowId = toolWindowId, content = content)
     val editor = ToolWindowEditorTabFileEditor(project, file)
-    Disposer.register(disposable, editor)
+    Disposer.register(editorDisposable, editor)
 
     assertThat((editor.component as Wrapper).targetComponent).isSameAs(content.component)
     assertThat(editor.preferredFocusedComponent).isSameAs(content.component)
@@ -164,7 +175,7 @@ class ToolWindowEditorTabPendingContentTest {
     val focusTarget = JTextField()
     content.preferredFocusableComponent = focusTarget
     val editor = ToolWindowEditorTabFileEditor(project, createTabFile(project = project, toolWindowId = toolWindowId, content = content))
-    Disposer.register(disposable, editor)
+    Disposer.register(editorDisposable, editor)
 
     assertThat(editor.preferredFocusedComponent).isSameAs(focusTarget)
   }
@@ -234,7 +245,7 @@ class ToolWindowEditorTabPendingContentTest {
     val content = createTabContent(displayName = "moved")
     val file = createTabFile(project = project, toolWindowId = toolWindowId, content = content)
     val editor = ToolWindowEditorTabFileEditor(project, file)
-    Disposer.register(disposable, editor)
+    Disposer.register(editorDisposable, editor)
 
     editor.setState(storedState)
 
@@ -369,7 +380,7 @@ class ToolWindowEditorTabPendingContentTest {
     )
     val file = requireNotNull(ToolWindowEditorTabFileRegistry.getInstance().getOrCreatePersistentFile(path))
     val editor = ToolWindowEditorTabFileEditor(project, file)
-    Disposer.register(disposable, editor)
+    Disposer.register(editorDisposable, editor)
     editor.setState(storedState)
     return editor
   }
