@@ -18,6 +18,7 @@ import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.FoldingKeys
+import com.intellij.openapi.editor.impl.zombie.CodeFoldingZombieUtils
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.impl.text.CodeFoldingState
@@ -26,6 +27,7 @@ import com.intellij.openapi.fileEditor.impl.text.TextEditorState
 import com.intellij.openapi.fileEditor.impl.text.createAsyncEditorLoader
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFileFactory
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -337,6 +339,75 @@ class DocumentFoldingInfoTest {
           assertThat(methodRegion(editor).isExpanded).isFalse()
         }
       }
+    }
+  }
+
+  @Test
+  fun `restore a detached state over zombies before the first folding update`(): Unit = timeoutRunBlocking {
+    val state = collapsedState()
+    val zombies = foldRanges()
+    withEditor { editor ->
+      val detached = detachedState(editor, state)
+      raiseZombies(editor, zombies)
+      withContext(Dispatchers.EDT) {
+        manager.restoreFoldingState(editor, detached)
+      }
+      val update = readAction { manager.updateFoldRegionsAsync(editor, true) }
+      withContext(Dispatchers.EDT) {
+        requireNotNull(update).run()
+        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+        assertThat(methodRegion(editor).isExpanded).isFalse()
+      }
+    }
+  }
+
+  @Test
+  fun `restore a detached state over zombies after the first folding update is computed`(): Unit = timeoutRunBlocking {
+    val state = collapsedState()
+    val zombies = foldRanges()
+    withEditor { editor ->
+      val detached = detachedState(editor, state)
+      raiseZombies(editor, zombies)
+      val update = readAction { manager.updateFoldRegionsAsync(editor, true) }
+      withContext(Dispatchers.EDT) {
+        manager.restoreFoldingState(editor, detached)
+        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+        requireNotNull(update).run()
+        assertThat(methodRegion(editor).isExpanded).isFalse()
+      }
+    }
+  }
+
+  /**
+   * Reads [state] into an info that is not the shared info of the document of [editor].
+   * So the info acts as the state of a document that the GC collected after the read.
+   */
+  private suspend fun detachedState(editor: Editor, state: Element): DocumentFoldingInfo {
+    return withContext(Dispatchers.Default) {
+      DocumentFoldingInfo(projectFixture.get(), editor.document).also { it.readExternal(state) }
+    }
+  }
+
+  private suspend fun foldRanges(): List<Pair<TextRange, String>> = withEditor { editor ->
+    initializeFoldings(editor)
+    withContext(Dispatchers.EDT) {
+      editor.foldingModel.allFoldRegions.map { it.textRange to it.placeholderText }
+    }
+  }
+
+  private suspend fun raiseZombies(editor: Editor, zombies: List<Pair<TextRange, String>>) {
+    withContext(Dispatchers.EDT) {
+      editor.foldingModel.runBatchFoldingOperation {
+        for ((range, placeholder) in zombies) {
+          val zombie = requireNotNull(editor.foldingModel.addFoldRegion(range.startOffset, range.endOffset, placeholder))
+          zombie.isExpanded = false
+          zombie.putUserData(FoldingKeys.ZOMBIE_REGION_KEY, true)
+          CodeFoldingManagerImpl.markAsFrontendCreated(zombie)
+          CodeFoldingManagerImpl.setCollapsedByDefault(zombie, false)
+        }
+      }
+      CodeFoldingZombieUtils.setZombieRaised(editor, true)
+      assertThat(methodRegion(editor).isExpanded).isFalse()
     }
   }
 
