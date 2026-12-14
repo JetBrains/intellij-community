@@ -133,6 +133,9 @@ pub(crate) const ENTRYPOINT: &str = include_str!("../../../../docker/air-display
 
 /// The packages a worker needs beyond the base image. The image installs them at build time.
 ///
+/// `openssh-client` is the `ssh` program of `run --remote-project`: the lane IDE starts it to reach the remote
+/// container through Eel over SSH, and the controller makes the key of the worker with its `ssh-keygen`.
+///
 /// `x11-utils` is not decoration: the window manager script of `LinuxIdeDistribution.linuxCommandLine` shells out to
 /// `xprop` to decide whether a window manager is registered. Without `xprop`, it starts no window manager.
 ///
@@ -171,6 +174,7 @@ pub(crate) const GUEST_PACKAGES: &[&str] = &[
     // The merge-conflict and worktree scenarios spawn `git` from the lane IDE. The base does not ship it, and five
     // `ui` scenarios failed without it on 2026-09-30.
     "git",
+    "openssh-client",
     // No video encoder: `air-trace-record` encodes the per-scenario video itself.
 ];
 
