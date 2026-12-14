@@ -1,11 +1,17 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.util
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.plugins.gradle.execution.build.CachedModuleDataFinder
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
@@ -13,7 +19,12 @@ import java.util.zip.ZipOutputStream
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.outputStream
 
-class GradleArtifactDownloaderTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleArtifactDownloaderTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
 
   private companion object {
     private const val ARTIFACT_PATH = "repo/depGroup/depArtifact/1.0"
@@ -26,13 +37,13 @@ class GradleArtifactDownloaderTest : GradleImportingTestCase() {
   fun `test artifact resolves with the repositories of the module project`() {
     createProjectWithSubprojectRepository()
 
-    val moduleData = CachedModuleDataFinder.getGradleModuleData(getModule("project.sub"))!!
+    val moduleData = CachedModuleDataFinder.getGradleModuleData(importing.getModule("project.sub"))!!
     val future = GradleArtifactDownloader.downloadArtifact(
-      myProject, "Download artifact", SOURCES_NOTATION, moduleData, GradleDependencySourceDownloaderErrorHandler.Noop
+      importing.project, "Download artifact", SOURCES_NOTATION, moduleData, GradleDependencySourceDownloaderErrorHandler.Noop
     )
     val path = PlatformTestUtil.waitForFuture(future, TIMEOUT_MILLIS)
 
-    assertNotNull("The artifact must resolve with the repositories of the ':sub' project", path)
+    assertNotNull(path, "The artifact must resolve with the repositories of the ':sub' project")
     assertEquals(SOURCES_JAR, path!!.fileName.toString())
   }
 
@@ -40,57 +51,57 @@ class GradleArtifactDownloaderTest : GradleImportingTestCase() {
   fun `test artifact does not resolve with the repositories of the root project`() {
     createProjectWithSubprojectRepository()
 
-    val moduleData = CachedModuleDataFinder.getGradleModuleData(getModule("project.sub"))!!
+    val moduleData = CachedModuleDataFinder.getGradleModuleData(importing.getModule("project.sub"))!!
     val future = GradleArtifactDownloader.downloadArtifact(
-      myProject, "Download artifact", SOURCES_NOTATION, moduleData.directoryToRunTask, GradleDependencySourceDownloaderErrorHandler.Noop
+      importing.project, "Download artifact", SOURCES_NOTATION, moduleData.directoryToRunTask, GradleDependencySourceDownloaderErrorHandler.Noop
     )
     val path = PlatformTestUtil.waitForFuture(future, TIMEOUT_MILLIS)
 
-    assertNull("The root project has no repositories, so the artifact must not resolve", path)
+    assertNull(path, "The root project has no repositories, so the artifact must not resolve")
   }
 
   @Test
   @TargetVersions("6.8+")
   fun `test artifact resolves with the repositories of the included build project`() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
       rootProject.name = 'project'
       includeBuild 'included'
     """.trimIndent())
-    createProjectSubFile("included/settings.gradle", "rootProject.name = 'included'")
+    importing.createProjectSubFile("included/settings.gradle", "rootProject.name = 'included'")
     createRepositoryProject("included")
-    importProject("")
-    assertModules("project", "included")
+    importing.importProject("")
+    importing.assertModules("project", "included")
 
-    val moduleData = CachedModuleDataFinder.getGradleModuleData(getModule("included"))!!
+    val moduleData = CachedModuleDataFinder.getGradleModuleData(importing.getModule("included"))!!
     val future = GradleArtifactDownloader.downloadArtifact(
-      myProject, "Download artifact", SOURCES_NOTATION, moduleData, GradleDependencySourceDownloaderErrorHandler.Noop
+      importing.project, "Download artifact", SOURCES_NOTATION, moduleData, GradleDependencySourceDownloaderErrorHandler.Noop
     )
     val path = PlatformTestUtil.waitForFuture(future, TIMEOUT_MILLIS)
 
-    assertNotNull("The artifact must resolve with the repositories of the included build", path)
+    assertNotNull(path, "The artifact must resolve with the repositories of the included build")
     assertEquals(SOURCES_JAR, path!!.fileName.toString())
   }
 
   private fun createProjectWithSubprojectRepository() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
       rootProject.name = 'project'
       include 'sub'
     """.trimIndent())
     createRepositoryProject("sub")
-    importProject("")
-    assertModules("project", "project.sub")
+    importing.importProject("")
+    importing.assertModules("project", "project.sub")
   }
 
   /**
    * Creates a Gradle project in [projectDir] that has a local Maven repository with the sources of `depGroup:depArtifact:1.0`.
    */
   private fun createRepositoryProject(projectDir: String) {
-    createProjectSubFile("$projectDir/build.gradle", """
+    importing.createProjectSubFile("$projectDir/build.gradle", """
       repositories {
         maven { url = uri('repo') }
       }
     """.trimIndent())
-    createProjectSubFile("$projectDir/$ARTIFACT_PATH/depArtifact-1.0.pom", """
+    importing.createProjectSubFile("$projectDir/$ARTIFACT_PATH/depArtifact-1.0.pom", """
       <?xml version="1.0" encoding="UTF-8"?>
       <project xmlns="http://maven.apache.org/POM/4.0.0">
         <modelVersion>4.0.0</modelVersion>
@@ -99,7 +110,7 @@ class GradleArtifactDownloaderTest : GradleImportingTestCase() {
         <version>1.0</version>
       </project>
     """.trimIndent())
-    createJar(Path.of(projectPath, projectDir, ARTIFACT_PATH, SOURCES_JAR))
+    createJar(Path.of(importing.projectPath, projectDir, ARTIFACT_PATH, SOURCES_JAR))
   }
 
   private fun createJar(path: Path) {
