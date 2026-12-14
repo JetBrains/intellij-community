@@ -100,7 +100,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -410,7 +409,7 @@ public abstract class PythonCommandLineState extends CommandLineState {
     if (myConfig instanceof PythonRunConfiguration pythonConfig) {
       String inputFilePath = pythonConfig.getInputFile();
       if (pythonConfig.isRedirectInput() && !StringUtil.isEmptyOrSpaces(inputFilePath)) {
-        realPythonExecution.withInputFile(new File(inputFilePath));
+        realPythonExecution.withInputFile(PythonRunPaths.parseRunPathForRun(inputFilePath, interpreter).toFile());
       }
     }
 
@@ -476,7 +475,7 @@ public abstract class PythonCommandLineState extends CommandLineState {
     // the following working directory is located on the local machine
     String workingDir = myConfig.getWorkingDirectorySafe();
     if (!StringUtil.isEmptyOrSpaces(workingDir)) {
-      return getTargetPath(targetEnvironmentRequest, Path.of(workingDir));
+      return getTargetPath(targetEnvironmentRequest, PythonRunPaths.parseRunPathForRun(workingDir, getPythonInterpreter()));
     }
     return null;
   }

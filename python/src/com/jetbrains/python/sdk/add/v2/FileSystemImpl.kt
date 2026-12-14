@@ -29,14 +29,12 @@ import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelExecApi
 import com.intellij.platform.eel.environmentVariables
 import com.intellij.platform.eel.fs.getRoots
-import com.intellij.platform.eel.path.EelPathException
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.eel.provider.equalsMayBeUsingMachine
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.localEel
 import com.intellij.platform.eel.provider.toEelApi
-import com.intellij.platform.eel.provider.utils.Path
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.util.annotations.paths.OsPath
@@ -95,6 +93,7 @@ import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.remote.PyRemotePathMapper
 import com.jetbrains.python.run.PythonInterpreterTargetEnvironmentFactory
+import com.jetbrains.python.run.parsePathOnEel
 import com.jetbrains.python.sdk.BASE_DIR
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.PySdkDataProvider
@@ -121,11 +120,9 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import java.awt.event.ActionListener
-import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import javax.swing.JComponent
 import javax.swing.JTextField
-import kotlin.io.path.Path
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isExecutable
@@ -266,27 +263,8 @@ data class EelFileSystem(
   }
 
   override fun parsePath(raw: String): PyResult<PathHolder.Eel> {
-    val mayBeFull = try {
-      Path(raw)
-    }
-    catch (_: InvalidPathException) {
-      null
-    }
-    if (mayBeFull != null && mayBeFull.getEelDescriptor().equalsMayBeUsingMachine(eelDescriptor)) {
-      return PyResult.success(PathHolder.Eel(mayBeFull))
-    }
-    else {
-      try {
-        return PyResult.success(PathHolder.Eel(Path(raw, eelDescriptor)))
-      }
-      catch (_: InvalidPathException) {
-        return PyResult.localizedError(PySdkBundle.message("path.validation.invalid", raw))
-      }
-      // The parse of a path of the machine of the eel declares it, for a string that is no path there.
-      catch (_: EelPathException) {
-        return PyResult.localizedError(PySdkBundle.message("path.validation.invalid", raw))
-      }
-    }
+    val path = parsePathOnEel(raw, eelDescriptor) ?: return PyResult.localizedError(PySdkBundle.message("path.validation.invalid", raw))
+    return PyResult.success(PathHolder.Eel(path))
   }
 
   override suspend fun validateExecutable(path: PathHolder.Eel): PyResult<Unit> {

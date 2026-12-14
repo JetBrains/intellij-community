@@ -193,6 +193,10 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
 
     checkSdk();
 
+    if (!StringUtil.isEmptyOrSpaces(myWorkingDirectory)) {
+      PythonRunPaths.checkRunPath(getExpandedWorkingDir(this), getPythonInterpreter());
+    }
+
     checkExtensions();
   }
 

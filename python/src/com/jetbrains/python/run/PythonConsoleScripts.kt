@@ -60,7 +60,10 @@ internal fun buildScriptFunctionWithConsoleRun(config: PythonRunConfiguration): 
     config,
     ::TargetEnvironmentFunctionScriptBuilder,
     t = ::constant,
-    toTargetPath = { getTargetPathForPythonConsoleExecution(config.project, config.pythonInterpreter, null, Path.of(it)) },
+    toTargetPath = {
+      val interpreter = config.pythonInterpreter
+      getTargetPathForPythonConsoleExecution(config.project, interpreter, null, parseRunPathForRun(it, interpreter))
+    },
     toStringLiteral = TargetEnvironmentFunction<String>::toStringLiteral
   )
 

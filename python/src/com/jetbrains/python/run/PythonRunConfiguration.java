@@ -4,6 +4,7 @@ package com.jetbrains.python.run;
 import com.intellij.execution.ExecutionException;
 import com.intellij.execution.Executor;
 import com.intellij.execution.InputRedirectAware;
+import com.intellij.execution.configurations.AsyncPathVerdictCache;
 import com.intellij.execution.configurations.ConfigurationFactory;
 import com.intellij.execution.configurations.RefactoringListenerProvider;
 import com.intellij.execution.configurations.RunProfileState;
@@ -99,14 +100,29 @@ public class PythonRunConfiguration extends AbstractPythonRunConfiguration<Pytho
       throw new RuntimeConfigurationException(
         PyBundle.message(isModuleMode() ? "runcfg.unittest.no_module_name" : "runcfg.unittest.no_script_name"));
     }
-    else {
-      if (isModuleMode() && !QUALIFIED_NAME.matcher(myScriptName).matches()) {
+    else if (isModuleMode()) {
+      if (!QUALIFIED_NAME.matcher(myScriptName).matches()) {
         throw new RuntimeConfigurationWarning(PyBundle.message("python.provide.a.qualified.name.of.a.module"));
       }
     }
-    if (isRedirectInput() && !new File(myInputFile).exists()) {
-      throw new RuntimeConfigurationWarning(PyBundle.message("python.input.file.doesn.t.exist"));
+    else {
+      PythonRunPaths.checkRunPath(PythonScriptCommandLineState.getExpandedScriptName(this), getPythonInterpreter());
     }
+    if (isRedirectInput()) {
+      PythonRunPaths.checkRunPath(myInputFile, getPythonInterpreter());
+      if (!inputFileMayExist()) {
+        throw new RuntimeConfigurationWarning(PyBundle.message("python.input.file.doesn.t.exist"));
+      }
+    }
+  }
+
+  /**
+   * Whether the input file is not known to be missing. {@link #checkConfiguration()} can run after each typed character, so
+   * {@link AsyncPathVerdictCache} answers without a file system call.
+   */
+  private boolean inputFileMayExist() {
+    Path inputPath = PythonRunPaths.parseRunPath(myInputFile, getPythonInterpreter()).getSuccessOrNull();
+    return inputPath != null && !Boolean.FALSE.equals(AsyncPathVerdictCache.getInstance().getVerdict(inputPath).getExists());
   }
 
   @Override

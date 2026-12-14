@@ -31,9 +31,8 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.SystemInfo;
-import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.openapi.vfs.StandardFileSystems;
+import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager;
 import com.intellij.terminal.TerminalExecutionConsole;
@@ -48,7 +47,6 @@ import com.jetbrains.python.run.target.PySdkTargetPaths;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -165,7 +163,8 @@ public class PythonScriptCommandLineState extends PythonCommandLineState {
   }
 
   private void addInputRedirectionMessage(@NotNull Project project, @NotNull ExecutionResult executionResult) {
-    final String filePath = FileUtil.toSystemDependentName(new File(myConfig.getInputFile()).getAbsolutePath());
+    final Path inputPath = PythonRunPaths.parseRunPathForRun(myConfig.getInputFile(), getPythonInterpreter()).toAbsolutePath();
+    final String filePath = inputPath.toString();
     final ProcessHandler processHandler = executionResult.getProcessHandler();
     processHandler.addProcessListener(new ProcessListener() {
       @Override
@@ -186,7 +185,7 @@ public class PythonScriptCommandLineState extends PythonCommandLineState {
         public @Nullable Result applyFilter(@NotNull String line, int entireLength) {
           int position = line.indexOf(INPUT_FILE_MESSAGE);
           if (position >= 0) {
-            VirtualFile file = StandardFileSystems.local().refreshAndFindFileByPath(new File(filePath).getAbsolutePath());
+            VirtualFile file = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(inputPath);
             if (file == null) {
               return null;
             }
@@ -270,7 +269,8 @@ public class PythonScriptCommandLineState extends PythonCommandLineState {
       String scriptPath = myConfig.getScriptName();
       if (!StringUtil.isEmptyOrSpaces(scriptPath)) {
         scriptPath = getExpandedScriptName(myConfig);
-        pythonScriptExecution.setPythonScriptPath(getTargetPath(targetEnvironmentRequest, Path.of(scriptPath)));
+        Path scriptNioPath = PythonRunPaths.parseRunPathForRun(scriptPath, getPythonInterpreter());
+        pythonScriptExecution.setPythonScriptPath(getTargetPath(targetEnvironmentRequest, scriptNioPath));
       }
       pythonExecution = pythonScriptExecution;
     }
@@ -312,7 +312,7 @@ public class PythonScriptCommandLineState extends PythonCommandLineState {
     }
     String inputFile = myConfig.getInputFile();
     if (myConfig.isRedirectInput() && !StringUtil.isEmptyOrSpaces(inputFile)) {
-      commandLine.withInput(new File(inputFile));
+      commandLine.withInput(PythonRunPaths.parseRunPathForRun(inputFile, getPythonInterpreter()).toFile());
     }
   }
 
