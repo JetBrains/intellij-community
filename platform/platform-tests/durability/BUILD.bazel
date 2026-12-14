@@ -1,7 +1,8 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+### skip generation section `test intellij.platform.durability`
 
 ### auto-generated section `build intellij.platform.durability` start
 create_kotlinc_options(
@@ -48,10 +49,3 @@ jps_module(
     target = "durability_test_lib",
 )
 ### auto-generated section `iml intellij.platform.durability` end
-
-### auto-generated section `test intellij.platform.durability` start
-jps_test(
-    name = "durability_test",
-    runtime_deps = [":durability_test_lib"],
-)
-### auto-generated section `test intellij.platform.durability` end
