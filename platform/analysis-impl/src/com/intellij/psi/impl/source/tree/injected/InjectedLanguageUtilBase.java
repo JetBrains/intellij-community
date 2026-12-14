@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.impl.source.tree.injected;
 
+import com.intellij.concurrency.ConcurrentCollectionFactory;
 import com.intellij.injected.editor.DocumentWindow;
 import com.intellij.injected.editor.VirtualFileWindow;
 import com.intellij.lang.Language;
@@ -53,8 +54,10 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -452,6 +455,57 @@ public class InjectedLanguageUtilBase {
     List<DocumentWindow> injected = getCachedInjectedDocuments(hostPsiFile);
 
     return ContainerUtil.filter(injected, inj-> Arrays.stream(inj.getHostRanges()).anyMatch(range::intersects));
+  }
+
+  private static final Key<Set<DocumentWindow>> REPLACED_DOCS_KEY = Key.create("REPLACED_DOCS_KEY");
+  private static final Key<Boolean> REPLACED_INJECTED_FILE_KEY = Key.create("REPLACED_INJECTED_FILE_KEY");
+
+  /**
+   * Keeps {@code documentWindow}, which a new overlapping injection replaced, valid until the next
+   * {@link InjectedLanguageManagerImpl#clearInvalidInjections} of {@code hostPsiFile}.
+   * The host file keeps the window weakly, so the window stays only while other objects use it.
+   * The commit does not clear a replaced window without write access, for example on a non-physical host.
+   * Marks {@code injectedFile}, the file of the window, so that {@link #isReplacedInjectedFile} returns {@code true}.
+   * Call under {@link InjectedLanguageManagerImpl#ourInjectionPsiLock}.
+   */
+  static void addReplacedInjectedDocument(@NotNull PsiFile hostPsiFile, @NotNull DocumentWindow documentWindow, @NotNull PsiFile injectedFile) {
+    injectedFile.putUserData(REPLACED_INJECTED_FILE_KEY, Boolean.TRUE);
+    Set<DocumentWindow> replaced = hostPsiFile.getUserData(REPLACED_DOCS_KEY);
+    if (replaced == null) {
+      replaced = ((UserDataHolderEx)hostPsiFile).putUserDataIfAbsent(
+        REPLACED_DOCS_KEY, Collections.newSetFromMap(ConcurrentCollectionFactory.createConcurrentWeakIdentityMap()));
+    }
+    replaced.add(documentWindow);
+  }
+
+  /**
+   * Returns {@code true} when a new overlapping injection replaced {@code injectedFile}.
+   * Such a file stays valid for its current readers, but a new injection lookup must not return it.
+   */
+  static boolean isReplacedInjectedFile(@NotNull PsiFile injectedFile) {
+    return injectedFile.getUserData(REPLACED_INJECTED_FILE_KEY) == Boolean.TRUE;
+  }
+
+  /**
+   * Returns the windows that {@link #addReplacedInjectedDocument} keeps for {@code hostPsiFile} and that are still alive.
+   * Unlike {@link #takeReplacedInjectedDocuments}, it keeps them for the next commit.
+   */
+  static @NotNull List<DocumentWindow> getReplacedInjectedDocuments(@NotNull PsiFile hostPsiFile) {
+    Set<DocumentWindow> replaced = hostPsiFile.getUserData(REPLACED_DOCS_KEY);
+    return replaced == null ? List.of() : List.copyOf(replaced);
+  }
+
+  /**
+   * Removes and returns the windows that {@link #addReplacedInjectedDocument} keeps for {@code hostPsiFile} and that are still alive.
+   */
+  static @NotNull List<DocumentWindow> takeReplacedInjectedDocuments(@NotNull PsiFile hostPsiFile) {
+    Set<DocumentWindow> replaced = hostPsiFile.getUserData(REPLACED_DOCS_KEY);
+    if (replaced == null) return List.of();
+    synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
+      List<DocumentWindow> result = List.copyOf(replaced);
+      replaced.clear();
+      return result;
+    }
   }
 
   static void clearCachedInjectedFragmentsForFile(@NotNull PsiFile file) {

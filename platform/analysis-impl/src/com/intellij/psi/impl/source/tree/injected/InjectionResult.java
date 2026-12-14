@@ -40,7 +40,7 @@ public final class InjectionResult implements Supplier<InjectionResult> {
   public boolean isValid() {
     if (files != null) {
       for (PsiFile file : files) {
-        if (!file.isValid()) return false;
+        if (!file.isValid() || InjectedLanguageUtilBase.isReplacedInjectedFile(file)) return false;
       }
     }
     else if (references != null) {
