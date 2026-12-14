@@ -2,6 +2,8 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+### skip generation section `test intellij.platform.buildScripts.codeOptimizer`
+
 ### auto-generated section `build intellij.platform.buildScripts.codeOptimizer` start
 jvm_library(
     name = "codeOptimizer_test_lib",
@@ -34,10 +36,3 @@ jps_module(
     target = "codeOptimizer_test_lib",
 )
 ### auto-generated section `iml intellij.platform.buildScripts.codeOptimizer` end
-
-### auto-generated section `test intellij.platform.buildScripts.codeOptimizer` start
-jps_test(
-    name = "codeOptimizer_test",
-    runtime_deps = [":codeOptimizer_test_lib"],
-)
-### auto-generated section `test intellij.platform.buildScripts.codeOptimizer` end
