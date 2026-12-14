@@ -1,28 +1,99 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide.impl.legacyBridge.module
 
+import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.openapi.roots.ProjectRootManager
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
+import com.intellij.platform.workspace.jps.entities.InheritedSdkDependency
 import com.intellij.platform.workspace.jps.entities.LibraryDependency
 import com.intellij.platform.workspace.jps.entities.ModuleDependency
+import com.intellij.platform.workspace.jps.entities.ModuleDependencyItem
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.ModuleId
+import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.jps.entities.SdkDependency
+import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.platform.workspace.storage.CachedValue
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.projectModel.ModuleDependenciesGraph
 import com.intellij.projectModel.ModuleDependenciesGraphService
+import com.intellij.workspaceModel.ide.legacyBridge.findModule
+import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 
-internal class ModuleDependenciesGraphServiceImpl(project: Project): ModuleDependenciesGraphService {
+internal class ModuleDependenciesGraphServiceImpl(private val project: Project): ModuleDependenciesGraphService {
 
   private val workspaceModel: WorkspaceModelInternal = WorkspaceModel.getInstance(project) as WorkspaceModelInternal
 
   override fun getModuleDependenciesGraph(): ModuleDependenciesGraph {
     val loaded = workspaceModel.entityStorage.cachedValue(loadedDependentsGraph)
     val unloaded = workspaceModel.unloadedEntitiesStorage.cachedValue(unloadedDirectDependentsGraph)
-    return CompositeModuleDependenciesGraph(loaded, unloaded)
+    return CompositeModuleDependenciesGraph(loaded, unloaded, project)
+  }
+
+  override fun getDependantModules(file: VirtualFile): List<Module> {
+    val fileIndex = ProjectFileIndex.getInstance(project)
+    val snapshot = workspaceModel.currentSnapshot
+    val graph = getModuleDependenciesGraph()
+    val dependants = HashSet<ModuleEntity>()
+    if (fileIndex.isInSourceContent(file)) {
+      val module = fileIndex.getModuleForFile(file)?.findModuleEntity(snapshot)
+      if (module != null) {
+        dependants.add(module)
+        dependants.addAll(graph.getModuleDependants(module))
+      }
+    }
+    for (library in fileIndex.findContainingLibraries(file)) {
+      dependants.addAll(graph.getAllLibraryOrSdkDependants(library.symbolicId))
+    }
+    for (sdk in fileIndex.findContainingSdks(file)) {
+      dependants.addAll(graph.getAllLibraryOrSdkDependants(sdk.symbolicId))
+    }
+    return dependants.mapNotNull { it.findModule(snapshot) }.sortedBy { it.name }
+  }
+
+  override fun getDependenciesWithFile(module: Module, file: VirtualFile): List<ModuleDependencyItem> {
+    val fileIndex = ProjectFileIndex.getInstance(project)
+    val snapshot = workspaceModel.currentSnapshot
+    val moduleEntity = module.findModuleEntity(snapshot) ?: return emptyList()
+    val libraries = fileIndex.findContainingLibraries(file).mapTo(HashSet()) { it.symbolicId }
+    val sdks = fileIndex.findContainingSdks(file).mapTo(HashSet()) { it.symbolicId }
+    val owner = if (fileIndex.isInSourceContent(file)) fileIndex.getModuleForFile(file)?.findModuleEntity(snapshot)?.symbolicId else null
+    if (libraries.isEmpty() && sdks.isEmpty() && owner == null) return emptyList()
+
+    // A module exports no SDK, so a file that is only in an SDK needs no search in the module dependencies.
+    val canBeExported = libraries.isNotEmpty() || owner != null
+    val exporters = HashMap<ModuleId, Boolean>()
+
+    fun exportsFile(moduleId: ModuleId): Boolean {
+      exporters[moduleId]?.let { return it }
+      // A module in a dependency cycle does not export the file through itself.
+      exporters[moduleId] = false
+      val result = snapshot.resolve(moduleId)?.dependencies.orEmpty().any { dependency ->
+        when (dependency) {
+          is LibraryDependency -> dependency.exported && dependency.library in libraries
+          is ModuleDependency -> dependency.exported && (dependency.module == owner || exportsFile(dependency.module))
+          else -> false
+        }
+      }
+      exporters[moduleId] = result
+      return result
+    }
+
+    return moduleEntity.dependencies.filter { dependency ->
+      when (dependency) {
+        is LibraryDependency -> dependency.library in libraries
+        is SdkDependency -> dependency.sdk in sdks
+        is InheritedSdkDependency -> sdks.any { isProjectSdk(project, it) }
+        is ModuleDependency -> canBeExported && (dependency.module == owner || exportsFile(dependency.module))
+        is ModuleSourceDependency -> moduleEntity.symbolicId == owner
+        else -> false
+      }
+    }
   }
 
   private val loadedDependentsGraph = CachedValue { storage -> buildLoadedDependents(storage) }
@@ -36,6 +107,8 @@ internal class ModuleDependenciesGraphServiceImpl(project: Project): ModuleDepen
   private class LoadedDependents(
     val moduleDirectDependents: Map<ModuleId, List<ModuleDependencyEdge>>,
     val libraryDependents: Map<SymbolicEntityId<*>, Map<ModuleId, Int>>,
+    val libraryDirectDependents: Map<SymbolicEntityId<*>, List<ModuleDependencyEdge>>,
+    val inheritedSdkDependents: List<ModuleEntity>,
   )
 
   private class UnloadedDirectDependents(
@@ -45,10 +118,25 @@ internal class ModuleDependenciesGraphServiceImpl(project: Project): ModuleDepen
   private class CompositeModuleDependenciesGraph(
     private val loaded: LoadedDependents,
     private val unloaded: UnloadedDirectDependents,
+    private val project: Project,
   ) : ModuleDependenciesGraph {
 
     override fun getLibraryOrSdkDependants(libraryOrSdk: SymbolicEntityId<*>): Map<ModuleId, Int> {
       return loaded.libraryDependents[libraryOrSdk] ?: emptyMap()
+    }
+
+    override fun getAllLibraryOrSdkDependants(libraryOrSdk: SymbolicEntityId<*>): Collection<ModuleEntity> {
+      val result = HashSet<ModuleEntity>()
+      for (edge in loaded.libraryDirectDependents[libraryOrSdk].orEmpty()) {
+        result.add(edge.dependent)
+        if (edge.exported) {
+          result.addAll(getModuleDependants(edge.dependent))
+        }
+      }
+      if (libraryOrSdk is SdkId && isProjectSdk(project, libraryOrSdk)) {
+        result.addAll(loaded.inheritedSdkDependents)
+      }
+      return result
     }
 
     override fun getModuleDependants(module: ModuleEntity): Collection<ModuleEntity> {
@@ -97,9 +185,16 @@ internal class ModuleDependenciesGraphServiceImpl(project: Project): ModuleDepen
   }
 
   companion object {
+    private fun isProjectSdk(project: Project, sdk: SdkId): Boolean {
+      val rootManager = ProjectRootManager.getInstance(project)
+      return sdk.name == rootManager.projectSdkName && sdk.type == rootManager.projectSdkTypeName
+    }
+
     private fun buildLoadedDependents(storage: EntityStorage): LoadedDependents {
       val dependentsMap = HashMap<ModuleId, MutableList<ModuleDependencyEdge>>()
       val libraryDependentsMap = HashMap<SymbolicEntityId<*>, MutableMap<ModuleId, Int>>()
+      val libraryDirectDependentsMap = HashMap<SymbolicEntityId<*>, MutableList<ModuleDependencyEdge>>()
+      val inheritedSdkDependents = ArrayList<ModuleEntity>()
 
       for (module in storage.entities(ModuleEntity::class.java)) {
         module.dependencies.forEachIndexed { index, dep ->
@@ -112,17 +207,22 @@ internal class ModuleDependenciesGraphServiceImpl(project: Project): ModuleDepen
             is LibraryDependency -> {
               libraryDependentsMap.computeIfAbsent(dep.library) { HashMap() }
                 .putIfAbsent(module.symbolicId, index)
+              libraryDirectDependentsMap.computeIfAbsent(dep.library) { mutableListOf() }
+                .add(ModuleDependencyEdge(module, dep.exported))
             }
             is SdkDependency -> {
               libraryDependentsMap.computeIfAbsent(dep.sdk) { HashMap() }
                 .putIfAbsent(module.symbolicId, index)
+              libraryDirectDependentsMap.computeIfAbsent(dep.sdk) { mutableListOf() }
+                .add(ModuleDependencyEdge(module, false))
             }
+            is InheritedSdkDependency -> inheritedSdkDependents.add(module)
             else -> {}
           }
         }
       }
 
-      return LoadedDependents(dependentsMap, libraryDependentsMap)
+      return LoadedDependents(dependentsMap, libraryDependentsMap, libraryDirectDependentsMap, inheritedSdkDependents)
     }
 
     private fun buildUnloadedDirectDependents(storage: EntityStorage): UnloadedDirectDependents {

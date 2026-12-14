@@ -3,21 +3,29 @@ package com.intellij.workspaceModel.ide.legacyBridge
 
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.runWriteActionAndWait
+import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.LibraryOrderEntry
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
+import com.intellij.openapi.roots.OrderRootType
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
+import com.intellij.platform.workspace.jps.entities.DependencyScope as EntityDependencyScope
 import com.intellij.platform.workspace.jps.entities.InheritedSdkDependency
 import com.intellij.platform.workspace.jps.entities.LibraryDependency
+import com.intellij.platform.workspace.jps.entities.ModuleDependency
+import com.intellij.platform.workspace.jps.entities.ModuleDependencyItem
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
+import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.jps.entities.SdkDependency
 import com.intellij.projectModel.ModuleDependenciesGraphService
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.rules.ProjectModelExtension
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
+import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
@@ -405,6 +413,196 @@ class ModuleDependenciesGraphServiceImplTest {
     assertThat(graph.getModuleDependenciesGraph().getLibraryOrSdkDependants(sdkId))
       .describedAs("A module that inherits the SDK of the project has no dependency on the SDK itself")
       .containsExactly(entry(own.findModuleEntity()!!.symbolicId, ownDependencies.indexOfFirst { it is SdkDependency }))
+  }
+
+  @Test
+  fun `all library dependants have the dependants of a module that exports the library`() {
+    // lib ← exporter (exported) ← user ; lib ← keeper (NOT exported) ← keeper-user
+    val library = projectModel.addProjectLevelLibrary("lib")
+    val exporter = projectModel.createModule("exporter")
+    val user = projectModel.createModule("user")
+    val keeper = projectModel.createModule("keeper")
+    val keeperUser = projectModel.createModule("keeper-user")
+    projectModel.createModule("unrelated")
+    ModuleRootModificationUtil.addDependency(exporter, library, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(user, exporter)
+    ModuleRootModificationUtil.addDependency(keeper, library, DependencyScope.COMPILE, false)
+    ModuleRootModificationUtil.addDependency(keeperUser, keeper)
+
+    val libraryId = exporter.findModuleEntity()!!.dependencies.filterIsInstance<LibraryDependency>().single().library
+
+    assertThat(graph.getModuleDependenciesGraph().getAllLibraryOrSdkDependants(libraryId).map { it.name })
+      .describedAs("`keeper-user` does not get the library, because `keeper` does not export it")
+      .containsExactlyInAnyOrder("exporter", "user", "keeper")
+  }
+
+  @Test
+  fun `all SDK dependants have the modules that inherit the project SDK`() {
+    val projectSdk = projectModel.addSdk("project-sdk")
+    val otherSdk = projectModel.addSdk("other-sdk")
+    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = projectSdk }
+    val own = projectModel.createModule("own")
+    val inheriting = projectModel.createModule("inheriting")
+    val other = projectModel.createModule("other")
+    ModuleRootModificationUtil.setModuleSdk(own, projectSdk)
+    ModuleRootModificationUtil.setSdkInherited(inheriting)
+    ModuleRootModificationUtil.setModuleSdk(other, otherSdk)
+
+    val projectSdkId = own.findModuleEntity()!!.dependencies.filterIsInstance<SdkDependency>().single().sdk
+    val otherSdkId = other.findModuleEntity()!!.dependencies.filterIsInstance<SdkDependency>().single().sdk
+    val depsGraph = graph.getModuleDependenciesGraph()
+
+    assertThat(depsGraph.getAllLibraryOrSdkDependants(projectSdkId).map { it.name }).containsExactlyInAnyOrder("own", "inheriting")
+    assertThat(depsGraph.getAllLibraryOrSdkDependants(otherSdkId).map { it.name }).containsExactlyInAnyOrder("other")
+  }
+
+  @Test
+  fun `dependant modules of a library file are the modules that get the library`() {
+    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("lib-classes")
+    val library = projectModel.addProjectLevelLibrary("lib") { it.addRoot(classesRoot, OrderRootType.CLASSES) }
+    val exporter = projectModel.createModule("b-exporter")
+    val user = projectModel.createModule("a-user")
+    projectModel.createModule("unrelated")
+    ModuleRootModificationUtil.addDependency(exporter, library, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(user, exporter)
+
+    val dependants = runReadActionBlocking { graph.getDependantModules(classesRoot) }
+
+    assertThat(dependants.map { it.name }).describedAs("The result is in the order of the module names").containsExactly("a-user", "b-exporter")
+  }
+
+  @Test
+  fun `dependant modules of a source file are its module and the dependants of the module`() {
+    val owner = projectModel.createModule("owner")
+    val user = projectModel.createModule("user")
+    projectModel.createModule("unrelated")
+    ModuleRootModificationUtil.addDependency(user, owner)
+    val sourceRoot = projectModel.addSourceRoot(owner, "src", JavaSourceRootType.SOURCE)
+    val contentFile = projectModel.baseProjectDir.newVirtualFile("outside/file.txt")
+
+    val dependants = runReadActionBlocking { graph.getDependantModules(sourceRoot) }
+    val dependantsOfOtherFile = runReadActionBlocking { graph.getDependantModules(contentFile) }
+
+    assertThat(dependants.map { it.name }).containsExactly("owner", "user")
+    assertThat(dependantsOfOtherFile).describedAs("A file outside the source roots and the libraries has no dependants").isEmpty()
+  }
+
+  @Test
+  fun `dependencies with a library file are the library dependency and the dependency on a module that exports the library`() {
+    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("lib-classes")
+    val library = projectModel.addProjectLevelLibrary("lib") { it.addRoot(classesRoot, OrderRootType.CLASSES) }
+    val exporter = projectModel.createModule("exporter")
+    val user = projectModel.createModule("user")
+    val keeper = projectModel.createModule("keeper")
+    val keeperUser = projectModel.createModule("keeper-user")
+    ModuleRootModificationUtil.addDependency(exporter, library, DependencyScope.TEST, true)
+    ModuleRootModificationUtil.addDependency(user, exporter, DependencyScope.RUNTIME, false)
+    ModuleRootModificationUtil.addDependency(keeper, library, DependencyScope.COMPILE, false)
+    ModuleRootModificationUtil.addDependency(keeperUser, keeper)
+
+    val libraryId = exporter.findModuleEntity()!!.dependencies.filterIsInstance<LibraryDependency>().single().library
+
+    assertThat(dependenciesWithFile(exporter, classesRoot)).containsExactly(LibraryDependency(libraryId, true, EntityDependencyScope.TEST))
+    assertThat(dependenciesWithFile(user, classesRoot))
+      .containsExactly(ModuleDependency(exporter.findModuleEntity()!!.symbolicId, false, EntityDependencyScope.RUNTIME, false))
+    assertThat(dependenciesWithFile(keeper, classesRoot)).containsExactly(LibraryDependency(libraryId, false, EntityDependencyScope.COMPILE))
+    assertThat(dependenciesWithFile(keeperUser, classesRoot)).describedAs("`keeper` does not export the library").isEmpty()
+  }
+
+  @Test
+  fun `dependencies with a source file are the module source and the dependency on a module that gives the file`() {
+    val owner = projectModel.createModule("owner")
+    val exporter = projectModel.createModule("exporter")
+    val user = projectModel.createModule("user")
+    val keeper = projectModel.createModule("keeper")
+    val keeperUser = projectModel.createModule("keeper-user")
+    val sourceRoot = projectModel.addSourceRoot(owner, "src", JavaSourceRootType.SOURCE)
+    ModuleRootModificationUtil.addDependency(exporter, owner, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(user, exporter)
+    ModuleRootModificationUtil.addDependency(keeper, owner, DependencyScope.COMPILE, false)
+    ModuleRootModificationUtil.addDependency(keeperUser, keeper)
+
+    assertThat(dependenciesWithFile(owner, sourceRoot)).containsExactly(ModuleSourceDependency)
+    assertThat(dependenciesWithFile(exporter, sourceRoot).filterIsInstance<ModuleDependency>().map { it.module.name }).containsExactly("owner")
+    assertThat(dependenciesWithFile(user, sourceRoot).filterIsInstance<ModuleDependency>().map { it.module.name }).containsExactly("exporter")
+    assertThat(dependenciesWithFile(keeper, sourceRoot).filterIsInstance<ModuleDependency>().map { it.module.name }).containsExactly("owner")
+    assertThat(dependenciesWithFile(keeperUser, sourceRoot)).describedAs("`keeper` does not export `owner`").isEmpty()
+  }
+
+  @Test
+  fun `dependencies with an SDK file are the SDK dependency and the inherited SDK dependency`() {
+    val classesRoot = projectModel.baseProjectDir.newVirtualDirectory("sdk-classes")
+    val projectSdk = projectModel.addSdk("project-sdk") { it.addRoot(classesRoot, OrderRootType.CLASSES) }
+    val otherSdk = projectModel.addSdk("other-sdk")
+    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = projectSdk }
+    val own = projectModel.createModule("own")
+    val inheriting = projectModel.createModule("inheriting")
+    val other = projectModel.createModule("other")
+    ModuleRootModificationUtil.setModuleSdk(own, projectSdk)
+    ModuleRootModificationUtil.setSdkInherited(inheriting)
+    ModuleRootModificationUtil.setModuleSdk(other, otherSdk)
+
+    assertThat(dependenciesWithFile(own, classesRoot)).hasSize(1).allMatch { it is SdkDependency }
+    assertThat(dependenciesWithFile(inheriting, classesRoot)).containsExactly(InheritedSdkDependency)
+    assertThat(dependenciesWithFile(other, classesRoot)).isEmpty()
+  }
+
+  @Test
+  fun `dependencies with a file are the order entries that the file index gives`() {
+    // a → b (exported), lib1 (TEST); b → c (exported, TEST), lib2 (exported); c → lib1 (exported), a (exported)
+    // d → a (NOT exported), lib2; e → d (exported)
+    val lib1Root = projectModel.baseProjectDir.newVirtualDirectory("lib1-classes")
+    val lib2Root = projectModel.baseProjectDir.newVirtualDirectory("lib2-classes")
+    val sdkRoot = projectModel.baseProjectDir.newVirtualDirectory("sdk-classes")
+    val lib1 = projectModel.addProjectLevelLibrary("lib1") { it.addRoot(lib1Root, OrderRootType.CLASSES) }
+    val lib2 = projectModel.addProjectLevelLibrary("lib2") { it.addRoot(lib2Root, OrderRootType.CLASSES) }
+    val sdk = projectModel.addSdk("sdk") { it.addRoot(sdkRoot, OrderRootType.CLASSES) }
+    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = sdk }
+    val modules = listOf("a", "b", "c", "d", "e").associateWith { projectModel.createModule(it) }
+    val (a, b, c, d, e) = modules.values.toList()
+    val files = modules.values.map { projectModel.addSourceRoot(it, "src", JavaSourceRootType.SOURCE) } + listOf(lib1Root, lib2Root, sdkRoot)
+    ModuleRootModificationUtil.setModuleSdk(a, sdk)
+    listOf(b, c, d, e).forEach { ModuleRootModificationUtil.setSdkInherited(it) }
+    ModuleRootModificationUtil.addDependency(a, b, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(a, lib1, DependencyScope.TEST, false)
+    ModuleRootModificationUtil.addDependency(b, c, DependencyScope.TEST, true)
+    ModuleRootModificationUtil.addDependency(b, lib2, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(c, lib1, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(c, a, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(d, a, DependencyScope.COMPILE, false)
+    ModuleRootModificationUtil.addDependency(d, lib2, DependencyScope.PROVIDED, false)
+    ModuleRootModificationUtil.addDependency(e, d, DependencyScope.COMPILE, true)
+
+    assertSameAsFileIndex(modules.values, files)
+  }
+
+  /**
+   * Checks [ModuleDependenciesGraphService.getDependenciesWithFile] and [ModuleDependenciesGraphService.getDependantModules]
+   * against the order entries that the file index gives.
+   */
+  private fun assertSameAsFileIndex(modules: Collection<Module>, files: Collection<VirtualFile>) {
+    for (file in files) {
+      val owners = HashSet<String>()
+      for (module in modules) {
+        val (expected, actual) = runReadActionBlocking {
+          val rootManager = ModuleRootManager.getInstance(module)
+          val fileEntries = rootManager.fileIndex.getOrderEntriesForFile(file).toSet()
+          val dependenciesWithFile = graph.getDependenciesWithFile(module, file)
+          val dependencies = module.findModuleEntity()!!.dependencies
+          Pair(rootManager.orderEntries.indices.filter { rootManager.orderEntries[it] in fileEntries },
+               dependencies.indices.filter { dependencies[it] in dependenciesWithFile })
+        }
+        assertThat(actual).describedAs("Dependencies of '${module.name}' with ${file.path}").isEqualTo(expected)
+        if (expected.isNotEmpty()) owners.add(module.name)
+      }
+      assertThat(runReadActionBlocking { graph.getDependantModules(file) }.map { it.name })
+        .describedAs("Dependant modules of ${file.path}")
+        .containsExactlyElementsOf(owners.sorted())
+    }
+  }
+
+  private fun dependenciesWithFile(module: Module, file: VirtualFile): List<ModuleDependencyItem> {
+    return runReadActionBlocking { graph.getDependenciesWithFile(module, file) }
   }
 
   @Test
