@@ -780,7 +780,7 @@ public class GridUtil extends GridUtilCore {
       for (int j = 0; j < record.length; j++) {
         String value = record[j];
         if (columns.size() <= j) {
-          columns.add(new DataConsumer.Column(j, "dummy", Types.VARCHAR, "text", String.class.getName()));
+          columns.add(new GridDataConsumer.Column(j, "dummy", Types.VARCHAR, "text", String.class.getName()));
         }
         GridColumn column = columns.get(j);
         conversions.add(createBuilder(i, column, value, helper));

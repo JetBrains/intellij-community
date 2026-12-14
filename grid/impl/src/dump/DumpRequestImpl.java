@@ -1,8 +1,8 @@
 package com.intellij.database.dump;
 
 
-import com.intellij.database.datagrid.DataConsumer;
 import com.intellij.database.datagrid.GridColumn;
+import com.intellij.database.datagrid.GridDataConsumer;
 import com.intellij.database.datagrid.GridDataRequest;
 import com.intellij.database.datagrid.GridRow;
 import com.intellij.database.datagrid.ModelIndexSet;
@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-public class DumpRequestImpl extends UserDataHolderBase implements GridDataRequest, DataConsumer {
+public class DumpRequestImpl extends UserDataHolderBase implements GridDataRequest, GridDataConsumer {
   private final AsyncPromise<Void> promise = new AsyncPromise<>();
   private final DumpRequestDelegate myDelegate;
 

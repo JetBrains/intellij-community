@@ -1,9 +1,9 @@
 package com.intellij.database.dump;
 
-import com.intellij.database.datagrid.DataConsumer;
 import com.intellij.database.datagrid.DataGrid;
-import com.intellij.database.datagrid.DataProducer;
 import com.intellij.database.datagrid.GridColumn;
+import com.intellij.database.datagrid.GridDataConsumer;
+import com.intellij.database.datagrid.GridDataProducer;
 import com.intellij.database.datagrid.GridDataRequest;
 import com.intellij.database.datagrid.GridModel;
 import com.intellij.database.datagrid.GridPagingModel;
@@ -62,20 +62,20 @@ public abstract class BaseGridHandler extends GridHandler {
   }
 
   @Override
-  protected @Nullable DataProducer getProducer(@NotNull DataGrid source, int subQueryIndex, int resulSetIndex) {
+  protected @Nullable GridDataProducer getProducer(@NotNull DataGrid source, int subQueryIndex, int resulSetIndex) {
     GridPagingModel<GridRow, GridColumn> pageModel = source.getDataHookup().getPageModel();
     GridModel<GridRow, GridColumn> model = source.getDataModel(DATABASE_DATA);
     if (pageModel.isFirstPage() && pageModel.isLastPage() && !hasTruncatedData(model.getColumns(), model.getRows())) {
-      return new IdentityDataProducerImpl(new DataConsumer.Composite(),
-                                          model.getColumns(),
-                                          new ArrayList<>(model.getRows()),
-                                          0,
-                                          0);
+      return new IdentityDataProducerImpl(new GridDataConsumer.Composite(),
+                                              model.getColumns(),
+                                              new ArrayList<>(model.getRows()),
+                                              0,
+                                              0);
     }
     return createProducer(source, resulSetIndex);
   }
 
-  protected abstract DataProducer createProducer(@NotNull DataGrid grid, int index);
+  protected abstract GridDataProducer createProducer(@NotNull DataGrid grid, int index);
 
   @Override
   protected @Nullable String getProducerName() {

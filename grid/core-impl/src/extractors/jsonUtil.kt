@@ -1,6 +1,6 @@
 package com.intellij.database.extractors
 
-import com.intellij.database.datagrid.DataConsumer
+import com.intellij.database.datagrid.GridDataConsumer
 import com.intellij.database.run.ReservedCellValue
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.util.text.StringUtil.escapeCharCharacters
@@ -41,7 +41,7 @@ private fun toJson(value: Any?,
     null            -> sb.append("null")
     else -> {
       val jdbcType = guessType(value)
-      val column = DataConsumer.Column(0, "", jdbcType, "", value.javaClass.name)
+      val column = GridDataConsumer.Column(0, "", jdbcType, "", value.javaClass.name)
       val v = formatter.objectToString(value, column, DatabaseObjectFormatterConfig.get(mode))
                 ?.let { literal ->
                   if (formatter.isStringLiteral(column, value, mode))

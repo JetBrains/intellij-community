@@ -118,7 +118,7 @@ public class CsvDocumentDataHookUp extends DocumentDataHookUp {
     for (int i = 0; i < columnsCount; i++) {
       String name = columnNames == null || i >= columnNames.size() ? "C" + (i + 1) : columnNames.get(i);
       TypeMerger merger = determineColumnType(records, i, sequence, format);
-      columns.add(new DataConsumer.Column(i, name, getType(merger), merger.getName(), getClassName(merger)));
+      columns.add(new GridDataConsumer.Column(i, name, getType(merger), merger.getName(), getClassName(merger)));
     }
     return columns;
   }
@@ -151,7 +151,7 @@ public class CsvDocumentDataHookUp extends DocumentDataHookUp {
         row = NamedRow.create(i, name, values);
       }
       else {
-        row = DataConsumer.Row.create(i, CsvFormatParser.values(format.dataRecord, sequence, valuesList).toArray());
+        row = GridDataConsumer.Row.create(i, CsvFormatParser.values(format.dataRecord, sequence, valuesList).toArray());
       }
       rows.add(row);
     }

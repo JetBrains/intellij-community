@@ -317,7 +317,7 @@ public class MutationsStorageImpl implements MutationsStorage {
     GridColumn column = myInsertedColumns.get(idx);
     if (column == null) return;
     String className = column instanceof JdbcColumnDescriptor ? ((JdbcColumnDescriptor)column).getJavaClassName() : null;
-    myInsertedColumns.put(idx, new DataConsumer.Column(idx.asInteger(), newName, column.getType(), column.getTypeName(), className));
+    myInsertedColumns.put(idx, new GridDataConsumer.Column(idx.asInteger(), newName, column.getType(), column.getTypeName(), className));
   }
 
   @Override

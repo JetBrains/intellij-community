@@ -1,7 +1,6 @@
 package com.intellij.database.data.types;
 
 import com.intellij.database.datagrid.AutoValueDescriptor.DelegateDescriptor;
-import com.intellij.database.datagrid.DataConsumer;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.mutating.ColumnDescriptor;
 import com.intellij.database.extractors.DatabaseObjectFormatterConfig;
@@ -561,8 +560,7 @@ public abstract class DataConverter<V, T> {
     }
 
     private static @Nullable GridColumn getColumn(@NotNull ColumnDescriptor cd) {
-      return cd instanceof DataConsumer.Column c ? c :
-             cd instanceof DelegateDescriptor dd ? getColumn(dd.getDelegate()) :
+      return cd instanceof DelegateDescriptor dd ? getColumn(dd.getDelegate()) :
              cd instanceof GridColumn gc ? gc :
              null;
     }

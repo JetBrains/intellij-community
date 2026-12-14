@@ -252,7 +252,7 @@ public interface DataConsumer {
     }
 
     public static DataConsumer.Column copy(@NotNull GridColumn column, int idx, @NotNull String name, int type, @Nullable String typeName) {
-      Column consumerColumn = ObjectUtils.tryCast(column, Column.class);
+      JdbcGridColumn consumerColumn = ObjectUtils.tryCast(column, JdbcGridColumn.class);
       return consumerColumn == null
              ? new DataConsumer.Column(idx, name, type, typeName, null)
              : new DataConsumer.Column(idx, name, type, typeName, consumerColumn.getJavaClassName(),

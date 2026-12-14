@@ -180,7 +180,7 @@ class CsvStreamGridDataHookUp(
       val names = resolveColumnNames(header, countColumns(header, records))
       return names.mapIndexed { index, name ->
         val merger = determineColumnType(records, index)
-        DataConsumer.Column(index, name, getType(merger), merger.name, getClassName(merger))
+        GridDataConsumer.Column(index, name, getType(merger), merger.name, getClassName(merger))
       }
     }
 
@@ -204,7 +204,7 @@ class CsvStreamGridDataHookUp(
 
     private fun buildRows(offset: Int, records: List<Array<CsvToken>>): List<GridRow> =
       records.mapIndexed { index, record ->
-        DataConsumer.Row.create(offset + index, Array(record.size) { record[it].value })
+        GridDataConsumer.Row.create(offset + index, Array(record.size) { record[it].value })
       }
 
     /**

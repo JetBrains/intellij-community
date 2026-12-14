@@ -4,8 +4,8 @@ import com.intellij.concurrency.AsyncFutureFactory;
 import com.intellij.concurrency.AsyncFutureResult;
 import com.intellij.database.DataGridBundle;
 import com.intellij.database.datagrid.DataGridNotifications;
-import com.intellij.database.datagrid.DataProducer;
 import com.intellij.database.datagrid.GridColumn;
+import com.intellij.database.datagrid.GridDataProducer;
 import com.intellij.database.datagrid.GridDataRequest;
 import com.intellij.database.datagrid.GridUtilCore;
 import com.intellij.database.datagrid.ModelIndexSet;
@@ -97,7 +97,7 @@ public abstract class DumpHandler<T> {
     return null;
   }
 
-  protected @NotNull NotNullFunction<DataExtractor, GridDataRequest> newSimpleRunner(final @NotNull DataProducer producer,
+  protected @NotNull NotNullFunction<DataExtractor, GridDataRequest> newSimpleRunner(final @NotNull GridDataProducer producer,
                                                                                      final GridDataRequest.GridDataRequestOwner owner,
                                                                                      @NotNull Out out,
                                                                                      @NotNull DumpHandlerParameters dumpParameters) {

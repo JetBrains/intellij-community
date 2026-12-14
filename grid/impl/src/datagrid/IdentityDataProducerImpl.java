@@ -6,7 +6,7 @@ import java.util.List;
 
 public class IdentityDataProducerImpl extends IdentityDataProducer {
 
-  public IdentityDataProducerImpl(DataConsumer consumer,
+  public IdentityDataProducerImpl(GridDataConsumer consumer,
                                   List<? extends GridColumn> columns,
                                   List<? extends GridRow> rows,
                                   int subQueryIndex,

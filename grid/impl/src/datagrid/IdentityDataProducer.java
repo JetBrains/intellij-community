@@ -9,14 +9,14 @@ import java.util.List;
 /**
 * @author gregsh
 */
-public abstract class IdentityDataProducer implements DataProducer {
-  private final DataConsumer myConsumer;
+public abstract class IdentityDataProducer implements GridDataProducer {
+  private final GridDataConsumer myConsumer;
   private final List<? extends GridColumn> myColumns;
   private final List<? extends GridRow> myRows;
   private final int mySubQueryIndex;
   private final int myResultSetIndex;
 
-  public IdentityDataProducer(DataConsumer consumer, List<? extends GridColumn> columns, List<? extends GridRow> rows,
+  public IdentityDataProducer(GridDataConsumer consumer, List<? extends GridColumn> columns, List<? extends GridRow> rows,
                               int subQueryIndex, int resultSetIndex) {
     myConsumer = consumer;
     myColumns = columns;
@@ -27,9 +27,9 @@ public abstract class IdentityDataProducer implements DataProducer {
 
   @Override
   public void processRequest(@NotNull GridDataRequest r) {
-    DataConsumer consumer = r instanceof DataConsumer ?
-                            new DataConsumer.Composite(Arrays.asList(myConsumer, (DataConsumer)r)) :
-                            myConsumer;
+    GridDataConsumer consumer = r instanceof GridDataConsumer ?
+                                new GridDataConsumer.Composite(Arrays.asList(myConsumer, (GridDataConsumer)r)) :
+                                myConsumer;
     GridDataRequest.Context context = createContext(r);
     if (context == null) {
       r.getPromise().setError("Cannot create request context. GridDataRequest: " + r);
@@ -50,7 +50,7 @@ public abstract class IdentityDataProducer implements DataProducer {
 
   protected abstract @Nullable GridDataRequest.Context createContext(@NotNull GridDataRequest r);
 
-  protected void doAddRows(GridDataRequest.Context context, DataConsumer handler, List<? extends GridRow> rows) {
+  protected void doAddRows(GridDataRequest.Context context, GridDataConsumer handler, List<? extends GridRow> rows) {
     handler.addRows(context, rows);
   }
 }

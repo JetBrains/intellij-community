@@ -1,7 +1,7 @@
 package com.intellij.database.extractors;
 
-import com.intellij.database.datagrid.DataConsumer;
 import com.intellij.database.datagrid.GridColumn;
+import com.intellij.database.datagrid.GridDataConsumer;
 import com.intellij.database.datagrid.GridRow;
 import com.intellij.util.io.Out;
 import org.jetbrains.annotations.NotNull;
@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public abstract class TranspositionAwareExtractor extends DefaultValuesExtractor {
-  protected static final GridColumn ROW_NAMES_COLUMN = new DataConsumer.Column(0, "Column", Types.VARCHAR, "", "");
+  protected static final GridColumn ROW_NAMES_COLUMN = new GridDataConsumer.Column(0, "Column", Types.VARCHAR, "", "");
 
   protected TranspositionAwareExtractor(@NotNull ObjectFormatter converter) {
     super(converter);
@@ -153,7 +153,7 @@ public abstract class TranspositionAwareExtractor extends DefaultValuesExtractor
     }
   }
 
-  protected static class TransposedRow extends DataConsumer.Row {
+  protected static class TransposedRow extends GridDataConsumer.Row {
     public final GridColumn originalColumn;
 
     public TransposedRow(int rowNum, Object[] values, GridColumn originalColumn) {
@@ -162,7 +162,7 @@ public abstract class TranspositionAwareExtractor extends DefaultValuesExtractor
     }
   }
 
-  protected static class TransposedColumn extends DataConsumer.Column {
+  protected static class TransposedColumn extends GridDataConsumer.Column {
     public final GridRow originalRow;
 
     public TransposedColumn(int columnNum, GridRow originalRow) {

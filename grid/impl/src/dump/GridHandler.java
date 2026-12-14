@@ -1,8 +1,8 @@
 package com.intellij.database.dump;
 
 import com.intellij.database.datagrid.DataGrid;
-import com.intellij.database.datagrid.DataProducer;
 import com.intellij.database.datagrid.GridColumn;
+import com.intellij.database.datagrid.GridDataProducer;
 import com.intellij.database.datagrid.GridDataRequest.GridDataRequestOwner;
 import com.intellij.database.datagrid.GridHelper;
 import com.intellij.database.datagrid.GridRow;
@@ -85,12 +85,12 @@ public abstract class GridHandler extends DumpHandler<DataGrid> {
                                              @NotNull DataExtractor extractor,
                                              @NotNull Out out,
                                              @NotNull DumpHandlerParameters dumpParameters) {
-    DataProducer producer = getProducer(source, dumpParameters.subQueryIndex, dumpParameters.resultSetIndex);
+    GridDataProducer producer = getProducer(source, dumpParameters.subQueryIndex, dumpParameters.resultSetIndex);
     GridDataRequestOwner owner = getOwner(source);
     return producer != null ? newSimpleRunner(producer, owner, out, dumpParameters).fun(extractor).getPromise() : null;
   }
 
   protected abstract @NotNull GridDataRequestOwner getOwner(@NotNull DataGrid source);
 
-  protected abstract @Nullable DataProducer getProducer(@NotNull DataGrid source, int subQueryIndex, int resulSetIndex);
+  protected abstract @Nullable GridDataProducer getProducer(@NotNull DataGrid source, int subQueryIndex, int resulSetIndex);
 }

@@ -1,8 +1,8 @@
 package com.intellij.database.dump;
 
 import com.intellij.database.DataGridBundle;
-import com.intellij.database.datagrid.DataConsumer;
 import com.intellij.database.datagrid.GridColumn;
+import com.intellij.database.datagrid.GridDataConsumer;
 import com.intellij.database.datagrid.GridDataRequest;
 import com.intellij.database.datagrid.GridRow;
 import com.intellij.database.datagrid.ModelIndexSet;
@@ -29,7 +29,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
-public class DumpRequestDelegate implements DataConsumer {
+public class DumpRequestDelegate implements GridDataConsumer {
   private static final Logger LOG = Logger.getInstance(DumpRequestDelegate.class);
   private final int myResultSetNumber;
   private final String myQuery;
