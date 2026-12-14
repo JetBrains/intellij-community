@@ -47,10 +47,10 @@ import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.sour
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.sources.LibrarySourcesChecker
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.workspace.WorkspaceChecksDsl
 import org.jetbrains.kotlin.idea.base.test.AndroidStudioTestUtils
-import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradleImportingTestCase
 import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradlePluginVersions
 import org.jetbrains.kotlin.idea.codeInsight.gradle.PluginTargetVersionsRule
 import org.jetbrains.kotlin.idea.codeInsight.gradle.combineMultipleFailures
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture
 import org.jetbrains.kotlin.idea.codeMetaInfo.clearTextFromDiagnosticMarkup
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.runAll
@@ -475,7 +475,7 @@ abstract class AbstractKotlinMppGradleImportingTest : GradleImportingTestCase(),
             WriteAction.runAndWait<Throwable> {
                 testDataDirectory.walk()
                     .filter { it.isRegularFile() }
-                    .filterNot { it.name.endsWith(KotlinGradleImportingTestCase.AFTER_SUFFIX) }
+                    .filterNot { it.name.endsWith(KotlinGradleImportingTestFixture.AFTER_SUFFIX) }
                     .forEach { source ->
                         val relativePath = testDataDirectory.relativize(source).toCanonicalPath()
 
