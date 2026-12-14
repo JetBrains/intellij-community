@@ -4,6 +4,8 @@ package org.jetbrains.plugins.gradle.service.project.data
 import com.intellij.codeInsight.ExternalAnnotationsArtifactsResolver
 import com.intellij.codeInsight.externalAnnotation.location.AnnotationsLocation
 import com.intellij.codeInsight.externalAnnotation.location.AnnotationsLocationProvider
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.extensions.Extensions
 import com.intellij.openapi.externalSystem.model.DataNode
 import com.intellij.openapi.externalSystem.model.ProjectKeys
@@ -14,26 +16,40 @@ import com.intellij.openapi.externalSystem.service.project.ProjectDataManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.libraries.Library
 import com.intellij.platform.workspace.storage.MutableEntityStorage
-import com.intellij.testFramework.LightIdeaTestCase
 import com.intellij.testFramework.RunAll
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ThrowableRunnable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.BDDAssertions.then
 import org.jetbrains.concurrency.Promise
 import org.jetbrains.concurrency.resolvedPromise
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 import org.jetbrains.plugins.gradle.settings.GradleSettings
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class ExternalAnnotationsDataServiceTest: LightIdeaTestCase() {
+@TestApplication
+class ExternalAnnotationsDataServiceTest {
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project: Project by projectFixture
 
   private lateinit var modelsProvider: IdeModifiableModelsProvider
   private lateinit var resolver: TestExternalAnnotationsResolver
   private lateinit var locationProvider: TestExternalAnnotationLocationProvider
   private lateinit var projectData: ProjectData
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp(@TestDisposable testRootDisposable: Disposable) {
     modelsProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(project)
 
     resolver = TestExternalAnnotationsResolver()
@@ -74,11 +90,11 @@ class ExternalAnnotationsDataServiceTest: LightIdeaTestCase() {
     then(resolver.attemptsCount).describedAs("Broken annotations location should only be attempted once").isEqualTo(1)
   }
 
-  override fun tearDown() {
+  @AfterEach
+  fun tearDown() {
     RunAll(
-      ThrowableRunnable { modelsProvider.dispose() },
-      ThrowableRunnable { GradleSettings.getInstance(project).linkedProjectsSettings = listOf<GradleProjectSettings>() },
-      ThrowableRunnable { super.tearDown() }
+      ThrowableRunnable { timeoutRunBlocking { withContext(Dispatchers.EDT) { modelsProvider.dispose() } } },
+      ThrowableRunnable { GradleSettings.getInstance(project).linkedProjectsSettings = listOf<GradleProjectSettings>() }
     ).run()
   }
 }

@@ -37,7 +37,6 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//libraries/junit4",
         "//platform/analysis-api:analysis",
         "//platform/util/concurrency",
         "//platform/core-api:core",
@@ -73,6 +72,7 @@ jvm_library(
         "//plugins/gradle/java/properties",
         "//libraries/junit6",
         "//plugins/gradle/java/testFramework",
+        "//libraries/junit6-params",
     ],
 )
 ### auto-generated section `build intellij.gradle.java.tests.integration.service` end

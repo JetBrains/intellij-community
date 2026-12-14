@@ -12,9 +12,9 @@ import org.gradle.tooling.model.idea.IdeaProject
 import org.jetbrains.plugins.gradle.model.MavenRepositoryModel
 import org.jetbrains.plugins.gradle.model.RepositoryModels
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 
@@ -27,7 +27,7 @@ class MavenRepositoriesProjectResolverTest {
   private lateinit var myProject: IdeaProject
   private lateinit var myModule: IdeaModule
 
-  @Before
+  @BeforeEach
   fun setUp() {
     myResolver = MavenRepositoriesProjectResolver()
     myResolver.setNext(mock(GradleProjectResolverExtension::class.java))

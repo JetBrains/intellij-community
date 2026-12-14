@@ -4,35 +4,43 @@ package org.jetbrains.plugins.gradle.service.project.data
 import com.intellij.externalSystem.MavenRepositoryData
 import com.intellij.jarRepository.RemoteRepositoriesConfiguration
 import com.intellij.jarRepository.RemoteRepositoryDescription
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.externalSystem.model.DataNode
 import com.intellij.openapi.externalSystem.service.project.IdeModifiableModelsProvider
 import com.intellij.openapi.externalSystem.service.project.ProjectDataManager
-import com.intellij.testFramework.LightIdeaTestCase
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.openapi.project.Project
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class MavenRepositoriesDataServiceTest: LightIdeaTestCase() {
+@TestApplication
+class MavenRepositoriesDataServiceTest {
+
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project: Project by projectFixture
 
   private lateinit var myModelsProvider: IdeModifiableModelsProvider
 
-  override fun setUp() {
-    super.setUp()
-    myModelsProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(getProject())
+  @BeforeEach
+  fun setUp() {
+    myModelsProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(project)
   }
 
-  override fun tearDown() {
-    try {
-      val repositoriesConfiguration = RemoteRepositoriesConfiguration.getInstance(getProject())
-      repositoriesConfiguration.resetToDefault()
-      myModelsProvider.dispose()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
+  @AfterEach
+  fun tearDown() {
+    val repositoriesConfiguration = RemoteRepositoriesConfiguration.getInstance(project)
+    repositoriesConfiguration.resetToDefault()
+    timeoutRunBlocking { withContext(Dispatchers.EDT) { myModelsProvider.dispose() } }
   }
 
   @Test
@@ -42,28 +50,28 @@ class MavenRepositoriesDataServiceTest: LightIdeaTestCase() {
                                          MavenRepositoryData(GradleConstants.SYSTEM_ID, "repoName", "repoUrl"),
                                          null))
 
-    service.onSuccessImport(imported, null, getProject(), myModelsProvider)
+    service.onSuccessImport(imported, null, project, myModelsProvider)
 
-    val repositories = RemoteRepositoriesConfiguration.getInstance(getProject()).repositories
+    val repositories = RemoteRepositoriesConfiguration.getInstance(project).repositories
 
-    assertContainsElements(repositories, RemoteRepositoryDescription("repoName", "repoName", "repoUrl"))
+    assertThat(repositories).contains(RemoteRepositoryDescription("repoName", "repoName", "repoUrl"))
   }
 
   @Test
   fun testMavenRepositoriesDataDeduplicatedByUrl() {
     val service = MavenRepositoriesDataService()
-    val instance = RemoteRepositoriesConfiguration.getInstance(getProject())
+    val instance = RemoteRepositoriesConfiguration.getInstance(project)
     instance.repositories = listOf(RemoteRepositoryDescription("repoId_original", "repoName_original", "repoUrl"))
 
     val imported = mutableSetOf(DataNode(MavenRepositoryData.KEY,
                                          MavenRepositoryData(GradleConstants.SYSTEM_ID, "repoName", "repoUrl"),
                                          null))
 
-    service.onSuccessImport(imported, null, getProject(), myModelsProvider)
+    service.onSuccessImport(imported, null, project, myModelsProvider)
 
     val repositories = instance.repositories
 
-    UsefulTestCase.assertSize(1, repositories)
-    assertContainsElements(repositories, RemoteRepositoryDescription("repoId_original", "repoName_original", "repoUrl"))
+    assertThat(repositories).hasSize(1)
+    assertThat(repositories).contains(RemoteRepositoryDescription("repoId_original", "repoName_original", "repoUrl"))
   }
 }

@@ -1,16 +1,27 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.service.project
 
-import com.intellij.gradle.testFramework.util.createBuildFile
-import com.intellij.gradle.testFramework.util.createSettingsFile
-import com.intellij.gradle.testFramework.util.importProject
-import org.junit.Test
+import com.intellij.gradle.testFramework.GradleTestVersions
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class GradleTasksIndicesTest : GradleTasksIndicesTestCase() {
+@TestApplication
+@ParameterizedClass(name = "with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource(GradleTestVersions.BASE_GRADLE_VERSION)
+class GradleTasksIndicesTest(gradleVersion: String) {
+
+  private val importingFixture = gradleImportingFixture(gradleVersion) {
+    it.assumeGradleVersion = GradleImportingFixtureOptions.NO_VERSION_CHECK
+  }
+  private val indices by importingFixture.gradleTasksIndicesFixture()
 
   @Test
-  fun `test test tasks matching`() {
-    importProject {
+  fun `test test tasks matching`(): Unit = with(indices) {
+    importing.importProject {
       withTask("myTask")
       withTask("myTask1")
       withTask("myTask2")
@@ -29,23 +40,23 @@ class GradleTasksIndicesTest : GradleTasksIndicesTestCase() {
   }
 
   @Test
-  fun `test task finding`() {
-    createBuildFile { withJavaPlugin() }
-    createSettingsFile {
+  fun `test task finding`(): Unit = with(indices) {
+    importing.createBuildFile { withJavaPlugin() }
+    importing.createSettingsFile {
       include("module")
       include("module:sub-module")
       includeBuild("composite")
       includeBuild("../composite-flat")
     }
-    createBuildFile("module") { withJavaPlugin() }
-    createBuildFile("module/sub-module") { withJavaPlugin() }
-    createBuildFile("composite") { withJavaPlugin() }
-    createBuildFile("composite/module") { withJavaPlugin() }
-    createSettingsFile("composite") { include("module") }
-    createBuildFile("../composite-flat") { withJavaPlugin() }
-    createBuildFile("../composite-flat/module") { withJavaPlugin() }
-    createSettingsFile("../composite-flat") { include("module") }
-    importProject()
+    importing.createBuildFile("module") { withJavaPlugin() }
+    importing.createBuildFile("module/sub-module") { withJavaPlugin() }
+    importing.createBuildFile("composite") { withJavaPlugin() }
+    importing.createBuildFile("composite/module") { withJavaPlugin() }
+    importing.createSettingsFile("composite") { include("module") }
+    importing.createBuildFile("../composite-flat") { withJavaPlugin() }
+    importing.createBuildFile("../composite-flat/module") { withJavaPlugin() }
+    importing.createSettingsFile("../composite-flat") { include("module") }
+    importing.importProject()
 
     findTasks("test").assertTasks(":test", ":module:test", ":module:sub-module:test")
     findTasks(":test").assertTasks(":test")
