@@ -3,6 +3,7 @@ package org.jetbrains.yaml.schema;
 import com.intellij.codeInspection.LocalInspectionToolSession;
 import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.json.pointer.JsonPointerPosition;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
@@ -21,7 +22,7 @@ import org.jetbrains.yaml.psi.YamlPsiElementVisitor;
 
 import java.util.Collection;
 
-public class YamlJsonSchemaDeprecationInspection extends YamlJsonSchemaInspectionBase {
+public class YamlJsonSchemaDeprecationInspection extends YamlJsonSchemaInspectionBase implements DumbAware {
 
   @Override
   protected PsiElementVisitor doBuildVisitor(@NotNull ProblemsHolder holder,

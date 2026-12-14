@@ -5,6 +5,7 @@ import com.intellij.codeInspection.LocalInspectionToolSession;
 import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.json.JsonBundle;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.jetbrains.jsonSchema.extension.JsonLikePsiWalker;
@@ -20,7 +21,7 @@ import java.util.Collection;
 import static com.intellij.codeInspection.options.OptPane.checkbox;
 import static com.intellij.codeInspection.options.OptPane.pane;
 
-public class YamlJsonSchemaHighlightingInspection extends YamlJsonSchemaInspectionBase {
+public class YamlJsonSchemaHighlightingInspection extends YamlJsonSchemaInspectionBase implements DumbAware {
   public boolean myCaseInsensitiveEnum = false;
 
   @Override

@@ -8,6 +8,7 @@ import com.intellij.json.pointer.JsonPointerPosition;
 import com.intellij.json.psi.JsonElementVisitor;
 import com.intellij.json.psi.JsonProperty;
 import com.intellij.json.psi.JsonValue;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.util.containers.ContainerUtil;
@@ -25,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public final class JsonSchemaDeprecationInspection extends JsonSchemaBasedInspectionBase {
+public final class JsonSchemaDeprecationInspection extends JsonSchemaBasedInspectionBase implements DumbAware {
   @Override
   protected PsiElementVisitor doBuildVisitor(@NotNull JsonValue root,
                                              @Nullable JsonSchemaObject schema,
