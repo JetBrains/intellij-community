@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -41,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+@SuppressWarnings("SuspiciousPackagePrivateAccess")
 @ExtendWith(CatchLogErrorsInAllThreadsExtension.class)
 public class BoundedScheduledExecutorTest {
   private static final Logger LOG = Logger.getInstance(BoundedScheduledExecutorTest.class);
@@ -342,6 +344,45 @@ public class BoundedScheduledExecutorTest {
     String logs = log.toString();
     assertEquals("", logs);
     assertTrue(executor.awaitTermination(100, TimeUnit.SECONDS));
+  }
+
+  @Test
+  public void testShutdownCancelsTaskEnqueuedAfterShutdown() {
+    try (ExecutorService backendExecutor = Executors.newSingleThreadExecutor()) {
+      SchedulingWrapper executor = new SchedulingWrapper(backendExecutor) {
+        @Override
+        public boolean isShutdown() {
+          boolean wasShutdown = super.isShutdown();
+          if (!wasShutdown) {
+            // Run shutdown after the first check reads the flag and before the task enters the queue.
+            shutdown();
+          }
+          return wasShutdown;
+        }
+      };
+      ScheduledFuture<?> future = executor.schedule(EmptyRunnable.getInstance(), 1, TimeUnit.DAYS);
+      try {
+        assertThrows(CancellationException.class, () -> future.get(0, TimeUnit.SECONDS));
+        assertFalse(executor.getDelayQueue().contains(future));
+      }
+      finally {
+        future.cancel(false);
+        executor.shutdown();
+      }
+    }
+  }
+
+  @Test
+  public void testTransferAfterBackendShutdownCancelsPeriodicTask() throws InterruptedException {
+    BoundedScheduledExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
+    executor.shutdown();
+    assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+
+    SchedulingWrapper.MyScheduledFutureTask<Void> task =
+      executor.new MyScheduledFutureTask<>(EmptyRunnable.getInstance(), null, 0, -1);
+    task.executeMeInBackendExecutor();
+
+    assertTrue(task.isCancelled());
   }
 
   @Test

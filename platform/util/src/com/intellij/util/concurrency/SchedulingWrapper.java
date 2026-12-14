@@ -341,8 +341,13 @@ public class SchedulingWrapper implements ScheduledExecutorService {
     }
 
     public void executeMeInBackendExecutor() {
-      // optimization: can be canceled already
-      if (!isDone()) {
+      if (isDone()) {
+        return;
+      }
+      if (isShutdown() && backendExecutorService.isShutdown()) {
+        cancel(false);
+      }
+      else {
         backendExecutorService.execute(this);
       }
     }
@@ -439,6 +444,9 @@ public class SchedulingWrapper implements ScheduledExecutorService {
   protected <T> MyScheduledFutureTask<T> delayedExecute(@NotNull MyScheduledFutureTask<T> t) {
     assertNotShutdown();
     delayQueue.offer(t);
+    if (isShutdown()) {
+      t.cancel(false);
+    }
     if (t.getDelay(TimeUnit.DAYS) > 31 && !t.isPeriodic()) {
       // guard against inadvertent queue overflow
       throw new IllegalArgumentException("Unsupported crazy delay " + t.getDelay(TimeUnit.DAYS) + " days: " + BoundedTaskExecutor.info(t));
