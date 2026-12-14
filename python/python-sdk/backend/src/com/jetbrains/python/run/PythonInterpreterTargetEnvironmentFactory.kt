@@ -1,6 +1,7 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.run
 
+import com.intellij.execution.ExecutionException
 import com.intellij.execution.target.TargetConfigurationWithLocalFsAccess
 import com.intellij.execution.target.TargetEnvironmentConfiguration
 import com.intellij.execution.target.TargetEnvironmentType
@@ -13,8 +14,10 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.jetbrains.python.run.target.HelpersAwareEelTargetEnvironmentRequest
 import com.jetbrains.python.run.target.HelpersAwareLocalTargetEnvironmentRequest
 import com.jetbrains.python.run.target.HelpersAwareTargetEnvironmentRequest
@@ -59,6 +62,29 @@ interface PythonInterpreterTargetEnvironmentFactory : PluginAware {
    * Target provides access to its filesystem using VFS (like WSL)
    */
   fun asTargetWithMappedLocalVfs(envConfig: TargetEnvironmentConfiguration): TargetWithMappedLocalVfs? = null
+
+  /**
+   * Whether Eel reaches the machine of this kind of target. This is asked on each update of an action, so the answer comes
+   * from the settings in memory: the implementation must not connect, block, read files or the password store, and it does
+   * not throw.
+   *
+   * When this is `false`, [getEelAccess] answers `null`. When this is `true`, [getEelAccess] answers the access or throws.
+   */
+  fun hasEelAccess(configuration: TargetEnvironmentConfiguration, project: Project): Boolean = false
+
+  /**
+   * How Eel reaches the machine of [configuration], or `null` when Eel does not reach this kind of target, that is, when
+   * [hasEelAccess] is `false`. This is asked when a process is about to start. The answer comes from the configuration alone:
+   * the implementation may read the stored credentials of the target, such as the password store, so it is called off the EDT,
+   * and it must not connect. It may also hand the Eel what a session that starts from the descriptor needs, as the SSH
+   * implementation registers the key files of the target. Such a step is idempotent, because this is asked at each launch.
+   *
+   * @throws ExecutionException when Eel reaches this kind of target, but the configuration lacks what the Eel needs, such as
+   * the SSH connection of an SSH target. The caller shows the message to the user.
+   */
+  @RequiresBackgroundThread
+  @Throws(ExecutionException::class)
+  fun getEelAccess(configuration: TargetEnvironmentConfiguration, project: Project): TargetEelAccess? = null
 
   /**
    * See [isPackageManagementSupported]
@@ -158,6 +184,26 @@ interface PythonInterpreterTargetEnvironmentFactory : PluginAware {
         it.asTargetWithMappedLocalVfs(targetEnvironmentConfiguration)
       }
 
+    /**
+     * Whether Eel reaches the machine of [configuration]. See [PythonInterpreterTargetEnvironmentFactory.hasEelAccess].
+     */
+    @JvmStatic
+    fun isReachedByEel(configuration: TargetEnvironmentConfiguration, project: Project): Boolean =
+      EP_NAME.extensionList.any { it.hasEelAccess(configuration, project) }
+
+    /**
+     * How Eel reaches the machine of [configuration], or `null` when no factory knows an Eel for it.
+     * See [PythonInterpreterTargetEnvironmentFactory.getEelAccess].
+     *
+     * @throws ExecutionException when Eel reaches this kind of target, but the configuration lacks what the Eel needs, such as
+     * the SSH connection of an SSH target. The caller shows the message to the user.
+     */
+    @JvmStatic
+    @RequiresBackgroundThread
+    @Throws(ExecutionException::class)
+    fun findEelAccess(configuration: TargetEnvironmentConfiguration, project: Project): TargetEelAccess? =
+      EP_NAME.extensionList.firstNotNullOfOrNull { it.getEelAccess(configuration, project) }
+
     /** Whether the user can install a package on [configuration], or `null` when no factory knows the target. */
     @JvmStatic
     fun isPackageManagementSupported(configuration: TargetEnvironmentConfiguration): Boolean? =
@@ -172,6 +218,14 @@ interface PythonInterpreterTargetEnvironmentFactory : PluginAware {
   }
 }
 
+/**
+ * The Eel of a target that is not an Eel target itself.
+ *
+ * @property descriptor the Eel that runs the processes of the target
+ * @property syncFolders the local directories that the target keeps in sync with a directory on its machine
+ */
+@ApiStatus.Internal
+class TargetEelAccess(val descriptor: EelDescriptor, val syncFolders: Map<Path, EelPath>)
 
 /**
  * The eel of an SDK without a target, if it is not the local eel. It is the eel of the home path of the SDK.
