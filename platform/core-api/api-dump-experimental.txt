@@ -272,6 +272,7 @@ c:com.intellij.openapi.editor.markup.UnmodifiableTextAttributes
 - awaitLoaded(com.intellij.openapi.project.Project,kotlin.coroutines.Continuation):java.lang.Object
 - *s:getInstance():com.intellij.openapi.extensions.TechnologyFilter
 - a:getModificationCount(com.intellij.openapi.project.Project):J
+- hasBackendTechnology(com.intellij.openapi.project.Project,kotlin.coroutines.Continuation):java.lang.Object
 - hasTechnologies():Z
 - a:isApplicable(com.intellij.openapi.extensions.PluginDescriptor,com.intellij.openapi.project.Project):Z
 - isLoaded(com.intellij.openapi.project.Project):Z
