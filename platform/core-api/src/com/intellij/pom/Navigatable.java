@@ -30,7 +30,7 @@ public interface Navigatable {
   @RequiresReadLock
   @RequiresBackgroundThread
   default @Nullable NavigationRequest navigationRequest() {
-    return NavigationRequests.getInstance().rawNavigationRequest(this);
+    return NavigationRequests.getInstance().platformDefaultNavigationRequest(this);
   }
 
   /**

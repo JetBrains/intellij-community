@@ -14,16 +14,11 @@ import com.intellij.openapi.fileEditor.history.NavigationHistoryContext
 import com.intellij.openapi.fileEditor.navigateDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.platform.backend.navigation.impl.RawNavigationRequest
+import com.intellij.platform.backend.navigation.impl.navigatesThroughDescriptor
 import com.intellij.platform.ide.navigation.AsyncNavigatable
 import com.intellij.platform.ide.navigation.NavigationOptions
 import com.intellij.pom.Navigatable
 import com.intellij.psi.PsiElement
-import com.intellij.psi.impl.PsiElementBase
-import com.intellij.psi.impl.source.PsiFileImpl
-import com.intellij.psi.impl.source.tree.CompositePsiElement
-import com.intellij.psi.impl.source.tree.LazyParseablePsiElement
-import com.intellij.psi.impl.source.tree.LeafPsiElement
-import com.intellij.util.ReflectionUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -89,15 +84,6 @@ private suspend fun platformDescriptor(navigatable: Navigatable): OpenFileDescri
       null
     }
   }
-}
-
-private fun navigatesThroughDescriptor(element: PsiElement): Boolean {
-  val declaringClass = ReflectionUtil.getMethodDeclaringClass(element.javaClass, "navigate", Boolean::class.javaPrimitiveType)
-  return declaringClass == PsiFileImpl::class.java ||
-         declaringClass == PsiElementBase::class.java ||
-         declaringClass == CompositePsiElement::class.java ||
-         declaringClass == LeafPsiElement::class.java ||
-         declaringClass == LazyParseablePsiElement::class.java
 }
 
 /**

@@ -54,4 +54,14 @@ interface NavigationRequests {
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   fun rawNavigationRequest(navigatable: Navigatable): NavigationRequest?
+
+  /**
+   * @return the request of a navigatable that does not override [Navigatable.navigationRequest].
+   * A PSI element that keeps the `navigate` of the platform gets [psiNavigationRequest].
+   * Any other navigatable gets a [rawNavigationRequest].
+   */
+  @Internal
+  @RequiresReadLock
+  @RequiresBackgroundThread
+  fun platformDefaultNavigationRequest(navigatable: Navigatable): NavigationRequest?
 }

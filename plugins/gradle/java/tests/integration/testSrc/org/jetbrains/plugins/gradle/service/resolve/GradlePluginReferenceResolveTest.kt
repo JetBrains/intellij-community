@@ -3,13 +3,11 @@ package org.jetbrains.plugins.gradle.service.resolve
 
 import com.intellij.gradle.testFramework.GradleCodeInsightTestCase
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
-import com.intellij.platform.backend.navigation.impl.RawNavigationRequest
-import com.intellij.psi.PsiFile
+import com.intellij.platform.backend.navigation.impl.SourceNavigationRequest
 import org.gradle.util.GradleVersion
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.params.ParameterizedTest
 
 /**
@@ -124,13 +122,9 @@ class GradlePluginReferenceResolveTest : GradleCodeInsightTestCase() {
     val target = pluginSymbol!!.getNavigationTargets(fixture.project).firstOrNull()
     assertNotNull(target, "GradlePluginSymbol should have a target to navigate")
 
-    val navigationRequest = target!!.navigationRequest() as? RawNavigationRequest
-    assertNotNull(navigationRequest, "RawNavigationRequest type is expected for a target navigation request")
-    assertTrue(navigationRequest!!.canNavigateToSource)
-
-    val pluginPsiFile = navigationRequest.navigatable as? PsiFile
-    assertNotNull(pluginPsiFile, "Unable to find PsiFile for a target plugin")
-    assertEquals(expectedPluginPath, pluginPsiFile!!.virtualFile.path)
+    val navigationRequest = target!!.navigationRequest() as? SourceNavigationRequest
+    assertNotNull(navigationRequest, "SourceNavigationRequest type is expected for a target navigation request")
+    assertEquals(expectedPluginPath, navigationRequest!!.file.path)
   }
 
   private fun assertPluginIdIsNotNavigatable() {

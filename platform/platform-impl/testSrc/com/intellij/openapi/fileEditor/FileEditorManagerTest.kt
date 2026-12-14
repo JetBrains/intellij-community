@@ -88,6 +88,7 @@ import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.IdeFrame
 import com.intellij.platform.backend.navigation.NavigationRequest
+import com.intellij.platform.backend.navigation.NavigationRequests
 import com.intellij.platform.fileEditor.FileEntry
 import com.intellij.platform.ide.navigation.AsyncNavigatable
 import com.intellij.platform.ide.navigation.NavigationOptions
@@ -615,9 +616,11 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     val started = CompletableDeferred<Unit>()
     val proceed = CompletableDeferred<Unit>()
     registerGatedProvider(file, started, proceed)
-    // a PSI file gives a raw request
+    // a raw request of a PSI file navigates through the descriptor of the file
     val request = readAction {
-      assertThatNotNull(assertThatNotNull(PsiManager.getInstance(project).findFile(file)).navigationRequest())
+      val psiFile = assertThatNotNull(PsiManager.getInstance(project).findFile(file))
+      @Suppress("DEPRECATION")
+      assertThatNotNull(NavigationRequests.getInstance().rawNavigationRequest(psiFile))
     }
     val navigation = async {
       NavigationService.getInstance(project).navigate(request)
@@ -2211,6 +2214,24 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     proceedWithCreation.complete(Unit)
 
     assertThat(completedOnEdt.await()).isTrue()
+  }
+
+  @Test
+  fun testPsiFileNavigationHonorsRightSplit(): Unit = timeoutRunBlocking {
+    val file = getSourceFile("1.txt")
+    val file2 = getSourceFile("2.txt")
+    manager.open(EditorOpenRequest(file, EditorTabActivation.FOCUS))
+    val request = readAction {
+      assertThatNotNull(assertThatNotNull(PsiManager.getInstance(project).findFile(file2)).navigationRequest())
+    }
+
+    NavigationService.getInstance(project).navigate(request, NavigationOptions.defaultOptions().openInRightSplit(true))
+
+    withContext(Dispatchers.EDT) {
+      val rightWindow = manager.windows.single { file2 in it.fileList }
+      assertThat(rightWindow.fileList).containsExactly(file2)
+      assertThat(manager.windows.single { it !== rightWindow }.fileList).containsExactly(file)
+    }
   }
 
   @Test

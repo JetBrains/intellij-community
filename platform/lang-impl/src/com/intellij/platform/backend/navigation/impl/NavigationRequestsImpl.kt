@@ -26,8 +26,15 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
+import com.intellij.psi.impl.PsiElementBase
+import com.intellij.psi.impl.source.PsiFileImpl
+import com.intellij.psi.impl.source.tree.CompositePsiElement
+import com.intellij.psi.impl.source.tree.LazyParseablePsiElement
+import com.intellij.psi.impl.source.tree.LeafPsiElement
 import com.intellij.psi.util.PsiUtilCore
+import com.intellij.util.ReflectionUtil
 import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.runIf
 
 internal class NavigationRequestsImpl : NavigationRequests {
   override fun sourceNavigationRequest(project: Project, file: VirtualFile, offset: Int, elementRange: TextRange?): NavigationRequest? {
@@ -137,8 +144,13 @@ internal class NavigationRequestsImpl : NavigationRequests {
             useCurrentWindow = useCurrentWindow,
           )
         }
-        val (offset, elementRange) = withProgressReport {
-          navigationElement.textOffset to navigationElement.textRange
+        val (offset, elementRange) = if (navigationElement is PsiFile) {
+          -1 to null // a file has no target offset
+        }
+        else {
+          withProgressReport {
+            navigationElement.textOffset to navigationElement.textRange
+          }
         }
         val context = if (isSharedSourceSupportEnabled(project)) {
           // The navigation opens the host file of an injected element, so the request carries the context of the host file.
@@ -169,6 +181,27 @@ internal class NavigationRequestsImpl : NavigationRequests {
   override fun rawNavigationRequest(navigatable: Navigatable): NavigationRequest? {
     ThreadingAssertions.assertReadAccess()
     ThreadingAssertions.assertBackgroundThread()
-    return if (navigatable.canNavigate()) RawNavigationRequest(navigatable, navigatable.canNavigateToSource()) else null
+    return runIf(navigatable.canNavigate()) {
+      RawNavigationRequest(navigatable, navigatable.canNavigateToSource())
+    }
   }
+
+  @Suppress("DEPRECATION")
+  override fun platformDefaultNavigationRequest(navigatable: Navigatable): NavigationRequest? {
+    ThreadingAssertions.assertReadAccess()
+    ThreadingAssertions.assertBackgroundThread()
+    if (navigatable is PsiElement && navigatesThroughDescriptor(navigatable) && navigatable.canNavigateToSource()) {
+      return psiNavigationRequest(navigatable)
+    }
+    return rawNavigationRequest(navigatable)
+  }
+}
+
+internal fun navigatesThroughDescriptor(element: PsiElement): Boolean {
+  val declaringClass = ReflectionUtil.getMethodDeclaringClass(element.javaClass, "navigate", Boolean::class.javaPrimitiveType)
+  return declaringClass == PsiFileImpl::class.java ||
+         declaringClass == PsiElementBase::class.java ||
+         declaringClass == CompositePsiElement::class.java ||
+         declaringClass == LeafPsiElement::class.java ||
+         declaringClass == LazyParseablePsiElement::class.java
 }
