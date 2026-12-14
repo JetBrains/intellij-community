@@ -14,20 +14,21 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.project.modules
 import com.intellij.openapi.roots.DependencyScope
-import com.intellij.openapi.roots.LibraryOrderEntry
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectFileIndex
-import com.intellij.openapi.roots.impl.libraries.LibraryEx
 import com.intellij.openapi.roots.libraries.PersistentLibraryKind
 import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.workspace.jps.entities.LibraryDependency
+import com.intellij.platform.workspace.jps.entities.LibraryId
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.DelegatingGlobalSearchScope
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.util.indexing.DumbModeAccessType
+import com.intellij.workspaceModel.ide.legacyBridge.WorkspaceModelLegacyBridge
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.cli.common.arguments.CommonCompilerArguments
@@ -605,12 +606,18 @@ class LibraryKindSearchScope(
     baseScope: GlobalSearchScope,
     private val libraryKind: PersistentLibraryKind<*>
 ) : DelegatingGlobalSearchScope(baseScope) {
+    private val directLibraryIds: Set<LibraryId> by lazy {
+        val moduleEntity = WorkspaceModelLegacyBridge.getInstance(module.project).findModuleEntity(module)
+        moduleEntity?.dependencies.orEmpty().mapNotNullTo(HashSet()) { (it as? LibraryDependency)?.library }
+    }
+
+    /**
+     * Checks the kind only of a library that [module] depends on directly. A file of each other dependency passes.
+     */
     override fun contains(file: VirtualFile): Boolean {
         if (!super.contains(file)) return false
-        val orderEntry = ModuleRootManager.getInstance(module).fileIndex.getOrderEntryForFile(file)
-        if (orderEntry is LibraryOrderEntry) {
-            return detectLibraryKind(orderEntry.library as LibraryEx, module.project) == libraryKind
-        }
-        return true
+        val directLibraries = ProjectFileIndex.getInstance(module.project).findContainingLibraries(file)
+            .filter { it.symbolicId in directLibraryIds }
+        return directLibraries.isEmpty() || directLibraries.any { detectLibraryKind(it, module.project) == libraryKind }
     }
 }
