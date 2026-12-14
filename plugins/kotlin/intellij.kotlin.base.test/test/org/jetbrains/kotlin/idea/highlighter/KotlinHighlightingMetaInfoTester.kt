@@ -6,7 +6,6 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.impl.PsiFileEx
 import com.intellij.testFramework.InspectionTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.base.test.ensureFilesResolved
@@ -49,7 +48,7 @@ import kotlin.io.path.writeText
  * For a specified [testPlatform], the tester checks the platform of each file.
  * Then an expected file with the suffix of the platform replaces the expected file without it.
  *
- * The tester runs on a background thread. It runs the highlighting check on the EDT.
+ * The tester waits for highlighting on a background thread.
  * [beforeHighlighting] gets the files of the test after the tester creates them, before the highlighting check.
  */
 @TestOnly
@@ -136,16 +135,14 @@ class KotlinHighlightingMetaInfoTester(
             }
         }
 
-        runInEdtAndWait {
-            withCustomCompilerOptions(psiFile.text, project, fixture.module) {
-                configureRegistryAndRun(project, psiFile.text) {
-                    val directory = psiFile.parent!!
-                    directory.withImplicitPackagePrefix(implicitPackagePrefix) {
-                        if (psiFile is KtFile) {
-                            ensureFilesResolved(psiFile)
-                        }
-                        checkHighlighting(psiFile, expectedHighlighting, globalDirectives, project)
+        withCustomCompilerOptions(mainFileText, project, fixture.module) {
+            configureRegistryAndRun(project, mainFileText) {
+                val directory = runReadAction { psiFile.parent!! }
+                directory.withImplicitPackagePrefix(implicitPackagePrefix) {
+                    if (psiFile is KtFile) {
+                        ensureFilesResolved(psiFile)
                     }
+                    checkHighlighting(psiFile, expectedHighlighting, globalDirectives, project)
                 }
             }
         }

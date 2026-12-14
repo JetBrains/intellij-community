@@ -1,12 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.highlighting
 
-import com.intellij.openapi.application.EDT
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase5
 import com.intellij.testFramework.junit5.TestApplication
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
 import org.junit.jupiter.api.Test
 
@@ -14,6 +11,8 @@ import org.junit.jupiter.api.Test
 internal class KotlinClassDiagnosticRangeTest : LightJavaCodeInsightFixtureTestCase5(
     ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources()
 ) {
+    override fun getTestDataPath(): String = ""
+
     @Test
     fun missingJavaInterfaceMember() = checkHighlighting(
         """
@@ -102,9 +101,7 @@ internal class KotlinClassDiagnosticRangeTest : LightJavaCodeInsightFixtureTestC
     )
 
     private fun checkHighlighting(text: String): Unit = timeoutRunBlocking {
-        withContext(Dispatchers.EDT) {
-            fixture.configureByText("Writer.kt", text.trimIndent())
-            fixture.checkHighlighting(false, false, false)
-        }
+        fixture.configureByText("Writer.kt", text.trimIndent())
+        fixture.checkHighlighting(false, false, false)
     }
 }

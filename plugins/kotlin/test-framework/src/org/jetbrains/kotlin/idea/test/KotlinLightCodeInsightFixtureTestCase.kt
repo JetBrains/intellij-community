@@ -295,13 +295,13 @@ fun withRegistry(registryKey: String, value: Any, parentDisposable: Disposable, 
 
 fun PsiDirectory.withImplicitPackagePrefix(implicitPackagePrefix: String?, body: () -> Unit) {
     implicitPackagePrefix?.let {
-        this.setImplicitPackagePrefix(FqName(implicitPackagePrefix))
+        runInEdtAndWait { setImplicitPackagePrefix(FqName(it)) }
     }
     try {
         body()
     } finally {
         implicitPackagePrefix?.let {
-            this.setImplicitPackagePrefix(null)
+            runInEdtAndWait { setImplicitPackagePrefix(null) }
         }
     }
 }
