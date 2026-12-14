@@ -13,9 +13,10 @@ import com.intellij.platform.eel.provider.equalsMayBeUsingMachine
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.project.projectId
 import com.intellij.sh.run.ShRunConfigurationStarterApi
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.file.InvalidPathException
@@ -43,10 +44,8 @@ internal class ShMarkdownRunConfigurations(private val project: Project, corouti
             )
           }
         }
-        catch (e: CancellationException) {
-          throw e
-        }
         catch (e: Exception) {
+          currentCoroutineContext().ensureActive()
           LOG.warn("Cannot add the run configuration of a Markdown code block", e)
         }
       }
