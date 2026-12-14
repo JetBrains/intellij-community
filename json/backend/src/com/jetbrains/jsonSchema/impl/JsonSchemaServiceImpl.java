@@ -671,14 +671,7 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
     private boolean isMappedIfComputed(@NotNull VirtualFile file) {
       ProviderGeneration current = myGeneration.get();
       ProviderIndex index = current.index;
-      if (index == null) return false;
-      if (current.hasSkippedFactories) {
-        boolean isDumb = ReadAction.nonBlocking(() -> DumbService.isDumb(myProject))
-          .expireWith(JsonSchemaServiceImpl.this)
-          .executeSynchronously();
-        if (!isDumb) return false;
-      }
-      return index.getProvider(file) != null;
+      return index != null && index.getProvider(file) != null;
     }
 
     private @NotNull ProviderGeneration getGeneration() {
