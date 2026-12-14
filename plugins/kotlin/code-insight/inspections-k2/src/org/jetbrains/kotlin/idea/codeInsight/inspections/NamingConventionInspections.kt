@@ -350,7 +350,7 @@ abstract class PropertyNameInspectionBase protected constructor(
 
             private && (containingClassOrObject is KtObjectDeclaration || isFromCompanionBlock) -> PropertyKind.OBJECT_PRIVATE
 
-            !private && (containingClassOrObject is KtObjectDeclaration) || isTopLevel -> PropertyKind.OBJECT_OR_TOP_LEVEL
+            !private && (containingClassOrObject is KtObjectDeclaration || isFromCompanionBlock) || isTopLevel -> PropertyKind.OBJECT_OR_TOP_LEVEL
 
             private -> PropertyKind.PRIVATE
 
