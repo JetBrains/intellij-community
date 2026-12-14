@@ -2210,8 +2210,12 @@ public class ProjectViewImpl extends ProjectView implements PersistentStateCompo
 
   @ApiStatus.Internal
   public void selectOpenedFile() {
+    selectOpenedFile(null);
+  }
+
+  private void selectOpenedFile(@Nullable FileEditor editor) {
     LOG.debug("Invoking scroll from source because Select Opened File was performed manually");
-    autoScrollFromSourceHandler.scrollFromSource(null, true);
+    autoScrollFromSourceHandler.scrollFromSource(editor, true);
   }
 
   private @Nullable EditorComposite getLastFocusedComposite() {
