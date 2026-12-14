@@ -61,6 +61,7 @@ mod lifecycle;
 #[cfg(unix)]
 mod parallels;
 mod pool;
+mod remote;
 #[cfg(unix)]
 mod tart;
 

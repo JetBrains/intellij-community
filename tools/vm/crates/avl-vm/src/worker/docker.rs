@@ -110,6 +110,7 @@ const IMAGE_ARCHIVE_TIMEOUT: Duration = Duration::from_mins(10);
 #[cfg(test)]
 #[cfg(unix)]
 mod pin_tests;
+pub(crate) mod remote;
 #[cfg(test)]
 mod tests;
 
@@ -1482,13 +1483,20 @@ impl Docker {
     }
 
     /// `docker stop --time 10`: a SIGTERM to the entrypoint, then a SIGKILL after ten seconds. `stop -t 10` in the
-    /// Apple dialect.
+    /// Apple dialect. The remote container of the worker stops with it ([`Docker::stop_remote`]).
     pub(crate) async fn stop(&self, ctx: &Ctx, worker: &str) -> Result<(), Refusal> {
-        let time = match self.dialect() {
+        self.checked(ctx, &["stop", self.stop_time_flag(), "10", worker], DOCKER_STOP_TIMEOUT)
+            .await?;
+        self.stop_remote(ctx, worker).await
+    }
+
+    /// The flag of `stop` that takes the seconds before the SIGKILL: `--time` in the Docker dialect, `-t` in the
+    /// Apple one.
+    const fn stop_time_flag(&self) -> &'static str {
+        match self.dialect() {
             Dialect::Docker => "--time",
             Dialect::AppleContainer => "-t",
-        };
-        self.checked(ctx, &["stop", time, "10", worker], DOCKER_STOP_TIMEOUT).await
+        }
     }
 
     /// The verb that removes a container: `rm` in the Docker dialect, `delete` in the Apple one.
@@ -1499,11 +1507,13 @@ impl Docker {
         }
     }
 
-    /// Removes the worker's container, running or not, and its create record. The volume stays.
+    /// Removes the worker's container, running or not, and its create record. The volume stays. The remote container
+    /// of the worker goes with it ([`Docker::remove_remote`]).
     pub(crate) async fn remove(&self, ctx: &Ctx, worker: &str) -> Result<(), Refusal> {
         self.checked(ctx, &[self.remove_verb(), "--force", worker], DOCKER_REMOVE_TIMEOUT)
             .await?;
-        remove_if_present(&self.settings.docker_create_record_path(worker))
+        remove_if_present(&self.settings.docker_create_record_path(worker))?;
+        self.remove_remote(ctx, worker).await
     }
 
     /// Removes the worker's container only when it does not run, and its create record. The volume stays.
@@ -1511,9 +1521,13 @@ impl Docker {
     /// `docker rm` without `--force` is refused by the engine for a running container. That makes the engine the last
     /// check, after the caller's own: a container that a start brought up after the caller read its state is not
     /// killed.
+    ///
+    /// The remote container of the worker goes with it ([`Docker::remove_remote`]). Its removal uses `--force`,
+    /// because only a run of the worker uses it, and the worker does not run.
     pub(crate) async fn remove_stopped(&self, ctx: &Ctx, worker: &str) -> Result<(), Refusal> {
         self.checked(ctx, &[self.remove_verb(), worker], DOCKER_REMOVE_TIMEOUT).await?;
-        remove_if_present(&self.settings.docker_create_record_path(worker))
+        remove_if_present(&self.settings.docker_create_record_path(worker))?;
+        self.remove_remote(ctx, worker).await
     }
 
     /// Removes the worker's volume, which is everything the worker had staged. A missing volume is no error.

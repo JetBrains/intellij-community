@@ -1838,6 +1838,13 @@ impl Config {
         self.worker_dir(worker).join("docker-create.json")
     }
 
+    /// The `docker create` arguments the remote container of a Docker worker was made with (`run --remote-project`).
+    /// The file exists only while the worker has a remote container, so a stop and a removal of the worker read it
+    /// to know that they have a second container to handle.
+    pub fn docker_remote_record_path(&self, worker: &str) -> PathBuf {
+        self.worker_dir(worker).join("docker-remote.json")
+    }
+
     /// The deadline of the idle stop of an unleased worker, which a lease release writes ([`Config::idle_stop`]). A
     /// lease acquisition and a start remove it.
     pub fn idle_stop_record_path(&self, worker: &str) -> PathBuf {
@@ -1852,6 +1859,11 @@ impl Config {
     /// Where the image build writes its log: pool-wide, because every Docker worker runs the one image.
     pub fn docker_build_log_path(&self) -> PathBuf {
         self.runtime_root.join("docker-build.log")
+    }
+
+    /// Where the build of the image of the remote containers writes its log: pool-wide, like the image.
+    pub fn docker_remote_build_log_path(&self) -> PathBuf {
+        self.runtime_root.join("docker-remote-build.log")
     }
 
     /// Where the image pull writes its log. A failed pull is what an operator reads when a start built instead.

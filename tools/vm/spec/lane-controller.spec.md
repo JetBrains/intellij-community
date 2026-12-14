@@ -47,6 +47,7 @@ targets:
   - ../crates/avl-wire/src/pull.rs
   - ../crates/avl-wire/src/digest.rs
   - ../crates/avl-wire/src/daemon.rs
+  - ../crates/avl-wire/src/remote_container.rs
   - ../crates/avl-wire/src/runtime.rs
   - ../crates/avl-wire/src/report.rs
   - ../crates/avl-wire/src/report/aggregate.rs
@@ -88,6 +89,7 @@ targets:
   - ../crates/avl-wire/src/runfiles.rs
   - ../crates/avl-vm/src/worker/tart.rs
   - ../crates/avl-vm/src/worker/docker.rs
+  - ../crates/avl-vm/src/worker/docker/remote.rs
   - ../crates/avl-vm/src/worker/container.rs
   - ../crates/avl-vm/src/worker/container/install.rs
   - ../crates/avl-testkit/src/tartfake.rs
@@ -135,6 +137,7 @@ targets:
   - ../crates/avl-vm/src/worker/worker/lifecycle.rs
   - ../crates/avl-vm/src/worker/worker/tart.rs
   - ../crates/avl-vm/src/worker/worker/docker.rs
+  - ../crates/avl-vm/src/worker/worker/remote.rs
   - ../crates/avl-vm/src/worker/worker/parallels.rs
   - ../crates/avl-vm/src/worker/worker/tests.rs
   - ../crates/avl-vm/src/worker/lease.rs
@@ -2086,6 +2089,46 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`the_recorded_sessions_are_the_runner_value_of_a_part_that_takes_them`)
   [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`a_scenario_that_requires_an_absent_runner_value_is_skipped_before_its_reset`)
   [@test] ../crates/avl-wire/src/program/tests.rs (`a_required_runner_value_is_one_of_the_runner_answers`)
+
+- `run`, `shard` and `flake` take `--remote-project`. An iteration with the flag starts the remote container of its
+  worker before the run request. The remote container has the name of its worker and the suffix `-remote`.
+  [@test] ../crates/avl-vm/src/daemon/run/tests/parse.rs (`parse_run_composes_a_lanes_filters`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_container_is_created_recorded_and_started_once`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`a_remote_container_without_a_current_record_is_made_again`)
+
+- The remote container runs an SSH server and nothing else. Its create names no share, no volume and no port.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_create_argv_declares_the_name_and_the_image_alone`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_dockerfile_reads_the_build_arguments_and_makes_the_account`)
+
+- The image of the remote container has its own tag, a digest of its Dockerfile and the base pin. The controller
+  builds the image and pulls it from no registry.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_tag_is_a_digest_of_its_dockerfile_and_the_base_pin`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_is_built_once_and_never_pulled`)
+
+- The worker account logs into the remote container with a key pair of the worker. The SSH server accepts that key
+  and no other. The worker trusts the host key of the remote container at its address.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_key_of_the_worker_is_the_authorized_key_of_the_remote_account`)
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`known_hosts_names_the_host_key_at_the_address`)
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`the_ssh_config_names_the_account_and_the_key_for_the_address_alone`)
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`the_login_is_a_batch_login_at_the_address`)
+
+- The remote container stops with the container of its worker, and a removal of that container removes it too. A
+  worker without a remote container costs no engine call.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_container_stops_and_goes_with_its_record`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`a_worker_without_a_remote_container_costs_no_engine_call`)
+
+- Only a Docker worker on the Docker engine of the host has a remote container. Every other worker refuses the flag
+  as `unsupported_backend_operation`.
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`a_worker_without_the_docker_engine_of_the_host_refuses_a_remote_container`)
+
+- An iteration with the flag writes the file `/etc/air-remote-container.json` into the worker, after the worker
+  account logged into the remote container. The file names the SSH address and the host name of the remote container.
+  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_is_one_json_line_with_the_address_and_the_host_name`)
+  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_is_outside_every_home`)
+
+- An iteration without the flag removes that file from a worker that has a remote container. A worker without a
+  remote container gets no guest command.
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`a_run_without_the_flag_removes_the_file_only_from_a_worker_with_a_remote_container`)
 
 - After each part of an authored program, and before its `restart-ide` or `reload-air`, the verb lists the trace
   attachments that the IDE queued. It fetches each listed id at once. Each still, capture or file goes to the span of the instruction as a

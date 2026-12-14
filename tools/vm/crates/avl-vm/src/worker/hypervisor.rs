@@ -144,7 +144,6 @@ pub(crate) enum Machine {
 
 impl Machine {
     /// The Docker backend, when this pool is a Docker one.
-    #[cfg(test)]
     pub(crate) const fn docker(&self) -> Option<&Docker> {
         match self {
             Self::Docker(docker) => Some(docker),
