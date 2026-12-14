@@ -2,39 +2,52 @@
 package org.jetbrains.kotlin.gradle
 
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.gradle.configuration.ResolveModulesPerSourceSetInMppBuildIssue
 import org.jetbrains.plugins.gradle.service.project.open.setupGradleSettings
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 import org.jetbrains.plugins.gradle.settings.GradleSettings
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicInteger
 
-class ResolveModulesPerSourceSetInMppBuildIssueTest : LightPlatformTestCase() {
-    override fun tearDown() {
-        try {
-            GradleSettings.getInstance(project).apply {
-                linkedProjectsSettings.forEach { projectSetting ->
-                    unlinkExternalProject(projectSetting.externalProjectPath)
-                }
+@TestApplication
+class ResolveModulesPerSourceSetInMppBuildIssueTest {
+    companion object {
+        private val projectFixture = projectFixture()
+    }
+
+    private val project by projectFixture
+
+    @AfterEach
+    fun tearDown() {
+        GradleSettings.getInstance(project).apply {
+            linkedProjectsSettings.forEach { projectSetting ->
+                unlinkExternalProject(projectSetting.externalProjectPath)
             }
-        } catch (e: Throwable) {
-            addSuppressedException(e)
-        } finally {
-            super.tearDown()
         }
     }
 
-
+    @Test
     fun `test description contains QuickFix id`() {
         val buildIssue = ResolveModulesPerSourceSetInMppBuildIssue()
         assertTrue(
-            "Expected link to the QuickFix in the build issues description",
-            buildIssue.quickFixes.single().id in buildIssue.description
+            buildIssue.quickFixes.single().id in buildIssue.description,
+            "Expected link to the QuickFix in the build issues description"
         )
     }
 
+    @Test
     fun `test quickFix updates GradleProjectSettings`() {
         val gradleSettings = GradleSettings.getInstance(project)
         gradleSettings.setupGradleSettings()
@@ -44,24 +57,27 @@ class ResolveModulesPerSourceSetInMppBuildIssueTest : LightPlatformTestCase() {
         })
 
         assertFalse(
-            "Expected isResolveModulePerSourceSet is false before running QuickFix",
-            gradleSettings.linkedProjectsSettings.single().isResolveModulePerSourceSet
+            gradleSettings.linkedProjectsSettings.single().isResolveModulePerSourceSet,
+            "Expected isResolveModulePerSourceSet is false before running QuickFix"
         )
 
         val testProjectRefresher = TestProjectRefresher()
-        ResolveModulesPerSourceSetInMppBuildIssue(testProjectRefresher)
-            .quickFixes.single()
-            .runQuickFix(project, DataContext {})
-            .get()
+        timeoutRunBlocking {
+            withContext(Dispatchers.EDT) {
+                ResolveModulesPerSourceSetInMppBuildIssue(testProjectRefresher)
+                    .quickFixes.single()
+                    .runQuickFix(project, DataContext {})
+            }
+        }.get()
 
         assertTrue(
-            "Expected isResolveModulePerSourceSet is true after running QuickFix",
-            gradleSettings.linkedProjectsSettings.single().isResolveModulePerSourceSet
+            gradleSettings.linkedProjectsSettings.single().isResolveModulePerSourceSet,
+            "Expected isResolveModulePerSourceSet is true after running QuickFix"
         )
 
         assertEquals(
-            "Expect single invocation of project refresher",
-            1, testProjectRefresher.invocationCount.get()
+            1, testProjectRefresher.invocationCount.get(),
+            "Expect single invocation of project refresher"
         )
     }
 }

@@ -2,7 +2,7 @@
 package org.jetbrains.kotlin.gradle.multiplatformTests
 
 import org.jetbrains.kotlin.gradle.multiplatformTests.workspace.findMostSpecificExistingFileOrNewDefault
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.test.assertEquals
 

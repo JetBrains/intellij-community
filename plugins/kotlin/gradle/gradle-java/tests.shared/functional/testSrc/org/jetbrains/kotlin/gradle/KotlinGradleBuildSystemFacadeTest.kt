@@ -1,44 +1,45 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.gradle
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.openapi.module.ModuleManager
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.gradle.multiplatformTests.testProperties.SimpleProperties
 import org.jetbrains.kotlin.idea.base.externalSystem.KotlinBuildSystemFacade
-import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradleImportingTestCase
 import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradlePluginVersions
-import org.junit.Test
-import org.junit.runners.Parameterized
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-abstract class KotlinGradleBuildSystemFacadeTest : KotlinGradleImportingTestCase() {
+abstract class KotlinGradleBuildSystemFacadeTest(gradleVersion: String) {
 
-    companion object {
-        /*
-        Running tests against a fixed version of Gradle, expecting latest Kotlin Gradle plugin
-         */
-        @JvmStatic
-        @Suppress("ACCIDENTAL_OVERRIDE")
-        @Parameterized.Parameters(name = "{index}: with Gradle-{0}")
-        fun data(): Collection<Array<Any>> = listOf(arrayOf("8.8"))
-    }
+    protected abstract fun testDataDirName(): String
+
+    protected val kotlinGradle by kotlinGradleImportingFixture(gradleVersion) { it.testDataDirName = testDataDirName() }
+    protected val importing get() = kotlinGradle.importing
 
     /*
+    Running tests against a fixed version of Gradle, expecting latest Kotlin Gradle plugin
     Testing projects from 'multiplatform/smoke'
      */
-    class MultiplatformSmoke : KotlinGradleBuildSystemFacadeTest() {
+    @TestApplication
+    @ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+    @GradleImportingVersionsSource("8.8")
+    class MultiplatformSmoke(gradleVersion: String) : KotlinGradleBuildSystemFacadeTest(gradleVersion) {
         override fun testDataDirName(): String = "multiplatform/smoke"
 
         @Test
         fun testJvmAndNative() {
-            configureByFiles(
-                SimpleProperties(currentGradleVersion, KotlinGradlePluginVersions.latestPinned) +
+            kotlinGradle.configureByFiles(
+                SimpleProperties(importing.currentGradleVersion, KotlinGradlePluginVersions.latestPinned) +
                         ("kgp_version" to KotlinGradlePluginVersions.latestPinned.toString())
             )
 
-            importProject()
+            importing.importProject()
 
             /* Check 'jvmMain' */
             run {
-                val jvmMain = ModuleManager.getInstance(myProject).findModuleByName("project.jvmMain")
+                val jvmMain = ModuleManager.getInstance(importing.project).findModuleByName("project.jvmMain")
                     ?: kotlin.test.fail("Missing module jvmMain")
 
                 val jvmMainSourceSet = KotlinBuildSystemFacade.getInstance().findSourceSet(jvmMain)
@@ -47,7 +48,7 @@ abstract class KotlinGradleBuildSystemFacadeTest : KotlinGradleImportingTestCase
                 kotlin.test.assertEquals("jvmMain", jvmMainSourceSet.name)
 
                 val jvmMainSourceDirectories = jvmMainSourceSet.sourceDirectories.filter { sourceDirectory ->
-                    sourceDirectory == myProjectRoot.toNioPath().resolve("src/jvmMain/kotlin")
+                    sourceDirectory == importing.projectRoot.toNioPath().resolve("src/jvmMain/kotlin")
                 }
 
                 if (jvmMainSourceDirectories.isEmpty()) {
@@ -67,7 +68,7 @@ abstract class KotlinGradleBuildSystemFacadeTest : KotlinGradleImportingTestCase
 
             /* Check 'nativeMain' */
             run {
-                val nativeMain = ModuleManager.getInstance(myProject).findModuleByName("project.nativeMain")
+                val nativeMain = ModuleManager.getInstance(importing.project).findModuleByName("project.nativeMain")
                     ?: kotlin.test.fail("Missing module nativeMain")
 
                 val nativeMainSourceSet = KotlinBuildSystemFacade.getInstance().findSourceSet(nativeMain)
@@ -76,7 +77,7 @@ abstract class KotlinGradleBuildSystemFacadeTest : KotlinGradleImportingTestCase
                 kotlin.test.assertEquals("nativeMain", nativeMainSourceSet.name)
 
                 val nativeMainSourceDirectories = nativeMainSourceSet.sourceDirectories.filter { sourceDirectory ->
-                    sourceDirectory == myProjectRoot.toNioPath().resolve("src/nativeMain/kotlin")
+                    sourceDirectory == importing.projectRoot.toNioPath().resolve("src/nativeMain/kotlin")
                 }
 
                 if (nativeMainSourceDirectories.isEmpty()) {
