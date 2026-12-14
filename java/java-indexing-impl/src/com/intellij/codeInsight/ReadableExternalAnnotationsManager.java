@@ -5,7 +5,6 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.roots.AnnotationOrderRootType;
 import com.intellij.openapi.roots.JavaModuleExternalPaths;
-import com.intellij.openapi.roots.LibraryOrSdkOrderEntry;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.PersistentOrderRootType;
@@ -14,6 +13,7 @@ import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.backend.workspace.VirtualFileUrls;
+import com.intellij.platform.workspace.storage.url.VirtualFileUrl;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiModifierListOwner;
 import com.intellij.psi.util.PsiUtilCore;
@@ -27,7 +27,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 public class ReadableExternalAnnotationsManager extends BaseExternalAnnotationsManager {
@@ -63,36 +62,61 @@ public class ReadableExternalAnnotationsManager extends BaseExternalAnnotationsM
     if (!hasAnyAnnotationsRoots()) {
       return Collections.emptyList();
     }
-    ProjectFileIndex fileIndex = ProjectRootManager.getInstance(myPsiManager.getProject()).getFileIndex();
+    Set<VirtualFile> result = new LinkedHashSet<>(getConfiguredAnnotationRoots(libraryFile));
+    ContainerUtil.addIfNotNull(result, getAdditionalAnnotationRoot());
+    return new ArrayList<>(result);
+  }
+
+  /**
+   * Returns the annotation roots of the module, the libraries and the SDKs that contain {@code file}.
+   */
+  protected final @NotNull List<VirtualFile> getConfiguredAnnotationRoots(@NotNull VirtualFile file) {
     Set<VirtualFile> result = new LinkedHashSet<>();
-    var libraryRootType = LibraryBridgeImpl.Companion.toLibraryRootType(AnnotationOrderRootType.getInstance());
-    var sdkRootName = ((PersistentOrderRootType) AnnotationOrderRootType.getInstance()).getSdkRootName();
-
-    var module = fileIndex.getModuleForFile(libraryFile);
-
+    Module module = getFileIndex().getModuleForFile(file);
     if (module != null) {
       Collections.addAll(result, ModuleRootManager.getInstance(module).getModuleExtension(JavaModuleExternalPaths.class).getExternalAnnotationsRoots());
     }
-
-    for (var library : fileIndex.findContainingLibraries(libraryFile)) {
-      library.getRoots().stream()
-        .filter((root) -> root.getType().equals(libraryRootType))
-        .map((root) -> root.getUrl())
-        .map((url) -> VirtualFileUrls.getVirtualFile(url))
-        .filter(Objects::nonNull)
-        .forEach(result::add);
+    for (List<VirtualFileUrl> urls : getLibraryAndSdkAnnotationRootUrls(file)) {
+      for (VirtualFileUrl url : urls) {
+        ContainerUtil.addIfNotNull(result, VirtualFileUrls.getVirtualFile(url));
+      }
     }
-
-    for (var sdk : fileIndex.findContainingSdks(libraryFile)) {
-      sdk.getRoots().stream()
-        .filter((root) -> root.getType().getName().equals(sdkRootName))
-        .map((root) -> root.getUrl())
-        .map((url) -> VirtualFileUrls.getVirtualFile(url))
-        .filter(Objects::nonNull)
-        .forEach(result::add);
-    }
-    ContainerUtil.addIfNotNull(result, getAdditionalAnnotationRoot());
     return new ArrayList<>(result);
+  }
+
+  /**
+   * Returns {@code true} if the module, a library or an SDK that contains {@code file} has an annotation root.
+   * The directory of the root can be absent.
+   */
+  protected final boolean hasConfiguredAnnotationRootUrl(@NotNull VirtualFile file) {
+    Module module = getFileIndex().getModuleForFile(file);
+    if (module != null &&
+        ModuleRootManager.getInstance(module).getModuleExtension(JavaModuleExternalPaths.class).getExternalAnnotationsUrls().length != 0) {
+      return true;
+    }
+    return ContainerUtil.exists(getLibraryAndSdkAnnotationRootUrls(file), urls -> !urls.isEmpty());
+  }
+
+  /**
+   * Returns one list for each library and each SDK that contains {@code file}.
+   * The list holds the annotation roots of that library or SDK.
+   */
+  private @NotNull List<List<VirtualFileUrl>> getLibraryAndSdkAnnotationRootUrls(@NotNull VirtualFile file) {
+    ProjectFileIndex fileIndex = getFileIndex();
+    var libraryRootType = LibraryBridgeImpl.Companion.toLibraryRootType(AnnotationOrderRootType.getInstance());
+    var sdkRootName = ((PersistentOrderRootType)AnnotationOrderRootType.getInstance()).getSdkRootName();
+    List<List<VirtualFileUrl>> result = new ArrayList<>();
+    for (var library : fileIndex.findContainingLibraries(file)) {
+      result.add(ContainerUtil.mapNotNull(library.getRoots(), root -> root.getType().equals(libraryRootType) ? root.getUrl() : null));
+    }
+    for (var sdk : fileIndex.findContainingSdks(file)) {
+      result.add(ContainerUtil.mapNotNull(sdk.getRoots(), root -> root.getType().getName().equals(sdkRootName) ? root.getUrl() : null));
+    }
+    return result;
+  }
+
+  private @NotNull ProjectFileIndex getFileIndex() {
+    return ProjectRootManager.getInstance(myPsiManager.getProject()).getFileIndex();
   }
 
   protected @Nullable VirtualFile getAdditionalAnnotationRoot() {
@@ -116,13 +140,9 @@ public class ReadableExternalAnnotationsManager extends BaseExternalAnnotationsM
     if (file == null) {
       return false;
     }
-    final List<OrderEntry> entries = 
-     ProjectRootManager.getInstance(owner.getProject())
-       .getFileIndex()
-       .getOrderEntriesForFile(file);
-
-    return ContainerUtil.exists(entries, entry -> entry instanceof LibraryOrSdkOrderEntry &&
-                                                  ContainerUtil.filter(AnnotationOrderRootType.getFiles(entry),
-                                                                       VirtualFile::isInLocalFileSystem).size() == 1);
+    return ContainerUtil.exists(getLibraryAndSdkAnnotationRootUrls(file), urls -> ContainerUtil.count(urls, url -> {
+      VirtualFile root = VirtualFileUrls.getVirtualFile(url);
+      return root != null && root.isInLocalFileSystem();
+    }) == 1);
  }
 }
