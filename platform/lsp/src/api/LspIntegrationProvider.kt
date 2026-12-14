@@ -104,6 +104,28 @@ interface LspIntegrationProvider {
   fun fileOpened(project: Project, file: VirtualFile, clientStarter: LspClientStarter)
 
   /**
+   * The alternative to the lazy start through [fileOpened]: an implementation that calls
+   * [LspClientStarter.ensureClientStarted] here gets its client started when the project opens,
+   * before the first matching editor opens.
+   *
+   * The platform calls this function for a trusted project on the project startup.
+   * It calls the function again when the provider becomes applicable later, for example when its plugin loads,
+   * and on each [LspClientManager.startClientsIfNeeded] call.
+   * The default implementation starts nothing, so the client starts lazily through [fileOpened].
+   *
+   * Keep [fileOpened] implemented as well: it brings the server back when the user opens a matching file
+   * after the server stopped.
+   *
+   * Note that calling [LspClientStarter.ensureClientStarted] after [projectOpened] has exited won't have any effect.
+   * So, plugins should not store references to [LspClientStarter] instances.
+   */
+  @ApiStatus.Internal
+  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
+  @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
+  fun projectOpened(project: Project, clientStarter: LspClientStarter) {
+  }
+
+  /**
    * Tells whether this integration can start a client for the [project] whose server answers the `workspace/symbol` request.
    *
    * A `true` answer keeps Go to Class, Go to Symbol and the Search Everywhere tabs available before the first matching

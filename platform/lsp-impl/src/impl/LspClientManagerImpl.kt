@@ -188,6 +188,11 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
       val descriptorsToStart = readAction {
         val clients = getClients(providerClass)
         val descriptorsToStart = mutableListOf<LspClientDescriptor>()
+
+        val projectStarter = LspStarterImpl(provider)
+        callProjectOpened(provider, projectStarter)
+        descriptorsToStart.addAll(projectStarter.descriptors)
+
         // a bulk provider may want one more client for a file within the roots of its other clients
         val bulk = provider is LspBulkIntegrationProvider
 
@@ -234,6 +239,36 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
 
   private fun callFileOpened(provider: LspIntegrationProvider, file: VirtualFile, starter: LspStarterImpl): Unit =
     provider.fileOpened(project, file, starter)
+
+  private fun callProjectOpened(provider: LspIntegrationProvider, starter: LspStarterImpl): Unit =
+    provider.projectOpened(project, starter)
+
+  /**
+   * Starts the clients that the applicable providers request at the project open, see [LspIntegrationProvider.projectOpened].
+   * [LspStartupActivity][com.intellij.platform.lsp.impl.platformListeners.LspStartupActivity] calls it once per project.
+   */
+  internal fun startProjectOpenedClients() {
+    if (!TrustedProjects.isProjectTrusted(project)) return
+
+    val requestStamp = startRequestStamp()
+    cs.launch {
+      val clientsToStart = readAction {
+        buildList {
+          for (provider in getApplicableProviders(project)) {
+            ProgressManager.checkCanceled()
+            val starter = LspStarterImpl(provider)
+            callProjectOpened(provider, starter)
+            for (descriptor in starter.descriptors) {
+              add(provider.javaClass to descriptor)
+            }
+          }
+        }
+      }
+      for ((providerClass, descriptor) in clientsToStart) {
+        ensureStarted(providerClass, descriptor, requestStamp)
+      }
+    }
+  }
 
   /**
    * The clients follow the techs of the project and the loaded plugins alike: a provider that is applicable (its tech got enabled, or its
