@@ -1,0 +1,33 @@
+load("//platform/build-scripts/bazel-rules:ij_plugin_set.bzl", "ij_plugin_set")
+
+# The plugins that each product bundles.
+# This list dupicates `DEFAULT_BUNDLED_PLUGINS` from `ProductModulesLayout.kt`.
+# For now, it isn't used in production builds, see MRI-6129
+ij_plugin_set(
+    name = "default_bundled_plugins",
+    plugins = [
+        "@community//plugins/dev/intellij.dev:dev_plugin",  # intellij.dev
+        "@community//aether-dependency-resolver/plugin",  # intellij.java.aetherDependencyResolver.plugin
+        "@community//plugins/jcef/plugin:plugin_plugin",  # intellij.jcef.plugin
+        "@community//grid/plugin:plugin_plugin",  # intellij.grid.plugin
+        "@community//plugins/jna/plugin:plugin_plugin",  # intellij.jna.plugin
+        "@community//plugins/pty4j/plugin:plugin_plugin",  # intellij.pty4j.plugin
+        "@community//platform/compose/plugin:plugin_plugin",  # intellij.platform.compose.plugin
+        "@community//platform/bookmarks/plugin:plugin_plugin",  # intellij.platform.bookmarks.plugin
+        "@community//plugins/coverage-common/plugin",  # intellij.platform.coverage.plugin
+        "@community//platform/navbar/plugin:plugin_plugin",  # intellij.platform.navbar.plugin
+        "@community//platform/problemsView/plugin:plugin_plugin",  # intellij.platform.problemView.plugin
+        "@community//platform/testRunner/plugin:plugin_plugin",  # intellij.platform.testRunner.plugin
+        "@community//platform/recentFiles/plugin:plugin_plugin",  # intellij.platform.recentFiles.plugin
+        "@community//platform/scratch/plugin:plugin_plugin",  # intellij.platform.scratch.plugin
+        "@community//platform/structuralsearch/plugin:plugin_plugin",  # intellij.platform.structuralSearch.plugin
+        "@community//platform/structure-view-impl/plugin:plugin_plugin",  # intellij.platform.structureView.plugin
+        "@community//platform/tasks-platform-impl/plugin:plugin_plugin",  # intellij.platform.tasks.plugin
+        "@community//platform/execution.serviceView/plugin:plugin_plugin",  # intellij.platform.execution.serviceView.plugin
+        "@community//platform/todo/plugin:plugin_plugin",  # intellij.platform.todo.plugin
+        "@community//platform/vcs/plugin:plugin_plugin",  # intellij.platform.vcs.plugin
+        "@community//xml/plugin:plugin_plugin",  # intellij.xml.plugin
+        "@community//images:images_plugin",  # intellij.platform.images
+    ],
+    visibility = ["//visibility:public"],
+)
