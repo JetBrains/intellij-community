@@ -204,6 +204,7 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
             }
 
             if (blockCommentDepth == 0) {
+                isCommentAfterImport = false
                 blockEndOffset = nextLineStart
                 keptLineCountAtBlockEnd = keptLines.size
                 importLineCountAtBlockEnd = importLines.size

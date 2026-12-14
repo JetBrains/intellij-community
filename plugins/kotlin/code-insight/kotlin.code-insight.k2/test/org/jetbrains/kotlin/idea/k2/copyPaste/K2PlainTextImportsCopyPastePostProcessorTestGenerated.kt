@@ -72,6 +72,12 @@ class K2PlainTextImportsCopyPastePostProcessorTestGenerated : AbstractK2PlainTex
     }
 
     @Test
+    @TestMetadata("ImportWithMultilineBlockCommentBeforeDocComment.test")
+    fun testImportWithMultilineBlockCommentBeforeDocComment() {
+        runTest("testData/copyPaste/plainTextImports/ImportWithMultilineBlockCommentBeforeDocComment.test")
+    }
+
+    @Test
     @TestMetadata("LeadingBlockCommentBeforeImport.test")
     fun testLeadingBlockCommentBeforeImport() {
         runTest("testData/copyPaste/plainTextImports/LeadingBlockCommentBeforeImport.test")
