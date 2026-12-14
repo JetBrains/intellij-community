@@ -34,9 +34,11 @@ import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.source.PsiFileImpl;
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
-import com.intellij.psi.impl.source.tree.mvcc.VersionedPsiReference;
+import com.intellij.psi.impl.source.tree.mvcc.PsiVersionCleanable;
+import com.intellij.psi.impl.source.tree.mvcc.PsiVersionedField;
 import com.intellij.psi.stubs.LanguageStubDescriptor;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.util.containers.VarHandleWrapper;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,10 +49,21 @@ import java.lang.ref.SoftReference;
 import java.lang.ref.WeakReference;
 
 @ApiStatus.Internal
-public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPointerEx<E> {
+public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPointerEx<E>, PsiVersionCleanable {
   private static final Logger LOG = Logger.getInstance(SmartPsiElementPointerImpl.class);
+  private static final VarHandleWrapper ELEMENT =
+    VarHandleWrapper.getFactory().create(SmartPsiElementPointerImpl.class, "myElement", Object.class);
 
-  private final @NotNull VersionedPsiReference<Reference<E>> myElement = new VersionedPsiReference<>();
+  /**
+   * @see com.intellij.psi.impl.source.tree.TreeElement#creationVersion
+   */
+  private final long myCreationVersion = InternalPsiVersioning.getCurrentPsiVersion();
+
+  /**
+   * The cached element, as {@link PsiVersionedField} content of {@link SoftReference} and {@link WeakReference} values.
+   */
+  @SuppressWarnings("unused") // accessed through ELEMENT
+  private volatile Object myElement;
   private final SmartPointerElementInfo myElementInfo;
   protected final SmartPointerManagerEx myManager;
   private byte myReferenceCount = 1;
@@ -121,24 +134,52 @@ public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPo
 
   @VisibleForTesting
   public void cacheElement(@Nullable E element) {
-    Reference<E> current = myElement.get();
+    Reference<E> current = getCachedReference();
     if (element == null) {
       if (com.intellij.reference.SoftReference.dereference(current) != null) {
-        myElement.set(null);
+        storeCachedReference(null);
       }
       return;
     }
     boolean weak = PsiManagerEx.getInstanceEx(getProject()).isBatchFilesProcessingMode();
     if (current != null && current.get() == element && (current instanceof WeakReference) == weak) {
-      // The cache already holds this element. A new entry in the versioned reference is expensive.
+      // The cache already holds this element. A new entry in the versioned field is expensive.
       return;
     }
-    myElement.set(weak ? new WeakReference<>(element) : new SoftReference<>(element));
+    storeCachedReference(weak ? new WeakReference<>(element) : new SoftReference<>(element));
+  }
+
+  private @Nullable Reference<E> getCachedReference() {
+    return PsiVersionedField.get(ELEMENT.getVolatile(this), myCreationVersion);
+  }
+
+  private void storeCachedReference(@Nullable Reference<E> reference) {
+    long version = InternalPsiVersioning.getCurrentPsiVersion();
+    while (true) {
+      Object stored = ELEMENT.getVolatile(this);
+      Object updated = PsiVersionedField.craftNewValue(stored, myCreationVersion, version, reference);
+      if (updated == stored) return;
+      if (ELEMENT.compareAndSet(this, stored, updated)) {
+        if (PsiVersionedField.needsCleanup(updated)) {
+          InternalPsiVersioning.recordVersionedChange(this);
+        }
+        return;
+      }
+    }
+  }
+
+  @Override
+  public void liveVersionChanged(long minVersion) {
+    Object stored = ELEMENT.getVolatile(this);
+    Object cleaned = PsiVersionedField.craftCleanedUp(stored, myCreationVersion, minVersion);
+    if (cleaned != stored) {
+      ELEMENT.compareAndSet(this, stored, cleaned);
+    }
   }
 
   @Override
   public E getCachedElement() {
-    return com.intellij.reference.SoftReference.dereference(myElement.get());
+    return com.intellij.reference.SoftReference.dereference(getCachedReference());
   }
 
   @Override
