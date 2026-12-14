@@ -36,6 +36,21 @@ Look for a feature that already uses the keys, and read how it does each step.
 8. **Migration.** Import the state of the component into the keys once. See [Migration](#migration).
 9. **Tests.** Functional tests of the migration, the writes, and the settings page. See [Tests](#tests).
 
+## Asynchronous and reactive use
+
+Settings v2 is asynchronous and reactive: a writer starts a write, a reader reads the key, and a consumer reacts
+to the change of the key. A migration uses the engine this way. A migration that only stores its values in the keys
+and keeps the old synchronous flow around them gets none of the benefits.
+
+- After a write, a read returns the old value until the write lands. This is a change of behavior, and it is
+  accepted. Code that sets a value and reads it back reacts to the change of the key.
+- Do not hide that delay. No field that holds the written value for the getter, and no wait for the write: such a
+  field is a second source of truth, and `flush` also saves every pending store to disk.
+- The main usage pattern of a feature must be the correct one. Other people and agents take an existing migration
+  as their model, so a workaround in it spreads fast.
+- A workaround is allowed where the proper way is too expensive, for example it needs a refactoring of code far
+  outside the feature. State the reason of each workaround next to it, in a comment or in the docs, in plain words.
+
 ## The keys are the source of truth
 
 After the migration the keys hold the setting. The component can keep a copy of the values for compatibility, as a
