@@ -416,6 +416,53 @@ internal class SplitModeDependencyQuickFixesTest {
     assertFalse(result.contains("intellij.platform.backend.baseline"))
   }
 
+  @Test
+  fun testMakeModuleBackendOnlyFixForBackendBaselineTarget() {
+    withProjectApiRestrictions(
+      """
+        [
+          {"apiName": "custom.backend.baseline.api", "extensionPointNames": ["com.intellij.localInspection"], "targetModules": ["backendBaseline"], "restrictionKind": "genericPlatformApi"}
+        ]
+      """.trimIndent(),
+    ) {
+      val pluginXml = addModuleWithXmlDescriptor(
+        moduleName = "unique.module.name.quick.fix.baseline.3",
+        pluginXmlContent = """
+          <idea-plugin>
+            <dependencies>
+              <module name="intellij.platform.frontend"/>
+              <module name="intellij.platform.rpc"/>
+            </dependencies>
+            <extensions defaultExtensionNs="com.intellij">
+              <localInspection<caret>/>
+            </extensions>
+          </idea-plugin>
+        """.trimIndent()
+      )
+      myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+      addModuleDependencies(pluginXml, "intellij.platform.frontend", "intellij.platform.rpc")
+      myFixture.findSingleIntention("Make module 'unique.module.name.quick.fix.baseline.3' work in 'monolith' only")
+
+      launchActionAndWait("Make module 'unique.module.name.quick.fix.baseline.3' work in 'backend' only") {
+        val moduleDependencies = getModuleDependencyNames(pluginXml)
+        moduleDependencies.contains("intellij.platform.backend") && !moduleDependencies.contains("intellij.platform.frontend")
+      }
+    }
+  }
+
+  private fun withProjectApiRestrictions(content: String, action: () -> Unit) {
+    val projectFile = createProjectResourceFile(project, API_RESTRICTIONS_PROJECT_RELATIVE_PATH, content)
+    val registryValue = RegistryManager.getInstance().get("devkit.split.mode.analysis.api.restrictions.source")
+    registryValue.setValue("project", myFixture.testRootDisposable)
+    try {
+      SplitModeApiRestrictionsService.getInstance(project).reloadRestrictionsForTest()
+      action()
+    }
+    finally {
+      deleteProjectResourceFile(project, projectFile)
+    }
+  }
+
   private fun addModuleDependencies(file: PsiFile, vararg dependencyNames: String) {
     val module = runReadActionBlocking { ModuleUtilCore.findModuleForPsiElement(file) } ?: return
     ModuleRootModificationUtil.updateModel(module) { model ->

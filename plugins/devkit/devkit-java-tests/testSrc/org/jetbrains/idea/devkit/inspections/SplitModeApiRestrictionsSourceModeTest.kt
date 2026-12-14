@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-private const val API_RESTRICTIONS_PROJECT_RELATIVE_PATH =
+internal const val API_RESTRICTIONS_PROJECT_RELATIVE_PATH =
   "community/plugins/devkit/devkit-core/resources/remotedevInspectionData/ApiRestrictions.json5"
 
 @TestApplication

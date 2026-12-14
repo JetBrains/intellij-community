@@ -745,8 +745,9 @@ private fun SplitModeApiRestrictionsService.ModuleKind.toFixableSplitKinds(): Li
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
       -> listOf(this)
+    // A backend module satisfies a backendBaseline target.
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE -> listOf(SplitModeApiRestrictionsService.ModuleKind.BACKEND)
     is SplitModeApiRestrictionsService.ModuleKind.Composite -> moduleKinds.flatMap { it.toFixableSplitKinds() }.distinct()
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
     SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
