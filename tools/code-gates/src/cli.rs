@@ -43,7 +43,7 @@ const USAGE: &str = "usage: code-gates.cmd <directory of a code-gates.json, rela
 pub(crate) enum Gate {
     /// The copy-paste check, the default.
     CopyPaste,
-    /// The copy-paste check of the change since `base`, `--changed`, or since the merge base with `master`.
+    /// The copy-paste check of the change since `base`, `--changed`, or since the merge base with `origin/master`.
     CopyPasteOfChange { base: Option<String> },
     /// The unused check, `--unused`.
     Unused,

@@ -4,9 +4,10 @@
 //! them.
 //!
 //! The change holds each line that `git diff <base>` adds or rewrites in the working tree, and each line of a file
-//! that git does not track and does not ignore. The default base is the merge base of `HEAD` and `master`. In a
-//! checkout on `master`, the change is the uncommitted work. In a lease or on a branch, the change also holds the
-//! commits that `master` does not have. A deleted line is not in the change, because a deletion cannot make a clone.
+//! that git does not track and does not ignore. The default base is the merge base of `HEAD` and `origin/master`, the
+//! base of the next push, or of `master` when `origin/master` does not exist. So the change holds each commit that the
+//! push carries, also the commits that a lease already picked onto the local `master`. A deleted line is not in the
+//! change, because a deletion cannot make a clone.
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -14,8 +15,8 @@ use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// The branch whose merge base with `HEAD` is the default base.
-const DEFAULT_BRANCH: &str = "master";
+/// The branches whose merge base with `HEAD` is the default base: the first one that exists.
+const DEFAULT_BRANCHES: [&str; 2] = ["origin/master", "master"];
 
 /// The lines of one file that the change holds.
 #[derive(Debug, PartialEq, Eq)]
@@ -35,11 +36,11 @@ pub(crate) struct Change {
 }
 
 impl Change {
-    /// The change of the checkout `root` under `system` since `base`, or since the merge base of `HEAD` and `master`.
+    /// The change of the checkout `root` under `system` since `base`, or since the default base.
     pub(crate) fn of_checkout(root: &Path, system: &str, base: Option<&str>) -> Result<Self, Box<dyn Error>> {
         let base = match base {
             Some(base) => git(root, &["rev-parse", "--verify", &format!("{base}^{{commit}}")])?,
-            None => git(root, &["merge-base", "HEAD", DEFAULT_BRANCH])
+            None => default_base(root)
                 .map_err(|error| io::Error::other(format!("{error}\nname the base of the change with --base <commit>")))?,
         };
         let base = base.trim().to_owned();
@@ -107,6 +108,15 @@ impl Change {
     pub(crate) fn has_file(&self, path: &str) -> bool {
         self.files.contains_key(path)
     }
+}
+
+/// The merge base of `HEAD` and the first of [`DEFAULT_BRANCHES`] that exists.
+fn default_base(root: &Path) -> io::Result<String> {
+    let branch = DEFAULT_BRANCHES
+        .into_iter()
+        .find(|branch| git(root, &["rev-parse", "--verify", "--quiet", &format!("{branch}^{{commit}}")]).is_ok())
+        .ok_or_else(|| io::Error::other(format!("none of {} exists", DEFAULT_BRANCHES.join(", "))))?;
+    git(root, &["merge-base", "HEAD", branch])
 }
 
 /// The added lines of a hunk header after its `@@ `, such as `-3,2 +4,5 @@`: `None` for a hunk that only deletes.
