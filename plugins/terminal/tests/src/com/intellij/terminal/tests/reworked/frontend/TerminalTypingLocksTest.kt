@@ -20,7 +20,6 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.runInEdtAndWait
-import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -63,7 +62,6 @@ internal class TerminalTypingLocksTest {
   @Test
   fun `test EDT locks while typing`() {
     withTerminalTestFixture { fixture ->
-      fixture.widenTerminal()
       val spy = TerminalEdtLocksSpy(testRootDisposable)
 
       fixture.type("echo hello world")
@@ -174,39 +172,33 @@ internal class TerminalTestFixture(
     dispatchPendingEdtEvents()
   }
 
-  /**
-   * Resizes the terminal to more than 200 columns, so that [type] never makes the shell wrap the command line.
-   * The session starts with 80 columns, because the test does not show the UI.
-   */
-  fun widenTerminal() {
-    val panel = view.component
-    panel.setSize(4000, 600)
-    UIUtil.layoutRecursively(panel)
-    // The resize listener of the view gets a ComponentEvent, not an invocation event.
-    PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
-    assertThat(view.gridSize?.columns ?: 0).describedAs("terminal columns after the resize").isGreaterThan(200)
-  }
-
   private fun dispatchPendingEdtEvents() {
     runInEdtAndWait {
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     }
   }
 
+  /**
+   * Types [text] char by char. After each char, waits until the char is at the old cursor offset and the cursor is after it.
+   * A wrapped line stays one logical line in the output model, so the check also works at the right margin.
+   */
   suspend fun type(text: String) {
     for (char in text) {
       val outputModel = view.outputModels.active.value
-      val textBeforeCursor = outputModel.getText(outputModel.startOffset, outputModel.cursorOffset).toString()
-      val textAfterCursor = outputModel.getText(outputModel.cursorOffset, outputModel.endOffset).toString()
-      val expectedText = textBeforeCursor + char + textAfterCursor
-      val expectedCursor = outputModel.cursorOffset + 1L
+      val offset = outputModel.cursorOffset
 
       typeChar(char)
 
-      awaitTextAndCursor(outputModel, expectedCursor, expectedText)
+      while (!outputModel.hasTypedChar(char, offset)) {
+        delay(50.milliseconds)
+      }
     }
 
     dispatchPendingEdtEvents()
+  }
+
+  private fun TerminalOutputModel.hasTypedChar(char: Char, offset: TerminalOffset): Boolean {
+    return cursorOffset == offset + 1L && endOffset >= cursorOffset && getText(offset, cursorOffset).single() == char
   }
 
   private fun typeChar(keyChar: Char) {
@@ -223,21 +215,6 @@ internal class TerminalTestFixture(
                            KeyEvent.getExtendedKeyCodeForChar(keyChar.code), KeyEvent.CHAR_UNDEFINED,
                            KeyEvent.KEY_LOCATION_STANDARD)
     IdeEventQueue.getInstance().dispatchEvent(release)
-  }
-
-  private suspend fun awaitTextAndCursor(
-    outputModel: TerminalOutputModel,
-    expectedCursor: TerminalOffset,
-    expectedText: String,
-  ) {
-    fun matchesTextAndCursor(): Boolean {
-      val actualText = outputModel.getText(outputModel.startOffset, outputModel.endOffset).toString()
-      return outputModel.cursorOffset == expectedCursor && actualText == expectedText
-    }
-
-    while (!matchesTextAndCursor()) {
-      delay(50.milliseconds)
-    }
   }
 
   fun moveMouseOverOutput() {
