@@ -1601,15 +1601,7 @@ open class FileEditorManagerImpl(
 
   @ApiStatus.Internal
   fun getLastFocusedEditor(): FileEditor? {
-    return selectedEditorOf {
-      val lastFocusedSplitters = getLastFocusedSplitters()
-      if (lastFocusedSplitters == null) {
-        selectedCompositeOfWorkspace()
-      }
-      else {
-        lastFocusedSplitters.currentWindow?.selectedComposite
-      }
-    }
+    return selectedEditorOf { currentWorkspaceManager()?.lastFocusedComposite }
   }
 
   private inline fun getSelectedEditor(splitters: () -> EditorsSplitters): FileEditor? {

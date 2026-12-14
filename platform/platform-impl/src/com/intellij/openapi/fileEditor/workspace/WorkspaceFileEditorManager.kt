@@ -110,6 +110,17 @@ interface WorkspaceFileEditorManager {
   /** The selected composite of the main splitters. Any thread can read its value. */
   val selectedCompositeFlow: StateFlow<EditorComposite?>
 
+  /**
+   * The selected composite of the current window of the splitters that got the focus last. It can be a tab of each
+   * project. With no focused splitters, it is [selectedComposite]: in the EDT the value of the tree, on each other thread
+   * the value of [selectedCompositeFlow].
+   *
+   * Under the [com.intellij.codeWithMe.ClientId] of a remote client, it is the selected tab of that client, see
+   * [com.intellij.openapi.fileEditor.ClientFileEditorManager]. The client has tabs of its own, outside of the tree.
+   */
+  @get:ApiStatus.Internal
+  val lastFocusedComposite: EditorComposite?
+
   /** The selected composite of each window: the active splitters first, the current window first. */
   @get:RequiresEdt(generateAssertion = false)
   val selectedComposites: List<EditorComposite>

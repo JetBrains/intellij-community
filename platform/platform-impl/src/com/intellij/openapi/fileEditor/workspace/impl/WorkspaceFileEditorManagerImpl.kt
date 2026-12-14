@@ -3,7 +3,11 @@ package com.intellij.openapi.fileEditor.workspace.impl
 
 import com.intellij.ide.ui.UISettingsListener
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.codeWithMe.ClientId
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.client.currentSessionOrNull
+import com.intellij.openapi.components.serviceOrNull
+import com.intellij.openapi.fileEditor.ClientFileEditorManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.PersistentStateComponent
@@ -537,7 +541,30 @@ internal class WorkspaceFileEditorManagerImpl(
   override val selectedComposite: EditorComposite?
     get() = tree.currentWindow?.selectedComposite
 
+  override val lastFocusedComposite: EditorComposite?
+    get() {
+      // A remote client has tabs of its own, see ClientFileEditorManager.
+      if (!ClientId.isCurrentlyUnderLocalId) {
+        return clientSelectedComposite()
+      }
+      val lastFocusedSplitters = getLastFocusedSplitters()
+      return when {
+        lastFocusedSplitters != null -> lastFocusedSplitters.currentWindow?.selectedComposite
+        EDT.isCurrentThreadEdt() -> selectedComposite
+        else -> selectedCompositeFlow.value
+      }
+    }
+
   override val selectedCompositeFlow: StateFlow<EditorComposite?> = compositeSelection.asStateFlow()
+
+  /** The selected tab of the client of the current [ClientId], in the first project of the workspace that has one. */
+  private fun clientSelectedComposite(): EditorComposite? {
+    return workspace.projects.firstNotNullOfOrNull { project ->
+      val session = project.currentSessionOrNull?.takeIf { !it.isLocal && !it.isDisposed }
+      val clientManager = session?.serviceOrNull<ClientFileEditorManager>()
+      clientManager?.getSelectedEditor()?.let(clientManager::getComposite)
+    }
+  }
 
   override val selectedComposites: List<EditorComposite>
     get() {
