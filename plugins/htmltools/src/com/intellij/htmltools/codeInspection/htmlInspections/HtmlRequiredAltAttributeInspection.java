@@ -1,6 +1,7 @@
 package com.intellij.htmltools.codeInspection.htmlInspections;
 
 import com.intellij.codeInsight.daemon.impl.analysis.InsertRequiredAttributeFix;
+import com.intellij.codeInsight.daemon.impl.analysis.XmlHighlightVisitor;
 import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.ProblemHighlightType;
 import com.intellij.codeInspection.ProblemsHolder;
@@ -43,11 +44,14 @@ public final class HtmlRequiredAltAttributeInspection extends HtmlLocalInspectio
         return;
       }
     }
+    ProblemHighlightType highlightType = XmlHighlightVisitor.isInjectedWithoutValidation(tag)
+                                         ? ProblemHighlightType.INFORMATION
+                                         : ProblemHighlightType.GENERIC_ERROR_OR_WARNING;
+    if (!isOnTheFly && highlightType == ProblemHighlightType.INFORMATION) return;
     List<LocalQuickFix> fixes = new ArrayList<>();
     if (isOnTheFly) fixes.add(new InsertRequiredAttributeFix(tag, ALT));
 
-    InspectionUtils.RegisterProblem(tag, holder, fixes, HtmlToolsBundle.message("html.inspections.check.required.alt"),
-                                    ProblemHighlightType.GENERIC_ERROR_OR_WARNING);
+    InspectionUtils.RegisterProblem(tag, holder, fixes, HtmlToolsBundle.message("html.inspections.check.required.alt"), highlightType);
   }
 
   @Override
