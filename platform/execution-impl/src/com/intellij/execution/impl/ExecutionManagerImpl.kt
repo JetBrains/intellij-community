@@ -126,6 +126,14 @@ open class ExecutionManagerImpl(private val project: Project, coroutineScope: Co
 
     internal val DELEGATED_RUN_PROFILE_KEY = Key.create<RunProfile>("DELEGATED_RUN_PROFILE_KEY")
 
+    private val ENV_DATA_CONTEXT_ELEMENT = Key.create<EnvDataContextElement>("ENV_DATA_CONTEXT_ELEMENT")
+
+    /**
+     * The data context of the start that runs on this thread, or `null` outside a start.
+     *
+     * The context is valid during the start only.
+     * [releaseEnvironmentDataContext] drops it at the end of the start, because a UI component of the start can keep it.
+     */
     @Internal
     @JvmStatic
     fun getEnvironmentDataContext(): DataContext? {
@@ -136,19 +144,73 @@ open class ExecutionManagerImpl(private val project: Project, coroutineScope: Co
     @Internal
     fun withEnvironmentDataContext(dataContext: DataContext?): AccessToken {
       val context = currentThreadContext()
+      if (holdsDataContext(context, dataContext)) {
+        return AccessToken.EMPTY_ACCESS_TOKEN
+      }
       return installThreadContext(context + EnvDataContextElement(dataContext), true)
     }
 
     @Internal
     fun <T> withEnvironmentDataContext(dataContext: DataContext?, action: () -> T): T {
       val context = currentThreadContext()
+      if (holdsDataContext(context, dataContext)) {
+        return action()
+      }
       return installThreadContext(context + EnvDataContextElement(dataContext), true).use {
         action()
       }
     }
 
-    private class EnvDataContextElement(val dataContext: DataContext?) : CoroutineContext.Element, IntelliJContextElement {
+    /**
+     * Runs [action] with the data context of [environment] in the thread context.
+     * The environment keeps the element, so that [releaseEnvironmentDataContext] can clear it when the start ends.
+     */
+    @Internal
+    fun <T> withEnvironmentDataContext(environment: ExecutionEnvironment, action: () -> T): T {
+      val element = EnvDataContextElement(environment.dataContext)
+      environment.putUserData(ENV_DATA_CONTEXT_ELEMENT, element)
+      return installThreadContext(currentThreadContext() + element, true).use {
+        action()
+      }
+    }
+
+    /**
+     * Ends the data context of the start of [environment].
+     * The thread context element of the start drops the context, and the environment keeps a copy for a rerun.
+     *
+     * @return the promise that resolves when the environment holds the copy
+     * @see ExecutionEnvironment.releaseDataContext
+     */
+    @Internal
+    fun releaseEnvironmentDataContext(environment: ExecutionEnvironment): Promise<*> {
+      environment.getUserData(ENV_DATA_CONTEXT_ELEMENT)?.release()
+      environment.putUserData(ENV_DATA_CONTEXT_ELEMENT, null)
+      return environment.releaseDataContext()
+    }
+
+    /** Tells whether [context] already carries [dataContext], so that a nested scope needs no element of its own. */
+    private fun holdsDataContext(context: CoroutineContext, dataContext: DataContext?): Boolean {
+      val element = context[EnvDataContextElement] ?: return false
+      return element.dataContext === dataContext
+    }
+
+    /**
+     * Holds the data context of a start in the thread context.
+     *
+     * The element goes to each child computation, also to a child that outlives the start.
+     * A UI component that the start creates keeps such a child context, and with it this element, as long as the component lives.
+     * [release] therefore drops the data context when the start ends. The component then holds no editor of the start.
+     */
+    private class EnvDataContextElement(dataContext: DataContext?) : CoroutineContext.Element, IntelliJContextElement {
       companion object : CoroutineContext.Key<EnvDataContextElement>
+
+      @Volatile
+      var dataContext: DataContext? = dataContext
+        private set
+
+      fun release() {
+        dataContext = null
+      }
 
       override fun produceChildElement(parentContext: CoroutineContext, isStructured: Boolean): IntelliJContextElement = this
 
@@ -248,7 +310,7 @@ open class ExecutionManagerImpl(private val project: Project, coroutineScope: Co
     inProgress.update { it - inProgressEntry }
     environment.callback?.processNotStarted(e)
     project.messageBus.syncPublisher(EXECUTION_TOPIC).processNotStarted(executorId, environment, e)
-    environment.releaseDataContext()
+    releaseEnvironmentDataContext(environment)
   }
 
   /**
@@ -384,7 +446,7 @@ open class ExecutionManagerImpl(private val project: Project, coroutineScope: Co
                   }
                 }
               }
-              environment.releaseDataContext()
+              releaseEnvironmentDataContext(environment)
             }
           }
           .onError(::handleError)
@@ -780,7 +842,7 @@ open class ExecutionManagerImpl(private val project: Project, coroutineScope: Co
 
   @Internal
   fun executeConfiguration(environment: ExecutionEnvironment, showSettings: Boolean, assignNewId: Boolean = true) {
-    withEnvironmentDataContext(environment.dataContext) {
+    withEnvironmentDataContext(environment) {
       environment.project.messageBus.syncPublisher(ExecutionEnvironmentListener.TOPIC).executionRequested(environment)
       val runnerAndConfigurationSettings = environment.runnerAndConfigurationSettings
       val project = environment.project

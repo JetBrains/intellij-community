@@ -1,8 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.runners
 
+import com.intellij.concurrency.installThreadContext
 import com.intellij.execution.RunManager
 import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.impl.ExecutionManagerImpl
 import com.intellij.execution.impl.FakeConfigurationFactory
 import com.intellij.execution.impl.FakeProgramRunner
 import com.intellij.ide.impl.OpenProjectTask
@@ -22,6 +24,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.util.concurrency.createChildContextIgnoreStructuredConcurrency
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.concurrency.await
@@ -29,6 +32,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import kotlin.coroutines.CoroutineContext
 import kotlin.io.path.createDirectories
 
 /**
@@ -140,6 +144,40 @@ internal class ExecutionEnvironmentDataContextTest {
   }
 
   @Test
+  fun `the thread context of a child of the start holds no data context after the release`(): Unit = timeoutRunBlocking {
+    val project = openProject("project")
+    val environment = environment(project) { startContext(project) }
+
+    // A UI component that the start creates keeps a child context of the start, as UiNotifyConnector does.
+    val childContext = ExecutionManagerImpl.withEnvironmentDataContext(environment) {
+      createChildContextIgnoreStructuredConcurrency("test").context
+    }
+    assertThat(UI_KEY.getData(checkNotNull(startDataContextOf(childContext)))).isEqualTo("editor")
+
+    ExecutionManagerImpl.releaseEnvironmentDataContext(environment).await()
+
+    assertThat(startDataContextOf(childContext)).isNull()
+  }
+
+  @Test
+  fun `a nested scope of the same data context adds no element that survives the release`(): Unit = timeoutRunBlocking {
+    val project = openProject("project")
+    val environment = environment(project) { startContext(project) }
+
+    // A runner installs the context of the environment again, inside the start. See PythonRunner.
+    val childContext = ExecutionManagerImpl.withEnvironmentDataContext(environment) {
+      ExecutionManagerImpl.withEnvironmentDataContext(environment.dataContext) {
+        createChildContextIgnoreStructuredConcurrency("test").context
+      }
+    }
+    assertThat(UI_KEY.getData(checkNotNull(startDataContextOf(childContext)))).isEqualTo("editor")
+
+    ExecutionManagerImpl.releaseEnvironmentDataContext(environment).await()
+
+    assertThat(startDataContextOf(childContext)).isNull()
+  }
+
+  @Test
   fun `the disposal drops the context`(): Unit = timeoutRunBlocking {
     val project = openProject("project")
     val environment = environment(project) { SimpleDataContext.getProjectContext(project) }
@@ -156,6 +194,16 @@ internal class ExecutionEnvironmentDataContextTest {
    */
   private suspend fun environmentContext(project: Project, context: () -> DataContext): DataContext {
     return checkNotNull(environment(project, context).dataContext) { "The environment has no data context" }
+  }
+
+  /** A data context of a start of [project] that also holds the UI data of the start. */
+  private fun startContext(project: Project): DataContext {
+    return SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(UI_KEY, "editor").build()
+  }
+
+  /** The data context of the start that [context] carries, as a child computation of the start reads it. */
+  private fun startDataContextOf(context: CoroutineContext): DataContext? {
+    return installThreadContext(context, true).use { ExecutionManagerImpl.getEnvironmentDataContext() }
   }
 
   /** An environment of [project] that starts from the result of [context]. The helper makes both on the EDT. */
