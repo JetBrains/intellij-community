@@ -3,12 +3,10 @@ package org.jetbrains.plugins.gradle.service.modelAction
 
 import com.intellij.gradle.toolingExtension.impl.modelAction.GradleModelFetchAction
 import com.intellij.gradle.toolingExtension.modelAction.GradleModelFetchPhase
-import com.intellij.gradle.toolingExtension.util.GradleVersionUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.registry.Registry
 import org.gradle.tooling.BuildActionExecuter
-import org.gradle.tooling.GradleConnectionException
 import org.gradle.tooling.LongRunningOperation
 import org.gradle.tooling.ProjectConnection
 import org.gradle.tooling.StreamedValueListener
@@ -21,15 +19,10 @@ import org.jetbrains.plugins.gradle.statistics.GradleSyncCollector
 private val LOG = logger<GradleModelFetchActionRunner>()
 
 /**
- * This class handles setting up and running the [BuildActionExecuter] it deals with calling the correct APIs based on the version of
- * Gradle that is present.
+ * Sets up and runs the [BuildActionExecuter] for the [modelFetchAction] in the current [resolverContext].
  *
- * To do this, we require the current [resolverContext] and the [modelFetchAction] that should be run.
- *
- * We have two different cases which will be handled in [runBuildAction] we will try the most recent first,
- * falling back to the older ones if a [GradleConnectionException] is thrown. For Gradle 4.8 and above,
- * we use [BuildActionExecuter] in phased mode. This allows us to inject build actions into different parts of the Gradle build.
- * It also allows us to run schedule tasks to be run after fetching the models.
+ * The [BuildActionExecuter] runs in phased mode. Phased mode injects build actions into different parts of the Gradle build.
+ * It also schedules the tasks to run after the model fetch.
  */
 @ApiStatus.Internal
 class GradleModelFetchActionRunner private constructor(
@@ -49,15 +42,7 @@ class GradleModelFetchActionRunner private constructor(
     }
 
     val resultHandler = GradleModelFetchActionResultHandlerBridge(resolverContext, modelFetchAction, modelFetchActionListener)
-
-    // Gradle older than 4.8 doesn't support phased execution
-    if (GradleVersionUtil.isGradleOlderThan(resolverContext.gradleVersion, "4.8")) {
-      runDefaultBuildAction(resultHandler)
-    }
-    else {
-      runPhasedBuildAction(resultHandler)
-    }
-
+    runPhasedBuildAction(resultHandler)
     resultHandler.collectAllEvents()
   }
 
@@ -79,13 +64,6 @@ class GradleModelFetchActionRunner private constructor(
       .prepareOperationForSync()
       .withStreamedValueListener(resultHandler.asStreamValueListener())
       .forTasks(emptyList()) // this will allow setting up Gradle StartParameter#taskNames using model builders
-      .run(resultHandler.asResultHandler())
-  }
-
-  private fun runDefaultBuildAction(resultHandler: GradleModelFetchActionResultHandlerBridge) {
-    connection.action(modelFetchAction)
-      .prepareOperationForSync()
-      .withStreamedValueListener(resultHandler.asStreamValueListener())
       .run(resultHandler.asResultHandler())
   }
 
