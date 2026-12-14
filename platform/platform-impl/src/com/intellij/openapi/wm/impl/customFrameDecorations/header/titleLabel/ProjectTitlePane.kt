@@ -36,7 +36,7 @@ internal class ProjectTitlePane : ShrinkingTitlePart {
       }
 
       val name = it.name
-      // a project with no location for the user shows only its name, see ProjectFrameCapability.SUPPRESS_OWN_LOCATION
+      // a project with no location for the user shows only its name, see ProjectOwnLocationSuppressor
       val path = if (isOwnLocationSuppressed(it)) ""
       else FileUtil.toSystemDependentName(FileUtil.getLocationRelativeToUserHome(it.basePath))
 

@@ -15,7 +15,7 @@ final class ProjectFileDirectoryRule {
     if (project == null) {
       return null;
     }
-    // the own directory of a project with ProjectFrameCapability.SUPPRESS_OWN_LOCATION is no location for the user, another one stays
+    // a directory of the product is no location for the user, see ProjectOwnLocationSuppressor; another base directory stays
     return ProjectOwnLocationKt.isOwnLocationSuppressed(project)
            ? ProjectOwnLocationKt.guessProjectDirForUser(project)
            : project.getBaseDir();

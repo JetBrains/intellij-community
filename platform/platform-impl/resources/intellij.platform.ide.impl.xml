@@ -398,9 +398,6 @@
     <extensionPoint qualifiedName="com.intellij.recentProjectsProvider"
                     interface="com.intellij.ide.RecentProjectProvider"
                     dynamic="true"/>
-    <extensionPoint qualifiedName="com.intellij.recentProjectOwnLocationSuppressor"
-                    interface="com.intellij.ide.RecentProjectOwnLocationSuppressor"
-                    dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.updatesInfoProvider"
                     interface="com.intellij.ide.ExternalUpdateProvider"
                     dynamic="true"/>

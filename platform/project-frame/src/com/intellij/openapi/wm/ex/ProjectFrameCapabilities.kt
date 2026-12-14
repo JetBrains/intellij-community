@@ -113,20 +113,6 @@ enum class ProjectFrameCapability {
    * See `IdeFrameGuests.isHiddenGuest`.
    */
   HIDDEN_FRAME_GUEST,
-
-  /**
-   * Marks a project whose directory is internal to the product.
-   *
-   * The user did not choose this directory, so the UI shows no path of it: the frame title, the project widget and the
-   * list of the project windows show only the name of the project. The directory is no location for the user either:
-   * a file chooser does not start in it, and a macro of the project directory has no value.
-   *
-   * A recent project has a path and no project. The extension point `com.intellij.recentProjectOwnLocationSuppressor` gives
-   * its row the same rule.
-   *
-   * See [isOwnLocationSuppressed] and [guessProjectDirForUser].
-   */
-  SUPPRESS_OWN_LOCATION,
 }
 
 /**

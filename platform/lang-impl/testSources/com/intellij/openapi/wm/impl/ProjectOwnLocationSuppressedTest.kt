@@ -13,10 +13,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.util.SystemInfo
-import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
-import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
-import com.intellij.openapi.wm.ex.ProjectFrameCapability
-import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
+import com.intellij.openapi.wm.ex.ProjectOwnLocationSuppressor
 import com.intellij.openapi.wm.ex.guessProjectDirForUser
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PlatformTestUtil
@@ -39,8 +36,9 @@ import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * A project with [ProjectFrameCapability.SUPPRESS_OWN_LOCATION] shows its directory in no text of the UI and offers it as
- * no location. A project below [INTERNAL_DIR] has the capability here, as the host of a JetBrains Light workspace has it.
+ * A project with no location for the user shows its directory in no text of the UI and offers it as no location, see
+ * [ProjectOwnLocationSuppressor]. A project below [INTERNAL_DIR] has no location here, as the host of a JetBrains Light
+ * workspace has none.
  */
 @TestApplication
 internal class ProjectOwnLocationSuppressedTest {
@@ -51,14 +49,11 @@ internal class ProjectOwnLocationSuppressedTest {
   @BeforeEach
   fun suppressLocationOfInternalProjects() {
     ExtensionTestUtil.maskExtensions(
-      ProjectFrameCapabilitiesService.EP_NAME,
-      listOf(object : ProjectFrameCapabilitiesProvider {
-        override fun getCapabilities(project: Project): Set<ProjectFrameCapability> {
-          val isInternal = project.basePath?.contains("/$INTERNAL_DIR/") == true
-          return if (isInternal) setOf(ProjectFrameCapability.SUPPRESS_OWN_LOCATION) else emptySet()
+      ProjectOwnLocationSuppressor.EP_NAME,
+      listOf(object : ProjectOwnLocationSuppressor {
+        override fun nameOfProjectWithNoLocation(projectPath: String): String? {
+          return if (projectPath.contains("/$INTERNAL_DIR/")) projectPath.substringAfterLast('/') else null
         }
-
-        override fun getUiPolicy(project: Project, capabilities: Set<ProjectFrameCapability>): ProjectFrameUiPolicy? = null
       }),
       disposable,
     )

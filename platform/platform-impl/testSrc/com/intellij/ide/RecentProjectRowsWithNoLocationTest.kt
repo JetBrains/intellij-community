@@ -2,12 +2,8 @@
 package com.intellij.ide
 
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
-import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
-import com.intellij.openapi.wm.ex.ProjectFrameCapability
-import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
+import com.intellij.openapi.wm.ex.ProjectOwnLocationSuppressor
 import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.TestActionEvent
@@ -22,11 +18,11 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
- * The rows of the recent projects with no location for the user, see [RecentProjectOwnLocationSuppressor]. The tests read
+ * The rows of the recent projects with no location for the user, see [ProjectOwnLocationSuppressor]. The tests read
  * the rows with `getActionsWithoutGroups`, as the Dock menu and the jump list do.
  */
 @TestApplication
-internal class RecentProjectOwnLocationSuppressorTest {
+internal class RecentProjectRowsWithNoLocationTest {
   private val directoryFixture = tempPathFixture()
   private val owner by projectFixture(openAfterCreation = true)
   private val other by projectFixture(openAfterCreation = true)
@@ -74,16 +70,16 @@ internal class RecentProjectOwnLocationSuppressorTest {
   }
 
   @Test
-  fun `one list asks for the names once and gives its recent paths`() {
+  fun `a list asks for the name of each recent path`() {
     val internalPath = addRow("internal/app")
     val plainPath = addRow("plain/app")
-    val requests = ArrayList<Collection<String>>()
+    val requests = ArrayList<String>()
     ExtensionTestUtil.maskExtensions(
-      RecentProjectOwnLocationSuppressor.EP_NAME,
-      listOf(object : RecentProjectOwnLocationSuppressor {
-        override fun namesOfProjectsWithNoLocation(paths: Collection<String>): Map<String, String> {
-          requests.add(paths.toList())
-          return emptyMap()
+      ProjectOwnLocationSuppressor.EP_NAME,
+      listOf(object : ProjectOwnLocationSuppressor {
+        override fun nameOfProjectWithNoLocation(projectPath: String): String? {
+          synchronized(requests) { requests.add(projectPath) }
+          return null
         }
       }),
       disposable,
@@ -91,8 +87,7 @@ internal class RecentProjectOwnLocationSuppressorTest {
 
     RecentProjectListActionProvider().getActionsWithoutGroups()
 
-    assertThat(requests).hasSize(1)
-    assertThat(requests.single()).contains(internalPath, plainPath)
+    assertThat(synchronized(requests) { requests.toList() }).contains(internalPath, plainPath)
   }
 
   @Test
@@ -100,17 +95,7 @@ internal class RecentProjectOwnLocationSuppressorTest {
     val rowPath = addRow("plain/${owner.name}")
     assertThat(rowOf(rowPath).nameToDisplayAsText).contains("plain")
 
-    ExtensionTestUtil.maskExtensions(
-      ProjectFrameCapabilitiesService.EP_NAME,
-      listOf(object : ProjectFrameCapabilitiesProvider {
-        override fun getCapabilities(project: Project): Set<ProjectFrameCapability> {
-          return if (project === owner) setOf(ProjectFrameCapability.SUPPRESS_OWN_LOCATION) else emptySet()
-        }
-
-        override fun getUiPolicy(project: Project, capabilities: Set<ProjectFrameCapability>): ProjectFrameUiPolicy? = null
-      }),
-      disposable,
-    )
+    suppressLocation(mapOf(checkNotNull(owner.basePath) to owner.name))
 
     assertThat(rowOf(rowPath).nameToDisplayAsText).startsWith(owner.name).doesNotContain("plain")
   }
@@ -129,9 +114,9 @@ internal class RecentProjectOwnLocationSuppressorTest {
 
   private fun suppressLocation(names: Map<String, String>) {
     ExtensionTestUtil.maskExtensions(
-      RecentProjectOwnLocationSuppressor.EP_NAME,
-      listOf(object : RecentProjectOwnLocationSuppressor {
-        override fun namesOfProjectsWithNoLocation(paths: Collection<String>): Map<String, String> = names.filterKeys { it in paths }
+      ProjectOwnLocationSuppressor.EP_NAME,
+      listOf(object : ProjectOwnLocationSuppressor {
+        override fun nameOfProjectWithNoLocation(projectPath: String): String? = names[projectPath]
       }),
       disposable,
     )

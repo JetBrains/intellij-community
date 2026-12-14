@@ -13,5 +13,6 @@
     <extensionPoint name="projectFrameCapabilitiesProvider" interface="com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider" dynamic="true"/>
     <extensionPoint name="projectFrameProjectOrderProvider" interface="com.intellij.openapi.wm.ex.ProjectFrameProjectOrderProvider" dynamic="true"/>
     <extensionPoint name="projectFrameType" beanClass="com.intellij.openapi.wm.ex.ProjectFrameTypeBean" dynamic="true"/>
+    <extensionPoint name="projectOwnLocationSuppressor" interface="com.intellij.openapi.wm.ex.ProjectOwnLocationSuppressor" dynamic="true"/>
   </extensionPoints>
 </idea-plugin>

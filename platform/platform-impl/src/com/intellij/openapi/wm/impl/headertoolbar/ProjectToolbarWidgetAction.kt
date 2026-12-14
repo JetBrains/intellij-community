@@ -171,7 +171,7 @@ open class ProjectToolbarWidgetAction : ExpandableComboAction(), DumbAware {
     e.presentation.setText(projectName, false)
     e.presentation.putClientProperty(projectKey, project)
     if (projectInitialized) { // compute paths only for fully initialized projects
-      // a project with no location for the user shows only its name, see ProjectFrameCapability.SUPPRESS_OWN_LOCATION
+      // a project with no location for the user shows only its name, see ProjectOwnLocationSuppressor
       val projectDir = project?.let(::guessProjectDirForUser)
       e.presentation.description = FileUtil.getLocationRelativeToUserHome(projectDir?.path) ?: projectName
     }

@@ -20,7 +20,9 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.NaturalComparator
+import com.intellij.openapi.wm.ex.ProjectOwnLocationSuppressor
 import com.intellij.openapi.wm.ex.isOwnLocationSuppressed
+import com.intellij.openapi.wm.ex.nameOfProjectWithNoLocation
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.wm.impl.headertoolbar.ProjectStatus
 import com.intellij.openapi.wm.impl.headertoolbar.ProjectToolbarWidgetPresentable
@@ -259,7 +261,7 @@ open class RecentProjectListActionProvider {
 
   /**
    * The row of the recent project at [path]. A project with no location for the user gets a row with its name and no path,
-   * see [RecentProjectOwnLocationSuppressor]. Each other project gets the row of [createOpenAction].
+   * see [ProjectOwnLocationSuppressor]. Each other project gets the row of [createOpenAction].
    */
   private fun createRow(path: String, names: ListNames, recentProjectManager: RecentProjectsManagerBase): ReopenProjectAction {
     val name = names.namesWithNoLocation.get(path)
@@ -407,7 +409,7 @@ private fun createActionsFromProvider(provider: RecentProjectProvider, allowCust
  *
  * @property duplicates the names that two projects of the list share. A row with such a name shows its path as the text.
  * @property namesWithNoLocation the name of each recent project with no location for the user, by its path,
- * see [RecentProjectOwnLocationSuppressor].
+ * see [ProjectOwnLocationSuppressor].
  */
 private class ListNames(
   @JvmField val duplicates: Set<ProjectNameOrPathIfNotYetComputed>,
@@ -421,16 +423,13 @@ private fun listNames(openedPaths: Set<String>, recentPaths: Set<String>, recent
 }
 
 private fun namesOfProjectsWithNoLocation(recentPaths: Set<String>): Map<String, @NlsSafe String> {
-  val suppressors = RecentProjectOwnLocationSuppressor.EP_NAME.extensionList
-  if (suppressors.isEmpty() || recentPaths.isEmpty()) {
+  if (ProjectOwnLocationSuppressor.EP_NAME.extensionsIfPointIsRegistered.isEmpty()) {
     return emptyMap()
   }
 
   val names = HashMap<String, String>()
-  suppressors.forEachLoggingErrors(logger<RecentProjectListActionProvider>()) { suppressor ->
-    for ((path, name) in suppressor.namesOfProjectsWithNoLocation(recentPaths)) {
-      names.putIfAbsent(path, name)
-    }
+  for (path in recentPaths) {
+    nameOfProjectWithNoLocation(path)?.let { names[path] = it }
   }
   return names
 }
@@ -486,7 +485,7 @@ private class ProjectGroupComparator(projectPaths: Set<String>) : Comparator<Pro
 }
 
 /**
- * The row of a recent project with no location for the user, see [RecentProjectOwnLocationSuppressor]. It shows [name], and
+ * The row of a recent project with no location for the user, see [ProjectOwnLocationSuppressor]. It shows [name], and
  * it has no path to display, no path in its description and no branch.
  */
 private class ReopenProjectWithNoLocationAction(

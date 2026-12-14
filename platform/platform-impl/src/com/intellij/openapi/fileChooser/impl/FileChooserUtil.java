@@ -11,7 +11,7 @@ import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.ArchiveFileSystem;
-import com.intellij.openapi.wm.ex.ProjectFrameCapability;
+import com.intellij.openapi.wm.ex.ProjectOwnLocationSuppressor;
 import com.intellij.openapi.wm.ex.ProjectOwnLocationKt;
 import com.intellij.util.SystemProperties;
 import com.intellij.util.containers.ContainerUtil;
@@ -142,7 +142,7 @@ public final class FileChooserUtil {
   /**
    * The directory of {@code project} that a file chooser offers: its start directory when nothing else gives one, and the target of
    * its "Project" shortcut. {@code null} for no project, for the default project, and for a project whose own directory is no location
-   * for the user, see {@link ProjectFrameCapability#SUPPRESS_OWN_LOCATION}.
+   * for the user, see {@link ProjectOwnLocationSuppressor}.
    */
   @ApiStatus.Internal
   public static @Nullable VirtualFile getProjectDir(@Nullable Project project) {
@@ -150,8 +150,8 @@ public final class FileChooserUtil {
   }
 
   /**
-   * Tells whether a file chooser of {@code project} has a "Project" shortcut. {@code false} for the default project. A project with
-   * {@link ProjectFrameCapability#SUPPRESS_OWN_LOCATION} has the shortcut only when {@link #getProjectDir} gives another directory.
+   * Tells whether a file chooser of {@code project} has a "Project" shortcut. {@code false} for the default project. A project with no
+   * location for the user, see {@link ProjectOwnLocationSuppressor}, has the shortcut only when {@link #getProjectDir} gives another directory.
    * Only that case looks up the directory.
    */
   @ApiStatus.Internal

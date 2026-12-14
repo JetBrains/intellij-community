@@ -25,7 +25,7 @@ import org.jetbrains.annotations.SystemIndependent
 open class PlatformFrameTitleBuilder : FrameTitleBuilder() {
   override fun getProjectTitle(project: Project): String {
     val basePath: @SystemIndependent @NonNls String = project.basePath ?: return project.name
-    // a project with no location for the user shows only its name, see ProjectFrameCapability.SUPPRESS_OWN_LOCATION
+    // a project with no location for the user shows only its name, see ProjectOwnLocationSuppressor
     if (isOwnLocationSuppressed(project)) {
       return project.name
     }

@@ -208,7 +208,7 @@ internal class VcsMappingConfigurationDialog(
       ContainerUtil.sort(vcses, SuggestedVcsComparator.create(project))
       val defaultVcsName = vcses.firstOrNull()?.name.orEmpty()
 
-      // the directory of a project with ProjectFrameCapability.SUPPRESS_OWN_LOCATION is no location for the user
+      // a directory of the product is no location for the user, see ProjectOwnLocationSuppressor
       val basePath = project.basePath?.takeUnless { isOwnLocationSuppressed(project) }
                      ?: return VcsDirectoryMapping.createDefault(defaultVcsName)
       return VcsDirectoryMapping(basePath, defaultVcsName)
