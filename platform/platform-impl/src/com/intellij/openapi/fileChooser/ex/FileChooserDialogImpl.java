@@ -26,8 +26,10 @@ import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDialog;
 import com.intellij.openapi.fileChooser.FileSystemTree;
+import com.intellij.openapi.fileChooser.NioFileChooserDialog;
 import com.intellij.openapi.fileChooser.PathChooserDialog;
 import com.intellij.openapi.fileChooser.ex.FileLookup.LookupFile;
+import com.intellij.openapi.fileChooser.impl.FileChooserDialogHelper;
 import com.intellij.openapi.fileChooser.impl.FileChooserFactoryImpl;
 import com.intellij.openapi.fileChooser.impl.FileChooserUsageCollector;
 import com.intellij.openapi.fileChooser.impl.FileChooserUtil;
@@ -46,6 +48,7 @@ import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.openapi.vfs.WatchRoots;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.openapi.wm.IdeFrame;
@@ -60,6 +63,7 @@ import com.intellij.util.Consumer;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.IconUtil;
 import com.intellij.util.SlowOperations;
+import com.intellij.util.ThrowableConsumer;
 import com.intellij.util.ui.EmptyIcon;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
@@ -90,20 +94,24 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.datatransfer.Transferable;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
-public class FileChooserDialogImpl extends DialogWrapper implements FileChooserDialog, PathChooserDialog {
+public class FileChooserDialogImpl extends DialogWrapper implements FileChooserDialog, PathChooserDialog, NioFileChooserDialog {
   public static final String FILE_CHOOSER_SHOW_PATH_PROPERTY = "FileChooser.ShowPath";
 
   protected final FileChooserDescriptor myChooserDescriptor;
   protected FileSystemTreeImpl myFileSystemTree;
   private Project myProject;
   private VirtualFile[] myChosenFiles = VirtualFile.EMPTY_ARRAY;
+  private @Nullable ThrowableConsumer<@NotNull List<@NotNull Path>, @NotNull Exception> myPathValidator;
 
   private JPanel myNorthPanel;
   private TextFieldAction myTextFieldAction;
@@ -174,6 +182,38 @@ public class FileChooserDialogImpl extends DialogWrapper implements FileChooserD
     else if (callback instanceof FileChooser.FileChooserConsumer consumer) {
       consumer.cancelled();
     }
+  }
+
+  @Override
+  @ApiStatus.Experimental
+  public @NotNull List<@NotNull Path> choose(
+    @SuppressWarnings("SSBasedInspection") @NotNull Path @NotNull [] toSelect,
+    boolean preferLastOverToSelect
+  ) {
+    init();
+    restoreSelection(findFileToSelect(toSelect, preferLastOverToSelect));
+
+    show();
+
+    FileChooserUsageCollector.log(this, myChooserDescriptor, myChosenFiles);
+    return toNioPaths(myChosenFiles);
+  }
+
+  private @Nullable VirtualFile findFileToSelect(@NotNull Path @NotNull [] toSelect, boolean preferLastOverToSelect) {
+    if (toSelect.length == 0 || preferLastOverToSelect && FileChooserUtil.isLastOpenedPathSet(myProject)) {
+      return null; // `restoreSelection` selects the last opened file
+    }
+    return VirtualFileManager.getInstance().findFileByNioPath(toSelect[0]);
+  }
+
+  private static @NotNull List<@NotNull Path> toNioPaths(VirtualFile @NotNull [] files) {
+    return Stream.of(files).map(file -> file.getFileSystem().getNioPath(file)).filter(Objects::nonNull).toList();
+  }
+
+  @Override
+  @ApiStatus.Internal
+  public void setPathValidator(@Nullable ThrowableConsumer<@NotNull List<@NotNull Path>, @NotNull Exception> validator) {
+    myPathValidator = validator;
   }
 
   protected void restoreSelection(@Nullable VirtualFile toSelect) {
@@ -373,6 +413,13 @@ public class FileChooserDialogImpl extends DialogWrapper implements FileChooserD
       }
       Messages.showErrorDialog(getContentPane(), e.getMessage(), getTitle());
       return;
+    }
+
+    if (myPathValidator != null) {
+      var paths = toNioPaths(files);
+      if (!paths.isEmpty() && !FileChooserDialogHelper.validatePaths(paths, myPathValidator, getContentPane(), getTitle())) {
+        return;
+      }
     }
 
     myChosenFiles = files;

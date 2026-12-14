@@ -15,7 +15,8 @@ import java.nio.file.Path
 /**
  * Builds and shows a file or folder selection dialogue that works with [Path] instead of [com.intellij.openapi.vfs.VirtualFile].
  * Internally creates a native file chooser when the IDE can use it.
- * Otherwise, creates `UniversalFileChooser` instead of legacy `FileChooserDialogImpl`.
+ * Otherwise, creates `UniversalFileChooser` when the IDE can use it.
+ * When the IDE can use neither, creates the classic `FileChooserDialogImpl`.
  *
  * The no-argument constructor starts with the options of [FileChooserDescriptorFactory.singleFile].
  * The constructor with a [FileChooserDescriptor] starts with a copy of the options of that descriptor.

@@ -2968,6 +2968,7 @@ f:com.intellij.openapi.fileChooser.actions.VirtualFileDeleteProvider
 c:com.intellij.openapi.fileChooser.ex.FileChooserDialogImpl
 - com.intellij.openapi.ui.DialogWrapper
 - com.intellij.openapi.fileChooser.FileChooserDialog
+- com.intellij.openapi.fileChooser.NioFileChooserDialog
 - com.intellij.openapi.fileChooser.PathChooserDialog
 - p:getRecentPathsStorageKey():java.lang.String
 com.intellij.openapi.fileChooser.ex.FileDrop$Target

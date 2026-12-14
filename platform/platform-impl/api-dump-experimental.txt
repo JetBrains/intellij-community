@@ -296,6 +296,12 @@ com.intellij.openapi.editor.toolbar.floating.FloatingToolbarProvider
 - *:onHiddenByEsc(com.intellij.openapi.actionSystem.DataContext):V
 f:com.intellij.openapi.editor.toolbar.floating.FloatingToolbarProvider$DefaultImpls
 - *s:onHiddenByEsc(com.intellij.openapi.editor.toolbar.floating.FloatingToolbarProvider,com.intellij.openapi.actionSystem.DataContext):V
+c:com.intellij.openapi.fileChooser.ex.FileChooserDialogImpl
+- com.intellij.openapi.ui.DialogWrapper
+- com.intellij.openapi.fileChooser.FileChooserDialog
+- com.intellij.openapi.fileChooser.NioFileChooserDialog
+- com.intellij.openapi.fileChooser.PathChooserDialog
+- *:choose(java.nio.file.Path[],Z):java.util.List
 *f:com.intellij.openapi.fileChooser.ex.FileTextFieldUtil
 - <init>():V
 - s:getLookupString(com.intellij.openapi.fileChooser.ex.FileLookup$LookupFile,com.intellij.openapi.fileChooser.ex.FileLookup$Finder,com.intellij.openapi.fileChooser.ex.FileTextFieldUtil$CompletionResult):java.lang.String

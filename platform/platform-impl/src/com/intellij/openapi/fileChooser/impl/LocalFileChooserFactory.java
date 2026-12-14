@@ -60,7 +60,7 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
   }
 
   @Override
-  public @Nullable NioFileChooserDialog createNioFileChooser(
+  public @NotNull NioFileChooserDialog createNioFileChooser(
     @NotNull FileChooserDescriptor descriptor,
     @Nullable Project project,
     @Nullable Component parent
@@ -68,7 +68,8 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
     var universal = getUniversalFactory(project);
     return canUseNativeDialog(descriptor, project) ? new NativeFileChooserDialogImpl(descriptor, parent, project) :
            universal != null ? universal.createNioFileChooser(project, parent, descriptor) :
-           null;
+           parent != null ? new FileChooserDialogImpl(descriptor, parent, project) :
+           new FileChooserDialogImpl(descriptor, project);
   }
 
   @Override
