@@ -15,6 +15,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.JBIterable;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -444,5 +445,10 @@ public class CsvDocumentDataHookUp extends DocumentDataHookUp {
 
       return columnsToLeave;
     }
+  }
+
+  @Override
+  public @Nls @NotNull String getDisplayName() {
+    return "";
   }
 }

@@ -6,6 +6,7 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,6 +16,10 @@ public interface GridDataHookUp<Row, Column> extends MutationSupport<Row, Column
 
   @NotNull
   Project getProject();
+
+  @Nls
+  @NotNull
+  String getDisplayName();
 
   @NotNull
   GridPagingModel<Row, Column> getPageModel();

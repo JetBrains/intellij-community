@@ -8,7 +8,6 @@ import com.intellij.database.datagrid.DataGridListener;
 import com.intellij.database.datagrid.DataGridStartupActivity;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridDataHookUp;
-import com.intellij.database.datagrid.GridDataRequest.GridDataRequestOwner;
 import com.intellij.database.datagrid.GridEditorPanel;
 import com.intellij.database.datagrid.GridErrorInfo;
 import com.intellij.database.datagrid.GridFilterAndSortingComponent;
@@ -1162,8 +1161,7 @@ public class TableResultPanel extends UserDataHolderBase
 
   @Override
   public @Nls @NotNull String getDisplayName() {
-    GridDataRequestOwner owner = ObjectUtils.tryCast(getDataHookup(), GridDataRequestOwner.class);
-    return owner != null ? StringUtil.notNullize(owner.getDisplayName()) : "";
+    return getDataHookup().getDisplayName();
   }
 
   @Override

@@ -2,6 +2,7 @@ package com.intellij.database.datagrid;
 
 import com.intellij.database.run.ui.grid.GridMutationModel;
 import com.intellij.openapi.project.Project;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 
 public class CachedGridDataHookUp extends GridDataHookUpBase<GridRow, GridColumn> {
@@ -77,5 +78,10 @@ public class CachedGridDataHookUp extends GridDataHookUpBase<GridRow, GridColumn
   @Override
   public @NotNull GridModel<GridRow, GridColumn> getDataModel() {
     return myModel;
+  }
+
+  @Override
+  public @Nls @NotNull String getDisplayName() {
+    return "";
   }
 }

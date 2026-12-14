@@ -299,6 +299,9 @@ class CsvStreamGridDataHookUp(
 
     private val LOG = logger<CsvStreamGridDataHookUp>()
   }
+
+  @Nls
+  override fun getDisplayName(): String = ""
 }
 
 private typealias CsvToken = StreamCsvFormatParser.Token
