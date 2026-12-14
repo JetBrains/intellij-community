@@ -35,6 +35,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 private const val PARALLEL_RUNS = 20
 
@@ -84,6 +85,7 @@ internal class ShRunConfigurationStarterTest {
     private val savedShellFixture = sourceRootFixture.psiFileFixture("saved.sh", "#!/bin/bash\necho 1\n")
     private val noShebangShellFixture = sourceRootFixture.psiFileFixture("removed.sh", "#!/bin/bash -e\necho 1\n")
     private val editedShellFixture = sourceRootFixture.psiFileFixture("edited.sh", "#!/bin/bash\necho 1\n")
+    private val canceledEditFixture = sourceRootFixture.psiFileFixture("cancel-edit.sh", "#!/bin/bash\necho 1\n")
   }
 
   private val project get() = projectFixture.get()
@@ -674,6 +676,112 @@ internal class ShRunConfigurationStarterTest {
   fun `a file of another language without a shebang gets no configuration`(): Unit = timeoutRunBlocking {
     assertThat(starter.prepare(textFixture.get())).isNull()
     assertThat(RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance())).isEmpty()
+  }
+
+  @Test
+  fun `OK in the editor dialog adds a new configuration of a file as a saved configuration`(): Unit = timeoutRunBlocking {
+    val script = scriptFixture.get()
+    val runManager = RunManager.getInstance(project)
+    val title = interceptEditorDialog(ok = true)
+
+    assertThat(starter.edit(script)).isTrue()
+
+    assertThat(title.get()).isEqualTo("Create Run Configuration: 'starter.sh'")
+    val settings = runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).single()
+    assertThat(settings.isTemporary).isFalse()
+    assertThat((settings.configuration as ShRunConfiguration).scriptPath).isEqualTo(script.virtualFile.path)
+    assertThat(runManager.selectedConfiguration).isSameAs(settings)
+  }
+
+  @Test
+  fun `Cancel in the editor dialog adds no configuration`(): Unit = timeoutRunBlocking {
+    interceptEditorDialog(ok = false)
+
+    assertThat(starter.edit(scriptFixture.get())).isTrue()
+
+    assertThat(RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance())).isEmpty()
+  }
+
+  @Test
+  fun `Cancel preserves the interpreter of an existing temporary configuration`(): Unit = timeoutRunBlocking {
+    val file = canceledEditFixture.get()
+    val settings = starter.prepare(file)!!
+    val configuration = settings.configuration as ShRunConfiguration
+    assertThat(settings.isTemporary).isTrue()
+    assertThat(configuration.isInterpreterFromFile).isTrue()
+    setText(file, "#!/bin/zsh -e\necho 1\n")
+    val title = interceptEditorDialog(ok = false)
+
+    assertThat(starter.edit(file)).isTrue()
+
+    assertThat(title.get()).isEqualTo("Edit Run Configuration: 'cancel-edit.sh'")
+    assertThat(configuration.interpreterPath).isEqualTo("/bin/bash")
+    assertThat(configuration.interpreterOptions).isEmpty()
+
+    assertThat(starter.prepare(file)).isSameAs(settings)
+    assertThat(configuration.interpreterPath).isEqualTo("/bin/zsh")
+    assertThat(configuration.interpreterOptions).isEqualTo("-e")
+  }
+
+  @Test
+  fun `the editor dialog opens the existing configuration of a file`(): Unit = timeoutRunBlocking {
+    val script = scriptFixture.get()
+    val runManager = RunManager.getInstance(project)
+    val settings = starter.prepare(script)!!
+    val title = interceptEditorDialog(ok = true)
+
+    assertThat(starter.edit(script)).isTrue()
+
+    assertThat(title.get()).isEqualTo("Edit Run Configuration: 'starter.sh'")
+    assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(settings)
+    assertThat(settings.isTemporary).isTrue()
+  }
+
+  @Test
+  fun `a file of another language without a shebang opens no editor dialog`(): Unit = timeoutRunBlocking {
+    assertThat(starter.edit(textFixture.get())).isFalse()
+  }
+
+  @Test
+  fun `OK in the editor dialog adds a new command configuration as a saved configuration`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    val title = interceptEditorDialog(ok = true)
+
+    starter.editCommand("echo test", directory, "README.md: bash", "bash")
+
+    assertThat(title.get()).isEqualTo("Create Run Configuration: 'README.md: bash'")
+    val settings = runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).single()
+    assertThat(settings.isTemporary).isFalse()
+    val configuration = settings.configuration as ShRunConfiguration
+    assertThat(configuration.isMarkdownCodeBlock).isTrue()
+    assertThat(configuration.scriptText).isEqualTo("echo test")
+    assertThat(configuration.scriptTextShell).isEqualTo("bash")
+    assertThat(configuration.scriptWorkingDirectory).isEqualTo(directory)
+    assertThat(runManager.selectedConfiguration).isSameAs(settings)
+  }
+
+  @Test
+  fun `the editor dialog opens the configuration of an earlier run of a command`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    val settings = starter.prepareCommand("echo test", directory, "README.md: bash", "bash")
+    val title = interceptEditorDialog(ok = false)
+
+    starter.editCommand("echo test", directory, "README.md: bash", "bash")
+
+    assertThat(title.get()).isEqualTo("Edit Run Configuration: '${settings.name}'")
+    assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(settings)
+  }
+
+  /** Answers each editor dialog with [ok] and gives the title of the last dialog. */
+  private fun interceptEditorDialog(ok: Boolean): AtomicReference<String> {
+    val title = AtomicReference<String>()
+    starter.setEditorDialog(disposable) { _, dialogTitle ->
+      title.set(dialogTitle)
+      ok
+    }
+    return title
   }
 
   private suspend fun setText(file: PsiFile, text: String) {

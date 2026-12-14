@@ -9,8 +9,10 @@ import com.intellij.ide.actions.runAnything.activity.RunAnythingProviderBase
 import com.intellij.lang.Language
 import com.intellij.markdown.jcef.preview.HtmlSourceTextPreprocessor
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
@@ -185,7 +187,8 @@ class MarkdownCommandRunnerLineMarkersTest {
         val markers = getDisplayedLineMarkers(myFixture.editor.document, myFixture.project)
         val marker = markers.firstOrNull { it.icon == AllIcons.RunConfigurations.TestState.Run_run }
         assertNotNull(marker, "The $alias fence must have a block marker")
-        val action = (marker!!.createGutterRenderer() as GutterIconRenderer).clickAction!!
+        val renderer = marker!!.createGutterRenderer() as GutterIconRenderer
+        val action = renderer.popupMenuActions!!.getChildren(null).first()
         assertEquals("Run in Terminal", action.templatePresentation.text)
       }
     }
@@ -590,23 +593,49 @@ class MarkdownCommandRunnerLineMarkersTest {
   @Test
   fun `gutter popup action tells the user that it opens the terminal chooser`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
-      withContext(Dispatchers.Default) { myFixture.doHighlighting() }
-      val markers = getDisplayedLineMarkers(myFixture.editor.document, myFixture.project)
-      val blockMarker = markers.first { it.icon == AllIcons.RunConfigurations.TestState.Run_run }
-      val action = (blockMarker.createGutterRenderer() as GutterIconRenderer).clickAction!!
-      val dataContext = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, myFixture.project).build()
-      val inputEvent = MouseEvent(myFixture.editor.component, MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false)
-      val event = AnActionEvent.createEvent(
-        dataContext,
-        action.templatePresentation.clone(),
-        ActionPlaces.EDITOR_GUTTER_POPUP,
-        ActionUiKind.NONE,
-        inputEvent,
-      )
+      val action = getBlockGutterRenderer().clickAction!!
+      val event = createGutterEvent(action, ActionPlaces.EDITOR_GUTTER_POPUP)
 
       action.update(event)
 
       assertEquals("Choose Terminal...", event.presentation.text)
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = [ActionPlaces.EDITOR_GUTTER, ActionPlaces.EDITOR_GUTTER_POPUP])
+  fun `both gutter menus let the user modify the run configuration`(place: String): Unit = timeoutRunBlocking {
+    MarkdownSettings.getInstance().useFileDirectoryForCommands = true
+    capturingRunner.runConfiguration = true
+    withContext(Dispatchers.EDT) {
+      val renderer = getBlockGutterRenderer()
+      val group = renderer.clickAction as ActionGroup
+      assertTrue(group.templatePresentation.isPerformGroup)
+      assertFalse(group.templatePresentation.isPopupGroup)
+      assertSame(group, renderer.popupMenuActions!!.getChildren(null).single())
+      val popupActions = group.getChildren(null)
+      val texts = popupActions.map { action ->
+        val event = createGutterEvent(action, place, ActionUiKind.POPUP)
+        action.update(event)
+        event.presentation.text
+      }
+      val chooseTerminal = place == ActionPlaces.EDITOR_GUTTER_POPUP
+      val runText = if (chooseTerminal) "Choose Terminal..." else "Test Runner"
+      assertEquals(listOf(runText, "Modify Run Configuration\u2026"), texts)
+
+      val modifyAction = popupActions[1]
+      val modifyEvent = createGutterEvent(modifyAction, place, ActionUiKind.POPUP)
+      ActionUtil.performAction(modifyAction, modifyEvent)
+      PlatformTestUtil.waitWithEventsDispatching("The runner did not open the run configuration", { capturingRunner.modifiedCommand != null }, 10)
+      assertEquals("pwd", capturingRunner.modifiedCommand?.trim())
+      assertEquals(myFixture.file.virtualFile.url, capturingRunner.modifiedContext?.sourceFileUrl)
+      assertNull(capturingRunner.capturedCommand)
+
+      val runAction = popupActions[0]
+      val runEvent = createGutterEvent(runAction, place, ActionUiKind.POPUP)
+      ActionUtil.performAction(runAction, runEvent)
+      awaitRunner()
+      assertEquals(chooseTerminal, capturingRunner.capturedContext!!.showTargetChooser)
     }
   }
 
@@ -701,17 +730,33 @@ class MarkdownCommandRunnerLineMarkersTest {
     editor: Editor = myFixture.editor,
     inputEvent: MouseEvent? = MouseEvent(editor.component, MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false),
   ) {
+    val action = getBlockGutterRenderer().clickAction!!
+    val event = createGutterEvent(action, place, editor = editor, inputEvent = inputEvent)
+    ActionUtil.performAction(action, event)
+    awaitRunner()
+  }
+
+  @RequiresEdt
+  private suspend fun getBlockGutterRenderer(): GutterIconRenderer {
     withContext(Dispatchers.Default) { myFixture.doHighlighting() }
     val markers = getDisplayedLineMarkers(myFixture.editor.document, myFixture.project)
     val blockMarker = markers.first { it.icon == AllIcons.RunConfigurations.TestState.Run_run }
-    val action = (blockMarker.createGutterRenderer() as GutterIconRenderer).clickAction!!
+    return blockMarker.createGutterRenderer() as GutterIconRenderer
+  }
+
+  @RequiresEdt
+  private fun createGutterEvent(
+    action: AnAction,
+    place: String,
+    uiKind: ActionUiKind = ActionUiKind.NONE,
+    editor: Editor = myFixture.editor,
+    inputEvent: MouseEvent? = MouseEvent(editor.component, MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false),
+  ): AnActionEvent {
     val dataContext = SimpleDataContext.builder()
       .add(CommonDataKeys.PROJECT, myFixture.project)
       .add(CommonDataKeys.EDITOR, editor)
       .build()
-    val event = AnActionEvent.createEvent(dataContext, action.templatePresentation.clone(), place, ActionUiKind.NONE, inputEvent)
-    ActionUtil.performAction(action, event)
-    awaitRunner()
+    return AnActionEvent.createEvent(dataContext, action.templatePresentation.clone(), place, uiKind, inputEvent)
   }
 
   @RequiresEdt
@@ -725,8 +770,18 @@ class MarkdownCommandRunnerLineMarkersTest {
     var capturedContext: MarkdownRunnerContext? = null
     var reuseTarget = false
     var acceptsLanguage: (Language?) -> Boolean = { true }
+    var runConfiguration = false
+    var modifiedCommand: String? = null
+    var modifiedContext: MarkdownRunnerContext? = null
 
     override fun isApplicable(language: Language?): Boolean = acceptsLanguage(language)
+
+    override fun hasRunConfiguration(): Boolean = runConfiguration
+
+    override fun modifyRunConfiguration(command: String, project: Project, context: MarkdownRunnerContext) {
+      modifiedContext = context
+      modifiedCommand = command
+    }
 
     override fun run(command: String, project: Project, context: MarkdownRunnerContext): Boolean {
       capturedContext = context

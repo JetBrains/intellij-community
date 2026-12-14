@@ -11,9 +11,12 @@ import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.RunDialog
 import com.intellij.execution.runners.ExecutionUtil
 import com.intellij.execution.ui.FrameRunConfigurations
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
@@ -26,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.TestOnly
 
 internal class ShRunConfigurationStarterImpl(private val project: Project) : ShRunConfigurationStarter {
 
@@ -34,6 +38,12 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    * to avoid creating duplicate configurations.
    */
   private val registrationMutex = Mutex()
+
+  /** Opens the editor dialog and returns `true` for the OK button. */
+  @Volatile
+  private var editorDialog: (RunnerAndConfigurationSettings, @NlsContexts.DialogTitle String) -> Boolean = { settings, title ->
+    RunDialog.editConfiguration(project, settings, title)
+  }
 
   override fun canConfigure(file: PsiFile): Boolean = readScriptFile(file) != null
 
@@ -94,7 +104,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
       val runManager = RunManager.getInstanceAsync(project)
       val isNew = !runManager.hasSettings(settings)
       val titleKey = if (isNew) "create.run.configuration.for.item.dialog.title" else "edit.run.configuration.for.item.dialog.title"
-      val accepted = RunDialog.editConfiguration(project, settings, ExecutionBundle.message(titleKey, settings.name))
+      val accepted = editorDialog(settings, ExecutionBundle.message(titleKey, settings.name))
       if (accepted) {
         if (settings.isTemporary) {
           runManager.makeStable(settings)
@@ -107,6 +117,14 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
         }
       }
     }
+  }
+
+  /** A dialog in a headless test is not modal, so a test replaces the editor dialog until [disposable] is disposed. */
+  @TestOnly
+  internal fun setEditorDialog(disposable: Disposable, dialog: (RunnerAndConfigurationSettings, String) -> Boolean) {
+    val previous = editorDialog
+    editorDialog = dialog
+    Disposer.register(disposable) { editorDialog = previous }
   }
 
   /**

@@ -1,14 +1,22 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
+import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
 import com.intellij.platform.productMode.ProductMode
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiManager
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -35,6 +43,7 @@ internal class ShRunFileActionTest {
     private val moduleFixture = projectFixture.moduleFixture()
     private val sourceRootFixture = moduleFixture.sourceRootFixture()
     private val scriptFixture = sourceRootFixture.psiFileFixture("action.sh", "echo test")
+    private val emptyShebangFixture = sourceRootFixture.psiFileFixture("empty-shebang.txt", "#!\n")
   }
 
   @TestDisposable
@@ -76,6 +85,66 @@ internal class ShRunFileActionTest {
     assertThat(runner.titles).containsExactly("action.sh")
   }
 
+  @Test
+  fun `the Run item of the gutter popup shows the name of the file`(): Unit = timeoutRunBlocking {
+    installStarter(fits = true)
+    val action = ActionManager.getInstance().getAction(ShRunFileAction.ID)
+    val event = AnActionEvent.createEvent(action, dataContext(), null, ActionPlaces.EDITOR_GUTTER_POPUP, ActionUiKind.POPUP, null)
+
+    readAction { action.update(event) }
+
+    assertThat(event.presentation.isEnabledAndVisible).isTrue()
+    assertThat(event.presentation.text).isEqualTo("Run 'action.sh'")
+    assertThat(event.presentation.textWithMnemonic).isEqualTo("Run 'action.sh'")
+    // The Run item of the Java gutter popup takes its icon from the Run executor.
+    val executor = DefaultRunExecutor.getRunExecutorInstance()
+    assertThat(event.presentation.icon).isSameAs(executor.icon)
+  }
+
+  @Test
+  fun `Modify Run Configuration opens the run configuration of the file`(): Unit = timeoutRunBlocking {
+    val starter = installStarter(fits = true)
+    val action = ShModifyRunConfigurationAction()
+    val event = TestActionEvent.createTestEvent(action, dataContext())
+
+    readAction { action.update(event) }
+    assertThat(event.presentation.isEnabledAndVisible).isTrue()
+    withContext(Dispatchers.EDT) {
+      action.actionPerformed(event)
+    }
+    starter.job.await().join()
+
+    assertThat(starter.editedFiles).containsExactly(scriptFixture.get())
+    assertThat(starter.files).isEmpty()
+    assertThat(runner.titles).isEmpty()
+  }
+
+  @Test
+  fun `Modify Run Configuration is hidden when the file has no applicable configuration`(): Unit = timeoutRunBlocking {
+    ApplicationManager.getApplication().registerOrReplaceServiceInstance(ShRunner::class.java, runner, disposable)
+    val memoryFile = readAction {
+      requireNotNull(PsiManager.getInstance(projectFixture.get()).findFile(LightVirtualFile("memory.txt", "#!/usr/bin/env python3\n")))
+    }
+    val runAction = ShRunFileAction()
+    val modifyAction = ShModifyRunConfigurationAction()
+
+    for (file in listOf(emptyShebangFixture.get(), memoryFile)) {
+      val context = dataContext(file)
+      val runEvent = TestActionEvent.createTestEvent(runAction, context)
+      val modifyEvent = TestActionEvent.createTestEvent(modifyAction, context)
+      readAction {
+        runAction.update(runEvent)
+        modifyAction.update(modifyEvent)
+      }
+      assertThat(runEvent.presentation.isEnabledAndVisible).isTrue()
+      assertThat(modifyEvent.presentation.isEnabledAndVisible).isFalse()
+    }
+
+    val modifyEvent = TestActionEvent.createTestEvent(modifyAction, dataContext())
+    readAction { modifyAction.update(modifyEvent) }
+    assertThat(modifyEvent.presentation.isEnabledAndVisible).isTrue()
+  }
+
   private fun installStarter(fits: Boolean): FakeStarter {
     val starter = FakeStarter(fits)
     projectFixture.get().registerOrReplaceServiceInstance(ShRunConfigurationStarter::class.java, starter, disposable)
@@ -83,17 +152,20 @@ internal class ShRunFileActionTest {
     return starter
   }
 
-  private suspend fun perform() {
+  private fun dataContext(file: PsiFile = scriptFixture.get()): DataContext {
     val project = projectFixture.get()
-    val file = scriptFixture.get()
-    val dataContext = DataContext { dataId ->
+    return DataContext { dataId ->
       when (dataId) {
         CommonDataKeys.PROJECT.name -> project
         CommonDataKeys.PSI_FILE.name -> file
         else -> null
       }
     }
+  }
+
+  private suspend fun perform() {
     val action = ShRunFileAction()
+    val dataContext = dataContext()
     withContext(Dispatchers.EDT) {
       action.actionPerformed(TestActionEvent.createTestEvent(action, dataContext))
     }
@@ -102,8 +174,9 @@ internal class ShRunFileActionTest {
 
 private class FakeStarter(private val fits: Boolean) : ShRunConfigurationStarter {
   val files = ConcurrentLinkedQueue<PsiFile>()
+  val editedFiles = ConcurrentLinkedQueue<PsiFile>()
 
-  /** The coroutine of the action. It ends after the action gets the answer of [start]. */
+  /** The coroutine of the action. It ends after the action gets the answer of [start] or [edit]. */
   val job = CompletableDeferred<Job>()
 
   override fun canConfigure(file: PsiFile): Boolean = fits
@@ -115,7 +188,9 @@ private class FakeStarter(private val fits: Boolean) : ShRunConfigurationStarter
   }
 
   override suspend fun edit(file: PsiFile): Boolean {
-    throw UnsupportedOperationException()
+    editedFiles.add(file)
+    job.complete(currentCoroutineContext().job)
+    return fits
   }
 
   override suspend fun addCommand(command: String, workingDirectory: String, name: String, shell: String?) {

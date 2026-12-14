@@ -1,5 +1,7 @@
 package com.intellij.sh.run
 
+import com.intellij.openapi.actionSystem.ActionWithDelegate
+import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.testFramework.DumbModeTestUtils
@@ -20,6 +22,16 @@ class ShRunLineMarkerTest {
   fun testRunMarkerPresenceInSmartMode() {
     myFixture.addFileToProject("script.sh", "#!/usr/bin/env bash")
     assertThat(myFixture.findAllGutters("script.sh")).hasSize(1)
+  }
+
+  @Test
+  fun testRunMarkerClickOpensPopupWithRunAndModifyRunConfiguration() {
+    myFixture.addFileToProject("popup.sh", "#!/usr/bin/env bash")
+    val renderer = myFixture.findAllGutters("popup.sh").single() as GutterIconRenderer
+
+    assertThat(renderer.clickAction).isNull()
+    assertThat(renderer.popupMenuActions!!.getChildren(null).map { (it as ActionWithDelegate<*>).delegate })
+      .hasExactlyElementsOfTypes(ShRunFileAction::class.java, ShModifyRunConfigurationAction::class.java)
   }
 
   @Test
