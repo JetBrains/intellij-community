@@ -32,10 +32,11 @@ internal class SplitModeBackendBaselineModuleKindTest : SplitModeModuleKindTestB
   }
 
   @Test
-  fun testMarkerWithFrontendDependencyIsBackendBaseline() {
+  fun testMarkerWithFrontendDependencyIsMonolithLight() {
     val descriptor = addContentModule("a", descriptorWithDependencies("intellij.platform.backend.baseline", "intellij.platform.frontend"))
 
-    assertModuleKind(ModuleKind.BACKEND_BASELINE, descriptor)
+    val resolvedModuleKind = assertModuleKind(ModuleKind.MONOLITH_LIGHT, descriptor)
+    assertEquals("Frontend dependency 'intellij.platform.frontend' from descriptor 'a.xml' in module 'a'\n\n$MARKER_LINE", resolvedModuleKind.reasoning)
   }
 
   @Test

@@ -133,6 +133,10 @@ internal object SplitModeModuleKindResolver {
         SplitModeApiRestrictionsService.ModuleKind.MIXED,
         dependencyAnalysis.buildMixedReasoning(),
       )
+      dependencyAnalysis.hasMonolithLightDependencies -> ResolvedModuleKind(
+        SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
+        dependencyAnalysis.buildMonolithLightReasoning(),
+      )
       dependencyAnalysis.hasOwnBackendBaselineKind -> ResolvedModuleKind(
         SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
         dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE),
@@ -174,9 +178,16 @@ private class DependencyAnalysis(
 
   val hasOwnBackendEvidence: Boolean = ownFacts.backendEvidence != null || isOwnMarkerBackendOnly
 
-  val hasOwnBackendBaselineKind: Boolean = ownBackendBaselineEvidence != null && !hasOwnBackendEvidence
-
   val hasMixedDependencies: Boolean = hasOwnFrontendEvidence && hasOwnBackendEvidence
+
+  /** The marker with a frontend dependency loads only in the monolith IDE and in the local JetBrains Light. */
+  val hasMonolithLightDependencies: Boolean = ownBackendBaselineEvidence != null
+                                              && hasOwnFrontendEvidence
+                                              && !hasOwnBackendEvidence
+
+  val hasOwnBackendBaselineKind: Boolean = ownBackendBaselineEvidence != null
+                                           && !hasOwnFrontendEvidence
+                                           && !hasOwnBackendEvidence
 
   fun toEvidence(): ModuleKindEvidence {
     return ModuleKindEvidence(
@@ -208,6 +219,13 @@ private class DependencyAnalysis(
     )
   }
 
+  fun buildMonolithLightReasoning(): ModuleKindReason {
+    return ModuleKindReason.MonolithLight(
+      frontendEvidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.FRONTEND),
+      backendBaselineEvidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE),
+    )
+  }
+
   fun buildSharedReasoning(): ModuleKindReason {
     return ModuleKindReason.NoPlatformDependencies(analysisTarget)
   }
@@ -222,6 +240,6 @@ private class DependencyAnalysis(
       return null
     }
     val markerEvidence = ownBackendBaselineEvidence ?: return null
-    return KindEvidence(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE, markerEvidence, rpc = ownFacts.rpcEvidence)
+    return KindEvidence(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE, markerEvidence, lightExclusion = ownFacts.rpcEvidence)
   }
 }

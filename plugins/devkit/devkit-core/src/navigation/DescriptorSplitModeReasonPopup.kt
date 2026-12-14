@@ -263,6 +263,11 @@ private class ReasonHtmlBuilder(
         reason.frontendEvidence?.let { add(evidenceChain(it)) }
         reason.backendEvidence?.let { add(evidenceChain(it)) }
       }
+      is ModuleKindReason.MonolithLight -> buildList {
+        add(text(DevKitBundle.message("inlay.split.mode.reason.popup.monolith.light")))
+        reason.frontendEvidence?.let { add(evidenceChain(it)) }
+        reason.backendBaselineEvidence?.let { add(evidenceChain(it)) }
+      }
       is ModuleKindReason.NoPlatformDependencies -> listOf(text(DevKitBundle.message("inlay.split.mode.reason.popup.no.platform.dependencies")))
     }
   }

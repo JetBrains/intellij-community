@@ -63,6 +63,7 @@ internal data class DependencyFacts(
       SplitModeApiRestrictionsService.ModuleKind.MONOLITH -> monolithEvidence
       SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE -> backendBaselineEvidence
       SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+      SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
       SplitModeApiRestrictionsService.ModuleKind.MIXED,
       SplitModeApiRestrictionsService.ModuleKind.SHARED,
       is SplitModeApiRestrictionsService.ModuleKind.Composite,

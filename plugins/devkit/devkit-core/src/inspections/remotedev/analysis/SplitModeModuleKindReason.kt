@@ -29,6 +29,12 @@ internal sealed interface ModuleKindReason {
   /** The descriptor has both frontend and backend dependencies. */
   data class MixedDependencies(val frontendEvidence: KindEvidence?, val backendEvidence: KindEvidence?) : ModuleKindReason
 
+  /**
+   * The descriptor has a frontend dependency and the dependency on `intellij.platform.backend.baseline`.
+   * Nothing excludes JetBrains Light.
+   */
+  data class MonolithLight(val frontendEvidence: KindEvidence?, val backendBaselineEvidence: KindEvidence?) : ModuleKindReason
+
   /** The analysis found no frontend or backend dependency. */
   data class NoPlatformDependencies(val target: AnalysisTarget) : ModuleKindReason
 }
@@ -37,12 +43,13 @@ internal sealed interface ModuleKindReason {
  * A dependency of the [kind] side and the path to it.
  * The [kind] is [ModuleKind.FRONTEND], [ModuleKind.BACKEND], [ModuleKind.BACKEND_BASELINE], or [ModuleKind.MONOLITH].
  *
- * @property rpc the path to `intellij.platform.rpc` that turns a [ModuleKind.BACKEND_BASELINE] dependency into backend evidence.
+ * @property lightExclusion the path to `intellij.platform.rpc`, which never loads in JetBrains Light.
+ * It turns a [ModuleKind.BACKEND_BASELINE] dependency into backend evidence.
  */
 internal data class KindEvidence(
   val kind: ModuleKind,
   val dependency: DependencyInfo,
-  val rpc: DependencyInfo? = null,
+  val lightExclusion: DependencyInfo? = null,
 )
 
 internal data class AnalysisTarget(
@@ -99,14 +106,18 @@ internal fun ModuleKindReason.toPlainText(): @NlsSafe String {
       frontendEvidence?.toPlainText(),
       backendEvidence?.toPlainText(),
     ).joinToString("\n\n")
+    is ModuleKindReason.MonolithLight -> listOfNotNull(
+      frontendEvidence?.toPlainText(),
+      backendBaselineEvidence?.toPlainText(),
+    ).joinToString("\n\n")
     is ModuleKindReason.NoPlatformDependencies -> "No frontend or backend dependencies were found for ${target.toPlainText()}"
   }
 }
 
 private fun KindEvidence.toPlainText(): String {
   val text = "${getEvidenceKindName(kind)} dependency '${dependency.name}' from ${dependency.trace.toPlainText()}"
-  val rpc = rpc ?: return text
-  return "$text\nThe dependency on '${rpc.name}' from ${rpc.trace.toPlainText()} excludes JetBrains Light"
+  val exclusion = lightExclusion ?: return text
+  return "$text\nThe dependency on '${exclusion.name}' from ${exclusion.trace.toPlainText()} excludes JetBrains Light"
 }
 
 /**
@@ -119,6 +130,7 @@ internal fun getEvidenceKindName(kind: ModuleKind): @NlsSafe String {
     ModuleKind.BACKEND_BASELINE -> "Backend baseline"
     ModuleKind.MONOLITH -> "Monolith"
     ModuleKind.LITE_FRONTEND,
+    ModuleKind.MONOLITH_LIGHT,
     ModuleKind.MIXED,
     ModuleKind.SHARED,
     is ModuleKind.Composite,
