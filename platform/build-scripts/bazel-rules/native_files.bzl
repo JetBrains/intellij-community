@@ -57,7 +57,7 @@ def _native_files_archive_impl(ctx):
     args.add(platform, format = "--platform=%s")
     args.add(skipped_file, format = "--skipped-file=%s")
     args.add(archive, format = "--archive=%s")
-    signing = native_files_signing_for(ctx, platform)
+    signing = native_files_signing_for(ctx, platform, ctx.attr.native_lib)
     if signing:
         signed_files = ctx.actions.declare_file(ctx.label.name + ".signed_files.txt")
         add_signing_arguments(args, signing, signed_files)
@@ -89,8 +89,8 @@ native_files_archive = rule(
     The `native-files` tool selects the files and their paths as the native tree of the dev distribution has them. Each
     executable file gets the mode `0755`, each other file `0644`. The tool fails when the jar has a native entry that no
     rule of `skipped` covers, so `skipped` and the jar cannot diverge. With the signing of `native_files_signing.bzl` on,
-    the tool signs the macOS and the Windows files of a macOS, a Windows or the `all` archive. Use the `native_files`
-    macro.
+    the tool signs the macOS and the Windows files of a macOS, a Windows or the `all` archive, and of each archive of
+    async-profiler. Use the `native_files` macro.
     """,
     implementation = _native_files_archive_impl,
     attrs = {

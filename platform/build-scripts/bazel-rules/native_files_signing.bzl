@@ -10,7 +10,8 @@ credentials file of its agent:
 
 Then the native files tool signs the macOS and the Windows files of a native tree or archive of a macOS, a Windows or
 the `all` platform before it writes them. The action `SignNativeFiles` keeps the signed files in the remote cache: the
-signing options key it, and the credentials do not. A Linux tree stays unsigned, under its packing action.
+signing options key it, and the credentials do not. A Linux tree stays unsigned, under its packing action. The exception
+is a Linux tree of async-profiler: it holds the agents of every platform, see `native_files_signing_for`.
 
 The tool signs a file without a signature and keeps a file with a signature of any signer, as the build scripts do. Each
 signing action also writes the list of the files that it signed. A validation action `CheckNativeFilesSignatures`,
@@ -47,6 +48,11 @@ _WINDOWS_CONTENT_TYPE = "application/x-exe"
 _WINDOWS_EXTENSIONS = [
     ("jsign_replace", "true"),
 ]
+
+# The native library whose tree of each platform holds the files of every platform, `ALL_PLATFORMS_LIB` of the `jarpack`
+# crate: the profiler copies the agent of a remote target to that machine. So its Linux tree holds macOS and Windows
+# files to sign.
+_ALL_PLATFORMS_NATIVE_LIB = "async-profiler"
 
 _FLAG = "//platform/build-scripts/bazel-rules:native_files_signing"
 
@@ -132,18 +138,20 @@ _UNCACHED_EXECUTION_REQUIREMENTS = {
     "no-remote-exec": "1",
 }
 
-def native_files_signing_for(ctx, platform):
-    """The signing of the native files of `platform`, or `None` when the build signs none.
+def native_files_signing_for(ctx, platform, native_lib):
+    """The signing of the native files of `native_lib` for `platform`, or `None` when the build signs none.
 
     Args:
         ctx: the context of a rule with `NATIVE_FILES_SIGNING_ATTRS`.
-        platform: a `HOST_PLATFORMS` token or `all`. A Linux platform signs nothing.
+        platform: a `HOST_PLATFORMS` token or `all`. A Linux platform signs nothing, except for async-profiler, whose
+            Linux tree holds the files of every platform.
+        native_lib: the Maven artifact name of the native library, for example `jna`.
 
     Returns:
         The `NativeFilesSigningInfo` of the flag, or `None`.
     """
     signing = ctx.attr._native_files_signing[NativeFilesSigningInfo]
-    if not signing.client or platform.startswith("linux_"):
+    if not signing.client or (platform.startswith("linux_") and native_lib != _ALL_PLATFORMS_NATIVE_LIB):
         return None
     if not signing.credentials:
         fail("--@community%s names a signing client, so --@community%s_credentials must name the credentials file" % (_FLAG, _FLAG))
@@ -200,7 +208,7 @@ def check_native_files_signatures(ctx, signing, name, signed, tool, tool_inputs)
 _PROBE_PLATFORMS = ["darwin_aarch64", "windows_x64"]
 
 def _native_files_signing_probe_impl(ctx):
-    signing = native_files_signing_for(ctx, _PROBE_PLATFORMS[0])
+    signing = native_files_signing_for(ctx, _PROBE_PLATFORMS[0], ctx.attr.native_lib)
     if not signing:
         return [DefaultInfo(files = depset())]
     jar = select_library_jar(ctx.attr.jar_name, library_jars(ctx.attr.library), ctx.attr.library.label, attr = "jar_name")

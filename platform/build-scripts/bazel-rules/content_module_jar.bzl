@@ -351,8 +351,9 @@ def _native_trees(ctx, natives, library_jars):
     One action per platform, not one for all: a consumer builds the tree of its own platform only. The native files tool
     reads the jar of the native library alone, so neither a module edit nor another library rebuilds the trees.
 
-    With the signing of `native_files_signing.bzl` on, the tool signs the files of a macOS and a Windows tree in the
-    action `SignNativeFiles`, and a validation action checks the signatures of each signed tree.
+    With the signing of `native_files_signing.bzl` on, the tool signs the files of a macOS and a Windows tree, and of
+    each tree of async-profiler, in the action `SignNativeFiles`. A validation action checks the signatures of each
+    signed tree.
 
     Returns:
         `struct(trees, checks)`: the tree of each platform, and the stamps of the checks.
@@ -374,7 +375,7 @@ def _native_trees(ctx, natives, library_jars):
         # not its members, and the tool writes them.
         args.add_all([tree], format_each = "--tree=%s", expand_directories = False)
         args.add(metadata, format = "--metadata-file=%s")
-        signing = native_files_signing_for(ctx, platform)
+        signing = native_files_signing_for(ctx, platform, natives.lib)
         if signing:
             signed_files = ctx.actions.declare_file(prefix + ".signed_files.txt")
             add_signing_arguments(args, signing, signed_files)
