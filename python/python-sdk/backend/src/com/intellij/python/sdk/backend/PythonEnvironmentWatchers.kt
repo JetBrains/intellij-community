@@ -8,6 +8,8 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VFileProperty
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent
@@ -67,8 +69,15 @@ class PythonEnvironmentWatchers {
     VirtualFileManager.getInstance().addAsyncFileListener(object : AsyncFileListener {
       override fun prepareChange(events: List<VFileEvent>): AsyncFileListener.ChangeApplier? {
         val roots = rootsOf(key)
-        if (roots.isEmpty() || events.none { it.changesChildrenOf(roots) }) return null
-        environments[key]?.watches?.forEach { ApplicationManager.getApplication().executeOnPooledThread(it) }
+        if (roots.isEmpty()) return null
+        if (events.any { it.changesChildrenOf(roots) }) {
+          environments[key]?.watches?.forEach { ApplicationManager.getApplication().executeOnPooledThread(it) }
+        }
+        else {
+          // The refresh reports the change under the root itself, and that event runs the watches.
+          val linked = rootsChangedThroughLink(events, roots)
+          if (linked.isNotEmpty()) VfsUtil.markDirtyAndRefresh(true, true, true, *linked.toTypedArray())
+        }
         // No continuation in a write action is needed.
         return null
       }
@@ -97,10 +106,36 @@ class PythonEnvironmentWatchers {
   }
 }
 
-/** Whether this event changes the children of one of [roots]. A change of the content or of a property does not. */
+/** Whether this event changes the children of one of [roots]. */
 private fun VFileEvent.changesChildrenOf(roots: Set<VirtualFile>): Boolean {
-  if (this is VFileContentChangeEvent || this is VFilePropertyChangeEvent) return false
+  val parent = parentOfChangedChild() ?: return false
+  return parent in roots
+}
+
+/**
+ * The directory whose children this event changes, or `null`. A change of the content or of a property changes no
+ * children.
+ */
+private fun VFileEvent.parentOfChangedChild(): VirtualFile? {
+  if (this is VFileContentChangeEvent || this is VFilePropertyChangeEvent) return null
   // A create event has no file yet, only its parent.
-  val parent = if (this is VFileCreateEvent) parent else file?.parent
-  return parent != null && parent in roots
+  return if (this is VFileCreateEvent) parent else file?.parent
+}
+
+/**
+ * The roots of [roots] whose children [events] change through a symlink: the parent of the changed child is another path
+ * of the root. The file watcher of WSL can report a change with a path through a link, such as `lib64 -> lib` of a Linux
+ * virtual environment. The VFS then refreshes only that path, and the root stays stale.
+ */
+private fun rootsChangedThroughLink(events: List<VFileEvent>, roots: Set<VirtualFile>): List<VirtualFile> {
+  val rootNames = roots.mapTo(HashSet()) { it.name }
+  // A root can be under a link itself, such as `/var -> /private/var` on macOS, so both sides compare without links.
+  val rootsByCanonical by lazy { roots.associateBy { it.canonicalFile ?: it } }
+  return events.mapNotNull { event ->
+    val parent = event.parentOfChangedChild() ?: return@mapNotNull null
+    // A path through a link to a directory keeps the name of the root, unless the link is the parent itself. So any
+    // other event costs one lookup, and only these resolve their links.
+    if (parent.name !in rootNames && !parent.`is`(VFileProperty.SYMLINK)) return@mapNotNull null
+    rootsByCanonical[parent.canonicalFile ?: return@mapNotNull null]?.takeIf { it != parent }
+  }.distinct()
 }
