@@ -69,5 +69,7 @@
     <orderEntry type="module" module-name="intellij.kotlin.base.testFramework" />
     <orderEntry type="module" module-name="kotlin.jvm-debugger.evaluation" />
     <orderEntry type="module" module-name="intellij.kotlin.base.plugin.testFramework" />
+    <orderEntry type="module" module-name="intellij.platform.workspace.jps" />
+    <orderEntry type="module" module-name="intellij.platform.workspace.storage" />
   </component>
 </module>

@@ -21,8 +21,7 @@ import com.intellij.debugger.ui.tree.LocalVariableDescriptor
 import com.intellij.debugger.ui.tree.StackFrameDescriptor
 import com.intellij.debugger.ui.tree.StaticDescriptor
 import com.intellij.openapi.application.runReadAction
-import com.intellij.openapi.roots.JdkOrderEntry
-import com.intellij.openapi.roots.libraries.LibraryUtil
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.concurrency.Semaphore
 import com.intellij.xdebugger.XDebuggerTestUtil
@@ -206,8 +205,12 @@ internal class FramePrinter(private val suspendContext: SuspendContextImpl) {
 fun SourcePosition.render(): String {
     val virtualFile = file.originalFile.virtualFile ?: file.viewProvider.virtualFile
 
-    val libraryEntry = runReadAction {  LibraryUtil.findLibraryEntry(virtualFile, file.project) }
-    if (libraryEntry != null && (libraryEntry is JdkOrderEntry || libraryEntry.presentableName == KOTLIN_LIBRARY_NAME)) {
+    val isInSdkOrKotlinLibrary = runReadAction {
+        val fileIndex = ProjectFileIndex.getInstance(file.project)
+        fileIndex.findContainingSdks(virtualFile).isNotEmpty() ||
+                fileIndex.findContainingLibraries(virtualFile).any { it.name == KOTLIN_LIBRARY_NAME }
+    }
+    if (isInSdkOrKotlinLibrary) {
         val suffix = if (isInCompiledFile()) "COMPILED" else "EXT"
         return FileUtil.getNameWithoutExtension(virtualFile.name) + ".!$suffix!"
     }
