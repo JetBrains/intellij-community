@@ -79,7 +79,7 @@ internal class WelcomeScreenProjectFrameCapabilitiesTest {
 }
 
 // A proxy project avoids opening a real project and the per-project capability cache.
-private fun testProject(name: String): Project {
+internal fun testProject(name: String): Project {
   val handler = InvocationHandler { proxy, method, args ->
     when (method.name) {
       "getName" -> name
