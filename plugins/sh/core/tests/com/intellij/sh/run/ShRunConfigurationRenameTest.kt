@@ -7,6 +7,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.psi.PsiFile
 import com.intellij.refactoring.listeners.RefactoringElementListener
+import com.intellij.refactoring.listeners.UndoRefactoringElementListener
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -31,6 +32,7 @@ internal class ShRunConfigurationRenameTest {
     private val renamedFixture = sourceRootFixture.psiFileFixture("hello.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val movedFixture = sourceRootFixture.psiFileFixture("moved.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val movedWithDirectoryFixture = sourceRootFixture.psiFileFixture("moved-with-directory.sh", "echo 1\n")
+    private val movedIntoWorkingDirectoryFixture = sourceRootFixture.psiFileFixture("moved-into-working-directory.sh", "echo 1\n")
     private val formerScriptFixture = sourceRootFixture.psiFileFixture("former-script.sh", "echo 1\n")
     private val movedFromOtherDirectoryFixture = sourceRootFixture.psiFileFixture("moved-from-other-directory.sh", "echo 1\n")
   }
@@ -63,9 +65,12 @@ internal class ShRunConfigurationRenameTest {
   }
 
   @Test
-  fun `a working directory that is the directory of the file follows the move of the file`(): Unit = timeoutRunBlocking {
+  fun `a working directory follows the file through move and undo`(): Unit = timeoutRunBlocking {
     val file = movedWithDirectoryFixture.get()
-    withConfiguration(file, workingDirectory = file.virtualFile.parent.path + "/") { configuration, listener ->
+    val originalDirectory = file.virtualFile.parent
+    val originalPath = file.virtualFile.path
+    val workingDirectory = originalDirectory.path + "/"
+    withConfiguration(file, workingDirectory = workingDirectory) { configuration, listener ->
       val directory = edtWriteAction {
         file.virtualFile.parent.createChildDirectory(this, "with-directory").also { file.virtualFile.move(this, it) }
       }
@@ -73,6 +78,32 @@ internal class ShRunConfigurationRenameTest {
 
       assertThat(configuration.scriptPath).isEqualTo(directory.path + "/moved-with-directory.sh")
       assertThat(configuration.scriptWorkingDirectory).isEqualTo(directory.path)
+
+      edtWriteAction { file.virtualFile.move(this, originalDirectory) }
+      (listener as UndoRefactoringElementListener).undoElementMovedOrRenamed(file, originalPath)
+
+      assertThat(configuration.scriptPath).isEqualTo(originalPath)
+      assertThat(configuration.scriptWorkingDirectory).isEqualTo(workingDirectory)
+    }
+  }
+
+  @Test
+  fun `undo keeps a working directory that the file moved into`(): Unit = timeoutRunBlocking {
+    val file = movedIntoWorkingDirectoryFixture.get()
+    val originalDirectory = file.virtualFile.parent
+    val originalPath = file.virtualFile.path
+    val targetDirectory = edtWriteAction { originalDirectory.createChildDirectory(this, "working-directory") }
+    withConfiguration(file, workingDirectory = targetDirectory.path) { configuration, listener ->
+      edtWriteAction { file.virtualFile.move(this, targetDirectory) }
+      listener.elementMoved(file)
+
+      assertThat(configuration.scriptWorkingDirectory).isEqualTo(targetDirectory.path)
+
+      edtWriteAction { file.virtualFile.move(this, originalDirectory) }
+      (listener as UndoRefactoringElementListener).undoElementMovedOrRenamed(file, originalPath)
+
+      assertThat(configuration.scriptPath).isEqualTo(originalPath)
+      assertThat(configuration.scriptWorkingDirectory).isEqualTo(targetDirectory.path)
     }
   }
 

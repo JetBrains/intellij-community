@@ -292,21 +292,34 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     if (StringUtil.isEmpty(myScriptPath) || !(element instanceof PsiFile) || !myScriptPath.equals(getPathByElement(element))) return null;
 
     return new RefactoringElementAdapter() {
+      private @Nullable String myPreviousWorkingDirectory;
+      private @Nullable String myMovedWorkingDirectory;
+
       @Override
       protected void elementRenamedOrMoved(@NotNull PsiElement newElement) {
+        myPreviousWorkingDirectory = null;
+        myMovedWorkingDirectory = null;
         VirtualFile newFile = newElement instanceof PsiFile ? PsiUtilCore.getVirtualFile(newElement) : null;
         if (newFile == null) return;
         VirtualFile newDirectory = newFile.getParent();
         String oldDirectory = PathUtil.getParentPath(FileUtil.toSystemIndependentName(myScriptPath));
-        if (newDirectory != null && FileUtil.pathsEqual(myScriptWorkingDirectory, oldDirectory)) {
+        if (newDirectory != null && FileUtil.pathsEqual(myScriptWorkingDirectory, oldDirectory) &&
+            !myScriptWorkingDirectory.equals(newDirectory.getPath())) {
+          myPreviousWorkingDirectory = myScriptWorkingDirectory;
           setScriptWorkingDirectory(newDirectory.getPath());
+          myMovedWorkingDirectory = myScriptWorkingDirectory;
         }
         setScriptPath(newFile.getPath());
       }
 
       @Override
       public void undoElementMovedOrRenamed(@NotNull PsiElement newElement, @NotNull String oldQualifiedName) {
-        elementRenamedOrMoved(newElement);
+        String restoredPath = newElement instanceof PsiFile ? getPathByElement(newElement) : null;
+        if (restoredPath == null) return;
+        if (myPreviousWorkingDirectory != null && myScriptWorkingDirectory.equals(myMovedWorkingDirectory)) {
+          setScriptWorkingDirectory(myPreviousWorkingDirectory);
+        }
+        setScriptPath(restoredPath);
       }
     };
   }
