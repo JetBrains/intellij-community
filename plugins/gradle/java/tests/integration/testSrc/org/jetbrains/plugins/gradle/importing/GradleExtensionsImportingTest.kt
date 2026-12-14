@@ -1,27 +1,35 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.platform.testFramework.assertion.collectionAssertion.CollectionAssertions.assertEqualsUnordered
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions
 import org.jetbrains.plugins.gradle.settings.GradleExtensionsSettings
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
 /**
  * @author Vladislav.Soroka
  */
-class GradleExtensionsImportingTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleExtensionsImportingTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
 
   @Test
   fun testJavaProject() {
-    importProject("apply plugin: 'java'\n" +
-                  "apply plugin: 'idea'")
+    importing.importProject("apply plugin: 'java'\n" +
+                            "apply plugin: 'idea'")
 
-    assertModules("project", "project.main", "project.test")
+    importing.assertModules("project", "project.main", "project.test")
 
-    val extensions = GradleExtensionsSettings.getInstance(myProject).getExtensionsFor(getModule("project"))!!
+    val extensions = GradleExtensionsSettings.getInstance(importing.project).getExtensionsFor(importing.getModule("project"))!!
 
-    if (isGradleOlderThan("8.2")) {
+    if (importing.isGradleOlderThan("8.2")) {
       val actualConventionMap = extensions.conventions.associate { it.name to it.typeFqn }
       val expectedConventionMap = buildMap {
         put("base", "org.gradle.api.plugins.BasePluginConvention")
@@ -44,35 +52,35 @@ class GradleExtensionsImportingTest : GradleImportingTestCase() {
     put("reporting", "org.gradle.api.reporting.ReportingExtension")
     put("sourceSets", "org.gradle.api.tasks.SourceSetContainer")
     put("java", "org.gradle.api.plugins.internal.DefaultJavaPluginExtension")
-    if (isGradleAtLeast("6.2")) {
+    if (importing.isGradleAtLeast("6.2")) {
       put("javaInstalls", "org.gradle.jvm.toolchain.internal.DefaultJavaInstallationRegistry")
     }
-    if (isGradleAtLeast("6.8")) {
+    if (importing.isGradleAtLeast("6.8")) {
       put("javaToolchains", "org.gradle.jvm.toolchain.internal.DefaultJavaToolchainService")
     }
-    if (isGradleAtLeast("7.0")) {
+    if (importing.isGradleAtLeast("7.0")) {
       // Removed javaInstalls Gradle extension
       remove("javaInstalls", "org.gradle.jvm.toolchain.internal.DefaultJavaInstallationRegistry")
     }
-    if (isGradleAtLeast("7.1")) {
+    if (importing.isGradleAtLeast("7.1")) {
       put("base", "org.gradle.api.plugins.internal.DefaultBasePluginExtension")
     }
-    if (isGradleAtLeast("7.4")) {
+    if (importing.isGradleAtLeast("7.4")) {
       put("testing", "org.gradle.testing.base.internal.DefaultTestingExtension")
     }
-    if (isGradleAtLeast("8.5")) {
+    if (importing.isGradleAtLeast("8.5")) {
       put("versionCatalogs", "org.gradle.api.internal.catalog.DefaultDependenciesAccessors\$DefaultVersionCatalogsExtension")
     }
-    if (isGradleOlderThan("9.0")) {
+    if (importing.isGradleOlderThan("9.0")) {
       // See gradle/pull/32742
       put("defaultArtifacts", "org.gradle.api.internal.plugins.DefaultArtifactPublicationSet")
     }
-    if (isGradleAtLeast("9.2")) {
+    if (importing.isGradleAtLeast("9.2")) {
       // https://github.com/gradle/gradle/pull/34831
       // org.gradle.testing.base.internal.DefaultTestingExtension was replaced by org.gradle.testing.base.TestingExtension
       put("testing", "org.gradle.testing.base.TestingExtension")
     }
-  if (isGradleAtLeast("9.5.0")) {
+  if (importing.isGradleAtLeast("9.5.0")) {
         remove("base", "org.gradle.api.plugins.internal.DefaultBasePluginExtension")
         put("base", "org.gradle.api.plugins.BasePluginExtension")
       }
@@ -82,7 +90,7 @@ class GradleExtensionsImportingTest : GradleImportingTestCase() {
     val scopes = listOf("compileOnly", "testCompileOnly", "implementation", "testImplementation", "runtimeOnly", "testRuntimeOnly")
     val annotationProcessors = listOf("annotationProcessor", "testAnnotationProcessor")
 
-    val expectedConfigurations = if (isGradleAtLeast("8.2"))
+    val expectedConfigurations = if (importing.isGradleAtLeast("8.2"))
       scopes + annotationProcessors
     else
       // For Gradle < 8.2, it's unclear whether a configuration could declare dependencies or not.

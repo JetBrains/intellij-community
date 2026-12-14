@@ -15,7 +15,7 @@ import org.jetbrains.plugins.gradle.action.removeTestFilters
 import org.jetbrains.plugins.gradle.execution.GradleRunnerUtil
 import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestLocationInfo
 import org.jetbrains.plugins.gradle.execution.test.runner.applyTestConfiguration
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertIterableEquals

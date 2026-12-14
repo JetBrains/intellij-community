@@ -4,7 +4,6 @@ package org.jetbrains.plugins.gradle.dsl
 import com.intellij.gradle.testFramework.GradleCodeInsightTestCase
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
 import com.intellij.psi.PsiMethod
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
 import com.intellij.testFramework.assertInstanceOf
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.service.resolve.GradleCommonClassNames.GRADLE_API_DOMAIN_OBJECT_COLLECTION
@@ -25,7 +24,7 @@ class GradleWithGroovyTest : GradleCodeInsightTestCase() {
       @Suppress("SpellCheckingInspection")
       testBuildscript(decorator, "<caret>allprojects {}") {
         val call = elementUnderCaret(GrMethodCall::class.java)
-        val element = assertOneElement(call.multiResolveGroovy(false)).element
+        val element = call.multiResolveGroovy(false).single().element
         val method = assertInstanceOf<PsiMethod>(element)
         assertEquals(GRADLE_API_PROJECT, method.containingClass!!.qualifiedName)
         assertTrue(method.parameterList.parameters.first().type.equalsToText(GROOVY_LANG_CLOSURE))
@@ -39,7 +38,7 @@ class GradleWithGroovyTest : GradleCodeInsightTestCase() {
     testGroovyProject(gradleVersion) {
       testBuildscript(decorator, "<caret>configurations.all {}") {
         val call = elementUnderCaret(GrMethodCall::class.java)
-        val element = assertOneElement(call.multiResolveGroovy(false)).element
+        val element = call.multiResolveGroovy(false).single().element
         val method = assertInstanceOf<PsiMethod>(element)
         assertEquals(GRADLE_API_DOMAIN_OBJECT_COLLECTION, method.containingClass!!.qualifiedName)
         assertTrue(method.parameterList.parameters.first().type.equalsToText(GROOVY_LANG_CLOSURE))
@@ -55,7 +54,7 @@ class GradleWithGroovyTest : GradleCodeInsightTestCase() {
     testGroovyProject(gradleVersion) {
       testBuildscript(decorator, "<caret>plugins.withType(JavaPlugin) {}") {
         val call = elementUnderCaret(GrMethodCall::class.java)
-        val element = assertOneElement(call.multiResolveGroovy(false)).element
+        val element = call.multiResolveGroovy(false).single().element
         val method = assertInstanceOf<PsiMethod>(element)
         assertEquals(GRADLE_API_DOMAIN_OBJECT_COLLECTION, method.containingClass!!.qualifiedName)
         assertTrue(method.parameterList.parameters.last().type.equalsToText(GROOVY_LANG_CLOSURE))

@@ -1,17 +1,28 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
-import com.intellij.gradle.testFramework.util.createBuildFile
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.externalSystem.model.project.repository.FileRepositoryData
 import com.intellij.openapi.externalSystem.model.project.repository.ProjectRepositoryData
 import com.intellij.openapi.externalSystem.model.project.repository.UrlRepositoryData
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.net.URI
 
-class GradleProjectRepositoriesImportingTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleProjectRepositoriesImportingTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
 
   private companion object {
     const val MAVEN_REPO_NAME = "mavenRepositoryWithoutAuthentication"
@@ -53,15 +64,15 @@ class GradleProjectRepositoriesImportingTest : GradleImportingTestCase() {
 
   @Test
   fun testUrlProjectRepositoriesWithoutUrlAreRecognised() {
-    createBuildFile {
+    importing.createBuildFile {
       withJavaPlugin()
       addRepository(IVY_REPO_WITHOUT_URL_NAME_DECLARATION)
     }
 
-    importProject()
+    importing.importProject()
 
     val repositories = ExternalSystemApiUtil.getChildren(
-      ExternalSystemApiUtil.findProjectNode(myProject, GradleConstants.SYSTEM_ID, projectPath)!!,
+      ExternalSystemApiUtil.findProjectNode(importing.project, GradleConstants.SYSTEM_ID, importing.projectPath)!!,
       ProjectRepositoryData.KEY
     )
       .map { it.data }
@@ -76,7 +87,7 @@ class GradleProjectRepositoriesImportingTest : GradleImportingTestCase() {
 
   @Test
   fun testAllProjectRepositoriesAreRecognised() {
-    createBuildFile {
+    importing.createBuildFile {
       withJavaPlugin()
       addRepository(MAVEN_REPO_DECLARATION)
       addRepository(IVY_REPO_DECLARATION)
@@ -84,10 +95,10 @@ class GradleProjectRepositoriesImportingTest : GradleImportingTestCase() {
       addRepository(MAVEN_CENTRAL_REPO_DECLARATION)
     }
 
-    importProject()
+    importing.importProject()
 
     val repositories = ExternalSystemApiUtil.getChildren(
-      ExternalSystemApiUtil.findProjectNode(myProject, GradleConstants.SYSTEM_ID, projectPath)!!,
+      ExternalSystemApiUtil.findProjectNode(importing.project, GradleConstants.SYSTEM_ID, importing.projectPath)!!,
       ProjectRepositoryData.KEY
     )
       .map { it.data }
@@ -110,12 +121,12 @@ class GradleProjectRepositoriesImportingTest : GradleImportingTestCase() {
 
     repositories.getFileRepository(FLAT_FILE_REPO_NAME).run {
       assertEquals(1, files.size)
-      assertTrue(files.contains(myProjectRoot.toNioPath().resolve(FLAT_FILE_REPO_NAME).toString()))
+      assertTrue(files.contains(importing.projectRoot.toNioPath().resolve(FLAT_FILE_REPO_NAME).toString()))
     }
   }
 
   private fun UrlRepositoryData.assertRepositoryPath() {
-    val expectedRepoLocation = myProjectRoot.toNioPath().resolve(name)
+    val expectedRepoLocation = importing.projectRoot.toNioPath().resolve(name)
     // Gradle generates a non-standard URL with "null" authority section resulting in single slash in front of a path on Windows
     val expected = URI("file", null, expectedRepoLocation.toUri().path, null).toString()
     assertEquals(expected, url)
@@ -123,13 +134,13 @@ class GradleProjectRepositoriesImportingTest : GradleImportingTestCase() {
 
   private fun Map<String, ProjectRepositoryData>.getUrlRepository(name: String): UrlRepositoryData {
     val repository = get(name)
-    assertInstanceOf(repository, UrlRepositoryData::class.java)
+    assertInstanceOf(UrlRepositoryData::class.java, repository)
     return repository as UrlRepositoryData
   }
 
   private fun Map<String, ProjectRepositoryData>.getFileRepository(name: String): FileRepositoryData {
     val repository = get(name)
-    assertInstanceOf(repository, FileRepositoryData::class.java)
+    assertInstanceOf(FileRepositoryData::class.java, repository)
     return repository as FileRepositoryData
   }
 }

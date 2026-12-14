@@ -1,61 +1,74 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.util.createBuildFile
-import com.intellij.gradle.testFramework.util.importProject
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertBuildViewNode
 import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertBuildViewTree
 import com.intellij.platform.testFramework.assertion.BuildViewNodeAssertion
 import com.intellij.platform.testFramework.assertion.consoleText
 import com.intellij.platform.testFramework.assertion.isNodeSelected
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.plugins.gradle.importing.GradleBuildViewImportingTestFixture.Companion.MAVEN_REPOSITORY
+import org.jetbrains.plugins.gradle.importing.GradleBuildViewImportingTestFixture.Companion.mavenRepositoryWithArtifactMetadata
 import org.jetbrains.plugins.gradle.settings.GradleSettings
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
 @Suppress("GrUnresolvedAccess")
-class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImportingTestCase() {
+class GradleJavaOutputParsersMessagesImportingTest(gradleVersion: String) {
 
-  @Ignore("IDEA-387217")
+  private val importingFixture = gradleImportingFixture(gradleVersion)
+  private val importing by importingFixture
+  private val buildViewFixture by importingFixture.gradleBuildViewFixture(GradleBuildViewKind.OUTPUT_PARSERS)
+
+  @Disabled("IDEA-387217")
   @Test
   fun `test build script errors on Build`() {
-    createSettingsFile("include 'api', 'impl', 'brokenProject' ")
-    createBuildFile("impl") {
+    importing.createSettingsFile("include 'api', 'impl', 'brokenProject' ")
+    importing.createBuildFile("impl") {
       addImplementationDependency(project(":api"))
     }
-    createProjectSubFile("api/src/main/java/my/pack/Api.java",
+    importing.createProjectSubFile("api/src/main/java/my/pack/Api.java",
                          "package my.pack;\n" +
                          "public interface Api {\n" +
                          "  @Deprecated" +
                          "  public int method();" +
                          "}")
-    createProjectSubFile("impl/src/main/java/my/pack/App.java",
+    importing.createProjectSubFile("impl/src/main/java/my/pack/App.java",
                          "package my.pack;\n" +
                          "import my.pack.Api;\n" +
                          "public class App implements Api {\n" +
                          "  public int method() { return 1; }" +
                          "}")
-    createProjectSubFile("brokenProject/src/main/java/my/pack/App2.java",
+    importing.createProjectSubFile("brokenProject/src/main/java/my/pack/App2.java",
                          "package my.pack;\n" +
                          "import my.pack.Api;\n" +
                          "public class App2 {\n" +
                          "  public int metho d() { return 1; }" +
                          "}")
 
-    importProject {
+    importing.importProject {
       subprojects {
         withJavaPlugin()
       }
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildViewFixture.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
       }
     }
 
     compileModulesExpectingFailure("project.impl.main")
-    assertBuildViewTree(buildView) {
+    assertBuildViewTree(buildViewFixture.buildView) {
       assertNode("successful") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(":api:compileJava")
         assertNode(":api:processResources")
         assertNode(":api:classes")
@@ -72,11 +85,11 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
 
     fun BuildViewNodeAssertion.assertCompilationReportErrors() {
       when {
-        isGradleAtLeast("8.14") -> {
+        importing.isGradleAtLeast("8.14") -> {
           assertNode("invalid method declaration; return type required")
           assertNode("';' expected")
         }
-        isGradleAtLeast("8.11") -> {
+        importing.isGradleAtLeast("8.11") -> {
           assertNode("';' expected")
           assertNode("invalid method declaration; return type required")
         }
@@ -84,9 +97,9 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
     }
 
     compileModulesExpectingFailure("project.brokenProject.main")
-    assertBuildViewTree(buildView) {
+    assertBuildViewTree(buildViewFixture.buildView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(":brokenProject:compileJava") {
           assertNode("App2.java") {
             assertNode("';' expected")
@@ -101,18 +114,18 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
   @Test
   fun `test compilation view tree`() {
     createProjectSources()
-    importProject {
+    importing.importProject {
       withJavaPlugin()
     }
-    assertBuildViewTree(syncView) {
+    assertBuildViewTree(buildViewFixture.syncView) {
       assertNode("finished") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
       }
     }
-    compileModules("project.test")
-    assertBuildViewTree(buildView) {
+    importing.compileModules("project.test")
+    assertBuildViewTree(buildViewFixture.buildView) {
       assertNode("successful") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(":compileJava")
         assertNode(":processResources")
         assertNode(":classes")
@@ -126,24 +139,24 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
   @Test
   fun `test unresolved dependencies errors on Build without repositories`() {
     createProjectSources()
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       addTestImplementationDependency("junit:junit:4.12")
     }
     compileModulesExpectingFailure("project.test")
     val projectQualifier = when {
-      isGradleAtLeast("9.0") -> "root project 'project'"
-      isGradleAtLeast("8.10") -> "root project :"
+      importing.isGradleAtLeast("9.0") -> "root project 'project'"
+      importing.isGradleAtLeast("8.10") -> "root project :"
       else -> "project :"
     }
     val taskSourceSuffix = when {
-      isGradleAtLeast("9.5.0") -> " (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin')"
+      importing.isGradleAtLeast("9.5.0") -> " (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin')"
       else -> ""
     }
     val failureTitle = "Execution failed for task ':compileTestJava'$taskSourceSuffix."
-    assertBuildViewTree(buildView) {
+    assertBuildViewTree(buildViewFixture.buildView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(":compileJava")
         assertNode(":processResources")
         assertNode(":classes")
@@ -153,10 +166,10 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
         }
       }
     }
-    assertBuildViewNode(buildView, "FAILURE: Build failed with an exception.") {
+    assertBuildViewNode(buildViewFixture.buildView, "FAILURE: Build failed with an exception.") {
       assertTrue(it.isNodeSelected)
     }
-    assertBuildViewNode(buildView, failureTitle) {
+    assertBuildViewNode(buildViewFixture.buildView, failureTitle) {
       assertEquals("""
         |Execution failed for task ':compileTestJava'$taskSourceSuffix.
         |> Could not resolve all files for configuration ':testCompileClasspath'.
@@ -170,9 +183,9 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
 
   @Test
   fun `test unresolved dependencies errors on Build in offline mode`() {
-    GradleSettings.getInstance(myProject).isOfflineWork = true
+    GradleSettings.getInstance(importing.project).isOfflineWork = true
     createProjectSources()
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       withRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
@@ -181,18 +194,18 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
     }
     compileModulesExpectingFailure("project.test")
     val projectQualifier = when {
-      isGradleAtLeast("9.0") -> "root project 'project'"
-      isGradleAtLeast("8.10") -> "root project :"
+      importing.isGradleAtLeast("9.0") -> "root project 'project'"
+      importing.isGradleAtLeast("8.10") -> "root project :"
       else -> "project :"
     }
     val taskSourceSuffix = when {
-      isGradleAtLeast("9.5.0") -> " (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin')"
+      importing.isGradleAtLeast("9.5.0") -> " (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin')"
       else -> ""
     }
     val failureTitle = "Execution failed for task ':compileTestJava'$taskSourceSuffix."
-    assertBuildViewTree(buildView) {
+    assertBuildViewTree(buildViewFixture.buildView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(":compileJava")
         assertNode(":processResources")
         assertNode(":classes")
@@ -202,10 +215,10 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
         }
       }
     }
-    assertBuildViewNode(buildView, "FAILURE: Build failed with an exception.") {
+    assertBuildViewNode(buildViewFixture.buildView, "FAILURE: Build failed with an exception.") {
       assertTrue(it.isNodeSelected)
     }
-    assertBuildViewNode(buildView, failureTitle) {
+    assertBuildViewNode(buildViewFixture.buildView, failureTitle) {
       assertEquals("""
         |Execution failed for task ':compileTestJava'$taskSourceSuffix.
         |> Could not resolve all files for configuration ':testCompileClasspath'.
@@ -221,7 +234,7 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
   @Test
   fun `test unresolved dependencies errors on Build`() {
     createProjectSources()
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       withRepository {
         mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
@@ -231,18 +244,18 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
     }
     compileModulesExpectingFailure("project.test")
     val projectQualifier = when {
-      isGradleAtLeast("9.0") -> "root project 'project'"
-      isGradleAtLeast("8.10") -> "root project :"
+      importing.isGradleAtLeast("9.0") -> "root project 'project'"
+      importing.isGradleAtLeast("8.10") -> "root project :"
       else -> "project :"
     }
     val taskSourceSuffix = when {
-      isGradleAtLeast("9.5.0") -> " (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin')"
+      importing.isGradleAtLeast("9.5.0") -> " (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin')"
       else -> ""
     }
     val failureTitle = "Execution failed for task ':compileTestJava'$taskSourceSuffix."
-    assertBuildViewTree(buildView) {
+    assertBuildViewTree(buildViewFixture.buildView) {
       assertNode("failed") {
-        assertNodeWithDeprecatedGradleWarning()
+        assertNodeWithDeprecatedGradleWarning(importing.currentGradleVersion)
         assertNode(":compileJava")
         assertNode(":processResources")
         assertNode(":classes")
@@ -252,10 +265,10 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
         }
       }
     }
-    assertBuildViewNode(buildView, "FAILURE: Build failed with an exception.") {
+    assertBuildViewNode(buildViewFixture.buildView, "FAILURE: Build failed with an exception.") {
       assertTrue(it.isNodeSelected)
     }
-    assertBuildViewNode(buildView, failureTitle) {
+    assertBuildViewNode(buildViewFixture.buildView, failureTitle) {
       assertEquals("""
         |Execution failed for task ':compileTestJava'$taskSourceSuffix.
         |> Could not resolve all files for configuration ':testCompileClasspath'.
@@ -277,12 +290,12 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
   }
 
   private fun createProjectSources() {
-    createProjectSubFile("src/main/java/my/pack/App.java",
+    importing.createProjectSubFile("src/main/java/my/pack/App.java",
                          "package my.pack;\n" +
                          "public class App {\n" +
                          "  public int method() { return 1; }\n" +
                          "}")
-    createProjectSubFile("src/test/java/my/pack/AppTest.java",
+    importing.createProjectSubFile("src/test/java/my/pack/AppTest.java",
                          "package my.pack;\n" +
                          "public class AppTest {\n" +
                          "  public void testMethod() { }\n" +
@@ -291,7 +304,7 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
 
   private fun compileModulesExpectingFailure(vararg moduleNames: String) {
     try {
-      compileModules(*moduleNames)
+      importing.compileModules(*moduleNames)
       throw AssertionError("Compilation should be failing")
     } catch (_: AssertionError) { /* compilation failure expected */ }
   }

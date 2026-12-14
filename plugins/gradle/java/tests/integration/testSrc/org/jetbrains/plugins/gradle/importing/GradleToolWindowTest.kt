@@ -1,10 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
-import com.intellij.gradle.testFramework.junit4.VersionMatcherRule
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.application.edtWriteAction
-import com.intellij.openapi.externalSystem.importing.ImportSpec
 import com.intellij.openapi.externalSystem.importing.ImportSpecBuilder
 import com.intellij.openapi.externalSystem.service.project.ProjectDataManager
 import com.intellij.openapi.externalSystem.service.project.manage.ExternalProjectsManagerImpl
@@ -17,25 +17,25 @@ import com.intellij.openapi.module.ModuleManager.Companion.getInstance
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.BazelTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.toolWindow.ToolWindowHeadlessManagerImpl
 import groovy.util.Node
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.util.concurrent.atomic.AtomicReference
+import java.util.function.UnaryOperator
 
-open class GradleToolWindowTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource(last = 1)
+class GradleToolWindowTest(gradleVersion: String) {
   companion object {
-    @JvmStatic
-    @Parameterized.Parameters(name = "with Gradle-{0}")
-    fun data(): MutableCollection<String?> {
-      return mutableListOf(VersionMatcherRule.getSupportedGradleVersions().last())
-    }
-
     private fun buildTree(name: String?, nodes: Array<ExternalSystemNode<*>>, parent: Node?): Node {
       val node = Node(parent, name)
       for (n in nodes) {
@@ -44,42 +44,51 @@ open class GradleToolWindowTest : GradleImportingTestCase() {
       return node
     }
   }
+  private val importing by gradleImportingFixture(gradleVersion) {
+    it.assumeGradleVersion = GradleImportingFixtureOptions.NO_VERSION_CHECK
+    it.importSpec = UnaryOperator { importSpec ->
+      val importSpecBuilder = ImportSpecBuilder(importSpec)
+      if (isPreview) {
+        importSpecBuilder.usePreviewMode()
+      }
+      importSpecBuilder.build()
+    }
+  }
+
   var toolWindow: ToolWindowHeadlessManagerImpl.MockToolWindow? = null
   lateinit var view: ExternalProjectsViewImpl
   var isPreview: Boolean = false
 
-  public override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     isPreview = false
-    toolWindow = ToolWindowHeadlessManagerImpl.MockToolWindow(myProject)
-    view = ExternalProjectsViewImpl(myProject, myProject, toolWindow!!, externalSystemId)
+    toolWindow = ToolWindowHeadlessManagerImpl.MockToolWindow(importing.project)
+    view = ExternalProjectsViewImpl(importing.project, importing.project, toolWindow!!, importing.externalSystemId)
     runInEdtAndWait {
-      ExternalProjectsManagerImpl.getInstance(myProject).registerView(view)
+      ExternalProjectsManagerImpl.getInstance(importing.project).registerView(view)
       view.initStructure()
     }
   }
 
-    override fun assumeGradleVersion() {}
-
   @Test
   fun testSimpleBuild() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
 rootProject.name='rooot'
 include ':child1'
 include ':child2'
 """.trimIndent())
 
-    createProjectSubFile("build.gradle", """
+    importing.createProjectSubFile("build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
-    createProjectSubFile("child1/build.gradle", """
+    importing.createProjectSubFile("child1/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
-    createProjectSubFile("child2/build.gradle", """
+    importing.createProjectSubFile("child2/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
@@ -89,28 +98,28 @@ version = '1.0-SNAPSHOT'
 
   @Test
   fun testDotInModuleName() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
 rootProject.name='rooot.dot'
 include ':child1'
 include ':child2'
 include ':child2:dot.child'
 """.trimIndent())
 
-    createProjectSubFile("build.gradle", """
+    importing.createProjectSubFile("build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
-    createProjectSubFile("child1/build.gradle", """
+    importing.createProjectSubFile("child1/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
-    createProjectSubFile("child2/build.gradle", """
+    importing.createProjectSubFile("child2/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
-    createProjectSubFile("child2/dot.child/build.gradle", """
+    importing.createProjectSubFile("child2/dot.child/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
@@ -120,23 +129,23 @@ version = '1.0-SNAPSHOT'
 
   @Test
   fun testBuildSrc() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
 rootProject.name='rooot'
 include ':child1'
 """.trimIndent())
 
-    createProjectSubFile("build.gradle", """
+    importing.createProjectSubFile("build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
-    createProjectSubFile("child1/build.gradle", """
+    importing.createProjectSubFile("child1/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 def foo = new testBuildSrcClassesUsages.BuildSrcClass().sayHello()
 """.trimIndent())
 
-    createProjectSubFile("buildSrc/src/main/groovy/testBuildSrcClassesUsages/BuildSrcClass.groovy", """
+    importing.createProjectSubFile("buildSrc/src/main/groovy/testBuildSrcClassesUsages/BuildSrcClass.groovy", """
 package testBuildSrcClassesUsages;
 public class BuildSrcClass {
   public String sayHello() { 'Hello!' }
@@ -149,22 +158,22 @@ public class BuildSrcClass {
 
   @Test
   fun testSimpleBuildWithoutGrouping() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
 rootProject.name='rooot'
 include ':child1'
 include ':child2'
 """.trimIndent())
 
-    createProjectSubFile("build.gradle", """
+    importing.createProjectSubFile("build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
-    createProjectSubFile("child1/build.gradle", """
+    importing.createProjectSubFile("child1/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
-    createProjectSubFile("child2/build.gradle", """
+    importing.createProjectSubFile("child2/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
@@ -177,68 +186,68 @@ version = '1.0-SNAPSHOT'
   fun testWithExistedRootModule() {
     createMainModule()
 
-    createSettingsFile("""
+    importing.createSettingsFile("""
 rootProject.name='rooot'
 include ':child1'
 include ':child2'
 """.trimIndent())
 
-    createProjectSubFile("build.gradle", """
+    importing.createProjectSubFile("build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
-    createProjectSubFile("child1/build.gradle", """
+    importing.createProjectSubFile("child1/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
-    createProjectSubFile("child2/build.gradle", """
+    importing.createProjectSubFile("child2/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
     isPreview = true
-    importProject()
+    importing.importProject()
     isPreview = false
 
     doTest()
-    assert(getInstance(myProject).modules.size == 3)
+    assert(getInstance(importing.project).modules.size == 3)
   }
 
   @Test
   fun testWithExistedRootModuleWithoutPreviewImport() {
     createMainModule()
 
-    createSettingsFile("""
+    importing.createSettingsFile("""
 rootProject.name='rooot'
 include ':child1'
 include ':child2'
 """.trimIndent())
 
-    createProjectSubFile("build.gradle", """
+    importing.createProjectSubFile("build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
-    createProjectSubFile("child1/build.gradle", """
+    importing.createProjectSubFile("child1/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
-    createProjectSubFile("child2/build.gradle", """
+    importing.createProjectSubFile("child2/build.gradle", """
 group = 'test'
 version = '1.0-SNAPSHOT'
 """.trimIndent())
 
     doTest()
-    assert(getInstance(myProject).modules.size == 3)
+    assert(getInstance(importing.project).modules.size == 3)
   }
 
   fun createMainModule() {
     val module = AtomicReference<Module?>()
     runBlocking {
       edtWriteAction {
-        val f = createProjectSubFile("project" + ".iml")
-        module.set(getInstance(myProject).newModule(f.getPath(), JavaModuleType.getModuleType().getName()))
+        val f = importing.createProjectSubFile("project" + ".iml")
+        module.set(getInstance(importing.project).newModule(f.getPath(), JavaModuleType.getModuleType().getName()))
         PsiTestUtil.addContentRoot(module.get()!!, f.getParent())
       }
     }
@@ -246,14 +255,14 @@ version = '1.0-SNAPSHOT'
 
   @Test
   fun testBasicCompositeBuild() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
 rootProject.name='adhoc'
 includeBuild '../my-app'
 includeBuild '../my-utils'
 """.trimIndent())
 
-    createProjectSubFile("../my-app/settings.gradle", "rootProject.name = 'my-app'\n")
-    createProjectSubFile("../my-app/build.gradle", """
+    importing.createProjectSubFile("../my-app/settings.gradle", "rootProject.name = 'my-app'\n")
+    importing.createProjectSubFile("../my-app/build.gradle", """
       plugins {
         id 'java'
       }
@@ -266,15 +275,15 @@ dependencies {
 }
 """.trimIndent())
 
-    createProjectSubFile("../my-utils/settings.gradle", """
+    importing.createProjectSubFile("../my-utils/settings.gradle", """
 rootProject.name = 'my-utils'
 include 'number-utils', 'string-utils'
 """.trimIndent())
 
-    createProjectSubFile("../my-utils/build.gradle", injectRepo("""
+    importing.createProjectSubFile("../my-utils/build.gradle", importing.injectRepo("""
 """.trimIndent()))
 
-    createProjectSubFile("../my-utils/string-utils/build.gradle", """
+    importing.createProjectSubFile("../my-utils/string-utils/build.gradle", """
       plugins {
         id 'java-library'
       }
@@ -285,7 +294,7 @@ include 'number-utils', 'string-utils'
   }
     """.trimIndent())
 
-    createProjectSubFile("../my-utils/number-utils/build.gradle", """
+    importing.createProjectSubFile("../my-utils/number-utils/build.gradle", """
       plugins {
         id 'java'
       }
@@ -298,37 +307,29 @@ include 'number-utils', 'string-utils'
 
   @Test
   fun testDuplicatingProjectLeafNames() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
 rootProject.name = 'rootProject'
 include 'p1', 'p2', 'p1:sub:sp1', 'p2:p2sub:sub:sp2'
 include 'p1:leaf', 'p2:leaf'
 """.trimIndent())
 
-    createProjectSubFile("p1/build.gradle", """""")
-    createProjectSubFile("p2/build.gradle", """""")
-    createProjectSubFile("p1/sub/sp1/build.gradle", """""")
-    createProjectSubFile("p2/p2sub/sub/sp2/build.gradle", """""")
-    createProjectSubFile("p1/leaf/build.gradle", """""")
-    createProjectSubFile("p2/leaf/build.gradle", """""")
+    importing.createProjectSubFile("p1/build.gradle", """""")
+    importing.createProjectSubFile("p2/build.gradle", """""")
+    importing.createProjectSubFile("p1/sub/sp1/build.gradle", """""")
+    importing.createProjectSubFile("p2/p2sub/sub/sp2/build.gradle", """""")
+    importing.createProjectSubFile("p1/leaf/build.gradle", """""")
+    importing.createProjectSubFile("p2/leaf/build.gradle", """""")
 
     doTest()
   }
 
-  override fun createImportSpec(): ImportSpec {
-    val importSpecBuilder = ImportSpecBuilder(super.createImportSpec())
-    if (isPreview) {
-      importSpecBuilder.usePreviewMode()
-    }
-    return importSpecBuilder.build()
-  }
-
   private fun doTest() {
-    importProject()
+    importing.importProject()
     checkToolWindowState()
   }
 
   private fun checkToolWindowState() {
-    val data = ProjectDataManager.getInstance().getExternalProjectsData(myProject, externalSystemId).map { it.externalProjectStructure  }
+    val data = ProjectDataManager.getInstance().getExternalProjectsData(importing.project, importing.externalSystemId).map { it.externalProjectStructure  }
 
     val rootNodes = data.map { ProjectNode(view, it) }
 
@@ -340,10 +341,10 @@ include 'p1:leaf', 'p2:leaf'
     val path = this.path
     assert(File(path).exists()) { "File \$path doesn't exist" }
 
-    assertSameLinesWithFile(path, sw.toString())
+    PlatformTestUtil.assertSameLinesWithFile(path, sw.toString())
   }
 
-  protected open val path: String
+  private val path: String
     get() {
       val testDataPath = if (BazelTestUtil.isUnderBazelTest) {
         BazelTestUtil.getFileFromBazelRuntime("@community//plugins/gradle/java:testData").toString()
@@ -352,8 +353,8 @@ include 'p1:leaf', 'p2:leaf'
         val communityPath = PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/')
         "$communityPath/plugins/gradle/java/testData"
       }
-      var testName = getTestName(true)
-      testName = getTestName(testName, true)
+      var testName = importing.getTestName(true)
+      testName = PlatformTestUtil.getTestName(testName, true)
       return "$testDataPath/toolWindow/$testName.test"
     }
 }

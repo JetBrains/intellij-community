@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.compiler;
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource;
+import com.intellij.gradle.testFramework.importing.GradleImportingTestFixture;
 import com.intellij.gradle.testFramework.importing.TestGradleBuildScriptBuilder;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.registry.Registry;
@@ -8,13 +10,17 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.task.ProjectTaskContext;
 import com.intellij.task.ProjectTaskListener;
 import com.intellij.task.ProjectTaskManager;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.PathUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.messages.MessageBusConnection;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -25,10 +31,26 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.intellij.gradle.testFramework.importing.GradleImportingFixtures.gradleImportingFixture;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.plugins.gradle.compiler.GradleCompilingFixtures.gradleCompilingFixture;
 
-public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTestCase {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+public class GradleImprovedHotswapDetectionTest {
+
+  private final TestFixture<GradleImportingTestFixture> importingFixture;
+  private final TestFixture<GradleCompilingTestFixture> compilingFixture;
+  private GradleImportingTestFixture importing;
+  private GradleCompilingTestFixture compiling;
+
+  public GradleImprovedHotswapDetectionTest(String gradleVersion) {
+    importingFixture = gradleImportingFixture(gradleVersion);
+    compilingFixture = gradleCompilingFixture(importingFixture, GradleCompilingMode.DELEGATED);
+  }
+
   @Language("Java")
   private static final String APP_JAVA =
     """
@@ -98,9 +120,10 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
   private final List<String> dirtyOutputRoots = new ArrayList<>();
   private final Map<String, Collection<String>> generatedFiles = new HashMap<>();
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws IOException {
+    importing = importingFixture.get();
+    compiling = compilingFixture.get();
 
     mainRoot = "build/classes/java/main";
     testRoot = "build/classes/java/test";
@@ -111,18 +134,18 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
     apiJar = "api/build/libs/api.jar";
 
     clearOutputs();
-    Registry.get("gradle.improved.hotswap.detection").setValue(true, getTestRootDisposable());
+    Registry.get("gradle.improved.hotswap.detection").setValue(true, importing.getTestRootDisposable());
     createProject();
     subscribeToProject();
   }
 
   @Test
   public void testBuildMainProject() {
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
     List<String> expected = new ArrayList<>(asList(apiJar));
 
-    if (isGradleAtLeast("7.1")) {
+    if (importing.isGradleAtLeast("7.1")) {
       expected.addAll(asList("build/tmp/compileJava/previous-compilation-data.bin",
                              "api/build/tmp/compileJava/previous-compilation-data.bin",
                              "impl/build/tmp/compileJava/previous-compilation-data.bin"));
@@ -136,24 +159,24 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
       Map.entry(implMainRoot, Set.of("my/pack/Impl.class"))
     );
 
-    assertCopied(mainRoot + "/my/pack/App.class");
-    assertNotCopied(testRoot + "/my/pack/AppTest.class");
+    compiling.assertCopied(mainRoot + "/my/pack/App.class");
+    compiling.assertNotCopied(testRoot + "/my/pack/AppTest.class");
 
-    assertCopied(apiMainRoot + "/my/pack/Api.class");
-    assertNotCopied(apiTestRoot + "my/pack/ApiTest.class");
+    compiling.assertCopied(apiMainRoot + "/my/pack/Api.class");
+    compiling.assertNotCopied(apiTestRoot + "my/pack/ApiTest.class");
 
-    assertCopied(implMainRoot + "/my/pack/Impl.class");
-    assertNotCopied(implTestRoot + "/my/pack/ImplTest.class");
+    compiling.assertCopied(implMainRoot + "/my/pack/Impl.class");
+    compiling.assertNotCopied(implTestRoot + "/my/pack/ImplTest.class");
   }
 
 
   @Test
   public void testBuildTestProject() {
-    compileModules("project.test");
+    importing.compileModules("project.test");
 
     List<String> expected = new ArrayList<>(asList(apiJar));
 
-    if (isGradleAtLeast("7.1")) {
+    if (importing.isGradleAtLeast("7.1")) {
       expected.addAll(asList("build/tmp/compileJava/previous-compilation-data.bin",
                              "build/tmp/compileTestJava/previous-compilation-data.bin",
                              "api/build/tmp/compileJava/previous-compilation-data.bin",
@@ -170,26 +193,26 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
         Map.entry(implMainRoot, Set.of("my/pack/Impl.class"))
       );
 
-    assertCopied(mainRoot + "/my/pack/App.class");
-    assertCopied(testRoot + "/my/pack/AppTest.class");
+    compiling.assertCopied(mainRoot + "/my/pack/App.class");
+    compiling.assertCopied(testRoot + "/my/pack/AppTest.class");
 
-    assertCopied(apiMainRoot + "/my/pack/Api.class");
-    assertNotCopied(apiTestRoot + "my/pack/ApiTest.class");
+    compiling.assertCopied(apiMainRoot + "/my/pack/Api.class");
+    compiling.assertNotCopied(apiTestRoot + "my/pack/ApiTest.class");
 
-    assertCopied(implMainRoot + "/my/pack/Impl.class");
-    assertNotCopied(implTestRoot + "/my/pack/ImplTest.class");
+    compiling.assertCopied(implMainRoot + "/my/pack/Impl.class");
+    compiling.assertNotCopied(implTestRoot + "/my/pack/ImplTest.class");
   }
 
   @Test
   public void testIncrementalBuildMainProjectUpdatedClass() {
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
-    setFileContent(appFile, APP_JAVA_WITH_NEW_METHOD, false);
+    importing.setFileContent(appFile, APP_JAVA_WITH_NEW_METHOD, false);
 
     clearOutputs();
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
-    if (isGradleAtLeast("7.1")) {
+    if (importing.isGradleAtLeast("7.1")) {
       assertThat(dirtyOutputRoots).as("Dirty output roots").containsExactlyInAnyOrder("build/tmp/compileJava/previous-compilation-data.bin");
     } else {
       assertThat(dirtyOutputRoots).as("Dirty output roots").isEmpty();
@@ -205,12 +228,12 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
    */
   @Test
   public void testIncrementalBuildMainProjectNewInnerClass() {
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
-    setFileContent(appFile, APP_JAVA_WITH_INNER_CLASS, false);
+    importing.setFileContent(appFile, APP_JAVA_WITH_INNER_CLASS, false);
 
     clearOutputs();
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
     assertThat(generatedFiles).as("Generated files").containsOnly(
       Map.entry(mainRoot, Set.of("my/pack/App.class", "my/pack/App$NewInnerClass.class"))
@@ -223,15 +246,15 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
    */
   @Test
   public void testIncrementalBuildMainProjectUpdateInnerClass() {
-    setFileContent(appFile, APP_JAVA_WITH_INNER_CLASS, false);
-    compileModules("project.main");
+    importing.setFileContent(appFile, APP_JAVA_WITH_INNER_CLASS, false);
+    importing.compileModules("project.main");
 
 
-    setFileContent(appFile, APP_JAVA_WITH_MODIFIED_INNER_CLASS, false);
+    importing.setFileContent(appFile, APP_JAVA_WITH_MODIFIED_INNER_CLASS, false);
 
 
     clearOutputs();
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
     assertThat(generatedFiles).as("Generated files").containsOnly(
       Map.entry(mainRoot, Set.of("my/pack/App$NewInnerClass.class"))
@@ -240,16 +263,16 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
 
   @Test
   public void testRebuildMainProjectAfterChangingImpl() {
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
-    setFileContent(implFile, IMPL_JAVA_WITH_NEW_METHOD, false);
+    importing.setFileContent(implFile, IMPL_JAVA_WITH_NEW_METHOD, false);
 
     clearOutputs();
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
     List<String> expected = new ArrayList<>();
 
-    if (isGradleAtLeast("7.1")) {
+    if (importing.isGradleAtLeast("7.1")) {
       expected.add("impl/build/tmp/compileJava/previous-compilation-data.bin");
     }
 
@@ -264,12 +287,12 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
 
   @Test
   public void testBuildTestProjectAfterMain() {
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
     clearOutputs();
-    compileModules("project.test");
+    importing.compileModules("project.test");
 
-    if (isGradleAtLeast("7.1")) {
+    if (importing.isGradleAtLeast("7.1")) {
       assertThat(dirtyOutputRoots).as("Dirty output roots").containsExactlyInAnyOrder("build/tmp/compileTestJava/previous-compilation-data.bin");
     } else {
       assertThat(dirtyOutputRoots).as("Dirty output roots").isEmpty();
@@ -278,16 +301,16 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
       Map.entry(testRoot, Set.of("my/pack/AppTest.class"))
     );
 
-    assertCopied(testRoot + "/my/pack/AppTest.class");
-    assertNotCopied(apiTestRoot + "/my/pack/ApiTest.class");
-    assertNotCopied(implTestRoot + "/my/pack/ImplTest.class");
+    compiling.assertCopied(testRoot + "/my/pack/AppTest.class");
+    compiling.assertNotCopied(apiTestRoot + "/my/pack/ApiTest.class");
+    compiling.assertNotCopied(implTestRoot + "/my/pack/ImplTest.class");
   }
 
   @Test
   public void testRebuildMainProjectAfterUndoingChange() {
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
-    setFileContent(appFile, """
+    importing.setFileContent(appFile, """
       package my.pack;
       public class App {
         public int method() { return 42; }
@@ -295,15 +318,15 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
       }""", false);
 
     clearOutputs();
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
     // revert file to previous value
-    setFileContent(appFile, APP_JAVA, false);
+    importing.setFileContent(appFile, APP_JAVA, false);
 
     clearOutputs();
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
-    if (isGradleAtLeast("7.1")) {
+    if (importing.isGradleAtLeast("7.1")) {
       assertThat(dirtyOutputRoots).as("Dirty output roots").containsExactlyInAnyOrder("build/tmp/compileJava/previous-compilation-data.bin");
     } else {
       assertThat(dirtyOutputRoots).as("Dirty output roots").isEmpty();
@@ -313,19 +336,19 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
 
   @Test
   public void testBuildProjectWithResources() throws IOException {
-    compileModules("project.main");
-    createProjectSubFile("src/main/resources/runtime.properties",
+    importing.compileModules("project.main");
+    importing.createProjectSubFile("src/main/resources/runtime.properties",
                          "resourceString=foobar");
 
     clearOutputs();
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
     assertThat(dirtyOutputRoots).as("Dirty output roots").isEmpty();
     assertThat(generatedFiles).containsOnly(Map.entry("build/resources/main", Set.of("runtime.properties")));
   }
 
   private void subscribeToProject() {
-    MessageBusConnection connection = getMyProject().getMessageBus().connect(getTestRootDisposable());
+    MessageBusConnection connection = importing.getProject().getMessageBus().connect(importing.getTestRootDisposable());
     connection.subscribe(ProjectTaskListener.TOPIC, new ProjectTaskListener() {
       @Override
       public void started(@NotNull ProjectTaskContext context) {
@@ -350,46 +373,46 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
   }
 
   private void createProject() throws IOException {
-    createSettingsFile("include 'api', 'impl' ");
-    createProjectSubFile("gradle.properties",
+    importing.createSettingsFile("include 'api', 'impl' ");
+    importing.createProjectSubFile("gradle.properties",
                          "org.gradle.caching=true");
 
-    appFile = createProjectSubFile("src/main/java/my/pack/App.java", APP_JAVA);
+    appFile = importing.createProjectSubFile("src/main/java/my/pack/App.java", APP_JAVA);
 
-    createProjectSubFile("src/main/java/my/pack/Other.java",
+    importing.createProjectSubFile("src/main/java/my/pack/Other.java",
                          """
                            package my.pack;
                            public class Other {
                              public String method() { return "foo"; }
                            }""");
 
-    createProjectSubFile("src/test/java/my/pack/AppTest.java",
+    importing.createProjectSubFile("src/test/java/my/pack/AppTest.java",
                          """
                            package my.pack;
                            public class AppTest {
                              public void test() { new App().method(); }
                            }""");
 
-    createProjectSubFile("api/src/main/java/my/pack/Api.java",
+    importing.createProjectSubFile("api/src/main/java/my/pack/Api.java",
                          """
                            package my.pack;
                            public class Api {
                              public int method() { return 42; }
                            }""");
 
-    createProjectSubFile("api/src/test/java/my/pack/ApiTest.java",
+    importing.createProjectSubFile("api/src/test/java/my/pack/ApiTest.java",
                          "package my.pack;\n" +
                          "public class ApiTest {}");
 
-    implFile = createProjectSubFile("impl/src/main/java/my/pack/Impl.java", IMPL_JAVA);
+    implFile = importing.createProjectSubFile("impl/src/main/java/my/pack/Impl.java", IMPL_JAVA);
 
-    createProjectSubFile("impl/src/test/java/my/pack/ImplTest.java",
+    importing.createProjectSubFile("impl/src/test/java/my/pack/ImplTest.java",
                          """
                            package my.pack;
                            import my.pack.ApiTest;
                            public class ImplTest extends ApiTest {}""");
 
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
       it.allprojects(TestGradleBuildScriptBuilder::withJavaPlugin)
         .addImplementationDependency(it.project(":impl"))
         .project(":impl", p -> {
@@ -399,7 +422,7 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
         });
     }));
 
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.api", "project.api.main", "project.api.test",
                   "project.impl", "project.impl.main", "project.impl.test");
   }
@@ -411,7 +434,7 @@ public class GradleImprovedHotswapDetectionTest extends GradleDelegatedBuildTest
 
   @Nullable
   private String relativePath(@NotNull String path) {
-    String basePath = PathUtil.toSystemIndependentName(getProjectPath());
+    String basePath = PathUtil.toSystemIndependentName(importing.getProjectPath());
     String filePath = PathUtil.toSystemIndependentName(path);
     return FileUtil.getRelativePath(basePath, filePath, '/');
   }

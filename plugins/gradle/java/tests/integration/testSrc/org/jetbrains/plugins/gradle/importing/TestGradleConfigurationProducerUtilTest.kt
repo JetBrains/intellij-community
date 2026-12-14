@@ -1,23 +1,36 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
-import com.intellij.gradle.testFramework.util.createBuildFile
+import com.intellij.gradle.testFramework.GradleTestVersions
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.externalSystem.model.execution.ExternalSystemTaskExecutionSettings
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiManager
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.plugins.gradle.execution.test.runner.applyTestConfiguration
 import org.jetbrains.plugins.gradle.util.createTestFilterFrom
 import org.jetbrains.plugins.gradle.util.findChildByType
 import org.jetbrains.plugins.gradle.util.runReadActionAndWait
-import org.junit.Test
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class TestGradleConfigurationProducerUtilTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "with Gradle-{0}", quoteTextArguments = false)
+// It's sufficient to run the test against one gradle version
+@GradleImportingVersionsSource(GradleTestVersions.BASE_GRADLE_VERSION)
+class TestGradleConfigurationProducerUtilTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion) {
+    it.assumeGradleVersion = GradleImportingFixtureOptions.NO_VERSION_CHECK
+  }
 
   @Test
   fun `test generation of gradle test settings`() {
-    createProjectSubFile("module/src/test/java/AbstractSuite.java", """
+    importing.createProjectSubFile("module/src/test/java/AbstractSuite.java", """
       import org.junit.Assert;
       import org.junit.Test;
 
@@ -30,7 +43,7 @@ class TestGradleConfigurationProducerUtilTest : GradleImportingTestCase() {
           }
       }
     """.trimIndent())
-    val aSimpleTestCaseFile = createProjectSubFile("module/src/test/java/SimpleTestCase.java", """
+    val aSimpleTestCaseFile = importing.createProjectSubFile("module/src/test/java/SimpleTestCase.java", """
       import org.junit.Assert;
       import org.junit.Test;
 
@@ -41,7 +54,7 @@ class TestGradleConfigurationProducerUtilTest : GradleImportingTestCase() {
           }
       }
     """.trimIndent())
-    val aDepSimpleTestCaseFile = createProjectSubFile("dep-module/src/test/java/DepSimpleTestCase.java", """
+    val aDepSimpleTestCaseFile = importing.createProjectSubFile("dep-module/src/test/java/DepSimpleTestCase.java", """
       import org.junit.Assert;
       import org.junit.Test;
 
@@ -57,12 +70,12 @@ class TestGradleConfigurationProducerUtilTest : GradleImportingTestCase() {
           }
       }
     """.trimIndent())
-    val archivesBaseName = if (isGradleAtLeast("9.0")) {
+    val archivesBaseName = if (importing.isGradleAtLeast("9.0")) {
       "project.base.archivesName"
     } else {
       "project.archivesBaseName"
     }
-    createBuildFile("module") {
+    importing.createBuildFile("module") {
       withJavaPlugin()
       withJUnit4()
       addPostfix("""
@@ -80,24 +93,24 @@ class TestGradleConfigurationProducerUtilTest : GradleImportingTestCase() {
         }
       """.trimIndent())
     }
-    createBuildFile("dep-module") {
+    importing.createBuildFile("dep-module") {
       withJavaPlugin()
       withJUnit4()
       addImplementationDependency(project(":module"))
       addImplementationDependency(project(":module", "testArtifacts"))
     }
-    createSettingsFile("""
+    importing.createSettingsFile("""
       rootProject.name = 'project'
       include 'module'
       include 'dep-module'
     """.trimIndent())
-    importProject()
-    assertModules("project",
+    importing.importProject()
+    importing.assertModules("project",
                   "project.module", "project.module.test", "project.module.main",
                   "project.dep-module", "project.dep-module.test", "project.dep-module.main")
 
     runReadActionAndWait {
-      val psiManager = PsiManager.getInstance(myProject)
+      val psiManager = PsiManager.getInstance(importing.project)
       val aSimpleTestCasePsiFile = psiManager.findFile(aSimpleTestCaseFile)!!
       val aDepSimpleTestCasePsiFile = psiManager.findFile(aDepSimpleTestCaseFile)!!
       val aSimpleTestCase = aSimpleTestCasePsiFile.findChildByType<PsiClass>()
@@ -120,19 +133,9 @@ class TestGradleConfigurationProducerUtilTest : GradleImportingTestCase() {
 
   private fun assertClassRunConfigurationSettings(expectedSettings: String, vararg classes: PsiClass) {
     val settings = ExternalSystemTaskExecutionSettings()
-    val isApplied = settings.applyTestConfiguration(getModule("project"), *classes) { createTestFilterFrom(it) }
+    val isApplied = settings.applyTestConfiguration(importing.getModule("project"), *classes) { createTestFilterFrom(it) }
     assertTrue(isApplied)
     assertEquals(expectedSettings, settings.toString().trim())
   }
 
-    override fun assumeGradleVersion() {}
-
-  companion object {
-    /**
-     * It's sufficient to run the test against one gradle version
-     */
-    @Parameterized.Parameters(name = "with Gradle-{0}")
-    @JvmStatic
-    fun tests(): Collection<Array<out String>> = arrayListOf(arrayOf(BASE_GRADLE_VERSION))
-  }
 }

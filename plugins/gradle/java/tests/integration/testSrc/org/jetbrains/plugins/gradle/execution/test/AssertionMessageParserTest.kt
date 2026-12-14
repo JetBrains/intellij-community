@@ -2,7 +2,7 @@
 package org.jetbrains.plugins.gradle.execution.test
 
 import org.jetbrains.plugins.gradle.execution.test.runner.events.AssertionMessageParser
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration

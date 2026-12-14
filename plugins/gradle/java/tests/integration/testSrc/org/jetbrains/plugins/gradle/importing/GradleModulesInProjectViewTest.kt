@@ -1,24 +1,38 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
+import com.intellij.gradle.testFramework.GradleTestVersions
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.ide.util.treeView.AbstractTreeNode
 import com.intellij.ide.util.treeView.AbstractTreeStructure
 import com.intellij.openapi.application.ReadAction
 import com.intellij.projectView.TestProjectTreeStructure
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.SimpleTextAttributes
-import org.junit.Test
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
+@TestApplication
+@ParameterizedClass(name = "with Gradle-{0}", quoteTextArguments = false)
+// It's sufficient to run the test against one gradle version
+@GradleImportingVersionsSource(GradleTestVersions.BASE_GRADLE_VERSION)
 @Suppress("GrUnresolvedAccess")
-class GradleModulesInProjectViewTest : GradleImportingTestCase() {
+class GradleModulesInProjectViewTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion) {
+    it.assumeGradleVersion = GradleImportingFixtureOptions.NO_VERSION_CHECK
+  }
 
   private lateinit var myStructure: TestProjectTreeStructure
 
-  override fun setUp() {
-    super.setUp()
-    myStructure = TestProjectTreeStructure(myProject, testRootDisposable).apply {
+  @BeforeEach
+  fun setUp() {
+    myStructure = TestProjectTreeStructure(importing.project, importing.testRootDisposable).apply {
       isShowLibraryContents = false
       hideExcludedFiles()
     }
@@ -26,10 +40,10 @@ class GradleModulesInProjectViewTest : GradleImportingTestCase() {
 
   @Test
   fun `test gradle source set modules`() {
-    createSettingsFile("include 'subProject'")
-    createProjectSubDirs("src/main", "src/test", "src/integration-test")
-    createProjectSubDirs("subProject")
-    importProject("""
+    importing.createSettingsFile("include 'subProject'")
+    importing.createProjectSubDirs("src/main", "src/test", "src/integration-test")
+    importing.createProjectSubDirs("subProject")
+    importing.importProject("""
       |apply plugin: 'java'
       |
       |sourceSets { 
@@ -41,7 +55,7 @@ class GradleModulesInProjectViewTest : GradleImportingTestCase() {
       |}
       """.trimMargin())
 
-    assertModules("project", "project.main", "project.test", "project.integTest", "project.subProject")
+    importing.assertModules("project", "project.main", "project.test", "project.integTest", "project.subProject")
 
     assertProjectViewPresentation("""
       |project
@@ -65,17 +79,17 @@ class GradleModulesInProjectViewTest : GradleImportingTestCase() {
 
   @Test
   fun `test gradle modules in sibling directories`() {
-    createProjectSubDir("../coreProject")
-    createProjectSubDir("../engineProject")
-    createSettingsFile("""
+    importing.createProjectSubDir("../coreProject")
+    importing.createProjectSubDir("../engineProject")
+    importing.createSettingsFile("""
       |include 'coreProject'
       |include 'engineProject'
       |project(':coreProject').projectDir = file('../coreProject')
       |project(':engineProject').projectDir = file('../engineProject')
       """.trimMargin())
-    importProject("")
+    importing.importProject("")
 
-    assertModules("project", "project.coreProject", "project.engineProject")
+    importing.assertModules("project", "project.coreProject", "project.engineProject")
 
     assertProjectViewPresentation("""
       |project
@@ -117,14 +131,4 @@ class GradleModulesInProjectViewTest : GradleImportingTestCase() {
     }
   }
 
-  override fun assumeGradleVersion() {}
-
-  companion object {
-    /**
-     * It's sufficient to run the test against one gradle version
-     */
-    @Parameterized.Parameters(name = "with Gradle-{0}")
-    @JvmStatic
-    fun tests(): Collection<Array<out String>> = arrayListOf(arrayOf(BASE_GRADLE_VERSION))
-  }
 }

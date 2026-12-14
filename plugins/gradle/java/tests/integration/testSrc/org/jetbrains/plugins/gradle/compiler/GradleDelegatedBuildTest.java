@@ -1,7 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.compiler;
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource;
 import com.intellij.gradle.testFramework.annotations.TargetVersions;
+import com.intellij.gradle.testFramework.importing.GradleImportingTestFixture;
 import com.intellij.gradle.testFramework.importing.TestGradleBuildScriptBuilder;
 import com.intellij.openapi.roots.OrderEnumerator;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -9,38 +11,62 @@ import com.intellij.task.ProjectTaskContext;
 import com.intellij.task.ProjectTaskListener;
 import com.intellij.task.ProjectTaskManager;
 import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.PathUtil;
 import com.intellij.util.PathsList;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.messages.MessageBusConnection;
 import org.assertj.core.api.Assertions;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
+import static com.intellij.gradle.testFramework.importing.GradleImportingFixtures.gradleImportingFixture;
 import static com.intellij.util.PathUtil.toSystemDependentName;
 import static java.util.Arrays.asList;
+import static org.jetbrains.plugins.gradle.compiler.GradleCompilingFixtures.gradleCompilingFixture;
 
-public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+public class GradleDelegatedBuildTest {
+
+  private final TestFixture<GradleImportingTestFixture> importingFixture;
+  private final TestFixture<GradleCompilingTestFixture> compilingFixture;
+  private GradleImportingTestFixture importing;
+  private GradleCompilingTestFixture compiling;
+
+  public GradleDelegatedBuildTest(String gradleVersion) {
+    importingFixture = gradleImportingFixture(gradleVersion);
+    compilingFixture = gradleCompilingFixture(importingFixture, GradleCompilingMode.DELEGATED);
+  }
+
+  @BeforeEach
+  void initFixtures() {
+    importing = importingFixture.get();
+    compiling = compilingFixture.get();
+  }
   @Test
   public void testDependentModulesOutputRefresh() throws Exception {
-    createSettingsFile("include 'api', 'impl' ");
+    importing.createSettingsFile("include 'api', 'impl' ");
 
-    createProjectSubFile("src/main/resources/dir/file.properties");
-    createProjectSubFile("src/test/resources/dir/file-test.properties");
+    importing.createProjectSubFile("src/main/resources/dir/file.properties");
+    importing.createProjectSubFile("src/test/resources/dir/file-test.properties");
 
-    createProjectSubFile("api/src/main/resources/dir/file-api.properties");
-    createProjectSubFile("api/src/test/resources/dir/file-api-test.properties");
+    importing.createProjectSubFile("api/src/main/resources/dir/file-api.properties");
+    importing.createProjectSubFile("api/src/test/resources/dir/file-api-test.properties");
 
-    createProjectSubFile("impl/src/main/resources/dir/file-impl.properties");
-    createProjectSubFile("impl/src/test/resources/dir/file-impl-test.properties");
-    TestGradleBuildScriptBuilder builder = createBuildScriptBuilder();
-    importProject(
+    importing.createProjectSubFile("impl/src/main/resources/dir/file-impl.properties");
+    importing.createProjectSubFile("impl/src/test/resources/dir/file-impl-test.properties");
+    TestGradleBuildScriptBuilder builder = importing.createBuildScriptBuilder();
+    importing.importProject(
       builder
         .allprojects(TestGradleBuildScriptBuilder::withJavaPlugin)
         .addImplementationDependency(builder.project(":api"))
@@ -49,33 +75,32 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
         })
         .generate()
     );
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.api", "project.api.main", "project.api.test",
                   "project.impl", "project.impl.main", "project.impl.test");
 
 
     VfsTestUtil.syncRefresh();
     PathsList pathsBeforeMake = new PathsList();
-    OrderEnumerator.orderEntries(getModule("project.main")).withoutSdk().recursively().runtimeOnly().classes()
+    OrderEnumerator.orderEntries(importing.getModule("project.main")).withoutSdk().recursively().runtimeOnly().classes()
       .collectPaths(pathsBeforeMake);
-    assertSameElements(pathsBeforeMake.getPathList(), Collections.emptyList());
+    Assertions.assertThat(pathsBeforeMake.getPathList()).isEmpty();
 
-    compileModules("project.main");
+    importing.compileModules("project.main");
     PathsList pathsAfterMake = new PathsList();
-    OrderEnumerator.orderEntries(getModule("project.main")).withoutSdk().recursively().runtimeOnly().classes().collectPaths(pathsAfterMake);
-    assertSameElements(pathsAfterMake.getPathList(),
-                       toSystemDependentName(path("build/resources/main")),
-                       toSystemDependentName(path("api/build/resources/main")),
-                       toSystemDependentName(path("impl/build/resources/main")));
+    OrderEnumerator.orderEntries(importing.getModule("project.main")).withoutSdk().recursively().runtimeOnly().classes().collectPaths(pathsAfterMake);
+    Assertions.assertThat(pathsAfterMake.getPathList()).containsExactlyInAnyOrder(toSystemDependentName(importing.path("build/resources/main")),
+                       toSystemDependentName(importing.path("api/build/resources/main")),
+                       toSystemDependentName(importing.path("impl/build/resources/main")));
 
-    assertCopied("build/resources/main/dir/file.properties");
-    assertNotCopied("build/resources/test/dir/file-test.properties");
+    compiling.assertCopied("build/resources/main/dir/file.properties");
+    compiling.assertNotCopied("build/resources/test/dir/file-test.properties");
 
-    assertCopied("api/build/resources/main/dir/file-api.properties");
-    assertNotCopied("api/build/resources/test/dir/file-api-test.properties");
+    compiling.assertCopied("api/build/resources/main/dir/file-api.properties");
+    compiling.assertNotCopied("api/build/resources/test/dir/file-api-test.properties");
 
-    assertCopied("impl/build/resources/main/dir/file-impl.properties");
-    assertNotCopied("impl/build/resources/test/dir/file-impl-test.properties");
+    compiling.assertCopied("impl/build/resources/main/dir/file-impl.properties");
+    compiling.assertNotCopied("impl/build/resources/test/dir/file-impl-test.properties");
   }
 
   @Test
@@ -83,22 +108,22 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
   public void testDelegationBuildsBuildSrc() throws IOException {
     var buildPath = "build/classes/java";
 
-    createProjectSubFile("settings.gradle", settingsScript(
+    importing.createProjectSubFile("settings.gradle", importing.settingsScript(
       it -> it.setProjectName("project")
     ));
-    createProjectSubFile("build.gradle", script(
+    importing.createProjectSubFile("build.gradle", importing.script(
       it -> it.withJavaPlugin()
         .withJUnit()
     ));
-    createProjectSubFile("buildSrc/build.gradle", script(
+    importing.createProjectSubFile("buildSrc/build.gradle", importing.script(
       it -> it.withJavaPlugin()
         .withJUnit()
     ));
-    importProject();
-    assertModules("project", "project.main", "project.test",
+    importing.importProject();
+    importing.assertModules("project", "project.main", "project.test",
                   "project.buildSrc", "project.buildSrc.main", "project.buildSrc.test");
 
-    createProjectSubFile("buildSrc/src/main/java/org/example/Main.java", """
+    importing.createProjectSubFile("buildSrc/src/main/java/org/example/Main.java", """
         package org.example;
         
         public class Main {
@@ -112,7 +137,7 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
           }
         }
       """);
-    createProjectSubFile("buildSrc/src/test/java/org/example/TestCase.java", """
+    importing.createProjectSubFile("buildSrc/src/test/java/org/example/TestCase.java", """
         package org.example;
         
         import org.junit.jupiter.api.Test;
@@ -127,11 +152,11 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
         }
       """);
 
-    assertDoesntExist(new File(getProjectPath(), "buildSrc/" + buildPath + "/main/org/example/Main.class"));
-    assertDoesntExist(new File(getProjectPath(), "buildSrc/" + buildPath + "/test/org/example/TestCase.class"));
-    compileModules("project.buildSrc.test");
-    assertExists(new File(getProjectPath(), "buildSrc/" + buildPath + "/main/org/example/Main.class"));
-    assertExists(new File(getProjectPath(), "buildSrc/" + buildPath + "/test/org/example/TestCase.class"));
+    Assertions.assertThat(new File(importing.getProjectPath(), "buildSrc/" + buildPath + "/main/org/example/Main.class")).doesNotExist();
+    Assertions.assertThat(new File(importing.getProjectPath(), "buildSrc/" + buildPath + "/test/org/example/TestCase.class")).doesNotExist();
+    importing.compileModules("project.buildSrc.test");
+    Assertions.assertThat(new File(importing.getProjectPath(), "buildSrc/" + buildPath + "/main/org/example/Main.class")).exists();
+    Assertions.assertThat(new File(importing.getProjectPath(), "buildSrc/" + buildPath + "/test/org/example/TestCase.class")).exists();
   }
 
   @Test
@@ -146,22 +171,22 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
 
   @Test
   public void testSourceSetsWithNamesContainingSpacesAndHyphens() throws Exception {
-    createProjectSubFile("src/main/java/App.java", "public class App {}");
-    createProjectSubFile("src/main/resources/dir/file.properties");
+    importing.createProjectSubFile("src/main/java/App.java", "public class App {}");
+    importing.createProjectSubFile("src/main/resources/dir/file.properties");
 
-    createProjectSubFile("src/test/java/Test.java", "public class Test {}");
-    createProjectSubFile("src/test/resources/dir/file-test.properties");
+    importing.createProjectSubFile("src/test/java/Test.java", "public class Test {}");
+    importing.createProjectSubFile("src/test/resources/dir/file-test.properties");
 
-    createProjectSubFile("src/integration-test/java/IntegrationTest.java", "public class IntegrationTest {}");
-    createProjectSubFile("src/integration-test/resources/dir/file-integrationTest.properties");
+    importing.createProjectSubFile("src/integration-test/java/IntegrationTest.java", "public class IntegrationTest {}");
+    importing.createProjectSubFile("src/integration-test/resources/dir/file-integrationTest.properties");
 
-    createProjectSubFile("src/anotherSourceSet/java/AnotherSourceSet.java", "public class AnotherSourceSet {}");
-    createProjectSubFile("src/anotherSourceSet/resources/dir/file-anotherSourceSet.properties");
+    importing.createProjectSubFile("src/anotherSourceSet/java/AnotherSourceSet.java", "public class AnotherSourceSet {}");
+    importing.createProjectSubFile("src/anotherSourceSet/resources/dir/file-anotherSourceSet.properties");
 
-    createProjectSubFile("src/another cool name/java/Spaces.java", "public class Spaces {}");
-    createProjectSubFile("src/another cool name/resources/dir/file-Spaces.properties");
+    importing.createProjectSubFile("src/another cool name/java/Spaces.java", "public class Spaces {}");
+    importing.createProjectSubFile("src/another cool name/resources/dir/file-Spaces.properties");
 
-    importProject(
+    importing.importProject(
       """
         apply plugin: 'java'
 
@@ -172,77 +197,77 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
         }
         """
     );
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.integration-test",
                   "project.anotherSourceSet",
                   "project.another_cool_name");
-    compileModules("project.main", "project.test", "project.integration-test", "project.anotherSourceSet", "project.another_cool_name");
+    importing.compileModules("project.main", "project.test", "project.integration-test", "project.anotherSourceSet", "project.another_cool_name");
 
-    assertCopied("build/classes/java/main/App.class");
-    assertNotCopied("build/classes/java/test/AppTest.class");
-    assertCopied("build/classes/java/integration-test/IntegrationTest.class");
-    assertCopied("build/classes/java/anotherSourceSet/AnotherSourceSet.class");
-    assertCopied("build/classes/java/another cool name/Spaces.class");
+    compiling.assertCopied("build/classes/java/main/App.class");
+    compiling.assertNotCopied("build/classes/java/test/AppTest.class");
+    compiling.assertCopied("build/classes/java/integration-test/IntegrationTest.class");
+    compiling.assertCopied("build/classes/java/anotherSourceSet/AnotherSourceSet.class");
+    compiling.assertCopied("build/classes/java/another cool name/Spaces.class");
 
-    assertCopied("build/resources/main/dir/file.properties");
-    assertCopied("build/resources/test/dir/file-test.properties");
-    assertCopied("build/resources/integration-test/dir/file-integrationTest.properties");
-    assertCopied("build/resources/anotherSourceSet/dir/file-anotherSourceSet.properties");
-    assertCopied("build/resources/another cool name/dir/file-Spaces.properties");
+    compiling.assertCopied("build/resources/main/dir/file.properties");
+    compiling.assertCopied("build/resources/test/dir/file-test.properties");
+    compiling.assertCopied("build/resources/integration-test/dir/file-integrationTest.properties");
+    compiling.assertCopied("build/resources/anotherSourceSet/dir/file-anotherSourceSet.properties");
+    compiling.assertCopied("build/resources/another cool name/dir/file-Spaces.properties");
   }
 
   private void doTestDirtyOutputCollection(boolean enableBuildCache) throws IOException {
-    createSettingsFile("include 'api', 'impl' ");
+    importing.createSettingsFile("include 'api', 'impl' ");
     if (enableBuildCache) {
-      createProjectSubFile("gradle.properties",
+      importing.createProjectSubFile("gradle.properties",
                            "org.gradle.caching=true");
     }
 
-    VirtualFile appFile = createProjectSubFile("src/main/java/my/pack/App.java",
+    VirtualFile appFile = importing.createProjectSubFile("src/main/java/my/pack/App.java",
                                                """
                                                  package my.pack;
                                                  public class App {
                                                    public int method() { return 42; }}""");
-    createProjectSubFile("src/test/java/my/pack/AppTest.java",
+    importing.createProjectSubFile("src/test/java/my/pack/AppTest.java",
                          """
                            package my.pack;
                            public class AppTest {
                              public void test() { new App().method(); }}""");
 
-    createProjectSubFile("api/src/main/java/my/pack/Api.java",
+    importing.createProjectSubFile("api/src/main/java/my/pack/Api.java",
                          """
                            package my.pack;
                            public class Api {
                              public int method() { return 42; }}""");
-    createProjectSubFile("api/src/test/java/my/pack/ApiTest.java",
+    importing.createProjectSubFile("api/src/test/java/my/pack/ApiTest.java",
                          "package my.pack;\n" +
                          "public class ApiTest {}");
 
-    createProjectSubFile("impl/src/main/java/my/pack/Impl.java",
+    importing.createProjectSubFile("impl/src/main/java/my/pack/Impl.java",
                          """
                            package my.pack;
                            import my.pack.Api;
                            public class Impl extends Api {}""");
-    createProjectSubFile("impl/src/test/java/my/pack/ImplTest.java",
+    importing.createProjectSubFile("impl/src/test/java/my/pack/ImplTest.java",
                          """
                            package my.pack;
                            import my.pack.ApiTest;
                            public class ImplTest extends ApiTest {}""");
 
-    importProject(script(it -> {
+    importing.importProject(importing.script(it -> {
       it.allprojects(TestGradleBuildScriptBuilder::withJavaPlugin)
         .addImplementationDependency(it.project(":impl"))
         .project(":impl", p -> {
           p.addImplementationDependency(p.project(":api"));
         });
     }));
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.api", "project.api.main", "project.api.test",
                   "project.impl", "project.impl.main", "project.impl.test");
 
     List<String> dirtyOutputRoots = new ArrayList<>();
 
-    MessageBusConnection connection = getMyProject().getMessageBus().connect(getTestRootDisposable());
+    MessageBusConnection connection = importing.getProject().getMessageBus().connect(importing.getTestRootDisposable());
     connection.subscribe(ProjectTaskListener.TOPIC, new ProjectTaskListener() {
       @Override
       public void started(@NotNull ProjectTaskContext context) {
@@ -256,83 +281,83 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
       }
     });
 
-    compileModules("project.main");
+    importing.compileModules("project.main");
 
-    List<String> expected = new ArrayList<>(List.of(path("build/classes/java/main"),
-                                    path("api/build/classes/java/main"),
-                                    path("impl/build/classes/java/main"),
-                                    path("api/build/libs/api.jar"),
-                                    path("impl/build/libs/impl.jar"),
-                                    path("build/generated/sources/annotationProcessor/java/main"),
-                                    path("api/build/generated/sources/annotationProcessor/java/main"),
-                                    path("impl/build/generated/sources/annotationProcessor/java/main")));
+    List<String> expected = new ArrayList<>(List.of(importing.path("build/classes/java/main"),
+                                    importing.path("api/build/classes/java/main"),
+                                    importing.path("impl/build/classes/java/main"),
+                                    importing.path("api/build/libs/api.jar"),
+                                    importing.path("impl/build/libs/impl.jar"),
+                                    importing.path("build/generated/sources/annotationProcessor/java/main"),
+                                    importing.path("api/build/generated/sources/annotationProcessor/java/main"),
+                                    importing.path("impl/build/generated/sources/annotationProcessor/java/main")));
 
-    if (isGradleAtLeast("6.3")) {
-      expected.addAll(asList(path("build/generated/sources/headers/java/main"),
-                             path("api/build/generated/sources/headers/java/main"),
-                             path("impl/build/generated/sources/headers/java/main")));
+    if (importing.isGradleAtLeast("6.3")) {
+      expected.addAll(asList(importing.path("build/generated/sources/headers/java/main"),
+                             importing.path("api/build/generated/sources/headers/java/main"),
+                             importing.path("impl/build/generated/sources/headers/java/main")));
     }
 
-    if (isGradleAtLeast("7.1")) {
-      expected.addAll(asList(path("build/tmp/compileJava/previous-compilation-data.bin"),
-                             path("api/build/tmp/compileJava/previous-compilation-data.bin"),
-                             path("impl/build/tmp/compileJava/previous-compilation-data.bin")));
+    if (importing.isGradleAtLeast("7.1")) {
+      expected.addAll(asList(importing.path("build/tmp/compileJava/previous-compilation-data.bin"),
+                             importing.path("api/build/tmp/compileJava/previous-compilation-data.bin"),
+                             importing.path("impl/build/tmp/compileJava/previous-compilation-data.bin")));
     }
 
     Assertions.assertThat(dirtyOutputRoots)
       .containsExactlyInAnyOrderElementsOf(expected);
 
-    assertCopied("build/classes/java/main/my/pack/App.class");
-    assertNotCopied("build/classes/java/test/my/pack/AppTest.class");
+    compiling.assertCopied("build/classes/java/main/my/pack/App.class");
+    compiling.assertNotCopied("build/classes/java/test/my/pack/AppTest.class");
 
-    assertCopied("api/build/classes/java/main/my/pack/Api.class");
-    assertNotCopied("api/build/classes/java/test/my/pack/ApiTest.class");
+    compiling.assertCopied("api/build/classes/java/main/my/pack/Api.class");
+    compiling.assertNotCopied("api/build/classes/java/test/my/pack/ApiTest.class");
 
-    assertCopied("impl/build/classes/java/main/my/pack/Impl.class");
-    assertNotCopied("impl/build/classes/java/test/my/pack/ImplTest.class");
+    compiling.assertCopied("impl/build/classes/java/main/my/pack/Impl.class");
+    compiling.assertNotCopied("impl/build/classes/java/test/my/pack/ImplTest.class");
 
     //----check incremental make and build dependant module----//
     dirtyOutputRoots.clear();
-    setFileContent(appFile, """
+    importing.setFileContent(appFile, """
       package my.pack;
       public class App {
         public int method() { return 42; }  public int methodX() { return 42; }}""", false);
-    compileModules("project.test");
+    importing.compileModules("project.test");
 
-    expected = new ArrayList<>(List.of(path("build/classes/java/main"),
-                       path("build/classes/java/test"),
-                       path("build/generated/sources/annotationProcessor/java/main"),
-                       path("build/generated/sources/annotationProcessor/java/test")));
+    expected = new ArrayList<>(List.of(importing.path("build/classes/java/main"),
+                       importing.path("build/classes/java/test"),
+                       importing.path("build/generated/sources/annotationProcessor/java/main"),
+                       importing.path("build/generated/sources/annotationProcessor/java/test")));
 
-    if (isGradleAtLeast("6.3")) {
-      expected.addAll(asList(path("build/generated/sources/headers/java/main"),
-                             path("build/generated/sources/headers/java/test")));
+    if (importing.isGradleAtLeast("6.3")) {
+      expected.addAll(asList(importing.path("build/generated/sources/headers/java/main"),
+                             importing.path("build/generated/sources/headers/java/test")));
     }
 
-    if (isGradleAtLeast("7.1")) {
-      expected.addAll(asList(path("build/tmp/compileTestJava/previous-compilation-data.bin"),
-                             path("build/tmp/compileJava/previous-compilation-data.bin")));
+    if (importing.isGradleAtLeast("7.1")) {
+      expected.addAll(asList(importing.path("build/tmp/compileTestJava/previous-compilation-data.bin"),
+                             importing.path("build/tmp/compileJava/previous-compilation-data.bin")));
     }
 
     Assertions.assertThat(dirtyOutputRoots)
       .containsExactlyInAnyOrderElementsOf(expected);
 
-    assertCopied("build/classes/java/main/my/pack/App.class");
-    assertCopied("build/classes/java/test/my/pack/AppTest.class");
+    compiling.assertCopied("build/classes/java/main/my/pack/App.class");
+    compiling.assertCopied("build/classes/java/test/my/pack/AppTest.class");
 
-    assertCopied("api/build/classes/java/main/my/pack/Api.class");
-    assertNotCopied("api/build/classes/java/test/my/pack/ApiTest.class");
+    compiling.assertCopied("api/build/classes/java/main/my/pack/Api.class");
+    compiling.assertNotCopied("api/build/classes/java/test/my/pack/ApiTest.class");
 
-    assertCopied("impl/build/classes/java/main/my/pack/Impl.class");
-    assertNotCopied("impl/build/classes/java/test/my/pack/ImplTest.class");
+    compiling.assertCopied("impl/build/classes/java/main/my/pack/Impl.class");
+    compiling.assertNotCopied("impl/build/classes/java/test/my/pack/ImplTest.class");
 
     //----check reverted change -> related build result can be obtained by Gradle from cache ---//
     dirtyOutputRoots.clear();
-    setFileContent(appFile, """
+    importing.setFileContent(appFile, """
       package my.pack;
       public class App {
         public int method() { return 42; }}""", false);
-    compileModules("project.test");
-    assertUnorderedElementsAreEqual(dirtyOutputRoots, expected);
+    importing.compileModules("project.test");
+    GradleImportingTestFixture.assertUnorderedElementsAreEqual(dirtyOutputRoots, expected);
   }
 }

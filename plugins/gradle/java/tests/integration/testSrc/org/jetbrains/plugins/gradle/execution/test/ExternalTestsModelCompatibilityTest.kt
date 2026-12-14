@@ -1,27 +1,36 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.execution.test
 
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndGet
 import org.jetbrains.plugins.gradle.execution.test.runner.GradleTestRunConfigurationProducer.findAllTestsTaskToRun
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class ExternalTestsModelCompatibilityTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class ExternalTestsModelCompatibilityTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
+
   @Test
   fun `test simple tests finding`() {
-    val buildScript = createBuildScriptBuilder()
+    val buildScript = importing.createBuildScriptBuilder()
       .withJavaPlugin()
       .withJUnit4()
-    importProject(buildScript.generate())
-    assertTestTasks(createProjectSubFile("src/test/java/package/TestCase.java", "class TestCase"),
+    importing.importProject(buildScript.generate())
+    assertTestTasks(importing.createProjectSubFile("src/test/java/package/TestCase.java", "class TestCase"),
                     listOf(":test"))
   }
 
   @Test
   fun `test intellij tests finding new interface`() {
-    val buildScript = createBuildScriptBuilder()
+    val buildScript = importing.createBuildScriptBuilder()
       .withJavaPlugin()
       .withJUnit4()
       .addPrefix("""
@@ -31,7 +40,7 @@ class ExternalTestsModelCompatibilityTest : GradleImportingTestCase() {
         }
       """.trimIndent())
       .addPrefix(
-        if (isGradleOlderThan("8.2")) {
+        if (importing.isGradleOlderThan("8.2")) {
           """
         task 'foo test task'(type: Test) {
           testClassesDirs = sourceSets.foo.output.classesDirs
@@ -53,17 +62,17 @@ class ExternalTestsModelCompatibilityTest : GradleImportingTestCase() {
         }
       """.trimIndent()
         })
-    importProject(buildScript.generate())
-    assertTestTasks(createProjectSubFile("foo-src/package/TestCase.java", "class TestCase"),
+    importing.importProject(buildScript.generate())
+    assertTestTasks(importing.createProjectSubFile("foo-src/package/TestCase.java", "class TestCase"),
                     listOf(":foo test task"),
                     listOf(":super foo test task"))
-    assertTestTasks(createProjectSubFile("foo-other-src/package/TestCase.java", "class TestCase"),
+    assertTestTasks(importing.createProjectSubFile("foo-other-src/package/TestCase.java", "class TestCase"),
                     listOf(":foo test task"),
                     listOf(":super foo test task"))
   }
 
   private fun assertTestTasks(source: VirtualFile, vararg expected: List<String>) {
-    val tasks = runInEdtAndGet { findAllTestsTaskToRun(source, myProject) }
-    Assert.assertEquals(expected.toList(), tasks)
+    val tasks = runInEdtAndGet { findAllTestsTaskToRun(source, importing.project) }
+    Assertions.assertEquals(expected.toList(), tasks)
   }
 }

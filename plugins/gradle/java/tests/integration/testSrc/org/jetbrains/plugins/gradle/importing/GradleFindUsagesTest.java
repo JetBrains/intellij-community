@@ -1,7 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing;
 
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase;
+import com.intellij.gradle.testFramework.GradleTestVersions;
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource;
+import com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions;
+import com.intellij.gradle.testFramework.importing.GradleImportingTestFixture;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.util.Pair;
@@ -17,6 +20,8 @@ import com.intellij.psi.search.PsiSearchHelper;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.usageView.UsageInfo;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -25,51 +30,60 @@ import org.jetbrains.plugins.groovy.lang.psi.api.statements.GrVariable;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.GrVariableDeclaration;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.blocks.GrOpenBlock;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.members.GrMethod;
-import org.junit.Test;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
+import static com.intellij.gradle.testFramework.importing.GradleImportingFixtures.gradleImportingFixture;
 import static com.intellij.openapi.util.Pair.pair;
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndGet;
+import static org.jetbrains.plugins.gradle.importing.GradleFindUsagesTestUtil.findUsages;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Vladislav.Soroka
  */
-public class GradleFindUsagesTest extends GradleImportingTestCase {
+@TestApplication
+@ParameterizedClass(name = "with Gradle-{0}", quoteTextArguments = false)
+// It's sufficient to run the test against one gradle version
+@GradleImportingVersionsSource(GradleTestVersions.BASE_GRADLE_VERSION)
+public class GradleFindUsagesTest {
 
-  /**
-   * It's sufficient to run the test against one gradle version
-   */
-  @SuppressWarnings("MethodOverridesStaticMethodOfSuperclass")
-  @Parameterized.Parameters(name = "with Gradle-{0}")
-  public static Collection<Object[]> data() {
-    return Arrays.asList(new Object[][]{{BASE_GRADLE_VERSION}});
+  private final TestFixture<GradleImportingTestFixture> importingFixture;
+
+  public GradleFindUsagesTest(String gradleVersion) {
+    importingFixture = gradleImportingFixture(gradleVersion, options -> {
+      options.setAssumeGradleVersion(GradleImportingFixtureOptions.NO_VERSION_CHECK);
+    });
   }
 
-  @Override
-  public void assumeGradleVersion() { }
+  private GradleImportingTestFixture importing() {
+    return importingFixture.get();
+  }
 
   @Test
   public void testBuildSrcClassesUsages() throws Exception {
-    createProjectSubFile("settings.gradle", "rootProject.name = 'multiproject'\n" +
+    importing().createProjectSubFile("settings.gradle", "rootProject.name = 'multiproject'\n" +
                                             "include ':app'");
 
-    createProjectSubFile("buildSrc/src/main/groovy/testBuildSrcClassesUsages/BuildSrcClass.groovy", "package testBuildSrcClassesUsages;\n" +
+    importing().createProjectSubFile("buildSrc/src/main/groovy/testBuildSrcClassesUsages/BuildSrcClass.groovy", "package testBuildSrcClassesUsages;\n" +
                                                                                                     "public class BuildSrcClass {" +
                                                                                                     "   public String sayHello() { 'Hello!' }" +
                                                                                                     "}");
-    createProjectSubFile("app/build.gradle", "def foo = new testBuildSrcClassesUsages.BuildSrcClass().sayHello()");
+    importing().createProjectSubFile("app/build.gradle", "def foo = new testBuildSrcClassesUsages.BuildSrcClass().sayHello()");
 
-    importProject();
-    assertModules("multiproject", "multiproject.app",
+    importing().importProject();
+    importing().assertModules("multiproject", "multiproject.app",
                   "multiproject.buildSrc", "multiproject.buildSrc.main", "multiproject.buildSrc.test");
 
-    Module buildSrcModule = getModule("multiproject.buildSrc.main");
+    Module buildSrcModule = importing().getModule("multiproject.buildSrc.main");
     assertNotNull(buildSrcModule);
     assertUsages("testBuildSrcClassesUsages.BuildSrcClass", GlobalSearchScope.moduleScope(buildSrcModule), 1);
     assertUsages("testBuildSrcClassesUsages.BuildSrcClass", "sayHello", GlobalSearchScope.moduleScope(buildSrcModule), 1);
@@ -77,11 +91,11 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
 
   @Test
   public void testMultiModuleBuildSrcClassesUsages() throws Exception {
-    createProjectSubFile("settings.gradle", "rootProject.name = 'multiproject'\n" +
+    importing().createProjectSubFile("settings.gradle", "rootProject.name = 'multiproject'\n" +
                                             "include ':app'");
     // buildSrc module files
-    createProjectSubFile("buildSrc/settings.gradle", "include 'buildSrcSubProject'");
-    createProjectSubFile("buildSrc/build.gradle", """
+    importing().createProjectSubFile("buildSrc/settings.gradle", "include 'buildSrcSubProject'");
+    importing().createProjectSubFile("buildSrc/build.gradle", """
       allprojects {
           apply plugin: 'groovy'
           dependencies {
@@ -99,27 +113,27 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
           }
       }
       """);
-    createProjectSubFile("buildSrc/src/main/groovy/testMultiModuleBuildSrcClassesUsages/BuildSrcClass.groovy",
+    importing().createProjectSubFile("buildSrc/src/main/groovy/testMultiModuleBuildSrcClassesUsages/BuildSrcClass.groovy",
                          "package testMultiModuleBuildSrcClassesUsages;\n" +
                          "public class BuildSrcClass {}");
-    createProjectSubFile("buildSrc/buildSrcSubProject/src/main/java/testMultiModuleBuildSrcClassesUsages/BuildSrcAdditionalClass.java",
+    importing().createProjectSubFile("buildSrc/buildSrcSubProject/src/main/java/testMultiModuleBuildSrcClassesUsages/BuildSrcAdditionalClass.java",
                          "package testMultiModuleBuildSrcClassesUsages;\n" +
                          "public class BuildSrcAdditionalClass {}");
 
-    createProjectSubFile("build.gradle", "def foo = new testMultiModuleBuildSrcClassesUsages.BuildSrcClass()");
-    createProjectSubFile("app/build.gradle", "def foo1 = new testMultiModuleBuildSrcClassesUsages.BuildSrcClass()\n" +
+    importing().createProjectSubFile("build.gradle", "def foo = new testMultiModuleBuildSrcClassesUsages.BuildSrcClass()");
+    importing().createProjectSubFile("app/build.gradle", "def foo1 = new testMultiModuleBuildSrcClassesUsages.BuildSrcClass()\n" +
                                              "def foo2 = new testMultiModuleBuildSrcClassesUsages.BuildSrcAdditionalClass()");
 
-    importProject();
-    assertModules("multiproject", "multiproject.app",
+    importing().importProject();
+    importing().assertModules("multiproject", "multiproject.app",
                   "multiproject.buildSrc", "multiproject.buildSrc.main", "multiproject.buildSrc.test",
                   "multiproject.buildSrc.buildSrcSubProject", "multiproject.buildSrc.buildSrcSubProject.main", "multiproject.buildSrc.buildSrcSubProject.test");
 
     assertUsages(pair("testMultiModuleBuildSrcClassesUsages.BuildSrcClass", 2),
                  pair("testMultiModuleBuildSrcClassesUsages.BuildSrcAdditionalClass", 1));
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("multiproject", "multiproject.app",
+    importing().importProjectUsingSingeModulePerGradleProject();
+    importing().assertModules("multiproject", "multiproject.app",
                   "multiproject.buildSrc",
                   "multiproject.buildSrc.buildSrcSubProject");
 
@@ -131,10 +145,10 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
   public void testIncludedBuildSrcClassesUsages_nonQN() throws Exception {
     createProjectWithIncludedBuildAndBuildSrcModules("testIncludedBuildSrcClassesUsages_nonQN");
     // check for non-qualified module names
-    getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
+    importing().getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
 
-    importProject();
-    assertModules("multiproject", "app",
+    importing().importProject();
+    importing().assertModules("multiproject", "app",
                   "multiproject_multiproject-buildSrc", "multiproject_multiproject-buildSrc_main", "multiproject_multiproject-buildSrc_test",
                   "gradle-plugin", "gradle-plugin_test", "gradle-plugin_main",
                   "gradle-plugin_gradle-plugin-buildSrc", "gradle-plugin_gradle-plugin-buildSrc_main", "gradle-plugin_gradle-plugin-buildSrc_test");
@@ -146,9 +160,9 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
 
   @Test
   public void testBuildSrcLocalPropertyUsages() throws Exception {
-    createProjectSubFile("settings.gradle", "rootProject.name = 'multiproject'\n" + "include ':app'");
+    importing().createProjectSubFile("settings.gradle", "rootProject.name = 'multiproject'\n" + "include ':app'");
 
-    createProjectSubFile("buildSrc/src/main/groovy/testBuildSrcClassesUsages/BuildSrcClass.groovy", """
+    importing().createProjectSubFile("buildSrc/src/main/groovy/testBuildSrcClassesUsages/BuildSrcClass.groovy", """
       package testBuildSrcClassesUsages;
       public class BuildSrcClass {\
          public String foo() { \
@@ -156,31 +170,31 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
             println a\
          }\
       }""");
-    createProjectSubFile("app/build.gradle", "def srcClass = new testBuildSrcClassesUsages.BuildSrcClass()");
+    importing().createProjectSubFile("app/build.gradle", "def srcClass = new testBuildSrcClassesUsages.BuildSrcClass()");
 
-    importProject();
-    assertModules("multiproject", "multiproject.app", "multiproject.buildSrc", "multiproject.buildSrc.main", "multiproject.buildSrc.test");
+    importing().importProject();
+    importing().assertModules("multiproject", "multiproject.app", "multiproject.buildSrc", "multiproject.buildSrc.main", "multiproject.buildSrc.test");
 
-    Module buildSrcModule = getModule("multiproject.buildSrc.main");
+    Module buildSrcModule = importing().getModule("multiproject.buildSrc.main");
     assertNotNull(buildSrcModule);
 
     ReadAction.run(() -> {
-      PsiClass clazz = JavaPsiFacade.getInstance(getMyProject())
+      PsiClass clazz = JavaPsiFacade.getInstance(importing().getProject())
         .findClass("testBuildSrcClassesUsages.BuildSrcClass", GlobalSearchScope.moduleScope(buildSrcModule));
 
       PsiMethod[] methods = clazz.findMethodsByName("foo", false);
-      assertSize(1, methods);
+      assertEquals(1, methods.length);
       assertTrue(methods[0] instanceof GrMethod);
       @Nullable GrOpenBlock body = ((GrMethod)methods[0]).getBlock();
       assertNotNull(body);
       GrStatement[] statements = body.getStatements();
-      assertSize(2, statements);
-      assertInstanceOf(statements[0], GrVariableDeclaration.class);
+      assertEquals(2, statements.length);
+      assertInstanceOf(GrVariableDeclaration.class, statements[0]);
       GrVariable[] variables = ((GrVariableDeclaration)statements[0]).getVariables();
-      assertSize(1, variables);
+      assertEquals(1, variables.length);
       PsiElement localProperty = variables[0];
       SearchScope useScope = PsiSearchHelper.getInstance(localProperty.getProject()).getUseScope(localProperty);
-      assertInstanceOf(useScope, LocalSearchScope.class);
+      assertInstanceOf(LocalSearchScope.class, useScope);
       assertNotNull(ContainerUtil.find(((LocalSearchScope)useScope).getScope(), e -> PsiTreeUtil.isAncestor(e, statements[1], false)));
     });
   }
@@ -189,10 +203,10 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
   public void testIncludedBuildSrcClassesUsages_merged_nonQN() throws Exception {
     createProjectWithIncludedBuildAndBuildSrcModules("testIncludedBuildSrcClassesUsages_merged_nonQN");
     // check for non-qualified module names
-    getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
+    importing().getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
 
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("multiproject", "app",
+    importing().importProjectUsingSingeModulePerGradleProject();
+    importing().assertModules("multiproject", "app",
                   "multiproject_multiproject-buildSrc",
                   "gradle-plugin",
                   "gradle-plugin_gradle-plugin-buildSrc");
@@ -204,8 +218,8 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
   @Test
   public void testIncludedBuildSrcClassesUsages_qualified_names() throws Exception {
     createProjectWithIncludedBuildAndBuildSrcModules("testIncludedBuildSrcClassesUsages_qualified_names");
-    importProject();
-    assertModules("multiproject", "multiproject.app",
+    importing().importProject();
+    importing().assertModules("multiproject", "multiproject.app",
                   "multiproject.buildSrc", "multiproject.buildSrc.main", "multiproject.buildSrc.test",
                   "gradle-plugin", "gradle-plugin.test", "gradle-plugin.main",
                   "gradle-plugin.buildSrc", "gradle-plugin.buildSrc.main", "gradle-plugin.buildSrc.test");
@@ -218,9 +232,9 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
   public void testIncludedBuildSrcClassesUsages_merged_qualified_names() throws Exception {
     createProjectWithIncludedBuildAndBuildSrcModules("testIncludedBuildSrcClassesUsages_merged_qualified_names");
     // check for qualified module names
-    getCurrentExternalProjectSettings().setUseQualifiedModuleNames(true);
-    importProjectUsingSingeModulePerGradleProject();
-    assertModules("multiproject", "multiproject.app",
+    importing().getCurrentExternalProjectSettings().setUseQualifiedModuleNames(true);
+    importing().importProjectUsingSingeModulePerGradleProject();
+    importing().assertModules("multiproject", "multiproject.app",
                   "multiproject.buildSrc",
                   "gradle-plugin",
                   "gradle-plugin.buildSrc");
@@ -230,32 +244,32 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
   }
 
   private void createProjectWithIncludedBuildAndBuildSrcModules(@NotNull String classPackage) throws IOException {
-    createProjectSubFile("settings.gradle", """
+    importing().createProjectSubFile("settings.gradle", """
       rootProject.name = 'multiproject'
       include ':app'
       includeBuild 'gradle-plugin'""");
-    createProjectSubFile("buildSrc/src/main/groovy/" + classPackage + "/BuildSrcClass.groovy", "package " + classPackage + ";\n" +
+    importing().createProjectSubFile("buildSrc/src/main/groovy/" + classPackage + "/BuildSrcClass.groovy", "package " + classPackage + ";\n" +
                                                                                                "public class BuildSrcClass {}");
 
-    createProjectSubFile("build.gradle", "buildscript {\n" +
+    importing().createProjectSubFile("build.gradle", "buildscript {\n" +
                                          "    dependencies {\n" +
                                          "        classpath 'my.included:gradle-plugin:0'\n" +
                                          "    }\n" +
                                          "}\n" +
                                          "def foo1 = new " + classPackage + ".BuildSrcClass()\n" +
                                          "def foo2 = new " + classPackage + ".IncludedBuildClass()");
-    createProjectSubFile("app/build.gradle", "def foo1 = new " + classPackage + ".BuildSrcClass()\n" +
+    importing().createProjectSubFile("app/build.gradle", "def foo1 = new " + classPackage + ".BuildSrcClass()\n" +
                                              "def foo2 = new " + classPackage + ".IncludedBuildClass()");
 
     // included build
-    createProjectSubFile("gradle-plugin/settings.gradle", "");
-    createProjectSubFile("gradle-plugin/build.gradle", "group = 'my.included'\n" +
+    importing().createProjectSubFile("gradle-plugin/settings.gradle", "");
+    importing().createProjectSubFile("gradle-plugin/build.gradle", "group = 'my.included'\n" +
                                                        "apply plugin: 'java'\n" +
                                                        "def foo = new " + classPackage + ".IncludedBuildSrcClass()");
-    createProjectSubFile("gradle-plugin/buildSrc/src/main/groovy/" + classPackage + "/IncludedBuildSrcClass.groovy",
+    importing().createProjectSubFile("gradle-plugin/buildSrc/src/main/groovy/" + classPackage + "/IncludedBuildSrcClass.groovy",
                          "package " + classPackage + ";\n" +
                          "public class IncludedBuildSrcClass {}");
-    createProjectSubFile("gradle-plugin/src/main/java/" + classPackage + "/IncludedBuildClass.java",
+    importing().createProjectSubFile("gradle-plugin/src/main/java/" + classPackage + "/IncludedBuildClass.java",
                          "package " + classPackage + ";\n" +
                          "public class IncludedBuildClass {}");
   }
@@ -265,7 +279,7 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
   }
 
   private void assertUsages(@NotNull String fqn, @Nullable String methodName, GlobalSearchScope scope, int count) throws Exception {
-    PsiClass[] psiClasses = runInEdtAndGet(() -> JavaPsiFacade.getInstance(getMyProject()).findClasses(fqn, scope));
+    PsiClass[] psiClasses = runInEdtAndGet(() -> JavaPsiFacade.getInstance(importing().getProject()).findClasses(fqn, scope));
     assertEquals(1, psiClasses.length);
     PsiClass aClass = psiClasses[0];
     if (methodName != null) {
@@ -282,7 +296,7 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
   }
 
   private void assertUsages(String fqn, int count) throws Exception {
-    assertUsages(fqn, GlobalSearchScope.projectScope(getMyProject()), count);
+    assertUsages(fqn, GlobalSearchScope.projectScope(importing().getProject()), count);
   }
 
   @SafeVarargs
@@ -295,7 +309,7 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
   @SafeVarargs
   private void assertUsages(Pair<String, Integer>... classUsageCount) throws Exception {
     for (Pair<String, Integer> pair : classUsageCount) {
-      assertUsages(Trinity.create(pair.first, GlobalSearchScope.projectScope(getMyProject()), pair.second));
+      assertUsages(Trinity.create(pair.first, GlobalSearchScope.projectScope(importing().getProject()), pair.second));
     }
   }
 
@@ -318,6 +332,6 @@ public class GradleFindUsagesTest extends GradleImportingTestCase {
 
       return buf.toString();
     });
-    assertEquals(message, expectedUsagesCount, usages.size());
+    assertEquals(expectedUsagesCount, usages.size(), message);
   }
 }

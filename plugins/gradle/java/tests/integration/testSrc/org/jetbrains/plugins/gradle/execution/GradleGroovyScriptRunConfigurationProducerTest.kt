@@ -1,10 +1,22 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.execution
 
-import com.intellij.gradle.testFramework.util.createBuildFile
-import org.junit.Test
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.plugins.gradle.execution.GradleRunConfigurationProducerTestFixture.DeclarationWithMethod
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class GradleGroovyScriptRunConfigurationProducerTest : GradleGroovyScriptRunConfigurationProducerTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleGroovyScriptRunConfigurationProducerTest(gradleVersion: String) {
+
+  private val importingFixture = gradleImportingFixture(gradleVersion)
+  private val importing by importingFixture
+  private val producer by importingFixture.gradleRunConfigurationProducerFixture()
+
   @Test
   fun `test base task declarations`() {
     val declaredWithMethods = listOf(
@@ -20,7 +32,7 @@ class GradleGroovyScriptRunConfigurationProducerTest : GradleGroovyScriptRunConf
     )
 
     val taskNameNoParentheses = "nameTaskNoParentheses"
-    val buildFile = createBuildFile {
+    val buildFile = importing.createBuildFile {
       withPostfix {
         code("def myProject = getProject()")
         code("def myTasks = myProject.getTasks()")
@@ -38,14 +50,14 @@ class GradleGroovyScriptRunConfigurationProducerTest : GradleGroovyScriptRunConf
         }
       }
     }
-    importProject()
+    importing.importProject()
 
     val expectedTaskNames = declaredWithMethods
       .map(DeclarationWithMethod::taskName)
       .toMutableSet()
       .apply { add(taskNameNoParentheses) }
-    val taskDataMap = getTaskData(buildFile)
-    assertAllTasksHaveConfiguration(expectedTaskNames, taskDataMap)
+    val taskDataMap = producer.getTaskData(buildFile)
+    producer.assertAllTasksHaveConfiguration(expectedTaskNames, taskDataMap)
   }
 
   @Test
@@ -58,7 +70,7 @@ class GradleGroovyScriptRunConfigurationProducerTest : GradleGroovyScriptRunConf
       DeclarationWithMethod(methodCall = "myTasks.register", taskName = "nameVarTasksRegister"),
     )
 
-    val buildFile = createBuildFile {
+    val buildFile = importing.createBuildFile {
       withPostfix {
         code("def myProject = getProject()")
         code("def myTasks = myProject.getTasks()")
@@ -71,10 +83,10 @@ class GradleGroovyScriptRunConfigurationProducerTest : GradleGroovyScriptRunConf
         }
       }
     }
-    importProject()
-    val taskDataMap = getTaskData(buildFile)
+    importing.importProject()
+    val taskDataMap = producer.getTaskData(buildFile)
     val expectedTaskNames = declaredWithMethods.map(DeclarationWithMethod::taskName).toSet()
-    assertAllTasksHaveConfiguration(expectedTaskNames, taskDataMap)
+    producer.assertAllTasksHaveConfiguration(expectedTaskNames, taskDataMap)
   }
 
   @Test
@@ -87,7 +99,7 @@ class GradleGroovyScriptRunConfigurationProducerTest : GradleGroovyScriptRunConf
       DeclarationWithMethod(methodCall = "myTasks.named", taskName = "taskForNamed"),
     )
 
-    val buildFile = createBuildFile {
+    val buildFile = importing.createBuildFile {
       withPostfix {
         code("def myProject = getProject()")
         code("def myTasks = myProject.getTasks()")
@@ -101,9 +113,9 @@ class GradleGroovyScriptRunConfigurationProducerTest : GradleGroovyScriptRunConf
         }
       }
     }
-    importProject()
-    val taskDataMap = getTaskData(buildFile)
+    importing.importProject()
+    val taskDataMap = producer.getTaskData(buildFile)
     val expectedTaskNames = declaredWithMethods.map(DeclarationWithMethod::taskName).toSet()
-    assertAllTasksHaveConfiguration(expectedTaskNames, taskDataMap)
+    producer.assertAllTasksHaveConfiguration(expectedTaskNames, taskDataMap)
   }
 }

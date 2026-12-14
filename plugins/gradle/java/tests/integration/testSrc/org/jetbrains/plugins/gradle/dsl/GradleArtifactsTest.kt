@@ -5,8 +5,6 @@ import com.intellij.gradle.testFramework.GradleCodeInsightTestCase
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiTypes
-import com.intellij.testFramework.UsefulTestCase.assertEmpty
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
 import com.intellij.testFramework.assertInstanceOf
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.service.resolve.GradleCommonClassNames.GRADLE_API_ARTIFACT_HANDLER
@@ -64,7 +62,7 @@ class GradleArtifactsTest : GradleCodeInsightTestCase() {
     // foo configuration doesn't exist
     testJavaProject(gradleVersion) {
       testBuildscript("artifacts { <caret>foo('artifactNotation') }") {
-        assertEmpty(elementUnderCaret(GrMethodCall::class.java).multiResolveGroovy(false))
+        assertTrue(elementUnderCaret(GrMethodCall::class.java).multiResolveGroovy(false).isEmpty())
       }
     }
   }
@@ -80,7 +78,7 @@ class GradleArtifactsTest : GradleCodeInsightTestCase() {
     testJavaProject(gradleVersion) {
       testBuildscript(expression) {
         val call = elementUnderCaret(GrMethodCall::class.java)
-        val result = assertOneElement(call.multiResolveGroovy(false))
+        val result = call.multiResolveGroovy(false).single()
         val method = assertInstanceOf<PsiMethod>(result.element)
         methodTest(method, "archives", GRADLE_API_ARTIFACT_HANDLER)
         assertTrue(result.isApplicable)
@@ -98,7 +96,7 @@ class GradleArtifactsTest : GradleCodeInsightTestCase() {
     testJavaProject(gradleVersion) {
       testBuildscript(expression) {
         val call = elementUnderCaret(GrMethodCall::class.java)
-        val result = assertOneElement(call.multiResolveGroovy(false))
+        val result = call.multiResolveGroovy(false).single()
         val method = assertInstanceOf<PsiMethod>(result.element)
         methodTest(method, "archives", GRADLE_API_ARTIFACT_HANDLER)
         assertTrue(result.isApplicable)
