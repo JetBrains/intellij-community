@@ -40,22 +40,14 @@ public final class JsonSchemaCatalogManager {
   );
 
   private final @NotNull Project myProject;
-  private final @NotNull Supplier<? extends @Nullable VirtualFile> myCatalogLoader;
   private final @NotNull AtomicReference<CatalogState> myState = new AtomicReference<>(CatalogState.unloaded(0));
   private static final String EMPTY = "$_$_WS_EMPTY_$_$";
-  private VirtualFile myTestSchemaStoreFile;
+  private volatile @Nullable Supplier<? extends @Nullable VirtualFile> myTestCatalogLoader;
 
   private final Map<Runnable, Disposable> myCatalogUpdateListeners = ConcurrentCollectionFactory.createConcurrentWeakMap();
 
   public JsonSchemaCatalogManager(@NotNull Project project) {
     myProject = project;
-    myCatalogLoader = this::loadCatalog;
-  }
-
-  @TestOnly
-  public JsonSchemaCatalogManager(@NotNull Project project, @NotNull Supplier<? extends @Nullable VirtualFile> catalogLoader) {
-    myProject = project;
-    myCatalogLoader = catalogLoader;
   }
 
   public void startUpdates(@NotNull Disposable parentDisposable) {
@@ -85,21 +77,22 @@ public final class JsonSchemaCatalogManager {
     if (current.loaded) {
       return current;
     }
-    VirtualFile catalog = myCatalogLoader.get();
+    VirtualFile catalog = loadCatalog();
     CatalogState next = CatalogState.loaded(current.epoch, catalog);
     return myState.compareAndSet(current, next) ? next : myState.get();
   }
 
   private void update() {
     long epoch = myState.get().epoch;
-    VirtualFile catalog = myCatalogLoader.get();
+    VirtualFile catalog = loadCatalog();
     myState.updateAndGet(current -> current.epoch == epoch ? CatalogState.loaded(epoch, catalog) : current);
   }
 
   private @Nullable VirtualFile loadCatalog() {
     Application application = ApplicationManager.getApplication();
     if (application != null && application.isUnitTestMode()) {
-      return myTestSchemaStoreFile;
+      Supplier<? extends @Nullable VirtualFile> loader = myTestCatalogLoader;
+      return loader != null ? loader.get() : null;
     }
     // ignore schema catalog when remote activity is disabled (when we're in tests, or it is off in settings)
     // non-blocking: returns the cached catalog file if present, otherwise schedules a download and returns null;
@@ -110,12 +103,21 @@ public final class JsonSchemaCatalogManager {
 
   @TestOnly
   public void registerTestSchemaStoreFile(@NotNull VirtualFile testSchemaStoreFile, @NotNull Disposable testDisposable) {
-    myTestSchemaStoreFile = testSchemaStoreFile;
+    myTestCatalogLoader = () -> testSchemaStoreFile;
     Disposer.register(testDisposable, () -> {
-      myTestSchemaStoreFile = null;
+      myTestCatalogLoader = null;
       update();
     });
     update();
+  }
+
+  @TestOnly
+  public void registerTestCatalogLoader(@NotNull Supplier<? extends @Nullable VirtualFile> loader, @NotNull Disposable testDisposable) {
+    myTestCatalogLoader = loader;
+    Disposer.register(testDisposable, () -> {
+      myTestCatalogLoader = null;
+      invalidate();
+    });
   }
 
   @TestOnly

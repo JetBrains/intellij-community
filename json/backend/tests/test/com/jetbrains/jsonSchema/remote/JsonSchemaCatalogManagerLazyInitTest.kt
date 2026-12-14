@@ -45,10 +45,11 @@ class JsonSchemaCatalogManagerLazyInitTest {
   private val catalog = AtomicReference<VirtualFile?>()
 
   private fun manager(loader: () -> VirtualFile? = { catalog.get() }): JsonSchemaCatalogManager {
-    val manager = JsonSchemaCatalogManager(project) {
+    val manager = JsonSchemaCatalogManager(project)
+    manager.registerTestCatalogLoader({
       loads.incrementAndGet()
       loader()
-    }
+    }, disposable)
     manager.startUpdates(disposable)
     return manager
   }
