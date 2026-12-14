@@ -273,7 +273,7 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
 
   private @Nullable VirtualFile findAllowedRegisteredSchemaByReference(@NotNull String reference) {
     String id = JsonPointerUtil.normalizeId(reference);
-    for (JsonSchemaFileProvider provider : myState.getRawProviders()) {
+    for (JsonSchemaFileProvider provider : myState.getGeneration().providers()) {
       VirtualFile file;
       try {
         file = provider.getSchemaFile();
@@ -649,32 +649,28 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
     }
 
     public void processProviders(@NotNull Consumer<JsonSchemaFileProvider> consumer) {
-      getIndex().providers.forEach(consumer);
+      getGeneration().getIndex().providers.forEach(consumer);
     }
 
     public @NotNull Set<VirtualFile> getFiles() {
-      return getIndex().schemaFiles;
+      return getGeneration().getIndex().schemaFiles;
     }
 
     public @NotNull List<JsonSchemaFileProvider> getProviders() {
-      return getIndex().providers;
-    }
-
-    public @NotNull List<JsonSchemaFileProvider> getRawProviders() {
-      return getGeneration().providers();
+      return getGeneration().getIndex().providers;
     }
 
     public @Nullable JsonSchemaFileProvider getProvider(@NotNull VirtualFile file) {
-      return getIndex().getProvider(file);
+      return getGeneration().getIndex().getProvider(file);
     }
 
     public @Nullable JsonSchemaFileProvider getProvider(@NotNull VirtualFile schemaFile, @NotNull VirtualFile file) {
-      return getIndex().getProvider(schemaFile, file);
+      return getGeneration().getIndex().getProvider(schemaFile, file);
     }
 
     private boolean isMappedIfComputed(@NotNull VirtualFile file) {
       ProviderGeneration current = myGeneration.get();
-      ProviderIndex index = current.getIndexIfComputed();
+      ProviderIndex index = current.index;
       if (index == null) return false;
       if (current.hasSkippedFactories) {
         boolean isDumb = ReadAction.nonBlocking(() -> DumbService.isDumb(myProject))
@@ -683,10 +679,6 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
         if (!isDumb) return false;
       }
       return index.getProvider(file) != null;
-    }
-
-    private @NotNull ProviderIndex getIndex() {
-      return getGeneration().getIndex();
     }
 
     private @NotNull ProviderGeneration getGeneration() {
@@ -749,7 +741,7 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
           PluginException.logPluginError(Logger.getInstance(JsonSchemaService.class), e.toString(), e, factory.getClass());
         }
       }
-      return ProviderGeneration.populated(providers, hasSkippedFactories);
+      return new ProviderGeneration(providers, hasSkippedFactories);
     }
   }
 
@@ -768,20 +760,12 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
       return new ProviderGeneration(null, false);
     }
 
-    private static @NotNull ProviderGeneration populated(@NotNull List<JsonSchemaFileProvider> providers, boolean hasSkippedFactories) {
-      return new ProviderGeneration(providers, hasSkippedFactories);
-    }
-
     private boolean isPopulated() {
       return providers != null;
     }
 
     private @NotNull List<JsonSchemaFileProvider> providers() {
       return Objects.requireNonNull(providers);
-    }
-
-    private @Nullable ProviderIndex getIndexIfComputed() {
-      return index;
     }
 
     private @NotNull ProviderIndex getIndex() {

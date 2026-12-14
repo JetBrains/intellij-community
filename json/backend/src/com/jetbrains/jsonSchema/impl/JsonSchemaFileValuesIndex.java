@@ -2,7 +2,6 @@
 package com.jetbrains.jsonSchema.impl;
 
 import com.intellij.json.JsonFileType;
-import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -37,7 +36,7 @@ public final class JsonSchemaFileValuesIndex extends FileBasedIndexExtension<Str
     new DataIndexer<>() {
       @Override
       public @NotNull Map<String, String> map(@NotNull FileContent inputData) {
-        return readTopLevelProps(inputData.getFileType(), inputData.getContentAsText());
+        return JsonSchemaTopLevelPropsReader.readTopLevelProps(inputData.getFileType(), inputData.getContentAsText());
       }
     };
 
@@ -74,9 +73,5 @@ public final class JsonSchemaFileValuesIndex extends FileBasedIndexExtension<Str
   public static @Nullable String getCachedValue(Project project, VirtualFile file, String requestedKey) {
     if (project.isDisposed() || !file.isValid() || DumbService.isDumb(project)) return null;
     return FileBasedIndex.getInstance().getFileData(INDEX_ID, file, project).get(requestedKey);
-  }
-
-  static @NotNull Map<String, String> readTopLevelProps(@NotNull FileType fileType, @NotNull CharSequence content) {
-    return JsonSchemaTopLevelPropsReader.readTopLevelProps(fileType, content);
   }
 }
