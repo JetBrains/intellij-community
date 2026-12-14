@@ -18,10 +18,8 @@ import com.intellij.openapi.module.ModuleGrouperKt;
 import com.intellij.openapi.module.ModuleType;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
-import com.intellij.openapi.roots.libraries.LibraryUtil;
 import com.intellij.openapi.roots.ui.configuration.ProjectSettingsService;
 import com.intellij.openapi.util.Comparing;
 import com.intellij.openapi.util.registry.Registry;
@@ -32,6 +30,8 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.NewVirtualFile;
 import com.intellij.platform.eel.provider.EelPathDescriptorKt;
 import com.intellij.platform.eel.provider.LocalEelDescriptor;
+import com.intellij.platform.workspace.jps.entities.LibraryEntity;
+import com.intellij.platform.workspace.jps.entities.SdkEntity;
 import com.intellij.pom.NavigatableWithText;
 import com.intellij.projectImport.ProjectAttachProcessor;
 import com.intellij.psi.PsiDirectory;
@@ -368,8 +368,12 @@ public class PsiDirectoryNode extends BasePsiNode<PsiDirectory> implements Navig
         runnable = () -> service.openModuleSettings(module);
       }
       else if (ProjectRootsUtil.isLibraryRoot(file, project)) {
-        OrderEntry orderEntry = LibraryUtil.findLibraryEntry(file, module.getProject());
-        runnable = orderEntry == null ? null : () -> service.openLibraryOrSdkSettings(orderEntry);
+        ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(project);
+        LibraryEntity library = ContainerUtil.getFirstItem(fileIndex.findContainingLibraries(file));
+        SdkEntity sdk = library != null ? null : ContainerUtil.getFirstItem(fileIndex.findContainingSdks(file));
+        runnable = library != null ? () -> service.openLibrarySettings(project, library) :
+                   sdk != null ? () -> service.openSdkSettings(project, sdk) :
+                   null;
       }
       else {
         runnable = () -> service.openContentEntriesSettings(module);
