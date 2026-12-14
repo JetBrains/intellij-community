@@ -1,29 +1,35 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.quarantine.execution
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.util.createBuildFile
-import com.intellij.gradle.testFramework.util.createGradleWrapper
-import com.intellij.gradle.testFramework.util.createSettingsFile
-import com.intellij.gradle.testFramework.util.importProject
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.util.io.systemIndependentPath
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
-import org.jetbrains.plugins.gradle.execution.GradleDebuggingIntegrationTestCase
-import org.junit.Test
+import org.jetbrains.plugins.gradle.execution.gradleDebuggingIntegrationFixture
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.io.File
 import java.util.UUID
 
-class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleDebuggingIntegrationTest(gradleVersion: String) {
+
+  private val importingFixture = gradleImportingFixture(gradleVersion)
+  private val debug by importingFixture.gradleDebuggingIntegrationFixture()
 
   @Test
   //The general availability of the Gradle Configuration Cache was announced only since Gradle 8.1
   @TargetVersions("8.1+")
-  fun `gradle configuration cache is not corrupted between run and debug`() {
+  fun `gradle configuration cache is not corrupted between run and debug`(): Unit = with(debug) {
     createGradlePropertiesFile(content = "org.gradle.configuration-cache=true".trimIndent())
 
     val message = UUID.randomUUID().toString()
 
-    importProject {
+    importing.importProject {
       withMavenCentral()
       applyPlugin("java")
 
@@ -44,7 +50,7 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
       .contains("Configuration cache entry stored.")
       .contains("BUILD SUCCESSFUL")
       .contains(message)
-    if (isGradleOlderThan("9.0")) {
+    if (importing.isGradleOlderThan("9.0")) {
       assertThat(runOutput).contains("0 problems were found storing the configuration cache.")
     }
 
@@ -58,10 +64,10 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  fun `daemon is started with debug flags only if script debugging is enabled`() {
-    val argsFile = File(projectPath, "args.txt")
+  fun `daemon is started with debug flags only if script debugging is enabled`(): Unit = with(debug) {
+    val argsFile = File(importing.projectPath, "args.txt")
 
-    importProject {
+    importing.importProject {
       withMavenCentral()
       applyPlugin("java")
       addPostfix("""
@@ -89,16 +95,16 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  fun `test tasks debugging for modules`() {
+  fun `test tasks debugging for modules`(): Unit = with(debug) {
     createPrintArgsClass()
     createPrintArgsClass("module")
 
     val projectArgsFile = createArgsFile()
     val moduleArgsFile = createArgsFile("module")
 
-    createSettingsFile { include("module") }
-    createBuildFile("module") { withPrintArgsTask(moduleArgsFile) }
-    importProject { withPrintArgsTask(projectArgsFile) }
+    importing.createSettingsFile { include("module") }
+    importing.createBuildFile("module") { withPrintArgsTask(moduleArgsFile) }
+    importing.importProject { withPrintArgsTask(projectArgsFile) }
 
     ensureDeleted(projectArgsFile, moduleArgsFile)
     executeRunConfiguration("printArgs")
@@ -132,12 +138,12 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  fun `test tasks debugging for module with dependent tasks`() {
+  fun `test tasks debugging for module with dependent tasks`(): Unit = with(debug) {
     createPrintArgsClass()
     val implicitArgsFile = createArgsFile(name = "implicit-args.txt")
     val explicitArgsFile = createArgsFile(name = "explicit-args.txt")
 
-    importProject {
+    importing.importProject {
       withPrintArgsTask(implicitArgsFile, "implicitTask")
       withPrintArgsTask(explicitArgsFile, "explicitTask", dependsOn = ":implicitTask")
     }
@@ -154,16 +160,16 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  fun `test tasks debugging for module with dependent tasks with same name`() {
+  fun `test tasks debugging for module with dependent tasks with same name`(): Unit = with(debug) {
     createPrintArgsClass()
     createPrintArgsClass("module")
 
     val projectArgsFile = createArgsFile()
     val moduleArgsFile = createArgsFile("module")
 
-    createSettingsFile { include("module") }
-    createBuildFile("module") { withPrintArgsTask(moduleArgsFile, dependsOn = ":printArgs") }
-    importProject { withPrintArgsTask(projectArgsFile) }
+    importing.createSettingsFile { include("module") }
+    importing.createBuildFile("module") { withPrintArgsTask(moduleArgsFile, dependsOn = ":printArgs") }
+    importing.importProject { withPrintArgsTask(projectArgsFile) }
 
     ensureDeleted(projectArgsFile, moduleArgsFile)
     executeRunConfiguration("printArgs")
@@ -192,12 +198,12 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  fun `test tasks debugging for partial matched tasks`() {
+  fun `test tasks debugging for partial matched tasks`(): Unit = with(debug) {
     createPrintArgsClass()
 
     val projectArgsFile = createArgsFile()
 
-    importProject { withPrintArgsTask(projectArgsFile) }
+    importing.importProject { withPrintArgsTask(projectArgsFile) }
 
     ensureDeleted(projectArgsFile, projectArgsFile)
     executeRunConfiguration("print")
@@ -217,11 +223,11 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  fun `test tasks debugging for tasks that defined in script parameters`() {
+  fun `test tasks debugging for tasks that defined in script parameters`(): Unit = with(debug) {
     createPrintArgsClass()
     val projectArgsFile = createArgsFile()
 
-    importProject { withPrintArgsTask(projectArgsFile) }
+    importing.importProject { withPrintArgsTask(projectArgsFile) }
 
     ensureDeleted(projectArgsFile)
     executeRunConfiguration("printArgs", scriptParameters = "print")
@@ -233,11 +239,11 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  fun `test tasks configuration avoidance during debug`() {
+  fun `test tasks configuration avoidance during debug`(): Unit = with(debug) {
     createPrintArgsClass()
     val projectArgsFile = createArgsFile()
 
-    importProject {
+    importing.importProject {
       withPrintArgsTask(projectArgsFile)
       registerTask("bomb") {
         call("println", "BOOM!")
@@ -261,7 +267,7 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  fun `test tasks debugging for composite build`() {
+  fun `test tasks debugging for composite build`(): Unit = with(debug) {
     createPrintArgsClass()
     createPrintArgsClass("module")
     createPrintArgsClass("composite")
@@ -272,16 +278,16 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
     val compositeArgsFile = createArgsFile("composite")
     val compositeModuleArgsFile = createArgsFile("composite/module")
 
-    createSettingsFile("composite") { include("module") }
-    createBuildFile("composite") { withPrintArgsTask(compositeArgsFile) }
-    createBuildFile("composite/module") { withPrintArgsTask(compositeModuleArgsFile) }
+    importing.createSettingsFile("composite") { include("module") }
+    importing.createBuildFile("composite") { withPrintArgsTask(compositeArgsFile) }
+    importing.createBuildFile("composite/module") { withPrintArgsTask(compositeModuleArgsFile) }
 
-    createSettingsFile {
+    importing.createSettingsFile {
       include("module")
       includeBuild("composite")
     }
-    createBuildFile("module") { withPrintArgsTask(moduleArgsFile) }
-    importProject { withPrintArgsTask(projectArgsFile) }
+    importing.createBuildFile("module") { withPrintArgsTask(moduleArgsFile) }
+    importing.importProject { withPrintArgsTask(projectArgsFile) }
 
     ensureDeleted(projectArgsFile, moduleArgsFile, compositeArgsFile, compositeModuleArgsFile)
     executeRunConfiguration("printArgs")
@@ -297,7 +303,7 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
    * As a result, the nested composite project must have its own Gradle wrapper.
    */
   @Test
-  fun `test composite tasks debugging for composite build`() {
+  fun `test composite tasks debugging for composite build`(): Unit = with(debug) {
     createPrintArgsClass()
     createPrintArgsClass("module")
     createPrintArgsClass("composite")
@@ -308,21 +314,21 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
     val compositeArgsFile = createArgsFile("composite")
     val compositeModuleArgsFile = createArgsFile("composite/module")
 
-    createSettingsFile("composite") { include("module") }
-    createBuildFile("composite") { withPrintArgsTask(compositeArgsFile) }
-    createBuildFile("composite/module") { withPrintArgsTask(compositeModuleArgsFile) }
+    importing.createSettingsFile("composite") { include("module") }
+    importing.createBuildFile("composite") { withPrintArgsTask(compositeArgsFile) }
+    importing.createBuildFile("composite/module") { withPrintArgsTask(compositeModuleArgsFile) }
 
     // we should explicitly create a wrapper config for the nested project
-    createGradleWrapper("./composite")
+    importing.createGradleWrapper("./composite")
 
-    createSettingsFile {
+    importing.createSettingsFile {
       include("module")
       includeBuild("composite")
     }
-    createBuildFile("module") { withPrintArgsTask(moduleArgsFile) }
-    importProject { withPrintArgsTask(projectArgsFile) }
+    importing.createBuildFile("module") { withPrintArgsTask(moduleArgsFile) }
+    importing.importProject { withPrintArgsTask(projectArgsFile) }
 
-    if (isGradleAtLeast("6.9")) {
+    if (importing.isGradleAtLeast("6.9")) {
       ensureDeleted(projectArgsFile, moduleArgsFile, compositeArgsFile, compositeModuleArgsFile)
       executeRunConfiguration(":composite:printArgs")
       assertDebugJvmArgs(":printArgs", projectArgsFile, shouldBeStarted = false)
@@ -361,9 +367,9 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  fun `test tasks debugging for test task`() {
+  fun `test tasks debugging for test task`(): Unit = with(debug) {
     val jUnitTestAnnotationClass = "org.junit.jupiter.api.Test"
-    createProjectSubFile("src/test/java/TestCase.java", """
+    importing.createProjectSubFile("src/test/java/TestCase.java", """
       |import java.io.BufferedWriter;
       |import java.io.FileWriter;
       |import java.io.IOException;
@@ -387,12 +393,12 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
       |}
     """.trimMargin())
 
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       withJUnit()
     }
 
     executeRunConfiguration(":test")
-    assertDebugJvmArgs(":test", File(projectPath, "args.txt"))
+    assertDebugJvmArgs(":test", File(importing.projectPath, "args.txt"))
   }
 }
