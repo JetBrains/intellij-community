@@ -388,6 +388,31 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
   }
 
   @Test
+  fun testDependencyOnPredefinedMonolithModuleGivesMonolithKind() {
+    createDeclaringModule()
+    createPredefinedModule("intellij.platform.unified.customization", "<idea-plugin/>")
+    createModuleWithModuleDescriptor("test.module", "test.module.xml", """
+      <idea-plugin>
+        <dependencies>
+          <module name="intellij.platform.unified.customization"/>
+        </dependencies>
+      </idea-plugin>
+      """.trimIndent()
+    )
+    codeInsightFixture.configureFromTempProjectFile("test.module/test.module.xml")
+    loadSplitModeRestrictions()
+
+    assertEquals(
+      "Monolith content module Can be installed into: monolith IDE " +
+      "Monolith dependency: " +
+      "test.module (current) " +
+      "↓ depends on " +
+      "intellij.platform.unified.customization (predefined)",
+      toPlainText(computeReasonHtml().html),
+    )
+  }
+
+  @Test
   fun testCodeVisionLoadsRestrictions() {
     createDependencyOnPredefinedBackendModule()
     assertFalse(SplitModeApiRestrictionsService.getInstance(codeInsightFixture.project).isLoaded())

@@ -452,6 +452,62 @@ via dependency 'unique.module.name.23' -> descriptor 'unique.module.name.23.xml'
   }
 
   @Test
+  fun testFrontendAndBackendExtensionsInTransitivelyMonolithModule() {
+    addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.69",
+      descriptorRelativePathToResourcesDirectory = "unique.module.name.69.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.monolith"/>
+          </dependencies>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    val pluginXml = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.70",
+      descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="unique.module.name.69"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <fileEditorProvider/>
+            <localInspection/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    myFixture.configureFromExistingVirtualFile(pluginXml.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  @Test
+  fun testFrontendAndBackendExtensionsInContentModuleWithPredefinedMonolithDependency() {
+    val contentModuleDescriptor = addModuleWithXmlDescriptor(
+      moduleName = "unique.module.name.71",
+      descriptorRelativePathToResourcesDirectory = "unique.module.name.71.xml",
+      """
+        <idea-plugin>
+          <dependencies>
+            <module name="intellij.platform.core"/>
+            <module name="intellij.platform.unified.customization"/>
+          </dependencies>
+          <extensions defaultExtensionNs="com.intellij">
+            <fileEditorProvider/>
+            <localInspection/>
+          </extensions>
+        </idea-plugin>
+      """.trimIndent()
+    )
+    myFixture.configureFromExistingVirtualFile(contentModuleDescriptor.virtualFile)
+
+    myFixture.checkHighlighting()
+  }
+
+  @Test
   fun testBackendExtensionInModuleWithTransitivelyPredefinedFrontendContentModule() {
     addModuleWithXmlDescriptor(
       moduleName = "intellij.platform.frontend",

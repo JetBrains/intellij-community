@@ -853,6 +853,41 @@ No frontend or backend dependencies were found for module 'light_idea_test_case'
   }
 
   @Test
+  fun testNoWarningsInModuleWithPredefinedMonolithDependency() {
+    configurePluginXml(
+      """
+      <idea-plugin>
+        <dependencies>
+          <module name="intellij.platform.core"/>
+          <module name="intellij.platform.unified.customization"/>
+        </dependencies>
+      </idea-plugin>
+    """.trimIndent()
+    )
+
+    myFixture.configureByText(
+      "PredefinedMonolithService.kt", """
+      package com.example.monolith
+
+      import com.intellij.openapi.wm.ToolWindowFactory
+      import com.intellij.openapi.vfs.VirtualFileManager
+
+      class PredefinedMonolithService {
+        fun testFrontendApi() {
+          class MyToolWindow: ToolWindowFactory {}
+        }
+
+        fun testBackendApi() {
+          VirtualFileManager.getInstance()
+        }
+      }
+    """.trimIndent()
+    )
+
+    myFixture.checkHighlighting()
+  }
+
+  @Test
   fun testAddFrontendDependencyFix(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     configurePluginXml(
       """

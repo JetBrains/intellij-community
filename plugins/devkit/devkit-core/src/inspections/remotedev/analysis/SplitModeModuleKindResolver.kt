@@ -168,6 +168,10 @@ internal object SplitModeModuleKindResolver {
         SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
         dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.MONOLITH, true),
       )
+      dependencyAnalysis.hasOwnMonolithEvidence -> ResolvedModuleKind(
+        SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
+        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.MONOLITH, false),
+      )
       dependencyAnalysis.lacksOwnDependencies
       && dependencyAnalysis.hasContainingPlugins
       && dependencyAnalysis.inheritedModuleKind != null -> ResolvedModuleKind(
@@ -303,6 +307,13 @@ private class DependencyAnalysis(
 
   val hasOwnBackendEvidence: Boolean = ownFacts.backendEvidence != null
 
+  /**
+   * True when a dependency path leads to a module that loads only in a monolith IDE.
+   * The path can be direct, transitive, or end in a predefined monolith module.
+   * A module with such a required dependency also loads only in a monolith IDE.
+   */
+  val hasOwnMonolithEvidence: Boolean = ownFacts.monolithEvidence != null
+
   private val hasOwnRpcEvidence: Boolean = ownFacts.rpcEvidence != null
 
   /**
@@ -382,7 +393,6 @@ private class DependencyAnalysis(
     val dependencyNames = listOfNotNull(
       ownFacts.frontendEvidence?.name,
       ownFacts.backendEvidence?.name,
-      ownFacts.monolithEvidence?.name,
       containingFacts.frontendEvidence?.name,
       containingFacts.backendEvidence?.name,
       containingFacts.monolithEvidence?.name,
