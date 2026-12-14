@@ -5,6 +5,7 @@ import com.intellij.driver.sdk.ui.components.ComponentData
 import com.intellij.driver.sdk.ui.clickTitleForFocus
 import com.intellij.driver.sdk.ui.components.UiComponent
 import com.intellij.driver.sdk.ui.ensureWindowFocused
+import com.intellij.driver.sdk.ui.isFocusOwnerIn
 import com.intellij.driver.sdk.ui.remote.Window
 import java.awt.Rectangle
 
@@ -12,10 +13,10 @@ open class WindowUiComponent(data: ComponentData) : UiComponent(data) {
   private val windowComponent get() = driver.cast(component, Window::class)
 
   /**
-   * Reports whether AWT gives the focus to this window itself. A focused dialog or popup of the window gives false,
-   * and a true result does not prove that the IDE has the input focus. To give the focus, call [ensureFocused].
+   * Reports whether the focus owner is in this window or in a window that it owns, as a popup or a dialog.
+   * The call does not press a key, so a wait can call it often. It does not prove that the IDE has the input focus, see [ensureFocused].
    */
-  fun isFocused(): Boolean = callOnEdt { windowComponent.isFocused() }
+  fun hasFocusOwner(): Boolean = driver.isFocusOwnerIn(component)
 
   fun dispose() = callOnEdt { windowComponent.dispose() }
 
