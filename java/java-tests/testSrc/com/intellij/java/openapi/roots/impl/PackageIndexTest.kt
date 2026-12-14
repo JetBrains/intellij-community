@@ -7,7 +7,9 @@ import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
+import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.JavaSyntheticLibrary
+import com.intellij.openapi.roots.ModulePackageIndex
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.PackageIndex
@@ -312,6 +314,55 @@ class PackageIndexTest {
     resetCustomContributors()
 
     assertDirectoriesByPackageName("", true, classesRootDir, addedClassesRootDir)
+  }
+
+  @Test
+  fun `module index has the directories of the module and of the modules that it gets`() {
+    PsiTestUtil.addSourceRoot(module, sourceRootDir)
+    val direct = project.createModule("direct")
+    val exported = project.createModule("exported")
+    val hidden = project.createModule("hidden")
+    val unrelated = project.createModule("unrelated")
+    val packDirs = listOf(direct, exported, hidden, unrelated).associateWith { dependency ->
+      PsiTestUtil.addSourceRoot(dependency, projectDir.newVirtualDirectory("${dependency.name}-src"))
+      projectDir.newVirtualDirectory("${dependency.name}-src/pack")
+    }
+    ModuleRootModificationUtil.addDependency(module, direct)
+    ModuleRootModificationUtil.addDependency(direct, exported, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(direct, hidden, DependencyScope.RUNTIME, false)
+
+    assertModuleDirectoriesByPackageName(module, "pack", true, sourcePackDir, packDirs.getValue(direct), packDirs.getValue(exported))
+    assertModuleDirectoriesByPackageName(direct, "pack", true,
+                                         packDirs.getValue(direct), packDirs.getValue(exported), packDirs.getValue(hidden))
+    assertModuleDirectoriesByPackageName(unrelated, "pack", true, packDirs.getValue(unrelated))
+  }
+
+  @Test
+  fun `module index has the class and source directories of a library of the module`() {
+    val classesPack = projectDir.newVirtualDirectory("classes/pack")
+    val library = project.addProjectLevelLibrary("lib") {
+      it.addRoot(classesPack.parent, OrderRootType.CLASSES)
+      it.addRoot(sourceRootDir, OrderRootType.SOURCES)
+    }
+    val other = project.createModule("other")
+    ModuleRootModificationUtil.addDependency(module, library, DependencyScope.RUNTIME, false)
+
+    assertModuleDirectoriesByPackageName(module, "pack", true, classesPack, sourcePackDir)
+    assertModuleDirectoriesByPackageName(module, "pack", false, classesPack)
+    assertModuleDirectoriesByPackageName(other, "pack", true)
+  }
+
+  private fun assertModuleDirectoriesByPackageName(
+    module: Module,
+    packageName: String,
+    includeLibrarySources: Boolean,
+    vararg directories: VirtualFile,
+  ) {
+    runReadAction {
+      val index = ModulePackageIndex.getInstance(module)
+      val actual = index.getDirsByPackageName(packageName, includeLibrarySources).findAll().sortedBy { it.url }
+      assertEquals(directories.sortedBy { it.url }, actual, "Directories mismatch for '$packageName' package in '${module.name}'")
+    }
   }
 
   private fun unregisterLibrary(disposable: Disposable) {
