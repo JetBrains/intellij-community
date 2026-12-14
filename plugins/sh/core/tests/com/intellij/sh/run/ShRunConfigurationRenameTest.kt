@@ -30,6 +30,7 @@ internal class ShRunConfigurationRenameTest {
     private val moduleFixture = projectFixture.moduleFixture()
     private val sourceRootFixture = moduleFixture.sourceRootFixture()
     private val renamedFixture = sourceRootFixture.psiFileFixture("hello.py", "#!/usr/bin/env python3\nprint(1)\n")
+    private val renamedWithTrailingSlashFixture = sourceRootFixture.psiFileFixture("trailing-slash.sh", "echo 1\n")
     private val movedFixture = sourceRootFixture.psiFileFixture("moved.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val movedWithDirectoryFixture = sourceRootFixture.psiFileFixture("moved-with-directory.sh", "echo 1\n")
     private val movedIntoWorkingDirectoryFixture = sourceRootFixture.psiFileFixture("moved-into-working-directory.sh", "echo 1\n")
@@ -47,6 +48,17 @@ internal class ShRunConfigurationRenameTest {
       listener.elementRenamed(file)
 
       assertThat(configuration.scriptPath).isEqualTo(file.virtualFile.parent.path + "/example.py")
+    }
+  }
+
+  @Test
+  fun `a script path with a trailing slash follows the rename of the file`(): Unit = timeoutRunBlocking {
+    val file = renamedWithTrailingSlashFixture.get()
+    withConfiguration(file, scriptPath = file.virtualFile.path + "/") { configuration, listener ->
+      edtWriteAction { file.virtualFile.rename(this, "renamed.sh") }
+      listener.elementRenamed(file)
+
+      assertThat(configuration.scriptPath).isEqualTo(file.virtualFile.path)
     }
   }
 
@@ -144,13 +156,14 @@ internal class ShRunConfigurationRenameTest {
   private suspend fun withConfiguration(
     file: PsiFile,
     workingDirectory: String? = null,
+    scriptPath: String = file.virtualFile.path,
     test: suspend (ShRunConfiguration, RefactoringElementListener) -> Unit,
   ) {
     val runManager = RunManager.getInstance(project)
     val settings = runManager.createConfiguration(file.name, ShConfigurationType.getInstance())
     val configuration = settings.configuration as ShRunConfiguration
     configuration.isExecuteScriptFile = true
-    configuration.scriptPath = file.virtualFile.path
+    configuration.scriptPath = scriptPath
     if (workingDirectory != null) {
       configuration.scriptWorkingDirectory = workingDirectory
     }

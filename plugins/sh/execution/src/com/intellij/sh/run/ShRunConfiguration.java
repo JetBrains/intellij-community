@@ -298,7 +298,8 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   @Override
   public @Nullable RefactoringElementListener getRefactoringElementListener(PsiElement element) {
     if (!myExecuteScriptFile) return null;
-    if (StringUtil.isEmpty(myScriptPath) || !(element instanceof PsiFile) || !myScriptPath.equals(getPathByElement(element))) return null;
+    if (StringUtil.isEmpty(myScriptPath) || !(element instanceof PsiFile) ||
+        !FileUtil.pathsEqual(myScriptPath, getPathByElement(element))) return null;
 
     return new RefactoringElementAdapter() {
       private @Nullable String myPreviousWorkingDirectory;
