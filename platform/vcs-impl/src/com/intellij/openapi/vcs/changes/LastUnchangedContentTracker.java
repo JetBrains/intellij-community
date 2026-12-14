@@ -5,7 +5,6 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.FileAttribute;
-import com.intellij.openapi.vfs.newvfs.ManagingFS;
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFS;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -68,7 +67,7 @@ public final class LastUnchangedContentTracker {
   }
 
   private static PersistentFS getFS() {
-    return (PersistentFS)ManagingFS.getInstance();
+    return PersistentFS.getInstance();
   }
 
   private static void saveContentReference(VirtualFile file, int contentId) {

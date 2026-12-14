@@ -32,6 +32,7 @@ import com.intellij.openapi.vfs.newvfs.ManagingFS;
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent;
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent;
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
+import com.intellij.openapi.vfs.newvfs.persistent.PersistentFS;
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFSImpl;
 import com.intellij.openapi.vfs.pointers.VirtualFilePointer;
 import com.intellij.openapi.vfs.pointers.VirtualFilePointerListener;
@@ -223,7 +224,7 @@ public class VirtualFilePointerRootsTest {
     List<VFileEvent> createEvents = Collections.singletonList(new VFileCreateEvent(this, dir, "file.txt", false, attributes, null, null));
     List<VFileEvent> deleteEvents = Collections.singletonList(new VFileDeleteEvent(this, f));
 
-    PersistentFSImpl persistentFS = (PersistentFSImpl)ManagingFS.getInstance();
+    PersistentFSImpl persistentFS = (PersistentFSImpl)PersistentFS.getInstance();
 
     Benchmark.newBenchmark(myTestName, () -> {
         WriteAction.runAndWait(() -> {

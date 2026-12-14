@@ -50,7 +50,7 @@ final class LoadAllVfsStoredContentsAction extends AnAction implements DumbAware
     count.set(0);
     totalSize.set(0);
     application.runProcessWithProgressSynchronously(() -> {
-      PersistentFS vfs = (PersistentFS)application.getComponent(ManagingFS.class);
+      PersistentFS vfs = PersistentFS.getInstance();
       VirtualFile[] roots = vfs.getRoots();
       for (VirtualFile root : roots) {
         iterateCached(root);

@@ -15,6 +15,7 @@ import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.newvfs.ManagingFS;
+import com.intellij.openapi.vfs.newvfs.persistent.PersistentFS;
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFSImpl;
 import com.intellij.psi.search.FilenameIndex;
 import com.intellij.util.ThrowableRunnable;
@@ -169,7 +170,7 @@ final class FileBasedIndexDataInitialization extends IndexDataInitializer<FileBa
     Disposable shutdownIndexesTask = new ShutdownTaskAsDisposable();
     ApplicationManager.getApplication().addApplicationListener(new MyApplicationListener(fileBasedIndex), shutdownIndexesTask);
 
-    PersistentFSImpl pFS = (PersistentFSImpl)ManagingFS.getInstance();
+    PersistentFSImpl pFS = (PersistentFSImpl)PersistentFS.getInstance();
     Disposer.register(pFS, shutdownIndexesTask);
     //Generally, Index will be shutdown by Disposer -- but to be sure, we'll register a shutdown task also:
     myFileBasedIndex.setUpShutDownTask();
