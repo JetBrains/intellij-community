@@ -281,11 +281,11 @@ public abstract class Breakpoint<P extends JavaBreakpointProperties> implements 
   protected String getStackTrace(SuspendContextImpl suspendContext) {
     StringBuilder builder = new StringBuilder(JavaDebuggerBundle.message("status.line.breakpoint.reached.full.trace"));
     try {
-      List<StackFrameItem> asyncStack = null;
       for (StackFrameProxyImpl frameProxy : suspendContext.getThread().forceFrames()) {
         Location location = frameProxy.location();
         builder.append("\n\t").append(ThreadDumpAction.renderLocation(location));
         if (Registry.is("debugger.log.async.stacks")) {
+          var asyncStack = AsyncStacksUtils.getAgentRelatedStack(frameProxy, suspendContext);
           if (asyncStack != null) {
             StreamEx.of(asyncStack).prepend((StackFrameItem)null).forEach(s -> {
               builder.append("\n\t");
@@ -298,7 +298,6 @@ public abstract class Breakpoint<P extends JavaBreakpointProperties> implements 
             });
             break;
           }
-          asyncStack = AsyncStacksUtils.getAgentRelatedStack(frameProxy, suspendContext);
         }
       }
     }

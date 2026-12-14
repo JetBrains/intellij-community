@@ -574,6 +574,18 @@ class DebuggerTestFixture internal constructor(
     }
   }
 
+  /** Steps over in the XDebugger session on the EDT. It prints the location first when [logAllCommands] is `true`. */
+  fun stepOver() {
+    SwingUtilities.invokeLater {
+      if (logAllCommands) {
+        printContext("Stepping over ", debugProcess!!.debuggerContext)
+      }
+      val session = debuggerSession!!.xDebugSession
+      assertNotNull(session)
+      session!!.stepOver(false)
+    }
+  }
+
   private fun throwExceptionsIfAny() {
     synchronized(exceptions) {
       try {

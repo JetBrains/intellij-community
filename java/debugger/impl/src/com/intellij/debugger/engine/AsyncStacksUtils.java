@@ -54,8 +54,8 @@ public final class AsyncStacksUtils {
   }
 
   private static @Nullable DebuggerAgentProvider getEnabledAgent() {
-    var provider = DebuggerAgentProvider.getInstance();
-    return provider != null && DebuggerSettings.getInstance().INSTRUMENTING_AGENT ? provider : null;
+    if (!DebuggerSettings.getInstance().INSTRUMENTING_AGENT) return null;
+    return DebuggerAgentProvider.getInstance();
   }
 
   public static boolean isAgentAvailable() {
@@ -74,7 +74,8 @@ public final class AsyncStacksUtils {
    */
   public static @Nullable List<@Nullable StackFrameItem> getAgentRelatedStack(@NotNull StackFrameProxyImpl frame, @NotNull SuspendContextImpl suspendContext) {
     var provider = getEnabledAgent();
-    return provider == null ? null : provider.getRelatedStack(frame, suspendContext);
+    if (provider == null) return null;
+    return provider.getRelatedStack(frame, suspendContext);
   }
 
   /**
@@ -124,9 +125,8 @@ public final class AsyncStacksUtils {
 
   public static void setupAgent(DebugProcessImpl process) {
     var provider = getEnabledAgent();
-    if (provider != null) {
-      provider.setupAsyncStackAgent(process);
-    }
+    if (provider == null) return;
+    provider.setupAsyncStackAgent(process);
   }
 
   public static int getMaxStackLength() {
@@ -150,9 +150,8 @@ public final class AsyncStacksUtils {
                                       @Nullable Disposable disposable,
                                       boolean matchWithExecutionTarget) {
     var provider = getEnabledAgent();
-    if (provider != null) {
-      provider.addDebuggerAgent(parameters, project, checkJdkVersion, disposable, matchWithExecutionTarget);
-    }
+    if (provider == null) return;
+    provider.addDebuggerAgent(parameters, project, checkJdkVersion, disposable, matchWithExecutionTarget);
   }
 
   private static class ThrottledStackFrameItem extends StackFrameItem {

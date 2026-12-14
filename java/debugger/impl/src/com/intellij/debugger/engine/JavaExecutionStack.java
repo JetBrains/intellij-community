@@ -315,8 +315,7 @@ public class JavaExecutionStack extends XExecutionStack {
     private final XStackFrameContainer myContainer;
     private int myAdded;
     private final int mySkip;
-    private final List<? extends StackFrameItem> myAsyncStack;
-    private final List<? extends StackFrameItem> myCreationStack;
+    private final List<? extends StackFrameItem> myRelatedStack;
     private int myAddedAsync;
     private boolean mySeparator;
 
@@ -326,23 +325,21 @@ public class JavaExecutionStack extends XExecutionStack {
     private final List<XStackFrame> myHiddenFrames;
 
     private AppendFrameCommand(SuspendContextImpl suspendContext,
-                       @Nullable Iterator<StackFrameProxyImpl> stackFramesIterator,
-                       XStackFrameContainer container,
-                       int added,
-                       int skip,
-                       List<XStackFrame> hiddenFrames,
-                       @Nullable List<? extends StackFrameItem> asyncStack,
-                       @Nullable List<? extends StackFrameItem> creationStack,
-                       int addedAsync,
-                       boolean separator) {
+                               @Nullable Iterator<StackFrameProxyImpl> stackFramesIterator,
+                               XStackFrameContainer container,
+                               int added,
+                               int skip,
+                               List<XStackFrame> hiddenFrames,
+                               @Nullable List<? extends StackFrameItem> relatedStack,
+                               int addedAsync,
+                               boolean separator) {
       super(suspendContext);
       myStackFramesIterator = stackFramesIterator;
       myContainer = container;
       myAdded = added;
       mySkip = skip;
       myHiddenFrames = hiddenFrames;
-      myAsyncStack = asyncStack;
-      myCreationStack = creationStack;
+      myRelatedStack = relatedStack;
       myAddedAsync = addedAsync;
       mySeparator = separator;
     }
@@ -352,7 +349,7 @@ public class JavaExecutionStack extends XExecutionStack {
                        XStackFrameContainer container,
                        int added,
                        int firstFrameIndex) {
-      this(suspendContext, iterator, container, added, firstFrameIndex, new SmartList<>(), null, null, 0, true);
+      this(suspendContext, iterator, container, added, firstFrameIndex, new SmartList<>(), null, 0, true);
     }
 
     @Override
@@ -433,14 +430,7 @@ public class JavaExecutionStack extends XExecutionStack {
             }
           }
 
-          // replace the rest with the related stack (if available)
-          if (myAsyncStack != null) {
-            schedule(suspendContext, null, myAsyncStack, null, true);
-            return;
-          }
-
-          List<StackFrameItem> relatedStack = null;
-          var creationStack = myCreationStack;
+          var creationStack = myRelatedStack;
           XStackFrame topFrame = ContainerUtil.getFirstItem(frames);
           JavaDebugProcess xdebugProcess = suspendContext.getDebugProcess().getXdebugProcess();
           if (xdebugProcess != null &&
@@ -450,17 +440,18 @@ public class JavaExecutionStack extends XExecutionStack {
               creationStack = DebugUtilsKt.computeSafeIfAny(CreationStackTraceProvider.EP,
                                                                  p -> p.getCreationStackTrace(frame, suspendContext));
             }
-            relatedStack = DebugUtilsKt.computeSafeIfAny(AsyncStackTraceProvider.EP,
-                                                              p -> p.getAsyncStackTrace(frame, suspendContext));
+            var relatedStack = DebugUtilsKt.computeSafeIfAny(AsyncStackTraceProvider.EP,
+                                                            p -> p.getAsyncStackTrace(frame, suspendContext));
+            if (relatedStack == null) {
+              relatedStack = AsyncStacksUtils.getAgentRelatedStack(frameProxy, suspendContext);
+            }
             if (relatedStack != null) {
-              schedule(suspendContext, null, relatedStack, null, true);
+              schedule(suspendContext, null, relatedStack, true);
               return;
             }
-            // append agent stack after the next frame
-            relatedStack = AsyncStacksUtils.getAgentRelatedStack(frameProxy, suspendContext);
           }
 
-          schedule(suspendContext, myStackFramesIterator, relatedStack, creationStack, false);
+          schedule(suspendContext, myStackFramesIterator, creationStack, false);
         }).exceptionally(error -> {
           var cause = DebuggerUtilsAsync.unwrap(error);
           if (framesAsync.isCompletedExceptionally() &&
@@ -473,11 +464,8 @@ public class JavaExecutionStack extends XExecutionStack {
           return DebuggerUtilsAsync.logError(error);
         });
       }
-      else if (myAsyncStack != null && myAddedAsync < myAsyncStack.size()) {
-        appendRelatedStack(suspendContext, myAsyncStack.subList(myAddedAsync, myAsyncStack.size()));
-      }
-      else if (myCreationStack != null && myAddedAsync < myCreationStack.size()) {
-        appendRelatedStack(suspendContext, myCreationStack.subList(myAddedAsync, myCreationStack.size()));
+      else if (myRelatedStack != null && myAddedAsync < myRelatedStack.size()) {
+        appendRelatedStack(suspendContext, myRelatedStack.subList(myAddedAsync, myRelatedStack.size()));
       }
       else {
         addStackFrames(Collections.emptyList(), true);
@@ -486,12 +474,11 @@ public class JavaExecutionStack extends XExecutionStack {
 
     private void schedule(@NotNull SuspendContextImpl suspendContext,
                           @Nullable Iterator<StackFrameProxyImpl> stackFramesIterator,
-                          @Nullable List<? extends StackFrameItem> asyncStackFrames,
-                          @Nullable List<? extends StackFrameItem> creationStackFrames,
+                          @Nullable List<? extends StackFrameItem> relatedStack,
                           boolean separator) {
       suspendContext.getManagerThread().schedule(
         new AppendFrameCommand(suspendContext, stackFramesIterator, myContainer,
-                               myAdded, mySkip, myHiddenFrames, asyncStackFrames, creationStackFrames, myAddedAsync, separator));
+                               myAdded, mySkip, myHiddenFrames, relatedStack, myAddedAsync, separator));
     }
 
     void appendRelatedStack(@NotNull SuspendContextImpl suspendContext, List<? extends StackFrameItem> asyncStack) {
@@ -550,7 +537,7 @@ public class JavaExecutionStack extends XExecutionStack {
           }
         }
       }
-      schedule(suspendContext, null, myAsyncStack, myCreationStack, mySeparator);
+      schedule(suspendContext, null, myRelatedStack, mySeparator);
     }
   }
 
