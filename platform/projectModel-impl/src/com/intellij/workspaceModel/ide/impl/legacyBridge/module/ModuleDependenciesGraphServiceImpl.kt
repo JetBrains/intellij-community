@@ -53,6 +53,7 @@ internal class ModuleDependenciesGraphServiceImpl(project: Project): ModuleDepen
 
     override fun getModuleDependants(module: ModuleEntity): Collection<ModuleEntity> {
       val result = HashSet<ModuleEntity>()
+      val queued = HashSet<ModuleEntity>()
       val queue = ArrayDeque<ModuleEntity>()
       queue.add(module)
 
@@ -61,7 +62,9 @@ internal class ModuleDependenciesGraphServiceImpl(project: Project): ModuleDepen
         val edges = loaded.moduleDirectDependents[current.symbolicId] ?: continue
 
         for (edge in edges) {
-          if (result.add(edge.dependent) && edge.exported) {
+          result.add(edge.dependent)
+          // An edge that is not exported can add a dependant to the result, so the queue has its own set.
+          if (edge.exported && queued.add(edge.dependent)) {
             queue.add(edge.dependent)
           }
         }

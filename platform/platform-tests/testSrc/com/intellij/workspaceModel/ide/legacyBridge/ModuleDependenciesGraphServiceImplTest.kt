@@ -1,15 +1,23 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide.legacyBridge
 
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.roots.DependencyScope
+import com.intellij.openapi.roots.LibraryOrderEntry
+import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
+import com.intellij.platform.workspace.jps.entities.InheritedSdkDependency
+import com.intellij.platform.workspace.jps.entities.LibraryDependency
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
+import com.intellij.platform.workspace.jps.entities.SdkDependency
 import com.intellij.projectModel.ModuleDependenciesGraphService
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.rules.ProjectModelExtension
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
@@ -299,6 +307,104 @@ class ModuleDependenciesGraphServiceImplTest {
     assertThat(exportedGraph.getModuleDependants(moduleAEntity).map { it.name }.toList())
       .describedAs("getIn() should return direct dependents even when not exported")
       .containsExactlyInAnyOrder("module-b", "module-c")
+  }
+
+  @Test
+  fun `module with one exported path and one path that is not exported passes its dependants on`() {
+    // base ← left (exported) ← first (NOT exported)
+    // base ← right (exported) ← first (exported) ← first-top
+    // The second group has the export flags the other way, so the result does not depend on the order of the search.
+    // base ← left (exported) ← second (exported) ← second-top
+    // base ← right (exported) ← second (NOT exported)
+    val base = projectModel.createModule("base")
+    val left = projectModel.createModule("left")
+    val right = projectModel.createModule("right")
+    val first = projectModel.createModule("first")
+    val firstTop = projectModel.createModule("first-top")
+    val second = projectModel.createModule("second")
+    val secondTop = projectModel.createModule("second-top")
+
+    ModuleRootModificationUtil.addDependency(left, base, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(right, base, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(first, left, DependencyScope.COMPILE, false)
+    ModuleRootModificationUtil.addDependency(first, right, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(firstTop, first)
+    ModuleRootModificationUtil.addDependency(second, left, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(second, right, DependencyScope.COMPILE, false)
+    ModuleRootModificationUtil.addDependency(secondTop, second)
+
+    val baseEntity = base.findModuleEntity()!!
+
+    assertThat(graph.getModuleDependenciesGraph().getModuleDependants(baseEntity).map { it.name })
+      .describedAs("Each top module gets `base` through the exported path of the module below it")
+      .containsExactlyInAnyOrder("left", "right", "first", "first-top", "second", "second-top")
+  }
+
+  @Test
+  fun `library dependants have the order number of the library dependency`() {
+    val library = projectModel.addProjectLevelLibrary("lib")
+    val user = projectModel.createModule("user")
+    val other = projectModel.createModule("other")
+    projectModel.createModule("unrelated")
+    ModuleRootModificationUtil.addDependency(user, other)
+    ModuleRootModificationUtil.addDependency(user, library)
+
+    val libraryId = user.findModuleEntity()!!.dependencies.filterIsInstance<LibraryDependency>().single().library
+    val dependants = graph.getModuleDependenciesGraph().getLibraryOrSdkDependants(libraryId)
+
+    assertThat(dependants.keys.map { it.name }).containsExactly("user")
+    val orderEntry = runReadActionBlocking { ModuleRootManager.getInstance(user).orderEntries[dependants.values.single()] }
+    assertThat(orderEntry).isInstanceOf(LibraryOrderEntry::class.java)
+    assertThat((orderEntry as LibraryOrderEntry).libraryName).isEqualTo("lib")
+  }
+
+  @Test
+  fun `module with two dependencies on one library has the order number of the first dependency`() {
+    val library = projectModel.addProjectLevelLibrary("lib")
+    val user = projectModel.createModule("user")
+    ModuleRootModificationUtil.updateModel(user) { model ->
+      model.addLibraryEntry(library)
+      model.addLibraryEntry(library)
+    }
+
+    val dependencies = user.findModuleEntity()!!.dependencies
+    val libraryId = dependencies.filterIsInstance<LibraryDependency>().first().library
+    assertThat(dependencies.count { it is LibraryDependency && it.library == libraryId }).isEqualTo(2)
+
+    assertThat(graph.getModuleDependenciesGraph().getLibraryOrSdkDependants(libraryId))
+      .containsExactly(entry(user.findModuleEntity()!!.symbolicId, dependencies.indexOfFirst { it is LibraryDependency }))
+  }
+
+  @Test
+  fun `library without a dependency of a module has no dependants`() {
+    val library = projectModel.addProjectLevelLibrary("lib")
+    val user = projectModel.createModule("user")
+    ModuleRootModificationUtil.addDependency(user, library)
+    val libraryId = user.findModuleEntity()!!.dependencies.filterIsInstance<LibraryDependency>().single().library
+
+    ModuleRootModificationUtil.updateModel(user) { model -> model.removeOrderEntry(model.findLibraryOrderEntry(library)!!) }
+
+    assertThat(graph.getModuleDependenciesGraph().getLibraryOrSdkDependants(libraryId))
+      .describedAs("The graph follows the change of the dependencies")
+      .isEmpty()
+  }
+
+  @Test
+  fun `SDK dependants are the modules with their own SDK dependency`() {
+    val sdk = projectModel.addSdk("sdk")
+    runWriteActionAndWait { projectModel.projectRootManager.projectSdk = sdk }
+    val own = projectModel.createModule("own")
+    val inheriting = projectModel.createModule("inheriting")
+    ModuleRootModificationUtil.setModuleSdk(own, sdk)
+    ModuleRootModificationUtil.setSdkInherited(inheriting)
+
+    val ownDependencies = own.findModuleEntity()!!.dependencies
+    val sdkId = ownDependencies.filterIsInstance<SdkDependency>().single().sdk
+    assertThat(inheriting.findModuleEntity()!!.dependencies).contains(InheritedSdkDependency)
+
+    assertThat(graph.getModuleDependenciesGraph().getLibraryOrSdkDependants(sdkId))
+      .describedAs("A module that inherits the SDK of the project has no dependency on the SDK itself")
+      .containsExactly(entry(own.findModuleEntity()!!.symbolicId, ownDependencies.indexOfFirst { it is SdkDependency }))
   }
 
   @Test
