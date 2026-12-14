@@ -15,9 +15,9 @@ import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilityDataParser
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilitySupportUpdater
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
-import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -317,17 +317,17 @@ class GradleJvmSupportMatricesTest {
   }
 
   @Test
-  fun `test Gradle version format`() {
-    assertSupportedGradleVersion("6.0.1") { minOrNull() }
-    assertSupportedGradleVersion("6.9.4") { maxOrNull() }
-    assertSupportedGradleVersion("7.0.2") { minOrNull() }
-    assertSupportedGradleVersion("7.6.6") { maxOrNull() }
-    assertSupportedGradleVersion("8.0.2") { minOrNull() }
-    assertSupportedGradleVersion("8.14.8") { maxOrNull() }
-    assertSupportedGradleVersion("9.0.0") { minOrNull() }
-    assertSupportedGradleVersion("9.9.3") { maxOrNull() }
-
-    assertSupportedGradleVersion(LATEST_GRADLE_VERSION) { maxOrNull() }
+  fun `test Gradle versions match Gradle release names`() {
+    for (gradleVersion in GradleJvmSupportMatrix.getInstance().state!!.supportedGradleVersions) {
+      val components = gradleVersion.split('.')
+      if (GradleVersion.version(gradleVersion).majorVersion >= 9) {
+        assertEquals(3, components.size)
+      }
+      else {
+        assertTrue(components.size in 2..3)
+        assertNotEquals("0", components.getOrNull(2))
+      }
+    }
   }
 }
 
@@ -350,15 +350,3 @@ private fun suggestOldestSupportedGradleVersion(javaVersion: Int): String? =
 
 private fun suggestOldestSupportedJavaVersion(gradleVersion: String): Int? =
   GradleJvmSupportMatrix.suggestOldestSupportedJavaVersion(GradleVersion.version(gradleVersion))?.feature
-
-private fun assertSupportedGradleVersion(gradleVersion: String, chooseGradleVersion: List<GradleVersion>.() -> GradleVersion?) {
-  val expectedGradleVersion = GradleVersion.version(gradleVersion)
-  val allSupportedGradleVersions = GradleJvmSupportMatrix.getAllSupportedGradleVersionsByIdea()
-  val actualGradleVersions = allSupportedGradleVersions
-    .filter { it.majorVersion == expectedGradleVersion.majorVersion }
-  Assertions.assertEquals(expectedGradleVersion, actualGradleVersions.chooseGradleVersion()) {
-    "Incorrect Gradle version format\n" +
-    "All supported versions = $allSupportedGradleVersions\n" +
-    "Chosen versions = $actualGradleVersions\n"
-  }
-}
