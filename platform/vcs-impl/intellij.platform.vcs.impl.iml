@@ -107,5 +107,6 @@
     <orderEntry type="module" module-name="intellij.platform.util.annotations" />
     <orderEntry type="module" module-name="intellij.platform.rpc.topics" />
     <orderEntry type="module" module-name="intellij.platform.vcs.patch.lang" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.patch.shared" />
   </component>
 </module>

@@ -9,6 +9,10 @@ import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.highlighter.EditorHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
+import com.intellij.openapi.vcs.changes.patch.tool.PatchViewerHighlighters.createSideBySideViewerHighlighter
+import com.intellij.openapi.vcs.changes.patch.tool.PatchViewerHighlighters.createUnifiedViewerHighlighter
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.Piece
+import com.intellij.platform.vcs.patch.shared.highlighting.viewer.PatchViewerHighlighter
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.CoroutineScope
@@ -180,7 +184,7 @@ class PatchViewerHighlighterTest {
     val patch = patch(TWO_HUNK_PATCH)
     val state = SideBySidePatchChangeBuilder().build(patch.hunks)
     val scheme = EditorColorsManager.getInstance().globalScheme
-    val highlighter = PatchViewerHighlighter.createSideBySideViewerHighlighter(null, scheme, patch, state, side, this)
+    val highlighter = createSideBySideViewerHighlighter(null, scheme, patch, state, side, this)
     val text = side.select(state.patchContent1, state.patchContent2).toString()
     highlighter.setText(text)
     highlighter.awaitHighlighting()
@@ -209,7 +213,7 @@ class PatchViewerHighlighterTest {
     val patch = patch(patchText)
     val state = PatchChangeBuilder().build(patch.hunks)
     val scheme = EditorColorsManager.getInstance().globalScheme
-    return state.patchContent.toString() to PatchViewerHighlighter.createUnifiedViewerHighlighter(null, scheme, patch, state, cs)
+    return state.patchContent.toString() to createUnifiedViewerHighlighter(null, scheme, patch, state, cs)
   }
 
   private fun pieces(highlighter: EditorHighlighter, text: String): List<Piece> {

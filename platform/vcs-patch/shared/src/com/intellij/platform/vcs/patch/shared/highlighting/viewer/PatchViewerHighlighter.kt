@@ -1,5 +1,5 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.openapi.vcs.changes.patch.tool
+package com.intellij.platform.vcs.patch.shared.highlighting.viewer
 
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.diff.tools.util.text.LineOffsetsUtil
@@ -19,8 +19,12 @@ import com.intellij.openapi.editor.highlighter.HighlighterIterator
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.limits.FileSizeLimit
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLine
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkSection
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.Piece
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceIterator
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
 import com.intellij.util.PathUtil
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
@@ -33,8 +37,8 @@ import org.jetbrains.annotations.TestOnly
 
 /**
  * Colors the code of the hunks in the document of a patch diff viewer.
- * The unified viewer uses one highlighter from [createUnifiedViewerHighlighter].
- * The side-by-side viewer uses one highlighter per editor from [createSideBySideViewerHighlighter].
+ * The unified viewer uses one highlighter from `createUnifiedViewerHighlighter`.
+ * The side-by-side viewer uses one highlighter per editor from `createSideBySideViewerHighlighter`.
  *
  * The document holds the hunk lines without a prefix, and a line break after each line.
  * [lineKindAt] gives the kind of each line. A line with a null kind is a separator.
@@ -177,47 +181,6 @@ class PatchViewerHighlighter(
     fun viewerFileName(patch: FilePatch, side: Side): String? {
       val name = side.select(patch.beforeName ?: patch.afterName, patch.afterName ?: patch.beforeName) ?: return null
       return PathUtil.getFileName(name).takeIf { it.isNotEmpty() }
-    }
-
-    /**
-     * Creates the highlighter of the unified viewer.
-     * The kinds of the lines come from the hunks and the separators of [state].
-     */
-    fun createUnifiedViewerHighlighter(
-      project: Project?,
-      scheme: EditorColorsScheme,
-      patch: FilePatch,
-      state: PatchChangeBuilder.PatchState,
-      cs: CoroutineScope,
-    ): PatchViewerHighlighter {
-      val kinds = Array<PatchLine.Type?>(StringUtil.countNewLines(state.patchContent) + 1) { PatchLine.Type.CONTEXT }
-      for (hunk in state.hunks) {
-        for (line in hunk.patchDeletionRange.start until hunk.patchDeletionRange.end) kinds[line] = PatchLine.Type.REMOVE
-        for (line in hunk.patchInsertionRange.start until hunk.patchInsertionRange.end) kinds[line] = PatchLine.Type.ADD
-      }
-      val separatorLines = state.separatorLines
-      for (index in separatorLines.indices) kinds[separatorLines.getInt(index)] = null
-      return PatchViewerHighlighter(project, scheme, viewerFileName(patch, Side.RIGHT), { line -> kinds.getOrNull(line) }, unified = true, cs)
-    }
-
-    /**
-     * Creates the highlighter of the editor on [side] of the side-by-side viewer.
-     * The separators come from [state], and each other line is a context line of a one-side section.
-     */
-    fun createSideBySideViewerHighlighter(
-      project: Project?,
-      scheme: EditorColorsScheme,
-      patch: FilePatch,
-      state: SideBySidePatchChangeBuilder.SideBySidePatchState,
-      side: Side,
-      cs: CoroutineScope,
-    ): PatchViewerHighlighter {
-      val content = side.select(state.patchContent1, state.patchContent2)
-      val separatorLines = side.select(state.separatorLines1, state.separatorLines2)
-      val separators = BooleanArray(StringUtil.countNewLines(content) + 1)
-      for (index in separatorLines.indices) separators[separatorLines.getInt(index)] = true
-      val lineKindAt = { line: Int -> if (separators.getOrElse(line) { false }) null else PatchLine.Type.CONTEXT }
-      return PatchViewerHighlighter(project, scheme, viewerFileName(patch, side), lineKindAt, unified = false, cs)
     }
   }
 }

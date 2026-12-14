@@ -115,6 +115,7 @@ jvm_library(
         "//platform/util/annotations",
         "//platform/remote-topics/shared:rpc-topics",
         "//platform/vcs-patch/lang",
+        "//platform/vcs-patch/shared",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.impl` end

@@ -31,6 +31,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vcs.changes.patch.tool.PatchChangeBuilder.Companion.computeInnerDifferences
 import com.intellij.openapi.vcs.changes.patch.tool.PatchChangeBuilder.Hunk
+import com.intellij.openapi.vcs.changes.patch.tool.PatchViewerHighlighters.createUnifiedViewerHighlighter
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import it.unimi.dsi.fastutil.ints.IntConsumer
@@ -122,7 +123,7 @@ internal class PatchDiffViewer(
 
     val patchDocument: Document = editor.getDocument()
     runWriteAction { patchDocument.setText(state.patchContent.toString()) }
-    editor.highlighter = PatchViewerHighlighter.createUnifiedViewerHighlighter(project, editor.colorsScheme, diffRequest.patch, state, cs)
+    editor.highlighter = createUnifiedViewerHighlighter(project, editor.colorsScheme, diffRequest.patch, state, cs)
 
     editor.getGutter().setLineNumberConverter(
       LineNumberConverterAdapter(state.lineConvertor1.createConvertor()),

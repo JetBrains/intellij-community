@@ -54,6 +54,7 @@ import com.intellij.openapi.progress.DumbProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vcs.changes.patch.tool.PatchChangeBuilder.PatchSideChange
+import com.intellij.openapi.vcs.changes.patch.tool.PatchViewerHighlighters.createSideBySideViewerHighlighter
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.DirtyUI
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -197,8 +198,8 @@ internal class SideBySidePatchDiffViewer(
     val document2 = editor2.document
     runWriteAction { document1.setText(state.patchContent1.toString()) }
     runWriteAction { document2.setText(state.patchContent2.toString()) }
-    editor1.highlighter = PatchViewerHighlighter.createSideBySideViewerHighlighter(project, editor1.colorsScheme, diffRequest.patch, state, Side.LEFT, cs)
-    editor2.highlighter = PatchViewerHighlighter.createSideBySideViewerHighlighter(project, editor2.colorsScheme, diffRequest.patch, state, Side.RIGHT, cs)
+    editor1.highlighter = createSideBySideViewerHighlighter(project, editor1.colorsScheme, diffRequest.patch, state, Side.LEFT, cs)
+    editor2.highlighter = createSideBySideViewerHighlighter(project, editor2.colorsScheme, diffRequest.patch, state, Side.RIGHT, cs)
 
     editor1.getGutter().setLineNumberConverter(
       LineNumberConverterAdapter(state.lineConvertor1.createConvertor())

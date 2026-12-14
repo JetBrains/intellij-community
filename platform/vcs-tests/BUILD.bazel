@@ -151,6 +151,7 @@ jvm_library(
         "//platform/diff-impl/tests/testFramework",
         "//platform/lang-api:lang",
         "//platform/diff-api:diff",
+        "//platform/vcs-patch/shared",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.tests` end
