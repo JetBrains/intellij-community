@@ -46,14 +46,16 @@ class K2MppRegressionTests : AbstractKotlinMppGradleImportingTest(), ReferenceTa
                     "A `KaLibrary` containing CInterop definitions should be a KLib-based one but was ${kaModule}",
                     kaModule.getKotlinLibraries(myProject).isNotEmpty()
                 )
-                val vFile = referencedDeclaration.containingKtFile.virtualFile
-                val psiFile = vFile.toPsiFile(myProject)!!
-                val editor = EditorHelper.openInEditor(referencedDeclaration.containingKtFile)
-                CodeInsightTestFixtureImpl.instantiateAndRun(
-                    psiFile, editor,
-                    /* toIgnore = */ intArrayOf(),
-                    /* canChangeDocument = */ false,
-                )
+                val file = referencedDeclaration.containingKtFile
+                val psiFile = file.virtualFile.toPsiFile(myProject)!!
+                val editor = EditorHelper.openInEditor(file)
+                Runnable {
+                    CodeInsightTestFixtureImpl.instantiateAndRun(
+                        psiFile, editor,
+                        /* toIgnore = */ intArrayOf(),
+                        /* canChangeDocument = */ false,
+                    )
+                }
             }
         }
     }

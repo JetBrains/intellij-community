@@ -2,6 +2,7 @@
 
 package org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers
 
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.editor.Editor
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.ProjectScope
@@ -18,13 +19,16 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 
 interface ReferenceTargetCheckerDsl {
-    fun TestConfigurationDslScope.checkReference(check: (referencedDeclaration: KtDeclaration) -> Unit) {
-        writeAccess.getConfiguration(ReferenceTargetChecker).checkReferencedDeclaration = check
+    /**
+     * Prepares the check on the EDT. The returned check runs on the test thread.
+     */
+    fun TestConfigurationDslScope.checkReference(prepareCheck: (referencedDeclaration: KtDeclaration) -> Runnable) {
+        writeAccess.getConfiguration(ReferenceTargetChecker).prepareReferenceCheck = prepareCheck
     }
 }
 
 class ReferenceTargetCheckerConfig {
-    var checkReferencedDeclaration: (referencedDeclaration: KtDeclaration) -> Unit = { }
+    var prepareReferenceCheck: ((referencedDeclaration: KtDeclaration) -> Runnable)? = null
 }
 
 object ReferenceTargetChecker : TestFeatureWithFileMarkup<ReferenceTargetCheckerConfig> {
@@ -33,11 +37,14 @@ object ReferenceTargetChecker : TestFeatureWithFileMarkup<ReferenceTargetChecker
     }
 
     override fun KotlinSyncTestsContext.afterImport() {
-        runInEdtAndGet {
-            val allKotlinFiles = FileTypeIndex.getFiles(KotlinFileType.INSTANCE, ProjectScope.getProjectScope(testProject))
-            for (virtualFile in allKotlinFiles) {
+        val allKotlinFiles = runReadActionBlocking {
+            FileTypeIndex.getFiles(KotlinFileType.INSTANCE, ProjectScope.getProjectScope(testProject))
+        }
+        val prepareReferenceCheck = testConfiguration.getConfiguration(ReferenceTargetChecker).prepareReferenceCheck
+        for (virtualFile in allKotlinFiles) {
+            val check = runInEdtAndGet {
                 codeInsightTestFixture.openFileInEditor(virtualFile)
-                if (codeInsightTestFixture.caretOffset == 0) continue
+                if (codeInsightTestFixture.caretOffset == 0) return@runInEdtAndGet null
 
                 val caretElement = codeInsightTestFixture.file.findElementAt(codeInsightTestFixture.caretOffset)
                     ?: error("No element at caret in the file '$virtualFile'")
@@ -46,9 +53,10 @@ object ReferenceTargetChecker : TestFeatureWithFileMarkup<ReferenceTargetChecker
                 val element = referenceExpression.mainReference.resolve() as KtElement
                 val navigationElement = element.navigationElement as? KtDeclaration
                     ?: error("Expected reference target to be declaration, but got ${element.javaClass} instead")
-
-                testConfiguration.getConfiguration(ReferenceTargetChecker).checkReferencedDeclaration(navigationElement)
+                prepareReferenceCheck?.invoke(navigationElement)
             }
+
+            check?.run()
         }
     }
 

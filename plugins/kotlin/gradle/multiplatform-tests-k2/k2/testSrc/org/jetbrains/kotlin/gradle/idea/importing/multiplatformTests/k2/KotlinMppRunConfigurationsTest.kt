@@ -115,10 +115,10 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
              */
             runAfterTestExecution {
                 val nativeTestFile = myProjectRoot.findFile("src/nativeTest/kotlin/NativeTest.kt") ?: error("Missing 'NativeTest.kt'")
+                runInEdtAndWait(writeIntent = false) { TestDaemonCodeAnalyzerImpl(myProject).waitForTermination() }
+                runInEdtAndWait { codeInsightTestFixture.openFileInEditor(nativeTestFile) }
+                codeInsightTestFixture.doHighlighting()
                 runInEdtAndWait {
-                    TestDaemonCodeAnalyzerImpl(myProject).waitForTermination()
-                    codeInsightTestFixture.openFileInEditor(nativeTestFile)
-                    codeInsightTestFixture.doHighlighting()
                     val psi = PsiManager.getInstance(myProject).findFile(nativeTestFile) ?: error("Missing 'NativeTest.kt' PsiFile")
                     val document = PsiDocumentManager.getInstance(myProject).getDocument(psi) ?: error("Missing 'NativeTest.kt' Document")
                     val lineMarkers = getDisplayedLineMarkers(document, myProject)
@@ -161,10 +161,10 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
              */
             runAfterTestExecution {
                 val nativeTestFile = myProjectRoot.findFile("src/commonTest/kotlin/CommonTest.kt") ?: error("Missing 'CommonTest.kt'")
+                runInEdtAndWait(writeIntent = false) { TestDaemonCodeAnalyzerImpl(myProject).waitForTermination() }
+                runInEdtAndWait { codeInsightTestFixture.openFileInEditor(nativeTestFile) }
+                codeInsightTestFixture.doHighlighting()
                 runInEdtAndWait {
-                    TestDaemonCodeAnalyzerImpl(myProject).waitForTermination()
-                    codeInsightTestFixture.openFileInEditor(nativeTestFile)
-                    codeInsightTestFixture.doHighlighting()
                     val psi = PsiManager.getInstance(myProject).findFile(nativeTestFile) ?: error("Missing 'CommonTest.kt' PsiFile")
                     val document = PsiDocumentManager.getInstance(myProject).getDocument(psi) ?: error("Missing 'CommonTest.kt' Document")
                     val lineMarkers = getDisplayedLineMarkers(document, myProject)
