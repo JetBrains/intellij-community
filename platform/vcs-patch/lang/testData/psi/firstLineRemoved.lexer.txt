@@ -1,0 +1,6 @@
+REMOVED_LINE ('- a bullet line')
+WHITE_SPACE ('\n')
+TEXT ('more text')
+WHITE_SPACE ('\n')
+TEXT ('+ not an added line')
+WHITE_SPACE ('\n')

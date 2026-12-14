@@ -1,0 +1,8 @@
+diff --cc a.txt
+index 1,2..3
+--- a/a.txt
++++ b/a.txt
+@@@ -1,1 -1,1 +1,1 @@@
+- a
+ -b
+++c

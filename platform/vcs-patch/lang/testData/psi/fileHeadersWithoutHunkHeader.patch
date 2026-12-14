@@ -1,0 +1,7 @@
+--- a.txt
++++ a.txt
++added
+-removed
+--- b.txt
++++ b.txt
+ context

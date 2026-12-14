@@ -1,0 +1,6 @@
+INDEX_LINE ('Index: only/index.txt')
+WHITE_SPACE ('\n')
+INDEX_LINE ('Index: second/index.txt')
+WHITE_SPACE ('\n')
+COMMAND ('diff --git a/third.txt b/third.txt')
+WHITE_SPACE ('\n')

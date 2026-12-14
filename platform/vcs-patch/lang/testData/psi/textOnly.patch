@@ -1,0 +1,6 @@
+This is not a patch.
+It has no hunk and no header.
+
+Index line without a space: Index:x
+diff-like word: diffuse
+@@not a hunk header

@@ -1,0 +1,12 @@
+PatchFile
+  PatchFileSection(FILE_SECTION)
+    PatchPathLine(PATH_LINE)
+      PsiElement(INDEX_LINE)('Index: only/index.txt')
+  PsiWhiteSpace('\n')
+  PatchFileSection(FILE_SECTION)
+    PatchPathLine(PATH_LINE)
+      PsiElement(INDEX_LINE)('Index: second/index.txt')
+    PsiWhiteSpace('\n')
+    PatchPathLine(PATH_LINE)
+      PsiElement(COMMAND)('diff --git a/third.txt b/third.txt')
+  PsiWhiteSpace('\n')

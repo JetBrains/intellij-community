@@ -1,0 +1,19 @@
+diff --git a/x.png b/x.png
+index 1111111..2222222 100644
+Binary files a/x.png and b/x.png differ
+diff --git a/y.bin b/y.bin
+new file mode 100644
+index 0000000000000000000000000000000000000000..5555555555555555555555555555555555555555
+GIT binary patch
+literal 5
+McmZQzWMXCj0000p02Kl=
+
+literal 0
+HcmV?d00001
+
+diff --git a/z.txt b/z.txt
+--- a/z.txt
++++ b/z.txt
+@@ -1 +1 @@
+-z
++zz

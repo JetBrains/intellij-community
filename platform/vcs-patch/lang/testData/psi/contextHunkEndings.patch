@@ -1,0 +1,19 @@
+*** a.txt
+--- a.txt
+***************
+*** 1 ****
+! a
+--- 1 ----
+! b
+Plain text ends the hunk
+! not a changed line
+***************
+*** 2 ****
+- c
+*** b.txt
+--- b.txt
+***************
+*** 1,2 ****
+  same
+--- 1,2 ----
+  same

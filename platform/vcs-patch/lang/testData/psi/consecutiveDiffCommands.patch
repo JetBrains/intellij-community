@@ -1,0 +1,7 @@
+diff --git a/a.txt b/a.txt
+diff --git a/b.txt b/b.txt
+old mode 100644
+new mode 100755
+diff --git a/c.txt b/c.txt
+--- a/c.txt
++++ b/c.txt

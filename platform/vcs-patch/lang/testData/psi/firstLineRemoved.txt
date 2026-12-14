@@ -1,0 +1,8 @@
+PatchFile
+  PatchHunk(HUNK)
+    PsiElement(REMOVED_LINE)('- a bullet line')
+  PsiWhiteSpace('\n')
+  PsiElement(TEXT)('more text')
+  PsiWhiteSpace('\n')
+  PsiElement(TEXT)('+ not an added line')
+  PsiWhiteSpace('\n')

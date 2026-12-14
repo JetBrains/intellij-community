@@ -1,0 +1,8 @@
+--- a.txt
++++ a.txt
+--- b.txt
++++ b.txt
+@@ -1 +1 @@
+-b
+--- c.txt
++++ c.txt

@@ -1,0 +1,6 @@
+FILE_HEADER ('+++ a.txt')
+WHITE_SPACE ('\n')
+ADDED_LINE ('+added')
+WHITE_SPACE ('\n')
+CONTEXT_LINE (' context')
+WHITE_SPACE ('\n')

@@ -1,0 +1,24 @@
+From 0123456789abcdef0123456789abcdef01234567 Mon Sep 17 00:00:00 2001
+From: Some Author <author@example.com>
+Date: Tue, 1 Dec 2026 12:00:00 +0100
+Subject: [PATCH] fix the thing
+
+- first bullet of the message
++ second bullet of the message
+---
+ src/a.txt                  | 2 +-
+ .../deep/nested/path/b.kt  | 4 ++--
+ image.png                  | Bin 0 -> 12 bytes
+ {old => new}/c.txt         | 0
+ 4 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/a.txt b/src/a.txt
+index 1..2 100644
+--- a/src/a.txt
++++ b/src/a.txt
+@@ -1 +1 @@
+-a
++b
+-- 
+2.40.0
+

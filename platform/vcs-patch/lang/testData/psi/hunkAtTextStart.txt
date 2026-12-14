@@ -1,0 +1,10 @@
+PatchFile
+  PatchHunk(HUNK)
+    PsiElement(CONTEXT_LINE)(' context')
+    PsiWhiteSpace('\n')
+    PsiElement(REMOVED_LINE)('-removed')
+    PsiWhiteSpace('\n')
+    PsiElement(ADDED_LINE)('+added')
+    PsiWhiteSpace('\n')
+    PsiElement(NO_NEWLINE_MARKER)('\ No newline at end of file')
+  PsiWhiteSpace('\n')

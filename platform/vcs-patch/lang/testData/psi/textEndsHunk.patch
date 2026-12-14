@@ -1,0 +1,12 @@
+diff --git a/a.txt b/a.txt
+--- a/a.txt
++++ b/a.txt
+@@ -1 +1 @@
+-a
++b
+Trailing text
+-not a removed line
++not an added line
+ not a context line
+@@ -3 +3 @@ a new hunk after text
+-c

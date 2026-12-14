@@ -1,5 +1,5 @@
 c:com.intellij.openapi.vcs.changes.patch.PatchFileType
-- com.intellij.openapi.fileTypes.FileType
+- com.intellij.openapi.fileTypes.LanguageFileType
 - sf:INSTANCE:com.intellij.openapi.vcs.changes.patch.PatchFileType
 - sf:NAME:java.lang.String
 - getDefaultExtension():java.lang.String
@@ -7,6 +7,5 @@ c:com.intellij.openapi.vcs.changes.patch.PatchFileType
 - getDisplayName():java.lang.String
 - getIcon():javax.swing.Icon
 - getName():java.lang.String
-- isBinary():Z
 - s:isPatchFile(com.intellij.openapi.vfs.VirtualFile):Z
 - s:isPatchFile(java.io.File):Z

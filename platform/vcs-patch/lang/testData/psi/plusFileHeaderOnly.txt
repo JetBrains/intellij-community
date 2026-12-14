@@ -1,0 +1,13 @@
+PatchFile
+  PatchPathLine(PATH_LINE)
+    PsiElement(FILE_HEADER)('+++ a.txt')
+  PsiWhiteSpace('\n')
+  PatchHunk(HUNK)
+    PsiElement(HUNK_HEADER)('@@ -1 +1 @@')
+    PsiWhiteSpace('\n')
+    PsiElement(REMOVED_LINE)('-a')
+    PsiWhiteSpace('\n')
+    PsiElement(ADDED_LINE)('+++ b.txt')
+    PsiWhiteSpace('\n')
+    PsiElement(ADDED_LINE)('+b')
+  PsiWhiteSpace('\n')

@@ -1,0 +1,8 @@
+CONTEXT_LINE (' context')
+WHITE_SPACE ('\n')
+REMOVED_LINE ('-removed')
+WHITE_SPACE ('\n')
+ADDED_LINE ('+added')
+WHITE_SPACE ('\n')
+NO_NEWLINE_MARKER ('\ No newline at end of file')
+WHITE_SPACE ('\n')

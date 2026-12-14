@@ -1,0 +1,9 @@
+*** Begin Patch
+*** Update File: a.txt
+@@
+-a
++b
+@@   
+ c
+-d
+*** End Patch

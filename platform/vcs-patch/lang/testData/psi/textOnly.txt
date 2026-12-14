@@ -1,0 +1,11 @@
+PatchFile
+  PsiElement(TEXT)('This is not a patch.')
+  PsiWhiteSpace('\n')
+  PsiElement(TEXT)('It has no hunk and no header.')
+  PsiWhiteSpace('\n\n')
+  PsiElement(TEXT)('Index line without a space: Index:x')
+  PsiWhiteSpace('\n')
+  PsiElement(TEXT)('diff-like word: diffuse')
+  PsiWhiteSpace('\n')
+  PsiElement(TEXT)('@@not a hunk header')
+  PsiWhiteSpace('\n')

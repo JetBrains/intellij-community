@@ -16,6 +16,7 @@
   </dependencies>
   <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij">
-    <fileType name="PATCH" implementationClass="com.intellij.openapi.vcs.changes.patch.PatchFileType" fieldName="INSTANCE" extensions="diff;patch" />
+    <fileType name="PATCH" implementationClass="com.intellij.openapi.vcs.changes.patch.PatchFileType" fieldName="INSTANCE" language="Patch" extensions="diff;patch" />
+    <lang.parserDefinition language="Patch" implementationClass="com.intellij.platform.vcs.patch.lang.PatchParserDefinition"/>
   </extensions>
 </idea-plugin>

@@ -1,0 +1,21 @@
+Subject: [PATCH] Changes
+---
+Index: src/a.txt
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/src/a.txt b/src/a.txt
+--- a/src/a.txt	(revision 0123456789abcdef)
++++ b/src/a.txt	(date 1700000000000)
+@@ -1,2 +1,2 @@
+-a
++b
+ c
+Index: src/b.txt
+===================================================================
+--- src/b.txt	(revision 1)
++++ src/b.txt	(date 1700000000000)
+@@ -1 +1 @@
+-d
++e
