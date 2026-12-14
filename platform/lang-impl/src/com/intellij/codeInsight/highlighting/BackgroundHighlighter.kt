@@ -19,6 +19,7 @@ import com.intellij.codeInsight.template.TemplateEditingAdapter
 import com.intellij.codeInsight.template.TemplateManager
 import com.intellij.codeInsight.template.TemplateManagerListener
 import com.intellij.codeInsight.template.impl.TemplateManagerUtilBase
+import com.intellij.find.EditorSearchSession
 import com.intellij.find.FindManager
 import com.intellij.find.FindModel
 import com.intellij.find.FindResult
@@ -464,6 +465,9 @@ private fun selectionRangeToFind(editor: Editor): TextRange? {
   if (!caret.hasSelection()) {
     return null
   }
+  if (EditorSearchSession.get(InjectedLanguageEditorUtil.getTopLevelEditor(editor)) != null) {
+    return null
+  }
   return caret.selectionRange
 }
 
@@ -510,9 +514,11 @@ private fun highlightSelection(project: Project, editor: Editor, executor: Execu
     .coalesceBy(HighlightSelectionKey::class.java, editor)
     .expireWhen { document.modificationStamp != stamp || !BackgroundHighlightingUtil.isValidEditor(editor) }
     .finishOnUiThread(ModalityState.nonModal()) { results ->
-      if (!BackgroundHighlightingUtil.isValidEditor(editor)) return@finishOnUiThread
+      if (document.modificationStamp != stamp || selectionRangeToFind(editor) != selectionRange) {
+        return@finishOnUiThread
+      }
       removeSelectionHighlights(editor)
-      if (document.modificationStamp != stamp || results.isEmpty()) {
+      if (results.isEmpty()) {
         return@finishOnUiThread
       }
 
