@@ -9,7 +9,7 @@ import com.intellij.testFramework.RunAll
 import com.intellij.testFramework.fixtures.BuildViewTestFixture
 import com.intellij.util.ThrowableRunnable
 import org.gradle.util.GradleVersion
-import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
+import org.jetbrains.plugins.gradle.importing.assertNodeWithDeprecatedGradleWarning as assertNodeWithDeprecatedGradleWarningImpl
 import org.jetbrains.plugins.gradle.util.GradleConstants
 
 abstract class BuildViewMessagesImportingTestCase : GradleImportingTestCase() {
@@ -50,9 +50,7 @@ abstract class BuildViewMessagesImportingTestCase : GradleImportingTestCase() {
   companion object {
 
     fun BuildViewNodeAssertion.assertNodeWithDeprecatedGradleWarning(gradleVersion: GradleVersion) {
-      if (GradleJvmSupportMatrix.isGradleDeprecatedByIdea(gradleVersion)) {
-        assertNode("Deprecated Gradle Version")
-      }
+      assertNodeWithDeprecatedGradleWarningImpl(gradleVersion)
     }
   }
 }

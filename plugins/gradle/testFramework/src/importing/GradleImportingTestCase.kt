@@ -1,13 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.gradle.testFramework.importing
 
-import com.intellij.concurrency.IdeaForkJoinWorkerThreadFactory
 import com.intellij.execution.RunManagerEx
 import com.intellij.execution.process.ProcessOutputType
 import com.intellij.gradle.testFramework.GradleTestVersions
+import com.intellij.gradle.testFramework.importing.requireJdkHome as requireGradleTestJdkHome
 import com.intellij.gradle.testFramework.junit4.TargetJavaVersionWatcher
 import com.intellij.gradle.testFramework.junit4.VersionMatcherRule
-import com.intellij.gradle.testFramework.jvm.GradleJvmResolver
 import com.intellij.gradle.testFramework.jvm.JavaVersionRestriction
 import com.intellij.gradle.testFramework.util.getGradleDistributionJarPath
 import com.intellij.gradle.testFramework.util.getGradleDistributionRoot
@@ -45,12 +44,10 @@ import com.intellij.openapi.util.io.findOrCreateDirectory
 import com.intellij.openapi.util.text.Strings
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.externalSystem.testFramework.service.execution.ExternalSystemTestUnknownSdkResolver
 import com.intellij.platform.externalSystem.testFramework.service.execution.ExternalSystemTestUnknownSdkResolver.unknownSdkFixMode
-import com.intellij.platform.testFramework.eelJava.EelTestJdkProvider
 import com.intellij.platform.testFramework.eelJava.EelTestUtil
 import com.intellij.platform.testFramework.io.ExternalResourcesChecker.reportUnavailability
 import com.intellij.testFramework.CompilerBuildTestUtil
@@ -63,14 +60,12 @@ import com.intellij.util.ThrowableRunnable
 import com.intellij.util.io.copyRecursively
 import com.intellij.util.io.createParentDirectories
 import com.intellij.util.io.delete
-import com.intellij.util.lang.JavaVersion
 import org.gradle.util.GradleVersion
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.jps.model.java.JdkVersionDetector
 import org.jetbrains.plugins.gradle.frameworkSupport.GradleDsl
 import org.jetbrains.plugins.gradle.frameworkSupport.settingsScript.GradleSettingScriptBuilder
 import org.jetbrains.plugins.gradle.frameworkSupport.settingsScript.GradleSettingScriptBuilder.Companion.create
-import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix.Companion.isSupported
 import org.jetbrains.plugins.gradle.service.execution.GradleExternalTaskConfigurationType
 import org.jetbrains.plugins.gradle.service.execution.GradleRunConfiguration
 import org.jetbrains.plugins.gradle.service.execution.gradleUserHomeDir
@@ -526,24 +521,7 @@ abstract class GradleImportingTestCase : JavaExternalSystemImportingTestCase() {
       gradleVersion: GradleVersion,
       javaVersionRestriction: JavaVersionRestriction,
     ): String {
-      val eelJdkPath = EelTestJdkProvider.getJdkPath(eelDescriptor)
-      VfsRootAccess.allowRootAccess(testDisposable, eelJdkPath.toString())
-      if (eelJdkPath != null) {
-        val eelJdkPathString = eelJdkPath.toString()
-        val eelJdk = JavaSdk.getInstance().createJdk("Gradle Test JDK", eelJdkPathString)
-        val eelJdkVersion = JavaVersion.parse(eelJdk.versionString!!)
-        assertTrue(
-          """
-          Unable to run the test on Java $eelJdkVersion installed at $eelJdk.
-          Please fix the JDK version of the test environment or adjust the Gradle version according to the Gradle compatibility matrix!
-        """.trimIndent(),
-          isSupported(gradleVersion, eelJdkVersion) && !javaVersionRestriction.isRestricted(gradleVersion, eelJdkVersion)
-        )
-        return eelJdkPathString
-      }
-      // fix exception of FJP at JavaHomeFinder.suggestHomePaths => ... => EnvironmentUtil.getEnvironmentMap => CompletableFuture.<clinit>
-      IdeaForkJoinWorkerThreadFactory.setupForkJoinCommonPool(true)
-      return GradleJvmResolver.resolveGradleJvmHomePath(gradleVersion, javaVersionRestriction)
+      return requireGradleTestJdkHome(testDisposable, eelDescriptor, gradleVersion, javaVersionRestriction)
     }
 
     /**

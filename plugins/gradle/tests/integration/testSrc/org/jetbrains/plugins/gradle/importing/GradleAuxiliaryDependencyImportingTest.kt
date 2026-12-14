@@ -1,16 +1,37 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.util.createBuildFile
-import com.intellij.gradle.testFramework.util.createSettingsFile
-import com.intellij.gradle.testFramework.util.importProject
-import org.junit.Test
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.plugins.gradle.importing.GradleAuxiliaryDependencyImportingTestFixture.TestScenario
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 
-open class GradleAuxiliaryDependencyImportingTest : GradleAuxiliaryDependencyImportingTestCase() {
+/**
+ * A rerun class: [LegacyGradleAuxiliaryDependencyImportingTest] runs these tests again with one more Gradle VM option.
+ */
+@TestApplication
+@ParameterizedClass(name = "gradleVersion={0}, settings={1}", quoteTextArguments = false)
+@MethodSource("org.jetbrains.plugins.gradle.importing.GradleAuxiliaryDependencyImportingTestFixture#testParameters")
+open class GradleAuxiliaryDependencyImportingTest(gradleVersion: String, private val settings: TestScenario) {
+
+  private val importingFixture = gradleImportingFixture(
+    gradleVersion,
+    GradleAuxiliaryDependencyImportingTestFixture.importingOptions(settings) { configureGradleVmOptions(it) },
+  )
+  private val importing by importingFixture
+  private val auxiliary by importingFixture.gradleAuxiliaryDependencyImportingFixture(settings)
+
+  /**
+   * Adds the Gradle VM options of a subclass. The importing fixture calls it during its setup, after the construction.
+   */
+  protected open fun configureGradleVmOptions(options: MutableSet<String>) {
+  }
 
   @Test
   fun testDependencyPoliciesWorksWithGenericProjects() {
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       withMavenCentral()
       addTestImplementationDependency(DEPENDENCY)
@@ -24,27 +45,27 @@ open class GradleAuxiliaryDependencyImportingTest : GradleAuxiliaryDependencyImp
         }
       }
     }
-    assertSingleLibraryOrderEntry("project.test", DEPENDENCY_NAME)
-    assertDependencyInGradleCache(DEPENDENCY)
+    auxiliary.assertSingleLibraryOrderEntry("project.test", DEPENDENCY_NAME)
+    auxiliary.assertDependencyInGradleCache(DEPENDENCY)
   }
 
   @Test
   fun testSourcesExcludedFromGradleMultiModuleProjectCacheOnDisabledFlag() {
-    createSettingsFile("include 'projectA', 'projectB' ")
-    createSettingsFile {
+    importing.createSettingsFile("include 'projectA', 'projectB' ")
+    importing.createSettingsFile {
       include("projectA", "projectB")
     }
-    createBuildFile("projectA") {
+    importing.createBuildFile("projectA") {
       withJavaPlugin()
       withMavenCentral()
       addTestImplementationDependency(DEPENDENCY)
     }
-    createBuildFile("projectB") {
+    importing.createBuildFile("projectB") {
       withJavaPlugin()
       withMavenCentral()
       addTestImplementationDependency(DEPENDENCY)
     }
-    importProject {
+    importing.importProject {
       withIdeaPlugin()
       withPrefix {
         if (settings.isIdeaPluginRequired()) {
@@ -55,9 +76,9 @@ open class GradleAuxiliaryDependencyImportingTest : GradleAuxiliaryDependencyImp
         }
       }
     }
-    assertSingleLibraryOrderEntry("project.projectA.test", DEPENDENCY_NAME)
-    assertSingleLibraryOrderEntry("project.projectB.test", DEPENDENCY_NAME)
-    assertDependencyInGradleCache(DEPENDENCY)
+    auxiliary.assertSingleLibraryOrderEntry("project.projectA.test", DEPENDENCY_NAME)
+    auxiliary.assertSingleLibraryOrderEntry("project.projectB.test", DEPENDENCY_NAME)
+    auxiliary.assertDependencyInGradleCache(DEPENDENCY)
   }
 
   companion object {
