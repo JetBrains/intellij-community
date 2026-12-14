@@ -561,3 +561,4 @@ intellij.ide.workspace.tests.maven
 intellij.javaee.appServers.jboss.tests.maven
 intellij.javaee.tests.maven
 intellij.packageChecker.tests.maven
+intellij.pycharm.community.build.tests.sdks
