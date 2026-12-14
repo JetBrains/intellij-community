@@ -2,20 +2,29 @@
 package org.jetbrains.kotlin.idea.debugger.test
 
 import com.intellij.debugger.DebuggerManagerEx
+import com.intellij.debugger.actions.MethodSmartStepTarget
+import com.intellij.debugger.actions.SmartStepTarget
 import com.intellij.debugger.DebuggerTestFixture
 import com.intellij.debugger.DebuggerTestOptions
 import com.intellij.debugger.DefaultDebugEnvironment
 import com.intellij.debugger.MockConfiguration
 import com.intellij.debugger.debuggerTestFixture
+import com.intellij.debugger.engine.BasicStepMethodFilter
 import com.intellij.debugger.engine.ContextUtil
 import com.intellij.debugger.engine.DebugProcessImpl
+import com.intellij.debugger.engine.JavaExecutionStack
+import com.intellij.debugger.engine.JavaStackFrame
+import com.intellij.debugger.engine.MethodFilter
+import com.intellij.debugger.engine.NamedMethodFilter
 import com.intellij.debugger.engine.SuspendContextImpl
 import com.intellij.debugger.engine.evaluation.EvaluateException
 import com.intellij.debugger.engine.evaluation.EvaluationContextImpl
+import com.intellij.debugger.engine.events.SuspendContextCommandImpl
 import com.intellij.debugger.impl.DebuggerContextImpl
 import com.intellij.debugger.impl.DebuggerSession
 import com.intellij.debugger.impl.DescriptorTestHelper
 import com.intellij.debugger.impl.GenericDebuggerRunnerSettings
+import com.intellij.debugger.impl.JvmSteppingCommandProvider
 import com.intellij.debugger.settings.DebuggerSettings
 import com.intellij.debugger.ui.impl.watch.StackFrameDescriptorImpl
 import com.intellij.execution.ExecutionTestFixture
@@ -32,7 +41,10 @@ import com.intellij.execution.process.ProcessOutputTypes
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
 import com.intellij.ide.highlighter.ModuleFileType
+import com.intellij.jarRepository.JarRepositoryManager
+import com.intellij.jarRepository.RemoteRepositoryDescription
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.invokeAndWaitIfNeeded
 import com.intellij.openapi.application.runInEdt
@@ -55,6 +67,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.psi.JavaPsiFacade
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.IdeaTestUtil
@@ -69,8 +82,15 @@ import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ThrowableRunnable
 import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.containers.MultiMap
+import com.intellij.xdebugger.frame.XNamedValue
+import com.intellij.xdebugger.frame.XStackFrame
+import com.intellij.xdebugger.impl.XSourcePositionImpl
+import com.intellij.xdebugger.impl.frame.HiddenFramesStackFrame
+import com.intellij.xdebugger.impl.frame.XStackFrameWithSeparatorAbove
 import com.sun.jdi.VirtualMachine
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.idea.maven.aether.ArtifactKind
+import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor
 import org.jetbrains.kotlin.config.CompilerSettings
 import org.jetbrains.kotlin.config.JvmClosureGenerationScheme
 import org.jetbrains.kotlin.config.JvmDefaultMode
@@ -89,23 +109,34 @@ import org.jetbrains.kotlin.idea.compiler.configuration.KotlinPluginLayout
 import org.jetbrains.kotlin.idea.debugger.KotlinPositionManager
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.InlineStackTraceCalculator
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.KotlinStackFrame
+import org.jetbrains.kotlin.idea.debugger.core.stepping.KotlinSteppingCommandProvider
 import org.jetbrains.kotlin.idea.debugger.evaluate.KotlinEvaluator
+import org.jetbrains.kotlin.idea.debugger.getContainingMethod
+import org.jetbrains.kotlin.idea.debugger.stepping.smartStepInto.KotlinSmartStepIntoHandler
+import org.jetbrains.kotlin.idea.debugger.stepping.smartStepInto.KotlinSmartStepTarget
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferenceKeys
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
 import org.jetbrains.kotlin.idea.debugger.test.preference.OldValuesStorage
 import org.jetbrains.kotlin.idea.debugger.test.preference.SettingsMutators
 import org.jetbrains.kotlin.idea.debugger.test.preference.mutate
 import org.jetbrains.kotlin.idea.debugger.test.util.BreakpointCreator
+import org.jetbrains.kotlin.idea.debugger.test.util.FramePrinter
 import org.jetbrains.kotlin.idea.debugger.test.util.KotlinOutputChecker
 import org.jetbrains.kotlin.idea.debugger.test.util.LogPropagator
+import org.jetbrains.kotlin.idea.debugger.test.util.SteppingInstruction
+import org.jetbrains.kotlin.idea.debugger.test.util.SteppingInstructionKind
+import org.jetbrains.kotlin.idea.debugger.test.util.XDebuggerTestUtil
+import org.jetbrains.kotlin.idea.debugger.test.util.iterator
 import org.jetbrains.kotlin.idea.debugger.test.util.render
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
+import org.jetbrains.kotlin.idea.test.KotlinBaseTest
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils.assertEqualsToFile
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils.getTestDataFileName
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils.getTestsRoot
 import org.jetbrains.kotlin.idea.test.PluginTestCaseBase
 import org.jetbrains.kotlin.idea.test.addRoot
+import org.jetbrains.kotlin.idea.test.allKotlinFiles
 import org.jetbrains.kotlin.idea.test.createFacet
 import org.jetbrains.kotlin.idea.util.sourceRoots
 import org.jetbrains.kotlin.name.ClassId
@@ -114,16 +145,28 @@ import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
+import org.jetbrains.kotlin.psi.psiUtil.getElementTextWithContext
 import org.jetbrains.kotlin.test.TargetBackend
 import org.jetbrains.kotlin.utils.closure
 import org.junit.ComparisonFailure
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Assumptions.abort
+import org.opentest4j.AssertionFailedError
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.PrintStream
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
+import java.util.Collections
+import kotlin.io.path.absolutePathString
 
 private const val MULTI_MODULES = "multiModules"
+private const val INDENT_FRAME = 1
+private const val INDENT_VARIABLES = 2
 
 /**
  * The hooks of the [KotlinDescriptorTestCase] subclasses, as values for [kotlinDebuggerTestFixture].
@@ -140,8 +183,15 @@ class KotlinDebuggerTestOptions {
   var lambdasGenerationScheme: JvmClosureGenerationScheme = JvmClosureGenerationScheme.CLASS
     private set
 
-  /** The directive that marks a test data file as failing on K2. It replaces `getK2IgnoreDirective`. */
-  var k2IgnoreDirective: String = IgnoreTests.DIRECTIVES.IGNORE_K2
+  /**
+   * The directive that marks a test data file as failing on K2, for the generated test class.
+   * It replaces `getK2IgnoreDirective`.
+   */
+  var k2IgnoreDirective: (testClass: Class<*>) -> String = { IgnoreTests.DIRECTIVES.IGNORE_K2 }
+    private set
+
+  /** The backend of the `IGNORE_BACKEND` check of the test data file. It replaces the `targetBackend` of the generated JUnit 3 test. */
+  var targetBackend: TargetBackend = TargetBackend.ANY
     private set
 
   /** It replaces `createDebuggerTestCompilerFacility`. */
@@ -149,8 +199,27 @@ class KotlinDebuggerTestOptions {
     { module, files, jvmTarget, config -> DebuggerTestCompilerFacility(module.project, files, jvmTarget, config) }
     private set
 
+  /**
+   * Configures each new compiler facility, for example with a compiler plugin.
+   * It replaces an override of `createDebuggerTestCompilerFacility` that called `super`.
+   */
+  var configureCompilerFacility: (KotlinDebuggerTestFixture, DebuggerTestCompilerFacility) -> Unit = { _, _ -> }
+    private set
+
+  /** The repositories of [KotlinDebuggerTestFixture.loadDependencies]. It replaces `jarRepositories`. */
+  var jarRepositories: List<RemoteRepositoryDescription> = RemoteRepositoryDescription.DEFAULT_REPOSITORIES
+    private set
+
   /** Prints more text after the location of each stop. It replaces `extraPrintContext`. */
-  var extraPrintContext: (SuspendContextImpl) -> Unit = {}
+  var extraPrintContext: (KotlinDebuggerTestFixture, SuspendContextImpl) -> Unit = { _, _ -> }
+    private set
+
+  /**
+   * Creates the project configurator of each test.
+   * With a configurator, the test app always compiles as one module.
+   * It replaces the overrides of `configureProjectByTestFiles`, `compileAdditionalLibraries` and `useMultimoduleJvmConfiguration`.
+   */
+  internal var projectConfigurator: (() -> KotlinDebuggerProjectConfigurator)? = null
     private set
 
   fun withCompileWithK2(value: Boolean): KotlinDebuggerTestOptions = apply { compileWithK2 = value }
@@ -159,19 +228,49 @@ class KotlinDebuggerTestOptions {
 
   fun withLambdasGenerationScheme(value: JvmClosureGenerationScheme): KotlinDebuggerTestOptions = apply { lambdasGenerationScheme = value }
 
-  fun withK2IgnoreDirective(value: String): KotlinDebuggerTestOptions = apply { k2IgnoreDirective = value }
+  fun withK2IgnoreDirective(value: (testClass: Class<*>) -> String): KotlinDebuggerTestOptions = apply { k2IgnoreDirective = value }
+
+  fun withTargetBackend(value: TargetBackend): KotlinDebuggerTestOptions = apply { targetBackend = value }
 
   fun withCompilerFacility(
     factory: (Module, TestFiles, JvmTarget, TestCompileConfiguration) -> DebuggerTestCompilerFacility,
   ): KotlinDebuggerTestOptions = apply { compilerFacility = factory }
 
-  fun withExtraPrintContext(action: (SuspendContextImpl) -> Unit): KotlinDebuggerTestOptions = apply { extraPrintContext = action }
+  fun withConfigureCompilerFacility(
+    action: (KotlinDebuggerTestFixture, DebuggerTestCompilerFacility) -> Unit,
+  ): KotlinDebuggerTestOptions = apply { configureCompilerFacility = action }
+
+  fun withJarRepositories(value: List<RemoteRepositoryDescription>): KotlinDebuggerTestOptions = apply { jarRepositories = value }
+
+  fun withExtraPrintContext(
+    action: (KotlinDebuggerTestFixture, SuspendContextImpl) -> Unit,
+  ): KotlinDebuggerTestOptions = apply { extraPrintContext = action }
+
+  internal fun withProjectConfigurator(
+    factory: () -> KotlinDebuggerProjectConfigurator,
+  ): KotlinDebuggerTestOptions = apply { projectConfigurator = factory }
 }
 
 /**
- * Creates the JUnit 6 replacement of [KotlinDescriptorTestCase] and [KotlinDescriptorTestCaseWithStepping].
+ * Configures the project of a test from the test files, in place of the default multi-module setup of [KotlinDebuggerTestFixture].
+ * The fixture creates one configurator for each test.
+ */
+internal interface KotlinDebuggerProjectConfigurator {
+  /** Creates and configures the modules of [testFiles]. It runs before the compile. */
+  fun configureProject(fixture: KotlinDebuggerTestFixture, testFiles: List<TestFileWithModule>)
+
+  /** Compiles more libraries after the test library. */
+  fun compileAdditionalLibraries(fixture: KotlinDebuggerTestFixture, compilerFacility: DebuggerTestCompilerFacility)
+}
+
+/**
+ * Creates the JUnit 6 replacement of [KotlinDescriptorTestCase], [KotlinDescriptorTestCaseWithStepping]
+ * and [KotlinDescriptorTestCaseWithStackFrames].
  *
  * Declare it as an instance field of a `@TestApplication` class. A generated test calls [KotlinDebuggerTestFixture.runTest].
+ * [KotlinDebuggerTestOptions] replaces the overrides of the JUnit 3 configuration, and [KotlinDebuggerTestRun] replaces
+ * the overrides of one test run. [KotlinDebuggerTestFixture.breakpointActionWrapper] replaces an override of `doOnBreakpoint`.
+ * Set it in `doMultiFileTest`, because the fixture calls `doMultiFileTest` right after it creates the debuggee process.
  * The test data file comes from the `@TestMetadata` of the test method and of its class, as in JUnit 3.
  *
  * The setup is the setup of the JUnit 3 bases:
@@ -197,6 +296,7 @@ class KotlinDebuggerTestOptions {
  * Differences from JUnit 3:
  * - [DebuggerTestFixture] throws the exceptions of the `onBreakpoint` actions, for example an [AssertionError].
  *   `KotlinDescriptorTestCaseWithStepping.throwExceptionsIfAny` did not throw them.
+ *   So a stepping test fails when the step command that it expects does not exist.
  * - The `IGNORE_K2` directive covers the test body and the output check, not the setup and the teardown.
  *   So the fixture also ignores the logged errors of such a test.
  */
@@ -218,9 +318,10 @@ fun kotlinDebuggerTestFixture(
   val testName = PlatformTestUtil.getTestName(methodName, true)
   val expectedOutputFile = expectedOutputFile(options, vmAttacher, testDataPath, testName)
   val wholeFileContents = FileUtil.loadFile(dataFile, true)
+  val k2IgnoreDirective = options.k2IgnoreDirective(testClass)
   val logErrorsIgnored = isIgnoredOutput(expectedOutputFile) ||
                          InTextDirectivesUtils.areLogErrorsIgnored(dataFile) ||
-                         InTextDirectivesUtils.isDirectiveDefined(wholeFileContents, options.k2IgnoreDirective)
+                         InTextDirectivesUtils.isDirectiveDefined(wholeFileContents, k2IgnoreDirective)
 
   val execution = ExecutionTestOptions()
     .withTestProjectJdk { PluginTestCaseBase.fullJdk() }
@@ -239,6 +340,7 @@ fun kotlinDebuggerTestFixture(
     debugger = debugger,
     descriptors = DescriptorTestHelper(debugger),
     options = options,
+    k2IgnoreDirective = k2IgnoreDirective,
     vmAttacher = vmAttacher,
     methodName = methodName,
     dataFile = dataFile,
@@ -308,6 +410,7 @@ class KotlinDebuggerTestFixture internal constructor(
   /** The descriptor log of `DescriptorTestCase`. */
   val descriptors: DescriptorTestHelper,
   private val options: KotlinDebuggerTestOptions,
+  private val k2IgnoreDirective: String,
   private val vmAttacher: VmAttacher,
   private val methodName: String,
   /** The test data file of the test. */
@@ -315,13 +418,37 @@ class KotlinDebuggerTestFixture internal constructor(
   private val expectedOutputFile: File,
   private val directories: TestAppDirectories,
 ) {
-  private var context: ConfigurationContext? = null
+  /** The modules of a multi-module test. A [KotlinDebuggerProjectConfigurator] sets it. */
+  internal var context: ConfigurationContext? = null
+  private val projectConfigurator: KotlinDebuggerProjectConfigurator? = options.projectConfigurator?.invoke()
   private var breakpointCreator: BreakpointCreator? = null
   private var logPropagator: LogPropagator? = null
   private var jvmSystemProperties: Map<String, String> = emptyMap()
   private var oldValues: OldValuesStorage? = null
   private val classPath = mutableListOf<String>()
   private val agents = mutableListOf<BazelDependencyLabel>()
+  private val thrownExceptions: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
+
+  @Volatile
+  private var myCommandProvider: KotlinSteppingCommandProvider? = null
+
+  /**
+   * Runs each action of [doOnBreakpoint] in place of the default call, for example to measure the stop first.
+   * The wrapper gets the stop and the action. It replaces an override of `doOnBreakpoint`.
+   */
+  var breakpointActionWrapper: ((SuspendContextImpl, SuspendContextImpl.() -> Unit) -> Unit)? = null
+
+  /** The path of the test app. */
+  val testAppPath: String
+    get() = debugger.execution.testAppPath
+
+  /** The debug process of the test. It fails before the debug process exists. */
+  val debugProcess: DebugProcessImpl
+    get() = debugger.debugProcess ?: throw AssertionError("createLocalProcess() should be called before getDebugProcess()")
+
+  /** The debugger session of the test. It fails before the session exists. */
+  val debuggerSession: DebuggerSession
+    get() = debugger.debuggerSession ?: throw AssertionError("The debugger session is not created")
 
   @Volatile
   private var myEvaluationContext: EvaluationContextImpl? = null
@@ -369,17 +496,63 @@ class KotlinDebuggerTestFixture internal constructor(
    *
    * @param testClass the generated class. A relative [testDataFilePath] resolves against its `@TestRoot`.
    */
-  fun runTest(testClass: Class<*>, testDataFilePath: String, doMultiFileTest: (TestFiles, DebuggerPreferences) -> Unit) {
+  fun runTest(
+    testClass: Class<*>,
+    testDataFilePath: String,
+    doMultiFileTest: (TestFiles, DebuggerPreferences) -> Unit,
+  ) {
+    runTest(testClass, testDataFilePath, KotlinDebuggerTestRun(doMultiFileTest))
+  }
+
+  /** Runs the test of [testDataFilePath] as the other `runTest` does, with the hooks of [run]. */
+  fun runTest(testClass: Class<*>, testDataFilePath: String, run: KotlinDebuggerTestRun) {
     IgnoreTests.runTestIfNotDisabledByFileDirective(
       dataFile.toPath(),
-      options.k2IgnoreDirective,
+      k2IgnoreDirective,
       directivePosition = IgnoreTests.DirectivePosition.LAST_LINE_IN_FILE
     ) {
       KotlinTestUtils.runTest({
-        debugger.runTest(ThrowableRunnable { doTest(doMultiFileTest) })
-        checkTestOutput()
-      }, testClass, testDataFilePath)
+        debugger.runTest(ThrowableRunnable {
+          doTest(run.doMultiFileTest)
+          run.afterTestBody()
+        })
+        throwExceptionsIfAny()
+        run.throwExceptionsIfAny()
+        if (run.checkTestOutput) {
+          checkTestOutput()
+        }
+        run.afterCheckTestOutput()
+      }, testClass, options.targetBackend, testDataFilePath)
     }
+  }
+
+  /**
+   * Fails the test with [message], as `KotlinDescriptorTestCaseWithStepping.throwExceptionsIfAny` did.
+   * For a test with the `IGNORE_BACKEND: JVM` directive in the expected output file, it does not fail.
+   * It tells the output checker that the test threw, so the ignored test does not report "could be unmuted".
+   */
+  fun failUnlessIgnored(message: String) {
+    if (!isTestIgnored()) {
+      throw AssertionError(message)
+    }
+    (debugger.execution.checker as? KotlinOutputChecker)?.threwException = true
+  }
+
+  private fun throwExceptionsIfAny() {
+    val exceptions = synchronized(thrownExceptions) { thrownExceptions.toList() }
+    if (exceptions.isNotEmpty()) {
+      failUnlessIgnored("Test failed with exceptions:\n${exceptions.renderStackTraces()}")
+    }
+  }
+
+  private fun List<Throwable>.renderStackTraces(): String {
+    val outputStream = ByteArrayOutputStream()
+    PrintStream(outputStream, true, StandardCharsets.UTF_8).use {
+      for (throwable in this) {
+        throwable.printStackTrace(it)
+      }
+    }
+    return outputStream.toString(StandardCharsets.UTF_8)
   }
 
   private fun doTest(doMultiFileTest: (TestFiles, DebuggerPreferences) -> Unit) {
@@ -418,7 +591,7 @@ class KotlinDebuggerTestFixture internal constructor(
       options.useInlineScopes,
       jvmDefaultMode,
     )
-    val mainClassName = if (context.let { it != null && it.filesByModules.size > 1 }) {
+    val mainClassName = if (projectConfigurator == null && context.let { it != null && it.filesByModules.size > 1 }) {
       compileTestProjectMultimodule(testFiles, jvmTarget, compileConfig, preferences)
     }
     else {
@@ -433,11 +606,11 @@ class KotlinDebuggerTestFixture internal constructor(
   }
 
   private fun configureProjectByTestFiles(testFiles: List<TestFileWithModule>) {
-    val newContext = ConfigurationContext(
-      filesByModules = testFiles.groupBy(TestFileWithModule::module),
-      dependsOnEdges = MultiMap.create(),
-      workspaceModuleMap = mutableMapOf(),
-    )
+    if (projectConfigurator != null) {
+      projectConfigurator.configureProject(this, testFiles)
+      return
+    }
+    val newContext = ConfigurationContext(testFiles)
     context = newContext
 
     if (newContext.filesByModules.size <= 1) {
@@ -445,7 +618,7 @@ class KotlinDebuggerTestFixture internal constructor(
     }
 
     for (debuggerTestModule in newContext.filesByModules.keys) {
-      processDependencies(newContext, debuggerTestModule)
+      processDependencies(debuggerTestModule)
       createAndConfigureJvmModule(newContext, debuggerTestModule)
     }
 
@@ -458,13 +631,19 @@ class KotlinDebuggerTestFixture internal constructor(
     }
   }
 
-  private fun createAndConfigureJvmModule(context: ConfigurationContext, debuggerTestModule: DebuggerTestModule) {
+  /** Creates a Java module with [name] in the project directory, as `HeavyPlatformTestCase.createModule` did. */
+  internal fun createModule(name: String): Module {
     val project = debugger.project
-    val moduleFile = Path.of(requireNotNull(project.basePath)).resolve(debuggerTestModule.name + ModuleFileType.DOT_DEFAULT_EXTENSION)
-    val newWorkspaceModule = WriteAction.computeAndWait<Module, Throwable> {
+    val moduleFile = Path.of(requireNotNull(project.basePath)).resolve(name + ModuleFileType.DOT_DEFAULT_EXTENSION)
+    val module = WriteAction.computeAndWait<Module, Throwable> {
       ModuleManager.getInstance(project).newModule(moduleFile, JavaModuleType.getModuleType().id)
     }
     IndexingTestUtil.waitUntilIndexesAreReady(project)
+    return module
+  }
+
+  private fun createAndConfigureJvmModule(context: ConfigurationContext, debuggerTestModule: DebuggerTestModule) {
+    val newWorkspaceModule = createModule(debuggerTestModule.name)
     context.workspaceModuleMap[debuggerTestModule] = newWorkspaceModule
 
     val commonModuleSrcPath = testModuleSrcPath(debuggerTestModule)
@@ -483,16 +662,21 @@ class KotlinDebuggerTestFixture internal constructor(
   private fun testModuleSrcPath(debuggerTestModule: DebuggerTestModule): String =
     listOf(debugger.execution.testAppPath, MULTI_MODULES, debuggerTestModule.name).joinToString(File.separator)
 
-  private fun processDependencies(context: ConfigurationContext, debuggerTestModule: DebuggerTestModule) {
+  /** Adds the `dependsOn` edges of [debuggerTestModule] to [context] and returns the names of the modules that it depends on. */
+  internal fun processDependencies(debuggerTestModule: DebuggerTestModule): List<String> {
+    val context = context!!
     val allModuleNames = context.filesByModules.keys.map(DebuggerTestModule::name)
-    for (name in debuggerTestModule.dependenciesSymbols) {
+    val dependsOnModuleNames = debuggerTestModule.dependenciesSymbols
+    for (name in dependsOnModuleNames) {
       val dependsOnModule = context.filesByModules.keys.find { it.name == name }
                             ?: error("Unknown module in depends on list. Known modules: $allModuleNames; found: $name for module ${debuggerTestModule.name}")
       context.dependsOnEdges.putValue(debuggerTestModule, dependsOnModule)
     }
+    return dependsOnModuleNames
   }
 
-  private fun setUpExtraModuleDependencies(context: ConfigurationContext) {
+  /** Adds a module dependency for each direct and transitive `dependsOn` edge of [context]. */
+  internal fun setUpExtraModuleDependencies(context: ConfigurationContext) {
     for ((module, directDependsOnModules) in context.dependsOnEdges.entrySet()) {
       directDependsOnModules.closure { context.dependsOnEdges[it] }.forEach { transitiveDependsOnDependency ->
         doWriteAction {
@@ -508,7 +692,7 @@ class KotlinDebuggerTestFixture internal constructor(
   }
 
   private fun createCompilerFacility(testFiles: TestFiles, jvmTarget: JvmTarget, compileConfig: TestCompileConfiguration) =
-    options.compilerFacility(debugger.module, testFiles, jvmTarget, compileConfig)
+    options.compilerFacility(debugger.module, testFiles, jvmTarget, compileConfig).also { options.configureCompilerFacility(this, it) }
 
   private fun compileTestProjectSimple(
     testFiles: TestFiles,
@@ -612,13 +796,14 @@ class KotlinDebuggerTestFixture internal constructor(
       preferences[DebuggerPreferenceKeys.ATTACH_JAVA_AGENT_BY_LABEL],
     )
     compilerFacility.compileLibrary(directories.librarySources, directories.libraryOutput)
+    projectConfigurator?.compileAdditionalLibraries(this, compilerFacility)
   }
 
   /**
    * Attaches the libraries of the `ATTACH_LIBRARY_BY_LABEL` directives and the agents of the `ATTACH_JAVA_AGENT_BY_LABEL` directives.
    * The agents also go to the command line of the debuggee.
    */
-  private fun addDependenciesByLabels(
+  fun addDependenciesByLabels(
     compilerFacility: DebuggerTestCompilerFacility,
     libraryLabels: List<String>,
     agentLabels: List<String>,
@@ -864,7 +1049,13 @@ class KotlinDebuggerTestFixture internal constructor(
       try {
         initContexts(it)
         it.printKotlinContext()
-        it.action()
+        val wrapper = breakpointActionWrapper
+        if (wrapper != null) {
+          wrapper(it, action)
+        }
+        else {
+          it.action()
+        }
       }
       catch (e: AssertionError) {
         throw e
@@ -879,6 +1070,7 @@ class KotlinDebuggerTestFixture internal constructor(
   private fun initContexts(suspendContext: SuspendContextImpl) {
     myEvaluationContext = createEvaluationContext(suspendContext)
     myDebuggerContext = debugger.createDebuggerContext(suspendContext)
+    myCommandProvider = JvmSteppingCommandProvider.EP_NAME.extensions.firstNotNullOf { it as? KotlinSteppingCommandProvider }
   }
 
   private fun SuspendContextImpl.getFirstFrame(): KotlinStackFrame? {
@@ -913,7 +1105,306 @@ class KotlinDebuggerTestFixture internal constructor(
     val position = ContextUtil.getSourcePosition(this)
     runReadActionBlocking {
       println(position?.render() ?: "null", ProcessOutputTypes.SYSTEM)
-      options.extraPrintContext(this)
+      options.extraPrintContext(this@KotlinDebuggerTestFixture, this)
+    }
+  }
+
+
+  private val commandProvider: KotlinSteppingCommandProvider
+    get() = myCommandProvider!!
+
+  /** Queues the stops of [instructions], as `KotlinDescriptorTestCaseWithStepping.process` did. */
+  fun process(instructions: List<SteppingInstruction>) {
+    instructions.forEach(::process)
+  }
+
+  /** Queues a stop that only resumes. */
+  fun finish() {
+    doOnBreakpoint {
+      resume(this)
+    }
+  }
+
+  private fun process(instruction: SteppingInstruction) {
+    fun loop(count: Int, block: SuspendContextImpl.() -> Unit) {
+      repeat(count) {
+        doOnBreakpoint(block)
+      }
+    }
+
+    when (instruction.kind) {
+      SteppingInstructionKind.RunToCursor -> doOnBreakpoint { doRunToCursor(instruction.lineIndex, instruction.fileName) }
+      SteppingInstructionKind.StepInto -> loop(instruction.arg) { doStepInto(false, null) }
+      SteppingInstructionKind.StepIntoIgnoreFilters -> loop(instruction.arg) { doStepInto(true, null) }
+      SteppingInstructionKind.StepOut -> loop(instruction.arg) { doStepOut() }
+      SteppingInstructionKind.StepOver -> loop(instruction.arg) { doStepOver() }
+      SteppingInstructionKind.ForceStepOver -> loop(instruction.arg) { doStepOver(ignoreBreakpoints = true) }
+      SteppingInstructionKind.SmartStepInto -> loop(instruction.arg) { doSmartStepInto() }
+      SteppingInstructionKind.SmartStepIntoByIndex -> doOnBreakpoint { doSmartStepInto(instruction.arg) }
+      SteppingInstructionKind.Resume -> loop(instruction.arg) { resume(this) }
+      SteppingInstructionKind.SmartStepTargetsExpectedNumber ->
+        doOnBreakpoint {
+          checkNumberOfSmartStepTargets(instruction.arg, this)
+          resume(this)
+        }
+    }
+  }
+
+  private fun SuspendContextImpl.doStepInto(ignoreFilters: Boolean, smartStepFilter: MethodFilter?) {
+    val stepIntoCommand =
+      runReadAction { commandProvider.getStepIntoCommand(this, ignoreFilters, smartStepFilter) }
+      ?: debugProcess.createStepIntoCommand(this, ignoreFilters, smartStepFilter)
+    managerThread.schedule(stepIntoCommand)
+  }
+
+  private fun SuspendContextImpl.doStepOut() {
+    val stepOutCommand = runReadAction { commandProvider.getStepOutCommand(this, debuggerContext) }
+                         ?: debugProcess.createStepOutCommand(this)
+    managerThread.schedule(stepOutCommand)
+  }
+
+  private fun SuspendContextImpl.doRunToCursor(lineIndex: Int, fileName: String) {
+    val runToCursorCommand = runReadAction {
+      val ktFile = debugger.project.allKotlinFiles().singleOrNull { it.name == fileName } ?: error("No file with name $fileName")
+      val xSourcePosition = XSourcePositionImpl.create(ktFile.virtualFile, lineIndex + 1) // need next line
+      commandProvider.getRunToCursorCommand(this, xSourcePosition, false)
+      ?: debugProcess.createRunToCursorCommand(this, xSourcePosition, false)
+    }
+    managerThread.schedule(runToCursorCommand)
+  }
+
+  private fun SuspendContextImpl.doStepOver(ignoreBreakpoints: Boolean = false) {
+    val stepOverCommand = runReadAction {
+      commandProvider.getStepOverCommand(this, ignoreBreakpoints, debuggerContext.sourcePosition)
+    } ?: debugProcess.createStepOverCommand(this, ignoreBreakpoints)
+    managerThread.schedule(stepOverCommand)
+  }
+
+  private fun checkNumberOfSmartStepTargets(expectedNumber: Int, suspendContext: SuspendContextImpl) {
+    val smartStepFilters = createSmartStepIntoFilters(suspendContext)
+    try {
+      val actualTargets = smartStepFilters.joinToString(prefix = "[", postfix = "]") {
+        if (it is NamedMethodFilter) it.methodName else it.toString()
+      }
+      val location = debuggerContext.suspendContext?.location
+      assertEquals(expectedNumber, smartStepFilters.size,
+                   "Actual and expected numbers of smart step targets do not match, targets: $actualTargets location: $location")
+    }
+    catch (e: AssertionFailedError) {
+      thrownExceptions.add(e)
+    }
+  }
+
+  private fun SuspendContextImpl.doSmartStepInto(chooseFromList: Int = 0) {
+    val filters = createSmartStepIntoFilters(this)
+    if (chooseFromList == 0) {
+      if (filters.isEmpty()) {
+        throw AssertionError("Couldn't find any smart step into targets at: \n${getElementText()}")
+      }
+      filters.forEach {
+        doStepInto(false, it)
+      }
+    }
+    else {
+      try {
+        doStepInto(false, filters[chooseFromList - 1])
+      }
+      catch (e: IndexOutOfBoundsException) {
+        throw AssertionError("Couldn't find smart step into command at: \n${getElementText()}", e)
+      }
+    }
+  }
+
+  private fun getElementText() = runReadAction {
+    val elementAt = debuggerContext.sourcePosition.elementAt ?: return@runReadAction "<no-element>"
+    elementAt.getElementTextWithContext()
+  }
+
+  private fun createSmartStepIntoFilters(suspendContext: SuspendContextImpl): List<MethodFilter> {
+    val stepTargets = KotlinSmartStepIntoHandler()
+      .findSmartStepTargetsSync(debuggerContext.sourcePosition, debuggerSession, suspendContext)
+
+    // The order differs from the order in the code when the stepping filters de-prioritize some methods.
+    // See JvmSmartStepIntoHandler.reorderWithSteppingFilters.
+    if (runReadAction { stepTargets.none { DebugProcessImpl.isClassFiltered(it.className) } }) {
+      try {
+        assertEquals(stepTargets.sortedByPositionInTree().map { runReadAction { it.presentation } },
+                     stepTargets.map { runReadAction { it.presentation } },
+                     "Smart step targets are not sorted by position in tree")
+      }
+      catch (e: AssertionFailedError) {
+        thrownExceptions.add(e)
+      }
+    }
+    return runReadAction {
+      stepTargets.mapNotNull { stepTarget ->
+        when (stepTarget) {
+          is KotlinSmartStepTarget -> stepTarget.createMethodFilter()
+          is MethodSmartStepTarget -> BasicStepMethodFilter(stepTarget.method, stepTarget.getCallingExpressionLines())
+          else -> null
+        }
+      }
+    }
+  }
+
+  private fun List<SmartStepTarget>.sortedByPositionInTree(): List<SmartStepTarget> {
+    if (isEmpty()) return emptyList()
+    val sorted = mutableListOf<SmartStepTarget>()
+    runReadAction {
+      val elementAt = debuggerContext.sourcePosition.elementAt ?: error("Can not sort smart targets source position element is not defined")
+      val searchEntryPoint = elementAt.getContainingMethod() ?: error("Can not sort smart targets as cannot find the containing element")
+      searchEntryPoint.accept(object : KtTreeVisitorVoid() {
+        override fun visitElement(element: PsiElement) {
+          val target = find { it.highlightElement === element }
+          if (target != null) {
+            sorted.add(target)
+          }
+          super.visitElement(element)
+        }
+      })
+    }
+    assert(sorted.size == size) { "Tree visitor was supposed to find all $size smart targets, but only ${sorted.size} found" }
+    return sorted
+  }
+
+  /** Runs [action] in a suspend context command, unless the current thread already runs a command. */
+  fun SuspendContextImpl.runActionInSuspendCommand(action: SuspendContextImpl.() -> Unit) {
+    if (myInProgress) {
+      action()
+    }
+    else {
+      val command = object : SuspendContextCommandImpl(this@runActionInSuspendCommand) {
+        override fun contextAction(suspendContext: SuspendContextImpl) {
+          action(suspendContext)
+        }
+      }
+      // Run the action inside a command when the current thread does not run one.
+      managerThread.invoke(command)
+    }
+  }
+
+  /** Creates the stack frames of the current frame of [debuggerContext] and calls [callback] with them on a pooled thread. */
+  fun processStackFramesOnPooledThread(callback: List<XStackFrame>.() -> Unit) {
+    val frameProxy = debuggerContext.frameProxy ?: error("Frame proxy is absent")
+    val debugProcess = debuggerContext.debugProcess ?: error("Debug process is absent")
+    val nodeManager = debugProcess.xdebugProcess!!.nodeManager
+    val descriptor = nodeManager.getStackFrameDescriptor(null, frameProxy)
+    // A Java frame, as in JavaExecutionStack.
+    val stackFrames = debugProcess.positionManager.createStackFrames(descriptor)
+                        ?.takeIf { it.isNotEmpty() }
+                      ?: listOf(JavaStackFrame(descriptor, true))
+
+    ApplicationManager.getApplication().executeOnPooledThread {
+      stackFrames.callback()
+    }
+  }
+
+  /** The number of `//Breakpoint!` lines in [file]. */
+  fun countBreakpointsNumber(file: KotlinBaseTest.TestFile): Int =
+    org.jetbrains.kotlin.test.InTextDirectivesUtils.findLinesWithPrefixesRemoved(file.content, "//Breakpoint!").size
+
+  /** Adds [libraries] to the compiler facility, to the main module and to the class path of the debuggee. */
+  fun addLibraries(compilerFacility: DebuggerTestCompilerFacility, libraries: List<Path>) {
+    compilerFacility.addDependencies(libraries.map { it.absolutePathString() })
+    runInEdtAndWait {
+      ConfigLibraryUtil.addLibrary(debugger.module, "ARTIFACTS") {
+        libraries.forEach { library ->
+          classPath.add(library.absolutePathString()) // for sandbox jvm
+          addRoot(library.absolutePathString(), OrderRootType.CLASSES)
+        }
+      }
+    }
+  }
+
+  /** Loads the artifacts and the sources of [description] from [KotlinDebuggerTestOptions.jarRepositories]. */
+  fun loadDependencies(description: JpsMavenRepositoryLibraryDescriptor): MutableList<OrderRoot> {
+    return JarRepositoryManager.loadDependenciesSync(
+      debugger.project, description, setOf(ArtifactKind.ARTIFACT, ArtifactKind.SOURCES), options.jarRepositories, null
+    ) ?: throw AssertionError("Maven Dependency not found: $description")
+  }
+
+  /**
+   * Prints the stack frames with their variables at the current stop, then runs [completion] in a new command.
+   *
+   * It computes the children of each frame in a separate action of the debugger thread.
+   * When the debuggee resumes before the children are computed, the call fails and prints nothing.
+   */
+  fun printFrame(suspendContext: SuspendContextImpl, completion: SuspendContextImpl.() -> Unit) {
+    processStackFramesOnPooledThread {
+      for (stackFrame in this) {
+        val result = FramePrinter(suspendContext).print(stackFrame)
+        print(result, ProcessOutputTypes.SYSTEM)
+      }
+      assert(debugProcess.isAttached)
+      suspendContext.managerThread.schedule(object : SuspendContextCommandImpl(suspendContext) {
+        override fun contextAction(suspendContext: SuspendContextImpl) {
+          completion(suspendContext)
+        }
+
+        override fun commandCancelled() = error(message = "Test was cancelled")
+      })
+    }
+  }
+
+  /** Prints [text] and a line break as system output. */
+  fun out(text: String) {
+    println(text, ProcessOutputTypes.SYSTEM)
+  }
+
+  /** Prints [text] after [indent] tabs and a line break as system output. */
+  fun out(indent: Int, text: String) {
+    println("\t".repeat(indent) + text, ProcessOutputTypes.SYSTEM)
+  }
+
+  /**
+   * At the next pause of the session, prints the context and the frames of the active execution stack, then resumes.
+   * It replaces `KotlinDescriptorTestCaseWithStackFrames.printStackTrace`.
+   */
+  fun printStackTrace() {
+    debugger.doWhenXSessionPausedThenResume {
+      debugger.printContext(debugProcess.debuggerContext)
+      val suspendContext = debuggerSession.xDebugSession?.suspendContext as? SuspendContextImpl
+      val executionStack = suspendContext?.activeExecutionStack
+      if (executionStack != null) {
+        try {
+          printStackTrace(executionStack)
+        }
+        catch (e: Throwable) {
+          val writer = StringWriter()
+          e.printStackTrace(PrintWriter(writer))
+          System.err.println("Exception occurred on calculating async stack traces: $writer")
+          throw e
+        }
+      }
+      else {
+        println("FrameProxy is 'null', can't calculate async stack trace", ProcessOutputTypes.SYSTEM)
+      }
+    }
+  }
+
+  private fun printStackTrace(executionStack: JavaExecutionStack) {
+    out("Thread stack trace:")
+    for (frame in XDebuggerTestUtil.collectFrames(executionStack)) {
+      printStackFrame(frame)
+    }
+  }
+
+  private fun printStackFrame(frame: XStackFrame?) {
+    if (frame == null) return
+    if (frame is XStackFrameWithSeparatorAbove && frame.hasSeparatorAbove()) {
+      out(0, frame.captionAboveOf)
+    }
+    if (frame is HiddenFramesStackFrame) {
+      out(INDENT_FRAME, "<hidden frames>")
+    }
+    else {
+      out(INDENT_FRAME, frame.javaClass.simpleName + " FRAME:" + XDebuggerTestUtil.getFramePresentation(frame))
+      val variables = frame.iterator().asSequence()
+        .filterIsInstance<XNamedValue>()
+        .map { it.name }
+        .sorted()
+        .toList()
+      out(INDENT_VARIABLES, "(${variables.joinToString()})")
     }
   }
 
@@ -928,11 +1419,13 @@ class KotlinDebuggerTestFixture internal constructor(
     }
   }
 
-  private class ConfigurationContext(
-    val filesByModules: Map<DebuggerTestModule, List<TestFileWithModule>>,
-    val dependsOnEdges: MultiMap<DebuggerTestModule, DebuggerTestModule>,
-    val workspaceModuleMap: MutableMap<DebuggerTestModule, Module>,
-  )
+  /** The modules of the test files and their IDE modules. */
+  internal class ConfigurationContext(testFiles: List<TestFileWithModule>) {
+    val filesByModules: Map<DebuggerTestModule, List<TestFileWithModule>> = testFiles.groupBy(TestFileWithModule::module)
+    val dependsOnEdges: MultiMap<DebuggerTestModule, DebuggerTestModule> = MultiMap.create()
+    val workspaceModuleMap: MutableMap<DebuggerTestModule, Module> = mutableMapOf()
+    val librariesByModule: MutableMap<DebuggerTestModule, String> = mutableMapOf()
+  }
 
   /**
    * A [KotlinDescriptorTestCase] that runs no test. [VmAttacher.attachVirtualMachine] takes a [KotlinDescriptorTestCase],
@@ -964,3 +1457,21 @@ class KotlinDebuggerTestFixture internal constructor(
     }
   }
 }
+
+/**
+ * The hooks of one [KotlinDebuggerTestFixture.runTest] call.
+ * Each hook replaces an override of a `KotlinDescriptorTestCase` member.
+ */
+@TestOnly
+class KotlinDebuggerTestRun(
+  /** Queues the actions of the test, for example [KotlinDebuggerTestFixture.doOnBreakpoint]. It replaces `doMultiFileTest`. */
+  val doMultiFileTest: (TestFiles, DebuggerPreferences) -> Unit,
+  /** Runs after [doMultiFileTest] and before the debuggee runs to the end. */
+  val afterTestBody: () -> Unit = {},
+  /** Fails the test after the debuggee ends. It replaces an override of `throwExceptionsIfAny`. */
+  val throwExceptionsIfAny: () -> Unit = {},
+  /** `false` when the test has no expected output file. It replaces an empty override of `checkTestOutput`. */
+  val checkTestOutput: Boolean = true,
+  /** Runs after the output check. It replaces an override of `checkTestOutput` that called `super`. */
+  val afterCheckTestOutput: () -> Unit = {},
+)

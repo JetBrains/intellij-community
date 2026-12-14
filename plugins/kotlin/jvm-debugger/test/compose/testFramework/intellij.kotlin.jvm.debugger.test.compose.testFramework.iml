@@ -16,12 +16,13 @@
     <orderEntry type="module" module-name="intellij.kotlin.base.plugin" />
     <orderEntry type="module" module-name="intellij.kotlin.common.testFramework" />
     <orderEntry type="module" module-name="intellij.kotlin.jvm.debugger.test.testFramework" />
+    <orderEntry type="module" module-name="intellij.platform.core" />
     <orderEntry type="module" module-name="intellij.platform.core.ui" />
     <orderEntry type="module" module-name="intellij.platform.testFramework" />
     <orderEntry type="module" module-name="intellij.kotlin.base.testFramework" />
     <orderEntry type="module" module-name="kotlin.jvm-debugger.testFramework" />
     <orderEntry type="module" module-name="kotlin.tests-compose" />
     <orderEntry type="module" module-name="intellij.kotlin.base.plugin.testFramework" />
-    <orderEntry type="module" module-name="intellij.libraries.junit4" />
+    <orderEntry type="module" module-name="intellij.libraries.junit6" />
   </component>
 </module>

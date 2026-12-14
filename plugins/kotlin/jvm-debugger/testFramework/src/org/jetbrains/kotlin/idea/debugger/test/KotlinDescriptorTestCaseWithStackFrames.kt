@@ -14,6 +14,8 @@ import org.jetbrains.kotlin.idea.debugger.test.util.iterator
 import java.io.PrintWriter
 import java.io.StringWriter
 
+@Deprecated("Use kotlinDebuggerTestFixture in a JUnit 5 test")
+@Suppress("DEPRECATION")
 abstract class KotlinDescriptorTestCaseWithStackFrames : KotlinDescriptorTestCaseWithStepping() {
     private companion object {
         const val INDENT_FRAME = 1

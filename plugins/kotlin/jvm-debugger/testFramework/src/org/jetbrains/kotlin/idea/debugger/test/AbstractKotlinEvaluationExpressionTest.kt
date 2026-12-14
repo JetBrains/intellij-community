@@ -18,8 +18,9 @@ import com.sun.jdi.StringReference
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils.findLinesWithPrefixesRemoved
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
-import org.jetbrains.kotlin.idea.debugger.test.util.KotlinOutputChecker
 import org.jetbrains.kotlin.idea.debugger.test.util.iterator
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import java.util.concurrent.TimeoutException
 
 private const val NO_EXPRESSION = "<none>"
@@ -48,29 +49,31 @@ private const val NO_EXPRESSION = "<none>"
  * ([NO_EXPRESSION] for a path with no expression).
  * An evaluation error is shown as `error: <message>`.
  */
-abstract class AbstractKotlinEvaluationExpressionTest : KotlinDescriptorTestCaseWithStepping() {
+abstract class AbstractKotlinEvaluationExpressionTest(options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions()) {
+    protected val kotlinDebugger: KotlinDebuggerTestFixture by kotlinDebuggerTestFixture(options)
+
+    /** Runs the test of [testDataFilePath]. The generated `@Test` methods call it. */
+    protected fun runTest(testDataFilePath: String) {
+        kotlinDebugger.runTest(javaClass, testDataFilePath, KotlinDebuggerTestRun(::doMultiFileTest, throwExceptionsIfAny = ::throwExceptionsIfAny))
+    }
+
     private val capturedFailures = mutableListOf<Throwable>()
 
-    override fun throwExceptionsIfAny() {
+    private fun throwExceptionsIfAny() {
         if (capturedFailures.isNotEmpty()) {
-            if (!isTestIgnored()) {
-                throw AssertionError(
-                    "Test failed with exceptions:\n${capturedFailures.map { it.message }.joinToString("\n")}"
-                )
-            } else {
-                (checker as? KotlinOutputChecker)?.threwException = true
-            }
+            kotlinDebugger.failUnlessIgnored("Test failed with exceptions:\n${capturedFailures.map { it.message }.joinToString("\n")}")
         }
     }
 
-    override fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
+    @Suppress("UNUSED_PARAMETER")
+    private fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
         val expectations = parseExpectations(files.wholeFile.content)
         check(expectations.isNotEmpty()) {
             "No `// VARIABLE_PATH:` / `// EVAL_EXPRESSION:` directives found in ${files.wholeFile.name}"
         }
-        for (i in 0..countBreakpointsNumber(files.wholeFile)) {
-            doOnBreakpoint {
-                processStackFramesOnPooledThread {
+        for (i in 0..kotlinDebugger.countBreakpointsNumber(files.wholeFile)) {
+            kotlinDebugger.doOnBreakpoint {
+                kotlinDebugger.processStackFramesOnPooledThread {
                     try {
                         val rootValues = XDebuggerTestUtil.collectChildren(first())
                         for ((path, expected, expectedResult) in expectations) {
@@ -83,9 +86,9 @@ abstract class AbstractKotlinEvaluationExpressionTest : KotlinDescriptorTestCase
                             val expression = evaluationExpression(target)
                             val actual = expression?.expression ?: NO_EXPRESSION
                             assertEquals(
+                                expected, actual,
                                 "Expected evaluation expression for variable path `$path` to look like: `$expected`, " +
                                         "and got: `$actual`",
-                                expected, actual
                             )
                             if (expression != null && expectedResult != null) {
                                 var actualResult: String? = null
@@ -103,13 +106,13 @@ abstract class AbstractKotlinEvaluationExpressionTest : KotlinDescriptorTestCase
                                 checkNotNull(first().evaluator).evaluate(expression, callback, first().sourcePosition)
                                 val result = callback.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
                                 val error = result.second
-                                assertEquals("Wrong value for `$actual`", expectedResult, if (error != null) "error: $error" else actualResult)
+                                assertEquals(expectedResult, if (error != null) "error: $error" else actualResult, "Wrong value for `$actual`")
                             }
                         }
                     } catch (t: Throwable) {
                         capturedFailures.add(t)
                     } finally {
-                        resume(this@doOnBreakpoint)
+                        kotlinDebugger.resume(this@doOnBreakpoint)
                     }
                 }
             }
@@ -154,7 +157,7 @@ abstract class AbstractKotlinEvaluationExpressionTest : KotlinDescriptorTestCase
         val expression = XExpressionImpl(text, KotlinLanguage.INSTANCE, null, EvaluationMode.EXPRESSION)
         checkNotNull(frame.evaluator).evaluate(expression, callback, frame.sourcePosition)
         val result = callback.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
-        assertNull("Cannot evaluate the watch `$text`: ${result.second}", result.second)
+        assertNull(result.second, "Cannot evaluate the watch `$text`: ${result.second}")
         return result.first
     }
 

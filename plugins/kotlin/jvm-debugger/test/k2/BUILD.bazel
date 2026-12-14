@@ -119,7 +119,6 @@ jvm_library(
         "//java/debugger/backend",
         "//plugins/kotlin/jvm-debugger/testFramework",
         "//plugins/kotlin/jvm-debugger/test/k2/testFramework",
-        "//libraries/junit4",
         "//platform/scratch/plugin",
         "//java/java-psi-api:psi",
         "//platform/core-impl",

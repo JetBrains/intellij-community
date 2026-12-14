@@ -814,8 +814,21 @@ public final class KotlinTestUtils {
      * A test data file with the {@code IGNORE_BACKEND} directive must fail.
      */
     public static void runTest(@NotNull DoTest test, @NotNull Class<?> testClass, @TestDataFile String testDataFile) throws Exception {
+        runTest(test, testClass, TargetBackend.ANY, testDataFile);
+    }
+
+    /**
+     * Runs {@code test} for {@code testDataFile} as {@link #runTest(DoTest, Class, String)} does.
+     * The {@code IGNORE_BACKEND} directive of the test data file applies to {@code targetBackend}.
+     */
+    public static void runTest(
+            @NotNull DoTest test,
+            @NotNull Class<?> testClass,
+            @NotNull TargetBackend targetBackend,
+            @TestDataFile String testDataFile
+    ) throws Exception {
         TestLoggerKt.rethrowLoggedErrorsIn(() -> {
-            testWithCustomIgnoreDirective(test, TargetBackend.ANY, IGNORE_BACKEND_DIRECTIVE_PREFIX, null)
+            testWithCustomIgnoreDirective(test, targetBackend, IGNORE_BACKEND_DIRECTIVE_PREFIX, null)
                     .invoke(resolveTestDataFilePath(testClass, testDataFile));
         });
     }

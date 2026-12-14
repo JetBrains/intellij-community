@@ -44,6 +44,7 @@ jvm_library(
         "//platform/vcs/plugin",
         "//community-resources:customization",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//java/java-impl/testFramework",
     ],
     deps = [
         # do not sort,
@@ -60,7 +61,8 @@ jvm_library(
         "//java/openapi:java",
         "//java/testFramework",
         "//plugins/kotlin/jvm-debugger/test/parcelize/testFramework",
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/scratch/plugin",
     ],
 )

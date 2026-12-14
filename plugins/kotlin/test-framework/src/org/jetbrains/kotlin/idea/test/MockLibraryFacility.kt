@@ -5,6 +5,7 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.openapi.roots.OrderRootType
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.testFramework.IdeaTestUtil
 import org.jetbrains.kotlin.config.LanguageVersion
 import java.io.File
@@ -76,6 +77,8 @@ class MockLibraryFacility(
             classpath = classpath,
             target = target,
         ).compile()
+        // The jar is a new file. The VFS can have the children of its directory cached without it.
+        LocalFileSystem.getInstance().refreshAndFindFileByIoFile(libraryJar)
 
         ConfigLibraryUtil.addLibrary(module, libraryName) {
             addRoot(libraryJar, OrderRootType.CLASSES)

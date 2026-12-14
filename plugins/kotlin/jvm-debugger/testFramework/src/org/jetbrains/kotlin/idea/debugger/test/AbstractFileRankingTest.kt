@@ -4,15 +4,18 @@ package org.jetbrains.kotlin.idea.debugger.test
 
 import com.intellij.debugger.impl.DebuggerUtilsAsync
 import com.intellij.openapi.application.runReadAction
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.PlatformTestUtil
 import com.sun.jdi.Location
 import com.sun.jdi.ThreadReference
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils.getTestDataFileName
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils.getTestsRoot
 import org.jetbrains.kotlin.psi.KtFile
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.TestInfo
 import java.io.File
 
 // We can't determine which .kt file transformed into which .class files,
@@ -22,9 +25,17 @@ private const val PRODUCED_CLASS_NAMES_DIRECTIVE = "// PRODUCED_CLASS_NAMES:"
 // For anonymous classes, which may not exist if INDY lambdas used
 private const val PRODUCED_CLASS_NAME_OPTIONAL_SUFFIX = "(optional)"
 
-abstract class AbstractFileRankingTest : LowLevelDebuggerTestBase() {
-    override fun runBare(testRunnable: ThrowableRunnable<Throwable>) {
-        val file = File(getTestsRoot(this::class.java), getTestDataFileName(this::class.java, this.name) ?: (getTestName(false) + ".kt"))
+abstract class AbstractFileRankingTest(options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions()) : LowLevelDebuggerTestBase(options) {
+    private lateinit var testMethodName: String
+
+    @BeforeEach
+    fun rememberTestMethod(testInfo: TestInfo) {
+        testMethodName = testInfo.testMethod.orElseThrow().name
+    }
+
+    /** Runs the test of [testDataFilePath]. The generated `@Test` methods call it. */
+    protected fun runTest(testDataFilePath: String) {
+        val file = File(getTestsRoot(javaClass), getTestDataFileName(javaClass, testMethodName) ?: (PlatformTestUtil.getTestName(testMethodName, false) + ".kt"))
         IgnoreTests.runTestIfNotDisabledByFileDirective(
             file.toPath(),
             when {
@@ -33,7 +44,7 @@ abstract class AbstractFileRankingTest : LowLevelDebuggerTestBase() {
             },
             directivePosition = IgnoreTests.DirectivePosition.LAST_LINE_IN_FILE
         ) {
-            super.runBare(testRunnable)
+            KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
         }
     }
 
@@ -94,7 +105,7 @@ abstract class AbstractFileRankingTest : LowLevelDebuggerTestBase() {
                 for ((ktFile, rank) in fileWithRankings) {
                     val expectedRank = expectedRanks[ktFile to (location.lineNumber())]
                     if (expectedRank != null) {
-                        Assert.assertEquals("Invalid expected rank at $location", expectedRank, rank)
+                        assertEquals(expectedRank, rank, "Invalid expected rank at $location")
                     }
                 }
 

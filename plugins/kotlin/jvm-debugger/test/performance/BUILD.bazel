@@ -67,7 +67,8 @@ jvm_library(
         "//platform/core-impl",
         "//platform/core-api:core",
         "//plugins/kotlin/jvm-debugger/test/k2/testFramework",
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/scratch/plugin",
     ],
 )

@@ -62,6 +62,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
 
+@Deprecated("Use kotlinDebuggerTestFixture in a JUnit 5 test")
 abstract class KotlinDescriptorTestCaseWithStepping : KotlinDescriptorTestCase() {
     companion object {
         //language=RegExp

@@ -84,8 +84,8 @@ fun main(args: Array<String>) {
 }
 
 fun testSmartStepInto() {
-
     // SMART_STEP_INTO_BY_INDEX: 2
+    // RESUME: 1
     //Breakpoint!
     barI().foo()
 

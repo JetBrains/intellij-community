@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.debugger.test
 
@@ -17,19 +17,16 @@ import com.intellij.debugger.impl.DebuggerUtilsImpl
 import com.intellij.debugger.memory.utils.InstanceJavaValue
 import com.intellij.debugger.memory.utils.InstanceValueDescriptor
 import com.intellij.debugger.settings.DebuggerSettings
-import com.intellij.debugger.ui.impl.watch.NodeDescriptorImpl
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
-import com.intellij.ui.treeStructure.Tree
 import com.intellij.xdebugger.XDebuggerTestUtil
 import com.intellij.xdebugger.frame.XValueModifier.XModificationCallback
 import com.intellij.xdebugger.impl.breakpoints.XExpressionImpl
 import com.intellij.xdebugger.impl.ui.tree.ValueMarkup
 import com.sun.jdi.ObjectReference
 import com.sun.jdi.request.EventRequest
-import junit.framework.TestCase
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.concurrency.await
 import org.jetbrains.eval4j.ObjectValue
@@ -37,22 +34,22 @@ import org.jetbrains.eval4j.Value
 import org.jetbrains.eval4j.jdi.asValue
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.idea.KotlinLanguage
-
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils.findLinesWithPrefixesRemoved
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils.findStringWithPrefixes
 import org.jetbrains.kotlin.idea.debugger.core.CodeFragmentContextTuner
 import org.jetbrains.kotlin.idea.debugger.evaluate.DebugContextProvider
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferenceKeys
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
-import org.jetbrains.kotlin.idea.debugger.test.util.FramePrinterDelegate
-import org.jetbrains.kotlin.idea.debugger.test.util.KotlinOutputChecker
 import org.jetbrains.kotlin.idea.debugger.test.util.SteppingInstruction
 import org.jetbrains.kotlin.idea.test.KotlinBaseTest
+import org.jetbrains.kotlin.test.TargetBackend
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import javax.swing.tree.TreeNode
 
 private data class CodeFragment(val text: String, val result: String, val kind: CodeFragmentKind)
 
@@ -67,27 +64,33 @@ private class EvaluationTestData(
     val assignments: List<Assignment>
 )
 
-abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCaseWithStepping(), FramePrinterDelegate {
+/**
+ * The base of the generated evaluate expression tests.
+ * The `IGNORE_BACKEND` directive of the test data file applies to the JVM backend.
+ */
+abstract class AbstractIrKotlinEvaluateExpressionTest(options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions()) {
     private companion object {
         private val ID_PART_REGEX = "id=[0-9]*".toRegex()
         private val NON_WORD_REGEX = "\\W".toRegex()
     }
 
-    override val debuggerContext: DebuggerContextImpl
-        get() = super.debuggerContext
+    protected val kotlinDebugger: KotlinDebuggerTestFixture by kotlinDebuggerTestFixture(options.withTargetBackend(TargetBackend.JVM))
+
+    private val compileWithK2 = options.compileWithK2
 
     private var isMultipleBreakpointsTest = false
     private var isFrameTest = false
 
     private var originalEnableKotlinEvaluatorInJavaContext: Boolean = false
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUpEvaluation() {
         allowEvaluationInJavaContext()
         // A return value node would add a variable to the printed frame.
-        setSettingForTest({ DebuggerSettings.getInstance().WATCH_RETURN_VALUES }, { DebuggerSettings.getInstance().WATCH_RETURN_VALUES = it }, false)
-        atDebuggerTearDown { exceptions.clear() }
-        atDebuggerTearDown { restoreEvaluationInJavaContext() }
+        kotlinDebugger.debugger.setSettingForTest(
+            { DebuggerSettings.getInstance().WATCH_RETURN_VALUES }, { DebuggerSettings.getInstance().WATCH_RETURN_VALUES = it }, false
+        )
+        kotlinDebugger.debugger.atDebuggerTearDown { restoreEvaluationInJavaContext() }
     }
 
     private fun allowEvaluationInJavaContext() {
@@ -105,6 +108,16 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
 
     private val exceptions = ConcurrentHashMap<String, Throwable>()
 
+    /** Runs [test] for [testDataFilePath]. The generated `@Test` methods call it. */
+    protected fun runTest(testDataFilePath: String, test: (String) -> Unit) {
+        test(testDataFilePath)
+    }
+
+    /** Runs the test of [testDataFilePath] with one breakpoint. A generated `@Test` method of a model without a test method calls it. */
+    protected fun runTest(testDataFilePath: String) {
+        doTest(testDataFilePath)
+    }
+
     fun doSingleBreakpointTest(path: String) {
         isMultipleBreakpointsTest = false
         doTest(path)
@@ -120,7 +133,11 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
         doTest(path)
     }
 
-    override fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
+    private fun doTest(path: String) {
+        kotlinDebugger.runTest(javaClass, path, KotlinDebuggerTestRun(::doMultiFileTest, throwExceptionsIfAny = ::throwExceptionsIfAny))
+    }
+
+    private fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
         val wholeFile = files.wholeFile
 
         val instructions = SteppingInstruction.parse(wholeFile)
@@ -141,16 +158,16 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
     }
 
     private fun performSingleBreakpointTest(data: EvaluationTestData) {
-        process(data.instructions)
+        kotlinDebugger.process(data.instructions)
 
-        doOnBreakpoint {
+        kotlinDebugger.doOnBreakpoint {
             val suspendContext = this
             executeOnDMT(suspendContext) {
                 try {
                     createDebugLabels(data.debugLabels)
                 } catch (e: Throwable) {
                     printFrameIfNeeded(suspendContext) {
-                        resume(this)
+                        kotlinDebugger.resume(this)
                     }
                     throw e
                 }
@@ -159,24 +176,24 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
                     try {
                         for ((expression, expected, kind) in data.fragments) {
                             mayThrow(expression) {
-                                if (myWasUsedOnlyDefaultSuspendPolicy) {
+                                if (kotlinDebugger.wasUsedOnlyDefaultSuspendPolicy) {
                                     // It would be more correct to extract the policy from the breakpoint declaration (in test),
                                     // but it is not a very easy task
-                                    TestCase.assertEquals("Invalid suspend policy on breakpoint", EventRequest.SUSPEND_ALL, suspendPolicy,)
+                                    assertEquals(EventRequest.SUSPEND_ALL, suspendPolicy, "Invalid suspend policy on breakpoint")
                                 }
                                 evaluate(this, expression, kind, expected)
                             }
                         }
                     } finally {
                         printFrameIfNeeded(this) {
-                            resume(this)
+                            kotlinDebugger.resume(this)
                         }
                     }
                 }
             }
         }
 
-        finish()
+        kotlinDebugger.finish()
     }
 
     private fun printFrameIfNeeded(suspendContext: SuspendContextImpl, completion: SuspendContextImpl.() -> Unit) {
@@ -184,7 +201,7 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
             completion(suspendContext)
             return
         }
-        printFrame(suspendContext, completion)
+        kotlinDebugger.printFrame(suspendContext, completion)
     }
 
     /**
@@ -203,7 +220,7 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
         DebugContextProvider.supplyTestDebugContext(contextElement!!, debuggerContext)
         tuneContextElement(debuggerContext)?.let { DebugContextProvider.supplyTestDebugContext(it, debuggerContext) }
 
-        processStackFramesOnPooledThread {
+        kotlinDebugger.processStackFramesOnPooledThread {
             val variables = XDebuggerTestUtil.collectChildren(first())
             for ((variableName, expression) in assignments) {
                 mayThrow("$variableName = $expression") {
@@ -236,21 +253,17 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
 
     private fun performMultipleBreakpointTest(data: EvaluationTestData) {
         for ((expression, expected) in data.fragments) {
-            doOnBreakpoint {
+            kotlinDebugger.doOnBreakpoint {
                 mayThrow(expression) {
                     try {
                         evaluate(this, expression, CodeFragmentKind.EXPRESSION, expected)
                     } finally {
-                        printFrameIfNeeded(this) { resume(this) }
+                        printFrameIfNeeded(this) { kotlinDebugger.resume(this) }
                     }
                 }
             }
         }
-        finish()
-    }
-
-    override fun evaluate(suspendContext: SuspendContextImpl, textWithImports: TextWithImportsImpl) {
-        evaluate(suspendContext, textWithImports, null)
+        kotlinDebugger.finish()
     }
 
     private fun evaluate(suspendContext: SuspendContextImpl, text: String, codeFragmentKind: CodeFragmentKind, expectedResult: String?) {
@@ -259,7 +272,7 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
     }
 
     private fun evaluate(suspendContext: SuspendContextImpl, item: TextWithImportsImpl, expectedResult: String?) {
-        val evaluationContext = this.evaluationContext
+        val evaluationContext = kotlinDebugger.evaluationContext
         val sourcePosition = ContextUtil.getSourcePosition(suspendContext)
 
         val debuggerContext = createEvaluationDebuggerContext(suspendContext)
@@ -276,14 +289,14 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
 
         DebugContextProvider.supplyTestDebugContext(contextElement, debuggerContext)
 
-        suspendContext.runActionInSuspendCommand {
+        with(kotlinDebugger) { suspendContext.runActionInSuspendCommand {
             try {
                 val evaluator = runReadAction {
                     EvaluatorBuilderImpl.build(
                         item,
                         contextElement,
                         sourcePosition,
-                        this@AbstractIrKotlinEvaluateExpressionTest.project
+                        kotlinDebugger.debugger.project
                     )
                 }
 
@@ -291,10 +304,10 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
                 val actualResult = value.asValue().asString()
                 if (expectedResult != null) {
                     assertEquals(
+                        expectedResult, actualResult,
                         "Evaluate expression returns wrong result for ${item.text}:\n" +
                                 "expected = $expectedResult\n" +
                                 "actual   = $actualResult\n",
-                        expectedResult, actualResult
                     )
                 }
             } catch (e: EvaluateException) {
@@ -305,35 +318,27 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
 
                 // Remove any non-word characters to allow trivial differences in punctuation.
                 assertEquals(
+                    expectedResult?.replace(NON_WORD_REGEX, ""),
+                    actualMessage?.replace(NON_WORD_REGEX, ""),
                     "Evaluate expression throws wrong exception for ${item.text}:\n" +
                             "expected = $expectedResult\n" +
                             "actual   = $actualMessage\n",
-                    expectedResult?.replace(NON_WORD_REGEX, ""),
-                    actualMessage?.replace(NON_WORD_REGEX, ""),
                 )
             }
-        }
+        } }
     }
 
     private fun createEvaluationDebuggerContext(suspendContext: SuspendContextImpl): DebuggerContextImpl {
         // Default test debuggerContext doesn't provide a valid stackFrame so we have to create one more for evaluation purposes.
-        val frameProxy = getFrameProxy(suspendContext)
+        val frameProxy = suspendContext.frameProxy
         val threadProxy = frameProxy?.threadProxy()
-        val debuggerContext = createDebuggerContext(myDebuggerSession, suspendContext, threadProxy, frameProxy)
+        val debuggerContext = createDebuggerContext(kotlinDebugger.debuggerSession, suspendContext, threadProxy, frameProxy)
         debuggerContext.initCaches()
         return debuggerContext
     }
 
     private fun tuneContextElement(debuggerContext: DebuggerContextImpl): PsiElement? = runReadAction {
         CodeFragmentContextTuner.getInstance().tuneContextElement(debuggerContext.getContextElement())
-    }
-
-    override fun logDescriptor(descriptor: NodeDescriptorImpl, text: String) {
-        super.logDescriptor(descriptor, text)
-    }
-
-    override fun expandAll(tree: Tree, runnable: () -> Unit, filter: (TreeNode) -> Boolean, suspendContext: SuspendContextImpl) {
-        super.expandAll(tree, runnable, HashSet(), filter, suspendContext)
     }
 
     private fun mayThrow(expression: String, f: () -> Unit) {
@@ -344,18 +349,15 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
         }
     }
 
-    override fun throwExceptionsIfAny() {
-        super.throwExceptionsIfAny()
+    private fun throwExceptionsIfAny() {
         if (exceptions.isNotEmpty()) {
-            if (!isTestIgnored()) {
+            if (!kotlinDebugger.isTestIgnored()) {
                 for (exc in exceptions.values) {
                     exc.printStackTrace()
                 }
-                val expressionsText = exceptions.entries.joinToString("\n") { (k, v) -> "expression: $k, exception: ${v.message}" }
-                throw AssertionError("Test failed:\n$expressionsText")
-            } else {
-                (checker as KotlinOutputChecker).threwException = true
             }
+            val expressionsText = exceptions.entries.joinToString("\n") { (k, v) -> "expression: $k, exception: ${v.message}" }
+            kotlinDebugger.failUnlessIgnored("Test failed:\n$expressionsText")
         }
     }
 
@@ -433,6 +435,8 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
             return
         }
 
+        val evaluationContext = kotlinDebugger.evaluationContext
+        val debugProcess = kotlinDebugger.debugProcess
         val valueMarkers = checkNotNull(DebuggerUtilsImpl.getValueMarkers(debugProcess))
 
         for ((name, localName) in labels) {
@@ -444,7 +448,7 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
 
             // just need a wrapper XValue to pass into markValue
             val instanceValue = InstanceJavaValue(
-                InstanceValueDescriptor(project, localVariableValue),
+                InstanceValueDescriptor(kotlinDebugger.debugger.project, localVariableValue),
                 evaluationContext,
                 debugProcess.xdebugProcess?.nodeManager
             )
@@ -452,7 +456,7 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
                 valueMarkers.markValue(instanceValue, ValueMarkup(name, null, name)).await()
                 true
             }
-            assertTrue("Timed out marking $localName", marked == true)
+            assertTrue(marked == true, "Timed out marking $localName")
         }
     }
 }

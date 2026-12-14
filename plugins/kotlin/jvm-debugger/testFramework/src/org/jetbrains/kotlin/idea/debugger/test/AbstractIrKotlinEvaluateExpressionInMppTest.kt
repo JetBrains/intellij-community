@@ -1,18 +1,18 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.debugger.test
 
-import com.intellij.execution.ExecutionTestCase
+import com.intellij.execution.ExecutionTestFixture
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil.doWriteAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.runInEdtAndWait
-import com.intellij.util.containers.MultiMap
 import org.jetbrains.kotlin.config.JvmTarget
 import org.jetbrains.kotlin.config.KotlinFacetSettingsProvider
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
+import org.jetbrains.kotlin.idea.debugger.test.KotlinDebuggerTestFixture.ConfigurationContext
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferenceKeys
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
 import org.jetbrains.kotlin.idea.test.addRoot
@@ -77,23 +77,30 @@ import java.io.File
  * ```
  */
 
-abstract class AbstractIrKotlinEvaluateExpressionInMppTest : AbstractIrKotlinEvaluateExpressionTest() {
+abstract class AbstractIrKotlinEvaluateExpressionInMppTest(
+    options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions(),
+    compilerFacility: (Project, TestFiles, JvmTarget, TestCompileConfiguration) -> MppDebuggerCompilerFacility = ::MppDebuggerCompilerFacility,
+) : AbstractIrKotlinEvaluateExpressionTest(
+    options
+        .withProjectConfigurator(::MppProjectConfigurator)
+        .withCompilerFacility { module, files, jvmTarget, compileConfig -> compilerFacility(module.project, files, jvmTarget, compileConfig) }
+)
+
+/** Configures the modules of a multiplatform test. These tests configure their modules without the default multi-module setup. */
+private class MppProjectConfigurator : KotlinDebuggerProjectConfigurator {
+    private lateinit var fixture: KotlinDebuggerTestFixture
+    private lateinit var context: ConfigurationContext
     private lateinit var perModuleLibraryOutputDirectory: File
     private lateinit var perModuleLibrarySourceDirectory: File
 
-    // These tests are configuring multi-moduling by themselves
-    override val useMultimoduleJvmConfiguration: Boolean get() = false
-
-    override fun configureProjectByTestFiles(testFiles: List<TestFileWithModule>, testAppDirectory: File) {
+    override fun configureProject(fixture: KotlinDebuggerTestFixture, testFiles: List<TestFileWithModule>) {
+        this.fixture = fixture
+        val testAppDirectory = File(fixture.testAppPath)
         perModuleLibraryOutputDirectory = File(testAppDirectory, "perModuleLibs").apply { mkdirs() }
         perModuleLibrarySourceDirectory = File(testAppDirectory, "perModuleLibsSrc").apply { mkdirs() }
 
-        context = ConfigurationContext(
-            filesByModules = testFiles.groupBy(TestFileWithModule::module),
-            dependsOnEdges = MultiMap.create(),
-            workspaceModuleMap = mutableMapOf(),
-            librariesByModule = mutableMapOf()
-        )
+        context = ConfigurationContext(testFiles)
+        fixture.context = context
 
         check(context.filesByModules.keys.filterIsInstance<DebuggerTestModule.Jvm>().size == 1) {
             "Exactly one leaf JVM module expected"
@@ -107,7 +114,7 @@ abstract class AbstractIrKotlinEvaluateExpressionInMppTest : AbstractIrKotlinEva
             configureModuleLibraryDependency(library, context.workspaceModuleMap[module]!!)
         }
 
-        setUpExtraModuleDependenciesFromDependsOnEdges(context)
+        fixture.setUpExtraModuleDependencies(context)
     }
 
     private fun configureModuleLibraryDependency(library: String, module: Module) {
@@ -143,8 +150,8 @@ abstract class AbstractIrKotlinEvaluateExpressionInMppTest : AbstractIrKotlinEva
         platformName: PlatformName?,
         dependsOnModuleNames: List<ModuleName>,
     ) {
-        val newWorkspaceModule = createModule(module.name).also { context.workspaceModuleMap[module] = it }
-        val commonModuleSrcPath = listOf(testAppPath, COMMON_SOURCES_DIR, module.name).joinToString(File.separator)
+        val newWorkspaceModule = fixture.createModule(module.name).also { context.workspaceModuleMap[module] = it }
+        val commonModuleSrcPath = listOf(fixture.testAppPath, COMMON_SOURCES_DIR, module.name).joinToString(File.separator)
         val commonModuleSrcDir = File(commonModuleSrcPath).also { it.mkdirs() }.refreshAndToVirtualFile()
             ?: error("Can't find virtual file $commonModuleSrcPath for module ${module.name}")
 
@@ -169,11 +176,11 @@ abstract class AbstractIrKotlinEvaluateExpressionInMppTest : AbstractIrKotlinEva
     ) {
         check(platformName != COMMON_PLATFORM) { "Leaf JVM module cannot have common platform" }
 
-        context.workspaceModuleMap[module] = myModule
-        val jvmSrcPath = listOf(testAppPath, ExecutionTestCase.SOURCES_DIRECTORY_NAME).joinToString(File.separator)
+        context.workspaceModuleMap[module] = fixture.debugger.module
+        val jvmSrcPath = listOf(fixture.testAppPath, ExecutionTestFixture.SOURCES_DIRECTORY_NAME).joinToString(File.separator)
 
         doWriteAction {
-            myModule.createMultiplatformFacetM3(JvmPlatforms.jvm8, false, dependsOnModuleNames, listOf(jvmSrcPath))
+            fixture.debugger.module.createMultiplatformFacetM3(JvmPlatforms.jvm8, false, dependsOnModuleNames, listOf(jvmSrcPath))
         }
     }
 
@@ -183,7 +190,7 @@ abstract class AbstractIrKotlinEvaluateExpressionInMppTest : AbstractIrKotlinEva
      * @param files: The files corresponding to the current [module]
      */
     private fun configureLanguageFeatures(module: DebuggerTestModule, files: List<TestFileWithModule>, context: ConfigurationContext) {
-        val facet = (KotlinFacetSettingsProvider.getInstance(project) ?: error("Missing 'KotlinFacetSettingsProvider'"))
+        val facet = (KotlinFacetSettingsProvider.getInstance(fixture.debugger.project) ?: error("Missing 'KotlinFacetSettingsProvider'"))
             .getSettings(context.workspaceModuleMap[module] ?: error("Missing 'module': ${module.name}")) ?: error("Missing facet")
         val settings = facet.compilerSettings ?: error("Missing compiler settings")
 
@@ -217,7 +224,7 @@ abstract class AbstractIrKotlinEvaluateExpressionInMppTest : AbstractIrKotlinEva
             context.librariesByModule[module] = library
         }
 
-        val dependsOnModuleNames = processDependenciesForDebuggerTestModule(module)
+        val dependsOnModuleNames = fixture.processDependencies(module)
 
         return platform to dependsOnModuleNames
     }
@@ -232,60 +239,50 @@ abstract class AbstractIrKotlinEvaluateExpressionInMppTest : AbstractIrKotlinEva
         return dependsOnDirectivesForModule.singleOrNull()
     }
 
-    override fun createDebuggerTestCompilerFacility(
-        testFiles: TestFiles,
-        jvmTarget: JvmTarget,
-        compileConfig: TestCompileConfiguration
-    ): DebuggerTestCompilerFacility {
-        return MppDebuggerCompilerFacility(project, testFiles, jvmTarget, compileConfig)
-    }
-
     // Compile the ATTACH_LIBRARY_TO_IDE_MODULE libraries into per module output directories
     // so that individual modules can depend on a subset of the libraries.
-    override fun compileAdditionalLibraries(compilerFacility: DebuggerTestCompilerFacility) {
+    override fun compileAdditionalLibraries(fixture: KotlinDebuggerTestFixture, compilerFacility: DebuggerTestCompilerFacility) {
         for ((module, library) in context.librariesByModule) {
             val moduleLibOutput = File(perModuleLibraryOutputDirectory, module.name).apply { mkdirs() }
             compilerFacility.compileExternalLibrary(library, perModuleLibrarySourceDirectory, moduleLibOutput)
         }
     }
-
-    companion object {
-        private val COMMON_MODULE_TARGET_PLATFORM =
-            TargetPlatform(
-                setOf(
-                    JvmPlatforms.jvm8.single(),
-                    JsPlatforms.defaultJsPlatform.single(),
-                    NativePlatforms.unspecifiedNativePlatform.single()
-                )
-            )
-
-        private const val PLATFORM_DIRECTIVE = "PLATFORM"
-        private const val JVM_PLATFORM = "JVM"
-        private const val COMMON_PLATFORM = "COMMON"
-
-        // This directive attaches a library to the IDE module only. It does not add the library
-        // to the initial compilation classpath. This allows the creation of modules with
-        // dependencies in the project that are independent of the code being compiled and run.
-        //
-        // The expected format of the directive is either:
-        //
-        //   ATTACH_LIBRARY_TO_IDE_MODULE: directory
-        //
-        // where `directory` is a directory under `plugins/kotlin/jvm-debugger/test/testData/lib`
-        // that contains the code for the library. The directive itself must appear in the module
-        // to which the library should be added as a dependency.
-        //
-        // Or:
-        //
-        //  ATTACH_LIBRARY_TO_IDE_MODULE: maven(maven:coordinates:version)
-        //
-        // with maven coordinates for the library to attach to the IDE module the directive
-        // appears in.
-        private const val ATTACH_LIBRARY_TO_IDE_MODULE = "ATTACH_LIBRARY_TO_IDE_MODULE"
-
-        private fun String.toPrefix() = "// $this:"
-    }
 }
+
+private val COMMON_MODULE_TARGET_PLATFORM =
+    TargetPlatform(
+        setOf(
+            JvmPlatforms.jvm8.single(),
+            JsPlatforms.defaultJsPlatform.single(),
+            NativePlatforms.unspecifiedNativePlatform.single()
+        )
+    )
+
+private const val PLATFORM_DIRECTIVE = "PLATFORM"
+private const val JVM_PLATFORM = "JVM"
+private const val COMMON_PLATFORM = "COMMON"
+
+// This directive attaches a library to the IDE module only. It does not add the library
+// to the initial compilation classpath. This allows the creation of modules with
+// dependencies in the project that are independent of the code being compiled and run.
+//
+// The expected format of the directive is either:
+//
+//   ATTACH_LIBRARY_TO_IDE_MODULE: directory
+//
+// where `directory` is a directory under `plugins/kotlin/jvm-debugger/test/testData/lib`
+// that contains the code for the library. The directive itself must appear in the module
+// to which the library should be added as a dependency.
+//
+// Or:
+//
+//  ATTACH_LIBRARY_TO_IDE_MODULE: maven(maven:coordinates:version)
+//
+// with maven coordinates for the library to attach to the IDE module the directive
+// appears in.
+private const val ATTACH_LIBRARY_TO_IDE_MODULE = "ATTACH_LIBRARY_TO_IDE_MODULE"
+
+private fun String.toPrefix() = "// $this:"
 
 private typealias PlatformName = String
 private typealias ModuleName = String

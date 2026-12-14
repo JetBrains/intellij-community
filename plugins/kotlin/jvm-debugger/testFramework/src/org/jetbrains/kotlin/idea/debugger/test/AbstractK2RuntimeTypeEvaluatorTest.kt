@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.debugger.test
 
 import com.intellij.debugger.engine.ContextUtil
@@ -29,6 +29,8 @@ import org.jetbrains.kotlin.idea.util.renderToStringIfPresent
 import org.jetbrains.kotlin.idea.util.withQualifiedNames
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.util.Collections
 
 /**
@@ -36,40 +38,48 @@ import java.util.Collections
  * directive to a runtime value, compute its castable runtime type with the K2 runtime type evaluator, and compare the
  * rendered type against the corresponding `// RUNTIME_TYPE:` directive.
  */
-abstract class AbstractK2RuntimeTypeEvaluatorTest : KotlinDescriptorTestCaseWithStepping() {
-    override val compileWithK2: Boolean get() = true
+abstract class AbstractK2RuntimeTypeEvaluatorTest {
+    private val kotlinDebugger by kotlinDebuggerTestFixture(
+        KotlinDebuggerTestOptions().withCompileWithK2(true).withLambdasGenerationScheme(JvmClosureGenerationScheme.INDY)
+    )
 
-    override fun lambdasGenerationScheme(): JvmClosureGenerationScheme = JvmClosureGenerationScheme.INDY
-
-    // The test asserts the computed runtime types directly, so no golden `*.out` file is needed.
-    override fun checkTestOutput() {}
+    /**
+     * Runs the test of [testDataFilePath]. The test methods call it.
+     * The test asserts the computed runtime types directly, so it has no expected output file.
+     */
+    protected fun doTest(testDataFilePath: String) {
+        kotlinDebugger.runTest(
+            javaClass, testDataFilePath,
+            KotlinDebuggerTestRun(::doMultiFileTest, throwExceptionsIfAny = ::throwExceptionsIfAny, checkTestOutput = false),
+        )
+    }
 
     // Collected on the debugger manager thread (in the breakpoint action) and read in tearDown via throwExceptionsIfAny().
     private val failures = Collections.synchronizedList(mutableListOf<String>())
 
-    override fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
+    @Suppress("UNUSED_PARAMETER")
+    private fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
         val content = files.wholeFile.content
         val expressions = InTextDirectivesUtils.findLinesWithPrefixesRemoved(content, "// EXPRESSION: ")
         val expectedTypes = InTextDirectivesUtils.findLinesWithPrefixesRemoved(content, "// RUNTIME_TYPE: ")
         assertEquals(
-            "Each '// EXPRESSION:' directive must be paired with a '// RUNTIME_TYPE:' directive",
             expressions.size,
             expectedTypes.size,
+            "Each '// EXPRESSION:' directive must be paired with a '// RUNTIME_TYPE:' directive",
         )
-        assertTrue("At least one '// EXPRESSION:' directive is required", expressions.isNotEmpty())
+        assertTrue(expressions.isNotEmpty(), "At least one '// EXPRESSION:' directive is required")
 
-        doOnBreakpoint {
+        kotlinDebugger.doOnBreakpoint {
             try {
                 checkRuntimeTypes(this, expressions, expectedTypes)
             } finally {
-                resume(this)
+                kotlinDebugger.resume(this)
             }
         }
-        finish()
+        kotlinDebugger.finish()
     }
 
-    override fun throwExceptionsIfAny() {
-        super.throwExceptionsIfAny()
+    private fun throwExceptionsIfAny() {
         val collected = failures.toList()
         if (collected.isNotEmpty()) {
             throw AssertionError(collected.joinToString("\n"))
@@ -78,9 +88,9 @@ abstract class AbstractK2RuntimeTypeEvaluatorTest : KotlinDescriptorTestCaseWith
 
     private fun checkRuntimeTypes(suspendContext: SuspendContextImpl, expressions: List<String>, expectedTypes: List<String>) {
         val sourcePosition = ContextUtil.getSourcePosition(suspendContext)
-        val frameProxy = getFrameProxy(suspendContext)
+        val frameProxy = suspendContext.frameProxy
         val threadProxy = frameProxy?.threadProxy()
-        val debuggerContext = createDebuggerContext(myDebuggerSession, suspendContext, threadProxy, frameProxy)
+        val debuggerContext = createDebuggerContext(kotlinDebugger.debuggerSession, suspendContext, threadProxy, frameProxy)
         debuggerContext.initCaches()
 
         val contextElement = ReadAction.nonBlocking<PsiElement?> {
@@ -89,11 +99,13 @@ abstract class AbstractK2RuntimeTypeEvaluatorTest : KotlinDescriptorTestCaseWith
 
         DebugContextProvider.supplyTestDebugContext(contextElement, debuggerContext)
 
-        suspendContext.runActionInSuspendCommand {
-            for ((expressionText, expectedType) in expressions.zip(expectedTypes)) {
-                val actualType = computeRuntimeType(expressionText, contextElement, sourcePosition, debuggerContext)
-                if (actualType != expectedType) {
-                    failures += "Runtime type of `$expressionText`: expected `$expectedType`, but was `$actualType`"
+        with(kotlinDebugger) {
+            suspendContext.runActionInSuspendCommand {
+                for ((expressionText, expectedType) in expressions.zip(expectedTypes)) {
+                    val actualType = computeRuntimeType(expressionText, contextElement, sourcePosition, debuggerContext)
+                    if (actualType != expectedType) {
+                        failures += "Runtime type of `$expressionText`: expected `$expectedType`, but was `$actualType`"
+                    }
                 }
             }
         }
@@ -109,13 +121,14 @@ abstract class AbstractK2RuntimeTypeEvaluatorTest : KotlinDescriptorTestCaseWith
         // Evaluate the expression to a runtime value, exactly as the debugger does before computing a castable type.
         val item = TextWithImportsImpl(CodeFragmentKind.EXPRESSION, expressionText, "", KotlinFileType.INSTANCE)
         val jdiEvaluator = ReadAction.nonBlocking<ExpressionEvaluator> {
-            EvaluatorBuilderImpl.build(item, contextElement, sourcePosition, project)
+            EvaluatorBuilderImpl.build(item, contextElement, sourcePosition, kotlinDebugger.debugger.project)
         }.executeSynchronously()
+        val evaluationContext = kotlinDebugger.evaluationContext
         val value = jdiEvaluator.evaluate(evaluationContext) ?: return null
 
         // Compute runtime type
         val expression = ReadAction.nonBlocking<KtExpression?> {
-            KtPsiFactory(project).createExpressionCodeFragment(expressionText, contextElement).getContentElement()
+            KtPsiFactory(kotlinDebugger.debugger.project).createExpressionCodeFragment(expressionText, contextElement).getContentElement()
         }.executeSynchronously() ?: error("Cannot create a code fragment for expression `$expressionText`")
 
         val typeEvaluator = object : KotlinK2RuntimeTypeEvaluator(null, expression, debuggerContext, EmptyProgressIndicator()) {

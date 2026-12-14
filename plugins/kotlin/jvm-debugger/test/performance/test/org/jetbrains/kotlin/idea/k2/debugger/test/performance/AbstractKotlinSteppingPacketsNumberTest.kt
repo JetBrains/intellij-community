@@ -6,18 +6,26 @@ import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.tools.ide.metrics.collector.MetricsCollector
 import com.intellij.tools.ide.metrics.collector.metrics.PerformanceMetrics
-import com.intellij.util.ThrowableRunnable
 import com.jetbrains.jdi.VirtualMachineImpl
 import org.jetbrains.kotlin.config.JvmClosureGenerationScheme
 import org.jetbrains.kotlin.idea.debugger.test.AbstractIrKotlinSteppingTest
+import org.jetbrains.kotlin.idea.debugger.test.KotlinDebuggerTestOptions
+import org.jetbrains.kotlin.idea.debugger.test.KotlinDebuggerTestRun
 import org.jetbrains.kotlin.idea.debugger.test.TestFiles
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferenceKeys
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
+import org.junit.jupiter.api.BeforeEach
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
-abstract class AbstractKotlinSteppingPacketsNumberTest : AbstractIrKotlinSteppingTest() {
+/**
+ * Counts the JDWP packets and the method invocations of the debugger at each breakpoint.
+ * After the steps, a benchmark runs the debuggee to the end and reports the counts.
+ */
+abstract class AbstractKotlinSteppingPacketsNumberTest(
+    options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions(),
+) : AbstractIrKotlinSteppingTest(options.withLambdasGenerationScheme(JvmClosureGenerationScheme.INDY)) {
     private var isFrameTest = false
     private val allPackets = mutableListOf<Int>()
     private val allMethods = mutableListOf<Int>()
@@ -25,39 +33,34 @@ abstract class AbstractKotlinSteppingPacketsNumberTest : AbstractIrKotlinSteppin
     private val methods = AtomicInteger()
     private var first = true
 
-    override fun setUp() {
-        super.setUp()
-        setUpPacketsMeasureTest()
+    @BeforeEach
+    fun setUpPacketsMeasure() {
+        kotlinDebugger.debugger.setUpPacketsMeasureTest()
     }
 
-    override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {
-      ApplicationManagerEx.runInStressTest<Exception>(true) { super.runTestRunnable(testRunnable) }
+    override fun runSteppingTest(path: String) {
+        ApplicationManagerEx.runInStressTest<Exception>(true) { super.runSteppingTest(path) }
     }
 
-    override fun lambdasGenerationScheme(): JvmClosureGenerationScheme {
-        return JvmClosureGenerationScheme.INDY
-    }
+    override fun createTestRun(): KotlinDebuggerTestRun = KotlinDebuggerTestRun(::doMultiFileTest, afterTestBody = ::runBenchmark)
 
     override fun doMultiFileTest(files: TestFiles, preferences: DebuggerPreferences) {
         isFrameTest = preferences[DebuggerPreferenceKeys.PRINT_FRAME]
+        kotlinDebugger.breakpointActionWrapper = { suspendContext, action ->
+            val wrapperAction: SuspendContextImpl.() -> Unit = {
+                collectMetrics(this)
+                action()
+            }
+            if (isFrameTest) {
+                kotlinDebugger.printFrame(suspendContext, wrapperAction)
+            } else {
+                suspendContext.wrapperAction()
+            }
+        }
         super.doMultiFileTest(files, preferences)
     }
 
-    override fun doOnBreakpoint(action: SuspendContextImpl.() -> Unit) {
-        val wrapperAction: SuspendContextImpl.() -> Unit = {
-            collectMetrics(this)
-            action()
-        }
-        super.doOnBreakpoint {
-            if (isFrameTest) {
-                printFrame(this, wrapperAction)
-            } else {
-                wrapperAction()
-            }
-        }
-    }
-
-    protected fun runBenchmark(test: () -> Unit) {
+    private fun runBenchmark() {
         val meterCollector: MetricsCollector = object : MetricsCollector {
             override fun collect(logsDirPath: Path): List<PerformanceMetrics.Metric> {
                 return listOf(
@@ -68,14 +71,10 @@ abstract class AbstractKotlinSteppingPacketsNumberTest : AbstractIrKotlinSteppin
                 )
             }
         }
-
-        test()
-
         Benchmark.newBenchmark("benchmark") {
-            runProcessAndAwaitCompleted()
+            kotlinDebugger.debugger.runProcessAndAwaitCompleted()
         }.warmupIterations(0).attempts(1).withMetricsCollector(meterCollector).runAsStressTest().start()
     }
-
     private fun collectMetrics(context: SuspendContextImpl) {
         val totalPacketsNumber = (context.virtualMachineProxy.virtualMachine as VirtualMachineImpl).waitPacketsNumber
         val totalMethodsNumber = context.debugProcess.methodInvocationsCount

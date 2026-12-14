@@ -35,6 +35,7 @@ import org.jetbrains.kotlin.testGenerator.model.GroupCategory.CODE_INSIGHT
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.COMPLETION
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.DEBUGGER
 import org.jetbrains.kotlin.testGenerator.model.Junit5Suite
+import org.jetbrains.kotlin.testGenerator.model.MutableTSuite
 import org.jetbrains.kotlin.testGenerator.model.MutableTWorkspace
 import org.jetbrains.kotlin.testGenerator.model.Patterns
 import org.jetbrains.kotlin.testGenerator.model.Patterns.KT
@@ -46,31 +47,32 @@ import org.jetbrains.kotlin.testGenerator.model.testGroup
 internal fun MutableTWorkspace.generateK2DebuggerTests() {
     testGroup("jvm-debugger/test/k2", testDataPath = "../testData", category = DEBUGGER) {
 
-        listOf(
-            AbstractK2IdeK2CodeKotlinSteppingTest::class,
-            AbstractK2IndyLambdaKotlinSteppingTest::class,
-        ).forEach {
-            testClass(it) {
-                model("stepping/stepIntoAndSmartStepInto", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepIntoTest", testClassName = "StepInto")
-                model("stepping/stepIntoAndSmartStepInto", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doSmartStepIntoTest", testClassName = "SmartStepInto")
-                model("stepping/stepInto", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepIntoTest", testClassName = "StepIntoOnly")
-                model("stepping/stepOut", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepOutTest")
-                model("stepping/stepOver", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepOverTest")
-                model("stepping/filters", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepIntoTest")
-                model("stepping/custom", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doCustomTest")
-            }
+        fun MutableTSuite.steppingModels() {
+            model("stepping/stepIntoAndSmartStepInto", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepIntoTest", testClassName = "StepInto")
+            model("stepping/stepIntoAndSmartStepInto", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doSmartStepIntoTest", testClassName = "SmartStepInto")
+            model("stepping/stepInto", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepIntoTest", testClassName = "StepIntoOnly")
+            model("stepping/stepOut", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepOutTest")
+            model("stepping/stepOver", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepOverTest")
+            model("stepping/filters", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doStepIntoTest")
+            model("stepping/custom", pattern = Patterns.KT_WITHOUT_DOTS, testMethodName = "doCustomTest")
         }
-        testClass<AbstractK2IdeK2CodeKotlinEvaluateExpressionTest> {
+        testClass<AbstractK2IdeK2CodeKotlinSteppingTest>(junit5 = Junit5Suite()) {
+            steppingModels()
+        }
+        testClass<AbstractK2IndyLambdaKotlinSteppingTest>(junit5 = Junit5Suite()) {
+            steppingModels()
+        }
+        testClass<AbstractK2IdeK2CodeKotlinEvaluateExpressionTest>(junit5 = Junit5Suite()) {
             model("evaluation/singleBreakpoint", testMethodName = "doSingleBreakpointTest", targetBackend = TargetBackend.JVM)
             model("evaluation/multipleBreakpoints", testMethodName = "doMultipleBreakpointsTest", targetBackend = TargetBackend.JVM)
             model("evaluation/jvmMultiModule", testMethodName = "doJvmMultiModuleTest", targetBackend = TargetBackend.JVM)
         }
 
-        testClass<AbstractK2IdeK2MultiplatformCodeKotlinEvaluateExpressionTest> {
+        testClass<AbstractK2IdeK2MultiplatformCodeKotlinEvaluateExpressionTest>(junit5 = Junit5Suite()) {
             model("evaluation/multiplatform", testMethodName = "doMultipleBreakpointsTest", targetBackend = TargetBackend.JVM)
         }
 
-        testClass<AbstractInlineScopesAndK2IdeK2CodeEvaluateExpressionTest> {
+        testClass<AbstractInlineScopesAndK2IdeK2CodeEvaluateExpressionTest>(junit5 = Junit5Suite()) {
             model("evaluation/singleBreakpoint", testMethodName = "doSingleBreakpointTest", targetBackend = TargetBackend.JVM)
             model("evaluation/multipleBreakpoints", testMethodName = "doMultipleBreakpointsTest", targetBackend = TargetBackend.JVM)
         }
@@ -85,10 +87,8 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
             model("positionManager", isRecursive = false, pattern = Patterns.DIRECTORY, testClassName = "MultiFile")
         }
 
-        listOf(AbstractK2IdeK2CodeBreakpointHighlightingTest::class).forEach {
-            testClass(it) {
-                model("highlighting", isRecursive = false, pattern = KT_WITHOUT_DOTS, testMethodName = "doCustomTest")
-            }
+        testClass<AbstractK2IdeK2CodeBreakpointHighlightingTest>(junit5 = Junit5Suite()) {
+            model("highlighting", isRecursive = false, pattern = KT_WITHOUT_DOTS, testMethodName = "doCustomTest")
         }
 
         testClass<AbstractK2SmartStepIntoTest>(junit5 = Junit5Suite()) {
@@ -99,30 +99,20 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
             model("breakpointApplicability")
         }
 
-        listOf(AbstractK2IdeK2CodeFileRankingTest::class,).forEach {
-            testClass(it) {
-                model("fileRanking")
-            }
+        testClass<AbstractK2IdeK2CodeFileRankingTest>(junit5 = Junit5Suite()) {
+            model("fileRanking")
         }
 
         testClass<AbstractK2IdeK2CodeSuspendStackTraceTest>(junit5 = Junit5Suite()) {
             model("suspendStackTrace")
         }
 
-        listOf(
-            AbstractK2IdeK2CodeCoroutineDumpTest::class,
-        ).forEach {
-            testClass(it) {
-                model("coroutines")
-            }
+        testClass<AbstractK2IdeK2CodeCoroutineDumpTest>(junit5 = Junit5Suite()) {
+            model("coroutines")
         }
 
-        listOf(
-            AbstractK2IdeK2CoroutineViewJobHierarchyTest::class,
-        ).forEach {
-            testClass(it) {
-                model("coroutinesView")
-            }
+        testClass<AbstractK2IdeK2CoroutineViewJobHierarchyTest>(junit5 = Junit5Suite()) {
+            model("coroutinesView")
         }
 
         //testClass<AbstractSequenceTraceTestCase> { // TODO: implement mapping logic for terminal operations
@@ -133,38 +123,24 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
         //    model("sequence/streams/sequence", excludedDirectories = listOf("terminal"))
         //}
         //
-        listOf(
-            AbstractK2IdeK2CodeContinuationStackTraceTest::class,
-        ).forEach {
-            testClass(it) {
-                model("continuation")
-            }
+        testClass<AbstractK2IdeK2CodeContinuationStackTraceTest>(junit5 = Junit5Suite()) {
+            model("continuation")
         }
 
-        listOf(AbstractK2IdeK2CodeKotlinVariablePrintingTest::class,).forEach {
-            testClass(it) {
-                model("variables", isRecursive = false)
-            }
+        testClass<AbstractK2IdeK2CodeKotlinVariablePrintingTest>(junit5 = Junit5Suite()) {
+            model("variables", isRecursive = false)
         }
 
-        listOf(AbstractK2IdeK2CodeKotlinSetValueTest::class,).forEach {
-            testClass(it) {
-                model("setValue", isRecursive = false)
-            }
+        testClass<AbstractK2IdeK2CodeKotlinSetValueTest>(junit5 = Junit5Suite()) {
+            model("setValue", isRecursive = false)
         }
 
-        listOf(AbstractK2IdeK2CodeKotlinEvaluationExpressionTest::class,).forEach {
-            testClass(it) {
-                model("evaluationExpression", isRecursive = false)
-            }
+        testClass<AbstractK2IdeK2CodeKotlinEvaluationExpressionTest>(junit5 = Junit5Suite()) {
+            model("evaluationExpression", isRecursive = false)
         }
 
-        listOf(
-            AbstractK2IdeK2CodeXCoroutinesStackTraceTest::class,
-        ).forEach {
-            testClass(it) {
-                model("xcoroutines")
-            }
+        testClass<AbstractK2IdeK2CodeXCoroutinesStackTraceTest>(junit5 = Junit5Suite()) {
+            model("xcoroutines")
         }
 
         testClass<AbstractK2ClassNameCalculatorTest>(junit5 = Junit5Suite()) {
@@ -205,15 +181,15 @@ internal fun MutableTWorkspace.generateK2DebuggerTests() {
 
 internal fun MutableTWorkspace.generateK2DebuggerTestsWithCompilerPlugins() {
     testGroup("jvm-debugger/test/compose", testDataPath = "../testData", category = DEBUGGER) {
-        testClass<AbstractK2IdeK2CodeComposeSteppingTest> {
+        testClass<AbstractK2IdeK2CodeComposeSteppingTest>(junit5 = Junit5Suite()) {
             model("stepping/compose")
         }
-        testClass<AbstractK2ComposeDebuggerEvaluationTest> {
+        testClass<AbstractK2ComposeDebuggerEvaluationTest>(junit5 = Junit5Suite()) {
             model("evaluation/compose")
         }
     }
     testGroup("jvm-debugger/test/parcelize", testDataPath = "../testData", category = DEBUGGER) {
-        testClass<AbstractK2ParcelizeDebuggerEvaluationTest> {
+        testClass<AbstractK2ParcelizeDebuggerEvaluationTest>(junit5 = Junit5Suite()) {
             model("evaluation/parcelize")
         }
     }

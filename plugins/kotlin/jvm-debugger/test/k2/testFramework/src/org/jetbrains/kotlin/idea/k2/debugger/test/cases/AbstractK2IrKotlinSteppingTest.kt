@@ -4,11 +4,16 @@ package org.jetbrains.kotlin.idea.k2.debugger.test.cases
 
 import org.jetbrains.kotlin.config.JvmClosureGenerationScheme
 import org.jetbrains.kotlin.idea.debugger.test.AbstractIrKotlinSteppingTest
+import org.jetbrains.kotlin.idea.debugger.test.KotlinDebuggerTestOptions
 
-abstract class AbstractK2IdeK1CodeKotlinSteppingTest : AbstractIrKotlinSteppingTest()
+abstract class AbstractK2IdeK1CodeKotlinSteppingTest(
+    options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions(),
+) : AbstractIrKotlinSteppingTest(options)
 
-abstract class AbstractK2IdeK2CodeKotlinSteppingTest : AbstractK2IdeK1CodeKotlinSteppingTest() {
-    override val compileWithK2 = true
-
-    override fun lambdasGenerationScheme() = JvmClosureGenerationScheme.INDY
-}
+abstract class AbstractK2IdeK2CodeKotlinSteppingTest(
+    options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions(),
+) : AbstractK2IdeK1CodeKotlinSteppingTest(
+    options
+        .withCompileWithK2(true)
+        .withLambdasGenerationScheme(JvmClosureGenerationScheme.INDY)
+)

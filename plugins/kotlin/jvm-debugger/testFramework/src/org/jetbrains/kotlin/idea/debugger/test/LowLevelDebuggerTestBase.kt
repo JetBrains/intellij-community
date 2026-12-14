@@ -1,15 +1,18 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.debugger.test
 
 import com.intellij.debugger.impl.OutputChecker
-import com.intellij.execution.ExecutionTestCase
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.execution.ExecutionTestFixture
+import com.intellij.execution.ExecutionTestOptions
+import com.intellij.execution.executionTestFixture
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.OrderRootType
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.util.PathUtil
 import com.intellij.util.SystemProperties
-import com.intellij.util.ThrowableRunnable
 import com.intellij.util.net.localhostInetAddress
 import com.jetbrains.jdi.SocketListeningConnector
 import com.sun.jdi.Location
@@ -28,60 +31,53 @@ import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
 import kotlin.properties.Delegates
 
-abstract class LowLevelDebuggerTestBase : ExecutionTestCase() {
+/**
+ * The base of the tests that run the compiled test classes in a new JVM and read them through JDI, without a debugger session.
+ * The test app is in a new temp directory. The module has the Kotlin standard library, and the setup does not compile the project.
+ */
+abstract class LowLevelDebuggerTestBase(options: KotlinDebuggerTestOptions = KotlinDebuggerTestOptions()) {
 
     private companion object {
         private const val CLASSES_DIRECTORY_NAME = "classes"
     }
 
-    private lateinit var testAppDirectory: File
-    private lateinit var jvmSourcesOutputDirectory: File
-    private lateinit var commonSourcesOutputDirectory: File
-    private lateinit var scriptSourcesOutputDirectory: File
-    private lateinit var libraryOutputDirectory: File
+    private val testAppDirectory: File = KotlinTestUtils.tmpDir("debuggerTestSources")
+    private val jvmSourcesOutputDirectory = File(testAppDirectory, ExecutionTestFixture.SOURCES_DIRECTORY_NAME).apply { mkdirs() }
+    private val commonSourcesOutputDirectory = File(testAppDirectory, COMMON_SOURCES_DIR).apply { mkdirs() }
+    private val scriptSourcesOutputDirectory = File(testAppDirectory, SCRIPT_SOURCES_DIR).apply { mkdirs() }
+    private val libraryOutputDirectory = File(testAppDirectory, "lib").apply { mkdirs() }
 
-    override fun getTestAppPath(): String = testAppDirectory.absolutePath
+    private val execution by executionTestFixture(
+        testAppDirectory.absolutePath,
+        { _, _ -> OutputChecker({ "" }, { "" }) },
+        ExecutionTestOptions()
+            .withCompileProject(false)
+            // The test app directory is new, so the VFS does not know it yet.
+            .withSetUpProject { LocalFileSystem.getInstance().refreshAndFindFileByIoFile(jvmSourcesOutputDirectory) }
+            .withSetUpModule(::attachStdlib),
+    )
 
-    override fun initOutputChecker(): OutputChecker = OutputChecker({ "" }, { "" })
+    protected val project: Project
+        get() = execution.project
 
-    protected open val lambdasGenerationScheme: JvmClosureGenerationScheme get() = JvmClosureGenerationScheme.CLASS
+    protected val module: Module
+        get() = execution.module
 
-    protected open val compileWithK2: Boolean get() = false
+    protected val lambdasGenerationScheme: JvmClosureGenerationScheme = options.lambdasGenerationScheme
 
-    override fun runBare(testRunnable: ThrowableRunnable<Throwable>) {
-        testAppDirectory = KotlinTestUtils.tmpDir("debuggerTestSources")
-        jvmSourcesOutputDirectory = File(testAppDirectory, SOURCES_DIRECTORY_NAME).apply { mkdirs() }
-        commonSourcesOutputDirectory = File(testAppDirectory, COMMON_SOURCES_DIR).apply { mkdirs() }
-        scriptSourcesOutputDirectory = File(testAppDirectory, SCRIPT_SOURCES_DIR).apply { mkdirs() }
-        libraryOutputDirectory = File(testAppDirectory, "lib").apply { mkdirs() }
-        super.runBare(testRunnable)
-    }
+    protected val compileWithK2: Boolean = options.compileWithK2
 
-    
-
-    override fun compileProject() {
-        // Do nothing.
-        // skip com.intellij.execution.ExecutionTestCase.compileProject
-        // as we are going to compile by org.jetbrains.kotlin.idea.debugger.test.LowLevelDebuggerTestBase.doTest(java.lang.String)
-    }
-
-    override fun setUpModule() {
-        super.setUpModule()
-        attachStdlib()
-    }
-
-    private fun attachStdlib() =
-        runWriteAction {
-            val model = ModuleRootManager.getInstance(myModule).modifiableModel
-            try {
-                ConfigLibraryUtil.addLibrary(model, KOTLIN_LIBRARY_NAME) {
-                    addRoot(KotlinArtifacts.kotlinStdlib, OrderRootType.CLASSES)
-                    addRoot(KotlinArtifacts.kotlinStdlibSources, OrderRootType.SOURCES)
-                }
-            } finally {
-                model.commit()
+    private fun attachStdlib(module: Module) {
+        val model = ModuleRootManager.getInstance(module).modifiableModel
+        try {
+            ConfigLibraryUtil.addLibrary(model, KOTLIN_LIBRARY_NAME) {
+                addRoot(KotlinArtifacts.kotlinStdlib, OrderRootType.CLASSES)
+                addRoot(KotlinArtifacts.kotlinStdlibSources, OrderRootType.SOURCES)
             }
+        } finally {
+            model.commit()
         }
+    }
 
     protected open fun createDebuggerTestCompilerFacility(
         testFiles: TestFiles, jvmTarget: JvmTarget, compileConfiguration: TestCompileConfiguration,
