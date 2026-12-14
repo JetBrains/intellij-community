@@ -31,6 +31,14 @@ import java.util.function.UnaryOperator
 class GradleImportingFixtureOptions {
 
   /**
+   * The Java method name of the test, or an empty string.
+   * [gradleImportingFixture] sets it before the `configure` callback runs, so a hook can depend on the test.
+   * It replaces a JUnit 4 override that read `getName()`.
+   */
+  var methodName: String = ""
+    internal set
+
+  /**
    * Runs first, before the version check and before the project exists.
    * It replaces the code that a JUnit 4 subclass ran in `setUp` before `super.setUp()`, for example an assumption.
    */
@@ -43,6 +51,9 @@ class GradleImportingFixtureOptions {
    * Use [NO_VERSION_CHECK] for a class that overrode `assumeGradleVersion()` with an empty body.
    */
   var assumeGradleVersion: Consumer<String>? = null
+
+  /** Replaces `getExternalSystemConfigFileName()`: the file name of the root build script that `createProjectConfig` writes. */
+  var externalSystemConfigFileName: String = "build.gradle"
 
   /** Replaces `useDirectoryBasedStorageFormat`. */
   var useDirectoryBasedStorageFormat: Boolean = false

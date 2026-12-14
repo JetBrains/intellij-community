@@ -44,8 +44,9 @@ fun gradleImportingFixture(
   configure: Consumer<GradleImportingFixtureOptions> = Consumer { },
 ): TestFixture<GradleImportingTestFixture> = testFixture("gradleImportingFixture($gradleVersion)") { context ->
   val options = GradleImportingFixtureOptions()
-  configure.accept(options)
   val extensionContext = context.extensionContext
+  options.methodName = extensionContext.testMethod.orNull()?.name ?: ""
+  configure.accept(options)
   val fixture = GradleImportingTestFixture(
     gradleVersion = gradleVersion,
     options = options,

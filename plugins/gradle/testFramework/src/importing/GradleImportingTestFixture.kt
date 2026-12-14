@@ -277,7 +277,7 @@ class GradleImportingTestFixture internal constructor(
 
   val externalSystemId: ProjectSystemId get() = GradleConstants.SYSTEM_ID
 
-  val externalSystemConfigFileName: String get() = "build.gradle"
+  val externalSystemConfigFileName: String get() = options.externalSystemConfigFileName
 
   // ---------------------------------------------------------------------------------------------------------------------------------
   // Lifecycle: the order of GradleImportingTestCase.setUp and tearDown
@@ -563,6 +563,14 @@ class GradleImportingTestFixture internal constructor(
     if (custom != null) {
       return custom.apply(this)
     }
+    return requireDefaultJdkHome()
+  }
+
+  /**
+   * The JDK choice of the JUnit 4 `GradleImportingTestCase.requireJdkHome`. It ignores [GradleImportingFixtureOptions.requireJdkHome].
+   * A [GradleImportingFixtureOptions.requireJdkHome] hook calls it for the JDK of the JUnit 4 base, as an override called `super`.
+   */
+  fun requireDefaultJdkHome(): String {
     return requireJdkHome(testDisposable, project.getEelDescriptor(), currentGradleVersion, javaVersionRestriction)
   }
 
