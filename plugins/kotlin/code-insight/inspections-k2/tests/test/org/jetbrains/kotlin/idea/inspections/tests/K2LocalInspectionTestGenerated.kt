@@ -1866,6 +1866,18 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("DataClassNameBasedAnnotationExplicitType.kt")
+        fun testDataClassNameBasedAnnotationExplicitType() {
+            runTest("../../../idea/tests/testData/intentions/iterationOverMap/DataClassNameBasedAnnotationExplicitType.kt")
+        }
+
+        @Test
+        @TestMetadata("DataClassNameBasedExplicitType.kt")
+        fun testDataClassNameBasedExplicitType() {
+            runTest("../../../idea/tests/testData/intentions/iterationOverMap/DataClassNameBasedExplicitType.kt")
+        }
+
+        @Test
         @TestMetadata("DataClassNameConflict.kt")
         fun testDataClassNameConflict() {
             runTest("../../../idea/tests/testData/intentions/iterationOverMap/DataClassNameConflict.kt")
@@ -1905,6 +1917,12 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("DataClassPositionalAnnotation.kt")
         fun testDataClassPositionalAnnotation() {
             runTest("../../../idea/tests/testData/intentions/iterationOverMap/DataClassPositionalAnnotation.kt")
+        }
+
+        @Test
+        @TestMetadata("DataClassPositionalExplicitType.kt")
+        fun testDataClassPositionalExplicitType() {
+            runTest("../../../idea/tests/testData/intentions/iterationOverMap/DataClassPositionalExplicitType.kt")
         }
 
         @Test
@@ -2025,6 +2043,12 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("KeyValueWithDestructuring.kt")
         fun testKeyValueWithDestructuring() {
             runTest("../../../idea/tests/testData/intentions/iterationOverMap/KeyValueWithDestructuring.kt")
+        }
+
+        @Test
+        @TestMetadata("MapEntryExplicitType.kt")
+        fun testMapEntryExplicitType() {
+            runTest("../../../idea/tests/testData/intentions/iterationOverMap/MapEntryExplicitType.kt")
         }
 
         @Test

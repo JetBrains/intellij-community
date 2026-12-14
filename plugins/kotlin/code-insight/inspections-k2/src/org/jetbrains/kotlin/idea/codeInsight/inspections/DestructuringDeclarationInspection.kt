@@ -16,9 +16,13 @@ import com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.expressions.returnType
+import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
+import org.jetbrains.kotlin.analysis.api.rendering.renderToString
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulSymbol
 import org.jetbrains.kotlin.analysis.api.scopes.declaredMemberScope
+import org.jetbrains.kotlin.analysis.api.scopes.scope
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.signatures.KaVariableSignature
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
@@ -42,7 +46,9 @@ import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinMo
 import org.jetbrains.kotlin.idea.refactoring.util.specifyExplicitLambdaSignature
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.idea.util.application.runWriteActionIfPhysical
+import org.jetbrains.kotlin.idea.util.withShortDenotableSupertypes
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtBlockStringTemplateEntry
@@ -196,10 +202,11 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
                 }
             }
 
+            val typeText = usageData.typeText?.let { ": $it" }.orEmpty()
             val entry = if (context.useFullFormNameBasedDestructuring) {
-                buildFullNameBasedDestructuringEntry(suggestedName, descriptor)
+                buildFullNameBasedDestructuringEntry(suggestedName, descriptor, typeText)
             } else {
-                suggestedName.quoteIfNeeded()
+                suggestedName.quoteIfNeeded() + typeText
             }
             entries.add(entry)
         }
@@ -212,7 +219,8 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
                 // the annotations, the modifiers and the comments before the name
                 val prefix = element.nameIdentifier?.let { element.text.substring(0, it.startOffsetInParent) }.orEmpty()
                 runWriteActionIfPhysical(element) {
-                    val type = element.typeReference?.let { ": ${it.text}" } ?: ""
+                    // a destructuring declaration of a loop cannot have a type, so each entry gets its own type
+                    val type = element.typeReference?.takeIf { forExpression == null }?.let { ": ${it.text}" } ?: ""
                     val parameterText = "$prefix($joinedNames)$type"
                     // a lambda parameter cannot have annotations, so only a loop parameter keeps them
                     val parameter = if (forExpression != null) {
@@ -259,8 +267,9 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
         }
     }
 
-    private fun buildFullNameBasedDestructuringEntry(name: String, componentName: String): String =
-        if (name == componentName) "val ${name.quoteIfNeeded()}" else "val ${name.quoteIfNeeded()} = ${componentName.quoteIfNeeded()}"
+    private fun buildFullNameBasedDestructuringEntry(name: String, componentName: String, typeText: String): String =
+        if (name == componentName) "val ${name.quoteIfNeeded()}$typeText"
+        else "val ${name.quoteIfNeeded()}$typeText = ${componentName.quoteIfNeeded()}"
 }
 
 internal data class UsagesToRemove(
@@ -290,7 +299,9 @@ internal data class UsageData(
     val componentName: String,
     val usagesToReplace: MutableList<KtExpression> = mutableListOf(),
     var declarationToDrop: KtDeclaration? = null,
-    var name: String? = null
+    var name: String? = null,
+    /** The type of the entry. Only a 'for' loop parameter with an explicit type gives it. */
+    var typeText: String? = null,
 ) {
     /** Returns true if data is successfully added, false otherwise */
     fun add(newData: SingleUsageData, componentIndex: Int): Boolean {
@@ -370,6 +381,15 @@ private fun collectUsagesToRemove(declaration: KtDeclaration, maxUnusedComponent
     }
 
     val usagesToRemove = componentNames.map { name -> UsageData(componentName = name) }.toMutableList()
+
+    if (declaration is KtParameter && declaration.parent is KtForExpression && declaration.typeReference != null) {
+        val typeScope = type.scope ?: return null
+        for (usageData in usagesToRemove) {
+            val componentType = typeScope.getCallableSignatures { it == Name.identifier(usageData.componentName) }
+                .firstNotNullOfOrNull { (it as? KaVariableSignature<*>)?.returnType } ?: return null
+            usageData.typeText = KaRenderer.withShortDenotableSupertypes.renderToString(componentType)
+        }
+    }
 
     // a positional destructuring parameter cannot have annotations or modifiers
     if (declaration is KtParameter && declaration.modifierList != null && !useFullFormNameBasedDestructuring) return null

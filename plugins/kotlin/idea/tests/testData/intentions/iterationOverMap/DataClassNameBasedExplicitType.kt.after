@@ -1,0 +1,10 @@
+// WITH_STDLIB
+// COMPILER_ARGUMENTS: -Xname-based-destructuring=only-syntax
+
+data class User(val name: String, val age: Int)
+
+fun names(users: List<User>): String {
+    val out = StringBuilder()
+    for ((val name: String, val age: Int) in users) out.append(name + age)
+    return out.toString()
+}
