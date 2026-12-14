@@ -8,9 +8,11 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diff.impl.patch.FilePatch
 import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.ex.PrioritizedDocumentListener
 import com.intellij.openapi.editor.highlighter.EditorHighlighter
 import com.intellij.openapi.editor.highlighter.HighlighterClient
 import com.intellij.openapi.editor.highlighter.HighlighterIterator
+import com.intellij.openapi.editor.impl.EditorDocumentPriorities
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.project.Project
@@ -68,7 +70,7 @@ class PatchViewerHighlighter(
   private val lineKindAt: (line: Int) -> HunkLineKind?,
   private val unified: Boolean,
   private val cs: CoroutineScope,
-) : EditorHighlighter {
+) : EditorHighlighter, PrioritizedDocumentListener {
   private var client: HighlighterClient? = null
   private var text: CharSequence = ""
   private var job: Job? = null
@@ -87,6 +89,9 @@ class PatchViewerHighlighter(
   override fun setText(text: CharSequence) {
     restart(text)
   }
+
+  /** Updates the pieces before the soft wraps and the editor caches read them in the same change. */
+  override fun getPriority(): Int = EditorDocumentPriorities.LEXER_EDITOR
 
   @RequiresEdt
   override fun documentChanged(event: DocumentEvent) {

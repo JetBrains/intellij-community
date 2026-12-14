@@ -5,10 +5,12 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.ex.PrioritizedDocumentListener
 import com.intellij.openapi.editor.highlighter.EditorHighlighter
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory
 import com.intellij.openapi.editor.highlighter.HighlighterClient
 import com.intellij.openapi.editor.highlighter.HighlighterIterator
+import com.intellij.openapi.editor.impl.EditorDocumentPriorities
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
@@ -88,7 +90,7 @@ import java.util.IdentityHashMap
  * The backend `MarkupBasedLexerHighlighting` sends nothing for it, so no color is sent twice.
  */
 @ApiStatus.Internal
-class PatchEditorHighlighter(project: Project?, scheme: EditorColorsScheme) : EditorHighlighter {
+class PatchEditorHighlighter(project: Project?, scheme: EditorColorsScheme) : EditorHighlighter, PrioritizedDocumentListener {
   @Volatile
   private var scheme: EditorColorsScheme = scheme
 
@@ -150,6 +152,9 @@ class PatchEditorHighlighter(project: Project?, scheme: EditorColorsScheme) : Ed
     if (segments.isNotEmpty() && StringUtil.equals(text, this.text)) return
     rebuild(text, null, reuse = true, cancellable = true)
   }
+
+  /** Updates the segments before the soft wraps and the editor caches read them in the same change. */
+  override fun getPriority(): Int = EditorDocumentPriorities.LEXER_EDITOR
 
   override fun documentChanged(event: DocumentEvent) {
     val document = event.document
