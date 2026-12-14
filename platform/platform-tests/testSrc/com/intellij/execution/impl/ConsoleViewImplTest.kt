@@ -24,6 +24,7 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.CommandProcessor
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.CaretState
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.FoldRegion
@@ -32,9 +33,12 @@ import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.editor.actionSystem.EditorActionManager
 import com.intellij.openapi.editor.actionSystem.TypedAction
 import com.intellij.openapi.editor.ex.EditorEx
+import com.intellij.openapi.editor.impl.DocumentImpl
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.editor.impl.InputMethodInlayRenderer
 import com.intellij.openapi.editor.impl.RangeMarkersImpl
+import com.intellij.openapi.editor.markup.HighlighterLayer
+import com.intellij.openapi.editor.markup.HighlighterTargetArea
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.extensions.impl.ExtensionPointImpl
 import com.intellij.openapi.project.Project
@@ -57,7 +61,6 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerExtension
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import com.intellij.util.Alarm
-import com.intellij.util.Consumer
 import com.intellij.util.LineSeparator
 import com.intellij.util.TimeoutUtil
 import com.intellij.util.concurrency.ThreadingAssertions
@@ -66,6 +69,7 @@ import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -78,12 +82,14 @@ import org.junit.jupiter.api.Test
 import java.awt.event.InputMethodEvent
 import java.awt.font.TextHitInfo
 import java.io.ByteArrayOutputStream
+import java.lang.management.ManagementFactory
 import java.text.AttributedString
 import java.util.Arrays
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Duration.Companion.minutes
 import com.intellij.openapi.util.Pair as OpenApiPair
@@ -418,7 +424,7 @@ class ConsoleViewImplTest {
     }
   }
 
-  private fun withCycleConsoleNoFolding(capacityKB: Int, runnable: Consumer<in ConsoleViewImpl>) {
+  private fun <T> withCycleConsoleNoFolding(capacityKB: Int, runnable: (ConsoleViewImpl) -> T): T {
     val uiSettings = UISettings.getInstance()
     val oldUse = uiSettings.overrideConsoleCycleBufferSize
     val oldSize = uiSettings.consoleCycleBufferSizeKb
@@ -433,7 +439,7 @@ class ConsoleViewImplTest {
     assertThat(point.extensions).isEmpty()
 
     try {
-      runnable.consume(console)
+      return runnable(console)
     }
     finally {
       Disposer.dispose(console)
@@ -1529,6 +1535,11 @@ class ConsoleViewImplTest {
     private val projectFixture = projectFixture(openAfterCreation = true)
 
     private val TEST_TIMEOUT = 2.minutes
+    /** The default cycle buffer, 1 MiB, as `idea.cycle.buffer.size` gives it. */
+    private const val CYCLE_BUFFER_KB = 1024
+    /** 25,000 lines of 37 characters fill about 900 KiB, so two such prints cross the 1 MiB limit. */
+    private const val TRIM_TEST_LINES = 25_000
+    private const val RUNS_PER_LINE = 18
 
     /** Exceeds the default of `ConsoleViewImpl.DEFAULT_FLUSH_DELAY`, which the `console.flush.delay.ms` property sets. */
     private const val LONGER_THAN_FLUSH_DELAY_MS = 500L
@@ -1553,5 +1564,116 @@ class ConsoleViewImplTest {
 
       EditorTestFixture.runLetterTyping(c, editor, editor.project) { action.actionPerformed(editor, c, dataContext) }
     }
+  }
+
+  /**
+   * IJPL-264911. A console that keeps many highlighters (one per content-type run) trims its cycle buffer.
+   * The test measures the work on the EDT when the flush crosses the limit and removes most of the highlighters.
+   * The control is the same text with one content type: the console merges it into one highlighter.
+   */
+  @Test
+  fun testCycleBufferTrimWithManyHighlightersIsNotMuchSlowerThanWithOne(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
+    val oneTypeMs = withCycleConsoleNoFolding(CYCLE_BUFFER_KB) { console -> fillAndMeasureTrimMs(console, alternateTypes = false) }
+    val manyTypesMs = withCycleConsoleNoFolding(CYCLE_BUFFER_KB) { console -> fillAndMeasureTrimMs(console, alternateTypes = true) }
+    assertThat(manyTypesMs)
+      .describedAs("cycle-buffer trim flush: $manyTypesMs ms with alternating content types, $oneTypeMs ms with one content type")
+      .isLessThan(maxOf(10 * oneTypeMs, 500L))
+  }
+  @PerformanceUnitTest
+  @Test
+  fun testCycleBufferTrimWithManyHighlightersPerformance(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
+    withCycleConsoleNoFolding(CYCLE_BUFFER_KB) { console ->
+      Benchmark.newBenchmark("console cycle-buffer trim with many highlighters") {
+        printPlainOverflow(console)
+        console.flushDeferredText()
+      }.setup {
+        console.clear()
+        console.flushDeferredText()
+        printAlternatingRuns(console, alternateTypes = true)
+        console.flushDeferredText()
+      }.runAsStressTest()
+        .start("${ConsoleViewImplTest::class.java.name}.testCycleBufferTrimWithManyHighlightersPerformance - cycle-buffer trim")
+    }
+  }
+
+  /** Fills about 900 KiB with short runs, flushes, then prints about 900 KiB more and returns the time of the flush that trims. */
+  private fun fillAndMeasureTrimMs(console: ConsoleViewImpl, alternateTypes: Boolean): Long {
+    printAlternatingRuns(console, alternateTypes)
+    console.flushDeferredText()
+    val highlighters = DocumentMarkupModel.forDocument(console.editor!!.document, project, true).allHighlighters.size
+    if (alternateTypes) {
+      assertThat(highlighters).isGreaterThan(TRIM_TEST_LINES * RUNS_PER_LINE)
+    }
+    else {
+      assertThat(highlighters).isLessThan(10)
+    }
+
+    printPlainOverflow(console)
+    val threadBean = ManagementFactory.getThreadMXBean()
+    val nanoTime: () -> Long = if (threadBean.isCurrentThreadCpuTimeSupported && threadBean.isThreadCpuTimeEnabled) {
+      threadBean::getCurrentThreadCpuTime
+    }
+    else {
+      System::nanoTime
+    }
+    val start = nanoTime()
+    console.flushDeferredText()
+    val trimMs = (nanoTime() - start) / 1_000_000
+    assertEquals(CYCLE_BUFFER_KB * 1024, console.editor!!.document.textLength)
+    return trimMs
+  }
+
+  private fun printAlternatingRuns(console: ConsoleViewImpl, alternateTypes: Boolean) {
+    val second = if (alternateTypes) ConsoleViewContentType.LOG_WARNING_OUTPUT else ConsoleViewContentType.LOG_INFO_OUTPUT
+    repeat(TRIM_TEST_LINES) {
+      repeat(RUNS_PER_LINE) {
+        console.print("a", ConsoleViewContentType.LOG_INFO_OUTPUT)
+        console.print("b", second)
+      }
+      console.print("\n", second)
+    }
+  }
+
+  private fun printPlainOverflow(console: ConsoleViewImpl) {
+    val line = "x".repeat(2 * RUNS_PER_LINE) + "\n"
+    repeat(TRIM_TEST_LINES) {
+      console.print(line, ConsoleViewContentType.NORMAL_OUTPUT)
+    }
+  }
+
+  /**
+   * IJPL-264911, IJPL-26824. A document with a cyclic buffer trims its prefix on an insert that crosses the limit.
+   * The trim removes the highlighters of the prefix. With four times the highlighters it must take
+   * about four times longer, not sixteen: a removal that rescans the interval tree makes the trim quadratic.
+   */
+  @Test
+  fun testCyclicBufferTrimOfManyHighlightersIsNotQuadratic() {
+    measureCyclicBufferTrimMs(6250) // warm-up
+    val small = measureCyclicBufferTrimMs(6250)
+    val large = measureCyclicBufferTrimMs(25000)
+    val ratio = large.toDouble() / max(small, 1)
+    assertTrue(ratio < 8, "trim time must grow linearly with the number of highlighters: " +
+                          small + " ms for 6,250 lines, " + large + " ms for 25,000 lines (ratio " + ratio + ")")
+  }
+
+  /** A document of `lines` lines of 37 characters, one highlighter per character, then an insert of 90% more text,
+   * which trims the prefix and removes about 90% of the highlighters. Returns the time of that insert. */
+  private fun measureCyclicBufferTrimMs(lines: Int): Long {
+    val line = StringUtil.repeat("a", 36) + "\n"
+    val doc = DocumentImpl("")
+    doc.setCyclicBufferSize(line.length * lines)
+    val model = DocumentMarkupModel.forDocument(doc, project, true)
+    WriteCommandAction.runWriteCommandAction(project, { doc.insertString(0, StringUtil.repeat(line, lines)) })
+    for (i in 0..<doc.textLength) {
+      model.addRangeHighlighter(null, i, i + 1, HighlighterLayer.SYNTAX, HighlighterTargetArea.EXACT_RANGE)
+    }
+    val tail = StringUtil.repeat(line, lines * 9 / 10)
+    val start = System.nanoTime()
+    WriteCommandAction.runWriteCommandAction(project, { doc.insertString(doc.textLength, tail) })
+    val ms = (System.nanoTime() - start) / 1000000
+    Assertions.assertEquals(line.length * lines, doc.textLength)
+    Assertions.assertEquals(doc.textLength / 10, model.getAllHighlighters().size)
+    model.removeAllHighlighters()
+    return ms
   }
 }

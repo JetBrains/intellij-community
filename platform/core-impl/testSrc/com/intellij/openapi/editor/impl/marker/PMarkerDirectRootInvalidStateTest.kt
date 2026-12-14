@@ -17,18 +17,23 @@ internal class PMarkerDirectRootInvalidStateTest {
     val deletion = DocumentPatch.simple(0, 100, "", 1, false)
     val after = before.replace(0, 100, "")
     for (count in listOf(1, 3)) {
-      val original = PMarkerDirectRoot.empty().insertMany(entries.take(count))
+      val deletedEntries = entries.take(count)
+      val original = PMarkerDirectRoot.empty().insertMany(deletedEntries)
       val invalidated = original.applyPatch(deletion, before, after)
       val extended = invalidated.insertMany(entries.drop(count))
       val insertion = DocumentPatch.simple(0, 0, "xx", 2, false)
       val shifted = extended.applyPatch(insertion, after, after.replace(0, 0, "xx"))
+      val purged = invalidated.purgeMany(deletedEntries.map { it.handle })
+      val restored = invalidated.restoreEntries(deletedEntries)
 
-      for (entry in entries.take(count)) {
+      for (entry in deletedEntries) {
         assertEquals(entry.range(), original.resolve(entry.handle))
         val invalidRange = PMarkerResolution.invalid(entry.range())
         assertEquals(invalidRange, invalidated.resolve(entry.handle))
         assertEquals(invalidRange, extended.resolve(entry.handle))
         assertEquals(invalidRange, shifted.resolve(entry.handle))
+        assertEquals(PMarkerResolution.ABSENT, purged.resolve(entry.handle))
+        assertEquals(entry.range(), restored.resolve(entry.handle))
       }
       for (entry in entries.drop(count)) {
         assertEquals(entry.range(), extended.resolve(entry.handle))

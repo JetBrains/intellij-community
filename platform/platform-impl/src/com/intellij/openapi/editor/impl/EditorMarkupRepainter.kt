@@ -60,6 +60,10 @@ internal class EditorMarkupRepainter(
   }
 
   override fun afterRemoved(highlighter: RangeHighlighterEx) {
+    // The end of the bulk update rebuilds the layout and repaints the editor. Gutter accessibility still needs the removal event.
+    if (document.isInBulkUpdate && EDT.isCurrentThreadEdt() && highlighter.gutterIconRenderer == null) {
+      return
+    }
     if (isHiddenByEditorFilter(highlighter)) {
       return
     }

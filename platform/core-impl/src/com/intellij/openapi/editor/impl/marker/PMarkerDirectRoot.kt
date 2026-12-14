@@ -611,14 +611,9 @@ class PMarkerDirectRoot private constructor(
     return completed
   }
 
-  /**
-   * Reads this version's history for a handle.
-   * An invalid state must also appear by identity in [invalids], so a removal reads as null.
-   * Tree entries supply the current metadata. Callers must check whether a valid position belongs to this root.
-   */
+  /** Reads invalid states from this root. Checks membership separately for valid states from the history. */
   private fun state(handle: SnapshotMarkerReference<*>): PMarkerNodeState? {
-    val state = handle.states.get(version)
-    return if (state is PMarkerInvalidNode && invalids.getUnchecked(handle.id) !== state) null else state
+    return invalids.getUnchecked(handle.id) ?: handle.states.get(version) as? PMarkerValidNode
   }
 
   /** Whether [remove] removed [handle] in this version or an earlier one, and no later record replaces the removal. */
@@ -1028,9 +1023,7 @@ class PMarkerDirectRoot private constructor(
 
     /** Records an invalid state for this version. [reason] is the negative code from [MarkerTransformResult.range]. */
     fun recordInvalid(handle: SnapshotMarkerReference<*>, range: Long, reason: Int) {
-      val state = PMarkerInvalidNode(range, reason)
-      recordPendingState(handle, state)
-      editInvalids().put(handle.id, state)
+      editInvalids().put(handle.id, PMarkerInvalidNode(range, reason))
     }
 
     /** Creates a root that retains the final tree and invalid states, then publishes the weak histories. */

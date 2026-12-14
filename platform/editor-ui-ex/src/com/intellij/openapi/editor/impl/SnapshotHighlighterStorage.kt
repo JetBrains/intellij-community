@@ -33,8 +33,8 @@ internal class SnapshotHighlighterStorage(
    */
   private val iteratorDepth: ThreadLocal<IntArray> = ThreadLocal.withInitial { IntArray(1) }
 
-  /** A positive value prevents nested changes during before-removal notifications on the current thread. */
-  private val removalDepth: ThreadLocal<Int> = ThreadLocal.withInitial { 0 }
+  /** A positive count prevents nested changes during before-removal notifications on the current thread. */
+  private val removalDepth: ThreadLocal<IntArray> = ThreadLocal.withInitial { IntArray(1) }
 
   val rootStore: SnapshotMarkerRootStore<SnapshotRangeHighlighterImpl> = SnapshotMarkerRootStore(
     document, SnapshotRangeHighlighterImpl::class.java, retainStrong = true,
@@ -90,41 +90,35 @@ internal class SnapshotHighlighterStorage(
    * Notifies listeners before removal with structural changes disabled on this thread.
    * Keeps the guard active until [afterRemoved], or releases it immediately if a listener throws.
    */
-  fun beforeRemoved(highlighter: SnapshotRangeHighlighterImpl) {
+  fun beforeRemoved(highlighter: SnapshotRangeHighlighterImpl, invalidateCache: Boolean = true) {
     assertMayChange()
     if (!disposed && highlighter.isRegistered) {
-      removalDepth.set(removalDepth.get() + 1)
+      val depth = removalDepth.get()
+      depth[0]++
       var completed = false
       try {
-        model.fireBeforeRemoved(highlighter)
+        if (invalidateCache) model.fireBeforeRemoved(highlighter) else model.notifyBeforeRemoved(highlighter)
         completed = true
       }
       finally {
-        if (!completed) leaveRemoval()
+        if (!completed) depth[0]--
       }
     }
   }
 
   /** Clears the registration and releases the mutation guard before notifying listeners. */
-  fun afterRemoved(highlighter: SnapshotRangeHighlighterImpl) {
-    var removed = false
-    try {
-      if (highlighter.unregister() && !disposed) {
-        model.invalidateHighlighterCache()
-        removed = true
-      }
-    }
-    finally {
-      leaveRemoval()
-    }
+  fun afterRemoved(highlighter: SnapshotRangeHighlighterImpl, invalidateCache: Boolean = true) {
+    val removed = highlighter.unregister() && !disposed
+    val depth = removalDepth.get()
+    if (depth[0] > 0) depth[0]--
     if (removed) {
-      model.fireAfterRemoved(highlighter)
+      if (invalidateCache) model.fireAfterRemoved(highlighter) else model.notifyAfterRemoved(highlighter)
     }
   }
 
   /** Rejects structural changes on this thread during traversal or before-removal callbacks. */
   fun assertMayChange() {
-    if (removalDepth.get() > 0) {
+    if (removalDepth.get()[0] > 0) {
       throw IncorrectOperationException("Cannot change range highlighters during removal")
     }
     if (iteratorDepth.get()[0] > 0) {
@@ -233,35 +227,27 @@ internal class SnapshotHighlighterStorage(
     }
   }
 
-  /** Sends removal notifications for invalidated highlighters. Clears all their registrations even if a listener throws. */
+  /** Notifies listeners after the new root excludes the invalid highlighters. Clears registrations if a listener throws. */
   private fun highlightersChanged(invalidatedHandles: List<SnapshotMarkerReference<SnapshotRangeHighlighterImpl>>) {
     val size = invalidatedHandles.size
     if (size == 0) return
+    model.invalidateHighlighterCache()
+    var index = 0
     try {
-      for (i in 0 until size) {
-        val handle = invalidatedHandles[i]
-        val highlighter = checkNotNull(handle.get())
-        if (!highlighter.isRegistered) continue
-        beforeRemoved(highlighter)
-        afterRemoved(highlighter)
+      while (index < size) {
+        val highlighter = checkNotNull(invalidatedHandles[index].get())
+        if (highlighter.isRegistered) {
+          beforeRemoved(highlighter, invalidateCache = false)
+          afterRemoved(highlighter, invalidateCache = false)
+        }
+        index++
       }
     }
     finally {
-      for (i in 0 until size) {
-        val highlighter = checkNotNull(invalidatedHandles[i].get())
-        highlighter.unregister()
+      while (index < size) {
+        checkNotNull(invalidatedHandles[index++].get()).unregister()
       }
       model.invalidateHighlighterCache()
-    }
-  }
-
-  private fun leaveRemoval() {
-    val depth = removalDepth.get() - 1
-    if (depth <= 0) {
-      removalDepth.remove()
-    }
-    else {
-      removalDepth.set(depth)
     }
   }
 

@@ -752,7 +752,7 @@ open class ConsoleViewImpl protected constructor(
 
     var deferredTokens: List<TokenBuffer.TokenInfo>
     var linesAboveCR: Int
-    val document: Document = editor.document
+    val document = editor.document as DocumentImpl
     synchronized(LOCK) {
       if (myOutputPaused) return
       linesAboveCR = myDeferredBuffer.documentLinesAboveCR
@@ -792,7 +792,14 @@ open class ConsoleViewImpl protected constructor(
         }
       }
       addedText = evaluatedText.subSequence(backspacePrefixLength, evaluatedText.length)
-      document.insertString(document.textLength, addedText)
+      val bufferSize = document.core.settings().cycleBufferSize()
+      val trimLength = document.textLength.toLong() + addedText.length - bufferSize
+      if (bufferSize > 0 && trimLength >= BULK_TRIM_THRESHOLD) {
+        DocumentUtil.executeInBulk(document) { document.insertString(document.textLength, addedText) }
+      }
+      else {
+        document.insertString(document.textLength, addedText)
+      }
       ConsoleTokenUtil.highlightTokenTextAttributes(this.editor!!, project, refinedTokens as Array<TokenBuffer.TokenInfo>, getHyperlinks()!!, contentTypes, contents)
       invokeListeners(document, refinedTokens, contentTypes, contents)
     }
@@ -1834,6 +1841,7 @@ open class ConsoleViewImpl protected constructor(
     private val LOG: Logger = logger<ConsoleViewImpl>()
 
     private val DEFAULT_FLUSH_DELAY: Int = SystemProperties.getIntProperty("console.flush.delay.ms", 200)
+    private const val BULK_TRIM_THRESHOLD = 16_384
 
     @JvmField
     val CONSOLE_VIEW_IN_EDITOR_VIEW: Key<ConsoleViewImpl> = Key.create("CONSOLE_VIEW_IN_EDITOR_VIEW")

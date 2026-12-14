@@ -373,6 +373,10 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
 
   void fireBeforeRemoved(@NotNull RangeHighlighterEx highlighter) {
     invalidateHighlighterCache();
+    notifyBeforeRemoved(highlighter);
+  }
+
+  void notifyBeforeRemoved(@NotNull RangeHighlighterEx highlighter) {
     for (MarkupModelListener listener : myListeners) {
       listener.beforeRemoved(highlighter);
     }
@@ -380,6 +384,10 @@ public class MarkupModelImpl extends UserDataHolderBase implements MarkupModelEx
 
   void fireAfterRemoved(@NotNull RangeHighlighterEx highlighter) {
     invalidateHighlighterCache();
+    notifyAfterRemoved(highlighter);
+  }
+
+  void notifyAfterRemoved(@NotNull RangeHighlighterEx highlighter) {
     for (MarkupModelListener listener : myListeners) {
       listener.afterRemoved(highlighter);
     }
