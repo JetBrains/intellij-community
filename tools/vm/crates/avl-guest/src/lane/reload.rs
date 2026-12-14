@@ -29,12 +29,16 @@ use avl_wire::daemon::plugin_directory_digests;
 use serde::Deserialize;
 use serde_json::json;
 
-use super::ide::{ContextPlugin, REQUIRED_CONTEXT_PLUGINS, remove_tree};
+use super::bridge_plugin;
+#[cfg(test)]
+use super::ide::REQUIRED_CONTEXT_PLUGINS;
+use super::ide::{ContextPlugin, remove_tree};
 
 #[cfg(test)]
 mod tests;
 
 /// The plugin directory of the bridge plugin, the one context plugin that reloads.
+#[cfg(test)]
 pub(crate) const BRIDGE_DIRECTORY: &str = REQUIRED_CONTEXT_PLUGINS[0];
 
 /// The id of the bridge plugin, `AIR_UI_TEST_BRIDGE_PLUGIN_ID` of the resident plugin.
@@ -91,7 +95,7 @@ pub(crate) fn plugin_change(installed: &str, wanted: &[ContextPlugin]) -> Plugin
     changed.dedup();
     match changed.as_slice() {
         [] => PluginChange::Same,
-        [only] if only == BRIDGE_DIRECTORY => match (installed.get(only), wanted.get(only)) {
+        [only] if only == bridge_plugin::directory() => match (installed.get(only), wanted.get(only)) {
             (Some(installed), Some(wanted)) => PluginChange::Bridge {
                 installed: installed.clone(),
                 wanted: wanted.clone(),
@@ -222,8 +226,8 @@ pub(crate) fn reload(
     note: &mut dyn FnMut(String),
 ) -> Result<(), String> {
     let wanted = plugin_directory_digests(files.iter().map(|file| (file.destination.as_str(), file.sha256.as_str())))
-        .remove(BRIDGE_DIRECTORY)
-        .ok_or_else(|| format!("the context plugins of the run hold no {BRIDGE_DIRECTORY}"))?;
+        .remove(bridge_plugin::directory())
+        .ok_or_else(|| format!("the context plugins of the run hold no {}", bridge_plugin::directory()))?;
     let started = Instant::now();
     let staged = stage(context, files, &wanted).map_err(|error| format!("cannot stage the bridge plugin: {error}"))?;
     note(format!(
@@ -233,7 +237,7 @@ pub(crate) fn reload(
         staged.display()
     ));
     let requested = Instant::now();
-    let request = json!({ "pluginId": BRIDGE_PLUGIN_ID, "stagedDir": staged.display().to_string(), "digest": wanted });
+    let request = json!({ "pluginId": bridge_plugin::plugin_id(), "stagedDir": staged.display().to_string(), "digest": wanted });
     let (status, body) = client
         .post_document(RELOAD_ROUTE, &request.to_string(), &[REFUSED_STATUS], requested + RELOAD_WAIT)
         .map_err(|error| format!("the reload request failed: {error}"))?;
@@ -272,7 +276,7 @@ pub(crate) fn stage(context: &Path, files: &[ContextPlugin], digest: &str) -> io
     fs::create_dir_all(&staged)?;
     for file in files {
         let mut components = file.destination.split('/');
-        if components.next() != Some(BRIDGE_DIRECTORY) {
+        if components.next() != Some(bridge_plugin::directory()) {
             continue;
         }
         let target = components.fold(staged.clone(), |path, component| path.join(component));

@@ -61,6 +61,7 @@ use avl_wire::progress::{Decision, Subject};
 use avl_wire::remote_container::RemoteAccess;
 use avl_wire::supervisor::{Phase, RunState};
 
+use super::bridge_plugin;
 use super::context::editors::clear_restored_editors;
 use super::context::remote::{self, Applied, Machine, ProcessSsh, Ssh};
 use super::context::{LaneContext, Project, ServicePorts};
@@ -171,7 +172,7 @@ pub(crate) fn installed_manifest(plugins_dir: &Path) -> String {
 /// removed. The manifest is written last, so an install that fails midway reads as not installed.
 pub(crate) fn install_plugins(plugins_dir: &Path, files: &[ContextPlugin], distribution_plugins: &[String]) -> Result<(), AgentRefusal> {
     let directories: std::collections::BTreeSet<&str> = files.iter().map(ContextPlugin::directory).collect();
-    let missing: Vec<&str> = REQUIRED_CONTEXT_PLUGINS
+    let missing: Vec<&str> = bridge_plugin::required_directories()
         .into_iter()
         .filter(|required| !directories.contains(required))
         .collect();

@@ -177,6 +177,29 @@ pub struct IdeSection {
     pub project_root: String,
     /// The jar that holds the suite documents below `flow-profiles/`.
     pub suite_documents: RuntimeFile,
+    /// The test plugin that drives the lane IDE, when it is not the bridge of Air. A descriptor of an Air lane leaves
+    /// it out, so the key is none of [`IDE_SECTION_FIELDS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bridge_plugin: Option<BridgePlugin>,
+}
+
+/// The identity of the test plugin of a lane IDE: what the lane daemon must name to install it, to reload it and to
+/// send it a request. The routes, the headers and the properties of the bridge are the same for every test plugin.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BridgePlugin {
+    /// The plugin directory of the plugin that reloads, below the plugin directory of the IDE context.
+    #[serde(deserialize_with = "non_empty")]
+    pub directory: String,
+    /// The plugin directory of its resident part, which never reloads.
+    #[serde(deserialize_with = "non_empty")]
+    pub resident_directory: String,
+    /// The id of the plugin that reloads.
+    #[serde(deserialize_with = "non_empty")]
+    pub plugin_id: String,
+    /// The package of every request class of the plugin with its trailing dot, the prefix of a request type.
+    #[serde(deserialize_with = "non_empty")]
+    pub request_package: String,
 }
 
 impl IdeSection {

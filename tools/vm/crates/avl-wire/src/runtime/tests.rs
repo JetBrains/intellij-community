@@ -581,6 +581,21 @@ fn the_ide_section_keys_are_the_ones_the_reader_reads() {
 }
 
 #[test]
+fn the_ide_section_names_the_test_plugin_of_a_lane_that_does_not_drive_the_bridge_of_air() {
+    assert_eq!(parse(&valid_descriptor()).ide.bridge_plugin, None);
+    let plugin = json!({
+        "directory": "other-integrationTests-bridge",
+        "residentDirectory": "other-integrationTests-bridge-resident",
+        "pluginId": "com.example.other.integrationTests.bridge.plugin",
+        "requestPackage": "com.example.other.integration.bridge.",
+    });
+    let mut descriptor = valid_descriptor();
+    descriptor["ide"]["bridgePlugin"] = plugin.clone();
+    let named = parse(&descriptor).ide.bridge_plugin.unwrap();
+    assert_eq!(serde_json::to_value(&named).unwrap(), plugin);
+}
+
+#[test]
 fn the_jbr_section_keys_are_the_ones_the_reader_reads() {
     let section = serde_json::to_value(&parse(&valid_descriptor()).jbr).unwrap();
     let mut keys: Vec<&str> = section.as_object().unwrap().keys().map(String::as_str).collect();

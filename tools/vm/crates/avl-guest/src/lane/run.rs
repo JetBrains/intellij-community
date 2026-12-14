@@ -37,6 +37,7 @@ use avl_wire::runtime::{self, RuntimeFile};
 use avl_wire::session_log;
 use serde::Serialize;
 
+use super::bridge_plugin;
 use super::build_log::BuildLog;
 use super::channel::{self, BOOT_CODE, log};
 use super::evidence::{self, Evidence, Limits, Moment};
@@ -343,6 +344,7 @@ fn run_lane(args: &LaneRunArgs, variable: &dyn Fn(&str) -> Option<String>) -> Re
     })?;
     let descriptor = runtime::parse_runtime_descriptor(&content, &args.descriptor, guest_platform())
         .map_err(|error| AgentRefusal::refused(error.code, error.message))?;
+    bridge_plugin::install(descriptor.ide.bridge_plugin.as_ref());
     let mut launch_inputs = inputs::from_descriptor(&descriptor, &daemon_args)?;
     let build_file = build_txt(&launch_inputs.dist_home, &descriptor.jbr.platform);
     launch_inputs.trace.bazel_outputs = bazel_outputs(variable);

@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use avl_trace::protocol::VideoRetention;
 use avl_wire::runtime::{self, RuntimeDescriptor};
 
+use super::bridge_plugin;
 use super::context::CliRuntime;
 use super::package::sha256_hex;
 use crate::cli::LaneDaemonArgs;
@@ -130,6 +131,7 @@ pub(crate) fn read(args: &LaneDaemonArgs) -> Result<LaunchInputs, AgentRefusal> 
         .map_err(|error| refused(format!("cannot read the runtime descriptor {}: {error}", args.descriptor.display())))?;
     let descriptor = runtime::parse_runtime_descriptor(&content, &args.descriptor, guest_platform())
         .map_err(|error| AgentRefusal::refused(error.code, error.message))?;
+    bridge_plugin::install(descriptor.ide.bridge_plugin.as_ref());
     from_descriptor(&descriptor, args)
 }
 

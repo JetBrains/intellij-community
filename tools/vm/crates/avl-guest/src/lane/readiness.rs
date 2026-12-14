@@ -21,6 +21,8 @@ use serde_json::{Value, json};
 
 use crate::reply::{AgentRefusal, AgentRefusalExt};
 
+use super::bridge_plugin;
+
 #[cfg(test)]
 mod tests;
 
@@ -43,7 +45,7 @@ pub(crate) const INPUT_EVENTS_ROBOT: &str = "com.jetbrains.performancePlugin.rem
 pub(crate) const REQUEST_ROUTE: &str = "/api/air/ui-test";
 
 /// The package of every request class of the bridge, the prefix of its serial name.
-const REQUEST_PACKAGE: &str = "com.intellij.air.integration.bridge.";
+pub(crate) const REQUEST_PACKAGE: &str = "com.intellij.air.integration.bridge.";
 
 /// The grace of a transport deadline past the deadline of the request in the IDE.
 const TRANSPORT_GRACE: Duration = Duration::from_secs(10);
@@ -57,7 +59,10 @@ pub(crate) fn request(name: &str, fields: Value) -> Value {
         Value::Object(fields) => fields,
         _ => serde_json::Map::new(),
     };
-    request.insert("type".to_owned(), Value::String(format!("{REQUEST_PACKAGE}{name}")));
+    request.insert(
+        "type".to_owned(),
+        Value::String(format!("{}{name}", bridge_plugin::request_package())),
+    );
     Value::Object(request)
 }
 
