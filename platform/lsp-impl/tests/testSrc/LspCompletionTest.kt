@@ -705,6 +705,35 @@ internal class LspCompletionTest {
         codeInsightFixture.checkResult("import { importedSymbol } from 'module'\nimportedSymbol<caret>")
       }
     }
+
+    @Test
+    fun `completion item with additionalTextEdits applies the edits once with more than one caret`(): Unit = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", "first\nimp<caret>\nimp<caret>\nimp<caret>").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      serverSession.expectRequest(serverSession.COMPLETION, { it.textDocument.uri == serverSession.fileUri(virtualFile) }) {
+        Either.forLeft(listOf(
+          CompletionItem("importedSymbol").apply {
+            textEdit = Either.forLeft(TextEdit(Range(Position(3, 0), Position(3, 3)), "importedSymbol"))
+            additionalTextEdits = listOf(
+              TextEdit(Range(Position(0, 0), Position(0, 0)), "import { importedSymbol } from 'module'\n"),
+              TextEdit(Range(Position(2, 0), Position(2, 0)), "// between the carets\n"),
+            )
+          },
+        ))
+      }
+
+      val lookupElements = codeInsightFixture.completeBasic()
+      serverSession.awaitExpected()
+      assertNull(lookupElements, "the only item must be inserted without a lookup")
+
+      withContext(Dispatchers.EDT) {
+        // The request is at the last caret. The edit after the first caret does not apply, because the text there changed.
+        codeInsightFixture.checkResult(
+          "import { importedSymbol } from 'module'\nfirst\nimportedSymbol<caret>\nimportedSymbol<caret>\nimportedSymbol<caret>"
+        )
+      }
+    }
   }
 
   @Nested
