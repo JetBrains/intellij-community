@@ -207,6 +207,18 @@ abstract class K2JsOptimizeImportsTestGenerated {
             }
 
             @Test
+            @TestMetadata("CompanionExtensionFunctionUsedInOwner.kt")
+            fun testCompanionExtensionFunctionUsedInOwner() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/CompanionExtensionFunctionUsedInOwner.kt")
+            }
+
+            @Test
+            @TestMetadata("CompanionExtensionFunctionUsedInSubclass.kt")
+            fun testCompanionExtensionFunctionUsedInSubclass() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/CompanionExtensionFunctionUsedInSubclass.kt")
+            }
+
+            @Test
             @TestMetadata("CompanionExtensionProperty.kt")
             fun testCompanionExtensionProperty() {
                 runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/CompanionExtensionProperty.kt")
@@ -228,6 +240,18 @@ abstract class K2JsOptimizeImportsTestGenerated {
             @TestMetadata("EnumClass.kt")
             fun testEnumClass() {
                 runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/EnumClass.kt")
+            }
+
+            @Test
+            @TestMetadata("ExtensionFunctionUsedInOwner.kt")
+            fun testExtensionFunctionUsedInOwner() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/ExtensionFunctionUsedInOwner.kt")
+            }
+
+            @Test
+            @TestMetadata("ExtensionFunctionUsedInSubclass.kt")
+            fun testExtensionFunctionUsedInSubclass() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/ExtensionFunctionUsedInSubclass.kt")
             }
 
             @Test
@@ -255,6 +279,42 @@ abstract class K2JsOptimizeImportsTestGenerated {
             }
 
             @Test
+            @TestMetadata("MemberUsedInCompanionExtensionFunction.kt")
+            fun testMemberUsedInCompanionExtensionFunction() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MemberUsedInCompanionExtensionFunction.kt")
+            }
+
+            @Test
+            @TestMetadata("MemberUsedInExtensionFunction.kt")
+            fun testMemberUsedInExtensionFunction() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MemberUsedInExtensionFunction.kt")
+            }
+
+            @Test
+            @TestMetadata("MemberUsedInSubclass.kt")
+            fun testMemberUsedInSubclass() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MemberUsedInSubclass.kt")
+            }
+
+            @Test
+            @TestMetadata("MemberUsedInSubclassCompanionBlock.kt")
+            fun testMemberUsedInSubclassCompanionBlock() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MemberUsedInSubclassCompanionBlock.kt")
+            }
+
+            @Test
+            @TestMetadata("MemberUsedInSubclassCompanionExtensionFunction.kt")
+            fun testMemberUsedInSubclassCompanionExtensionFunction() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MemberUsedInSubclassCompanionExtensionFunction.kt")
+            }
+
+            @Test
+            @TestMetadata("MemberUsedInSubclassExtensionFunction.kt")
+            fun testMemberUsedInSubclassExtensionFunction() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MemberUsedInSubclassExtensionFunction.kt")
+            }
+
+            @Test
             @TestMetadata("MultipleCompanionBlocks.kt")
             fun testMultipleCompanionBlocks() {
                 runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MultipleCompanionBlocks.kt")
@@ -264,6 +324,24 @@ abstract class K2JsOptimizeImportsTestGenerated {
             @TestMetadata("NestedClass.kt")
             fun testNestedClass() {
                 runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/NestedClass.kt")
+            }
+
+            @Test
+            @TestMetadata("PrivateMemberUsedInOwner.kt")
+            fun testPrivateMemberUsedInOwner() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/PrivateMemberUsedInOwner.kt")
+            }
+
+            @Test
+            @TestMetadata("ProtectedMemberUsedInSubclass.kt")
+            fun testProtectedMemberUsedInSubclass() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/ProtectedMemberUsedInSubclass.kt")
+            }
+
+            @Test
+            @TestMetadata("PublicMemberUsedInOwner.kt")
+            fun testPublicMemberUsedInOwner() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/PublicMemberUsedInOwner.kt")
             }
 
             @Test

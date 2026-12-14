@@ -461,6 +461,21 @@ abstract class SharedK2InspectionTestGenerated {
         @TestMetadata("testData/inspections/unusedImport")
         abstract class UnusedImport {
             @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
+            @TestMetadata("testData/inspections/unusedImport/accessibleCompanionMembers")
+            abstract class AccessibleCompanionMembers {
+                @TestApplication
+                @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
+                @TestMetadata("testData/inspections/unusedImport/accessibleCompanionMembers/inspectionData")
+                class InspectionData : AbstractSharedK2InspectionTest() {
+                    @Test
+                    @TestMetadata("inspections.test")
+                    fun testInspections_test() {
+                        runTest("testData/inspections/unusedImport/accessibleCompanionMembers/inspectionData/inspections.test")
+                    }
+                }
+            }
+
+            @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
             @TestMetadata("testData/inspections/unusedImport/assignmentOperator")
             abstract class AssignmentOperator {
                 @TestApplication
