@@ -31,6 +31,7 @@ import com.jetbrains.python.sdk.writePythonSdk
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Path
+import java.util.UUID
 
 /*
  * The test support of the interpreters: mock SDKs, SDKs that a test makes itself, and the interpreter of a module of a
@@ -173,6 +174,26 @@ fun Module.setPythonSdkForTests(sdk: Sdk?) {
 @RequiresBackgroundThread(generateAssertion = false)
 fun Module.setPythonSdkForTests(interpreter: PythonInterpreter?) {
   setPythonSdkForTests(interpreter?.sdk)
+}
+
+/**
+ * Gives this module the interpreter library entry of [key] and a record with [version] and [sysPath], as a project has
+ * them after a copy to another directory: the record keeps the facts of the original, and nothing resolves the entry
+ * yet. The interpreter of the entry can be unavailable on this machine.
+ */
+@TestOnly
+@ApiStatus.Internal
+@RequiresBackgroundThread(generateAssertion = false)
+fun Module.writeInterpreterEntryForTests(key: PythonInterpreterKey, version: String?, sysPath: List<String>) {
+  val projectDir = checkNotNull(project.interpreterOwnerProjectDir)
+  PythonInterpreterRecords.getInstance(project).put(key, PythonInterpreterRecords.StoredInterpreter().also {
+    it.ownerDir = PyInterpreterOwnerDir.of(projectDir, key.ownerDir).toString()
+    it.ref = key.ref.toString()
+    it.uuid = UUID.randomUUID().toString()
+    it.version = version
+    it.sysPath += sysPath
+  })
+  writeInterpreterLibraryEntryForTests(key)
 }
 
 /** Writes the interpreter library entry of [key] to this module, or removes the entry for a `null` [key]. */
