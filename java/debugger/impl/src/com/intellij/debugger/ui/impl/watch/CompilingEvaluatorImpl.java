@@ -21,14 +21,13 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.JavaSdkVersion;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ModuleRootManager;
-import com.intellij.openapi.roots.OrderEntry;
-import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.projectModel.ModuleDependenciesGraphService;
 import com.intellij.psi.PsiCodeFragment;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -116,10 +115,9 @@ public class CompilingEvaluatorImpl extends CompilingEvaluator {
     PsiFile contextFile = context.getContainingFile();
     VirtualFile virtualFile = contextFile == null ? null : contextFile.getVirtualFile();
     if (virtualFile != null) {
-      for (OrderEntry orderEntry : ProjectFileIndex.getInstance(project).getOrderEntriesForFile(virtualFile)) {
-        Module ownerModule = orderEntry.getOwnerModule();
-        if (!ownerModule.isDisposed()) {
-          modules.add(ownerModule);
+      for (Module dependant : ModuleDependenciesGraphService.getInstance(project).getDependantModules(virtualFile)) {
+        if (!dependant.isDisposed()) {
+          modules.add(dependant);
         }
       }
     }
