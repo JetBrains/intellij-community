@@ -1,26 +1,34 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
-import com.intellij.gradle.testFramework.util.createBuildFile
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.DependencyScope
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.vfs.VirtualFile
-import junit.framework.AssertionFailedError
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gradle.service.GradleBuildClasspathManager
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.opentest4j.AssertionFailedError
 import java.util.function.Consumer
 
-class GradleBuildSrcImportingTest : GradleImportingTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradleBuildSrcImportingTest(gradleVersion: String) {
+
+  private val importing by gradleImportingFixture(gradleVersion)
 
   @Test
   fun `test buildSrc project is imported as modules`() {
-    createProjectSubFile("buildSrc/src/main/java/my/pack/TestPlugin.java",
+    importing.createProjectSubFile("buildSrc/src/main/java/my/pack/TestPlugin.java",
                          """
                             package my.pack;
                             import org.gradle.api.Project;
@@ -29,17 +37,17 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
                               public void apply(Project project){};
                             }
                             """.trimIndent())
-    importProject("apply plugin: 'java'\n" +
+    importing.importProject("apply plugin: 'java'\n" +
                   "apply plugin: my.pack.TestPlugin")
-    assertModules("project", "project.main", "project.test",
+    importing.assertModules("project", "project.main", "project.test",
                   "project.buildSrc", "project.buildSrc.main", "project.buildSrc.test")
     assertBuildScriptClassPathContains("project.main", listSourceFoldersOf("project.buildSrc.main"))
   }
 
   @Test
   fun `test buildSrc project with custom compiler out and not disabled delegation is imported`() {
-    currentExternalProjectSettings.delegatedBuild = false
-    createProjectSubFile("buildSrc/build.gradle",
+    importing.currentExternalProjectSettings.delegatedBuild = false
+    importing.createProjectSubFile("buildSrc/build.gradle",
                          """
                            apply plugin: 'idea'
 
@@ -48,10 +56,10 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
                              testOutputDir = file("build/bar")
                            }
                             """.trimIndent())
-    importProject("apply plugin: 'java'\n")
+    importing.importProject("apply plugin: 'java'\n")
 
-    assertModuleOutput("project.buildSrc.main", "$projectPath/buildSrc/build/foo", "")
-    assertModuleOutput("project.buildSrc.test", "", "$projectPath/buildSrc/build/bar")
+    importing.assertModuleOutput("project.buildSrc.main", "${importing.projectPath}/buildSrc/build/foo", "")
+    importing.assertModuleOutput("project.buildSrc.test", "", "${importing.projectPath}/buildSrc/build/bar")
   }
 
 
@@ -60,14 +68,14 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
     val dependency = "junit:junit:4.12"
     val dependencyName = "Gradle: junit:junit:4.12"
 
-    createBuildFile("buildSrc") {
+    importing.createBuildFile("buildSrc") {
       withMavenCentral()
       addTestImplementationDependency(dependency)
     }
-    importProject("")
-    assertModules("project",
+    importing.importProject("")
+    importing.assertModules("project",
                   "project.buildSrc", "project.buildSrc.main", "project.buildSrc.test")
-    val moduleLibDeps = getModuleLibDeps("project.buildSrc.test", dependencyName)
+    val moduleLibDeps = importing.getModuleLibDeps("project.buildSrc.test", dependencyName)
     assertThat(moduleLibDeps).hasSize(1).allSatisfy(Consumer {
       assertThat(it.libraryLevel).isEqualTo("project")
     })
@@ -75,12 +83,12 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
 
   @Test
   fun `test explore files after double importing`() {
-    createProjectSubFile("buildSrc/build.gradle", createBuildScriptBuilder().withJUnit4().generate())
-    importProject("")
-    importProject("")
+    importing.createProjectSubFile("buildSrc/build.gradle", importing.createBuildScriptBuilder().withJUnit4().generate())
+    importing.importProject("")
+    importing.importProject("")
 
-    assertNoThrowable {
-      ModuleManager.getInstance(myProject).modules.forEach { module ->
+    assertDoesNotThrow {
+      ModuleManager.getInstance(importing.project).modules.forEach { module ->
         ModuleRootManager.getInstance(module).orderEntries.forEach { entry ->
           entry.getFiles(OrderRootType.SOURCES)
         }
@@ -91,22 +99,22 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
   @TargetVersions("6.7+") // since 6.7 included builds become "visible" for `buildSrc` project https://docs.gradle.org/6.7-rc-1/release-notes.html#build-src
   @Test
   fun `test buildSrc with applied plugins provided by included build of the root project`() {
-    createProjectSubFile("buildSrc/build.gradle", "plugins { id 'myproject.my-test-plugin' }\n")
-    createProjectSubFile("buildSrc/settings.gradle", "")
-    val depJar = createProjectJarSubFile("buildSrc/libs/myLib.jar")
-    createProjectSubFile("build-plugins/settings.gradle", "")
-    createProjectSubFile("build-plugins/build.gradle", "plugins { id 'groovy-gradle-plugin' }\n")
-    createProjectSubFile("build-plugins/src/main/groovy/myproject.my-test-plugin.gradle",
+    importing.createProjectSubFile("buildSrc/build.gradle", "plugins { id 'myproject.my-test-plugin' }\n")
+    importing.createProjectSubFile("buildSrc/settings.gradle", "")
+    val depJar = importing.createProjectJarSubFile("buildSrc/libs/myLib.jar")
+    importing.createProjectSubFile("build-plugins/settings.gradle", "")
+    importing.createProjectSubFile("build-plugins/build.gradle", "plugins { id 'groovy-gradle-plugin' }\n")
+    importing.createProjectSubFile("build-plugins/src/main/groovy/myproject.my-test-plugin.gradle",
                          "plugins { id 'java' }\n" +
                          "dependencies { implementation files('libs/myLib.jar') }\n")
 
-    createSettingsFile("includeBuild 'build-plugins'")
-    importProject("")
-    assertModules("project",
+    importing.createSettingsFile("includeBuild 'build-plugins'")
+    importing.importProject("")
+    importing.assertModules("project",
                   "project.buildSrc", "project.buildSrc.main", "project.buildSrc.test",
                   "build-plugins", "build-plugins.main", "build-plugins.test")
 
-    assertModuleLibDep("project.buildSrc.main", convertToLibraryName(depJar), depJar.url)
+    importing.assertModuleLibDep("project.buildSrc.main", importing.convertToLibraryName(depJar), depJar.url)
   }
 
   /**
@@ -119,26 +127,26 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
   @TargetVersions("6.7+")
   @Test
   fun `test nested buildSrc with applied plugins provided by included build of the root project`() {
-    createProjectSubFile("build-plugins/settings.gradle", "")
-    createProjectSubFile("build-plugins/build.gradle", "plugins { id 'groovy-gradle-plugin' }\n")
-    createProjectSubFile("build-plugins/src/main/groovy/myproject.my-test-plugin.gradle",
+    importing.createProjectSubFile("build-plugins/settings.gradle", "")
+    importing.createProjectSubFile("build-plugins/build.gradle", "plugins { id 'groovy-gradle-plugin' }\n")
+    importing.createProjectSubFile("build-plugins/src/main/groovy/myproject.my-test-plugin.gradle",
                          "plugins { id 'java' }\n" +
                          "dependencies { implementation files('libs/myLib.jar') }\n")
 
-    createProjectSubFile("another-build/settings.gradle", "")
-    createProjectSubFile("another-build/buildSrc/build.gradle", "plugins { id 'myproject.my-test-plugin' }\n")
-    createProjectSubFile("another-build/buildSrc/settings.gradle", "")
-    val depJar = createProjectJarSubFile("another-build/buildSrc/libs/myLib.jar")
+    importing.createProjectSubFile("another-build/settings.gradle", "")
+    importing.createProjectSubFile("another-build/buildSrc/build.gradle", "plugins { id 'myproject.my-test-plugin' }\n")
+    importing.createProjectSubFile("another-build/buildSrc/settings.gradle", "")
+    val depJar = importing.createProjectJarSubFile("another-build/buildSrc/libs/myLib.jar")
 
-    createSettingsFile("includeBuild 'build-plugins'\n" +
+    importing.createSettingsFile("includeBuild 'build-plugins'\n" +
                        "includeBuild 'another-build'")
 
-    importProject("")
-    assertModules("project",
+    importing.importProject("")
+    importing.assertModules("project",
                   "build-plugins", "build-plugins.main", "build-plugins.test",
                   "another-build", "another-build.buildSrc", "another-build.buildSrc.main", "another-build.buildSrc.test")
 
-    assertModuleLibDep("another-build.buildSrc.main", convertToLibraryName(depJar), depJar.url)
+    importing.assertModuleLibDep("another-build.buildSrc.main", importing.convertToLibraryName(depJar), depJar.url)
   }
 
 
@@ -151,40 +159,40 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
   @TargetVersions("6.7+")
   @Test
   fun `test nested buildSrc with a transitive included builds chain reaching it`() {
-    createProjectSubFile("build-plugins/settings.gradle", "")
-    createProjectSubFile("build-plugins/build.gradle", "plugins { id 'groovy-gradle-plugin' }\n")
-    createProjectSubFile("build-plugins/src/main/groovy/myproject.my-test-plugin.gradle",
+    importing.createProjectSubFile("build-plugins/settings.gradle", "")
+    importing.createProjectSubFile("build-plugins/build.gradle", "plugins { id 'groovy-gradle-plugin' }\n")
+    importing.createProjectSubFile("build-plugins/src/main/groovy/myproject.my-test-plugin.gradle",
                          "plugins { id 'java' }\n" +
                          "dependencies { implementation files('libs/myLib.jar') }\n")
 
-    createProjectSubFile("another-build/settings.gradle", "")
-    createProjectSubFile("another-build/buildSrc/build.gradle", "plugins { id 'myproject.my-test-plugin' }\n")
-    createProjectSubFile("another-build/buildSrc/settings.gradle", "")
-    val depJar = createProjectJarSubFile("another-build/buildSrc/libs/myLib.jar")
+    importing.createProjectSubFile("another-build/settings.gradle", "")
+    importing.createProjectSubFile("another-build/buildSrc/build.gradle", "plugins { id 'myproject.my-test-plugin' }\n")
+    importing.createProjectSubFile("another-build/buildSrc/settings.gradle", "")
+    val depJar = importing.createProjectJarSubFile("another-build/buildSrc/libs/myLib.jar")
 
-    createProjectSubFile("included-build/settings.gradle", "includeBuild '../another-build'")
+    importing.createProjectSubFile("included-build/settings.gradle", "includeBuild '../another-build'")
 
-    createSettingsFile("includeBuild 'build-plugins'\n" +
+    importing.createSettingsFile("includeBuild 'build-plugins'\n" +
                        "includeBuild 'included-build'")
 
-    importProject("")
-    assertModules("project",
+    importing.importProject("")
+    importing.assertModules("project",
                   "build-plugins", "build-plugins.main", "build-plugins.test",
                   "included-build",
                   "another-build", "another-build.buildSrc", "another-build.buildSrc.main", "another-build.buildSrc.test")
 
-    assertModuleLibDep("another-build.buildSrc.main", convertToLibraryName(depJar), depJar.url)
+    importing.assertModuleLibDep("another-build.buildSrc.main", importing.convertToLibraryName(depJar), depJar.url)
   }
 
   @TargetVersions("6.7+")
   @Test
   fun `test buildSrc project dependencies on projects of build included from the main build`() {
-    createProjectSubFile("buildSrc/build.gradle", "plugins { id 'java' }\n" +
+    importing.createProjectSubFile("buildSrc/build.gradle", "plugins { id 'java' }\n" +
                                                   "dependencies {\n" +
                                                   "    implementation 'test:greeter'\n" +
                                                   "}")
-    createProjectSubFile("buildSrc/settings.gradle", "")
-    createProjectSubFile("buildSrc/src/main/java/my/GreetingTask.java", "package my;\n" +
+    importing.createProjectSubFile("buildSrc/settings.gradle", "")
+    importing.createProjectSubFile("buildSrc/src/main/java/my/GreetingTask.java", "package my;\n" +
                                                                         "import com.example.greeter.Greeter;\n" +
                                                                         "import org.gradle.api.DefaultTask;\n" +
                                                                         "import org.gradle.api.tasks.TaskAction;\n" +
@@ -199,10 +207,10 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
                                                                         "    }\n" +
                                                                         "}\n")
 
-    createProjectSubFile("another-build/settings.gradle", "rootProject.name = 'greeter'")
-    createProjectSubFile("another-build/build.gradle", "plugins { id 'java' }\n" +
+    importing.createProjectSubFile("another-build/settings.gradle", "rootProject.name = 'greeter'")
+    importing.createProjectSubFile("another-build/build.gradle", "plugins { id 'java' }\n" +
                                                        "group = 'test'")
-    createProjectSubFile("another-build/src/main/java/com/example/greeter/Greeter.java", "package com.example.greeter;\n" +
+    importing.createProjectSubFile("another-build/src/main/java/com/example/greeter/Greeter.java", "package com.example.greeter;\n" +
                                                                         "\n" +
                                                                         "public class Greeter {\n" +
                                                                         "    public static void greet(String greeting) {\n" +
@@ -210,35 +218,35 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
                                                                         "    }\n" +
                                                                         "}\n")
 
-    createSettingsFile("rootProject.name = 'buildSrc-composite-dependency'\n" +
+    importing.createSettingsFile("rootProject.name = 'buildSrc-composite-dependency'\n" +
                        "includeBuild 'another-build'")
-    importProject("import my.GreetingTask\n" +
+    importing.importProject("import my.GreetingTask\n" +
                   "tasks.create('greet', GreetingTask) {\n" +
                   "    greeting.set(\"Hello\")\n" +
                   "}")
-    assertModules("buildSrc-composite-dependency",
+    importing.assertModules("buildSrc-composite-dependency",
                   "buildSrc-composite-dependency.buildSrc", "buildSrc-composite-dependency.buildSrc.main", "buildSrc-composite-dependency.buildSrc.test",
                   "another-build", "another-build.main", "another-build.test")
 
-    assertModuleModuleDeps("buildSrc-composite-dependency.buildSrc.main", "another-build.main")
-    assertModuleModuleDepScope("buildSrc-composite-dependency.buildSrc.main", "another-build.main", DependencyScope.COMPILE)
+    importing.assertModuleModuleDeps("buildSrc-composite-dependency.buildSrc.main", "another-build.main")
+    importing.assertModuleModuleDepScope("buildSrc-composite-dependency.buildSrc.main", "another-build.main", DependencyScope.COMPILE)
   }
 
   @Test
   fun `test buildSrc with included projects name duplication`() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
       includeBuild('build1')
       includeBuild('build2')
       """.trimIndent())
-    createProjectSubFile("buildSrc/settings.gradle")
-    val build1SettingsFile = createProjectSubFile("build1/settings.gradle") // fist create file so that next call myProjectRoot.findChild("build1") finds the dir
-    setFileContent(build1SettingsFile, including(myProjectRoot.findChild("build1"), "app"), false)
+    importing.createProjectSubFile("buildSrc/settings.gradle")
+    val build1SettingsFile = importing.createProjectSubFile("build1/settings.gradle") // fist create file so that next call importing.projectRoot.findChild("build1") finds the dir
+    importing.setFileContent(build1SettingsFile, importing.including(importing.projectRoot.findChild("build1"), "app"), false)
 
-    createProjectSubFile("build2/buildSrc/build.gradle")
-    createProjectSubFile("build2/settings.gradle", including(myProjectRoot.findChild("build2"), "app"))
+    importing.createProjectSubFile("build2/buildSrc/build.gradle")
+    importing.createProjectSubFile("build2/settings.gradle", importing.including(importing.projectRoot.findChild("build2"), "app"))
 
-    importProject("")
-    assertModules("project",
+    importing.importProject("")
+    importing.assertModules("project",
                   "project.buildSrc", "project.buildSrc.main", "project.buildSrc.test",
                   "build1", "build1.app",
                   "build2", "build2.app",
@@ -249,16 +257,16 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
   @Test
   @TargetVersions("8.0+")
   fun `test composite members included in build Src are properly imported`() {
-    //createProjectSubFile("gradle.properties", "org.gradle.jvmargs=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005")
-    createSettingsFile("""
+    //importing.createProjectSubFile("gradle.properties", "org.gradle.jvmargs=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005")
+    importing.createSettingsFile("""
       rootProject.name = "A"
     """.trimIndent())
 
-    createProjectSubFile("buildSrc/settings.gradle", "includeBuild('../buildSrcIncluded')")
-    createProjectSubFile("buildSrcIncluded/settings.gradle", "rootProject.name='includedFromBuildSrc'")
+    importing.createProjectSubFile("buildSrc/settings.gradle", "includeBuild('../buildSrcIncluded')")
+    importing.createProjectSubFile("buildSrcIncluded/settings.gradle", "rootProject.name='includedFromBuildSrc'")
 
-    importProject("")
-    assertModules(
+    importing.importProject("")
+    importing.assertModules(
       "A",
       "A.buildSrc", "A.buildSrc.main", "A.buildSrc.test",
       "buildSrcIncluded",
@@ -278,35 +286,35 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
   @Test
   @TargetVersions("8.0+")
   fun `test buildSrc in a composite with build names duplication`() {
-    createSettingsFile("""
+    importing.createSettingsFile("""
       rootProject.name = "A"
       includeBuild("B")
       includeBuild("C")
     """.trimIndent())
 
-    createProjectSubFile("B/settings.gradle", """
+    importing.createProjectSubFile("B/settings.gradle", """
       rootProject.name = "B"
       includeBuild("D")
     """.trimIndent())
 
-    createProjectSubFile("B/buildSrc/settings.gradle", "")
+    importing.createProjectSubFile("B/buildSrc/settings.gradle", "")
 
-    createProjectSubFile("B/D/settings.gradle", "rootProject.name = 'D'")
-    createProjectSubFile("B/D/buildSrc/settings.gradle", "")
+    importing.createProjectSubFile("B/D/settings.gradle", "rootProject.name = 'D'")
+    importing.createProjectSubFile("B/D/buildSrc/settings.gradle", "")
 
 
-    createProjectSubFile("C/settings.gradle", """
+    importing.createProjectSubFile("C/settings.gradle", """
       rootProject.name = "C"
       includeBuild("D")
     """.trimIndent())
 
-    createProjectSubFile("C/buildSrc/settings.gradle", "")
+    importing.createProjectSubFile("C/buildSrc/settings.gradle", "")
 
-    createProjectSubFile("C/D/settings.gradle", "rootProject.name = 'D'")
-    createProjectSubFile("C/D/buildSrc/settings.gradle", "")
+    importing.createProjectSubFile("C/D/settings.gradle", "rootProject.name = 'D'")
+    importing.createProjectSubFile("C/D/buildSrc/settings.gradle", "")
 
-    importProject("")
-    assertModules("A", "B", "B.D", "C", "C.D",
+    importing.importProject("")
+    importing.assertModules("A", "B", "B.D", "C", "C.D",
                   "B.buildSrc", "B.buildSrc.main", "B.buildSrc.test",
                   "B.D.buildSrc", "B.D.buildSrc.main", "B.D.buildSrc.test",
                   "C.buildSrc", "C.buildSrc.main", "C.buildSrc.test",
@@ -315,15 +323,15 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
   }
 
   private fun assertBuildScriptClassPathContains(moduleName: String, expectedEntries: Collection<VirtualFile>) {
-    val module = ModuleManager.getInstance(myProject).findModuleByName(moduleName)
+    val module = ModuleManager.getInstance(importing.project).findModuleByName(moduleName)
     val modulePath = ExternalSystemApiUtil.getExternalProjectPath(module)
                      ?: throw AssertionFailedError("Could not find external project path for module '$moduleName'")
-    val entries = GradleBuildClasspathManager.getInstance(myProject).getModuleClasspathEntries(modulePath)
+    val entries = GradleBuildClasspathManager.getInstance(importing.project).getModuleClasspathEntries(modulePath)
     assertThat(entries).containsAll(expectedEntries)
   }
 
   private fun listSourceFoldersOf(moduleName: String): Collection<VirtualFile> {
-    val module = ModuleManager.getInstance(myProject).findModuleByName(moduleName)!!
+    val module = ModuleManager.getInstance(importing.project).findModuleByName(moduleName)!!
     return ModuleRootManager.getInstance(module).sourceRoots.toList()
   }
 }

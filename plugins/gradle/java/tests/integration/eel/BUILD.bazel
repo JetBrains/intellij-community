@@ -34,7 +34,6 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//libraries/junit4",
         "//platform/core-api:core",
         "//platform/external-system-impl:externalSystem-impl",
         "//platform/buildView",
@@ -72,6 +71,9 @@ jvm_library(
         "//plugins/gradle/java/groovy/toml",
         "//plugins/gradle/java/properties",
         "//plugins/gradle/java/testFramework",
+        "//libraries/junit6",
+        "//libraries/junit6-params",
+        "//platform/testFramework/junit5",
     ],
 )
 ### auto-generated section `build intellij.gradle.java.tests.integration.eel` end

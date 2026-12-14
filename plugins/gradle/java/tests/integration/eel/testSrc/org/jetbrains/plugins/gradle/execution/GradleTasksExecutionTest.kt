@@ -2,7 +2,11 @@
 package org.jetbrains.plugins.gradle.execution
 
 import com.intellij.execution.process.ProcessOutputType
+import com.intellij.gradle.testFramework.GradleTestVersions
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions
 import com.intellij.gradle.testFramework.importing.TestGradleBuildScriptBuilder
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.internal.statistic.FUCollectorTestCase
 import com.intellij.internal.statistic.eventLog.ExternalEventLogSettings
 import com.intellij.openapi.application.ApplicationManager
@@ -15,19 +19,32 @@ import com.intellij.openapi.externalSystem.service.notification.ExternalSystemPr
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil.runTask
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
-import junit.framework.AssertionFailedError
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gradle.statistics.GradleTaskExecutionCollector
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Test
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.opentest4j.AssertionFailedError
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 
-class GradleTasksExecutionTest : GradleTasksExecutionTestCase() {
+/**
+ * It's sufficient to run the test against one gradle version
+ */
+@TestApplication
+@ParameterizedClass(name = "with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource(GradleTestVersions.BASE_GRADLE_VERSION)
+class GradleTasksExecutionTest(gradleVersion: String) {
+
+  private val importingFixture = gradleImportingFixture(gradleVersion) {
+    it.assumeGradleVersion = GradleImportingFixtureOptions.NO_VERSION_CHECK
+  }
+  private val importing by importingFixture
+  private val execution by importingFixture.gradleTasksExecutionFixture()
 
   @Test
   fun `test fus contains only well known task names`() {
@@ -37,8 +54,8 @@ class GradleTasksExecutionTest : GradleTasksExecutionTestCase() {
         override fun forceLoggingAlwaysEnabled(): Boolean = true
         override fun getExtraLogUploadHeaders(): Map<String, String> = emptyMap()
       }),
-      testRootDisposable)
-    val buildScript = createBuildScriptBuilder()
+      importing.testRootDisposable)
+    val buildScript = importing.createBuildScriptBuilder()
       .withTask("userDefinedTask") {
         code("dependsOn { subprojects.collect { \"\$it.name:clean\"} }\n  dependsOn { subprojects.collect { \"\$it.name:build\"} }")
       }
@@ -53,13 +70,13 @@ class GradleTasksExecutionTest : GradleTasksExecutionTestCase() {
         it.withPostfix { code("tasks.findByName('clean').dependsOn('customTaskFromProjectC')") }
       })
       .generate()
-    createProjectSubFile("build.gradle", buildScript)
-    createProjectSubDirs("projectA", "projectB", "projectC")
-    createSettingsFile("include 'projectA', 'projectB', 'projectC'")
+    importing.createProjectSubFile("build.gradle", buildScript)
+    importing.createProjectSubDirs("projectA", "projectB", "projectC")
+    importing.createSettingsFile("include 'projectA', 'projectB', 'projectC'")
     val expectedGradleTasks = listOf("compileJava", "processResources", "classes", "jar", "assemble", "compileTestJava",
                                      "processTestResources", "testClasses", "test", "check", "build", "clean", "other")
     val events: List<LogEvent> = collectGradlePerformanceEvents(expectedGradleTasks.size) {
-      assertThat(runTaskAndGetErrorOutput(projectPath, "userDefinedTask")).isEmpty()
+      assertThat(execution.runTaskAndGetErrorOutput(importing.projectPath, "userDefinedTask")).isEmpty()
     }
     val actualGradleTasks = events.filter { it.event.id == "task.executed" }.map { it.event.data["name"].toString() }
     assertCollection(actualGradleTasks, expectedGradleTasks)
@@ -67,19 +84,19 @@ class GradleTasksExecutionTest : GradleTasksExecutionTestCase() {
 
   @Test
   fun `run task from subproject`() {
-    createProjectSubFile("settings.gradle", "include('m1:m2:m3')")
-    createProjectSubFile("buildSrc/settings.gradle", "rootProject.name='my-conventions'")
-    createProjectSubFile("m1/m2/m3/build.gradle", """
+    importing.createProjectSubFile("settings.gradle", "include('m1:m2:m3')")
+    importing.createProjectSubFile("buildSrc/settings.gradle", "rootProject.name='my-conventions'")
+    importing.createProjectSubFile("m1/m2/m3/build.gradle", """
 tasks.register("hello-module") {
     doLast {
         logger.lifecycle("expected!")
     }
 }
     """.trimIndent())
-    importProject()
+    importing.importProject()
 
     val taskData: TaskData = ExternalSystemApiUtil
-      .findProjectTasks(myProject, GradleConstants.SYSTEM_ID, "$projectPath/m1/m2/m3")
+      .findProjectTasks(importing.project, GradleConstants.SYSTEM_ID, "${importing.projectPath}/m1/m2/m3")
       .find { it.name.contains("hello-module") } ?: throw AssertionFailedError("Task 'hello-module' not found")
 
     val output = runTask(taskData)
@@ -88,14 +105,14 @@ tasks.register("hello-module") {
 
   @Test
   fun `run task from misconfigured subproject with explicit script parameter`() {
-    val properSettingsFilePaths = createProjectSubFile("settings.gradle", """
+    val properSettingsFilePaths = importing.createProjectSubFile("settings.gradle", """
       rootProject.name = "rootProject"
       include('projectA')
       include('projectB')
     """.trimIndent()).canonicalPath
-    createProjectSubFile("projectB/build.gradle", """
+    importing.createProjectSubFile("projectB/build.gradle", """
     """.trimIndent())
-    createProjectSubFile("projectA/build.gradle", """
+    importing.createProjectSubFile("projectA/build.gradle", """
       plugins {
         id 'java-library'
       }
@@ -113,17 +130,17 @@ tasks.register("hello-module") {
     """.trimIndent())
      //--- following settings.gradle files are not expected in regular gradle projects
      //but may appear e.g. when IDEA "new module" wizard creates a spring subproject using vendor's API
-    createProjectSubFile("projectA/settings.gradle", """
+    importing.createProjectSubFile("projectA/settings.gradle", """
       rootProject.name = "projectA"
     """.trimIndent())
-    createProjectSubFile("projectB/settings.gradle", """
+    importing.createProjectSubFile("projectB/settings.gradle", """
       rootProject.name = "projectB"
     """.trimIndent())
 
-    importProject()
+    importing.importProject()
 
     val taskData: TaskData = ExternalSystemApiUtil
-                               .findProjectTasks(myProject, GradleConstants.SYSTEM_ID, "$projectPath/projectA")
+                               .findProjectTasks(importing.project, GradleConstants.SYSTEM_ID, "${importing.projectPath}/projectA")
                                .find { it.name.contains("hello") } ?: throw AssertionFailedError("Task 'hello' not found")
 
     val output = runTask(taskData)
@@ -144,7 +161,7 @@ tasks.register("hello-module") {
     }
     notificationManager.addNotificationListener(listener)
     try {
-      runTask(taskExecutionInfo.settings, taskExecutionInfo.executorId, myProject, GradleConstants.SYSTEM_ID, null,
+      runTask(taskExecutionInfo.settings, taskExecutionInfo.executorId, importing.project, GradleConstants.SYSTEM_ID, null,
               ProgressExecutionMode.NO_PROGRESS_SYNC)
     }
     finally {
@@ -157,7 +174,7 @@ tasks.register("hello-module") {
     val latch = CountDownLatch(expectedEventCount)
     val recordedEvents = CopyOnWriteArrayList<LogEvent>()
     FUCollectorTestCase
-      .listenForEvents("FUS", getTestRootDisposable(), Consumer<LogEvent> {
+      .listenForEvents("FUS", importing.testRootDisposable, Consumer<LogEvent> {
         if (it.group.id == GradleTaskExecutionCollector.GROUP.id) {
           recordedEvents.add(it)
           latch.countDown()
@@ -165,14 +182,5 @@ tasks.register("hello-module") {
       }, runnable)
     latch.await(10, TimeUnit.SECONDS)
     return recordedEvents
-  }
-
-  companion object {
-    /**
-     * It's sufficient to run the test against one gradle version
-     */
-    @Parameterized.Parameters(name = "with Gradle-{0}")
-    @JvmStatic
-    fun tests(): Collection<Array<out String>> = arrayListOf(arrayOf(BASE_GRADLE_VERSION))
   }
 }
