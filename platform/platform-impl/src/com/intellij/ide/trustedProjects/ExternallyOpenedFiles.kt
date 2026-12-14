@@ -19,6 +19,8 @@ import java.nio.file.Path
  * a restart and after a reopen from Recent Files. The list has no size cap.
  * A mark of a file under an explicitly trusted location is kept: when the user revokes
  * the trust, the file returns to the safe mode.
+ *
+ * A mark follows its file when the file moves or gets a new name, see [move].
  */
 @State(name = "ExternallyOpenedFiles",
        storages = [Storage(value = "externally-opened-files.xml", roamingType = RoamingType.DISABLED)])
@@ -45,5 +47,20 @@ internal class ExternallyOpenedFiles : SerializablePersistentStateComponent<Exte
     updateState { state ->
       if (state.pathSet.contains(pathString)) state else State(state.paths + pathString)
     }
+  }
+
+  /**
+   * Moves the marks of [oldPath] and of each path under [oldPath] to [newPath].
+   * Returns `true` when at least one mark moved. Returns `false` and keeps the state when no mark is affected.
+   */
+  fun move(oldPath: Path, newPath: Path): Boolean {
+    if (state.paths.none { Path.of(it).startsWith(oldPath) }) return false
+    updateState { state ->
+      State(state.paths.map { pathString ->
+        val path = Path.of(pathString)
+        if (path.startsWith(oldPath)) newPath.resolve(oldPath.relativize(path)).toString() else pathString
+      }.distinct())
+    }
+    return true
   }
 }

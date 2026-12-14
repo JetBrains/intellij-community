@@ -5,6 +5,7 @@ import com.intellij.ide.CommandLineProcessor
 import com.intellij.ide.TrustedFiles
 import com.intellij.ide.impl.TrustedPaths
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -326,6 +327,83 @@ class TrustedFilesTest {
     TrustedFiles.markExternallyOpened(dir)
 
     assertFalse(store.isMarked(dirPath))
+  }
+
+  @Test
+  fun `a mark follows the file on a move and returns on the move back`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      Registry.get(TrustedFiles.SAFE_MODE_REGISTRY_KEY).setValue(true, asDisposable())
+      val project = projectFixture.get()
+      val store = ExternallyOpenedFiles.getInstance()
+
+      val sourceDir = Files.createDirectories(tempPath.resolve("source"))
+      val targetDir = Files.createDirectories(tempPath.resolve("target"))
+      val oldPath = sourceDir.resolve("moved.txt")
+      Files.writeString(oldPath, "text")
+      val file = requireNotNull(writeIntentReadAction { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(oldPath) })
+      val sourceVirtualDir = requireNotNull(file.parent)
+      val targetVirtualDir = requireNotNull(writeIntentReadAction { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(targetDir) })
+      TrustedFiles.markExternallyOpened(file)
+      assertFalse(TrustedFiles.isTrusted(file, project))
+
+      WriteAction.run<Throwable> { file.move(this, targetVirtualDir) }
+      assertFalse(store.isMarked(oldPath))
+      assertTrue(store.isMarked(targetDir.resolve("moved.txt")))
+      assertTrue(TrustedFiles.isTrustDecidedByFile(file, project))
+      assertFalse(TrustedFiles.isTrusted(file, project))
+
+      WriteAction.run<Throwable> { file.move(this, sourceVirtualDir) }
+      assertTrue(store.isMarked(oldPath))
+      assertFalse(store.isMarked(targetDir.resolve("moved.txt")))
+      assertTrue(TrustedFiles.isTrustDecidedByFile(file, project))
+    }
+
+  @Test
+  fun `a mark follows the file on a rename`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    Registry.get(TrustedFiles.SAFE_MODE_REGISTRY_KEY).setValue(true, asDisposable())
+    val project = projectFixture.get()
+    val store = ExternallyOpenedFiles.getInstance()
+
+    val oldPath = tempPath.resolve("before.txt")
+    Files.writeString(oldPath, "text")
+    val file = requireNotNull(writeIntentReadAction { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(oldPath) })
+    TrustedFiles.markExternallyOpened(file)
+
+    WriteAction.run<Throwable> { file.rename(this, "after.txt") }
+    assertFalse(store.isMarked(oldPath))
+    assertTrue(store.isMarked(tempPath.resolve("after.txt")))
+    assertTrue(TrustedFiles.isTrustDecidedByFile(file, project))
+  }
+
+  @Test
+  fun `a mark follows a file when its directory moves`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    Registry.get(TrustedFiles.SAFE_MODE_REGISTRY_KEY).setValue(true, asDisposable())
+    val project = projectFixture.get()
+    val store = ExternallyOpenedFiles.getInstance()
+
+    val dir = Files.createDirectories(tempPath.resolve("dir"))
+    val targetDir = Files.createDirectories(tempPath.resolve("target"))
+    val oldPath = dir.resolve("inner.txt")
+    Files.writeString(oldPath, "text")
+    val file = requireNotNull(writeIntentReadAction { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(oldPath) })
+    val virtualDir = requireNotNull(file.parent)
+    val targetVirtualDir = requireNotNull(writeIntentReadAction { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(targetDir) })
+    TrustedFiles.markExternallyOpened(file)
+
+    WriteAction.run<Throwable> { virtualDir.move(this, targetVirtualDir) }
+    assertFalse(store.isMarked(oldPath))
+    assertTrue(store.isMarked(targetDir.resolve("dir").resolve("inner.txt")))
+    assertTrue(TrustedFiles.isTrustDecidedByFile(file, project))
+  }
+
+  @Test
+  fun `a move of an unmarked file keeps the mark list`(): Unit = timeoutRunBlocking {
+    val store = ExternallyOpenedFiles.getInstance()
+    store.loadState(ExternallyOpenedFiles.State())
+    store.mark(tempPath.resolve("marked.txt"))
+
+    assertFalse(store.move(tempPath.resolve("unmarked.txt"), tempPath.resolve("elsewhere.txt")))
+    assertEquals(listOf(tempPath.resolve("marked.txt").toString()), store.state.paths)
   }
 
   @Test

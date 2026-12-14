@@ -2122,6 +2122,8 @@
               topic="com.intellij.psi.util.PsiModificationTracker$Listener"/>
     <listener class="com.intellij.openapi.vfs.newvfs.impl.CachedFileType$ReparseListener"
               topic="com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable"/>
+    <listener class="com.intellij.ide.trustedProjects.ExternallyOpenedFilesMoveListener"
+              topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
     <listener class="com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler$MyAnActionListener"
               topic="com.intellij.openapi.actionSystem.ex.AnActionListener"/>
     <listener class="com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler$KeymapShortcutChangeListener"
