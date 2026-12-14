@@ -132,7 +132,7 @@ private fun GeneratorContext.buildEntity(objClass: ObjClass<*>, propertyBuilder:
     entityDataFqName = getJavaFullName(objClass.javaDataName, objClass.module.implPackage),
     supertypes = objClass.allSuperClasses.map { getFullName(it) },
     properties = getAllPropertiesWithOwnExtensions(objClass).map { propertyBuilder.buildMetadata(this, it) },
-    extProperties = objClass.module.extensions
+    extProperties = objClass.module.extensions.sortedBy { it.name }
       .filter { 
         val unwrapped = unwrapReferenceType(it.valueType)
         // isEntityRef == true && unwrapped == null should be impossible

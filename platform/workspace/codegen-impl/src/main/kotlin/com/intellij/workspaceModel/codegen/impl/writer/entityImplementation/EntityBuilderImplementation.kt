@@ -18,7 +18,6 @@ import com.intellij.workspaceModel.codegen.impl.writer.extensions.compatibleJava
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.javaFullName
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.javaName
 import com.intellij.workspaceModel.codegen.impl.writer.getAllProperties
-import com.intellij.workspaceModel.codegen.impl.writer.getAllReferenceProperties
 import com.intellij.workspaceModel.codegen.impl.writer.getToStringProperty
 import com.intellij.workspaceModel.codegen.impl.writer.getVfuProperties
 import com.intellij.workspaceModel.codegen.impl.writer.referenceNameToSyntheticSymbolicIdFieldName
@@ -86,24 +85,33 @@ fun CodeContext.entityBuilderImplementationCode(objClass: ObjClass<*>, hasConnec
     }
 
     val vfuProperties = getVfuProperties(objClass)
-    if (vfuProperties.isNotEmpty() || objClass.name == LibraryEntity.simpleName) {
+    if (vfuProperties.isNotEmpty()) {
       section("override fun collectVirtualFileUrls(): Set<${VirtualFileUrl.simpleName}>") {
-        +"val result = HashSet<${VirtualFileUrl.simpleName}>()"
-        +"entitySource.virtualFileUrl?.let { result.add(it) }"
-        for (vfu in vfuProperties.values.flatten()) {
+        if (vfuProperties.size == 1 && vfuProperties.values.first().size == 1) {
+          val vfu = vfuProperties.values.first().single()
           when {
-            vfu.isCollection && vfu.nullable -> +"result.addAll(this.${vfu.access}.filterNotNull())"
-            vfu.isCollection -> +"result.addAll(this.${vfu.access})"
-            vfu.nullable -> +"this.${vfu.access}?.let { result.add(it) }"
-            else -> +"result.add(this.${vfu.access})"
+            vfu.isCollection && vfu.nullable -> +"return this.${vfu.access}.filterNotNull().toSet()"
+            vfu.isCollection -> +"return this.${vfu.access}.toSet()"
+            vfu.nullable -> +"return setOfNotNull(this.${vfu.access})"
+            else -> +"return setOf(this.${vfu.access})"
           }
+        } else {
+          +"val result = HashSet<${VirtualFileUrl.simpleName}>()"
+          for (vfu in vfuProperties.values.flatten()) {
+            when {
+              vfu.isCollection && vfu.nullable -> +"result.addAll(this.${vfu.access}.filterNotNull())"
+              vfu.isCollection -> +"result.addAll(this.${vfu.access})"
+              vfu.nullable -> +"this.${vfu.access}?.let { result.add(it) }"
+              else -> +"result.add(this.${vfu.access})"
+            }
+          }
+          +"return result"
         }
-        +"return result"
       }
     }
     if (objClass.name == LibraryEntity.simpleName) {
       section("override fun index()") {
-        +"index(this, collectVirtualFileUrls())"
+        +"super.index()"
         if (objClass.name == LibraryEntity.simpleName) {
           +"val jarDirectories = roots.filter { it.inclusionOptions != LibraryRoot.InclusionOptions.ROOT_ITSELF }.mapTo(HashSet()) { it.url }"
           +"indexJarDirectories(this, jarDirectories)"
