@@ -2,29 +2,42 @@
 package com.intellij.compose.ide.plugin.codeInsight.intentions
 
 import com.intellij.compose.ide.plugin.codeInsight.composeCodeInsightTestDataRoot
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.base.test.TestRoot
-import org.jetbrains.kotlin.idea.codeInsight.gradle.AbstractGradleMultiFileQuickFixTest
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleImportingTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinGradleMultiFileQuickFixTestFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.KotlinPluginVersionParam
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.MultiplePluginVersionsSource
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleImportingFixture
+import org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures.kotlinGradleMultiFileQuickFixFixture
 import org.jetbrains.kotlin.idea.fir.K2DirectiveBasedActionUtils
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
-import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
-import org.junit.Test
-import java.io.File
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import java.util.function.Function
 
 @TestRoot("../compose/intellij.compose.ide.plugin.codeInsight/testData")
 @TestMetadata("gradle/fixes")
-internal class AddComposeRuntimeQuickFixTest : AbstractGradleMultiFileQuickFixTest() {
+@TestApplication
+@ParameterizedClass(name = KotlinGradleImportingTestFixture.KOTLIN_AND_GRADLE_PARAMETERS_NAME, quoteTextArguments = false)
+@MultiplePluginVersionsSource
+internal class AddComposeRuntimeQuickFixTest(gradleVersion: String, kotlinPluginVersion: KotlinPluginVersionParam) {
 
-  @Suppress("IO_FILE_USAGE")
-  override fun testDataDirectory(): File {
-    val testDataFileName = requireNotNull(KotlinTestUtils.getTestDataFileName(javaClass, getName())) {
-      "Missing @TestMetadata for ${getName()}"
+  private val kotlinGradleFixture = kotlinGradleImportingFixture(gradleVersion, kotlinPluginVersion) { options ->
+    KotlinGradleMultiFileQuickFixTestFixture.configureImporting(options)
+    // The quick fix fixture adds "before" to this directory.
+    @Suppress("IO_FILE_USAGE")
+    options.testDataDirectory = Function { kotlinGradle ->
+      val methodName = kotlinGradle.importing.methodName
+      val testDataFileName = requireNotNull(KotlinTestUtils.getTestDataFileName(javaClass, methodName)) {
+        "Missing @TestMetadata for $methodName"
+      }
+      composeCodeInsightTestDataRoot().resolve("gradle/fixes/$testDataFileName").toFile()
     }
-    return composeCodeInsightTestDataRoot().resolve("gradle/fixes/$testDataFileName/before").toFile()
   }
-
-  override fun checkUnexpectedErrors(mainFile: File, ktFile: KtFile, fileText: String) {
+  private val quickFix by kotlinGradleFixture.kotlinGradleMultiFileQuickFixFixture { mainFile, ktFile, fileText ->
     K2DirectiveBasedActionUtils.checkForUnexpectedErrors(mainFile, ktFile, fileText)
   }
 
@@ -54,7 +67,7 @@ internal class AddComposeRuntimeQuickFixTest : AbstractGradleMultiFileQuickFixTe
   fun testNoComposeRuntimeFixWhenPluginNotInClasspath() = doComposeRuntimeQuickFixTest()
 
   private fun doComposeRuntimeQuickFixTest() {
-    doMultiFileQuickFixTest(
+    quickFix.doMultiFileQuickFixTest(
       ignoreChangesInBuildScriptFiles = false,
       additionalResultFileFilter = { it.name != "settings.gradle.kts" },
     )
