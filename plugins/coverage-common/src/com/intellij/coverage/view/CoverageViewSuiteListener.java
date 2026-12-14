@@ -34,9 +34,14 @@ public class CoverageViewSuiteListener implements CoverageSuiteListener {
 
   @Override
   public void coverageDataCalculated(@NotNull CoverageSuitesBundle suitesBundle) {
-    if (!CoverageDataManager.getInstance(myProject).activeSuites().contains(suitesBundle)) return;
+    CoverageDataManager dataManager = CoverageDataManager.getInstance(myProject);
+    if (!dataManager.activeSuites().contains(suitesBundle)) return;
     if (suitesBundle.getCoverageEngine().createCoverageViewExtension(myProject, suitesBundle) != null) {
-      CoverageViewManager.getInstance(myProject).createView(suitesBundle, shouldActivate(suitesBundle));
+      CoverageViewManager viewManager = CoverageViewManager.getInstance(myProject);
+      viewManager.createView(suitesBundle, shouldActivate(suitesBundle));
+      if (!dataManager.activeSuites().contains(suitesBundle)) {
+        viewManager.closeView(suitesBundle);
+      }
     }
   }
 

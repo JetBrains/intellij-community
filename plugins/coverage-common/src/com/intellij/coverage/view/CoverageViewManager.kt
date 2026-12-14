@@ -29,13 +29,14 @@ import com.intellij.util.containers.DisposableWrapperList
 import com.intellij.util.xmlb.annotations.Tag
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
+import java.util.concurrent.ConcurrentHashMap
 
 @State(name = "CoverageViewManager", storages = [Storage(StoragePathMacros.PRODUCT_WORKSPACE_FILE)])
 @Service(Service.Level.PROJECT)
 class CoverageViewManager(private val myProject: Project) : PersistentStateComponent<StateBean?>, Disposable.Default {
   var stateBean: StateBean = StateBean()
     private set
-  private val myViews: MutableMap<CoverageSuitesBundle, CoverageView> = HashMap()
+  private val myViews: MutableMap<CoverageSuitesBundle, CoverageView> = ConcurrentHashMap()
 
   @Volatile
   private var myContentManager: ContentManager? = null
