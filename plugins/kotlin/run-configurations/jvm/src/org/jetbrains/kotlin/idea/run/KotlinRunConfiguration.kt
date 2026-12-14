@@ -29,9 +29,6 @@ import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.JavaSdkVersion
 import com.intellij.openapi.projectRoots.ex.JavaSdkUtil
-import com.intellij.openapi.roots.DependencyScope
-import com.intellij.openapi.roots.ExportableOrderEntry
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.WriteExternalException
 import com.intellij.openapi.util.io.FileUtilRt
@@ -339,18 +336,14 @@ open class KotlinRunConfiguration(name: String?, runConfigurationModule: JavaRun
             val findMainClassFile = findMainClassFile(module, runClass) ?: throw CantRunException.classNotFound(runClass, module)
             val classModule = ModuleUtilCore.findModuleForPsiElement(findMainClassFile) ?: module
             val virtualFileForMainFun = findMainClassFile.virtualFile ?: throw CantRunException(noFunctionFoundMessage(findMainClassFile))
-            val fileIndex = ModuleRootManager.getInstance(classModule).fileIndex
             val projectFileIndex = ProjectFileIndex.getInstance(configurationModule.project)
             when (projectFileIndex.getKotlinSourceRootType(virtualFileForMainFun)) {
                 TestSourceKotlinRootType -> return JavaParameters.JDK_AND_CLASSES_AND_TESTS
                 SourceKotlinRootType -> return JavaParameters.JDK_AND_CLASSES
                 else -> {}
             }
-            val entriesForFile = fileIndex.getOrderEntriesForFile(virtualFileForMainFun)
-            for (entry in entriesForFile) {
-                if (entry is ExportableOrderEntry && entry.scope == DependencyScope.TEST) {
-                    return JavaParameters.JDK_AND_CLASSES_AND_TESTS
-                }
+            if (JavaParametersUtil.hasTestDependencyOnFile(classModule, virtualFileForMainFun)) {
+                return JavaParameters.JDK_AND_CLASSES_AND_TESTS
             }
             return JavaParameters.JDK_AND_CLASSES
         }
