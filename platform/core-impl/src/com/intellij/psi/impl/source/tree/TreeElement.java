@@ -20,8 +20,8 @@ import com.intellij.psi.impl.ReparseableASTNode;
 import com.intellij.psi.impl.source.PsiFileImpl;
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning;
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning.PsiVersionRegistry;
+import com.intellij.psi.impl.source.tree.mvcc.PsiVersionedField;
 import com.intellij.psi.impl.source.tree.mvcc.VersionedPayloadMap;
-import com.intellij.psi.impl.source.tree.mvcc.VersionedPayloadMapKt;
 import com.intellij.psi.impl.source.tree.mvcc.VersionedPsiConsistencyException;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.testFramework.ReadOnlyLightVirtualFile;
@@ -111,33 +111,16 @@ public abstract class TreeElement extends ElementBase implements ASTNode, Repars
   protected final void setVersionedField(@NotNull VarHandleWrapper wrapper, long version, @Nullable Object payload) {
     while (true) { // loop because of compareAndSet
       Object currentlyStoredValue = wrapper.getVolatile(this);
-      boolean isExpanded = currentlyStoredValue instanceof VersionedPayloadMap;
-      if (version == this.creationVersion && !isExpanded) {
-        if (currentlyStoredValue == payload) {
-          return;
-        }
-        if (wrapper.compareAndSet(this, currentlyStoredValue, payload)) {
-          return;
-        }
-      }
-      else if (isExpanded) {
-        VersionedPayloadMap versionedMap = (VersionedPayloadMap)currentlyStoredValue;
-        VersionedPayloadMap newMap = versionedMap.insert(version, payload);
-        if (newMap != null && !wrapper.compareAndSet(this, currentlyStoredValue, newMap)) {
-          continue;
-        }
-        if (newMap != null) {
-          // we make an attempt to compact a map.
-          runGarbageCollection(wrapper, newMap);
-        }
+      Object newValue = PsiVersionedField.craftNewValue(currentlyStoredValue, creationVersion, version, payload);
+      if (newValue == currentlyStoredValue) {
         return;
       }
-      else {
-        // now we need to perform a transition from direct reference to a map of versions
-        VersionedPayloadMap expanded = VersionedPayloadMap.create(creationVersion, currentlyStoredValue, version, payload);
-        if (wrapper.compareAndSet(this, currentlyStoredValue, expanded)) {
-          return;
+      if (wrapper.compareAndSet(this, currentlyStoredValue, newValue)) {
+        if (PsiVersionedField.needsCleanup(currentlyStoredValue)) {
+          // we make an attempt to compact a map.
+          runGarbageCollection(wrapper, newValue);
         }
+        return;
       }
     }
   }
@@ -150,11 +133,11 @@ public abstract class TreeElement extends ElementBase implements ASTNode, Repars
    * then it means that someone else made progress, and they themselves will initiate another round of garbage collection.
    * This makes the cleanup procedure wait-free.
    */
-  private void runGarbageCollection(@NotNull VarHandleWrapper wrapper, @NotNull VersionedPayloadMap versionedMap) {
+  private void runGarbageCollection(@NotNull VarHandleWrapper wrapper, @Nullable Object storedValue) {
     long minVersionForCleaning = PsiVersionRegistry.getInstance().minVersionForCleaning();
-    VersionedPayloadMap newMap = versionedMap.cleanupStaleVersions(minVersionForCleaning);
-    if (newMap != null) {
-      wrapper.compareAndSet(this, versionedMap, newMap);
+    Object cleanedValue = PsiVersionedField.craftCleanedUp(storedValue, creationVersion, minVersionForCleaning);
+    if (cleanedValue != storedValue) {
+      wrapper.compareAndSet(this, storedValue, cleanedValue);
     }
   }
 
@@ -164,19 +147,7 @@ public abstract class TreeElement extends ElementBase implements ASTNode, Repars
    */
   @ApiStatus.Internal
   protected final @Nullable Object getVersionedField(Object currentlyStoredValue, long version) {
-    if (currentlyStoredValue instanceof VersionedPayloadMap) {
-      VersionedPayloadMap map = (VersionedPayloadMap)currentlyStoredValue;
-      return map.lowerBound(version);
-    }
-    else {
-      // this is directly stored field, so we can return it right away.
-      if (VersionedPayloadMapKt.isReachable(creationVersion, version)) {
-        return currentlyStoredValue;
-      }
-      else {
-        return null;
-      }
-    }
+    return PsiVersionedField.get(currentlyStoredValue, creationVersion, version);
   }
 
   private void doSetMyNextSibling(long version, TreeElement nextSibling) {
@@ -605,18 +576,11 @@ public abstract class TreeElement extends ElementBase implements ASTNode, Repars
       if (cur.creationVersion == -1 && cur.myStartOffsetInParent == null) {
         // a non-versioned tree element already has erased offsetInParent; we can safely abort the loop
         break;
-      } else if (cur.creationVersion != -1) {
-        Object offset = myStartOffsetInParentAccessor.getVolatile(cur);
-        if (version == cur.creationVersion && offset == null) {
-          // a versioned tree element is not expanded, has erased offsetInParent, and we are trying to erase it for its creation version.
-          // thus it is safe to abort here also.
-          break;
-        }
-        if (offset instanceof VersionedPayloadMap && ((VersionedPayloadMap)offset).explicitlyRemoved(version)) {
-          // a versioned tree element is expanded, and the version was explicitly removed earlier.
-          // so we can also abort here, as all elements further are also removed.
-          break;
-        }
+      } else if (cur.creationVersion != -1 &&
+                 PsiVersionedField.isErasedFor(myStartOffsetInParentAccessor.getVolatile(cur), cur.creationVersion, version)) {
+        // offsetInParent is explicitly erased for this version, and so are the offsets of the next elements.
+        // a reader at an older version cannot fill it for this version, so we can abort here also.
+        break;
       }
       cur.doSetMyStartOffsetInParent(version, -1);
       cur = cur.getTreeNextVersioned(version);
