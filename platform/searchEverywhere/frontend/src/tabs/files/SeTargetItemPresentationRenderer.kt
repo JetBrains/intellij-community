@@ -32,11 +32,10 @@ class SeTargetItemPresentationRenderer(private val resultList: JList<SeResultLis
     selectionColor = UIUtil.getListBackground(selected, selected)
     presentation.backgroundColor?.let { background = it }
 
-    if (Registry.`is`("search.everywhere.ml.semantic.highlight.items", false)) {
-      val isSemantic = (value as SeResultListItemRow).item.additionalInfo[SeItemDataKeys.IS_SEMANTIC].toBoolean()
-      if (isSemantic) {
-        background = JBColor.GREEN.darker().darker()
-      }
+    // Only the semantic search plugin declares the registry key, so the renderer reads it for a semantic item only
+    val isSemantic = (value as SeResultListItemRow).item.additionalInfo[SeItemDataKeys.IS_SEMANTIC].toBoolean()
+    if (isSemantic && Registry.`is`("search.everywhere.ml.semantic.highlight.items", false)) {
+      background = JBColor.GREEN.darker().darker()
     }
 
     presentation.icon?.let { icon(it) }
