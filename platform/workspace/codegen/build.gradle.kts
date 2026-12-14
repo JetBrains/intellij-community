@@ -28,10 +28,10 @@ tasks.withType(Jar::class) {
 publishing {
   repositories {
     maven {
-      System.getProperty("intellij.dependencies.repo.url")?.let { url = uri(it) }
+      (System.getProperty("intellij.dependencies.repo.url") ?: System.getenv("INTELLIJ_DEPENDENCIES_PUBLISH_URL"))?.let { url = uri(it) }
       credentials {
-        username = System.getProperty("intellij.workspace.codegen.repository.user")
-        password = System.getProperty("intellij.workspace.codegen.repository.password")
+        username = System.getProperty("intellij.workspace.codegen.repository.user") ?: System.getenv("INTELLIJ_DEPENDENCIES_BOT")
+        password = System.getProperty("intellij.workspace.codegen.repository.password") ?: System.getenv("INTELLIJ_DEPENDENCIES_TOKEN")
       }
     }
   }

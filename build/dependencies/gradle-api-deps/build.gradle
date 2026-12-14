@@ -169,7 +169,7 @@ publishing {
   }
   repositories {
     maven {
-      url "https://packages.jetbrains.team/maven/p/ij/intellij-dependencies"
+      url System.getenv('INTELLIJ_DEPENDENCIES_PUBLISH_URL') ?: "https://packages.jetbrains.team/maven/p/ij/intellij-dependencies"
       credentials {
         username = System.getenv('INTELLIJ_DEPENDENCIES_BOT')
         password = System.getenv('INTELLIJ_DEPENDENCIES_TOKEN')
