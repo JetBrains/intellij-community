@@ -12,9 +12,10 @@ Read first:
 
 - [Settings v2 rules](../../../platform/settings.v2/AGENTS.md). They bind every change under `platform/settings.v2/`.
 - The specs in [`platform/settings.v2/spec/`](../../../platform/settings.v2/spec): setting keys, settings writes,
-  change listeners, key registry, multidimensional settings, settings migrations.
+  change listeners, key registry, multidimensional settings, settings migrations, settings sync.
 - The API in `platform/settings.v2/src/com/intellij/platform/settings/v2/`: `SettingsKey`, `SettingsApi`,
-  `SettingsMutationBuilder`, `SettingsMigration`, `SettingsKeyPromoter`, `Serializer`, `Locality`, `PerOsSettings`.
+  `SettingsMutationBuilder`, `SettingsMigration`, `SettingsKeyPromoter`, `Serializer`, `Locality`, `PerOsSettings`,
+  `SettingsSyncCategory`.
 
 Look for a feature that already uses the keys, and read how it does each step.
 
@@ -24,9 +25,10 @@ Look for a feature that already uses the keys, and read how it does each step.
    it, and on which thread. List the settings page, the actions, and each other writer. Find the references to the
    component class outside the module: descriptors, `ide-settings-model.json`, generated lists. Find the state of
    the same setting in other components, for example a map that remembers a value of the setting per UI theme.
+   Record the `category` of the `@State` and the roaming type of each storage.
 2. **Classify each property.** Use [Decisions](#decisions). The result is a table: key name, type, default,
-   locality, storage, or "not a setting". Show the table to the user, and wait for the answer before you write
-   code.
+   locality, storage, sync category, or "not a setting". Show the table to the user, and wait for the answer before
+   you write code.
 3. **Keys.** Declare the keys in the feature module, and promote them with a `settings.v2.keyPromoter`. Add the
    module dependency on `intellij.platform.settings.v2` with the `module-dependencies` skill.
 4. **Reads.** Each consumer reads the keys, not the state of the component.
@@ -69,14 +71,13 @@ temporary step.
 
 ### The write of the component is a temporary step
 
-A writer also writes the component only for one of these reasons. Mark the write with the id of the issue that
-removes it.
+A writer also writes the component only for remote development: the synchronization between the frontend and the
+backend works on the component. Mark the write with IJPL-262873, the issue that removes it.
 
-- Remote development: the synchronization between the frontend and the backend works on the component. IJPL-262873
-  removes the write.
-- Settings sync of a roaming component: it works on the files of the component. IJPL-263555 removes the write.
+These are not reasons:
 
-An older build that runs on the same configuration is not a reason. Settings v2 comes with a major update.
+- Settings Sync. It carries the value of a key that declares a sync category. See [Sync category](#sync-category).
+- An older build that runs on the same configuration. Settings v2 comes with a major update.
 
 ## Decisions
 
@@ -97,6 +98,46 @@ there as before
 - The default is `SHAREABLE`. A plain user preference is shareable, also when the component had roaming off.
 - `ENVIRONMENTAL` is only for a value that is bound to one machine or one checkout, such as an absolute path.
 - Do not map `RoamingType.DISABLED` to `ENVIRONMENTAL` mechanically. Find out why roaming was off.
+
+### Sync category
+
+Settings Sync carries the application value of a key only when the key declares a sync category, for example
+`syncCategory = SettingsSyncCategory.UI`
+([ADR 00R00Y](../../../platform/settings.v2/adr/00R00Y-a-key-declares-its-sync-category-and-a-key-with-no-category-does-not-sync.md)).
+The default is `NONE`, and the value then stays on the device. A forgotten category gives no error: the setting
+stops to sync.
+
+The locality does not decide this. A shareable key with no category does not sync.
+
+Settings Sync carries the file of a component only when both of these are true:
+
+- The `@State` declares a `category` other than `OTHER`.
+- The storage of the file is roamable. Its roaming type is `RoamingType.DEFAULT` or `PER_OS`, and its file is not
+  `StoragePathMacros.NON_ROAMABLE_FILE` or `StoragePathMacros.CACHE_FILE`.
+
+A setting that syncs today keeps its category, and no other setting starts to sync:
+
+| The old setting | The key |
+| --- | --- |
+| A category and a roamable storage | The category with the same name |
+| A category and a storage that is not roamable | No category, unless the user decides that the setting starts to sync |
+| No category | No category |
+| A property that becomes an environmental key | No category. The key refuses one. |
+| A property that becomes a child key of a map key, such as a per-OS key | The category goes on the child key |
+| Stored state that is not a setting | No key. It stays in the component, and the file of the component syncs as before. |
+
+- Only the value that the application layer stores syncs. A key with a category that does not accept the
+  application context never syncs.
+- A storage with `RoamingType.PER_OS` syncs only between the devices of one OS. A plain key with a category syncs
+  between all devices. A per-OS key with a category keeps a value for each OS, and each device reads the value of
+  its OS. Ask the user which one the setting needs.
+- A key declares the category also when a writer still writes a roaming component for remote development. The
+  feature reads the key, so a change that comes only in the file of the component does not reach the feature.
+- A component can have a toggle of its own inside a category, as the editor font has inside `UI`. A key has no such
+  toggle. Report such a setting to the user.
+- Settings Sync carries no value between the file of a component and a key
+  ([ADR 00R5XJ](../../../platform/settings.v2/adr/00R5XJ-settings-sync-carries-no-value-between-the-xml-storage-and-the-key-storage-of-one-setting.md)).
+  So the setting does not sync between an IDE that stores it in the component and an IDE that stores it in the key.
 
 ### A value that depends on the OS
 
@@ -209,6 +250,7 @@ with no writer of the feature, for example through a migration, a config file ed
   write, a write through each writer, the settings page (Apply, an update from the key, an unsaved edit that
   survives).
 - A test starts from a clean state of the keys of the feature.
+- One test pins the sync category of the keys of the feature.
 
 ## Reference migration
 

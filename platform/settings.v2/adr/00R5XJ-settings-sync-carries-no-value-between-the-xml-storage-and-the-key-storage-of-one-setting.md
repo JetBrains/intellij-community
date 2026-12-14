@@ -26,9 +26,9 @@ and the component stays
 syncs with the XML of a device, and the key values of the account sync with the key values of a device.**
 
 - The provider of the key values never reads and never writes a file of a component.
-- A migrated subsystem does not write its key values back into its old component. The migration rules permit such a
-  write for a roaming component as a temporary step, from the time when the keys did not sync.
-  [IJPL-263555](https://youtrack.jetbrains.com/issue/IJPL-263555) removes it.
+- A migrated subsystem does not write its key values back into its old component to make them sync. A setting that
+  must sync declares the sync category of its key
+  ([ADR 00R00Y](./00R00Y-a-key-declares-its-sync-category-and-a-key-with-no-category-does-not-sync.md)).
 - Settings Sync runs no migration when it gets XML from the account.
 
 ## Consequences
@@ -39,6 +39,9 @@ syncs with the XML of a device, and the key values of the account sync with the 
 - The newer IDE does not break the older group. It keeps the XML in the settings log and in the snapshot that it
   pushes. The older IDE keeps the file of the provider in the same way.
 - A subsystem pays nothing for the sync when it migrates.
+- A subsystem can still write its old component for another reason, such as remote development. When that component
+  is roaming, the setting travels in the XML and in the key values at the same time. Its key still declares the sync
+  category, because the feature reads the key.
 - A device that upgrades imports its own XML into the keys, and the provider then sends those values to the account.
   This is the import of the device, not a sync between the storages.
 - A newer IDE must not delete the old XML through the component store. Such a deletion reaches each older IDE of
