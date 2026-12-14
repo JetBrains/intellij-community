@@ -151,6 +151,7 @@ internal fun getPresentableModuleKind(kind: ModuleKind): @NlsSafe String {
     ModuleKind.FRONTEND -> ModuleKind.FRONTEND.id
     ModuleKind.BACKEND -> ModuleKind.BACKEND.id
     ModuleKind.BACKEND_BASELINE -> ModuleKind.BACKEND_BASELINE.id
+    ModuleKind.MONOLITH_LIGHT -> ModuleKind.MONOLITH_LIGHT.id
     ModuleKind.LITE_FRONTEND -> ModuleKind.LITE_FRONTEND.id
     ModuleKind.SHARED -> ModuleKind.SHARED.id
     ModuleKind.MONOLITH,
@@ -166,6 +167,7 @@ private fun getCompatibilityTarget(kind: ModuleKind): String {
     ModuleKind.FRONTEND -> "inlay.split.mode.module.kind.compatibility.frontend"
     ModuleKind.BACKEND -> "inlay.split.mode.module.kind.compatibility.backend"
     ModuleKind.BACKEND_BASELINE -> "inlay.split.mode.module.kind.compatibility.backend.baseline"
+    ModuleKind.MONOLITH_LIGHT -> "inlay.split.mode.module.kind.compatibility.monolith.light"
     ModuleKind.LITE_FRONTEND -> "inlay.split.mode.module.kind.compatibility.lite.frontend"
     ModuleKind.SHARED -> "inlay.split.mode.module.kind.compatibility.shared"
     ModuleKind.MONOLITH,

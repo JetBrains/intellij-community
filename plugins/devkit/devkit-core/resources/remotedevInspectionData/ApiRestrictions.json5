@@ -5,10 +5,14 @@
 // {
 //   "apiName": "fully.qualified.ApiName",                        // Required, unique API identifier used by code inspections.
 //   "extensionPointNames": ["com.intellij.extensionPoint"],      // Optional. XML extension point names mapped to this API restriction.
-//   "targetModules": ["frontend", "backend", "shared"],          // Required, non-empty. Allowed values: "frontend", "backend", "shared", "monolith".
+//   "targetModules": ["frontend", "backend", "shared"],          // Required, non-empty. Allowed values: "frontend", "backend", "backendBaseline", "shared", "monolith".
 //   "restrictionKind": "genericPlatformApi",                     // Required. Allowed values: "genericPlatformApi", "ui".
 //   "hint": "Extra guidance shown by the inspection"             // Optional. Added to the text user/agent sees when an error is reported by inspections
 // }
+//
+// "backendBaseline" allows the API in a backend module and in a module behind intellij.platform.backend.baseline, which also loads in JetBrains Light.
+// Use it for a backend API that works in JetBrains Light. An API that reads or registers an IDE index stays "backend".
+// A DevKit build without "backendBaseline" fails on the value. Add it to an entry only when the IDE builds in use can read it.
 //
 // APIs with "restrictionKind": "ui" are forbidden in modules with the backendWithNonUiApiPermit policy, others are allowed. These modules are rider and clion specific backend modules
 [

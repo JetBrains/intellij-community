@@ -116,6 +116,7 @@ internal object SplitModeDependencyQuickFixes {
         -> hasRuntimeDependencyToRemove(availableDependencies, desiredModuleKind)
             || hasCompileDependencyToRemove(availableDependencies, desiredModuleKind)
       SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+      SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
       SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
       SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
       SplitModeApiRestrictionsService.ModuleKind.MIXED,
@@ -141,6 +142,7 @@ internal object SplitModeDependencyQuickFixes {
         && isExplicitDependencyActionable(availableDependencies, desiredModuleKind)
       }
       SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+      SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
       SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
       SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
       SplitModeApiRestrictionsService.ModuleKind.MIXED,
@@ -721,6 +723,7 @@ private fun SplitModeApiRestrictionsService.ModuleKind.toFixableSplitKinds(): Li
       -> listOf(this)
     is SplitModeApiRestrictionsService.ModuleKind.Composite -> moduleKinds.flatMap { it.toFixableSplitKinds() }.distinct()
     SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
     SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,

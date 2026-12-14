@@ -62,9 +62,13 @@ class SplitModeApiRestrictionsService(
 
   @SafeTypeForPreview
   sealed class ModuleKind(val id: String) {
+    /**
+     * The split-mode rules do not apply to [MIXED] and [MONOLITH], so this kind accepts them.
+     * A [MONOLITH_LIGHT] module loads in no backend, so each kind except [BACKEND] accepts it.
+     */
     open fun accepts(actual: ModuleKind): Boolean {
       require(actual !is Composite) { "Actual module kind must not be composite" }
-      return actual == MIXED || actual == MONOLITH || this == actual
+      return actual == MIXED || actual == MONOLITH || actual == MONOLITH_LIGHT && this != BACKEND || this == actual
     }
 
     object FRONTEND : ModuleKind("frontend")
@@ -76,8 +80,22 @@ class SplitModeApiRestrictionsService(
      * The local JetBrains Light has no IDE indexes.
      * An API restriction allows the kind only when its `targetModules` list `backendBaseline`.
      * An API that reads or registers an IDE index never lists it.
+     *
+     * As a target, the kind also accepts a [BACKEND] module, because a backend module loads in a subset of the places of this kind.
      */
-    object BACKEND_BASELINE : ModuleKind("backendBaseline")
+    object BACKEND_BASELINE : ModuleKind("backendBaseline") {
+      override fun accepts(actual: ModuleKind): Boolean {
+        return actual == BACKEND || super.accepts(actual)
+      }
+    }
+
+    /**
+     * The kind of a module behind the marker module `intellij.platform.backend.baseline` that also has a frontend dependency.
+     * The module loads only in the monolith IDE and in the local JetBrains Light.
+     * The split-mode rules do not apply to it.
+     * The rules of JetBrains Light apply: a backend API is allowed only when its `targetModules` list `backendBaseline`.
+     */
+    object MONOLITH_LIGHT : ModuleKind("monolithLight")
 
     /**
      * A frontend module that does not depend on `intellij.platform.rpc`.
@@ -407,9 +425,6 @@ class SplitModeApiRestrictionsService(
         LOG.warn("Skipped the API restriction for '${restriction.apiName}': no known target module kind in ${restriction.targetModules}")
         continue
       }
-      check(targetModuleKind != ModuleKind.BACKEND_BASELINE) {
-        "'backendBaseline' must not be the only target of '${restriction.apiName}'"
-      }
       val apiRestriction = ApiRestrictionMatch(targetModuleKind, parseApiRestrictionKind(restriction.restrictionKind))
       val existingCodeRestriction = codeRestrictions.putIfAbsent(restriction.apiName, apiRestriction)
       check(existingCodeRestriction == null) {
@@ -518,6 +533,7 @@ class SplitModeApiRestrictionsService(
       return null
     }
     check(moduleKind != ModuleKind.MIXED) { "'mixed' is not supported in targetModules" }
+    check(moduleKind != ModuleKind.MONOLITH_LIGHT) { "'monolithLight' is not supported in targetModules" }
     return moduleKind
   }
 
@@ -546,6 +562,7 @@ class SplitModeApiRestrictionsService(
     val moduleKind = parseModuleKindId(moduleKindId)
     check(moduleKind != ModuleKind.MIXED) { "'mixed' is not supported in predefined module kinds" }
     check(moduleKind != ModuleKind.BACKEND_BASELINE) { "'backendBaseline' is not supported in predefined module kinds" }
+    check(moduleKind != ModuleKind.MONOLITH_LIGHT) { "'monolithLight' is not supported in predefined module kinds" }
     return moduleKind
   }
 
@@ -558,6 +575,7 @@ class SplitModeApiRestrictionsService(
       ModuleKind.FRONTEND.id -> ModuleKind.FRONTEND
       ModuleKind.BACKEND.id -> ModuleKind.BACKEND
       ModuleKind.BACKEND_BASELINE.id -> ModuleKind.BACKEND_BASELINE
+      ModuleKind.MONOLITH_LIGHT.id -> ModuleKind.MONOLITH_LIGHT
       ModuleKind.MONOLITH.id -> ModuleKind.MONOLITH
       ModuleKind.SHARED.id -> ModuleKind.SHARED
       ModuleKind.MIXED.id -> ModuleKind.MIXED

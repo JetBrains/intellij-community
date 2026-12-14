@@ -288,6 +288,7 @@ private fun createPredefinedDependencyFacts(
     )
     SplitModeApiRestrictionsService.ModuleKind.SHARED -> DependencyFacts()
     SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
     SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     is SplitModeApiRestrictionsService.ModuleKind.Composite,
@@ -399,6 +400,7 @@ private class DependencyFactsAccumulator(
       }
       null,
       SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+      SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
       SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
       SplitModeApiRestrictionsService.ModuleKind.MIXED,
       SplitModeApiRestrictionsService.ModuleKind.SHARED,

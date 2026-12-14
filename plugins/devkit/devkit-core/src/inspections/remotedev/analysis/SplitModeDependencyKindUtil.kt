@@ -16,6 +16,7 @@ internal fun getExplicitPlatformDependencyName(moduleKind: SplitModeApiRestricti
     SplitModeApiRestrictionsService.ModuleKind.BACKEND -> BACKEND_PLATFORM_MODULE_BASE_NAME
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH -> MONOLITH_PLATFORM_MODULE_BASE_NAME
     SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
     SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,
@@ -81,6 +82,7 @@ internal fun isRpcImpliedByPredefinedDependency(
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> true
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
     SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
     SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
@@ -96,6 +98,7 @@ internal fun isLiteModuleKind(moduleKind: SplitModeApiRestrictionsService.Module
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
     SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,

@@ -407,6 +407,7 @@ private class ReasonHtmlBuilder(
         -> icon("backend", DevkitCoreIcons.BackendModule)
       ModuleKind.SHARED -> icon("shared", DevkitCoreIcons.SharedModule)
       ModuleKind.MONOLITH,
+      ModuleKind.MONOLITH_LIGHT,
       ModuleKind.MIXED,
       is ModuleKind.Composite,
         -> moduleIcon()
