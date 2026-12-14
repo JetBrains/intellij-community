@@ -1,8 +1,8 @@
 # Rust Code Style
 
 These rules apply to the Rust tool workspaces: the distribution tools, BT and the Air UI-lane tooling. The spec of a
-workspace is `community/build/rust-tools/README.md`. It names the files, the Bazel targets and the checks that every
-workspace has. This file holds the idioms.
+workspace is [`community/build/rust-tools/README.md`](../../../../../build/rust-tools/README.md). It names the files,
+the Bazel targets and the checks that every workspace has. This file holds the idioms.
 
 ## First, find the audience
 
@@ -189,9 +189,9 @@ external repository.
 
 | What | Where |
 |---|---|
-| The spec of a workspace, the checks, how a workspace joins | `community/build/rust-tools/README.md` |
+| The spec of a workspace, the checks, how a workspace joins | [`community/build/rust-tools/README.md`](../../../../../build/rust-tools/README.md) |
 | The lint, format and clippy sources, and `sync.mjs` | `community/build/rust-tools/` |
 | The Bazel macro core: `rust_tool_crate`, `optimized_binary`, `windows_clippy_tests` | `community/build/rust-tools/defs.bzl` |
-| The distribution tools: crate map, gates, agent rules | `community/build/dist-tools/README.md` and `AGENTS.md` |
-| BT | `community/tools/bt/README.md` |
-| The Air UI-lane tooling: crate map, gates, agent rules | `community/tools/vm/README.md` and `AGENTS.md` |
+| The distribution tools: crate map, gates, agent rules | [`community/build/dist-tools/README.md`](../../../../../build/dist-tools/README.md) and `AGENTS.md` |
+| BT | [`community/tools/bt/README.md`](../../../../../tools/bt/README.md) |
+| The Air UI-lane tooling: crate map, gates, agent rules | [`community/tools/vm/README.md`](../../../../../tools/vm/README.md) and `AGENTS.md` |

@@ -445,6 +445,45 @@ describe('render-guides skills', () => {
     }
   })
 
+  it('rewrites the links of a bundled markdown file that leave the skills root', async () => {
+    const {rootDir, communitySourceDir, agentsDir} = createFixture()
+
+    try {
+      const referencesDir = join(communitySourceDir, 'testing', 'references', 'rust')
+      mkdirSync(referencesDir, {recursive: true})
+      writeFileSync(join(referencesDir, 'rust.md'), [
+        '[spec](../../../../../build/README.md)',
+        '[skill](../../SKILL.md)',
+        '[sibling](../../../commits/SKILL.md)',
+        '[site](https://example.com/a.md)',
+        '',
+      ].join('\n'), 'utf8')
+      writeFileSync(join(referencesDir, 'rust.txt'), '[spec](../../../../../build/README.md)\n', 'utf8')
+
+      await renderSkills({
+        communitySourceDir,
+        agentsDir,
+        edition: 'COMMUNITY',
+      })
+
+      const copyDir = join(agentsDir, 'testing', 'references', 'rust')
+      equal(readFileSync(join(copyDir, 'rust.md'), 'utf8'), [
+        '[spec](../../../../../community/build/README.md)',
+        '[skill](../../SKILL.md)',
+        '[sibling](../../../commits/SKILL.md)',
+        '[site](https://example.com/a.md)',
+        '',
+      ].join('\n'))
+      equal(
+        readFileSync(join(copyDir, 'rust.txt'), 'utf8'),
+        '[spec](../../../../../build/README.md)\n',
+        'a file that is not markdown is copied byte for byte',
+      )
+    } finally {
+      rmSync(rootDir, {recursive: true, force: true})
+    }
+  })
+
   it('writes a name → description index beside each canonical source tree', async () => {
     const {rootDir, communitySourceDir, agentsDir} = createFixture()
 

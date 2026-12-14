@@ -661,16 +661,29 @@ export async function renderAgentPermissionOutputs(edition) {
   ]);
 }
 
-async function copyDirectory(sourceDir, targetDir) {
+/**
+ * Copies a supporting file of a skill. A markdown file gets its relative links rewritten, so that a link out of the
+ * skills root resolves from the copy too. `skillsSourceRoot` is the directory that holds the source skill.
+ */
+async function copySkillFile(sourcePath, targetPath, skillsSourceRoot) {
+  if (!sourcePath.endsWith(".md")) {
+    await copyFile(sourcePath, targetPath);
+    return;
+  }
+  const text = await readFile(sourcePath, "utf8");
+  await writeFile(targetPath, rewriteRelativePaths(text, dirname(sourcePath), dirname(targetPath), skillsSourceRoot), "utf8");
+}
+
+async function copySkillDirectory(sourceDir, targetDir, skillsSourceRoot) {
   await mkdir(targetDir, {recursive: true});
   const entries = await readdir(sourceDir, {withFileTypes: true});
   for (const entry of entries) {
     const sourcePath = join(sourceDir, entry.name);
     const targetPath = join(targetDir, entry.name);
     if (entry.isDirectory()) {
-      await copyDirectory(sourcePath, targetPath);
+      await copySkillDirectory(sourcePath, targetPath, skillsSourceRoot);
     } else if (entry.isFile()) {
-      await copyFile(sourcePath, targetPath);
+      await copySkillFile(sourcePath, targetPath, skillsSourceRoot);
     }
   }
   await pruneStaleCopies(targetDir, new Set(entries.map((entry) => entry.name)));
@@ -915,17 +928,17 @@ function extractFrontmatter(content) {
 
 /**
  * Rewrites relative markdown links so they resolve correctly from a new location.
+ * `sourceDir` and `targetDir` are the directories of the source file and of its copy.
+ * `skillsSourceRoot` is the directory that holds the source skill.
  */
-function rewriteRelativePaths(text, sourceDir, targetDir) {
-  const sourceParent = dirname(sourceDir);
+function rewriteRelativePaths(text, sourceDir, targetDir, skillsSourceRoot = dirname(sourceDir)) {
   return text.replace(/]\(([^)]+)\)/g, (match, linkPath) => {
     if (/^https?:\/\//.test(linkPath) || linkPath.startsWith("/") || linkPath.startsWith("#")) {
       return match;
     }
     const resolved = resolve(sourceDir, linkPath);
-    // Keep sibling skill references (links within the same parent directory) unchanged,
-    // since generated skills are also siblings of each other.
-    if (resolved.startsWith(sourceParent + sep)) {
+    // Keep a link inside the skills root unchanged: the copies of the skills are siblings too.
+    if (resolved.startsWith(skillsSourceRoot + sep)) {
       return match;
     }
     return `](${toPosixPath(relative(targetDir, resolved))})`;
@@ -944,6 +957,7 @@ async function writeSkillStub(targetDir, skillDirName, sourceContent, sourcePath
   // variables resolve to a directory that contains all bundled scripts and assets.
   const sourceDir = dirname(sourcePath);
   if (sourceDir !== skillDir) {
+    const skillsSourceRoot = dirname(sourceDir);
     const sourceEntries = await readdir(sourceDir, {withFileTypes: true});
     for (const entry of sourceEntries) {
       if (entry.name === "SKILL.md") {
@@ -952,9 +966,9 @@ async function writeSkillStub(targetDir, skillDirName, sourceContent, sourcePath
       const entrySource = join(sourceDir, entry.name);
       const entryTarget = join(skillDir, entry.name);
       if (entry.isDirectory()) {
-        await copyDirectory(entrySource, entryTarget);
+        await copySkillDirectory(entrySource, entryTarget, skillsSourceRoot);
       } else if (entry.isFile()) {
-        await copyFile(entrySource, entryTarget);
+        await copySkillFile(entrySource, entryTarget, skillsSourceRoot);
       }
     }
     // SKILL.md is written below rather than copied, so it must survive the prune.
