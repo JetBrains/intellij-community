@@ -200,6 +200,15 @@ public class MoveInstanceMethodTest {
   }
 
   @Test
+  public void testSuperCallTargetInheritor() {
+    BaseRefactoringProcessor.ConflictsInTestsException exception =
+      assertThrows(BaseRefactoringProcessor.ConflictsInTestsException.class, () -> doTest(true, 0));
+    assertEquals(List.of("Method C.m(B) uses 'super'. In class B, this reference refers to a different object.",
+                         "Method will override method m() of the super class OriginalClass"),
+                 List.copyOf(exception.getMessages()));
+  }
+
+  @Test
   public void testSuperCallInAnonymousClassArgument() {
     BaseRefactoringProcessor.ConflictsInTestsException exception =
       assertThrows(BaseRefactoringProcessor.ConflictsInTestsException.class, () -> doTest(true, 0));

@@ -64,6 +64,7 @@ import com.intellij.refactoring.util.RefactoringUtil;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.usageView.UsageViewDescriptor;
 import com.intellij.usageView.UsageViewUtil;
+import com.intellij.util.ArrayUtil;
 import com.intellij.util.CommonJavaRefactoringUtil;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.ObjectUtils;
@@ -181,9 +182,11 @@ public class MoveInstanceMethodProcessor extends BaseRefactoringProcessor{
 
     PsiSuperExpression superExpression = findOuterSuperExpression();
     if (superExpression != null) {
-      String message = JavaRefactoringBundle.message("move.method.super.reference.conflict",
-                                                     RefactoringUIUtil.getDescription(myMethod, true),
-                                                     RefactoringUIUtil.getDescription(myTargetClass, false));
+      String methodDescription = RefactoringUIUtil.getDescription(myMethod, true);
+      String targetDescription = RefactoringUIUtil.getDescription(myTargetClass, false);
+      String message = isSuperAvailableInTarget(superExpression)
+                       ? JavaRefactoringBundle.message("move.method.super.reference.changes.conflict", methodDescription, targetDescription)
+                       : JavaRefactoringBundle.message("move.method.super.reference.conflict", methodDescription, targetDescription);
       conflicts.putValue(superExpression, StringUtil.capitalize(message));
     }
 
@@ -211,6 +214,21 @@ public class MoveInstanceMethodProcessor extends BaseRefactoringProcessor{
       }
       return contextClass != null && !PsiTreeUtil.isAncestor(myMethod, contextClass, true);
     });
+  }
+
+  /**
+   * @return true if the {@code super} expression compiles without change in the target class.
+   * The expression then refers to the target object, not to the original object.
+   */
+  private boolean isSuperAvailableInTarget(PsiSuperExpression expression) {
+    PsiJavaCodeReferenceElement qualifier = expression.getQualifier();
+    if (qualifier == null) {
+      PsiClass containingClass = PsiUtil.getContainingClass(expression);
+      PsiClass superClass = containingClass == null ? null : containingClass.getSuperClass();
+      return superClass != null && !myTargetClass.isInterface() && myTargetClass.isInheritor(superClass, true);
+    }
+    return qualifier.resolve() instanceof PsiClass qualifierClass && qualifierClass.isInterface() &&
+           ArrayUtil.contains(qualifierClass, myTargetClass.getInterfaces());
   }
 
   /**
