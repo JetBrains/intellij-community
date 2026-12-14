@@ -232,16 +232,14 @@ object KDocRenderer {
                 it.getSubjectLink()?.let { subjectLink ->
                     append("<p>")
                     this@appendSamplesList.appendHyperlink(subjectLink)
-                    this@appendSamplesList.appendStyledCodeBlock(
-                        subjectLink.project,
-                        KotlinLanguage.INSTANCE,
-                        if (DumbService.isDumb(subjectLink.project))
-                            "// " + KotlinBundle.message("kdoc.comment.unresolved")
-                        else when (val target = subjectLink.getTargetElement()) {
-                            null -> "// " + KotlinBundle.message("kdoc.comment.unresolved")
-                            else -> trimCommonIndent(target.extractExampleText()).htmlEscape()
-                        }
-                    )
+                    val target = if (DumbService.isDumb(subjectLink.project)) null else subjectLink.getTargetElement()
+                    if (target != null) {
+                        this@appendSamplesList.appendStyledCodeBlock(
+                            subjectLink.project,
+                            KotlinLanguage.INSTANCE,
+                            trimCommonIndent(target.extractExampleText()).htmlEscape()
+                        )
+                    }
                 }
             }
         }
