@@ -10,17 +10,20 @@ import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.LibraryOrSdkOrderEntry
+import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.roots.OrderEnumerator
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.backend.workspace.workspaceModel
+import com.intellij.projectModel.ModuleDependenciesGraphService
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.concurrency.AppExecutorUtil
+import com.intellij.workspaceModel.ide.legacyBridge.findLibraryBridge
 import org.jetbrains.kotlin.idea.core.script.definition.loadDefinitionsFromTemplates
 import org.jetbrains.kotlin.idea.core.script.scriptingDebugLog
 import org.jetbrains.kotlin.idea.core.script.scriptingWarnLog
@@ -194,13 +197,33 @@ private object ScriptTemplateDiscovery {
     }
 
     private fun ownerModules(project: Project, classRoot: VirtualFile): List<Module> {
-        val libraryOwners = ProjectFileIndex.getInstance(project).getOrderEntriesForFile(classRoot)
-            .filter { it is LibraryOrSdkOrderEntry && classRoot in it.getRootFiles(OrderRootType.CLASSES) }
-            .map { it.ownerModule }
+        val libraryOwners = libraryOrSdkOwnerModules(project, classRoot)
         if (libraryOwners.isNotEmpty()) return libraryOwners
         return ModuleManager.getInstance(project).modules.filter {
             classRoot in OrderEnumerator.orderEntries(it).productionOutputRoots()
         }
+    }
+
+    /** The modules that depend directly on a library or on an SDK that has [classRoot] as a class root, in the order of the names. */
+    private fun libraryOrSdkOwnerModules(project: Project, classRoot: VirtualFile): List<Module> {
+        val fileIndex = ProjectFileIndex.getInstance(project)
+        val snapshot = project.workspaceModel.currentSnapshot
+        val graph = ModuleDependenciesGraphService.getInstance(project).getModuleDependenciesGraph()
+        val ownerNames = sortedSetOf<String>()
+        for (library in fileIndex.findContainingLibraries(classRoot)) {
+            val classRoots = library.symbolicId.findLibraryBridge(snapshot, project)?.getFiles(OrderRootType.CLASSES) ?: continue
+            if (classRoot in classRoots) {
+                graph.getLibraryOrSdkDependants(library.symbolicId).keys.mapTo(ownerNames) { it.name }
+            }
+        }
+        for (sdkEntity in fileIndex.findContainingSdks(classRoot)) {
+            val sdk = ProjectJdkTable.getInstance(project).findJdk(sdkEntity.name, sdkEntity.type) ?: continue
+            if (classRoot in sdk.rootProvider.getFiles(OrderRootType.CLASSES)) {
+                graph.getAllLibraryOrSdkDependants(sdkEntity.symbolicId).mapTo(ownerNames) { it.name }
+            }
+        }
+        val moduleManager = ModuleManager.getInstance(project)
+        return ownerNames.mapNotNull { moduleManager.findModuleByName(it) }
     }
 
     private fun OrderEnumerator.productionOutputRoots(): Array<VirtualFile> =
