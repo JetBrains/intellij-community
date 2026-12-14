@@ -128,15 +128,18 @@ class GradleJdkResolutionTest {
   @Test
   fun `test gradle jvm resolution (gradle properties, untrusted project)`() {
     val project = projectFixture.get()
-    TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled {
-      TrustedProjects.setProjectTrusted(project, false)
-      try {
-        withGradleProperties(gradle.externalProjectPath, java = gradle.earliestSdk) {
-          gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk, expectsSdkRegistration = true)
+    jdk.environment.withVariables(JAVA_HOME to gradle.latestSdk.homePath) {
+      withGradleProperties(gradle.externalProjectPath, java = gradle.earliestSdk) {
+        gradle.assertGradleJvmSuggestion(expected = USE_GRADLE_JAVA_HOME)
+        TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled {
+          TrustedProjects.setProjectTrusted(project, false)
+          try {
+            gradle.assertGradleJvmSuggestion(expected = USE_JAVA_HOME)
+          }
+          finally {
+            TrustedProjects.setProjectTrusted(project, true)
+          }
         }
-      }
-      finally {
-        TrustedProjects.setProjectTrusted(project, true)
       }
     }
   }
