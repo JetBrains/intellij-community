@@ -8,6 +8,7 @@ import com.intellij.execution.target.TargetCustomToolWizardStep
 import com.intellij.execution.target.TargetEnvironmentType
 import com.intellij.execution.target.TargetEnvironmentWizard
 import com.intellij.icons.AllIcons
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -182,7 +183,10 @@ private class ToolDetectionService(project: Project, val coroutineScope: Corouti
   )
 
   private fun detectBestToolAsync(module: Module): CachedValueProvider.Result<Deferred<CreateSdkInfoWithTool?>> {
-    val result = coroutineScope.async { PyProjectSdkConfigurationExtension.findAllSortedForModule(module).firstOrNull() }
+    val result = coroutineScope.async {
+      // The files of an untrusted project can put any binary in the place of its environment, and the extensions run it.
+      if (TrustedProjects.isProjectTrusted(module.project)) PyProjectSdkConfigurationExtension.findAllSortedForModule(module).firstOrNull() else null
+    }
     result.invokeOnCompletion { getOrCreateModificationTracker(module).incModificationCount() }
     return CachedValueProvider.Result.create(result, getOrCreateModificationTracker(module))
   }

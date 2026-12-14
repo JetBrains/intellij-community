@@ -9,6 +9,7 @@ import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.codeInspection.util.InspectionMessage
 import com.intellij.codeInspection.util.IntentionFamilyName
 import com.intellij.codeInspection.util.IntentionName
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
@@ -44,6 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import java.util.regex.Pattern
 
 private val NAME: Pattern = Pattern.compile("Python (?<version>\\d\\.\\d+)\\s*(\\((?<name>.+?)\\))?")
@@ -99,7 +101,13 @@ private class PyInterpreterInspectionVisitor(
   }
 }
 
-private suspend fun getSuitableSdkFix(name: String?, module: Module): LocalQuickFix? = withContext(Dispatchers.Default) {
+/**
+ * The fix that the inspection suggests for [module] without an interpreter, or `null`.
+ *
+ * For an untrusted project, it suggests no environment that the configuration extensions find, because they run its binaries.
+ */
+@ApiStatus.Internal
+suspend fun getSuitableSdkFix(name: String?, module: Module): LocalQuickFix? = withContext(Dispatchers.Default) {
   // this method is based on com.jetbrains.python.sdk.PySdkExtKt.suggestAssociatedSdkName
   // please keep it in sync with the mentioned method and com.jetbrains.python.PythonSdkConfigurator.configureSdk
 
@@ -108,8 +116,10 @@ private suspend fun getSuitableSdkFix(name: String?, module: Module): LocalQuick
   val associatedSdk = mostPreferred(filterAssociatedSdks(module, existingSdks))
   if (associatedSdk != null) return@withContext UseExistingInterpreterFix(associatedSdk, module)
 
+  // The files of an untrusted project can put any binary in the place of its environment, and the extensions run it.
+  val trusted = TrustedProjects.isProjectTrusted(module.project)
   val context = UserDataHolderBase()
-  val createSdkInfo = PyProjectSdkConfigurationExtension.findAllSortedForModule(module).firstOrNull()
+  val createSdkInfo = if (trusted) PyProjectSdkConfigurationExtension.findAllSortedForModule(module).firstOrNull() else null
   if (createSdkInfo != null) return@withContext UseProvidedInterpreterFix(module, createSdkInfo)
 
   if (name != null) {
@@ -140,7 +150,7 @@ private suspend fun getSuitableSdkFix(name: String?, module: Module): LocalQuick
   val systemWideSdk = mostPreferred(filterSystemWideSdks(existingSdks))
   if (systemWideSdk != null) return@withContext UseExistingInterpreterFix(systemWideSdk, module)
 
-  val fallbackCreateSdkInfo = PyCondaSdkCustomizer.instance.fallbackConfigurator?.let { configurator ->
+  val fallbackCreateSdkInfo = PyCondaSdkCustomizer.instance.fallbackConfigurator?.takeIf { trusted }?.let { configurator ->
     configurator.checkEnvironmentAndPrepareSdkCreator(module)?.let { CreateSdkInfoWithTool(it, configurator.toolId) }
   }
   if (fallbackCreateSdkInfo != null) return@withContext UseProvidedInterpreterFix(module, fallbackCreateSdkInfo)
