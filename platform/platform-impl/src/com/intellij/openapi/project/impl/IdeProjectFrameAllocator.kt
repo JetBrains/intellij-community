@@ -824,6 +824,10 @@ private suspend fun restoreEditors(
     // only after FileEditorManager.init - DaemonCodeAnalyzer uses FileEditorManager
     preloadDaemonServices(project)
 
+    // the startup editors of a guest-startup-editors frame come from its frame guests, and the machinery
+    // that opens the guests opens the gate when it reports the editor verdict of the frame
+    val guestStartupEditors = serviceAsync<ProjectFrameCapabilitiesService>().has(project, ProjectFrameCapability.GUEST_STARTUP_EDITORS)
+
     val (editorComponent, editorState) = tree.init()
     // the empty state may be built as soon as restoring is over, in parallel with the rest of the project open, but it must not be
     // shown until project open is done opening editors of its own — the welcome tab and the README below are two of those.
@@ -851,7 +855,9 @@ private suspend fun restoreEditors(
     if (editorState == null) {
       StartUpMeasurer.addInstantEvent("no editors to restore")
       onEditorsShown?.invoke()
-      StartupUiGate.markEditorsShown()
+      if (!guestStartupEditors) {
+        StartupUiGate.markEditorsShown()
+      }
       // the empty state is the startup content, and the editor area reports it once it is shown
       if (!emptyStateReportsStartupContent) {
         serviceAsync<StartUpPerformanceService>().startupContentReady()
@@ -874,7 +880,9 @@ private suspend fun restoreEditors(
     }
     finally {
       // the rest of the frame UI waits for the restored editor, its focus included
-      StartupUiGate.markEditorsShown()
+      if (!guestStartupEditors) {
+        StartupUiGate.markEditorsShown()
+      }
     }
   }
 }

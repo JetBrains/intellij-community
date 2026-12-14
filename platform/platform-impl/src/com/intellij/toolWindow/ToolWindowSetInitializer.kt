@@ -371,8 +371,11 @@ internal class ToolWindowSetInitializer(private val project: Project, private va
       list to actionManagerDeferred.await()
     }
 
-    // the restored editor takes the EDT first
-    StartupUiGate.awaitEditorsShown()
+    // the restored editor takes the EDT first. The gate of a guest-startup-editors frame opens only after the
+    // project open finishes, and this initializer is part of the open, so it must not wait there.
+    if (!serviceAsync<ProjectFrameCapabilitiesService>().has(project, ProjectFrameCapability.GUEST_STARTUP_EDITORS)) {
+      StartupUiGate.awaitEditorsShown()
+    }
 
     val entries = withContext(Dispatchers.EDT) {
       @Suppress("TestOnlyProblems")
