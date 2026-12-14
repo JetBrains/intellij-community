@@ -40,7 +40,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.yield
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
@@ -98,7 +97,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
    * Otherwise the listener starts when the shell integration completes, after the send.
    * The terminal handles its events at the modality `any()`, and the coroutine runs at the same modality.
    * So the listener starts before the next event of the terminal, also when a modal dialog is open.
-   * [report] runs at the default modality, because it can create a run configuration.
+   * [report] queues the request to create a run configuration at the same modality.
    */
   @RequiresEdt(generateAssertion = false)
   private fun reportWorkingDirectoryOfCommand(view: TerminalView, command: String, report: Consumer<String?>) {
@@ -132,11 +131,7 @@ internal class ShFrontendTerminalRunner : ShSelectedTerminalRunner {
         Disposer.dispose(listening)
       }
 
-      // Redispatch with NON_MODAL modality before reporting the result.
-      withContext(ModalityState.nonModal().asContextElement()) {
-        yield()
-        report.accept(directory)
-      }
+      report.accept(directory)
     }
   }
 

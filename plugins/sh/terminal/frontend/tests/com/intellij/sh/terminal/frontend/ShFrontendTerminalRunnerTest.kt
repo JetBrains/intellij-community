@@ -141,7 +141,7 @@ internal class ShFrontendTerminalRunnerTest {
    * The listener of the runner must run at the same modality. Otherwise it is added after the command start event.
    */
   @Test
-  fun `a command that starts while a modal dialog is open is reported after the shell integration starts`() {
+  fun `a command is reported while a modal dialog is open`() {
     val context = Context()
     val reported = CompletableDeferred<String?>()
     val created = timeoutRunBlocking {
@@ -160,8 +160,7 @@ internal class ShFrontendTerminalRunnerTest {
         deliverLikeTerminal { created.startShellIntegration() }
         deliverLikeTerminal { created.startCommand("second", "/foo/build") }
         processApplicationQueue()
-        // The report can create a run configuration, so it waits for the end of the dialog.
-        assertFalse(reported.isCompleted)
+        assertTrue(reported.isCompleted)
       }
     }
 
