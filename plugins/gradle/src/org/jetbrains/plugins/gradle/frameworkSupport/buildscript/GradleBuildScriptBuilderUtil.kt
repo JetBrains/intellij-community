@@ -83,22 +83,6 @@ fun getJunit6Version(): String {
   return "6.0.0"
 }
 
-fun isTaskConfigurationAvoidanceSupported(gradleVersion: GradleVersion): Boolean {
-  return GradleVersionUtil.isGradleAtLeast(gradleVersion, "4.9")
-}
-
-fun isKotlinSupported(gradleVersion: GradleVersion): Boolean {
-  return GradleVersionUtil.isGradleAtLeast(gradleVersion, "5.6.2")
-}
-
-fun isKotlinDslScriptsModelImportSupported(gradleVersion: GradleVersion): Boolean {
-  return GradleVersionUtil.isGradleAtLeast(gradleVersion, "6.0")
-}
-
-fun isJunit5Supported(gradleVersion: GradleVersion): Boolean {
-  return GradleVersionUtil.isGradleAtLeast(gradleVersion, "4.7")
-}
-
 fun isGroovy5Supported(gradleVersion: GradleVersion): Boolean {
   return GradleVersionUtil.isGradleAtLeast(gradleVersion, "7.0")
 }
@@ -121,10 +105,6 @@ fun isConfigurationCacheSupported(gradleVersion: GradleVersion): Boolean {
 
 fun isIsolatedProjectsSupported(gradleVersion: GradleVersion): Boolean {
   return GradleVersionUtil.isGradleAtLeast(gradleVersion, "8.8")
-}
-
-fun isPlatformDependencySupported(gradleVersion: GradleVersion): Boolean {
-  return GradleVersionUtil.isGradleAtLeast(gradleVersion, "5.0")
 }
 
 /**

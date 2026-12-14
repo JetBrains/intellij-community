@@ -8,13 +8,10 @@ import com.intellij.gradle.codeInsight.groovy.backend.inspections.fix.GradleTask
 import com.intellij.gradle.codeInsight.groovy.backend.inspections.fix.GradleWithTypeFix
 import com.intellij.gradle.codeInsight.groovy.backend.inspections.fix.isReturnTypeValueUsed
 import com.intellij.gradle.java.groovy.service.resolve.getLinkedGradleProjectPath
-import com.intellij.gradle.toolingExtension.util.GradleVersionUtil
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.util.InheritanceUtil.isInheritor
 import com.intellij.util.asSafely
-import org.gradle.util.GradleVersion
-import org.jetbrains.plugins.gradle.service.GradleInstallationManager
 import org.jetbrains.plugins.gradle.service.resolve.GradleCommonClassNames.GRADLE_API_DOMAIN_OBJECT_COLLECTION
 import org.jetbrains.plugins.gradle.service.resolve.GradleCommonClassNames.GRADLE_API_NAMED_DOMAIN_OBJECT_COLLECTION
 import org.jetbrains.plugins.gradle.service.resolve.GradleCommonClassNames.GRADLE_API_PROJECT
@@ -58,10 +55,7 @@ internal class GroovyConfigurationAvoidanceVisitor(val holder: ProblemsHolder) :
 
 private fun lazyApiAvailable(call: PsiElement): Boolean {
   val linkedProjectPath = call.getLinkedGradleProjectPath() ?: return false
-  val gradleProjectSettings = GradleSettings.getInstance(call.project).getLinkedProjectSettings(linkedProjectPath)
-                              ?: return false
-  val gradleVersion = GradleInstallationManager.guessGradleVersion(gradleProjectSettings) ?: GradleVersion.current()
-  return GradleVersionUtil.isGradleAtLeast(gradleVersion, "4.9")
+  return GradleSettings.getInstance(call.project).getLinkedProjectSettings(linkedProjectPath) != null
 }
 
 private fun processNamedDomainObjectCollection(method: PsiMethod,

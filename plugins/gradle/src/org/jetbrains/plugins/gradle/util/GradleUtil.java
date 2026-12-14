@@ -445,6 +445,8 @@ public final class GradleUtil {
   }
 
   @SuppressWarnings("unused") // used externally
+  @Deprecated
+  @ApiStatus.ScheduledForRemoval
   public static boolean isSupportedImplementationScope(@NotNull GradleVersion gradleVersion) {
     return GradleVersionUtil.isGradleAtLeast(gradleVersion, "3.4");
   }

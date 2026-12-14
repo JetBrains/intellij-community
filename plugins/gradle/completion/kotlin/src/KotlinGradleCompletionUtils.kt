@@ -2,7 +2,6 @@
 package com.intellij.gradle.completion.kotlin
 
 import com.intellij.codeInsight.completion.CompletionParameters
-import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.vfs.VirtualFile
@@ -33,10 +32,8 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
 import org.jetbrains.kotlin.psi.KtValueArgumentName
 import org.jetbrains.kotlin.psi.psiUtil.getChildOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
-import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isKotlinDslScriptsModelImportSupported
 import org.jetbrains.plugins.gradle.settings.GradleExtensionsSettings
 import org.jetbrains.plugins.gradle.util.GradleConstants.KOTLIN_DSL_SCRIPT_NAME
-import org.jetbrains.plugins.gradle.util.GradleUtil
 import org.jetbrains.plugins.gradle.util.useDependencyCompletionService
 
 internal fun isGradleDependenciesCompletionEnabled(parameters: CompletionParameters): Boolean =
@@ -327,15 +324,12 @@ private val kotlinMethodNamePattern = Regex("^[a-zA-Z_][a-zA-Z0-9_]*$")
 
 internal fun isConfigurationNamePsiResolvable(configurationName: String, context: PsiElement, file: VirtualFile?): Boolean {
   if (DumbService.isDumb(context.project)) return true
-  // For Gradle < 6.0, the Kotlin DSL scripts model is not imported by the IDE,
-  // so generated accessor extension functions are not available in the PSI scope.
-  // Skip the PSI check for these versions to avoid incorrectly quoting standard configurations.
   val containingFile = context.containingFile ?: return true
-  val virtualFile = containingFile.virtualFile ?: file
-  // If we can't determine Gradle version reliably--skip the PSI check
-  if (null == virtualFile) return true
-  val gradleVersion = GradleUtil.getGradleVersion(context.project, virtualFile.path)
-  return !isKotlinDslScriptsModelImportSupported(gradleVersion) || isNameResolvableToMethod(
+  // Without a script file, the IDE cannot tell if the script model is imported. Skip the PSI check.
+  if (containingFile.virtualFile == null && file == null) {
+    return true
+  }
+  return isNameResolvableToMethod(
     methodName = configurationName,
     returnType = GRADLE_DEPENDENCY_CLASS_ID,
     receiverType = GRADLE_DEPENDENCY_HANDLER_CLASS_ID,

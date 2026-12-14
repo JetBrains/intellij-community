@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gradle.frameworkSupport.buildscript
 
 import com.intellij.gradle.toolingExtension.util.GradleVersionSpecificsUtil
-import com.intellij.gradle.toolingExtension.util.GradleVersionSpecificsUtil.isKotlinNamedAccessorsForCollectionsSupported
 import com.intellij.gradle.toolingExtension.util.GradleVersionUtil
 import com.intellij.openapi.util.text.StringUtil
 import org.gradle.util.GradleVersion
@@ -40,21 +39,13 @@ abstract class AbstractGradleBuildScriptBuilder<Self : GradleBuildScriptBuilder<
       val nameArgument = argument(name)
       val blockArgument = tree(configure).takeUnless { it.isEmpty() }?.let { argument(it) }
       when (gradleDsl) {
-        GradleDsl.GROOVY -> if (isTaskConfigurationAvoidanceSupported(gradleVersion)) {
+        GradleDsl.GROOVY -> {
           val typeArgument = type?.let { argument(code(it)) }
           call("tasks.register", listOfNotNull(nameArgument, typeArgument, blockArgument))
         }
-        else {
-          val typeArgument = type?.let { argument(code(it)) }
-          call("tasks.create", listOfNotNull(nameArgument, typeArgument, blockArgument))
-        }
-        GradleDsl.KOTLIN -> if (isTaskConfigurationAvoidanceSupported(gradleVersion)) {
+        GradleDsl.KOTLIN -> {
           val typeArgument = type?.let { "<$it>" } ?: ""
           call("tasks.register$typeArgument", listOfNotNull(nameArgument, blockArgument))
-        }
-        else {
-          val typeArgument = type?.let { argument(code("$it::class.java")) }
-          call("tasks.create", listOfNotNull(nameArgument, typeArgument, blockArgument))
         }
       }
     }
@@ -69,14 +60,7 @@ abstract class AbstractGradleBuildScriptBuilder<Self : GradleBuildScriptBuilder<
             else -> call("tasks.named", argument(name), argument(code(type)), argument(block))
           }
           GradleDsl.KOTLIN -> when (name in PREDEFINED_TASKS) {
-            true -> {
-              if (isKotlinNamedAccessorsForCollectionsSupported(gradleVersion)) {
-                call("tasks.$name", argument(block))
-              }
-              else {
-                call("tasks.named<$type>", argument(name), argument(block))
-              }
-            }
+            true -> call("tasks.$name", argument(block))
             else -> call("tasks.named<$type>", argument(name), argument(block))
           }
         }
@@ -295,8 +279,7 @@ abstract class AbstractGradleBuildScriptBuilder<Self : GradleBuildScriptBuilder<
   override fun withJUnit(): Self = apply {
     when {
       isJunit6Supported(gradleVersion) -> withJUnit6()
-      isJunit5Supported(gradleVersion) -> withJUnit5()
-      else -> withJUnit4()
+      else -> withJUnit5()
     }
   }
 
@@ -306,31 +289,20 @@ abstract class AbstractGradleBuildScriptBuilder<Self : GradleBuildScriptBuilder<
   }
 
   override fun withJUnit5(): Self = apply {
-    assert(isJunit5Supported(gradleVersion))
     withMavenCentral()
     withJUnitJupiter(junit5Version)
   }
 
   override fun withJUnit6(): Self = apply {
-    assert(isJunit5Supported(gradleVersion))
     withMavenCentral()
     withJUnitJupiter(junit6Version)
   }
 
   private fun Self.withJUnitJupiter(platformVersion: String) {
-    when (isPlatformDependencySupported(gradleVersion)) {
-      true -> {
-        addTestImplementationDependency(call("platform", "org.junit:junit-bom:$platformVersion"))
-        addTestImplementationDependency("org.junit.jupiter:junit-jupiter")
-        if (isExplicitTestFrameworkRuntimeDeclarationRequired(gradleVersion)) {
-          addTestRuntimeOnlyDependency("org.junit.platform:junit-platform-launcher")
-        }
-      }
-      else -> {
-        addTestImplementationDependency("org.junit.jupiter:junit-jupiter-api:$platformVersion")
-        addTestImplementationDependency("org.junit.jupiter:junit-jupiter-params:$platformVersion")
-        addTestRuntimeOnlyDependency("org.junit.jupiter:junit-jupiter-engine:$platformVersion")
-      }
+    addTestImplementationDependency(call("platform", "org.junit:junit-bom:$platformVersion"))
+    addTestImplementationDependency("org.junit.jupiter:junit-jupiter")
+    if (isExplicitTestFrameworkRuntimeDeclarationRequired(gradleVersion)) {
+      addTestRuntimeOnlyDependency("org.junit.platform:junit-platform-launcher")
     }
     test {
       call("useJUnitPlatform")
@@ -385,14 +357,8 @@ abstract class AbstractGradleBuildScriptBuilder<Self : GradleBuildScriptBuilder<
   override fun GradleScriptTreeBuilder.mavenCentral(): GradleScriptTreeBuilder = applyKt {
     val mavenRepositoryUrl = GradleEnvironment.Urls.getMavenRepositoryUrl()
     if (mavenRepositoryUrl != null) {
-      // it is possible to configure the mavenCentral repository via closure only since Gradle 5.3
-      if (GradleVersionUtil.isGradleOlderThan(gradleVersion, "5.3")) {
-        mavenRepository(mavenRepositoryUrl)
-      }
-      else {
-        call("mavenCentral") {
-          assign("url", call("uri", mavenRepositoryUrl))
-        }
+      call("mavenCentral") {
+        assign("url", call("uri", mavenRepositoryUrl))
       }
     }
     else {

@@ -1,7 +1,6 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.frameworkSupport.buildscript
 
-import com.intellij.gradle.toolingExtension.util.GradleVersionSpecificsUtil
 import org.gradle.util.GradleVersion
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gradle.frameworkSupport.GradleDsl
@@ -71,9 +70,6 @@ abstract class AbstractGradleBuildScriptBuilderCore<Self : GradleBuildScriptBuil
   override fun withExtension(name: String, configure: GradleScriptTreeBuilder.() -> Unit): Self = apply {
     val extensionBlock = GradleScriptTreeBuilder.tree(configure)
     if (!extensionBlock.isEmpty()) {
-      assert(GradleVersionSpecificsUtil.isPluginExtensionSupported(gradleVersion)) {
-        "$gradleVersion doesn't support plugin extensions."
-      }
       val extension = extensions.getOrPut(name) { GradleScriptTreeBuilder.create() }
       extension.addNonExistedElements(extensionBlock)
     }
