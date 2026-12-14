@@ -61,6 +61,7 @@ export const clippyCrateCopies = {
     additions: ["clippy-sans-io.toml"],
     crates: [
       "host/air-acp-load-replay",
+      "host/air-acp-owner",
       "host/air-builtin-skills",
       "host/air-mcp",
       "host/air-session-rows",
