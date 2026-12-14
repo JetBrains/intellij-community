@@ -6,6 +6,7 @@ import com.intellij.idea.TestFor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
@@ -76,8 +77,8 @@ class PyAddClassMemberTest : PyCodeInsightTestCase() {
     """, "mod.py" to """
       class A:
           pass
-    """) { file ->
-      val text = file.text
+    """, runActionOnEdt = false) { file ->
+      val text = runInEdtAndGet { file.text }
       val preview = withInspections {
         myFixture.getIntentionPreviewText(myFixture.findSingleIntention("Add method foo() to class A"))
       }
@@ -87,7 +88,7 @@ class PyAddClassMemberTest : PyCodeInsightTestCase() {
             def foo(self, param):
                 pass
       """.trimIndent(), preview)
-      assertEquals(text, file.text)
+      assertEquals(text, runInEdtAndGet { file.text })
       assertEquals("""
         class A:
             pass
@@ -107,13 +108,13 @@ class PyAddClassMemberTest : PyCodeInsightTestCase() {
     """, "mod.py" to """
       class A:
           pass
-    """) { file ->
-      val text = file.text
+    """, runActionOnEdt = false) { file ->
+      val text = runInEdtAndGet { file.text }
       withInspections {
         myFixture.launchAction(myFixture.findSingleIntention("Add method foo() to class A"))
       }
 
-      assertEquals(text, file.text)
+      assertEquals(text, runInEdtAndGet { file.text })
       assertEquals("""
         class A:
             @classmethod
@@ -126,7 +127,7 @@ class PyAddClassMemberTest : PyCodeInsightTestCase() {
   @Test
   @TestFor(issues = ["PY-91146"])
   fun `the template of an added method starts in the editor of the class file`() {
-    TemplateManagerImpl.setTemplateTesting(testDisposable)
+    runInEdtAndWait { TemplateManagerImpl.setTemplateTesting(testDisposable) }
     withCaret("""
       from mod import A
 
@@ -135,21 +136,23 @@ class PyAddClassMemberTest : PyCodeInsightTestCase() {
     """, "mod.py" to """
       class A:
           pass
-    """) {
+    """, runActionOnEdt = false) {
       withInspections {
         myFixture.launchAction(myFixture.findSingleIntention("Add method foo() to class A"))
       }
-      val editorManager = FileEditorManager.getInstance(myFixture.project)
-      val classEditor = editorManager.selectedTextEditor ?: error("No editor is selected")
-      val classFile = checkNotNull(classEditor.virtualFile)
-      try {
-        assertEquals("mod.py", classFile.name)
-        assertNull(TemplateManagerImpl.getTemplateState(myFixture.editor))
-        val templateState = TemplateManagerImpl.getTemplateState(classEditor) ?: error("The template did not start")
-        templateState.gotoEnd(false)
-      }
-      finally {
-        editorManager.closeFile(classFile)
+      runInEdtAndWait {
+        val editorManager = FileEditorManager.getInstance(myFixture.project)
+        val classEditor = editorManager.selectedTextEditor ?: error("No editor is selected")
+        val classFile = checkNotNull(classEditor.virtualFile)
+        try {
+          assertEquals("mod.py", classFile.name)
+          assertNull(TemplateManagerImpl.getTemplateState(myFixture.editor))
+          val templateState = TemplateManagerImpl.getTemplateState(classEditor) ?: error("The template did not start")
+          templateState.gotoEnd(false)
+        }
+        finally {
+          editorManager.closeFile(classFile)
+        }
       }
       assertEquals("""
         class A:
@@ -285,7 +288,9 @@ class PyAddClassMemberTest : PyCodeInsightTestCase() {
       """.trimIndent(), true)
   }
 
-  private fun fileText(fileName: String): String = myFixture.psiManager.findFile(myFixture.findFileInTempDir(fileName))!!.text
+  private fun fileText(fileName: String): String = runInEdtAndGet {
+    myFixture.psiManager.findFile(myFixture.findFileInTempDir(fileName))!!.text
+  }
 
   private fun overrideAll() {
     val (base, subClass) = (myFixture.file as PyFile).topLevelClasses

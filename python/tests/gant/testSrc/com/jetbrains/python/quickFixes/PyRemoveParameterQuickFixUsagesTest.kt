@@ -2,6 +2,7 @@
 package com.jetbrains.python.quickFixes
 
 import com.intellij.idea.TestFor
+import com.intellij.openapi.application.runReadActionBlocking
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.fixtures.PyCodeInsightTestCase
@@ -25,8 +26,8 @@ class PyRemoveParameterQuickFixUsagesTest : PyCodeInsightTestCase() {
       from aaa import f
 
       f(1, 2)
-    """) { file ->
-      val text = file.text
+    """, runActionOnEdt = false) { file ->
+      val text = runReadActionBlocking { file.text }
       val preview = withInspections {
         myFixture.getIntentionPreviewText(myFixture.findSingleIntention("Remove parameter"))
       }
@@ -39,7 +40,7 @@ class PyRemoveParameterQuickFixUsagesTest : PyCodeInsightTestCase() {
 
         f(1)
       """.trimIndent(), preview)
-      assertEquals(text, file.text)
+      assertEquals(text, runReadActionBlocking { file.text })
       assertEquals("""
         from aaa import f
 
@@ -60,7 +61,7 @@ class PyRemoveParameterQuickFixUsagesTest : PyCodeInsightTestCase() {
       f(1, 2)
       f(1, b=2)
       f(b=2, a=1)
-    """) { _ ->
+    """, runActionOnEdt = false) { _ ->
       withInspections {
         myFixture.launchAction(myFixture.findSingleIntention("Remove parameter"))
       }
@@ -206,5 +207,7 @@ class PyRemoveParameterQuickFixUsagesTest : PyCodeInsightTestCase() {
     """,
   )
 
-  private fun fileText(fileName: String): String = myFixture.psiManager.findFile(myFixture.findFileInTempDir(fileName))!!.text
+  private fun fileText(fileName: String): String = runReadActionBlocking {
+    myFixture.psiManager.findFile(myFixture.findFileInTempDir(fileName))!!.text
+  }
 }

@@ -48,6 +48,7 @@ import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.fixtures.impl.LightTempDirTestFixtureImpl
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.containers.orNull
 import com.intellij.python.testAssertions.PyTestAssertion
@@ -552,7 +553,8 @@ abstract class PyCodeInsightTestCase {
   }
 
   /**
-   * Creates [otherFiles], configures [fileContent] with [configureWithCaret], and runs [action] on the EDT.
+   * Creates [otherFiles] and configures [fileContent] on the EDT.
+   * Set [runActionOnEdt] to false when [action] waits for highlighting.
    *
    * The options of [TestCaseOptions] apply, as for [test]. For example, the [TestCaseOptions.additionalSdkRoots] are class roots.
    * A test calls one of [test], [withCaret] and [completeWithCaret] only once.
@@ -560,13 +562,21 @@ abstract class PyCodeInsightTestCase {
   protected fun <T> withCaret(
     @PyTestAssertionText @Language("Python") fileContent: String,
     vararg otherFiles: Pair<String, String>,
+    runActionOnEdt: Boolean = true,
     action: (PsiFile) -> T,
   ): T {
     var result: Result<T>? = null
     runTestBody {
-      runInEdtAndWait {
+      val configure = {
         createOtherFiles(otherFiles)
-        result = runCatching { action(configureWithCaret(fileContent)) }
+        configureWithCaret(fileContent)
+      }
+      result = if (runActionOnEdt) {
+        runInEdtAndGet { runCatching { action(configure()) } }
+      }
+      else {
+        val file = runInEdtAndGet { configure() }
+        runCatching { action(file) }
       }
     }
     return checkNotNull(result).getOrThrow()
