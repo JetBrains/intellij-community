@@ -61,7 +61,8 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       return
     }
     val boundary = if (isAlternateBuffer) hardRightBorder?.copy(lineIndex = state.startPosition.lineIndex) else null
-    recordPrediction(TerminalTypeAheadOperations.insert(state, string, boundary, isAlternateBuffer))
+    val operations = TerminalTypeAheadOperations(state, boundary, isAlternateBuffer)
+    recordPrediction(operations.predict(TerminalTypeAheadOperation.Insert(string)))
   }
 
   private fun recordPrediction(prediction: TerminalTypeAheadPrediction?) {
