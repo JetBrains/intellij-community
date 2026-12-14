@@ -23,7 +23,9 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.impl.PsiDocumentManagerEx
 import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
-import com.intellij.psi.impl.source.tree.mvcc.VersionedPsiReference
+import com.intellij.psi.impl.source.tree.mvcc.PsiVersionCleanable
+import com.intellij.psi.impl.source.tree.mvcc.PsiVersionedField
+import com.intellij.util.containers.VarHandleWrapper
 import org.jetbrains.annotations.ApiStatus
 import kotlin.concurrent.Volatile
 
@@ -39,41 +41,38 @@ open class SelfElementInfo internal constructor(
   containingPsiFile: PsiFile,
   val isForInjected: Boolean,
   manager: SmartPointerManagerEx?,
-) : SmartPointerElementInfo, ContextAwareInfo {
+) : SmartPointerElementInfo, ContextAwareInfo, PsiVersionCleanable {
 
   /**
    * The [Identikit] that can be used to identify the actual element that the smart pointer references.
    */
-  private val elementIdentikit: Identikit.ByType
+  private val elementIdentikit: Identikit.ByType = when (identikit) {
+    is Identikit.ByType -> identikit
+    is Identikit.ByAnchor -> identikit.elementInfo
+    else -> error("Unexpected type of identikit: $identikit")
+  }
 
   /**
-   * This field is used when the referenced element permits anchors, thus making the smart pointer more resilient to document commit.
-   * If this field is not used, then no semantical changes to a smart pointer will happen -- it would just behave worse on reparse.
-   *
-   * Stored in a [VersionedPsiReference] so switching an element's range/anchor in a forked timeline does not break restoration on the main timeline.
+   * Versioned reference to [SelfElementState], see [com.intellij.psi.impl.source.tree.TreeElement] for reasoning of such storage.
+   */
+  @Volatile
+  private var _state: Any? = null
+
+  /** @see [com.intellij.psi.impl.source.tree.TreeElement.creationVersion] */
+  private val creationVersion: Long = InternalPsiVersioning.getCurrentPsiVersion()
+
+  init {
+    storeState(range?.startOffset ?: -1, range?.endOffset ?: -1, identikit as? Identikit.ByAnchor, creationVersion)
+  }
+
+  /**
+   * This anchor is used when the referenced element permits anchors, thus making the smart pointer more resilient to document commit.
+   * If no anchor is used, then no semantical changes to a smart pointer will happen -- it would just behave worse on reparse.
    *
    * Invariant: `anchorIdentikit.elementInfo === elementIdentikit`
    */
-  private val _anchorIdentikit: VersionedPsiReference<Identikit.ByAnchor> = VersionedPsiReference()
-
-  private var anchorIdentikit: Identikit.ByAnchor?
-    get() = _anchorIdentikit.get()
-    set(value) {
-      _anchorIdentikit.set(value)
-    }
-
-  init {
-    when (identikit) {
-      is Identikit.ByType -> {
-        elementIdentikit = identikit
-      }
-      is Identikit.ByAnchor -> {
-        elementIdentikit = identikit.elementInfo
-        _anchorIdentikit.set(identikit)
-      }
-      else -> error("Unexpected type of identikit: $identikit")
-    }
-  }
+  private val anchorIdentikit: Identikit.ByAnchor?
+    get() = currentState()?.anchorIdentikit as Identikit.ByAnchor?
 
   @Volatile
   override var fileHolder: FileHolder = FileHolder.createInterned(containingPsiFile, manager)
@@ -81,16 +80,41 @@ open class SelfElementInfo internal constructor(
   override val virtualFile: VirtualFile
     get() = fileHolder.virtualFile
 
-  private val _psiRange: VersionedPsiReference<TextRange> = VersionedPsiReference()
+  val psiRange: TextRange?
+    get() = currentState().psiRange()
 
-  var psiRange: TextRange?
-    get() = _psiRange.get()
-    private set(value) {
-      _psiRange.set(value)
+  internal fun currentState(): SelfElementState? = PsiVersionedField.get(_state, creationVersion)
+
+  private fun storeState(
+    startOffset: Int,
+    endOffset: Int,
+    anchorIdentikit: Identikit.ByAnchor?,
+    version: Long = InternalPsiVersioning.getCurrentPsiVersion(),
+  ) {
+    val newState = if (startOffset < 0 && anchorIdentikit == null) {
+      null
+    } else {
+      SelfElementState(startOffset, endOffset, anchorIdentikit)
     }
+    while (true) {
+      val stored = _state
+      val updated = PsiVersionedField.craftNewValue(stored, creationVersion, version, newState)
+      if (updated === stored) return
+      if (STATE_ACCESSOR.compareAndSet(this, stored, updated)) {
+        if (PsiVersionedField.needsCleanup(updated)) {
+          InternalPsiVersioning.recordVersionedChange(this)
+        }
+        return
+      }
+    }
+  }
 
-  init {
-    setRange(range)
+  override fun liveVersionChanged(minVersion: Long) {
+    val stored = STATE_ACCESSOR.getVolatile(this)
+    val cleaned = PsiVersionedField.craftCleanedUp(stored, creationVersion, minVersion)
+    if (cleaned !== stored) {
+      STATE_ACCESSOR.compareAndSet(this, stored, cleaned)
+    }
   }
 
   fun switchToAnchor(element: PsiElement) {
@@ -104,8 +128,8 @@ open class SelfElementInfo internal constructor(
 
   private fun switchTo(element: PsiElement, anchorWithElement: Identikit.AnchorWithElement?) {
     if (anchorWithElement == null) {
-      setRange(element.textRange)
-      anchorIdentikit = null
+      val range = element.textRange
+      storeState(range?.startOffset ?: -1, range?.endOffset ?: -1, null)
       return
     }
 
@@ -114,8 +138,8 @@ open class SelfElementInfo internal constructor(
       thisLogger().error("Switching to anchorIdentikit is not permitted in isolated timelines")
     }
     assert(anchorWithElement.identikit.elementInfo === elementIdentikit)
-    anchorIdentikit = anchorWithElement.identikit
-    setRange(anchorWithElement.anchorElement.textRange)
+    val range = anchorWithElement.anchorElement.textRange
+    storeState(range?.startOffset ?: -1, range?.endOffset ?: -1, anchorWithElement.identikit)
   }
 
   fun updateRangeToPsi(pointerRange: Segment, cachedElement: PsiElement): Boolean {
@@ -129,21 +153,19 @@ open class SelfElementInfo internal constructor(
   }
 
   fun setRange(range: Segment?) {
-    if (range == null) {
-      psiRange = null
-    }
-    else {
-      psiRange = UnfairTextRange(range.startOffset, range.endOffset)
-    }
+    storeState(range?.startOffset ?: -1, range?.endOffset ?: -1, anchorIdentikit)
   }
 
-  fun hasRange(): Boolean = this.psiRange != null
+  fun hasRange(): Boolean = currentState()?.hasRange == true
 
   private val actualIdentikit: Identikit
     get() = anchorIdentikit ?: elementIdentikit
 
   val isGreedy: Boolean
-    get() = isForInjected || actualIdentikit.isForPsiFile()
+    get() = isGreedy(currentState())
+
+  /** Returns [isGreedy] for [state], which is a state of this info. */
+  internal fun isGreedy(state: SelfElementState?): Boolean = isForInjected || (state?.anchorIdentikit ?: elementIdentikit).isForPsiFile()
 
   override val documentToSynchronize: Document?
     get() = ourFileDocManager.getCachedDocument(virtualFile)
@@ -231,6 +253,8 @@ open class SelfElementInfo internal constructor(
   companion object {
     @Suppress("ApplicationServiceAsStaticFinalFieldOrProperty")
     private val ourFileDocManager = FileDocumentManager.getInstance()
+
+    private val STATE_ACCESSOR = VarHandleWrapper.getFactory().create(SelfElementInfo::class.java, "_state", Any::class.java)
 
     @JvmStatic
     internal fun restoreFileFromVirtual(
@@ -370,3 +394,19 @@ open class SelfElementInfo internal constructor(
     }
   }
 }
+
+/**
+ * The committed range and the anchor of a [SelfElementInfo] in one PSI version.
+ * The start offset is -1 when the info has no range.
+ */
+internal class SelfElementState(
+  val startOffset: Int,
+  val endOffset: Int,
+  /** An [Identikit.ByAnchor], or `null`. */
+  val anchorIdentikit: Identikit?,
+) {
+  val hasRange: Boolean
+    get() = startOffset >= 0
+}
+
+private fun SelfElementState?.psiRange(): TextRange? = if (this != null && hasRange) UnfairTextRange(startOffset, endOffset) else null

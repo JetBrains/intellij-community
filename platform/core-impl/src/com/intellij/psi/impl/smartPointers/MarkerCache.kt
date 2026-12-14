@@ -161,33 +161,37 @@ internal class MarkerCache(
    */
   private class SelfElementInfoComparator : Comparator<SelfElementInfo> {
     override fun compare(info1: SelfElementInfo, info2: SelfElementInfo): Int {
-      val r1 = info1.psiRange
-      val r2 = info2.psiRange
-      if (r1 == null || r2 == null) return if (r1 != null) -1 else if (r2 != null) 1 else 0 // infos without range go after infos with range
-      var o1 = r1.startOffset
-      var o2 = r2.startOffset
-
-      if (o1 != o2) return if (o1 > o2) 1 else -1
-
-      o1 = r1.endOffset
-      o2 = r2.endOffset
-      if (o1 != o2) return if (o1 > o2) 1 else -1
-
-      return (if (info1.isGreedy) 1 else 0) - (if (info2.isGreedy) 1 else 0)
+      return compareStates(info1, info1.currentState(), info2, info2.currentState())
     }
   }
 
   companion object {
     val INFO_COMPARATOR: Comparator<SelfElementInfo> = SelfElementInfoComparator()
 
+    /** Compares two infos as [INFO_COMPARATOR] does, by the given states of the infos. */
+    fun compareStates(info1: SelfElementInfo, state1: SelfElementState?, info2: SelfElementInfo, state2: SelfElementState?): Int {
+      val start1 = state1?.startOffset ?: -1
+      val start2 = state2?.startOffset ?: -1
+      if (start1 < 0 || start2 < 0) return if (start1 >= 0) -1 else if (start2 >= 0) 1 else 0 // infos without range go after infos with range
+
+      if (start1 != start2) return if (start1 > start2) 1 else -1
+
+      val end1 = state1!!.endOffset
+      val end2 = state2!!.endOffset
+      if (end1 != end2) return if (end1 > end2) 1 else -1
+
+      return (if (info1.isGreedy(state1)) 1 else 0) - (if (info2.isGreedy(state2)) 1 else 0)
+    }
+
     private fun createMarkers(infos: List<SelfElementInfo>): Array<ManualRangeMarker?> {
       val markers = arrayOfNulls<ManualRangeMarker>(infos.size)
       var i = 0
       while (i < markers.size) {
         val info = infos[i]
-        val greedy = info.isGreedy
-        val start = info.psiRange?.startOffset ?: -1
-        val end = info.psiRange?.endOffset ?: -1
+        val state = info.currentState()
+        val greedy = info.isGreedy(state)
+        val start = state?.startOffset ?: -1
+        val end = state?.endOffset ?: -1
         markers[i] = ManualRangeMarker(start, end, greedy, greedy, !greedy, null)
 
         i++
@@ -200,7 +204,8 @@ internal class MarkerCache(
     }
 
     private fun rangeEquals(info: SelfElementInfo, start: Int, end: Int, greedy: Boolean): Boolean {
-      return start == (info.psiRange?.startOffset ?: -1) && end == (info.psiRange?.endOffset ?: -1) && greedy == info.isGreedy
+      val state = info.currentState()
+      return start == (state?.startOffset ?: -1) && end == (state?.endOffset ?: -1) && greedy == info.isGreedy(state)
     }
 
     /**
