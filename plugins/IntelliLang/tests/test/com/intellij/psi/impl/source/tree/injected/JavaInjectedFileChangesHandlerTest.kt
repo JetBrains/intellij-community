@@ -15,6 +15,7 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Document
@@ -1138,10 +1139,8 @@ class JavaInjectedFileChangesHandlerTest {
   fun `test unchanged prefix keeps injected file`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
       val injector = AffixJsonInjector()
-      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
       injector.prefix = "/* header */\n"
-      val hostFile = configureByText("classA.java", AFFIX_HOST_TEXT)
-      editor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
+      val hostFile = configureAffixHost(injector)
       val oldInjectedFile = findInjectedFileAtCaret(hostFile)
 
       type("2")
@@ -1152,13 +1151,75 @@ class JavaInjectedFileChangesHandlerTest {
     }
   }
 
+  @Test
+  fun `test replaced injected file stays valid until the next commit`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      val hostFile = configureAffixHost(injector)
+      val oldInjectedFile = findInjectedFileAtCaret(hostFile)
+
+      injector.prefix = "/* header */\n"
+      type("2")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+      runReadActionBlocking {
+        assertTrue(oldInjectedFile.isValid)
+        val oldDocumentWindow = InjectedLanguageUtil.getDocumentWindow(oldInjectedFile)!!
+        // another read action can replace the injection while this reader still uses the old injected file
+        assertNotSame(oldInjectedFile, findInjectedFileAtCaret(hostFile))
+        assertTrue(oldInjectedFile.isValid)
+        assertSame(oldDocumentWindow, PsiDocumentManager.getInstance(project).getDocument(oldInjectedFile))
+      }
+
+      type("3")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+      assertFalse(oldInjectedFile.isValid)
+    }
+  }
+
+  @Test
+  fun `test cached injection result does not return replaced injected file`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      val hostFile = configureAffixHost(injector)
+      val oldInjectedFile = findInjectedFileAtCaret(hostFile)
+
+      runReadActionBlocking {
+        // another reader replaces the injection, and the cached result of the host still points to the old injected file
+        injector.prefix = "/* header */\n"
+        val host = hostFile.findElementAt(editor.caretModel.offset)!!.parentOfType<PsiLiteralExpression>()!!
+        val injectedManager = InjectedLanguageManager.getInstance(project) as InjectedLanguageManagerImpl
+        val newInjectedFile = injectedManager.injectInPlaceForTest(hostFile, host)!!.single()
+        assertNotSame(oldInjectedFile, newInjectedFile)
+        assertTrue(oldInjectedFile.isValid)
+
+        assertSame(newInjectedFile, findInjectedFileAtCaret(hostFile))
+      }
+    }
+  }
+
+  @Test
+  fun `test host file does not keep unused replaced injected file`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      val hostFile = configureAffixHost(injector)
+      val oldViewProvider = findInjectedFileAtCaret(hostFile).viewProvider
+
+      injector.prefix = "/* header */\n"
+      type("2")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+      assertNotSame(oldViewProvider, findInjectedFileAtCaret(hostFile).viewProvider)
+
+      LeakHunter.checkLeak(hostFile, oldViewProvider.javaClass) { it === oldViewProvider }
+    }
+  }
+
   private fun checkInjectionReplacedOnAffixChange(changeAffix: (AffixJsonInjector) -> Unit) {
     with(myFixture) {
       val injector = AffixJsonInjector()
-      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
-      val hostFile = configureByText("classA.java", AFFIX_HOST_TEXT)
+      val hostFile = configureAffixHost(injector)
       val hostEditor = editor
-      hostEditor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
 
       val oldInjectedFile = findInjectedFileAtCaret(hostFile)
       val oldViewProvider = oldInjectedFile.viewProvider
@@ -1173,20 +1234,30 @@ class JavaInjectedFileChangesHandlerTest {
 
       val newInjectedFile = findInjectedFileAtCaret(hostFile)
       assertNotSame(oldDocumentWindow, InjectedLanguageUtil.getDocumentWindow(newInjectedFile))
-      assertFalse(oldDocumentWindow.isValid)
-      assertFalse(oldInjectedFile.isValid)
-      assertFalse(oldEditorWindow.isValid)
 
-      // the next commit disposes the invalid editor window
+      // the next commit invalidates the replaced window and disposes its editor window
       type("3")
       PsiDocumentManager.getInstance(project).commitAllDocuments()
 
+      assertFalse(oldDocumentWindow.isValid)
+      assertFalse(oldInjectedFile.isValid)
+      assertFalse(oldEditorWindow.isValid)
       LeakHunter.checkLeak(hostEditor, oldViewProvider.javaClass) { it === oldViewProvider }
     }
   }
 
   private fun findInjectedFileAtCaret(hostFile: PsiFile): PsiFile =
     InjectedLanguageManager.getInstance(project).findInjectedElementAt(hostFile, myFixture.editor.caretModel.offset)!!.containingFile
+
+  /**
+   * Registers [injector], opens [AFFIX_HOST_TEXT] in the editor, and puts the caret on `1` inside the injected JSON.
+   */
+  private fun configureAffixHost(injector: AffixJsonInjector): PsiFile {
+    InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, myFixture.testRootDisposable)
+    val hostFile = myFixture.configureByText("classA.java", AFFIX_HOST_TEXT)
+    myFixture.editor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
+    return hostFile
+  }
 
   private fun injectAndOpenInFragmentEditor(language: String): PsiFile {
     with(myFixture) {

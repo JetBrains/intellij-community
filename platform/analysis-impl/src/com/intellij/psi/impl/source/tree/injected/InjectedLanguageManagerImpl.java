@@ -112,6 +112,11 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
     for (DocumentWindow window : invalid) {
       InjectedLanguageUtilBase.clearCaches(hostFile.getProject(), window);
     }
+    // a lightweight commit and a commit of non-physical PSI have no write access: a reader can still use a replaced window
+    if (!ApplicationManager.getApplication().isWriteAccessAllowed()) return;
+    for (DocumentWindow window : InjectedLanguageUtilBase.takeReplacedInjectedDocuments(hostFile)) {
+      InjectedLanguageUtilBase.clearCaches(hostFile.getProject(), window);
+    }
   }
 
   public static void disposeInvalidEditors() {
@@ -230,6 +235,9 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
         InjectedEditorWindowTracker tracker = InjectedEditorWindowTracker.getInstance();
         for (PsiFile psiFile : provider.getAllFiles()) {
           for (DocumentWindow document : InjectedLanguageUtilBase.getCachedInjectedDocuments(psiFile)) {
+            tracker.disposeEditorFor(document);
+          }
+          for (DocumentWindow document : InjectedLanguageUtilBase.getReplacedInjectedDocuments(psiFile)) {
             tracker.disposeEditorFor(document);
           }
           dropFileCaches(psiFile);
@@ -592,6 +600,17 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
       }
     }
     return null;
+  }
+
+  /**
+   * Runs the injectors at {@code element} and returns the injected files.
+   * It reads and writes no result cache, so it acts as a concurrent lookup that replaces the injection.
+   */
+  @TestOnly
+  @ApiStatus.Internal
+  public @Nullable List<? extends PsiFile> injectInPlaceForTest(@NotNull PsiFile hostPsiFile, @NotNull PsiElement element) {
+    InjectionResult result = processInPlaceInjectorsFor(hostPsiFile, element);
+    return result == null ? null : result.files;
   }
 
   @Override
