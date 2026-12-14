@@ -38,6 +38,9 @@ interface TechnologyFilter {
    */
   suspend fun awaitLoaded(project: Project) {}
 
+  /** `true` when [awaitLoaded] returns at once for [project]. The read takes no lock. */
+  fun isLoaded(project: Project): Boolean = true
+
   companion object {
     /**
      * Tells that the result of [isApplicable] changed for a project.

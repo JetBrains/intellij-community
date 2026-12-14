@@ -274,6 +274,7 @@ c:com.intellij.openapi.editor.markup.UnmodifiableTextAttributes
 - a:getModificationCount(com.intellij.openapi.project.Project):J
 - hasTechnologies():Z
 - a:isApplicable(com.intellij.openapi.extensions.PluginDescriptor,com.intellij.openapi.project.Project):Z
+- isLoaded(com.intellij.openapi.project.Project):Z
 - a:isRestricted(com.intellij.openapi.project.Project):Z
 *f:com.intellij.openapi.extensions.TechnologyFilter$Companion
 - f:getInstance():com.intellij.openapi.extensions.TechnologyFilter
