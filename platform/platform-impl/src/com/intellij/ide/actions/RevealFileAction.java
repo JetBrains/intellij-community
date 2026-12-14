@@ -148,8 +148,8 @@ public class RevealFileAction extends DumbAwareAction implements LightEditCompat
     }
 
     var fs = file.getFileSystem();
-    if (fs instanceof ArchiveFileSystem && file.getParent() == null) {
-      return ((ArchiveFileSystem)fs).getLocalByEntry(file);
+    if (fs instanceof ArchiveFileSystem arcFs && file.getParent() == null) {
+      return arcFs.getLocalByEntry(file);
     }
 
     return null;
@@ -250,7 +250,7 @@ public class RevealFileAction extends DumbAwareAction implements LightEditCompat
         }
       }
       catch (Throwable failure) {
-        LOG.warn("Windows shell open failed: " + dir + ", " + toSelect, failure);
+        LOG.warn("Shell32 open failed: " + dir + ", " + toSelect, failure);
         openViaExplorerCall(dir, toSelect);
       }
     });

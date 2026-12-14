@@ -42,6 +42,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 @ApiStatus.Internal
+@SuppressWarnings("UseOptimizedEelFunctions")
 public final class CreateDesktopEntryAction extends DumbAwareAction implements ActionRemoteBehaviorSpecification.Disabled {
   private static final Logger LOG = Logger.getInstance(CreateDesktopEntryAction.class);
 
@@ -139,7 +140,8 @@ public final class CreateDesktopEntryAction extends DumbAwareAction implements A
       "$SCRIPT$", StringUtil.wrapWithDoubleQuote(starter.toString()),
       "$ICON$", iconPath,
       "$COMMENT$", StringUtil.notNullize(names.getMotto(), name),
-      "$WM_CLASS$", AppUIUtil.INSTANCE.getFrameClass()));
+      "$WM_CLASS$", AppUIUtil.INSTANCE.getFrameClass())
+    );
     var entryFile = PathManager.getTempDir().resolve(getDesktopEntryName());
     Files.writeString(entryFile, content);
     return entryFile;
@@ -150,7 +152,8 @@ public final class CreateDesktopEntryAction extends DumbAwareAction implements A
       var script = ExecUtil.createTempExecutableScript(
         "create_desktop_entry_", ".sh",
         "#!/bin/sh\n" +
-        "xdg-desktop-menu install --mode system '" + entryFile + "' && xdg-desktop-menu forceupdate --mode system\n");
+        "xdg-desktop-menu install --mode system '" + entryFile + "' && xdg-desktop-menu forceupdate --mode system\n"
+      );
       try {
         exec(new GeneralCommandLine(script.getPath()), ApplicationBundle.message("desktop.entry.sudo.prompt"));
       }
