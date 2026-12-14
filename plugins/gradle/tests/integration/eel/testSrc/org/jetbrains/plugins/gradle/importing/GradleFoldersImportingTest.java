@@ -1,8 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing;
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource;
 import com.intellij.gradle.testFramework.annotations.TargetVersions;
-import com.intellij.gradle.testFramework.importing.GradleImportingTestCase;
+import com.intellij.gradle.testFramework.importing.GradleImportingTestFixture;
 import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceType;
 import com.intellij.openapi.externalSystem.service.project.manage.SourceFolderManager;
 import com.intellij.openapi.externalSystem.service.project.manage.SourceFolderManagerImpl;
@@ -12,30 +13,44 @@ import com.intellij.openapi.roots.ModifiableRootModel;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.SourceFolder;
 import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.jps.model.java.JavaSourceRootType;
 import org.jetbrains.jps.model.module.JpsModuleSourceRootType;
 import org.jetbrains.plugins.gradle.service.project.data.GradleExcludeBuildFilesDataService;
 import org.jetbrains.plugins.gradle.settings.GradleSettings;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
 import java.io.File;
 import java.io.IOException;
 
 import static com.intellij.codeInsight.multiverse.CodeInsightContexts.isSharedSourceSupportEnabled;
+import static com.intellij.gradle.testFramework.importing.GradleImportingFixtures.gradleImportingFixture;
 import static com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil.doWriteAction;
 
 /**
  * @author Vladislav.Soroka
  */
-public class GradleFoldersImportingTest extends GradleImportingTestCase {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+public class GradleFoldersImportingTest {
+
+  private final TestFixture<GradleImportingTestFixture> importingFixture;
+
+  public GradleFoldersImportingTest(String gradleVersion) {
+    importingFixture = gradleImportingFixture(gradleVersion);
+  }
 
   @Test
   public void testUnsupportedTypesInDsl() throws Exception {
-    importProject(
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.importProject(
       """
         import org.gradle.api.internal.FactoryNamedDomainObjectContainer;
         import org.gradle.internal.reflect.Instantiator;
@@ -65,175 +80,181 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
 
   @Test
   public void testImportBaseJavaProjectInNonDelegatedAndModulePerSourceSetModes() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    createProjectSubFile("build.gradle", "apply plugin: 'java'");
+    importing.createProjectSubFile("build.gradle", "apply plugin: 'java'");
 
-    getCurrentExternalProjectSettings().setDelegatedBuild(false);
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(false);
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
+    importing.importProject();
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertNoExcludePatterns("project", "build.gradle");
-    assertExcludes("project", ".gradle", "build", "out");
+    importing.assertNoExcludePatterns("project", "build.gradle");
+    importing.assertExcludes("project", ".gradle", "build", "out");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
 
-    assertModuleOutputs("project.main", path("out/production/classes"), path("out/production/resources"));
-    assertModuleOutput("project.main", path("out/production/classes"), "");
+    importing.assertModuleOutputs("project.main", importing.path("out/production/classes"), importing.path("out/production/resources"));
+    importing.assertModuleOutput("project.main", importing.path("out/production/classes"), "");
 
-    assertModuleOutputs("project.test", path("out/test/classes"), path("out/test/resources"));
-    assertModuleOutput("project.test", "", path("out/test/classes"));
+    importing.assertModuleOutputs("project.test", importing.path("out/test/classes"), importing.path("out/test/resources"));
+    importing.assertModuleOutput("project.test", "", importing.path("out/test/classes"));
   }
 
   @Test
   public void testImportBaseJavaProjectInNonDelegatedAndModulePerProjectModes() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    createProjectSubFile("build.gradle", "apply plugin: 'java'");
+    importing.createProjectSubFile("build.gradle", "apply plugin: 'java'");
 
-    getCurrentExternalProjectSettings().setDelegatedBuild(false);
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(false);
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertExcludes("project", ".gradle", "build", "out");
+    importing.assertExcludes("project", ".gradle", "build", "out");
 
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
 
-    assertModuleOutputs("project",
-                        path("out/production/classes"),
-                        path("out/production/resources"),
-                        path("out/test/classes"),
-                        path("out/test/resources"));
-    assertModuleOutput("project",
-                       path("out/production/classes"),
-                       path("out/test/classes"));
+    importing.assertModuleOutputs("project",
+                        importing.path("out/production/classes"),
+                        importing.path("out/production/resources"),
+                        importing.path("out/test/classes"),
+                        importing.path("out/test/resources"));
+    importing.assertModuleOutput("project",
+                       importing.path("out/production/classes"),
+                       importing.path("out/test/classes"));
   }
 
   @Test
   public void testImportBaseJavaProjectInDelegatedAndModulePerProjectModes() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    createProjectSubFile("build.gradle", "apply plugin: 'java'");
+    importing.createProjectSubFile("build.gradle", "apply plugin: 'java'");
 
-    getCurrentExternalProjectSettings().setDelegatedBuild(true);
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(true);
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
 
-    assertModuleOutputs("project",
-                        path("build/classes/java/main"),
-                        path("build/resources/main"),
-                        path("build/classes/java/test"),
-                        path("build/resources/test"));
-    assertModuleOutput("project",
-                       path("build/classes/java/main"),
-                       path("build/classes/java/test"));
+    importing.assertModuleOutputs("project",
+                        importing.path("build/classes/java/main"),
+                        importing.path("build/resources/main"),
+                        importing.path("build/classes/java/test"),
+                        importing.path("build/resources/test"));
+    importing.assertModuleOutput("project",
+                       importing.path("build/classes/java/main"),
+                       importing.path("build/classes/java/test"));
   }
 
   @Test
   public void testImportBaseJavaProjectInDelegatedAndModulePerSourceSetModes() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    createProjectSubFile("build.gradle", "apply plugin: 'java'");
+    importing.createProjectSubFile("build.gradle", "apply plugin: 'java'");
 
-    getCurrentExternalProjectSettings().setDelegatedBuild(true);
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(true);
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
+    importing.importProject();
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertNoExcludePatterns("project", "build.gradle");
-    assertExcludes("project", ".gradle", "build");
+    importing.assertNoExcludePatterns("project", "build.gradle");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
 
-    assertModuleOutputs("project.main", path("build/classes/java/main"), path("build/resources/main"));
-    assertModuleOutput("project.main", path("build/classes/java/main"), "");
+    importing.assertModuleOutputs("project.main", importing.path("build/classes/java/main"), importing.path("build/resources/main"));
+    importing.assertModuleOutput("project.main", importing.path("build/classes/java/main"), "");
 
-    assertModuleOutputs("project.test", path("build/classes/java/test"), path("build/resources/test"));
-    assertModuleOutput("project.test", "", path("build/classes/java/test"));
+    importing.assertModuleOutputs("project.test", importing.path("build/classes/java/test"), importing.path("build/resources/test"));
+    importing.assertModuleOutput("project.test", "", importing.path("build/classes/java/test"));
   }
 
   @Test
   public void testBaseJavaProjectHasNoWarnings() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    createProjectSubFile("gradle.properties", "org.gradle.warning.mode=fail");
-    importProject("apply plugin: 'java'");
+    importing.createProjectSubFile("gradle.properties", "org.gradle.warning.mode=fail");
+    importing.importProject("apply plugin: 'java'");
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertNoExcludePatterns("project", "build.gradle");
-    assertExcludes("project", ".gradle", "build");
+    importing.assertNoExcludePatterns("project", "build.gradle");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
 
-    assertModuleOutputs("project.main", path("build/classes/java/main"), path("build/resources/main"));
-    assertModuleOutput("project.main", path("build/classes/java/main"), "");
+    importing.assertModuleOutputs("project.main", importing.path("build/classes/java/main"), importing.path("build/resources/main"));
+    importing.assertModuleOutput("project.main", importing.path("build/classes/java/main"), "");
 
-    assertModuleOutputs("project.test", path("build/classes/java/test"), path("build/resources/test"));
-    assertModuleOutput("project.test", "", path("build/classes/java/test"));
+    importing.assertModuleOutputs("project.test", importing.path("build/classes/java/test"), importing.path("build/resources/test"));
+    importing.assertModuleOutput("project.test", "", importing.path("build/classes/java/test"));
   }
 
   @Test
   public void testCompileOutputPathCustomizedWithIdeaPlugin() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    createProjectSubFile("build.gradle", """
+    importing.createProjectSubFile("build.gradle", """
       apply plugin: 'java'
       apply plugin: 'idea'
       idea {
@@ -243,30 +264,31 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
       }
       """);
 
-    importProject();
-    assertModules("project", "project.main", "project.test");
-    assertModuleOutput("project.main", path("build/classes/java/main"), "");
-    assertModuleOutput("project.test", "", path("build/classes/java/test"));
+    importing.importProject();
+    importing.assertModules("project", "project.main", "project.test");
+    importing.assertModuleOutput("project.main", importing.path("build/classes/java/main"), "");
+    importing.assertModuleOutput("project.test", "", importing.path("build/classes/java/test"));
 
 
-    getCurrentExternalProjectSettings().setDelegatedBuild(false);
-    GradleSettings.getInstance(getMyProject()).getPublisher().onBuildDelegationChange(false, getProjectPath());
-    assertModules("project", "project.main", "project.test");
-    assertModuleOutput("project.main", path("build"), "");
-    assertModuleOutput("project.test", "", path("out/test/classes"));
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(false);
+    GradleSettings.getInstance(importing.getProject()).getPublisher().onBuildDelegationChange(false, importing.getProjectPath());
+    importing.assertModules("project", "project.main", "project.test");
+    importing.assertModuleOutput("project.main", importing.path("build"), "");
+    importing.assertModuleOutput("project.test", "", importing.path("out/test/classes"));
 
 
-    getCurrentExternalProjectSettings().setDelegatedBuild(true);
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
-    assertModules("project");
-    assertModuleOutput("project", path("build"), path("build/classes/java/test"));
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(true);
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
+    importing.assertModules("project");
+    importing.assertModuleOutput("project", importing.path("build"), importing.path("build/classes/java/test"));
   }
 
   @Test
   public void testSourceGeneratedFoldersWithIdeaPlugin() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    importProject(
+    importing.importProject(
       """
         apply plugin: 'java'
         apply plugin: 'idea'
@@ -278,48 +300,49 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
         }"""
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE_GENERATED, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE_GENERATED, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST_GENERATED, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST_GENERATED, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
 
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE_GENERATED, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
-      .sourceRoots(ExternalSystemSourceType.TEST_GENERATED, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE_GENERATED, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
+      .sourceRoots(ExternalSystemSourceType.TEST_GENERATED, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
   }
 
   @Test
   public void testCustomSourceSetsAreImported() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    createProjectSubFile("src/customSourceSet/java/G.java");
+    importing.createProjectSubFile("src/customSourceSet/java/G.java");
 
-    importProject("""
+    importing.importProject("""
                     apply plugin: 'java'
                     apply plugin: 'idea'
                     
@@ -327,50 +350,51 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
                       customSourceSet
                     }""");
 
-    assertModules("project", "project.main", "project.test", "project.customSourceSet");
+    importing.assertModules("project", "project.main", "project.test", "project.customSourceSet");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
 
-    assertContentRoots("project.customSourceSet", path("src/customSourceSet"));
-    assertSourceRoots("project.customSourceSet", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/customSourceSet/java"))
+    importing.assertContentRoots("project.customSourceSet", importing.path("src/customSourceSet"));
+    importing.assertSourceRoots("project.customSourceSet", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/customSourceSet/java"))
     );
 
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project");
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"), path("src/customSourceSet/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertModules("project");
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"), importing.path("src/customSourceSet/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
   }
 
   @Test
   public void testResourceFoldersWithIdeaPluginInNonJavaProject() throws Exception {
-    createProjectSubDirs("python/src", "python/test", "python/resources");
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubDirs("python/src", "python/test", "python/resources");
 
-    String testRoots = isGradleAtLeast("7.4")
+    String testRoots = importing.isGradleAtLeast("7.4")
                        ? "testSources.from(file('python/test'))"
                        : "testSourceDirs += file('python/test')";
 
-    importProject(script(it -> it
+    importing.importProject(importing.script(it -> it
       .withIdeaPlugin()
       .addPostfix(
         """
@@ -385,18 +409,19 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
       )
     ));
 
-    assertModules("project");
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("python/src"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("python/resources"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("python/test"))
+    importing.assertModules("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("python/src"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("python/resources"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("python/test"))
     );
   }
 
   @Test
   public void testResourceFoldersWithIdeaPlugin() throws Exception {
-    createProjectSubDirs("src/main/java",
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubDirs("src/main/java",
                          "src/main/src2",
                          "src/main/resources",
                          "src/main/resources2",
@@ -405,7 +430,7 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
                          "src/test/resources",
                          "src/test/resources2");
 
-    String testRoots = isGradleAtLeast("7.4")
+    String testRoots = importing.isGradleAtLeast("7.4")
                        ? """
                             testSources.from(file('src/test/src2'))
                             testResources.from(file('src/test/resources2'))
@@ -415,7 +440,7 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
                             testResourceDirs += file('src/test/resources2')
                          """;
 
-    importProject(
+    importing.importProject(
       """
         apply plugin: 'java'
         apply plugin: 'idea'
@@ -428,45 +453,46 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
         }""".formatted(testRoots)
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"), path("src/main/src2"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"), path("src/main/resources2"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"), importing.path("src/main/src2"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"), importing.path("src/main/resources2"))
     );
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"), path("src/test/src2"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"), path("src/test/resources2"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"), importing.path("src/test/src2"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"), importing.path("src/test/resources2"))
     );
 
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"), path("src/main/src2"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"), path("src/main/resources2"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"), path("src/test/src2"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"), path("src/test/resources2"))
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"), importing.path("src/main/src2"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"), importing.path("src/main/resources2"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"), importing.path("src/test/src2"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"), importing.path("src/test/resources2"))
     );
   }
 
   @Test
   public void testSourceFoldersTypeAfterReimport() throws Exception {
-    createProjectSubDirs("src/main/java",
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubDirs("src/main/java",
                          "src/main/resources",
                          "src/test/java",
                          "src/test/src2",
@@ -475,7 +501,7 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
                          "src/customSourceSet/java",
                          "src/customSourceSet/resources");
 
-    String roots = isGradleAtLeast("7.4")
+    String roots = importing.isGradleAtLeast("7.4")
                    ? """
                        testSources.from(file('src/test/src2'))
                        testResources.from(file('src/test/resources2'))
@@ -489,7 +515,7 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
                        testResourceDirs += project.sourceSets.customSourceSet.resources.srcDirs
                      """;
 
-    importProject(
+    importing.importProject(
       """
         apply plugin: 'java'
         apply plugin: 'idea'
@@ -504,41 +530,42 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
     );
 
     Runnable check = () -> {
-      assertModules("project", "project.main", "project.test", "project.customSourceSet");
+      importing.assertModules("project", "project.main", "project.test", "project.customSourceSet");
 
-      assertExcludes("project", ".gradle", "build");
+      importing.assertExcludes("project", ".gradle", "build");
 
-      assertContentRoots("project", getProjectPath());
-      assertNoSourceRoots("project");
+      importing.assertContentRoots("project", importing.getProjectPath());
+      importing.assertNoSourceRoots("project");
 
-      assertContentRoots("project.main", path("src/main"));
-      assertSourceRoots("project.main", it -> it
-        .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-        .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+      importing.assertContentRoots("project.main", importing.path("src/main"));
+      importing.assertSourceRoots("project.main", it -> it
+        .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+        .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
       );
 
-      assertContentRoots("project.test", path("src/test"));
-      assertSourceRoots("project.test", it -> it
-        .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"), path("src/test/src2"))
-        .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"), path("src/test/resources2"))
+      importing.assertContentRoots("project.test", importing.path("src/test"));
+      importing.assertSourceRoots("project.test", it -> it
+        .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"), importing.path("src/test/src2"))
+        .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"), importing.path("src/test/resources2"))
       );
 
-      assertContentRoots("project.customSourceSet", path("src/customSourceSet"));
-      assertSourceRoots("project.customSourceSet", it -> it
-        .sourceRoots(ExternalSystemSourceType.TEST, path("src/customSourceSet/java"))
-        .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/customSourceSet/resources"))
+      importing.assertContentRoots("project.customSourceSet", importing.path("src/customSourceSet"));
+      importing.assertSourceRoots("project.customSourceSet", it -> it
+        .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/customSourceSet/java"))
+        .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/customSourceSet/resources"))
       );
     };
 
     check.run();
     markModuleSourceFolders("project.customSourceSet", JavaSourceRootType.SOURCE);
-    importProject();
+    importing.importProject();
     check.run();
   }
 
   private void markModuleSourceFolders(@NotNull String moduleName, @NotNull JpsModuleSourceRootType<?> rootType) {
+    GradleImportingTestFixture importing = importingFixture.get();
     doWriteAction(() -> {
-      Module module = getModule(moduleName);
+      Module module = importing.getModule(moduleName);
       final ModifiableRootModel model = ModuleRootManager.getInstance(module).getModifiableModel();
       ContentEntry[] contentEntries = model.getContentEntries();
       for (ContentEntry contentEntry : contentEntries) {
@@ -555,8 +582,9 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
 
   @Test
   public void testProjectWithInheritedOutputDirs() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    importProject(
+    importing.importProject(
       """
         apply plugin: 'java'
         apply plugin: 'idea'
@@ -567,57 +595,58 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
         }"""
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
 
-    assertModuleInheritedOutput("project");
-    assertModuleInheritedOutput("project.main");
-    assertModuleInheritedOutput("project.test");
+    importing.assertModuleInheritedOutput("project");
+    importing.assertModuleInheritedOutput("project.main");
+    importing.assertModuleInheritedOutput("project.test");
 
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
 
-    assertModuleInheritedOutput("project");
+    importing.assertModuleInheritedOutput("project");
   }
 
   @Test
   public void testSourceFoldersMerge() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     createDefaultDirs();
-    createProjectSubFile("src/B.java");
-    createProjectSubFile("src/resources/res.properties");
-    createProjectSubFile("test/BTest.java");
-    createProjectSubFile("test/resources/res_test.properties");
+    importing.createProjectSubFile("src/B.java");
+    importing.createProjectSubFile("src/resources/res.properties");
+    importing.createProjectSubFile("test/BTest.java");
+    importing.createProjectSubFile("test/resources/res_test.properties");
 
-    importProject(
+    importing.importProject(
       """
         apply plugin: 'java'
         sourceSets {
@@ -632,49 +661,50 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
         }"""
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src"), path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/resources"), path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src"), importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/resources"), importing.path("src/main/resources"))
     );
 
-    assertContentRoots("project.test", path("test"), path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("test"), path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("test/resources"), path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("test"), importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("test"), importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("test/resources"), importing.path("src/test/resources"))
     );
 
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src"), path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/resources"), path("src/main/resources"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("test"), path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("test/resources"), path("src/test/resources"))
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src"), importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/resources"), importing.path("src/main/resources"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("test"), importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("test/resources"), importing.path("src/test/resources"))
     );
   }
 
   @Test
   public void testRootsAreNotCreatedIfFilesAreMissing() throws Exception {
-    createProjectSubFile("src/main/java/A.java");
-    createProjectSubFile("src/test/resources/res.properties");
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("src/main/java/A.java");
+    importing.createProjectSubFile("src/test/resources/res.properties");
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject(
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject(
       """
         apply plugin: 'java'
         apply plugin: 'idea'
@@ -685,23 +715,24 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
         """
     );
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
   }
 
   @Test
   public void testRootsAreAddedWhenAFolderCreated() throws Exception {
-    createProjectSubFile("src/main/java/A.java");
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("src/main/java/A.java");
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject(
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject(
       """
         apply plugin: 'java'
         apply plugin: 'idea'
@@ -712,51 +743,52 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
         """
     );
 
-    assertModules("project");
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
+    importing.assertModules("project");
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
     );
 
-    createProjectSubFile("src/test/java/ATest.java");
+    importing.createProjectSubFile("src/test/java/ATest.java");
     waitForModulesUpdate();
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
     );
 
-    createProjectSubFile("src/main/resources/res.txt");
+    importing.createProjectSubFile("src/main/resources/res.txt");
     waitForModulesUpdate();
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
     );
 
-    createProjectSubFile("src/generated/java/Generated.java");
+    importing.createProjectSubFile("src/generated/java/Generated.java");
     waitForModulesUpdate();
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
-      .sourceRoots(ExternalSystemSourceType.SOURCE_GENERATED, path("src/generated/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
+      .sourceRoots(ExternalSystemSourceType.SOURCE_GENERATED, importing.path("src/generated/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
     );
   }
 
   @Test
   public void testRootsListenersAreUpdatedWithProjectModel() throws Exception {
-    createProjectSubFile("src/main/java/A.java");
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("src/main/java/A.java");
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject("apply plugin: 'java'");
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject("apply plugin: 'java'");
 
-    assertModules("project");
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
+    importing.assertModules("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
     );
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject(
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject(
       """
         apply plugin: 'java'
         
@@ -767,30 +799,31 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
         }
         """);
 
-    assertModules("project");
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
+    importing.assertModules("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
     );
 
-    createProjectSubFile("src/test/java/ATest.java");
-    createProjectSubFile("test-src/java/BTest.java");
+    importing.createProjectSubFile("src/test/java/ATest.java");
+    importing.createProjectSubFile("test-src/java/BTest.java");
     waitForModulesUpdate();
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("test-src/java"))
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("test-src/java"))
     );
   }
 
 
   @Test
   public void testSourceAndResourceFoldersCollision() throws Exception {
-    createProjectSubFile("src/A.java");
-    createProjectSubFile("src/production.properties");
-    createProjectSubFile("test/Test.java");
-    createProjectSubFile("test/test.properties");
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("src/A.java");
+    importing.createProjectSubFile("src/production.properties");
+    importing.createProjectSubFile("test/Test.java");
+    importing.createProjectSubFile("test/test.properties");
 
-    importProject(
+    importing.importProject(
       """
         apply plugin: 'java'
         sourceSets {
@@ -814,36 +847,37 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
         """
     );
 
-    assertModules("project", "project.main", "project.test");
+    importing.assertModules("project", "project.main", "project.test");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src"))
+    importing.assertContentRoots("project.main", importing.path("src"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src"))
     );
 
-    assertContentRoots("project.test", path("test"), path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("test"))
+    importing.assertContentRoots("project.test", importing.path("test"), importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("test"))
     );
 
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src"))
-      .sourceRoots(ExternalSystemSourceType.TEST, path("test"))
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src"))
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("test"))
     );
   }
 
   @Test
   public void testModuleGroupingFollowGradleProjectStructure() throws Exception {
+    GradleImportingTestFixture importing = importingFixture.get();
     /*
     - Gradle project hierarchy
     project
@@ -860,66 +894,67 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
                        \--- main
                        \--- test
      */
-    createProjectSubFile("settings.gradle"
+    importing.createProjectSubFile("settings.gradle"
       , """
                            include (':project1', ':project1:project2', ':project1:project3')
                            project(':project1:project3').projectDir = file('project3')
                            rootProject.name = 'rootName'""");
 
-    createProjectSubFile("build.gradle",
+    importing.createProjectSubFile("build.gradle",
                          """
                            project(':').group = 'my.test.rootProject.group'
                            project(':project1').group = 'my.test.project1.group'
                            project(':project1:project2').group = 'my.test.project2.group'
                            project(':project1:project3').group = 'my.test.project3.group'""");
 
-    createProjectSubFile("project1/build.gradle");
-    createProjectSubFile("project1/project2/build.gradle");
-    createProjectSubFile("project3/build.gradle", "apply plugin: 'java'");
-    createProjectSubFile("project3/src/main/java/AClass.java");
-    createProjectSubFile("project3/src/test/java/AClassTest.java");
+    importing.createProjectSubFile("project1/build.gradle");
+    importing.createProjectSubFile("project1/project2/build.gradle");
+    importing.createProjectSubFile("project3/build.gradle", "apply plugin: 'java'");
+    importing.createProjectSubFile("project3/src/main/java/AClass.java");
+    importing.createProjectSubFile("project3/src/test/java/AClassTest.java");
 
-    importProject();
+    importing.importProject();
 
-    assertModules("rootName",
+    importing.assertModules("rootName",
                   "rootName.project1",
                   "rootName.project1.project2",
                   "rootName.project1.project3",
                   "rootName.project1.project3.main",
                   "rootName.project1.project3.test");
-    assertContentRoots("rootName.project1.project3",
-                       FileUtil.toSystemIndependentName(new File(getProjectPath(), "project3").getAbsolutePath()));
+    importing.assertContentRoots("rootName.project1.project3",
+                       FileUtil.toSystemIndependentName(new File(importing.getProjectPath(), "project3").getAbsolutePath()));
 
 
-    getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setUseQualifiedModuleNames(false);
+    importing.importProject();
 
-    assertModules("rootName",
+    importing.assertModules("rootName",
                   "project1",
                   "project2",
                   "project3",
                   "project3_main",
                   "project3_test");
 
-    assertContentRoots("project3",
-                       FileUtil.toSystemIndependentName(new File(getProjectPath(), "project3").getAbsolutePath()));
+    importing.assertContentRoots("project3",
+                       FileUtil.toSystemIndependentName(new File(importing.getProjectPath(), "project3").getAbsolutePath()));
 
-    assertModuleGroupPath("rootName", "rootName");
-    assertModuleGroupPath("project1", "rootName", "project1");
-    assertModuleGroupPath("project2", "rootName", "project1", "project2");
-    assertModuleGroupPath("project3", "rootName", "project1", "project3");
+    importing.assertModuleGroupPath("rootName", "rootName");
+    importing.assertModuleGroupPath("project1", "rootName", "project1");
+    importing.assertModuleGroupPath("project2", "rootName", "project1", "project2");
+    importing.assertModuleGroupPath("project3", "rootName", "project1", "project3");
   }
 
   @Test
   public void testSourceFoldersOutOfContentRoot() throws Exception {
-    createProjectSubFile("src/main/java/A.java", "class A {}");
-    createProjectSubFile("../outer1/src/main/java/A.java", "class A {}");
-    createProjectSubFile("../outer1/src/main/kotlin/A.kt", "class A {}");
-    createProjectSubFile("../outer2/src/main/java/A.java", "class A {}");
-    createProjectSubFile("../outer3/A.java", "class A {}");
-    createProjectSubFile("build/generated/A.java", "class A {}");
-    createProjectSubFile("../outer4/generated/A.java", "class A {}");
-    createProjectSubFile("build.gradle", script(it -> it
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("src/main/java/A.java", "class A {}");
+    importing.createProjectSubFile("../outer1/src/main/java/A.java", "class A {}");
+    importing.createProjectSubFile("../outer1/src/main/kotlin/A.kt", "class A {}");
+    importing.createProjectSubFile("../outer2/src/main/java/A.java", "class A {}");
+    importing.createProjectSubFile("../outer3/A.java", "class A {}");
+    importing.createProjectSubFile("build/generated/A.java", "class A {}");
+    importing.createProjectSubFile("../outer4/generated/A.java", "class A {}");
+    importing.createProjectSubFile("build.gradle", importing.script(it -> it
       .withJavaPlugin()
       .withIdeaPlugin()
       .addPrefix(
@@ -946,99 +981,101 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
       )
     ));
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
+    importing.importProject();
 
-    assertModules("project", "project.main", "project.test", "project.generated");
+    importing.assertModules("project", "project.main", "project.test", "project.generated");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main",
-                       path("src/main"),
-                       path("../outer1/src/main"),
-                       path("../outer2/src/main"),
-                       path("../outer3")
+    importing.assertContentRoots("project.main",
+                       importing.path("src/main"),
+                       importing.path("../outer1/src/main"),
+                       importing.path("../outer2/src/main"),
+                       importing.path("../outer3")
     );
-    assertSourceRoots("project.main", it -> it
+    importing.assertSourceRoots("project.main", it -> it
       .sourceRoots(ExternalSystemSourceType.SOURCE,
-                   path("src/main/java"),
-                   path("../outer1/src/main/java"),
-                   path("../outer1/src/main/kotlin"),
-                   path("../outer2/src/main/java"),
-                   path("../outer3")
+                   importing.path("src/main/java"),
+                   importing.path("../outer1/src/main/java"),
+                   importing.path("../outer1/src/main/kotlin"),
+                   importing.path("../outer2/src/main/java"),
+                   importing.path("../outer3")
       )
     );
 
-    assertContentRoots("project.test", path("src/test"));
-    assertNoSourceRoots("project.test");
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertNoSourceRoots("project.test");
 
-    assertContentRoots("project.generated",
-                       path("src/generated"),
-                       path("build/generated"),
-                       path("../outer4")
+    importing.assertContentRoots("project.generated",
+                       importing.path("src/generated"),
+                       importing.path("build/generated"),
+                       importing.path("../outer4")
     );
-    assertSourceRoots("project.generated", it -> it
+    importing.assertSourceRoots("project.generated", it -> it
       .sourceRoots(ExternalSystemSourceType.SOURCE_GENERATED,
-                   path("build/generated"),
-                   path("../outer4/generated")
+                   importing.path("build/generated"),
+                   importing.path("../outer4/generated")
       )
     );
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertContentRoots("project",
-                       getProjectPath(),
-                       path("../outer1/src/main/java"),
-                       path("../outer1/src/main/kotlin"),
-                       path("../outer2/src/main/java"),
-                       path("../outer3"),
-                       path("../outer4/generated")
+    importing.assertContentRoots("project",
+                       importing.getProjectPath(),
+                       importing.path("../outer1/src/main/java"),
+                       importing.path("../outer1/src/main/kotlin"),
+                       importing.path("../outer2/src/main/java"),
+                       importing.path("../outer3"),
+                       importing.path("../outer4/generated")
     );
-    assertSourceRoots("project", it -> it
+    importing.assertSourceRoots("project", it -> it
       .sourceRoots(ExternalSystemSourceType.SOURCE,
-                   path("src/main/java"),
-                   path("../outer1/src/main/java"),
-                   path("../outer1/src/main/kotlin"),
-                   path("../outer2/src/main/java"),
-                   path("../outer3")
+                   importing.path("src/main/java"),
+                   importing.path("../outer1/src/main/java"),
+                   importing.path("../outer1/src/main/kotlin"),
+                   importing.path("../outer2/src/main/java"),
+                   importing.path("../outer3")
       )
       .sourceRoots(ExternalSystemSourceType.SOURCE_GENERATED,
-                   path("build/generated"),
-                   path("../outer4/generated")
+                   importing.path("build/generated"),
+                   importing.path("../outer4/generated")
       )
     );
   }
 
   @Test
   public void testMultipleSourcesConsistencyCompilerOutput() throws Exception {
-    createProjectSubFile("src/main/java/A.java", "class A {}");
-    createProjectSubFile("src/main/kotlin/A.kt", "class A {}");
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("src/main/java/A.java", "class A {}");
+    importing.createProjectSubFile("src/main/kotlin/A.kt", "class A {}");
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject(script(it -> it
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject(importing.script(it -> it
       .withMavenCentral()
       .withKotlinJvmPlugin()
       .withJavaLibraryPlugin()
     ));
 
-    assertModules("project");
+    importing.assertModules("project");
 
-    assertContentRoots("project", getProjectPath());
-    assertSourceRoots("project", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"), path("src/main/kotlin"))
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertSourceRoots("project", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"), importing.path("src/main/kotlin"))
     );
 
-    assertModuleOutput("project", getProjectPath() + "/build/classes/java/main", getProjectPath() + "/build/classes/java/test");
+    importing.assertModuleOutput("project", importing.getProjectPath() + "/build/classes/java/main", importing.getProjectPath() + "/build/classes/java/test");
   }
 
   @Test
   public void testExcludedFoldersWithIdeaPlugin() throws Exception {
-    createProjectSubDirs("submodule");
-    importProject(
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubDirs("submodule");
+    importing.importProject(
       """
         apply plugin: 'idea'
         idea {
@@ -1049,23 +1086,24 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
         """
     );
 
-    assertModules("project");
-    assertContentRoots("project", getProjectPath());
-    assertExcludes("project", ".gradle", "build", "submodule");
+    importing.assertModules("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertExcludes("project", ".gradle", "build", "submodule");
 
-    importProject(
+    importing.importProject(
       "apply plugin: 'idea'\n"
     );
 
-    assertContentRoots("project", getProjectPath());
-    assertExcludes("project", ".gradle", "build");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertExcludes("project", ".gradle", "build");
   }
 
   @Test
   public void testSharedSourceFolders() throws Exception {
-    createProjectSubFile("settings.gradle", "include 'app1', 'app2'");
-    createProjectSubFile("shared/resources/resource.txt");
-    createProjectSubFile("app1/build.gradle", script(it -> it
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("settings.gradle", "include 'app1', 'app2'");
+    importing.createProjectSubFile("shared/resources/resource.txt");
+    importing.createProjectSubFile("app1/build.gradle", importing.script(it -> it
       .withJavaPlugin()
       .addPostfix(
         """
@@ -1075,7 +1113,7 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
           """
       )
     ));
-    createProjectSubFile("app2/build.gradle", script(it -> it
+    importing.createProjectSubFile("app2/build.gradle", importing.script(it -> it
       .withJavaPlugin()
       .addPostfix(
         """
@@ -1086,34 +1124,35 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
       )
     ));
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
 
-    assertModules("project", "project.app1", "project.app2");
+    importing.assertModules("project", "project.app1", "project.app2");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.app1", path("app1"), path("shared/resources"));
-    assertSourceRoots("project.app1", it -> it
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("shared/resources"))
+    importing.assertContentRoots("project.app1", importing.path("app1"), importing.path("shared/resources"));
+    importing.assertSourceRoots("project.app1", it -> it
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("shared/resources"))
     );
 
-    if (isSharedSourceSupportEnabled(getMyProject())) {
-      assertContentRoots("project.app2", path("app2"), path("shared/resources"));
-      assertSourceRoots("project.app2", it -> it
-        .sourceRoots(ExternalSystemSourceType.RESOURCE, path("shared/resources")));
+    if (isSharedSourceSupportEnabled(importing.getProject())) {
+      importing.assertContentRoots("project.app2", importing.path("app2"), importing.path("shared/resources"));
+      importing.assertSourceRoots("project.app2", it -> it
+        .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("shared/resources")));
     }
     else {
-      assertContentRoots("project.app2", path("app2"));
-      assertNoSourceRoots("project.app2");
+      importing.assertContentRoots("project.app2", importing.path("app2"));
+      importing.assertNoSourceRoots("project.app2");
     }
   }
 
   @Test
   public void testBuildFileAtSourceRootLayout() throws Exception {
-    createProjectSubDir("build");
-    createProjectSubFile("build.gradle", script(it -> it
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubDir("build");
+    importing.createProjectSubFile("build.gradle", importing.script(it -> it
       .withJavaPlugin()
       .addPostfix(
         """
@@ -1124,45 +1163,46 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
       )
     ));
 
-    Registry.get(GradleExcludeBuildFilesDataService.REGISTRY_KEY).setValue(false);
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
-    importProject();
-    assertModules("project", "project.main", "project.test");
-    assertContentRoots("project");
-    assertContentRoots("project.main", getProjectPath());
-    assertExcludes("project.main", "build");
-    assertNoExcludePatterns("project.main", getExternalSystemConfigFileName());
+    importing.setRegistryPropertyForTest(GradleExcludeBuildFilesDataService.REGISTRY_KEY, "false");
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
+    importing.importProject();
+    importing.assertModules("project", "project.main", "project.test");
+    importing.assertContentRoots("project");
+    importing.assertContentRoots("project.main", importing.getProjectPath());
+    importing.assertExcludes("project.main", "build");
+    importing.assertNoExcludePatterns("project.main", importing.getExternalSystemConfigFileName());
 
-    Registry.get(GradleExcludeBuildFilesDataService.REGISTRY_KEY).setValue(true);
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
-    importProject();
-    assertModules("project", "project.main", "project.test");
-    assertContentRoots("project");
-    assertContentRoots("project.main", getProjectPath());
-    assertExcludes("project.main", "build");
-    assertExcludePatterns("project.main", getExternalSystemConfigFileName());
+    importing.setRegistryPropertyForTest(GradleExcludeBuildFilesDataService.REGISTRY_KEY, "true");
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(true);
+    importing.importProject();
+    importing.assertModules("project", "project.main", "project.test");
+    importing.assertContentRoots("project");
+    importing.assertContentRoots("project.main", importing.getProjectPath());
+    importing.assertExcludes("project.main", "build");
+    importing.assertExcludePatterns("project.main", importing.getExternalSystemConfigFileName());
 
-    getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
-    importProject();
-    assertModules("project");
-    assertContentRoots("project", getProjectPath());
-    assertExcludes("project", "build");
-    assertExcludePatterns("project", getExternalSystemConfigFileName());
+    importing.getCurrentExternalProjectSettings().setResolveModulePerSourceSet(false);
+    importing.importProject();
+    importing.assertModules("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertExcludes("project", "build");
+    importing.assertExcludePatterns("project", importing.getExternalSystemConfigFileName());
   }
 
   @Test
   @TargetVersions("7.4+")
   public void testJvmTestSuitesImportedInDelegatedMode() throws Exception {
-    getCurrentExternalProjectSettings().setDelegatedBuild(true);
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(true);
 
-    createProjectSubDir("src/main/java");
-    createProjectSubDir("src/main/resources");
-    createProjectSubDir("src/test/java");
-    createProjectSubDir("src/test/resources");
-    createProjectSubDir("src/integrationTest/java");
-    createProjectSubDir("src/integrationTest/resources");
+    importing.createProjectSubDir("src/main/java");
+    importing.createProjectSubDir("src/main/resources");
+    importing.createProjectSubDir("src/test/java");
+    importing.createProjectSubDir("src/test/resources");
+    importing.createProjectSubDir("src/integrationTest/java");
+    importing.createProjectSubDir("src/integrationTest/resources");
 
-    importProject(script(it -> it
+    importing.importProject(importing.script(it -> it
       .withJavaPlugin()
       .withPlugin("jvm-test-suite")
       .addPostfix(
@@ -1176,51 +1216,52 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
       )
     ));
 
-    assertModules("project", "project.main", "project.test", "project.integrationTest");
+    importing.assertModules("project", "project.main", "project.test", "project.integrationTest");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
-    assertModuleOutput("project.main", path("build/classes/java/main"), "");
-    assertModuleOutputs("project.main", path("build/classes/java/main"), path("build/resources/main"));
+    importing.assertModuleOutput("project.main", importing.path("build/classes/java/main"), "");
+    importing.assertModuleOutputs("project.main", importing.path("build/classes/java/main"), importing.path("build/resources/main"));
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
-    assertModuleOutput("project.test", "", path("build/classes/java/test"));
-    assertModuleOutputs("project.test", path("build/classes/java/test"), path("build/resources/test"));
+    importing.assertModuleOutput("project.test", "", importing.path("build/classes/java/test"));
+    importing.assertModuleOutputs("project.test", importing.path("build/classes/java/test"), importing.path("build/resources/test"));
 
-    assertContentRoots("project.integrationTest", path("src/integrationTest"));
-    assertSourceRoots("project.integrationTest", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/integrationTest/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/integrationTest/resources"))
+    importing.assertContentRoots("project.integrationTest", importing.path("src/integrationTest"));
+    importing.assertSourceRoots("project.integrationTest", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/integrationTest/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/integrationTest/resources"))
     );
-    assertModuleOutput("project.integrationTest", "", path("build/classes/java/integrationTest"));
-    assertModuleOutputs("project.integrationTest", path("build/classes/java/integrationTest"), path("build/resources/integrationTest"));
+    importing.assertModuleOutput("project.integrationTest", "", importing.path("build/classes/java/integrationTest"));
+    importing.assertModuleOutputs("project.integrationTest", importing.path("build/classes/java/integrationTest"), importing.path("build/resources/integrationTest"));
   }
 
   @Test
   @TargetVersions("7.4+")
   public void testJvmTestSuitesImportedInNonDelegatedMode() throws Exception {
-    getCurrentExternalProjectSettings().setDelegatedBuild(false);
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(false);
 
-    createProjectSubDir("src/main/java");
-    createProjectSubDir("src/main/resources");
-    createProjectSubDir("src/test/java");
-    createProjectSubDir("src/test/resources");
-    createProjectSubDir("src/integrationTest/java");
-    createProjectSubDir("src/integrationTest/resources");
+    importing.createProjectSubDir("src/main/java");
+    importing.createProjectSubDir("src/main/resources");
+    importing.createProjectSubDir("src/test/java");
+    importing.createProjectSubDir("src/test/resources");
+    importing.createProjectSubDir("src/integrationTest/java");
+    importing.createProjectSubDir("src/integrationTest/resources");
 
-    importProject(script(it -> it
+    importing.importProject(importing.script(it -> it
       .withJavaPlugin()
       .withPlugin("jvm-test-suite")
       .addPostfix(
@@ -1234,144 +1275,148 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
       )
     ));
 
-    assertModules("project", "project.main", "project.test", "project.integrationTest");
+    importing.assertModules("project", "project.main", "project.test", "project.integrationTest");
 
-    assertExcludes("project", ".gradle", "build", "out");
+    importing.assertExcludes("project", ".gradle", "build", "out");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
-    assertModuleOutput("project.main", path("out/production/classes"), "");
-    assertModuleOutputs("project.main", path("out/production/classes"), path("out/production/resources"));
+    importing.assertModuleOutput("project.main", importing.path("out/production/classes"), "");
+    importing.assertModuleOutputs("project.main", importing.path("out/production/classes"), importing.path("out/production/resources"));
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
-    assertModuleOutput("project.test", "", path("out/test/classes"));
-    assertModuleOutputs("project.test", path("out/test/classes"), path("out/test/resources"));
+    importing.assertModuleOutput("project.test", "", importing.path("out/test/classes"));
+    importing.assertModuleOutputs("project.test", importing.path("out/test/classes"), importing.path("out/test/resources"));
 
-    assertContentRoots("project.integrationTest", path("src/integrationTest"));
-    assertSourceRoots("project.integrationTest", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/integrationTest/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/integrationTest/resources"))
+    importing.assertContentRoots("project.integrationTest", importing.path("src/integrationTest"));
+    importing.assertSourceRoots("project.integrationTest", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/integrationTest/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/integrationTest/resources"))
     );
-    assertModuleOutput("project.integrationTest", "", path("out/integrationTest/classes"));
-    assertModuleOutputs("project.integrationTest", path("out/integrationTest/classes"), path("out/integrationTest/resources"));
+    importing.assertModuleOutput("project.integrationTest", "", importing.path("out/integrationTest/classes"));
+    importing.assertModuleOutputs("project.integrationTest", importing.path("out/integrationTest/classes"), importing.path("out/integrationTest/resources"));
   }
 
   @Test
   public void testJvmTestFixturesImportedInDelegatedMode() throws Exception {
-    getCurrentExternalProjectSettings().setDelegatedBuild(true);
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(true);
 
-    createProjectSubDir("src/main/java");
-    createProjectSubDir("src/main/resources");
-    createProjectSubDir("src/test/java");
-    createProjectSubDir("src/test/resources");
-    createProjectSubDir("src/testFixtures/java");
-    createProjectSubDir("src/testFixtures/resources");
+    importing.createProjectSubDir("src/main/java");
+    importing.createProjectSubDir("src/main/resources");
+    importing.createProjectSubDir("src/test/java");
+    importing.createProjectSubDir("src/test/resources");
+    importing.createProjectSubDir("src/testFixtures/java");
+    importing.createProjectSubDir("src/testFixtures/resources");
 
-    importProject(script(it -> it
+    importing.importProject(importing.script(it -> it
       .withJavaPlugin()
       .withPlugin("java-test-fixtures")
     ));
 
-    assertModules("project", "project.main", "project.test", "project.testFixtures");
+    importing.assertModules("project", "project.main", "project.test", "project.testFixtures");
 
-    assertExcludes("project", ".gradle", "build");
+    importing.assertExcludes("project", ".gradle", "build");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
-    assertModuleOutput("project.main", path("build/classes/java/main"), "");
-    assertModuleOutputs("project.main", path("build/classes/java/main"), path("build/resources/main"));
+    importing.assertModuleOutput("project.main", importing.path("build/classes/java/main"), "");
+    importing.assertModuleOutputs("project.main", importing.path("build/classes/java/main"), importing.path("build/resources/main"));
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
-    assertModuleOutput("project.test", "", path("build/classes/java/test"));
-    assertModuleOutputs("project.test", path("build/classes/java/test"), path("build/resources/test"));
+    importing.assertModuleOutput("project.test", "", importing.path("build/classes/java/test"));
+    importing.assertModuleOutputs("project.test", importing.path("build/classes/java/test"), importing.path("build/resources/test"));
 
-    assertContentRoots("project.testFixtures", path("src/testFixtures"));
-    assertSourceRoots("project.testFixtures", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/testFixtures/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/testFixtures/resources"))
+    importing.assertContentRoots("project.testFixtures", importing.path("src/testFixtures"));
+    importing.assertSourceRoots("project.testFixtures", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/testFixtures/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/testFixtures/resources"))
     );
-    assertModuleOutput("project.testFixtures", "", path("build/classes/java/testFixtures"));
-    assertModuleOutputs("project.testFixtures", path("build/classes/java/testFixtures"), path("build/resources/testFixtures"));
+    importing.assertModuleOutput("project.testFixtures", "", importing.path("build/classes/java/testFixtures"));
+    importing.assertModuleOutputs("project.testFixtures", importing.path("build/classes/java/testFixtures"), importing.path("build/resources/testFixtures"));
   }
 
   @Test
   public void testJvmTestFixturesImportedInNonDelegatedMode() throws Exception {
-    getCurrentExternalProjectSettings().setDelegatedBuild(false);
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.getCurrentExternalProjectSettings().setDelegatedBuild(false);
 
-    createProjectSubDir("src/main/java");
-    createProjectSubDir("src/main/resources");
-    createProjectSubDir("src/test/java");
-    createProjectSubDir("src/test/resources");
-    createProjectSubDir("src/testFixtures/java");
-    createProjectSubDir("src/testFixtures/resources");
+    importing.createProjectSubDir("src/main/java");
+    importing.createProjectSubDir("src/main/resources");
+    importing.createProjectSubDir("src/test/java");
+    importing.createProjectSubDir("src/test/resources");
+    importing.createProjectSubDir("src/testFixtures/java");
+    importing.createProjectSubDir("src/testFixtures/resources");
 
-    importProject(script(it -> it
+    importing.importProject(importing.script(it -> it
       .withJavaPlugin()
       .withPlugin("java-test-fixtures")
     ));
 
-    assertModules("project", "project.main", "project.test", "project.testFixtures");
+    importing.assertModules("project", "project.main", "project.test", "project.testFixtures");
 
-    assertExcludes("project", ".gradle", "build", "out");
+    importing.assertExcludes("project", ".gradle", "build", "out");
 
-    assertContentRoots("project", getProjectPath());
-    assertNoSourceRoots("project");
+    importing.assertContentRoots("project", importing.getProjectPath());
+    importing.assertNoSourceRoots("project");
 
-    assertContentRoots("project.main", path("src/main"));
-    assertSourceRoots("project.main", it -> it
-      .sourceRoots(ExternalSystemSourceType.SOURCE, path("src/main/java"))
-      .sourceRoots(ExternalSystemSourceType.RESOURCE, path("src/main/resources"))
+    importing.assertContentRoots("project.main", importing.path("src/main"));
+    importing.assertSourceRoots("project.main", it -> it
+      .sourceRoots(ExternalSystemSourceType.SOURCE, importing.path("src/main/java"))
+      .sourceRoots(ExternalSystemSourceType.RESOURCE, importing.path("src/main/resources"))
     );
-    assertModuleOutput("project.main", path("out/production/classes"), "");
-    assertModuleOutputs("project.main", path("out/production/classes"), path("out/production/resources"));
+    importing.assertModuleOutput("project.main", importing.path("out/production/classes"), "");
+    importing.assertModuleOutputs("project.main", importing.path("out/production/classes"), importing.path("out/production/resources"));
 
-    assertContentRoots("project.test", path("src/test"));
-    assertSourceRoots("project.test", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/test/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/test/resources"))
+    importing.assertContentRoots("project.test", importing.path("src/test"));
+    importing.assertSourceRoots("project.test", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/test/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/test/resources"))
     );
-    assertModuleOutput("project.test", "", path("out/test/classes"));
-    assertModuleOutputs("project.test", path("out/test/classes"), path("out/test/resources"));
+    importing.assertModuleOutput("project.test", "", importing.path("out/test/classes"));
+    importing.assertModuleOutputs("project.test", importing.path("out/test/classes"), importing.path("out/test/resources"));
 
-    assertContentRoots("project.testFixtures", path("src/testFixtures"));
-    assertSourceRoots("project.testFixtures", it -> it
-      .sourceRoots(ExternalSystemSourceType.TEST, path("src/testFixtures/java"))
-      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, path("src/testFixtures/resources"))
+    importing.assertContentRoots("project.testFixtures", importing.path("src/testFixtures"));
+    importing.assertSourceRoots("project.testFixtures", it -> it
+      .sourceRoots(ExternalSystemSourceType.TEST, importing.path("src/testFixtures/java"))
+      .sourceRoots(ExternalSystemSourceType.TEST_RESOURCE, importing.path("src/testFixtures/resources"))
     );
-    assertModuleOutput("project.testFixtures", "", path("out/testFixtures/classes"));
-    assertModuleOutputs("project.testFixtures", path("out/testFixtures/classes"), path("out/testFixtures/resources"));
+    importing.assertModuleOutput("project.testFixtures", "", importing.path("out/testFixtures/classes"));
+    importing.assertModuleOutputs("project.testFixtures", importing.path("out/testFixtures/classes"), importing.path("out/testFixtures/resources"));
   }
 
   private void createDefaultDirs() throws IOException {
-    createProjectSubFile("src/main/java/A.java");
-    createProjectSubFile("src/test/java/A.java");
-    createProjectSubFile("src/main/resources/resource.properties");
-    createProjectSubFile("src/test/resources/test_resource.properties");
+    GradleImportingTestFixture importing = importingFixture.get();
+    importing.createProjectSubFile("src/main/java/A.java");
+    importing.createProjectSubFile("src/test/java/A.java");
+    importing.createProjectSubFile("src/main/resources/resource.properties");
+    importing.createProjectSubFile("src/test/resources/test_resource.properties");
   }
 
   protected void waitForModulesUpdate() throws Exception {
-    edt(() -> {
-      ((SourceFolderManagerImpl)SourceFolderManager.getInstance(getMyProject())).consumeBulkOperationsState(future -> {
+    GradleImportingTestFixture importing = importingFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      ((SourceFolderManagerImpl)SourceFolderManager.getInstance(importing.getProject())).consumeBulkOperationsState(future -> {
         PlatformTestUtil.waitForFuture(future, 1000);
         return null;
       });

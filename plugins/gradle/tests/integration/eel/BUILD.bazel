@@ -35,7 +35,8 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//libraries/junit6-params",
         "//plugins/gradle",
         "//plugins/gradle/testFramework",
         "//platform/backend/workspace",
@@ -53,6 +54,7 @@ jvm_library(
         "//platform/lang-core",
         "//platform/projectModel-api:projectModel",
         "//platform/testFramework",
+        "//platform/testFramework/junit5",
         "//platform/external-system-api/testFramework",
         "//java/testFramework",
         "//libraries/assertj-core",
