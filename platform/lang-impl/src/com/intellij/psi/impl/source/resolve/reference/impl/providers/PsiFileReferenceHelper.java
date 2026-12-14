@@ -9,8 +9,6 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ContentEntry;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.ModuleRootModel;
-import com.intellij.openapi.roots.ModuleSourceOrderEntry;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.roots.SourceFolder;
@@ -177,9 +175,7 @@ public class PsiFileReferenceHelper extends FileReferenceHelper {
             Module module = index.getModuleForFile(file);
 
             if (module != null) {
-              OrderEntry orderEntry = ModuleRootManager.getInstance(module).getFileIndex().getOrderEntryForFile(file);
-
-              String rootPackagePrefix = getSourceRootPackagePrefix(orderEntry, root);
+              String rootPackagePrefix = getSourceRootPackagePrefix(module, root);
               if (!rootPackagePrefix.isEmpty()) {
                 path += "." + rootPackagePrefix;
               }
@@ -244,15 +240,13 @@ public class PsiFileReferenceHelper extends FileReferenceHelper {
     return getContexts(project, file, false);
   }
 
-  private static @NotNull String getSourceRootPackagePrefix(@Nullable OrderEntry orderEntry, @NotNull VirtualFile sourceRootOfFile) {
-    if (orderEntry instanceof ModuleSourceOrderEntry) {
-      for (ContentEntry e : ((ModuleSourceOrderEntry)orderEntry).getRootModel().getContentEntries()) {
-        for (SourceFolder sf : e.getSourceFolders(JavaModuleSourceRootTypes.SOURCES)) {
-          if (sourceRootOfFile.equals(sf.getFile())) {
-            String s = sf.getPackagePrefix();
-            if (!s.isEmpty()) {
-              return s;
-            }
+  private static @NotNull String getSourceRootPackagePrefix(@NotNull Module module, @NotNull VirtualFile sourceRootOfFile) {
+    for (ContentEntry e : ModuleRootManager.getInstance(module).getContentEntries()) {
+      for (SourceFolder sf : e.getSourceFolders(JavaModuleSourceRootTypes.SOURCES)) {
+        if (sourceRootOfFile.equals(sf.getFile())) {
+          String s = sf.getPackagePrefix();
+          if (!s.isEmpty()) {
+            return s;
           }
         }
       }
