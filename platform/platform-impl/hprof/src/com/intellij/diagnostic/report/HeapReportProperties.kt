@@ -17,6 +17,7 @@ package com.intellij.diagnostic.report
 
 internal data class HeapReportProperties(
   val reason: MemoryReportReason,
+  val source: HeapDumpSource,
   val liveStats: String,
   val heapStats: String
 )

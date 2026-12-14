@@ -175,6 +175,7 @@ fn the_embedded_frontend_gets_its_own_linux_script() {
         "VM_OPTIONS_FILE=\"${IDE_BIN_HOME}/jetbrains_client64.vmoptions\"",
         "\nCLASS_PATH=\"$IDE_HOME/lib/platform-loader.jar\"\n\n",
         "\"-XX:ErrorFile=$HOME/java_error_in_jetbrains_client_%p.log\"",
+        "\"-XX:HeapDumpPath=$HOME/java_error_in_jetbrains_client_%p.hprof\"",
         "-Didea.paths.selector=IntelliJIdea2026.3",
         "-Dintellij.platform.root.module=intellij.platform.frontend.split -Dintellij.platform.product.mode=frontend \
          -Didea.platform.prefix=JetBrainsClient -Dide.no.platform.update=true -Dsplash=true",

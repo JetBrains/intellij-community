@@ -191,7 +191,8 @@ internal fun getHeapDumpReportText(reportText: String, heapProperties: HeapRepor
       append("\n\n")
       appendLine(sectionHeader("Heap Statistics"))
       appendLine(heapProperties.heapStats.trimEnd())
-      append("Report reason: ${heapProperties.reason}")
+      appendLine("Report reason: ${heapProperties.reason}")
+      append("Heap dump source: ${heapProperties.source}")
     }
   }
   val liveStats = buildString {

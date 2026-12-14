@@ -123,7 +123,7 @@ ECHO|SET /P="-cp " > "%ARG_FILE%"
 "%JAVA_EXE%" ^
   @"%ARG_FILE%" ^
   "-XX:ErrorFile=%USERPROFILE%\java_error_in_@@base_name@@_%%p.log" ^
-  "-XX:HeapDumpPath=%USERPROFILE%\java_error_in_@@base_name@@.hprof" ^
+  "-XX:HeapDumpPath=%USERPROFILE%\java_error_in_@@base_name@@_%%p.hprof" ^
   %ACC% ^
   %IDE_PROPERTIES_PROPERTY% ^
   @@ide_jvm_args@@ ^

@@ -156,7 +156,7 @@ IFS="$(printf '\n\t')"
 exec "$JAVA_BIN" \
   -classpath "$CLASS_PATH" \
   "-XX:ErrorFile=$HOME/java_error_in___vm_options___%p.log" \
-  "-XX:HeapDumpPath=$HOME/java_error_in___vm_options___.hprof" \
+  "-XX:HeapDumpPath=$HOME/java_error_in___vm_options___%p.hprof" \
   ${VM_OPTIONS} \
   "-Djb.vmOptionsFile=${USER_VM_OPTIONS_FILE:-${VM_OPTIONS_FILE}}" \
   ${IDE_PROPERTIES_PROPERTY} \

@@ -26,6 +26,7 @@ class HeapDumpReportTextTest {
     val report = invokeGetHeapDumpReportText(
       reportText,
       reason = "OutOfMemory",
+      source = "JvmOnOutOfMemoryError",
       liveStats = liveStats,
       heapStats = heapStats,
     )
@@ -40,6 +41,7 @@ class HeapDumpReportTextTest {
         Committed heap size: 1.07GB
         Free heap size: 512MB
         Report reason: OutOfMemory
+        Heap dump source: JvmOnOutOfMemoryError
 
         ${sectionHeader("Platform Statistics")}
         Projects open: 1
@@ -57,6 +59,7 @@ class HeapDumpReportTextTest {
         Class count: 1
       """.trimIndent(),
       reason = "None",
+      source = "Ide",
       liveStats = "",
       heapStats = "",
     )
@@ -70,8 +73,8 @@ class HeapDumpReportTextTest {
     )
   }
 
-  private fun invokeGetHeapDumpReportText(reportText: String, reason: String, liveStats: String, heapStats: String): String {
-    val heapReportProperties = createHeapReportProperties(reason, liveStats, heapStats)
+  private fun invokeGetHeapDumpReportText(reportText: String, reason: String, source: String, liveStats: String, heapStats: String): String {
+    val heapReportProperties = createHeapReportProperties(reason, source, liveStats, heapStats)
     val method = Class.forName("com.intellij.diagnostic.hprof.action.AnalysisRunnableKt").declaredMethods.single {
       it.name.startsWith("getHeapDumpReportText") && it.parameterTypes.size == 2 && it.parameterTypes[0] == String::class.java
     }
@@ -79,15 +82,16 @@ class HeapDumpReportTextTest {
     return method.invoke(null, reportText, heapReportProperties) as String
   }
 
-  private fun createHeapReportProperties(reason: String, liveStats: String, heapStats: String): Any {
+  private fun createHeapReportProperties(reason: String, source: String, liveStats: String, heapStats: String): Any {
     val propertiesClass = Class.forName("com.intellij.diagnostic.report.HeapReportProperties")
-    val constructor = propertiesClass.declaredConstructors.single { it.parameterCount == 3 }
+    val constructor = propertiesClass.declaredConstructors.single { it.parameterCount == 4 }
     constructor.isAccessible = true
-    return constructor.newInstance(memoryReportReason(reason), liveStats, heapStats)
+    return constructor.newInstance(enumConstant("com.intellij.diagnostic.report.MemoryReportReason", reason),
+                                   enumConstant("com.intellij.diagnostic.report.HeapDumpSource", source), liveStats, heapStats)
   }
 
-  private fun memoryReportReason(name: String): Any {
-    return Class.forName("com.intellij.diagnostic.report.MemoryReportReason").enumConstants.single { (it as Enum<*>).name == name }
+  private fun enumConstant(className: String, name: String): Any {
+    return Class.forName(className).enumConstants.single { (it as Enum<*>).name == name }
   }
 
 }

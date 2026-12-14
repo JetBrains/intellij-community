@@ -21,6 +21,7 @@ import com.intellij.diagnostic.hprof.analysis.HeapStats
 import com.intellij.diagnostic.hprof.analysis.LiveInstanceStats
 import com.intellij.diagnostic.hprof.util.HeapDumpAnalysisNotificationGroup
 import com.intellij.diagnostic.hprofDatabase
+import com.intellij.diagnostic.report.HeapDumpSource
 import com.intellij.diagnostic.report.HeapReportProperties
 import com.intellij.diagnostic.report.MemoryReportReason
 import com.intellij.ide.actions.RevealFileAction
@@ -79,6 +80,12 @@ internal class HeapDumpSnapshotRunnable(
       if (HeapDumpAnalysisSupport.getInstance().checkPendingSnapshot()) return
     }
 
+    val jvmHeapDump = if (reason == MemoryReportReason.OutOfMemory) JvmHeapDump.find() else null
+    if (jvmHeapDump != null) {
+      CaptureHeapDumpTask(jvmHeapDump, HeapDumpSource.JvmOnOutOfMemoryError, reason, analysisOption).queue()
+      return
+    }
+
     val hprofPath = hprofDatabase.createHprofTemporaryFilePath()
 
     val spaceInMB = Files.getFileStore(hprofPath.parent).usableSpace / 1_000_000
@@ -97,7 +104,7 @@ internal class HeapDumpSnapshotRunnable(
     LOG.info("Capturing heap dump.")
 
     // Start heap capture as a modal task.
-    CaptureHeapDumpTask(hprofPath, reason, analysisOption).queue()
+    CaptureHeapDumpTask(hprofPath, HeapDumpSource.Ide, reason, analysisOption).queue()
   }
 
   private fun estimateRequiredFreeSpaceInMB(): Long {
@@ -105,6 +112,7 @@ internal class HeapDumpSnapshotRunnable(
   }
 
   class CaptureHeapDumpTask(private val hprofPath: Path,
+                            private val source: HeapDumpSource,
                             private val reason: MemoryReportReason,
                             private val analysisOption: AnalysisOption)
     : Task.Modal(null, DiagnosticBundle.message("heap.dump.snapshot.task.title"), false) {
@@ -139,13 +147,15 @@ internal class HeapDumpSnapshotRunnable(
       val productName = ApplicationNamesInfo.getInstance().fullProductName
       indicator.text = DiagnosticBundle.message("heap.dump.snapshot.indicator.text", productName)
 
-      // TODO: Rewrite to remove this delay. Task.queue() shows progress dialog with 300ms delay currently without
-      //   an API to lower this or get notified the window is shown. Creating a heap dump is a long-running operation
-      //   that freezes JVM, therefore it is important to freeze UI with a progress shown on the screen.
-      Thread.sleep(500)
+      if (source == HeapDumpSource.Ide) {
+        // TODO: Rewrite to remove this delay. Task.queue() shows progress dialog with 300ms delay currently without
+        //   an API to lower this or get notified the window is shown. Creating a heap dump is a long-running operation
+        //   that freezes JVM, therefore it is important to freeze UI with a progress shown on the screen.
+        Thread.sleep(500)
 
-      // Freezes JVM (and whole UI) while heap dump is created.
-      captureSnapshot()
+        // Freezes JVM (and whole UI) while heap dump is created.
+        captureSnapshot()
+      }
 
       var liveStats = ""
       var heapStats = ""
@@ -163,7 +173,7 @@ internal class HeapDumpSnapshotRunnable(
           "Error while gathering heap statistics: ${ExceptionUtil.getThrowableText(e)}\n"
         }
       }
-      val reportProperties = HeapReportProperties(reason, liveStats, heapStats)
+      val reportProperties = HeapReportProperties(reason, source, liveStats, heapStats)
 
       LOG.info("Memory snapshot saved for analysis: '$hprofPath'")
 

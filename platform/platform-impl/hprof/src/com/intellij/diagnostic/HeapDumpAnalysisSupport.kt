@@ -7,6 +7,7 @@ import com.google.gson.stream.JsonWriter
 import com.intellij.diagnostic.hprof.action.AnalysisRunnable
 import com.intellij.diagnostic.hprof.action.getHeapDumpReportText
 import com.intellij.diagnostic.hprof.util.HeapDumpAnalysisNotificationGroup
+import com.intellij.diagnostic.report.HeapDumpSource
 import com.intellij.diagnostic.report.HeapReportProperties
 import com.intellij.diagnostic.report.MemoryReportReason
 import com.intellij.featureStatistics.fusCollectors.LifecycleUsageTriggerCollector
@@ -81,6 +82,8 @@ internal class HeapDumpAnalysisSupport {
     val jsonPath = Path.of(PathManager.getSystemPath(), "pending-snapshot.json")
     JsonWriter(jsonPath.bufferedWriter()).use {
       it.beginObject()
+      // Write each new key before "path". An older reader fails on an unknown key, and without the path it does not analyze the dump.
+      it.name("source").value(reportProperties.source.toString())
       it.name("path").value(hprofPath.toString())
       it.name("reason").value(reportProperties.reason.toString())
       it.name("liveStats").value(reportProperties.liveStats)
@@ -123,6 +126,7 @@ internal class AnalyzePendingSnapshotActivity: ProjectActivity {
     var liveStats: String? = null
     var heapStats: String? = null
     var reason: MemoryReportReason? = null
+    var source: HeapDumpSource? = null
     try {
       val reader = JsonReader(jsonPath.bufferedReader())
       reader.use {
@@ -133,19 +137,24 @@ internal class AnalyzePendingSnapshotActivity: ProjectActivity {
             "reason" -> reason = MemoryReportReason.valueOf(it.nextString())
             "liveStats" -> liveStats = it.nextString()
             "heapStats" -> heapStats = it.nextString()
+            "source" -> source = HeapDumpSource.valueOf(it.nextString())
+            else -> it.skipValue()
           }
         }
         it.endObject()
       }
-
-      jsonPath.deleteIfExists()
     }
     catch (_: Exception) { }
+    finally {
+      // Delete the file also after a read error. Otherwise, each start reads it and analyzes the dump again.
+      jsonPath.deleteIfExists()
+    }
 
     path?.let {
       val hprofPath = Path.of(it)
       if (hprofPath.exists()) {
-        val heapProperties = HeapReportProperties(reason ?: MemoryReportReason.None, liveStats ?: "", heapStats ?: "")
+        val heapProperties = HeapReportProperties(reason ?: MemoryReportReason.None, source ?: HeapDumpSource.Ide,
+                                                  liveStats ?: "", heapStats ?: "")
         AnalysisRunnable(hprofPath, heapProperties, false).run()
       }
     }

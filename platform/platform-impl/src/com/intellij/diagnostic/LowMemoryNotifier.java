@@ -32,6 +32,7 @@ import java.util.ArrayDeque;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static com.intellij.openapi.util.LowMemoryWatcher.LowMemoryWatcherType.ONLY_AFTER_GC;
 import static com.intellij.platform.diagnostic.telemetry.PlatformScopesKt.PlatformMetrics;
@@ -53,6 +54,7 @@ public final class LowMemoryNotifier implements Disposable {
 
   private static final Set<MemoryKind> notifications = ConcurrentCollectionFactory.createConcurrentSet();
   private static final AtomicInteger runningMemoryAnalysisCount = new AtomicInteger();
+  private static final AtomicLong firstOutOfMemoryErrorTime = new AtomicLong();
 
   private static final long SUMMARISING_WINDOW_MS = getLongProperty("LowMemoryNotifier.SUMMARISING_WINDOW_MS", MINUTES.toMillis(15));
   private static final long THROTTLING_PERIOD_MS = getLongProperty("LowMemoryNotifier.THROTTLING_PERIOD_MS", SECONDS.toMillis(20));
@@ -159,6 +161,13 @@ public final class LowMemoryNotifier implements Disposable {
     return Path.of(PathManager.getSystemPath(), "memory-analysis-running");
   }
 
+  /**
+   * Returns the time when this process first reported an {@code OutOfMemoryError}, or 0 if it reported none.
+   */
+  public static long getFirstOutOfMemoryErrorTime() {
+    return firstOutOfMemoryErrorTime.get();
+  }
+
   static void showNotificationFromCrashAnalysis() {
     showNotification(MemoryKind.HEAP, true, true);
   }
@@ -168,6 +177,10 @@ public final class LowMemoryNotifier implements Disposable {
   }
 
   private static void showNotification(@NotNull MemoryKind kind, boolean oomError, boolean fromCrashReport) {
+    if (oomError && !fromCrashReport) {
+      // Record the time before the checks below. A notification that the checks skip still reports the error.
+      firstOutOfMemoryErrorTime.compareAndSet(0, System.currentTimeMillis());
+    }
     var currentXmx = VMOptions.readOption(MemoryKind.HEAP, true);
     var projects = ProjectManager.getInstance().getOpenProjects();
     var projectCount = projects.length;

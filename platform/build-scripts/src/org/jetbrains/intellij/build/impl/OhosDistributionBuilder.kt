@@ -209,7 +209,7 @@ internal class OhosDistributionBuilder(
       "-Didea.system.path=$systemDir",
       "-Didea.log.path=$systemDir/log",
       "-XX:ErrorFile=/storage/Users/currentUser/java_error_in_${productFileName}_%p.log",
-      "-XX:HeapDumpPath=/storage/Users/currentUser/java_error_in_${productFileName}.hprof",
+      "-XX:HeapDumpPath=/storage/Users/currentUser/java_error_in_${productFileName}_%p.hprof",
 
       // there is no splash window on OHOS; overrides -Dsplash=true from product-info.json
       "-Dnosplash=true",

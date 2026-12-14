@@ -55,12 +55,13 @@ class HeapDumpAnalysisFailureNotificationTest {
     return notifications
   }
 
-  // AnalysisRunnable, AnalysisTask and HeapReportProperties are internal to intellij.platform.ide.hprof.
+  // AnalysisRunnable, AnalysisTask, HeapReportProperties and HeapDumpSource are internal to intellij.platform.ide.hprof.
   private fun createAnalysisTask(): Task.Backgroundable {
+    val source = Class.forName("com.intellij.diagnostic.report.HeapDumpSource").enumConstants.single { (it as Enum<*>).name == "Ide" }
     val heapProperties = Class.forName("com.intellij.diagnostic.report.HeapReportProperties").declaredConstructors
-      .single { it.parameterCount == 3 }
+      .single { it.parameterCount == 4 }
       .apply { isAccessible = true }
-      .newInstance(MemoryReportReason.OutOfMemory, "", "")
+      .newInstance(MemoryReportReason.OutOfMemory, source, "", "")
     val analysisRunnable = Class.forName("com.intellij.diagnostic.hprof.action.AnalysisRunnable").declaredConstructors.single()
       .apply { isAccessible = true }
       .newInstance(Path.of("unused.hprof"), heapProperties, false)

@@ -112,6 +112,10 @@ mod tests {
 
         dump.vmOptions.iter().find(|s| s.starts_with("-XX:ErrorFile="))
             .unwrap_or_else(|| panic!("'-XX:ErrorFile=' is not in {:?}", dump.vmOptions));
+
+        let heap_dump_path = dump.vmOptions.iter().find(|s| s.starts_with("-XX:HeapDumpPath="))
+            .unwrap_or_else(|| panic!("'-XX:HeapDumpPath=' is not in {:?}", dump.vmOptions));
+        assert!(heap_dump_path.ends_with("_%p.hprof"), "The heap dump name has no process ID: {heap_dump_path}");
     }
 
     #[test]

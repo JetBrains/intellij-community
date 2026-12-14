@@ -17,6 +17,7 @@ package com.intellij.diagnostic.hprof.action
 
 import com.intellij.diagnostic.hprof.action.HeapDumpSnapshotRunnable.AnalysisOption.IMMEDIATE
 import com.intellij.diagnostic.hprof.action.HeapDumpSnapshotRunnable.AnalysisOption.SCHEDULE_ON_NEXT_START
+import com.intellij.diagnostic.report.HeapDumpSource
 import com.intellij.diagnostic.report.HeapReportProperties
 import com.intellij.diagnostic.report.MemoryReportReason
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -52,6 +53,7 @@ internal class AnalyzeReportAction : DumbAwareAction() {
       e.project, null)
     val files = fileChooser.choose(e.project, null)
     if (files.isEmpty()) return
-    AnalysisRunnable(files[0].toNioPath(), HeapReportProperties(MemoryReportReason.InternalUserInvoked, "", ""), false).run()
+    val heapProperties = HeapReportProperties(MemoryReportReason.InternalUserInvoked, HeapDumpSource.UserSelectedFile, "", "")
+    AnalysisRunnable(files[0].toNioPath(), heapProperties, false).run()
   }
 }
