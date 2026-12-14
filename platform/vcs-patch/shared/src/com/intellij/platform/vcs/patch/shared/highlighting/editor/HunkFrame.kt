@@ -18,13 +18,16 @@ import java.awt.geom.Area
 import java.awt.geom.Rectangle2D
 import java.awt.geom.RoundRectangle2D
 
-/** A visual line of a hunk frame: its hunk line kind and its y range. */
-internal class FrameRow(val kind: HunkLineKind, val top: Int, var bottom: Int)
+/**
+ * A visual line of a hunk frame: its hunk line kind and its y range.
+ * The [kind] is null in a fence, because the frame of a fence paints no line backgrounds.
+ */
+internal class FrameRow(val kind: HunkLineKind?, val top: Int, var bottom: Int)
 
 /**
  * Paints the lines of a hunk as one rounded frame. The hunk header line stays above the frame.
  * The frame starts at the left side of the text and ends at [rightEdge]. The outline takes the color of [PatchHighlighterColors.HUNK_FRAME].
- * The editor of a patch file fills the frame with the context line background.
+ * The editor of a patch file fills the frame with the context line background, and a fence fills it with the editor background.
  */
 internal object HunkFrame {
   /** The space between a frame and the vertical scrollbar, in unscaled pixels. The value of a Markdown fence. */
@@ -47,15 +50,15 @@ internal object HunkFrame {
 
   /**
    * Fills the frame of [rows] from [left] to [right] with [fill].
-   * With [lineBackgrounds], each hunk line except a context line fills its row with the background of its kind, inside the frame.
+   * Each row with a kind other than a context line fills its row with the background of its kind, inside the frame.
    */
-  fun paintFill(editor: Editor, graphics: Graphics2D, rows: List<FrameRow>, left: Int, right: Int, fill: Color?, lineBackgrounds: Boolean) {
+  fun paintFill(editor: Editor, graphics: Graphics2D, rows: List<FrameRow>, left: Int, right: Int, fill: Color?) {
     val shape = shape(editor, rows, left, right) ?: return
     if (fill != null) fill(graphics, fill, shape)
-    if (!lineBackgrounds) return
     val scheme = editor.colorsScheme
     for ((index, row) in rows.withIndex()) {
-      val key = PatchHighlighterColors.keyOf(row.kind).takeIf { it != PatchHighlighterColors.CONTEXT_LINE } ?: continue
+      val kind = row.kind ?: continue
+      val key = PatchHighlighterColors.keyOf(kind).takeIf { it != PatchHighlighterColors.CONTEXT_LINE } ?: continue
       val color = scheme.getAttributes(key)?.backgroundColor ?: continue
       val rect = Rectangle2D.Double(left.toDouble(), row.top.toDouble(), (right - left).toDouble(), (row.bottom - row.top).toDouble())
       fill(graphics, color, if (index == 0 || index == rows.lastIndex) Area(shape).apply { intersect(Area(rect)) } else rect)

@@ -87,7 +87,7 @@ object PatchHunkBackground : CustomHighlighterRenderer {
   private fun paintRun(editor: Editor, graphics: Graphics2D, run: List<FrameRow>, start: Int, right: Int) {
     val left = editor.offsetToXY(editor.document.getLineStartOffset(editor.document.getLineNumber(start))).x
     val fill = editor.colorsScheme.getAttributes(PatchHighlighterColors.CONTEXT_LINE)?.backgroundColor
-    HunkFrame.paintFill(editor, graphics, run, left, right, fill, lineBackgrounds = true)
+    HunkFrame.paintFill(editor, graphics, run, left, right, fill)
     HunkFrame.paintOutline(editor, graphics, run, left, right)
   }
 

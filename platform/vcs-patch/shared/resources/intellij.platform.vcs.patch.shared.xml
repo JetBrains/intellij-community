@@ -29,5 +29,6 @@
     <lang.syntaxHighlighterFactory language="Patch" implementationClass="com.intellij.platform.vcs.patch.shared.highlighting.syntax.PatchSyntaxHighlighterFactory"/>
     <colorSettingsPage implementation="com.intellij.platform.vcs.patch.shared.highlighting.PatchColorSettingsPage"/>
     <editorHighlighterProvider filetype="PATCH" implementationClass="com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighterProvider"/>
+    <highlightingPassFactory implementation="com.intellij.platform.vcs.patch.shared.highlighting.fence.PatchFenceFramePassFactory"/>
   </extensions>
 </idea-plugin>
