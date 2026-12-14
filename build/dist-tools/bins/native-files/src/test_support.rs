@@ -5,6 +5,7 @@
 //!
 //! `testdata/mac-signature.p7` is the CMS blob of `libjnidispatch.jnilib` of a JetBrains Light build for macOS, and
 //! `testdata/windows-signature.p7` the PKCS #7 signature of `jnidispatch.dll` of its Windows build.
+//! `testdata/windows-other-signature.p7` is the signature of `symsrv.dll` of async-profiler, of Microsoft.
 
 use std::fs;
 use std::path::Path;
@@ -28,6 +29,10 @@ pub(crate) fn mac_signature() -> Vec<u8> {
 
 pub(crate) fn windows_signature() -> Vec<u8> {
     fs::read(testkit::testdata("windows-signature.p7")).expect("the Windows signature")
+}
+
+pub(crate) fn windows_other_signature() -> Vec<u8> {
+    fs::read(testkit::testdata("windows-other-signature.p7")).expect("the Windows signature of another signer")
 }
 
 /// The signature of a thin Mach-O binary: none, an ad hoc one without a CMS blob, or a CMS blob.

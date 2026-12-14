@@ -1,12 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! The check of the signed outputs: every file that a signing client signs carries a signature of the pinned
-//! certificate.
+//! The check of the signed outputs: every file that a signing client signed carries a signature of the pinned
+//! certificate. A signable file that the run kept, because it came with a signature, carries a signature.
 //!
 //! The signing service holds the certificate, so a new certificate changes no input of a signing action. The pins in
 //! the signing options key the signing actions, and this check, which no cache keeps, fails a build whose files carry
 //! another certificate. The error names the pin to change.
 
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -16,14 +17,20 @@ use anyhow::{Context as _, bail};
 use crate::options::SignOptions;
 use crate::signature::{self, State};
 
-/// Checks each signable file of each tree or `.tar` archive of `signed` against the pins of the options file `options`,
-/// and writes each checked file with the fingerprint of its signer into `stamp`.
-pub(crate) fn check(options: &Path, signed: &[PathBuf], stamp: &Path) -> anyhow::Result<()> {
+/// Checks each signable file of each tree or `.tar` archive of `signed`, and writes each checked file into `stamp`.
+///
+/// Each output comes with the list of the files that its run signed, see [`crate::signing::sign`]. A listed file must
+/// carry a signature of the pin of the options file `options`, and the stamp names the fingerprint. Each other signable
+/// file must carry a signature of any signer, because the run keeps a file with a signature, and the stamp marks it as
+/// kept.
+pub(crate) fn check(options: &Path, signed: &[(PathBuf, PathBuf)], stamp: &Path) -> anyhow::Result<()> {
     let options = SignOptions::read(options)?;
     let mut checked = String::new();
     let mut failures = Vec::new();
     let mut properties = Vec::new();
-    for output in signed {
+    for (output, list) in signed {
+        let text = fs::read_to_string(list).with_context(|| list.display().to_string())?;
+        let mut listed: HashSet<&str> = text.lines().collect();
         for (relative_path, data) in files(output)? {
             let shown = format!("{}/{relative_path}", output.display());
             let name = relative_path.rsplit('/').next().unwrap_or(&relative_path);
@@ -35,6 +42,10 @@ pub(crate) fn check(options: &Path, signed: &[PathBuf], stamp: &Path) -> anyhow:
                 failures.push(format!("{shown}: no signature"));
                 continue;
             };
+            if !listed.remove(relative_path.as_str()) {
+                checked.push_str(&format!("{shown} kept\n"));
+                continue;
+            }
             for cms in signatures {
                 let fingerprint = signature::signer_fingerprint(cms).with_context(|| shown.clone())?;
                 if fingerprint == pin.fingerprint {
@@ -49,6 +60,15 @@ pub(crate) fn check(options: &Path, signed: &[PathBuf], stamp: &Path) -> anyhow:
                     }
                 }
             }
+        }
+        let mut missing: Vec<&str> = listed.into_iter().collect();
+        missing.sort_unstable();
+        for path in missing {
+            failures.push(format!(
+                "{}/{path}: listed in {}, but the output holds no signable file of the path",
+                output.display(),
+                list.display()
+            ));
         }
     }
     if !failures.is_empty() {

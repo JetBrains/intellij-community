@@ -364,6 +364,7 @@ def _native_trees(ctx, natives, library_jars):
         prefix = ctx.label.name + ".native_" + platform
         tree = ctx.actions.declare_directory(prefix + "/" + _NATIVE_TREE_NAME)
         metadata = ctx.actions.declare_file(prefix + ".metadata.json")
+        signed_files = None
         args = ctx.actions.args()
         args.add(library, format = "--library=%s")
         args.add(natives.lib, format = "--native-lib=%s")
@@ -375,7 +376,8 @@ def _native_trees(ctx, natives, library_jars):
         args.add(metadata, format = "--metadata-file=%s")
         signing = native_files_signing_for(ctx, platform)
         if signing:
-            add_signing_arguments(args, signing)
+            signed_files = ctx.actions.declare_file(prefix + ".signed_files.txt")
+            add_signing_arguments(args, signing, signed_files)
         tools = dist_tool_inputs(ctx.attr._native_files)
         ctx.actions.run(
             # Unsigned, the mnemonic of the packer, so the strategy and the cache policy of `PackContentModuleJar` reach
@@ -383,7 +385,7 @@ def _native_trees(ctx, natives, library_jars):
             # `build/openspec/specs/cache/spec.md` states the policy.
             mnemonic = "SignNativeFiles" if signing else "PackContentModuleJar",
             inputs = depset([library], transitive = [signing.inputs] if signing else []),
-            outputs = [tree, metadata],
+            outputs = [tree, metadata, signed_files] if signing else [tree, metadata],
             executable = ctx.executable._native_files,
             tools = tools,
             # The action reads only its declared input and writes only its declared outputs, as a packing action does.
@@ -394,7 +396,14 @@ def _native_trees(ctx, natives, library_jars):
         )
         trees[platform] = struct(tree = tree, metadata = metadata)
         if signing:
-            checks.append(check_native_files_signatures(ctx, signing, prefix + ".signatures", [tree], ctx.executable._native_files, tools))
+            checks.append(check_native_files_signatures(
+                ctx,
+                signing,
+                prefix + ".signatures",
+                [struct(output = tree, signed_files = signed_files)],
+                ctx.executable._native_files,
+                tools,
+            ))
     return struct(trees = trees, checks = checks)
 
 def _maybe_merge_kotlin_classes(ctx, merged_targets, merged):

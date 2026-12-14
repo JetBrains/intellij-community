@@ -21,12 +21,14 @@ use crate::PlannedFile;
 use crate::options::{ENTITLEMENTS_EXTENSION, Profile, SignOptions};
 use crate::signature::{self, Kind, State};
 
-/// The signing client, its options and the credentials file of one run.
+/// The signing client, its options and the credentials file of one run, and the list file of the signed files.
 #[derive(Debug)]
 pub(crate) struct Signing {
     pub(crate) client: PathBuf,
     pub(crate) options: PathBuf,
     pub(crate) credentials: PathBuf,
+    /// The output that names each file that the run signed, one relative path per line, for [`crate::check`].
+    pub(crate) signed_files: PathBuf,
 }
 
 /// The account of the signing service, and the service URL when the credentials file states one.
@@ -91,12 +93,14 @@ impl Credentials {
     }
 }
 
-/// Signs each planned file that a signing client signs, in place: each Mach-O binary without a signature, and each
-/// Windows file, whose signature the client replaces. The other files stay as they are.
+/// Signs each planned file that a signing client signs, in place, and returns the relative path of each file that it
+/// signed, in the plan order. A file is signed when it carries no signature: a Mach-O binary without a CMS signature, or a
+/// Windows file without a certificate table. A file with a signature of any signer stays as it is.
 ///
 /// The selection follows the build scripts: `recursivelySignMacBinaries` signs the Mach-O binaries that are not signed,
-/// and `signWindowsBinariesOutsideBin` signs every `.exe` and `.dll` file with `jsign_replace`.
-pub(crate) fn sign(files: &mut [PlannedFile<'_>], signing: &Signing) -> anyhow::Result<()> {
+/// and `signWindowsBinaries` signs the Windows binaries without a valid signature. The tool does not verify a signature,
+/// so a file with an invalid one stays as it is too.
+pub(crate) fn sign(files: &mut [PlannedFile<'_>], signing: &Signing) -> anyhow::Result<Vec<String>> {
     let options = SignOptions::read(&signing.options)?;
     let credentials = Credentials::read(&signing.credentials)?;
     let mut selected = Vec::new();
@@ -106,12 +110,12 @@ pub(crate) fn sign(files: &mut [PlannedFile<'_>], signing: &Signing) -> anyhow::
         let Some(kind) = signature::kind(name, &planned.data).with_context(|| path.clone())? else {
             continue;
         };
-        if kind == Kind::Windows || signature::state(kind, &planned.data).with_context(|| path.clone())? == State::Unsigned {
+        if signature::state(kind, &planned.data).with_context(|| path.clone())? == State::Unsigned {
             selected.push((index, kind));
         }
     }
     if selected.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let mac_arguments = client_arguments(&options.mac)?;
     let windows_arguments = client_arguments(&options.windows)?;
@@ -153,10 +157,12 @@ pub(crate) fn sign(files: &mut [PlannedFile<'_>], signing: &Signing) -> anyhow::
             })
             .collect()
     });
+    let mut signed = Vec::with_capacity(selected.len());
     for ((index, _), result) in selected.into_iter().zip(results) {
         files[index].data = Cow::Owned(result?);
+        signed.push(files[index].file.relative_path.clone());
     }
-    Ok(())
+    Ok(signed)
 }
 
 /// The client arguments of one kind: the content type and the extensions, with the entitlements file encoded.

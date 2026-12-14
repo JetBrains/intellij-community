@@ -10,12 +10,23 @@ use testkit::TempDir;
 use super::{archive_entries_bytes, tree_files, write_jar};
 use crate::run;
 use crate::signing::base64;
-use crate::test_support::{MH_DYLIB, MachOSignature, fake_client, mac_signature, mach_o, options_text};
+use crate::test_support::{
+    MH_DYLIB, MachOSignature, fake_client, mac_signature, mach_o, options_text, pe, windows_other_signature, windows_signature,
+};
 
 struct Fixture {
     dir: TempDir,
     unsigned: Vec<u8>,
     presigned: Vec<u8>,
+    windows: WindowsFiles,
+}
+
+/// The Windows files of the jar: without a signature, with a signature of the pinned certificate, and with a signature of
+/// another signer.
+struct WindowsFiles {
+    unsigned: Vec<u8>,
+    presigned: Vec<u8>,
+    other: Vec<u8>,
 }
 
 impl Fixture {
@@ -23,6 +34,11 @@ impl Fixture {
         let dir = TempDir::new();
         let unsigned = mach_o(MH_DYLIB, &MachOSignature::AdHoc);
         let presigned = mach_o(MH_DYLIB, &MachOSignature::Cms(&mac_signature()));
+        let windows = WindowsFiles {
+            unsigned: pe(None),
+            presigned: pe(Some(&windows_signature())),
+            other: pe(Some(&windows_other_signature())),
+        };
         write_jar(
             &dir.path().join("jna-5.14.0.jar"),
             &[
@@ -30,7 +46,9 @@ impl Fixture {
                 ("com/sun/jna/darwin-aarch64/libjnidispatch.jnilib", &unsigned),
                 ("com/sun/jna/darwin-aarch64/libpresigned.dylib", &presigned),
                 ("com/sun/jna/linux-x86-64/libjnidispatch.so", b"linux dispatch"),
-                ("com/sun/jna/win32-x86-64/jnidispatch.dll", b"windows dispatch"),
+                ("com/sun/jna/win32-x86-64/jnidispatch.dll", &windows.unsigned),
+                ("com/sun/jna/win32-x86-64/presigned.dll", &windows.presigned),
+                ("com/sun/jna/win32-x86-64/symsrv.dll", &windows.other),
             ],
         );
         fs::write(dir.path().join("entitlements.xml"), "<plist/>\n").unwrap();
@@ -41,7 +59,12 @@ impl Fixture {
         )
         .unwrap();
         fake_client(dir.path(), failing_client);
-        Self { dir, unsigned, presigned }
+        Self {
+            dir,
+            unsigned,
+            presigned,
+            windows,
+        }
     }
 
     fn path(&self, relative: &str) -> PathBuf {
@@ -53,7 +76,13 @@ impl Fixture {
             format!("--sign-client={}", self.dir.join("codesign-client")),
             format!("--sign-options={}", self.dir.join("options.txt")),
             format!("--sign-credentials={}", self.dir.join("credentials")),
+            format!("--signed-files={}", self.dir.join("signed.txt")),
         ]
+    }
+
+    /// The list of the signed files that the last run wrote.
+    fn signed_files(&self) -> String {
+        fs::read_to_string(self.path("signed.txt")).unwrap()
     }
 
     fn run(&self, platform: &str, extra: &[String]) -> testkit::Run {
@@ -87,6 +116,7 @@ fn the_tool_signs_the_unsigned_macos_files_and_writes_the_signed_bytes() {
     assert_eq!(fs::read(tree.join("aarch64/libjnidispatch.jnilib")).unwrap(), signed);
     // A file with a CMS signature stays as it is, as `recursivelySignMacBinaries` keeps it.
     assert_eq!(fs::read(tree.join("aarch64/libpresigned.dylib")).unwrap(), fixture.presigned);
+    assert_eq!(fixture.signed_files(), "aarch64/libjnidispatch.jnilib\n");
     assert_eq!(
         archive_entries_bytes(&fixture.path("darwin_aarch64.tar")),
         [
@@ -121,17 +151,22 @@ fn the_tool_signs_the_unsigned_macos_files_and_writes_the_signed_bytes() {
 }
 
 #[test]
-fn the_tool_signs_every_windows_file_and_no_linux_file() {
+fn the_tool_signs_each_windows_file_without_a_signature_and_no_linux_file() {
     let fixture = Fixture::new(false);
     fixture.run("windows_x64", &fixture.sign_args()).assert_success();
+    let tree = fixture.path("windows_x64/native/amd64");
     assert_eq!(
-        fs::read(fixture.path("windows_x64/native/amd64/jnidispatch.dll")).unwrap(),
-        b"windows dispatch signed"
+        fs::read(tree.join("jnidispatch.dll")).unwrap(),
+        [fixture.windows.unsigned.as_slice(), b" signed"].concat()
     );
+    // A signature of any signer keeps the file, as `signWindowsBinaries` keeps it.
+    assert_eq!(fs::read(tree.join("presigned.dll")).unwrap(), fixture.windows.presigned);
+    assert_eq!(fs::read(tree.join("symsrv.dll")).unwrap(), fixture.windows.other);
     assert_eq!(
         fixture.client_runs(),
         ["intellij -log-format=text -denoted-content-type=application/x-exe -extensions=jsign_replace=true jnidispatch.dll"]
     );
+    assert_eq!(fixture.signed_files(), "amd64/jnidispatch.dll\n");
 
     fixture.run("linux_x64", &fixture.sign_args()).assert_success();
     assert_eq!(
@@ -143,6 +178,7 @@ fn the_tool_signs_every_windows_file_and_no_linux_file() {
         b"linux dispatch"
     );
     assert_eq!(fixture.client_runs().len(), 1, "the Linux run signed a file");
+    assert_eq!(fixture.signed_files(), "");
 }
 
 #[test]
@@ -178,9 +214,12 @@ fn the_signing_options_come_together() {
     for partial in [&args[..1], &args[1..]] {
         fixture
             .run("darwin_aarch64", partial)
-            .assert_error("--sign-client, --sign-options and --sign-credentials are required together");
+            .assert_error("--sign-client, --sign-options, --sign-credentials and --signed-files are required together");
     }
     let mut args = fixture.sign_args();
     args[2] = format!("--sign-credentials={}", fixture.dir.join("darwin_aarch64.tar"));
     fixture.run("darwin_aarch64", &args).assert_error("is an input");
+    let mut args = fixture.sign_args();
+    args[3] = format!("--signed-files={}", fixture.dir.join("darwin_aarch64.tar"));
+    fixture.run("darwin_aarch64", &args).assert_error("is named twice");
 }

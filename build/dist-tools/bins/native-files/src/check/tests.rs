@@ -6,7 +6,8 @@ use testkit::TempDir;
 
 use crate::run;
 use crate::test_support::{
-    MAC_FINGERPRINT, MH_DYLIB, MachOSignature, WINDOWS_FINGERPRINT, mac_signature, mach_o, options_text, pe, windows_signature,
+    MAC_FINGERPRINT, MH_DYLIB, MachOSignature, WINDOWS_FINGERPRINT, mac_signature, mach_o, options_text, pe, windows_other_signature,
+    windows_signature,
 };
 
 struct Fixture {
@@ -31,12 +32,18 @@ impl Fixture {
         fs::write(path, data).unwrap();
     }
 
-    fn check(&self, signed: &[&str]) -> testkit::Run {
+    /// Checks each output of `signed` with a list file that holds its signed files.
+    fn check(&self, signed: &[(&str, &[&str])]) -> testkit::Run {
         let mut args = vec![
             format!("--check-signatures={}", self.dir.join("stamp.txt")),
             format!("--sign-options={}", self.dir.join("options.txt")),
         ];
-        args.extend(signed.iter().map(|relative| format!("--signed={}", self.dir.join(relative))));
+        for (index, (relative, listed)) in signed.iter().enumerate() {
+            let list = format!("signed-{index}.txt");
+            self.write(&list, listed.iter().map(|path| format!("{path}\n")).collect::<String>().as_bytes());
+            args.push(format!("--signed={}", self.dir.join(relative)));
+            args.push(format!("--signed-files={}", self.dir.join(&list)));
+        }
         testkit::run_tool(run, &args)
     }
 }
@@ -50,12 +57,23 @@ fn the_check_accepts_files_signed_with_the_pinned_certificates() {
     );
     fixture.write("darwin/native/aarch64/libjnidispatch.so", b"\x7fELF, not checked");
     fixture.write("windows/native/amd64/jnidispatch.dll", &pe(Some(&windows_signature())));
-    fixture.check(&["darwin/native", "windows/native"]).assert_success();
+    // The run kept a file of Microsoft, because it came with a signature, so the pin does not apply to it.
+    fixture.write("windows/native/amd64/symsrv.dll", &pe(Some(&windows_other_signature())));
+    fixture
+        .check(&[
+            ("darwin/native", &["aarch64/libjnidispatch.jnilib"]),
+            ("windows/native", &["amd64/jnidispatch.dll"]),
+        ])
+        .assert_success();
     let darwin = fixture.dir.join("darwin/native");
     let windows = fixture.dir.join("windows/native");
     assert_eq!(
         fs::read_to_string(fixture.dir.path().join("stamp.txt")).unwrap(),
-        format!("{darwin}/aarch64/libjnidispatch.jnilib {MAC_FINGERPRINT}\n{windows}/amd64/jnidispatch.dll {WINDOWS_FINGERPRINT}\n")
+        format!(
+            "{darwin}/aarch64/libjnidispatch.jnilib {MAC_FINGERPRINT}\n\
+             {windows}/amd64/jnidispatch.dll {WINDOWS_FINGERPRINT}\n\
+             {windows}/amd64/symsrv.dll kept\n"
+        )
     );
 }
 
@@ -69,12 +87,16 @@ fn the_check_names_the_pin_of_a_file_with_another_certificate() {
     );
     fixture.write("tree/amd64/jnidispatch.dll", &pe(None));
     let tree = fixture.dir.join("tree");
-    fixture.check(&["tree"]).assert_error(&format!(
-        "the signatures of the native files differ from the pins:\n\
-         {tree}/aarch64/libjnidispatch.jnilib: the signer certificate is {WINDOWS_FINGERPRINT}, and codesignMacCertificate pins {MAC_FINGERPRINT}\n\
-         {tree}/amd64/jnidispatch.dll: no signature\n\
-         When the signing service signs with a new certificate, set codesignMacCertificate to the fingerprint of the new certificate."
-    ));
+    let list = fixture.dir.join("signed-0.txt");
+    fixture
+        .check(&[("tree", &["aarch64/libjnidispatch.jnilib", "amd64/gone.dll"])])
+        .assert_error(&format!(
+            "the signatures of the native files differ from the pins:\n\
+             {tree}/aarch64/libjnidispatch.jnilib: the signer certificate is {WINDOWS_FINGERPRINT}, and codesignMacCertificate pins {MAC_FINGERPRINT}\n\
+             {tree}/amd64/jnidispatch.dll: no signature\n\
+             {tree}/amd64/gone.dll: listed in {list}, but the output holds no signable file of the path\n\
+             When the signing service signs with a new certificate, set codesignMacCertificate to the fingerprint of the new certificate."
+        ));
     assert!(!fixture.dir.path().join("stamp.txt").exists());
 }
 
@@ -90,9 +112,15 @@ fn the_check_reads_an_archive_and_needs_an_output() {
     builder.append_data(&mut header, "darwin/libpty.dylib", data.as_slice()).unwrap();
     fs::write(fixture.dir.path().join("native.tar"), builder.into_inner().unwrap()).unwrap();
     fixture
-        .check(&["native.tar"])
+        .check(&[("native.tar", &[])])
         .assert_error(&format!("{}/darwin/libpty.dylib: no signature", fixture.dir.join("native.tar")));
     fixture
         .check(&[])
         .assert_error("--check-signatures needs at least one --signed output");
+    let args = [
+        format!("--check-signatures={}", fixture.dir.join("stamp.txt")),
+        format!("--sign-options={}", fixture.dir.join("options.txt")),
+        format!("--signed={}", fixture.dir.join("native.tar")),
+    ];
+    testkit::run_tool(run, &args).assert_error("one --signed-files list for each --signed output");
 }

@@ -138,6 +138,7 @@ fn a_relative_signing_client_resolves_against_the_working_directory() {
             "--sign-client=client.sh",
             "--sign-options=options.txt",
             "--sign-credentials=credentials",
+            "--signed-files=signed.txt",
         ],
     );
     assert!(output.status.success(), "{output:?}");
@@ -147,4 +148,8 @@ fn a_relative_signing_client_resolves_against_the_working_directory() {
     std::io::Read::read_to_end(&mut entry, &mut data).unwrap();
     library.extend(b" signed");
     assert_eq!(data, library);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("signed.txt")).unwrap(),
+        "aarch64/libjnidispatch.jnilib\n"
+    );
 }

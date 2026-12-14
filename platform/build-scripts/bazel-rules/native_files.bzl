@@ -50,6 +50,7 @@ def _native_files_archive_impl(ctx):
     ctx.actions.write(skipped_file, "".join([rule + "\n" for rule in _skip_rules(ctx.attr.skipped, jar)]))
 
     archive = ctx.actions.declare_file(ctx.label.name + ".tar")
+    signed_files = None
     args = ctx.actions.args()
     args.add(jar, format = "--library=%s")
     args.add(ctx.attr.native_lib, format = "--native-lib=%s")
@@ -58,20 +59,28 @@ def _native_files_archive_impl(ctx):
     args.add(archive, format = "--archive=%s")
     signing = native_files_signing_for(ctx, platform)
     if signing:
-        add_signing_arguments(args, signing)
+        signed_files = ctx.actions.declare_file(ctx.label.name + ".signed_files.txt")
+        add_signing_arguments(args, signing, signed_files)
     tools = dist_tool_inputs(ctx.attr._tool)
     ctx.actions.run(
         executable = ctx.executable._tool,
         tools = tools,
         arguments = [args],
         inputs = depset([jar, skipped_file], transitive = [signing.inputs] if signing else []),
-        outputs = [archive],
+        outputs = [archive, signed_files] if signing else [archive],
         # Signed, the mnemonic and the execution requirements of a signing action, see `native_files_signing.bzl`.
         mnemonic = "SignNativeFiles" if signing else "NativeFilesArchive",
         execution_requirements = SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS if signing else None,
         progress_message = ("Selecting and signing the %s native files of %s for %%{label}" if signing else "Selecting the %s native files of %s for %%{label}") % (platform, jar.basename),
     )
-    checks = [check_native_files_signatures(ctx, signing, ctx.label.name + ".signatures", [archive], ctx.executable._tool, tools)] if signing else []
+    checks = [check_native_files_signatures(
+        ctx,
+        signing,
+        ctx.label.name + ".signatures",
+        [struct(output = archive, signed_files = signed_files)],
+        ctx.executable._tool,
+        tools,
+    )] if signing else []
     return [DefaultInfo(files = depset([archive])), OutputGroupInfo(_validation = depset(checks))]
 
 native_files_archive = rule(

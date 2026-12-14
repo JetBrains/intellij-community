@@ -10,14 +10,15 @@
 //! ```text
 //! native-files --library=<jar> --native-lib=<name> --platform=<HOST_PLATFORMS token>|all
 //!              [--tree=<dir> --metadata-file=<json>] [--archive=<tar>] [--skipped-file=<path>]
-//!              [--sign-client=<exe> --sign-options=<file> --sign-credentials=<file>]
-//! native-files --check-signatures=<stamp> --sign-options=<file> --signed=<tree or tar>...
+//!              [--sign-client=<exe> --sign-options=<file> --sign-credentials=<file> --signed-files=<list>]
+//! native-files --check-signatures=<stamp> --sign-options=<file> (--signed=<tree or tar> --signed-files=<list>)...
 //! ```
 //!
-//! With the three signing options, the tool signs the macOS and the Windows files of the selection with the signing
-//! client before it writes the outputs, so the tree, the inventory and the archive hold the signed bytes, see
-//! [`signing`]. The second form checks that each signable file of signed outputs carries a signature of the pinned
-//! certificate, see [`check`].
+//! With the four signing options, the tool signs the macOS and the Windows files of the selection that carry no
+//! signature with the signing client before it writes the outputs, so the tree, the inventory and the archive hold the
+//! signed bytes, see [`signing`]. The list names each file that it signed. The second form checks that each file of a
+//! list carries a signature of the pinned certificate, and that each other signable file carries a signature, see
+//! [`check`].
 //!
 //! A run that succeeds writes nothing to stdout or stderr.
 
@@ -32,6 +33,7 @@ mod tree;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsString;
+use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -65,7 +67,8 @@ struct Request {
 struct CheckRequest {
     stamp: PathBuf,
     options: PathBuf,
-    signed: Vec<PathBuf>,
+    /// Each signed tree or archive with the list of the files that its run signed.
+    signed: Vec<(PathBuf, PathBuf)>,
 }
 
 /// The two forms of the command line.
@@ -87,16 +90,29 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mode> {
     let mut options = cli::parse(args)?;
     if let Some(stamp) = options.take("--check-signatures")? {
-        let request = CheckRequest {
-            stamp: PathBuf::from(stamp),
-            options: PathBuf::from(options.require("--sign-options")?),
-            signed: options.take_all("--signed")?.into_iter().map(PathBuf::from).collect(),
-        };
+        let sign_options = PathBuf::from(options.require("--sign-options")?);
+        let outputs = options.take_all("--signed")?;
+        let lists = options.take_all("--signed-files")?;
         options.finish()?;
-        if request.signed.is_empty() {
+        if outputs.is_empty() {
             bail!("--check-signatures needs at least one --signed output");
         }
-        return Ok(Mode::Check(request));
+        if outputs.len() != lists.len() {
+            bail!(
+                "--check-signatures needs one --signed-files list for each --signed output, in the same order, and got {} outputs and {} lists",
+                outputs.len(),
+                lists.len()
+            );
+        }
+        return Ok(Mode::Check(CheckRequest {
+            stamp: PathBuf::from(stamp),
+            options: sign_options,
+            signed: outputs
+                .into_iter()
+                .map(PathBuf::from)
+                .zip(lists.into_iter().map(PathBuf::from))
+                .collect(),
+        }));
     }
     let library = PathBuf::from(options.require("--library")?);
     let native_lib = options.require("--native-lib")?;
@@ -109,14 +125,16 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mod
         options.take("--sign-client")?,
         options.take("--sign-options")?,
         options.take("--sign-credentials")?,
+        options.take("--signed-files")?,
     ) {
-        (Some(client), Some(options), Some(credentials)) => Some(Signing {
+        (Some(client), Some(options), Some(credentials), Some(signed_files)) => Some(Signing {
             client: PathBuf::from(client),
             options: PathBuf::from(options),
             credentials: PathBuf::from(credentials),
+            signed_files: PathBuf::from(signed_files),
         }),
-        (None, None, None) => None,
-        _ => bail!("--sign-client, --sign-options and --sign-credentials are required together"),
+        (None, None, None, None) => None,
+        _ => bail!("--sign-client, --sign-options, --sign-credentials and --signed-files are required together"),
     };
     options.finish()?;
     let target = if platform == "all" {
@@ -136,6 +154,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mod
         tree.as_ref().map(|(dir, _)| dir.as_path()),
         tree.as_ref().map(|(_, metadata)| metadata.as_path()),
         archive.as_deref(),
+        signing.as_ref().map(|signing| signing.signed_files.as_path()),
     ];
     let mut inputs = vec![library.as_path()];
     inputs.extend(skipped_file.as_deref());
@@ -198,14 +217,19 @@ fn execute(request: &Request) -> anyhow::Result<()> {
         let data = jar.data(entry).with_context(|| library.display().to_string())?;
         planned.push(PlannedFile { file, data });
     }
-    if let Some(signing) = &request.signing {
-        signing::sign(&mut planned, signing)?;
-    }
+    let signed = match &request.signing {
+        Some(signing) => Some((signing, signing::sign(&mut planned, signing)?)),
+        None => None,
+    };
     if let Some((dir, metadata_file)) = &request.tree {
         tree::write(&planned, dir, metadata_file)?;
     }
     if let Some(archive) = &request.archive {
         archive::write(&planned, archive)?;
+    }
+    if let Some((signing, paths)) = signed {
+        let list: String = paths.iter().map(|path| format!("{path}\n")).collect();
+        fs::write(&signing.signed_files, list).with_context(|| signing.signed_files.display().to_string())?;
     }
     Ok(())
 }
