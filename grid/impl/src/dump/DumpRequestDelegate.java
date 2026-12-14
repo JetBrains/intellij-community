@@ -2,7 +2,6 @@ package com.intellij.database.dump;
 
 import com.intellij.database.DataGridBundle;
 import com.intellij.database.datagrid.GridColumn;
-import com.intellij.database.datagrid.GridDataConsumer;
 import com.intellij.database.datagrid.GridRow;
 import com.intellij.database.datagrid.ModelIndexSet;
 import com.intellij.database.extractors.DataExtractor;
@@ -26,7 +25,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
-public class DumpRequestDelegate implements GridDataConsumer {
+public class DumpRequestDelegate {
   private static final Logger LOG = Logger.getInstance(DumpRequestDelegate.class);
   private final int myResultSetNumber;
   private final String myQuery;
@@ -61,7 +60,6 @@ public class DumpRequestDelegate implements GridDataConsumer {
     myAddRowCount = addRowCount;
   }
 
-  @Override
   public void setColumns(int subQueryIndex, int resultSetIndex, GridColumn @NotNull [] columns, int firstRowNum) {
     LOG.assertTrue(resultSetIndex == myResultSetNumber);
     myColumns = columns;
@@ -73,7 +71,6 @@ public class DumpRequestDelegate implements GridDataConsumer {
     return DataGridBundle.message("progress.text.saving.choice", myName, myName == null ? 0 : 1);
   }
 
-  @Override
   public void updateColumns(GridColumn @NotNull [] columns) {
     if (myExtraction == null) {
       myColumns = columns;
@@ -83,7 +80,6 @@ public class DumpRequestDelegate implements GridDataConsumer {
     }
   }
 
-  @Override
   public void addRows(@NotNull List<? extends GridRow> rows) {
     if (myExtraction == null) myExtraction = startExtraction();
     myProgressIndicator.checkCanceled();
@@ -106,7 +102,6 @@ public class DumpRequestDelegate implements GridDataConsumer {
     myAddRowCount.accept(rows.size());
   }
 
-  @Override
   public void afterLastRowAdded(int total) {
     if (myExtraction == null) myExtraction = startExtraction();
     myExtraction.complete();

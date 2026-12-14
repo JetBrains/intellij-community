@@ -3,7 +3,7 @@ package com.intellij.database.dump;
 import com.intellij.database.datagrid.DataGrid;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridDataProducer;
-import com.intellij.database.datagrid.GridDataRequest;
+import com.intellij.database.datagrid.GridDataConsumer;
 import com.intellij.database.datagrid.GridHelper;
 import com.intellij.database.datagrid.GridRow;
 import com.intellij.database.datagrid.ModelIndexSet;
@@ -87,15 +87,15 @@ public abstract class GridHandler extends DumpHandler<DataGrid> {
                                              @NotNull DumpHandlerParameters dumpParameters) {
     GridDataProducer producer = getProducer(source, dumpParameters.subQueryIndex, dumpParameters.resultSetIndex);
     if (producer == null) return null;
-    GridDataRequest request = createDumpRequest(source, extractor, out, dumpParameters);
+    GridDataConsumer request = createDumpRequest(source, extractor, out, dumpParameters);
     producer.processRequest(request);
     return request.getPromise();
   }
 
-  protected abstract @NotNull GridDataRequest createDumpRequest(@NotNull DataGrid source,
-                                                                @NotNull DataExtractor extractor,
-                                                                @NotNull Out out,
-                                                                @NotNull DumpHandlerParameters dumpParameters);
+  protected abstract @NotNull GridDataConsumer createDumpRequest(@NotNull DataGrid source,
+                                                                 @NotNull DataExtractor extractor,
+                                                                 @NotNull Out out,
+                                                                 @NotNull DumpHandlerParameters dumpParameters);
 
   protected abstract @Nullable GridDataProducer getProducer(@NotNull DataGrid source, int subQueryIndex, int resulSetIndex);
 }

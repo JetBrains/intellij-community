@@ -7,5 +7,5 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface GridDataProducer {
 
-  void processRequest(@NotNull GridDataRequest request);
+  void processRequest(@NotNull GridDataConsumer request);
 }

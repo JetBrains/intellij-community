@@ -3,6 +3,7 @@ package com.intellij.database.datagrid;
 import com.intellij.database.run.ReservedCellValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.concurrency.AsyncPromise;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -14,6 +15,8 @@ import java.util.Set;
  * The grid side of the dump pipeline. The database bus uses {@code DataConsumer}.
  */
 public interface GridDataConsumer {
+
+  @NotNull AsyncPromise<Void> getPromise();
 
   default void setColumns(GridColumn @NotNull [] columns) {
     setColumns(0, 0, columns, 0);
@@ -243,60 +246,6 @@ public interface GridDataConsumer {
     @Override
     public @Nullable String getCatalog() {
       return catalog;
-    }
-  }
-
-  final class Composite implements GridDataConsumer {
-    private final List<GridDataConsumer> delegates;
-
-    public Composite(List<GridDataConsumer> delegates) {
-      this.delegates = delegates;
-    }
-
-    public Composite(GridDataConsumer... delegates) {
-      this.delegates = Arrays.asList(delegates);
-    }
-
-    @Override
-    public void setColumns(int subQueryIndex, int resultSetIndex, GridColumn @NotNull [] columns, int firstRowNum) {
-      for (GridDataConsumer delegate : delegates) {
-        delegate.setColumns(subQueryIndex, resultSetIndex, columns, firstRowNum);
-      }
-    }
-
-    @Override
-    public void setInReference(@NotNull Object reference) {
-      for (GridDataConsumer delegate : delegates) {
-        delegate.setInReference(reference);
-      }
-    }
-
-    @Override
-    public void updateColumns(GridColumn @NotNull [] columns) {
-      for (GridDataConsumer delegate : delegates) {
-        delegate.updateColumns(columns);
-      }
-    }
-
-    @Override
-    public void setOutReferences(@NotNull Set<Object> references) {
-      for (GridDataConsumer delegate : delegates) {
-        delegate.setOutReferences(references);
-      }
-    }
-
-    @Override
-    public void addRows(@NotNull List<? extends GridRow> rows) {
-      for (GridDataConsumer delegate : delegates) {
-        delegate.addRows(rows);
-      }
-    }
-
-    @Override
-    public void afterLastRowAdded(int total) {
-      for (GridDataConsumer delegate : delegates) {
-        delegate.afterLastRowAdded(total);
-      }
     }
   }
 }
