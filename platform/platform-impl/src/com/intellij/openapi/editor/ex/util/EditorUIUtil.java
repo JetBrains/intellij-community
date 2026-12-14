@@ -7,6 +7,9 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.registry.EditorRegistry;
 import com.intellij.openapi.options.advanced.AdvancedSettings;
+import com.intellij.openapi.util.IconLoader;
+import com.intellij.ui.ColorUtil;
+import com.intellij.ui.JBColor;
 import com.intellij.util.IconUtil;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -69,6 +72,34 @@ public final class EditorUIUtil {
   public static Icon scaleIcon(Icon icon, @NotNull EditorImpl editor) {
     float scale = getEditorScaleFactor(editor);
     return scale == 1 ? icon : IconUtil.scale(icon, editor.getComponent(), scale);
+  }
+
+  /**
+   * Returns true when the background of the editor color scheme is dark and the IDE theme is light, or the reverse.
+   */
+  @ApiStatus.Internal
+  public static boolean isColorsSchemeOppositeToTheme(Editor editor) {
+    return isDarkColorsScheme(editor) == JBColor.isBright();
+  }
+
+  /**
+   * Returns the icon variant that matches the background of the editor color scheme.
+   * When the scheme and the IDE theme are both dark or both light, it returns the icon itself.
+   */
+  @ApiStatus.Internal
+  public static Icon getColorsSchemeIcon(Icon icon, Editor editor) {
+    if (!isColorsSchemeOppositeToTheme(editor)) {
+      return icon;
+    }
+    return IconLoader.getDarkIcon(icon, isDarkColorsScheme(editor));
+  }
+
+  /**
+   * Returns true when the background of the editor color scheme is dark.
+   */
+  @ApiStatus.Internal
+  public static boolean isDarkColorsScheme(Editor editor) {
+    return ColorUtil.isDark(editor.getColorsScheme().getDefaultBackground());
   }
 
   public static int scaleWidth(int width, EditorImpl editor) {

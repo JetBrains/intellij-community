@@ -463,7 +463,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   }
 
   @NotNull Image getDragImage(@NotNull GutterMark renderer) {
-    return IconUtil.toImage(scaleIcon(renderer.getIcon()));
+    return IconUtil.toImage(iconToPaint(renderer.getIcon()));
   }
 
   private void fireResized() {
@@ -1059,7 +1059,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
             // BETWEEN_LINES hover icons can coexist with an on-line icons
             if (hoverIcon != null && (iconOnTheLine == null || hoverIconBetweenLines)) {
-              Icon icon = scaleIcon(hoverIcon);
+              Icon icon = iconToPaint(hoverIcon);
               int iconX = offset - icon.getIconWidth();
 
               float alpha = JBUI.getFloat("Breakpoint.iconHoverAlpha", 0.5f);
@@ -1569,7 +1569,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   private void paintInlayIcon(@NotNull Graphics2D g, @NotNull Inlay<?> inlay, int y) {
     GutterIconRenderer iconRenderer = inlay.getGutterIconRenderer();
     if (shouldBeShown(iconRenderer) && checkDumbAware(iconRenderer)) {
-      Icon icon = scaleIcon(iconRenderer.getIcon());
+      Icon icon = iconToPaint(iconRenderer.getIcon());
       if (icon.getIconHeight() <= inlay.getHeightInPixels()) {
         int iconWidth = icon.getIconWidth();
         int x = getIconAreaOffset() + myIconsAreaWidth - iconWidth;
@@ -1586,7 +1586,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
       boolean isLoading = myLastActionableClick != null &&
                           myLastActionableClick.myProgressVisualLine == visualLine &&
                           myLastActionableClick.myProgressGutterMark == renderer;
-      Icon icon = scaleIcon(renderer.getIcon());
+      Icon icon = iconToPaint(renderer.getIcon());
       if (isLoading) {
         Icon loadingIcon = scaleIcon(AnimatedIcon.Default.INSTANCE);
         x -= (loadingIcon.getIconWidth() - icon.getIconWidth()) / 2;
@@ -1692,6 +1692,13 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
   Icon scaleIcon(Icon icon) {
     return EditorUIUtil.scaleIcon(icon, myEditor);
+  }
+
+  /**
+   * Returns the icon as the gutter paints it: the variant for the editor color scheme, scaled with the editor.
+   */
+  private Icon iconToPaint(Icon icon) {
+    return scaleIcon(EditorUIUtil.getColorsSchemeIcon(icon, myEditor));
   }
 
   void processIconsRow(int line, @NotNull List<? extends GutterMark> row, @NotNull LineGutterIconRendererProcessor processor) {
@@ -1990,7 +1997,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
     if (myNewUI) {
       myAlphaContext.paintWithComposite(g, () -> {
-        Icon icon = scaleIcon(height > 0 ? AllIcons.Gutter.Fold : AllIcons.Gutter.FoldBottom);
+        Icon icon = iconToPaint(height > 0 ? AllIcons.Gutter.Fold : AllIcons.Gutter.FoldBottom);
         icon.paintIcon(this, g, getFoldingAreaOffset(), getFoldingIconY(visualLine, icon));
       });
       return;
@@ -2024,7 +2031,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     double sw = getStrokeWidth();
     Rectangle2D rect = alignSquare(g, centerX, centerY, width, sw);
     if (myNewUI) {
-      Icon icon = scaleIcon(AllIcons.Gutter.Unfold);
+      Icon icon = iconToPaint(AllIcons.Gutter.Unfold);
       icon.paintIcon(this, g, getFoldingAreaOffset(), getFoldingIconY(visualLine, icon));
       return;
     }
