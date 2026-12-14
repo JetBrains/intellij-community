@@ -28,7 +28,6 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//libraries/junit4",
         "//plugins/gradle",
         "//plugins/gradle/testFramework",
         "//platform/backend/workspace",
@@ -67,6 +66,8 @@ jvm_library(
         "//libraries/junit5-pioneer",
         "//plugins/gradle/completion",
         "//libraries/junit6",
+        "//libraries/junit6-params",
+        "//platform/testFramework/junit5",
         "//plugins/gradle/tooling-extension-impl/testFramework",
     ],
 )

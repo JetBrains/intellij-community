@@ -2,7 +2,9 @@
 package org.jetbrains.plugins.gradle.quarantine.importing.syncAction
 
 import com.google.common.collect.HashBasedTable
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
 import com.intellij.gradle.toolingExtension.modelAction.GradleModelFetchPhase
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.components.service
@@ -40,6 +42,7 @@ import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.toBuilder
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.registerServiceInstance
 import kotlinx.coroutines.delay
 import org.gradle.tooling.model.idea.IdeaModule
@@ -48,8 +51,13 @@ import org.jetbrains.plugins.gradle.connection.GradleConnectorService.Companion.
 import org.jetbrains.plugins.gradle.importing.TestModelProvider
 import org.jetbrains.plugins.gradle.importing.TestPhasedModel
 import org.jetbrains.plugins.gradle.importing.syncAction.AbstractTestProjectResolverService
-import org.jetbrains.plugins.gradle.importing.syncAction.GradlePhasedSyncTestCase
+import org.jetbrains.plugins.gradle.importing.syncAction.GradleProjectResolverTestFixture.Companion.DEFAULT_DYNAMIC_SYNC_PHASES
+import org.jetbrains.plugins.gradle.importing.syncAction.GradleProjectResolverTestFixture.Companion.DEFAULT_MODEL_FETCH_PHASES
+import org.jetbrains.plugins.gradle.importing.syncAction.GradleProjectResolverTestFixture.Companion.DEFAULT_PROJECT_LOADED_MODEL_FETCH_PHASES
+import org.jetbrains.plugins.gradle.importing.syncAction.GradleProjectResolverTestFixture.Companion.DEFAULT_SYNC_PHASES
+import org.jetbrains.plugins.gradle.importing.syncAction.TestProjectResolverExtension
 import org.jetbrains.plugins.gradle.importing.syncAction.addSyncContributor
+import org.jetbrains.plugins.gradle.importing.syncAction.gradleProjectResolverFixture
 import org.jetbrains.plugins.gradle.importing.syncAction.whenModelFetchCompleted
 import org.jetbrains.plugins.gradle.importing.syncAction.whenModelFetchPhaseCompleted
 import org.jetbrains.plugins.gradle.importing.syncAction.whenProjectLoaded
@@ -69,63 +77,74 @@ import org.jetbrains.plugins.gradle.util.entity.GradleTestEntityId
 import org.jetbrains.plugins.gradle.util.entity.GradleTestEntitySource
 import org.jetbrains.plugins.gradle.util.whenExternalSystemTaskFinished
 import org.jetbrains.plugins.gradle.util.whenExternalSystemTaskStarted
-import org.junit.Test
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
-class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+class GradlePhasedSyncTest(gradleVersion: String) {
 
-  override fun setUp() {
-    super.setUp()
+  private val importingFixture = gradleImportingFixture(gradleVersion)
+  private val importing by importingFixture
+  private val projectResolver by importingFixture.gradleProjectResolverFixture()
+
+  @BeforeEach
+  fun setUp() {
     // Phased sync cancellation can leave cached Tooling API connections alive until teardown.
     // Use production disposal without production daemon TTL so Gradle reader threads can exit before leak checks.
-    setSystemProperty(USE_PRODUCTION_DISPOSE_FOR_TESTS_KEY, true.toString(), testRootDisposable)
+    setSystemProperty(USE_PRODUCTION_DISPOSE_FOR_TESTS_KEY, true.toString(), importing.testRootDisposable)
   }
 
   @Test
   fun `test module naming`() {
-    val projectInfo = multiModuleProjectInfo()
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo()
+    projectResolver.initProject(projectInfo)
 
     var moduleNamesAtTheEndOfSyncContributors: Set<String>? = null
-    whenModelFetchCompleted(testRootDisposable) {
-      moduleNamesAtTheEndOfSyncContributors = myProject.modules.map { it.name }.toSet()
+    whenModelFetchCompleted(importing.testRootDisposable) {
+      moduleNamesAtTheEndOfSyncContributors = importing.project.modules.map { it.name }.toSet()
     }
 
-    importProject()
-    assertProjectStructure(projectInfo)
+    importing.importProject()
+    projectResolver.assertProjectStructure(projectInfo)
 
-    assertNotNull("Module names at the end of sync contributors not initialized!", moduleNamesAtTheEndOfSyncContributors)
+    assertNotNull(moduleNamesAtTheEndOfSyncContributors, "Module names at the end of sync contributors not initialized!")
 
-    CollectionAssertions.assertEqualsUnordered(moduleNamesAtTheEndOfSyncContributors, myProject.modules.map { it.name }.toSet())
+    CollectionAssertions.assertEqualsUnordered(moduleNamesAtTheEndOfSyncContributors, importing.project.modules.map { it.name }.toSet())
   }
 
 
   @Test
   @TargetVersions("6.1+")
   fun `test module naming consistency with duplicated included project names`() {
-    val projectInfo = multiModuleProjectInfo(includeProjectsWithDuplicatedNames = true)
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo(includeProjectsWithDuplicatedNames = true)
+    projectResolver.initProject(projectInfo)
 
     var moduleNamesAtTheEndOfSyncContributors: Set<String>? = null
-    whenModelFetchCompleted(testRootDisposable) {
-      moduleNamesAtTheEndOfSyncContributors = myProject.modules.map { it.name }.toSet()
+    whenModelFetchCompleted(importing.testRootDisposable) {
+      moduleNamesAtTheEndOfSyncContributors = importing.project.modules.map { it.name }.toSet()
     }
 
-    importProject()
-    assertProjectStructure(projectInfo)
+    importing.importProject()
+    projectResolver.assertProjectStructure(projectInfo)
 
-    assertNotNull("Module names at the end of sync contributors not initialized!", moduleNamesAtTheEndOfSyncContributors)
+    assertNotNull(moduleNamesAtTheEndOfSyncContributors, "Module names at the end of sync contributors not initialized!")
 
-    CollectionAssertions.assertEqualsUnordered(moduleNamesAtTheEndOfSyncContributors, myProject.modules.map { it.name }.toSet())
+    CollectionAssertions.assertEqualsUnordered(moduleNamesAtTheEndOfSyncContributors, importing.project.modules.map { it.name }.toSet())
   }
 
   @Test
   fun `test Gradle model fetch phase completion`() {
-    val projectInfo = multiModuleProjectInfo()
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo()
+    projectResolver.initProject(projectInfo)
 
     Disposer.newDisposable().use { disposable ->
       val projectLoadingAssertion = ListenerAssertion()
@@ -134,7 +153,7 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
 
       val completedPhases = CopyOnWriteArrayList<GradleModelFetchPhase>()
 
-      addProjectResolverExtension(TestProjectResolverExtension::class.java, disposable) {
+      projectResolver.addProjectResolverExtension(TestProjectResolverExtension::class.java, disposable) {
         addModelProviders(DEFAULT_MODEL_FETCH_PHASES.map(::TestModelProvider))
       }
       whenModelFetchPhaseCompleted(disposable) { resolverContext, phase ->
@@ -184,8 +203,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
         }
       }
 
-      importProject()
-      assertProjectStructure(projectInfo)
+      importing.importProject()
+      projectResolver.assertProjectStructure(projectInfo)
 
       projectLoadingAssertion.assertListenerFailures()
       projectLoadingAssertion.assertListenerState(1) {
@@ -211,15 +230,15 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
 
   @Test
   fun `test Gradle sync phase completion`() {
-    val projectInfo = multiModuleProjectInfo()
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo()
+    projectResolver.initProject(projectInfo)
 
     Disposer.newDisposable().use { disposable ->
       val syncContributorAssertions = ListenerAssertion()
 
       val completedPhases = CopyOnWriteArrayList<GradleSyncPhase>()
 
-      addProjectResolverExtension(TestProjectResolverExtension::class.java, disposable) {
+      projectResolver.addProjectResolverExtension(TestProjectResolverExtension::class.java, disposable) {
         addModelProviders(DEFAULT_MODEL_FETCH_PHASES.map(::TestModelProvider))
       }
       for (phase in DEFAULT_SYNC_PHASES) {
@@ -242,8 +261,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
         }
       }
 
-      importProject()
-      assertProjectStructure(projectInfo)
+      importing.importProject()
+      projectResolver.assertProjectStructure(projectInfo)
 
       syncContributorAssertions.assertListenerFailures()
       syncContributorAssertions.assertListenerState(DEFAULT_SYNC_PHASES.size) {
@@ -261,8 +280,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
 
   @Test
   fun `test entity contribution on Gradle sync phase`() {
-    val projectInfo = multiModuleProjectInfo()
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo()
+    projectResolver.initProject(projectInfo)
 
     repeat(2) { index ->
       Disposer.newDisposable().use { disposable ->
@@ -301,7 +320,7 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
                 }
                 else -> error("Should not listen for $phase")
               }
-              WorkspaceAssertions.assertEntities(myProject, expectedEntities.map { GradleTestEntityId(it) }) {
+              WorkspaceAssertions.assertEntities(importing.project, expectedEntities.map { GradleTestEntityId(it) }) {
                 "Entities should be created for completed phases.\n" +
                 "Completed phases = $completedPhases\n"
                 "isSecondarySync = $isSecondarySync"
@@ -310,8 +329,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
           }
         }
 
-        importProject()
-        assertProjectStructure(projectInfo)
+        importing.importProject()
+        projectResolver.assertProjectStructure(projectInfo)
 
         syncContributorAssertions.assertListenerFailures()
         syncContributorAssertions.assertListenerState(DEFAULT_SYNC_PHASES.size) {
@@ -322,7 +341,7 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
           "All requested sync phases should be completed."
         }
 
-        WorkspaceAssertions.assertEntities(myProject, DEFAULT_DYNAMIC_SYNC_PHASES.map { GradleTestEntityId(it) }) {
+        WorkspaceAssertions.assertEntities(importing.project, DEFAULT_DYNAMIC_SYNC_PHASES.map { GradleTestEntityId(it) }) {
           "Entities should be created for completed phases.\n" +
           "Requested phases = $DEFAULT_SYNC_PHASES"
           "Completed phases = $completedPhases"
@@ -333,8 +352,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
 
   @Test
   fun `test bridge entity contribution on Gradle sync phase`() {
-    val projectInfo = multiModuleProjectInfo()
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo()
+    projectResolver.initProject(projectInfo)
 
     Disposer.newDisposable().use { disposable ->
 
@@ -364,7 +383,7 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
               is GradleSyncPhase.Dynamic -> completedDynamicPhases
               else -> error("Should not listen for $phase")
             }
-            WorkspaceAssertions.assertEntities(myProject, expectedEntities.map { GradleTestEntityId(it) }) {
+            WorkspaceAssertions.assertEntities(importing.project, expectedEntities.map { GradleTestEntityId(it) }) {
               "Bridge entities should be created for completed phases.\n" +
               "Completed phases = $completedPhases"
             }
@@ -372,8 +391,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
         }
       }
 
-      importProject()
-      assertProjectStructure(projectInfo)
+      importing.importProject()
+      projectResolver.assertProjectStructure(projectInfo)
 
       syncContributorAssertions.assertListenerFailures()
       syncContributorAssertions.assertListenerState(DEFAULT_SYNC_PHASES.size) {
@@ -384,12 +403,12 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
         "All requested sync phases should be completed."
       }
 
-      WorkspaceAssertions.assertEntities(myProject, emptyList<GradleTestEntityId>()) {
+      WorkspaceAssertions.assertEntities(importing.project, emptyList<GradleTestEntityId>()) {
         "All bridge entities should be removed when sync is completed.\n" +
         "Requested phases = $DEFAULT_SYNC_PHASES"
         "Completed phases = $completedPhases"
       }
-      val dataServicesEntities = myProject.workspaceModel.currentSnapshot.entitiesBySource {
+      val dataServicesEntities = importing.project.workspaceModel.currentSnapshot.entitiesBySource {
         it is GradleEntitySource && it.phase == GradleSyncPhase.DATA_SERVICES_PHASE
       }
       Assertions.assertTrue(dataServicesEntities.toList().isEmpty()) {
@@ -400,8 +419,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
 
   @Test
   fun `test bridge entity contribution on Gradle sync phase with bridge disabled`() {
-    val projectInfo = multiModuleProjectInfo()
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo()
+    projectResolver.initProject(projectInfo)
 
     repeat(2) { index ->
       Disposer.newDisposable().use { disposable ->
@@ -440,7 +459,7 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
                 }
                 else -> error("Should not listen for $phase")
               }
-              WorkspaceAssertions.assertEntities(myProject, expectedEntities.map { GradleTestEntityId(it) }) {
+              WorkspaceAssertions.assertEntities(importing.project, expectedEntities.map { GradleTestEntityId(it) }) {
                 "Entities should be created for completed phases.\n" +
                 "Completed phases = $completedPhases\n"
                 "isSecondarySync = $isSecondarySync"
@@ -449,8 +468,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
           }
         }
 
-        importProject()
-        assertProjectStructure(projectInfo)
+        importing.importProject()
+        projectResolver.assertProjectStructure(projectInfo)
 
         syncContributorAssertions.assertListenerFailures()
         syncContributorAssertions.assertListenerState(DEFAULT_SYNC_PHASES.size) {
@@ -461,13 +480,13 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
           "All requested sync phases should be completed."
         }
 
-        WorkspaceAssertions.assertEntities(myProject, DEFAULT_DYNAMIC_SYNC_PHASES.map { GradleTestEntityId(it) }) {
+        WorkspaceAssertions.assertEntities(importing.project, DEFAULT_DYNAMIC_SYNC_PHASES.map { GradleTestEntityId(it) }) {
           "Entities should be created for completed phases.\n" +
           "Requested phases = $DEFAULT_SYNC_PHASES"
           "Completed phases = $completedPhases"
         }
 
-        val dataServicesEntities = myProject.workspaceModel.currentSnapshot.entitiesBySource {
+        val dataServicesEntities = importing.project.workspaceModel.currentSnapshot.entitiesBySource {
           it is GradleEntitySource && it.phase == GradleSyncPhase.DATA_SERVICES_PHASE
         }
         Assertions.assertTrue(dataServicesEntities.toList().isNotEmpty()) {
@@ -500,8 +519,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
   }
 
   fun `test phased Gradle sync for custom phase without model provider`(customPhase: GradleSyncPhase) {
-    val projectInfo = multiModuleProjectInfo()
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo()
+    projectResolver.initProject(projectInfo)
 
     Disposer.newDisposable().use { disposable ->
       val projectLoadingAssertion = ListenerAssertion()
@@ -537,8 +556,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
         }
       }
 
-      importProject()
-      assertProjectStructure(projectInfo)
+      importing.importProject()
+      projectResolver.assertProjectStructure(projectInfo)
 
       projectLoadingAssertion.assertListenerFailures()
       projectLoadingAssertion.assertListenerState(1) {
@@ -600,20 +619,20 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
 
   @Test
   fun `test dependencies from previous sync are kept`() {
-    val projectInfo = multiModuleProjectInfo(
+    val projectInfo = projectResolver.multiModuleProjectInfo(
       useBuildSrc = false, // buildSrc modules are triggering issue IDEA-383593, and are not essential to this test
     )
-    initProject(projectInfo)
+    projectResolver.initProject(projectInfo)
 
     Disposer.newDisposable().use { disposable ->
       Registry.get("gradle.phased.sync.bridge.disabled").setValue(true, disposable)
 
-      importProject()
-      assertProjectStructure(projectInfo)
+      importing.importProject()
+      projectResolver.assertProjectStructure(projectInfo)
 
-      val moduleNames = myProject.modules.map { it.name }
+      val moduleNames = importing.project.modules.map { it.name }
 
-      val dependencyListByModuleNameAtEndOfFirstSync = myProject.workspaceModel.currentSnapshot.entities<ModuleEntity>().associate {
+      val dependencyListByModuleNameAtEndOfFirstSync = importing.project.workspaceModel.currentSnapshot.entities<ModuleEntity>().associate {
         it.name to it.dependencies
       }
 
@@ -627,8 +646,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
           }
         }
 
-        importProject()
-        assertProjectStructure(projectInfo)
+        importing.importProject()
+        projectResolver.assertProjectStructure(projectInfo)
       }
 
       // Optional phases may appear when additional sync contributors are present on the test classpath.
@@ -652,10 +671,10 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
 
   @Test
   fun `test dependencies from previous sync are kept - sync contributors can add dependencies and override the sdk explicitly`() {
-    val projectInfo = multiModuleProjectInfo(
+    val projectInfo = projectResolver.multiModuleProjectInfo(
       useBuildSrc = false, // buildSrc modules are triggering issue IDEA-383593, and are not essential to this test
     )
-    initProject(projectInfo)
+    projectResolver.initProject(projectInfo)
 
     Disposer.newDisposable().use { disposable ->
       Registry.get("gradle.phased.sync.bridge.disabled").setValue(true, disposable)
@@ -678,23 +697,23 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
       setupTestDataService(libraryData, sdkData, dependencyToAddByModuleName)
       addDependencySyncContributor(dependencyToAddByModuleName)
 
-      importProject()
-      assertProjectStructure(projectInfo)
+      importing.importProject()
+      projectResolver.assertProjectStructure(projectInfo)
 
       val dependencyListByModuleNameAtEndOfFirstSync = assertDependencyAddedForModules(dependencyToAddByModuleName)
       val dependencyListByModuleNamePerPhase = HashBasedTable.create<GradleSyncPhase, String, List<ModuleDependencyItem>>()
 
       val expectedPhases = (DEFAULT_SYNC_PHASES + GradleSyncPhase.DEPENDENCY_MODEL_PHASE).sorted()
       expectedPhases.forEach { phase ->
-        whenSyncPhaseCompleted(phase, testRootDisposable) { context ->
+        whenSyncPhaseCompleted(phase, importing.testRootDisposable) { context ->
           context.project.workspaceModel.currentSnapshot.entities<ModuleEntity>().forEach { moduleEntity ->
             dependencyListByModuleNamePerPhase.put(phase, moduleEntity.name, moduleEntity.dependencies.toList())
           }
         }
       }
 
-      importProject()
-      assertProjectStructure(projectInfo)
+      importing.importProject()
+      projectResolver.assertProjectStructure(projectInfo)
 
       // Optional phases may appear when additional sync contributors are present on the test classpath.
       // This common Gradle test verifies only the phases provided by the common/java plugin.
@@ -739,8 +758,8 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
     cancellationPhase: GradleSyncPhase,
     cancellation: suspend (ProjectResolverContext) -> Unit,
   ) {
-    val projectInfo = multiModuleProjectInfo()
-    initProject(projectInfo)
+    val projectInfo = projectResolver.multiModuleProjectInfo()
+    projectResolver.initProject(projectInfo)
 
     Disposer.newDisposable().use { disposable ->
       val projectLoadingAssertion = ListenerAssertion()
@@ -755,7 +774,7 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
       val expectedCompletedPhases = allPhases.filter { it < cancellationPhase }
       val actualCompletedPhases = CopyOnWriteArrayList<GradleSyncPhase>()
 
-      addProjectResolverExtension(TestProjectResolverExtension::class.java, disposable) {
+      projectResolver.addProjectResolverExtension(TestProjectResolverExtension::class.java, disposable) {
         addModelProviders(DEFAULT_MODEL_FETCH_PHASES.map(::TestModelProvider))
       }
       for (phase in allPhases) {
@@ -799,7 +818,7 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
         }
       }
 
-      importProject(errorHandler = { _, _ ->
+      projectResolver.importProject(errorHandler = { _, _ ->
         syncCancellationAssertion.touch()
       })
 
@@ -872,17 +891,17 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
   }
 
   private fun assertDependencyAddedForModules(dependencyToAddByModuleName: Map<String, ModuleDependencyItem>): Map<@NlsSafe String, List<ModuleDependencyItem>> {
-    val dependencyListByModuleName = myProject.workspaceModel.currentSnapshot
+    val dependencyListByModuleName = importing.project.workspaceModel.currentSnapshot
       .entities<ModuleEntity>()
       .filter { it.name in dependencyToAddByModuleName.keys }
       .associate {
         val expected = dependencyToAddByModuleName[it.name]!!
-        assertTrue("""
+        assertTrue(it.dependencies.contains(expected), """
               Expected to contain the added dependency for module ${it.name}: 
                 $expected
                 but is: 
                 ${it.dependencies}
-            """.trimIndent(), it.dependencies.contains(expected))
+            """.trimIndent())
         it.name to it.dependencies
       }
 
@@ -901,10 +920,10 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
   ) {
     moduleNames.forEach { moduleName ->
       val originalDependencies = dependencyListByModuleNameAtEndOfFirstSync[moduleName]
-      assertNotNull("Expected dependency list of $moduleName to be initialized!", originalDependencies)
+      assertNotNull(originalDependencies, "Expected dependency list of $moduleName to be initialized!")
       expectedPhases.forEach { phase ->
         val dependenciesAtEndOfPhase = dependencyListByModuleNamePerPhase.get(phase, moduleName)
-        assertNotNull("Expected to find dependencies of $moduleName at the end of phase $phase", dependenciesAtEndOfPhase)
+        assertNotNull(dependenciesAtEndOfPhase, "Expected to find dependencies of $moduleName at the end of phase $phase")
         CollectionAssertions.assertEqualsOrdered(originalDependencies, dependenciesAtEndOfPhase) {
           "Dependency list doesn't match for module: $moduleName at phase: ${phase.name}"
         }
@@ -916,7 +935,7 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
   private fun addDependencySyncContributor(
     dependencyToAddByModuleName: Map<String, ModuleDependencyItem>,
   ) {
-    addSyncContributor(GradleSyncPhase.DEPENDENCY_MODEL_PHASE, testRootDisposable) { _, storage ->
+    addSyncContributor(GradleSyncPhase.DEPENDENCY_MODEL_PHASE, importing.testRootDisposable) { _, storage ->
       val mutableStorage = storage.toBuilder()
       mutableStorage.entities<ModuleEntity>()
         .forEach { entity ->
@@ -935,9 +954,9 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
     sdkData: ModuleSdkData,
     dependencyToAddByModuleName: Map<String, ModuleDependencyItem>,
   ) {
-    GradleProjectResolverExtension.EP_NAME.point.registerExtension(TestDependencyResolverExtension(), testRootDisposable)
+    GradleProjectResolverExtension.EP_NAME.point.registerExtension(TestDependencyResolverExtension(), importing.testRootDisposable)
     val service = TestDependencyProjectResolverService(libraryData, sdkData, dependencyToAddByModuleName)
-    myProject.registerServiceInstance(TestDependencyProjectResolverService::class.java, service)
+    importing.project.registerServiceInstance(TestDependencyProjectResolverService::class.java, service)
   }
 
   private fun prepareFakeSdk(): Pair<SdkDependency, ModuleSdkData> {
@@ -945,7 +964,7 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
     val sdkDependency = SdkDependency(SdkId("sdk-name", type.name))
     val jdk = ProjectJdkTable.getInstance().createSdk(sdkDependency.sdk.name, type)
     WriteAction.runAndWait<Throwable> {
-      ProjectJdkTable.getInstance().addJdk(jdk, testRootDisposable)
+      ProjectJdkTable.getInstance().addJdk(jdk, importing.testRootDisposable)
     }
     val sdkData = ModuleSdkData(sdkDependency.sdk.name)
     return Pair(sdkDependency, sdkData)

@@ -1,21 +1,30 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.quarantine.execution
 
-import com.intellij.gradle.testFramework.util.createBuildFile
-import com.intellij.gradle.testFramework.util.createSettingsFile
-import com.intellij.gradle.testFramework.util.importProject
+import com.intellij.gradle.testFramework.GradleTestVersions
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource
+import com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions
+import com.intellij.gradle.testFramework.importing.gradleImportingFixture
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
-import org.jetbrains.plugins.gradle.execution.GradleRunAnythingProviderTestCase
 import org.jetbrains.plugins.gradle.execution.assertCollection
+import org.jetbrains.plugins.gradle.execution.gradleRunAnythingProviderFixture
 import org.jetbrains.plugins.gradle.execution.not
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 
-class GradleRunAnythingProviderTest : GradleRunAnythingProviderTestCase() {
+@TestApplication
+@ParameterizedClass(name = "with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource(GradleTestVersions.BASE_GRADLE_VERSION)
+class GradleRunAnythingProviderTest(gradleVersion: String) {
 
-  override fun getTestsTempDir() = "tmp${System.currentTimeMillis()}"
+  private val importingFixture = gradleImportingFixture(gradleVersion) {
+    it.assumeGradleVersion = GradleImportingFixtureOptions.NO_VERSION_CHECK
+  }
+  private val runAnything by importingFixture.gradleRunAnythingProviderFixture()
 
   @Test
-  fun `test class completion`() {
+  fun `test class completion`(): Unit = with(runAnything) {
     createTestJavaClass("ClassA")
     createTestJavaClass("ClassB")
     createTestJavaClass("ClassC")
@@ -23,7 +32,7 @@ class GradleRunAnythingProviderTest : GradleRunAnythingProviderTestCase() {
     createTestJavaClass("ClassE")
     createTestJavaClass("ClassF")
     createTestJavaClass("ClassG")
-    importProject {
+    importing.importProject {
       withJavaPlugin()
       withJUnit4()
     }
@@ -68,19 +77,19 @@ class GradleRunAnythingProviderTest : GradleRunAnythingProviderTestCase() {
   }
 
   @Test
-  fun `test regular project`() {
+  fun `test regular project`(): Unit = with(runAnything) {
     withVariantsFor("") {
       assertCollection(it, getGradleOptions(), !getCommonTasks(), !getCommonTasks(":"))
     }
   }
 
   @Test
-  fun `test single project`() {
-    importProject {}
+  fun `test single project`(): Unit = with(runAnything) {
+    importing.importProject {}
     withVariantsFor("") {
       assertCollection(it, getGradleOptions(), getCommonTasks(), getCommonTasks(":"))
     }
-    importProject { withTask("my-task") }
+    importing.importProject { withTask("my-task") }
     withVariantsFor("") {
       assertCollection(it, getGradleOptions(), getCommonTasks(), getCommonTasks(":"))
       assertCollection(it, "my-task", ":my-task")
@@ -97,14 +106,14 @@ class GradleRunAnythingProviderTest : GradleRunAnythingProviderTestCase() {
   }
 
   @Test
-  fun `test multi-module project`() {
-    createBuildFile { withTask("taskP") }
-    createBuildFile("module") { withTask("taskM") }
-    createBuildFile("composite") { withTask("taskC") }
-    createBuildFile("composite/module") { withTask("taskCM") }
-    createSettingsFile { include("module").includeBuild("composite") }
-    createSettingsFile("composite") { include("module") }
-    importProject()
+  fun `test multi-module project`(): Unit = with(runAnything) {
+    importing.createBuildFile { withTask("taskP") }
+    importing.createBuildFile("module") { withTask("taskM") }
+    importing.createBuildFile("composite") { withTask("taskC") }
+    importing.createBuildFile("composite/module") { withTask("taskCM") }
+    importing.createSettingsFile { include("module").includeBuild("composite") }
+    importing.createSettingsFile("composite") { include("module") }
+    importing.importProject()
     withVariantsFor("") {
       assertCollection(it, getGradleOptions())
       assertCollection(it, getRootProjectTasks(), getRootProjectTasks(":"))
@@ -193,8 +202,8 @@ class GradleRunAnythingProviderTest : GradleRunAnythingProviderTestCase() {
   }
 
   @Test
-  fun `test running commands with build options and tasks arguments`() {
-    importProject {
+  fun `test running commands with build options and tasks arguments`(): Unit = with(runAnything) {
+    importing.importProject {
       withTask("taskWithArgs", "ArgsTask") {
         call("doLast") {
           call("println", code("myArgs"))
@@ -215,7 +224,7 @@ class GradleRunAnythingProviderTest : GradleRunAnythingProviderTestCase() {
         }
       }
 
-    if (isGradleAtLeast("9.6.0")) {
+    if (importing.isGradleAtLeast("9.6.0")) {
       executeAndWait("--unknown-option help")
         .assertExecutionTree {
           assertNode("failed") {
@@ -234,7 +243,7 @@ class GradleRunAnythingProviderTest : GradleRunAnythingProviderTestCase() {
         }
     }
 
-    if (isGradleAtLeast("7.0")) {
+    if (importing.isGradleAtLeast("7.0")) {
       executeAndWait("taskWithArgs")
         .assertExecutionTree {
           assertNode("failed") {
@@ -265,7 +274,7 @@ class GradleRunAnythingProviderTest : GradleRunAnythingProviderTestCase() {
         assertThat(it).matches(getExecutionOutputRegexString("taskWithArgs --my_args='test args' -q", "test args"))
       }
       .assertExecutionTreeNode(":taskWithArgs") {
-        assertEmpty(it) // tasks output routing is not available for quiet mode
+        assertThat(it).isNullOrEmpty() // tasks output routing is not available for quiet mode
       }
 
     // test known build CLI option before tasks and with task quoted argument with quote (")
