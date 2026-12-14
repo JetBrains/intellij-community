@@ -3585,17 +3585,17 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_44_http",
-    downloaded_file_path = "intellij-deps-java-atk-wrapper-271.44.jar",
-    sha256 = "58774c965276d1d8b8c75a97f7f4dda9589568f08fc8349e1a940e224960b32f",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.44/intellij-deps-java-atk-wrapper-271.44.jar",
+    name = "org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_45_http",
+    downloaded_file_path = "intellij-deps-java-atk-wrapper-271.45.jar",
+    sha256 = "286df4e4246d7bd346e23142703f897d237cd00a9c3e4a1e58e5cacd912b38f5",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.45/intellij-deps-java-atk-wrapper-271.45.jar",
 )
 
 http_file(
-    name = "org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_44-sources_http",
-    downloaded_file_path = "intellij-deps-java-atk-wrapper-271.44-sources.jar",
-    sha256 = "a011b83ceeccb473f409b45f134e08c79bfdbd49b87548dede20aecfc565ca29",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.44/intellij-deps-java-atk-wrapper-271.44-sources.jar",
+    name = "org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_45-sources_http",
+    downloaded_file_path = "intellij-deps-java-atk-wrapper-271.45-sources.jar",
+    sha256 = "8e7d2d9a7039daece86959c5793a9fac574af6f158ce954538972b93a1c2f7af",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.45/intellij-deps-java-atk-wrapper-271.45-sources.jar",
 )
 
 http_file(
