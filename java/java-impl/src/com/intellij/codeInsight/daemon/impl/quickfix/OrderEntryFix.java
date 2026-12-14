@@ -12,12 +12,10 @@ import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.DependencyScope;
-import com.intellij.openapi.roots.ExportableOrderEntry;
 import com.intellij.openapi.roots.ExternalLibraryDescriptor;
 import com.intellij.openapi.roots.ModuleFileIndex;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.OrderRootType;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
@@ -30,9 +28,13 @@ import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.packageDependencies.DependencyValidationManager;
 import com.intellij.platform.backend.workspace.WorkspaceModel;
+import com.intellij.platform.workspace.jps.entities.LibraryDependency;
 import com.intellij.platform.workspace.jps.entities.LibraryEntity;
 import com.intellij.platform.workspace.jps.entities.LibraryTableId;
+import com.intellij.platform.workspace.jps.entities.ModuleDependency;
+import com.intellij.platform.workspace.jps.entities.ModuleDependencyItem;
 import com.intellij.pom.java.JavaFeature;
+import com.intellij.projectModel.ModuleDependenciesGraphService;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiCompiledElement;
@@ -205,6 +207,7 @@ public abstract class OrderEntryFix implements IntentionAction, LocalQuickFix {
     Set<Library> withTestScope = new HashSet<>();
     ModuleFileIndex moduleFileIndex = ModuleRootManager.getInstance(currentModule).getFileIndex();
     var currentSnapshot = WorkspaceModel.getInstance(project).getCurrentSnapshot();
+    ModuleDependenciesGraphService graphService = ModuleDependenciesGraphService.getInstance(project);
     for (PsiMember aClass : allowedDependencies) {
       if (!facade.getResolveHelper().isAccessible(aClass, psiElement, ObjectUtils.tryCast(aClass, PsiClass.class))) continue;
       PsiFile psiFile = aClass.getContainingFile();
@@ -227,11 +230,12 @@ public abstract class OrderEntryFix implements IntentionAction, LocalQuickFix {
             librariesToAdd.putIfAbsent(library, qualifiedName) != null) {
           continue;
         }
-        OrderEntry entryForFile = moduleFileIndex.getOrderEntryForFile(virtualFile);
-        if (entryForFile != null) {
-          boolean testScopeLibraryInProduction = entryForFile instanceof ExportableOrderEntry exportableOrderEntry &&
-                                                 exportableOrderEntry.getScope() == DependencyScope.TEST &&
-                                                 !moduleFileIndex.isInTestSourceContent(refVFile);
+        List<ModuleDependencyItem> dependenciesWithFile = graphService.getDependenciesWithFile(currentModule, virtualFile);
+        if (!dependenciesWithFile.isEmpty()) {
+          // A module dependency has priority over a library dependency, as the file index had it.
+          ModuleDependencyItem dependency = ObjectUtils.notNull(ContainerUtil.find(dependenciesWithFile, item -> item instanceof ModuleDependency),
+                                                                dependenciesWithFile.getFirst());
+          boolean testScopeLibraryInProduction = hasTestScope(dependency) && !moduleFileIndex.isInTestSourceContent(refVFile);
           if (testScopeLibraryInProduction) {
             withTestScope.add(library);
           }
@@ -272,6 +276,12 @@ public abstract class OrderEntryFix implements IntentionAction, LocalQuickFix {
     }
 
     return result;
+  }
+
+  private static boolean hasTestScope(@NotNull ModuleDependencyItem dependency) {
+    var testScope = com.intellij.platform.workspace.jps.entities.DependencyScope.TEST;
+    return dependency instanceof ModuleDependency moduleDependency && moduleDependency.getScope() == testScope ||
+           dependency instanceof LibraryDependency libraryDependency && libraryDependency.getScope() == testScope;
   }
 
   private static @Nullable String getQualifiedName(@NotNull PsiJavaCodeReferenceElement reference,
