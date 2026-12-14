@@ -15,7 +15,6 @@
 
     <backgroundPostStartupActivity implementation="com.intellij.grazie.ide.notification.GrazieNotificationComponent"/>
     <postStartupActivity implementation="com.intellij.grazie.ide.LanguageLoadActivity$SpellingPreloader"/>
-    <postStartupActivity implementation="com.intellij.grazie.ide.LanguageLoadActivity$KnownPhrasePreloader"/>
     <postStartupActivity implementation="com.intellij.grazie.ide.LanguageLoadActivity$LanguageToolPreloader"/>
     <postStartupActivity implementation="com.intellij.grazie.ide.LanguageLoadActivity$DisambiguatorPreloader"/>
 

@@ -1,7 +1,5 @@
 package com.intellij.grazie.ide
 
-import ai.grazie.nlp.langs.Language
-import ai.grazie.rules.common.KnownPhrases
 import com.intellij.grazie.GrazieConfig
 import com.intellij.grazie.jlanguage.Lang
 import com.intellij.grazie.jlanguage.LangTool
@@ -30,13 +28,6 @@ internal abstract class LanguageLoadActivity : ProjectActivity {
     override suspend fun execute(project: Project) {
       GrazieSpellCheckerEngine.getInstance(project).ensureSpellerInitialized()
       SpellCheckerManager.getInstance(project)
-    }
-  }
-
-  internal class KnownPhrasePreloader : LanguageLoadActivity() {
-    override suspend fun execute(project: Project) {
-      GrazieSpellCheckerEngine.knownPhrases.computeIfAbsent(Language.ENGLISH) { KnownPhrases.forLanguage(Language.ENGLISH) }
-        .validPhrases("Bugfix")
     }
   }
 
