@@ -6,6 +6,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.util.ui.ImageUtil
 import com.intellij.util.ui.StartupUiUtil
+import com.intellij.util.ui.UIUtil
 import com.jetbrains.performancePlugin.remotedriver.waitFor
 import org.assertj.swing.awt.AWT.visibleCenterOf
 import org.assertj.swing.core.MouseButton
@@ -33,9 +34,15 @@ internal class InputEventsRobot(
 
   private val pressedModifiers = ConcurrentHashMap.newKeySet<Int>()
 
+  /** The time and the screen point of the last press of a click gesture, see [awaitNoMultiClickWith]. */
+  @Volatile
+  private var lastPress: Pair<Long, Point>? = null
+
   init {
     settings().apply {
-      delayBetweenEvents(500) // slow down input events so the UI can keep up (reduces test flakiness)
+      // Slows down input events so the UI can keep up (reduces test flakiness). A harness that waits for the UI itself
+      // sets a shorter pause with the system property.
+      delayBetweenEvents(Integer.getInteger(DELAY_BETWEEN_EVENTS_PROPERTY, DEFAULT_DELAY_BETWEEN_EVENTS_MS))
       simpleWaitForIdle(true)
       timeoutToFindPopup(1000)
     }
@@ -189,6 +196,7 @@ internal class InputEventsRobot(
     val keyboardModifiers = currentModifiers()
 
     moveMouse(window, clickPoint)
+    awaitNoMultiClickWith(window, clickPoint)
 
     // The clicks of one multi-click go out back to back, and the inter-event slowdown applies once, after
     // the whole gesture. Pausing between them makes a double-click stop being one: `ClickListener` derives
@@ -240,6 +248,23 @@ internal class InputEventsRobot(
 
   private fun pauseBetweenEvents() {
     pause(settings().delayBetweenEvents().toLong())
+  }
+
+  /**
+   * Waits until a press at [point] of [window] can no longer join the last click gesture into one multi-click.
+   *
+   * `ClickListener` counts presses at one point as a multi-click while they are less than
+   * `UIUtil.getMultiClickInterval()` apart. Two single clicks on one row then act as a double-click (AT-4667). A pause
+   * between events of the multi-click interval or longer covers this case, and a shorter pause needs this wait.
+   */
+  private fun awaitNoMultiClickWith(window: Window, point: Point) {
+    val screenPoint = Point(point).also { SwingUtilities.convertPointToScreen(it, window) }
+    lastPress?.let { (pressedAt, pressedPoint) ->
+      val distance = maxOf(Math.abs(pressedPoint.x - screenPoint.x), Math.abs(pressedPoint.y - screenPoint.y))
+      val wait = UIUtil.getMultiClickInterval() + 1 - (System.currentTimeMillis() - pressedAt)
+      if (distance <= MULTI_CLICK_DISTANCE && wait > 0) pause(wait)
+    }
+    lastPress = System.currentTimeMillis() to screenPoint
   }
 
   private fun waitForFocusOwner(): Component {
@@ -296,3 +321,11 @@ internal class InputEventsRobot(
 
   private val Component.windowAncestor: Window get() = checkNotNull(this as? Window ?: SwingUtilities.getWindowAncestor(this)) { "$this is detached from the window" }
 }
+
+/** The system property that sets the pause between input events in milliseconds. */
+private const val DELAY_BETWEEN_EVENTS_PROPERTY = "driver.robot.input.events.delay.ms"
+
+private const val DEFAULT_DELAY_BETWEEN_EVENTS_MS = 500
+
+/** Twice the distance within which `ClickListener` counts two presses as one place, so a rounding never matters. */
+private const val MULTI_CLICK_DISTANCE = 8
