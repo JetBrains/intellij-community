@@ -121,6 +121,10 @@ private class FakeStarter(private val fits: Boolean) : ShRunConfigurationStarter
   override suspend fun addCommand(command: String, workingDirectory: String, name: String, shell: String?) {
     throw UnsupportedOperationException()
   }
+
+  override suspend fun editCommand(command: String, workingDirectory: String, name: String, shell: String?) {
+    throw UnsupportedOperationException()
+  }
 }
 
 private class FakeRunner : ShRunner {

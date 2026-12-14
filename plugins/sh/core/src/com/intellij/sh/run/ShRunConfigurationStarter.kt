@@ -39,4 +39,11 @@ interface ShRunConfigurationStarter {
    * A frontend calls it through [ShRunConfigurationStarterApi].
    */
   suspend fun addCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?)
+
+  /**
+   * Finds the run configuration that [addCommand] gives the same arguments, or creates a new one, and opens it in the editor dialog.
+   * The OK button adds a new configuration as a saved configuration and selects it. The Cancel button adds nothing.
+   * A frontend calls it through [ShRunConfigurationStarterApi].
+   */
+  suspend fun editCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?)
 }

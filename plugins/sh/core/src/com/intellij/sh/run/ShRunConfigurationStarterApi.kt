@@ -24,6 +24,9 @@ interface ShRunConfigurationStarterApi : RemoteApi<Unit> {
    */
   suspend fun addCommand(projectId: ProjectId, command: String, workingDirectory: String, name: String, shell: String?)
 
+  /** Calls [ShRunConfigurationStarter.editCommand] of the project [projectId], with the [workingDirectory] as in [addCommand]. */
+  suspend fun editCommand(projectId: ProjectId, command: String, workingDirectory: String, name: String, shell: String?)
+
   companion object {
     /**
      * Resolves the API of the backend. A light session without a remote API gets the local service.

@@ -25,7 +25,8 @@ import java.nio.file.Path
 private val LOG = logger<ShMarkdownRunConfigurations>()
 
 /**
- * Gives a run of a Markdown code block its run configuration on the backend through [ShRunConfigurationStarterApi].
+ * Gives a run of a Markdown code block its run configuration on the backend through [ShRunConfigurationStarterApi],
+ * and opens that configuration in the editor dialog.
  * The runner of a code block does not suspend, so the service makes the calls in its own scope.
  * It makes them one by one in the order of the runs, so the Run widget selects the configuration of the last run.
  * A failed call goes to the log, and the code block still runs.
@@ -39,14 +40,19 @@ internal class ShMarkdownRunConfigurations(private val project: Project, corouti
       for (request in requests) {
         try {
           withContext(request.clientId.asContextElement()) {
-            ShRunConfigurationStarterApi.getInstance().addCommand(
-              project.projectId(), request.command, toProjectEnvironmentPath(request.workingDirectory), request.name, request.shell,
-            )
+            val api = ShRunConfigurationStarterApi.getInstance()
+            val workingDirectory = toProjectEnvironmentPath(request.workingDirectory)
+            if (request.edit) {
+              api.editCommand(project.projectId(), request.command, workingDirectory, request.name, request.shell)
+            }
+            else {
+              api.addCommand(project.projectId(), request.command, workingDirectory, request.name, request.shell)
+            }
           }
         }
         catch (e: Exception) {
           currentCoroutineContext().ensureActive()
-          LOG.warn("Cannot add the run configuration of a Markdown code block", e)
+          LOG.warn("Cannot add or edit the run configuration of a Markdown code block", e)
         }
       }
     }
@@ -57,7 +63,15 @@ internal class ShMarkdownRunConfigurations(private val project: Project, corouti
    * The [workingDirectory] is a path of the frontend, as the terminal of the code block uses it.
    */
   fun add(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?) {
-    requests.trySend(Request(command, workingDirectory, name, shell, ClientId.current))
+    requests.trySend(Request(command, workingDirectory, name, shell, ClientId.current, edit = false))
+  }
+
+  /**
+   * Queues the call of [ShRunConfigurationStarterApi.editCommand] with the arguments of [add] and returns at once.
+   * The queue keeps the order, so the dialog shows the configuration of an earlier run of the code block.
+   */
+  fun edit(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?) {
+    requests.trySend(Request(command, workingDirectory, name, shell, ClientId.current, edit = true))
   }
 
   /**
@@ -86,5 +100,6 @@ internal class ShMarkdownRunConfigurations(private val project: Project, corouti
     val name: @NlsSafe String,
     val shell: String?,
     val clientId: ClientId,
+    val edit: Boolean,
   )
 }

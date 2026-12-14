@@ -22,6 +22,17 @@ internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
   override fun isApplicable(language: Language?): Boolean =
     language != null && (language.`is`(ShLanguage.INSTANCE) || language.id == "PowerShell")
 
+  override fun hasRunConfiguration(): Boolean = true
+
+  override fun modifyRunConfiguration(command: String, project: Project, context: MarkdownRunnerContext) {
+    val fenceLanguage = context.fenceLanguage?.let(CodeFenceLanguageGuesser::languageOf)
+    context.withWorkingDirectory(project) { directory ->
+      project.service<ShMarkdownRunConfigurations>().edit(
+        command, toTerminalWorkingDirectory(project, directory), configurationName(context.sourceFileUrl, fenceLanguage), shellOf(fenceLanguage),
+      )
+    }
+  }
+
   override fun run(command: String, project: Project, context: MarkdownRunnerContext): Boolean {
     val selectedTerminalRunner = project.getService(ShSelectedTerminalRunner::class.java) ?: return false
     return runMarkdownCommandIfTrusted(project) {

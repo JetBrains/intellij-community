@@ -79,6 +79,12 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     return true
   }
 
+  /** The call does not hold [registrationMutex] while the modal dialog is open. */
+  override suspend fun editCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?) {
+    val settings = registrationMutex.withLock { findOrCreateCommandConfiguration(command, workingDirectory, name, shell) }
+    editInDialog(settings)
+  }
+
   /**
    * Opens [settings] in the editor dialog. OK saves a temporary configuration or adds and selects a new one.
    * Cancel discards the changes that the user has not applied. A new configuration that the Apply button registered stays in the list.

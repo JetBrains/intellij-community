@@ -21,6 +21,11 @@ internal class ShRunConfigurationStarterApiImpl : ShRunConfigurationStarterApi {
     project.serviceAsync<ShRunConfigurationStarter>().addCommand(command, toBackendPath(project, workingDirectory), name, shell)
   }
 
+  override suspend fun editCommand(projectId: ProjectId, command: String, workingDirectory: String, name: String, shell: String?) {
+    val project = projectId.findProjectOrNull() ?: return
+    project.serviceAsync<ShRunConfigurationStarter>().editCommand(command, toBackendPath(project, workingDirectory), name, shell)
+  }
+
   /** A directory in the spelling of the environment of the project becomes the path of the backend. Another directory is a path already. */
   private fun toBackendPath(project: Project, workingDirectory: String): String {
     return try {
