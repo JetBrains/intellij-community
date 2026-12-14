@@ -123,6 +123,18 @@ public final class JUnitDevMainKt {
       }
     }
 
+    List<String> javaRtSuffixes = Arrays.asList(File.separator + "idea_rt.jar",
+                                                File.separator + "intellij.java.rt.jar",
+                                                File.separator + "intellij.java.rt");
+    if (result != null) {
+      for (String s : testEntryPointClasspath.split(File.pathSeparator)) {
+        if (javaRtSuffixes.stream().anyMatch(s::endsWith)) {
+          result += File.pathSeparator + s;
+          break;
+        }
+      }
+    }
+
     return result;
   }
 }
