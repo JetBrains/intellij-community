@@ -507,9 +507,10 @@ private fun extraTexts(): List<Pair<String, String>> {
 private val INSERTIONS = listOf(
   "x", " ", "\n", ";", "{", "}", "(", ")", ",", "<", ">", "=", ".", "@A ", "\"", "'", "/*", "*/", "//", "/**", "\\",
   "a();", "int a = 1;", "{\n}", "\n}\n", "class B {}", "void m() {}", "\"\"\"\n", "->", "case 1:", "\u00e9",
+  "e", "L", "0x", "_", "\\u0041", "record", "yield", "sealed", "non",
 )
 
-/** Samples with many equal children: statements, fields, enum constants, array items, annotations and members. */
+/** Samples with many equal children: statements, fields, enum constants, array items, annotations and members, and leaves that the leaf reparse checks. */
 private val SAMPLES = listOf(
   """
   |class A {
@@ -572,6 +573,27 @@ private val SAMPLES = listOf(
   |    synchronized (this) { a(); }
   |    a(); // comment
   |    a(); // comment
+  |  }
+  |}
+  |""".trimMargin(),
+  // Leaves whose text the parser reads: comments and text blocks in declarations without ';', literals, unicode escapes and contextual keywords.
+  """
+  |class D {
+  |  String /* c */ s t
+  |  int /* a
+  |    b */ u v
+  |  String w = ""${'"'}
+  |    text
+  |    ""${'"'} x
+  |  long n = 0x1F + 1e5 + 1L + 'c' + '\u0041' + 07
+  |  record R(int x) {}
+  |  sealed interface S permits T {}
+  |  non-sealed class T implements S {}
+  |  void m() {
+  |    var v = yield;
+  |    int _ = 1;
+  |    Object o = switch (v) { case 1 -> { yield 2; } default -> 3; };
+  |    String q = "a\u0022b"; // c \u000a int z;
   |  }
   |}
   |""".trimMargin(),
