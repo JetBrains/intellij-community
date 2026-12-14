@@ -4,7 +4,6 @@ package com.intellij.collaboration.ui.codereview.editor
 import com.intellij.collaboration.async.cancelAndJoin
 import com.intellij.collaboration.async.collectScoped
 import com.intellij.collaboration.async.combineStateIn
-import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.ui.layout.SizeRestrictedSingleComponentLayout
 import com.intellij.collaboration.ui.util.DimensionRestrictions
 import com.intellij.diff.util.DiffUtil
@@ -30,6 +29,7 @@ import com.intellij.util.containers.CollectionFactory.createCustomHashingStrateg
 import com.intellij.util.containers.HashingStrategy
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -37,6 +37,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import javax.swing.JComponent
@@ -95,7 +96,7 @@ private suspend fun <VM : EditorMappedViewModel> EditorEx.doRenderInlays(
       //add new
       for (vm in list) {
         if (controllersByVmKey.containsKey(vm)) continue
-        controllersByVmKey[vm] = inlaysCs.launchNow {
+        controllersByVmKey[vm] = inlaysCs.launch(start = CoroutineStart.UNDISPATCHED) {
           controlInlay(vm, editor, rendererFactory)
         }
       }
