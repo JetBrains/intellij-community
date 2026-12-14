@@ -3,6 +3,8 @@ package com.intellij.platform.vcs.patch.shared.highlighting
 
 import com.intellij.openapi.diff.DiffColors
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
+import com.intellij.openapi.editor.colors.ColorKey
+import com.intellij.openapi.editor.colors.EditorColors
 import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
@@ -69,6 +71,13 @@ object PatchHighlighterColors {
    */
   @JvmField
   val CONTEXT_LINE: TextAttributesKey = createTextAttributesKey("PATCH_CONTEXT_LINE", TextAttributesKey.find("MARKDOWN_CODE_FENCE"))
+
+  /**
+   * The outline of the hunk lines, in the editor of a patch file and in a fence.
+   * Falls back to [EditorColors.INDENT_GUIDE_COLOR], a thin gray line in each scheme.
+   */
+  @JvmField
+  val HUNK_FRAME: ColorKey = ColorKey.createColorKeyWithFallback("PATCH_HUNK_FRAME", EditorColors.INDENT_GUIDE_COLOR)
 
   /**
    * Returns the attributes of [CONTEXT_LINE] in [scheme] with the background only.

@@ -15,6 +15,7 @@ internal class SegmentIterator(
   private var segmentIndex: Int,
   private var pieceIndex: Int,
   private val document: Document?,
+  private val lineBackgrounds: Boolean,
 ) : HighlighterIterator {
   private val segment: Segment
     get() = segments[segmentIndex]
@@ -22,9 +23,9 @@ internal class SegmentIterator(
   private val piece: Piece
     get() = segment.pieces[pieceIndex]
 
-  override fun getTextAttributes(): TextAttributes = piece.style.attributes
+  override fun getTextAttributes(): TextAttributes = piece.style.attributes(lineBackgrounds)
 
-  override fun getTextAttributesKeys(): Array<TextAttributesKey> = piece.style.keys
+  override fun getTextAttributesKeys(): Array<TextAttributesKey> = piece.style.keys(lineBackgrounds)
 
   override fun getStart(): Int = segment.start + piece.start
 
@@ -59,10 +60,10 @@ internal class SegmentIterator(
   }
 
   companion object {
-    fun at(segments: List<Segment>, offset: Int, document: Document?): SegmentIterator {
+    fun at(segments: List<Segment>, offset: Int, document: Document?, lineBackgrounds: Boolean): SegmentIterator {
       val segmentIndex = Segment.indexAt(segments, offset)
       val pieceIndex = segments.getOrNull(segmentIndex)?.let { PieceIterator.pieceIndexAt(it.pieces, offset - it.start) } ?: 0
-      return SegmentIterator(segments, segmentIndex, pieceIndex, document).also { it.skipForward() }
+      return SegmentIterator(segments, segmentIndex, pieceIndex, document, lineBackgrounds).also { it.skipForward() }
     }
   }
 }

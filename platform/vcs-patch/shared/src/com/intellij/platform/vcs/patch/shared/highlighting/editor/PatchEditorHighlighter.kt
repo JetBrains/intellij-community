@@ -16,11 +16,14 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLineKind
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkSection
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.LanguageHighlighters
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceIterator
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceStyle
 import com.intellij.platform.vcs.patch.shared.highlighting.syntax.PatchSyntaxHighlighter
+import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.platform.vcs.patch.lang.lexer.PatchLexer
 import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.ApiStatus
@@ -37,6 +40,8 @@ import java.util.IdentityHashMap
  * The background function is [PatchHighlighterColors.keyOf] of the line kind.
  * The backgrounds are text attributes. The first line break after a line also gets the background,
  * so the editor fills the line to the right edge.
+ * Each piece holds both variants of its style: with the line background and without it.
+ * In an editor that paints the backgrounds with [PatchHunkBackground], the iterator gives the variant without them.
  *
  * The language highlighter is the full [EditorHighlighter] of the file type from [EditorHighlighterFactory].
  * Thus a layered language such as HTML keeps its inner languages, and a TextMate file type works.
@@ -118,6 +123,14 @@ class PatchEditorHighlighter(
 
   private var visitedOldSegmentCount = 0
 
+  /** False when the editor paints the line backgrounds with [PatchHunkBackground]. */
+  @Volatile
+  private var lineBackgrounds = true
+
+  /** True when the pieces carry the backgrounds of the hunk lines. */
+  internal val hasLineBackgrounds: Boolean
+    get() = lineBackgrounds
+
   /** The number of hunk sections that the highlighter lexed since its creation. */
   @get:TestOnly
   val lexedSections: Int
@@ -145,6 +158,21 @@ class PatchEditorHighlighter(
 
   override fun setEditor(editor: HighlighterClient) {
     client = editor
+    if (PatchHunkBackground.isPaintedIn(editor)) setLineBackgrounds(false)
+  }
+
+  /**
+   * Gives the hunk lines their backgrounds, or leaves them out with a false [value].
+   * Each piece holds both variants of its style, so the change needs no walk.
+   * The method takes no lock, so the EDT does not wait for a walk of [setText] in a background read action.
+   */
+  internal fun setLineBackgrounds(value: Boolean) {
+    if (lineBackgrounds == value) return
+    lineBackgrounds = value
+    val client = client
+    if (client != null && segments.isNotEmpty() && !ApplicationManager.getApplication().isHeadlessEnvironment) {
+      UIUtil.invokeLaterIfNeeded { client.repaint(0, client.document.textLength) }
+    }
   }
 
   /**
@@ -186,7 +214,22 @@ class PatchEditorHighlighter(
   override fun getTextAttributesFontFamilies(): Set<FontFamilies> = fontFamilies
 
   override fun createIterator(startOffset: Int): HighlighterIterator =
-    SegmentIterator.at(segments, startOffset, client?.document)
+    SegmentIterator.at(segments, startOffset, client?.document, lineBackgrounds)
+
+  /**
+   * Returns the hunk line kind of the line that starts at [lineStart], or null for a line outside the body of a hunk section.
+   * The walk decides the bodies, so this kind agrees with the line backgrounds of the pieces.
+   * The no-newline marker belongs to the body, and it counts as a context line.
+   * It reads only the segments, so it needs no read lock.
+   */
+  internal fun hunkLineKindAt(lineStart: Int): HunkLineKind? {
+    val segments = segments
+    val segment = segments.getOrNull(Segment.indexAt(segments, lineStart))?.takeIf { it.key != null } ?: return null
+    val offset = lineStart - segment.start
+    val piece = segment.pieces.getOrNull(PieceIterator.pieceIndexAt(segment.pieces, offset))
+                  ?.takeIf { offset >= it.start && offset < it.end } ?: return null
+    return if (piece.tokenType == PatchTokenTypes.NO_NEWLINE_MARKER) HunkLineKind.CONTEXT else HunkLineKind.of(piece.tokenType)
+  }
 
   /**
    * Walks [text] and replaces the segments.

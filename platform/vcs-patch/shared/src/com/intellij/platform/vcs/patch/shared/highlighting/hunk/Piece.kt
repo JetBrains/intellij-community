@@ -9,7 +9,10 @@ import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColor
 import com.intellij.psi.tree.IElementType
 import org.jetbrains.annotations.ApiStatus
 
-/** A contiguous range of the text with one token type and one [style]. */
+/**
+ * A contiguous range of the text with one token type and one [style].
+ * [attributes] and [keys] are the variant with the line background.
+ */
 @ApiStatus.Internal
 class Piece(
   val start: Int,
@@ -25,7 +28,8 @@ class Piece(
 }
 
 /**
- * The attributes and the keys of a [Piece].
+ * The attributes and the keys of a [Piece] in two variants: with the line background and without it.
+ * A piece outside a hunk line has two equal variants.
  * [remap] computes the attributes again from the keys, so a change of the color scheme needs no lex.
  * With [backgroundUnder], the first key of [keys] is a line background under the attributes of the other keys.
  */
@@ -33,20 +37,35 @@ class Piece(
 class PieceStyle(
   attributes: TextAttributes,
   val keys: Array<TextAttributesKey>,
+  plainAttributes: TextAttributes,
+  val plainKeys: Array<TextAttributesKey>,
   private val backgroundUnder: Boolean = false,
 ) {
+  constructor(attributes: TextAttributes, keys: Array<TextAttributesKey>) : this(attributes, keys, attributes, keys)
+
   @Volatile
   var attributes: TextAttributes = attributes
     private set
 
+  @Volatile
+  var plainAttributes: TextAttributes = plainAttributes
+    private set
+
+  fun attributes(lineBackgrounds: Boolean): TextAttributes = if (lineBackgrounds) attributes else plainAttributes
+
+  fun keys(lineBackgrounds: Boolean): Array<TextAttributesKey> = if (lineBackgrounds) keys else plainKeys
+
   /**
-   * Sets the attributes from the keys in [scheme].
+   * Sets the attributes of both variants from their keys in [scheme].
    * A language highlighter derives the attributes of a token from its keys, so the result is equal to a new lex.
    */
   internal fun remap(scheme: EditorColorsScheme) {
-    attributes =
-      if (backgroundUnder) TextAttributes.merge(backgroundAttributes(scheme, keys[0]), attributesOf(scheme, keys.copyOfRange(1, keys.size)))
-      else attributesOf(scheme, keys)
+    plainAttributes = attributesOf(scheme, plainKeys)
+    attributes = when {
+      plainKeys === keys -> plainAttributes
+      backgroundUnder -> TextAttributes.merge(backgroundAttributes(scheme, keys[0]), attributesOf(scheme, plainKeys))
+      else -> attributesOf(scheme, keys)
+    }
   }
 
   internal companion object {

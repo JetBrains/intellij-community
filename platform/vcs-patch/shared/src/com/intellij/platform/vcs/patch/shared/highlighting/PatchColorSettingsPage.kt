@@ -76,5 +76,7 @@ internal class PatchColorSettingsPage : EditorHighlightingProvidingColorSettings
     AttributesDescriptor(VcsBundle.messagePointer("color.settings.patch.context.line"), PatchHighlighterColors.CONTEXT_LINE),
   )
 
-  override fun getColorDescriptors(): Array<ColorDescriptor> = ColorDescriptor.EMPTY_ARRAY
+  override fun getColorDescriptors(): Array<ColorDescriptor> = arrayOf(
+    ColorDescriptor(VcsBundle.messagePointer("color.settings.patch.hunk.frame"), PatchHighlighterColors.HUNK_FRAME, ColorDescriptor.Kind.FOREGROUND),
+  )
 }

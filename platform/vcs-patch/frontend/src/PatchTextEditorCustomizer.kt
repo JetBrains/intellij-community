@@ -2,15 +2,17 @@
 package com.intellij.platform.vcs.patch.frontend
 
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.impl.text.TextEditorCustomizer
+import com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchHunkBackground
 import com.intellij.platform.vcs.patch.lang.psi.PatchFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Hides the caret row background in the editor of a patch file.
+ * Hides the caret row background in the editor of a patch file, and paints the hunks as rounded blocks with [PatchHunkBackground].
  *
  * The background of the caret row hides the background of an added or a removed hunk line.
  */
@@ -18,7 +20,11 @@ internal class PatchTextEditorCustomizer : TextEditorCustomizer {
   override fun customize(textEditor: TextEditor, coroutineScope: CoroutineScope) {
     if (!PatchFile.hasPatchLanguage(textEditor.file)) return
     coroutineScope.launch(Dispatchers.EDT) {
-      textEditor.editor.settings.isCaretRowShown = false
+      val editor = textEditor.editor
+      editor.settings.isCaretRowShown = false
+      if (editor is EditorEx) {
+        PatchHunkBackground.install(editor)
+      }
     }
   }
 }

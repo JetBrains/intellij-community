@@ -32,7 +32,7 @@ internal class PieceListBuilder private constructor(val scheme: EditorColorsSche
     add(Piece(start, end, TokenType.WHITE_SPACE, tables.gapStyle))
   }
 
-  /** Adds a piece with the keys of [key] only, or with no key for a null [key]. */
+  /** Adds a piece with the keys of [key] only in both variants, or with no key for a null [key]. */
   fun add(start: Int, end: Int, tokenType: IElementType?, key: TextAttributesKey?) {
     if (start >= end) return
     add(Piece(start, end, tokenType, keyStyle(key)))
@@ -43,15 +43,22 @@ internal class PieceListBuilder private constructor(val scheme: EditorColorsSche
     add(Piece(start, end, tokenType, keysStyle(keys)))
   }
 
-  /** Adds a piece of a hunk line without a language token, with the keys of [backgroundKey] only. */
+  /** Adds a piece of a hunk line without a language token. Only the variant with the background has [backgroundKey]. */
   fun addLine(start: Int, end: Int, tokenType: IElementType?, backgroundKey: TextAttributesKey?) {
-    add(start, end, tokenType, backgroundKey)
+    if (start >= end) return
+    val style = tables.byBackground.getOrPut(backgroundKey) {
+      val with = keyStyle(backgroundKey)
+      val plain = keyStyle(null)
+      PieceStyle(with.attributes, with.keys, plain.attributes, plain.keys)
+    }
+    add(Piece(start, end, tokenType, style))
   }
 
   /**
    * Adds a language token piece over a line with [backgroundKey].
-   * The attributes are the attributes of [backgroundKey] under the token [attributes], and the keys are packed the same way.
-   * A null [backgroundKey] gives the token attributes and keys as they are.
+   * In the variant with the background, the attributes are the attributes of [backgroundKey] under the token [attributes],
+   * and the keys are packed the same way. The other variant has the token attributes and keys as they are.
+   * A null [backgroundKey] gives two equal variants.
    */
   fun addToken(
     start: Int,
@@ -65,7 +72,7 @@ internal class PieceListBuilder private constructor(val scheme: EditorColorsSche
     val style = tables.byToken.getOrPut(TokenStyle(backgroundKey, attributes, keys.asList())) {
       if (backgroundKey == null) PieceStyle(attributes, keys)
       else PieceStyle(TextAttributes.merge(PieceStyle.backgroundAttributes(scheme, backgroundKey), attributes),
-                      SyntaxHighlighterBase.pack(backgroundKey, keys), backgroundUnder = true)
+                      SyntaxHighlighterBase.pack(backgroundKey, keys), attributes, keys, backgroundUnder = true)
     }
     add(Piece(start, end, tokenType, style))
   }
@@ -103,6 +110,7 @@ internal class PieceListBuilder private constructor(val scheme: EditorColorsSche
     val gapStyle = PieceStyle(TextAttributes(), TextAttributesKey.EMPTY_ARRAY)
     val byKey = HashMap<TextAttributesKey?, PieceStyle>()
     val byKeys = HashMap<List<TextAttributesKey>, PieceStyle>()
+    val byBackground = HashMap<TextAttributesKey?, PieceStyle>()
     val byToken = HashMap<TokenStyle, PieceStyle>()
   }
 }
