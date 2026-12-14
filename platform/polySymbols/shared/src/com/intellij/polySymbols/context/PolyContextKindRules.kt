@@ -52,6 +52,8 @@ interface PolyContextKindRules {
     fun projectToolExecutables(projectToolExecutables: List<String>): EnablementRulesBuilder
     fun pkgManagerDependencies(packageManager: String, dependencies: List<String>): EnablementRulesBuilder
     fun pkgManagerDependencies(dependencies: Map<String, List<String>>): EnablementRulesBuilder
+    fun pkgManagerDependencies(packageManager: PolyContextPackageManagerId<*>, dependencies: List<String>): EnablementRulesBuilder =
+      pkgManagerDependencies(packageManager.id, dependencies)
     fun build(): EnablementRules
   }
 

@@ -13,9 +13,6 @@ import com.intellij.polySymbols.PolySymbolNamespace
 import com.intellij.polySymbols.PolySymbolQualifiedName
 import com.intellij.polySymbols.completion.PolySymbolCodeCompletionItem
 import com.intellij.polySymbols.context.PolyContext
-import com.intellij.polySymbols.context.PolyContext.Companion.PKG_MANAGER_NODE_PACKAGES
-import com.intellij.polySymbols.context.PolyContext.Companion.PKG_MANAGER_RUBY_GEMS
-import com.intellij.polySymbols.context.PolyContext.Companion.PKG_MANAGER_SYMFONY_BUNDLES
 import com.intellij.polySymbols.context.PolyContextKindRules
 import com.intellij.polySymbols.css.CSS_CLASSES
 import com.intellij.polySymbols.css.CSS_FUNCTIONS
@@ -315,11 +312,16 @@ internal fun Reference.codeCompletion(
   }
 }
 
+/** The package manager keys that the Web Types schema declares in `enable-when`. */
+private const val WEB_TYPES_NODE_PACKAGES = "node-packages"
+private const val WEB_TYPES_RUBY_GEMS = "ruby-gems"
+private const val WEB_TYPES_SYMFONY_BUNDLES = "symfony-bundles"
+
 internal fun EnablementRules.wrap(): PolyContextKindRules.EnablementRules =
   PolyContextKindRules.createEnablementRules {
-    pkgManagerDependencies(PKG_MANAGER_NODE_PACKAGES, nodePackages)
-    pkgManagerDependencies(PKG_MANAGER_RUBY_GEMS, rubyGems)
-    pkgManagerDependencies(PKG_MANAGER_SYMFONY_BUNDLES, symfonyBundles)
+    pkgManagerDependencies(WEB_TYPES_NODE_PACKAGES, nodePackages)
+    pkgManagerDependencies(WEB_TYPES_RUBY_GEMS, rubyGems)
+    pkgManagerDependencies(WEB_TYPES_SYMFONY_BUNDLES, symfonyBundles)
     pkgManagerDependencies(additionalProperties)
     projectToolExecutables(projectToolExecutables)
     fileExtensions(fileExtensions)

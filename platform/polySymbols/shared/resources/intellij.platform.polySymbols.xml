@@ -59,6 +59,12 @@
     <extensionPoint qualifiedName="com.intellij.polySymbols.contextSourceProximityProvider"
                     interface="com.intellij.polySymbols.context.PolyContextSourceProximityProvider"
                     dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.polySymbols.packageManager"
+                    interface="com.intellij.polySymbols.context.PolyContextPackageManager"
+                    dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.polySymbols.contextPackage"
+                    beanClass="com.intellij.polySymbols.context.impl.PolyContextPackageExtensionPoint"
+                    dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.polySymbols.matchCustomizerFactory"
                     interface="com.intellij.polySymbols.query.PolySymbolMatchCustomizerFactory"
                     dynamic="true"/>

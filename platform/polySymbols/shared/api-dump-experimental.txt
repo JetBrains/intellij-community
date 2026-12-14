@@ -419,11 +419,15 @@
 - a:get(java.lang.String):java.lang.String
 - *s:get(java.lang.String,com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):java.lang.String
 - *s:get(java.lang.String,com.intellij.psi.PsiElement):java.lang.String
+- *s:getPackageVersion(com.intellij.polySymbols.context.PolyContextPackage,com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):com.intellij.polySymbols.context.PolyContextPackageVersion
+- *s:getPackageVersion(com.intellij.polySymbols.context.PolyContextPackage,com.intellij.psi.PsiElement):com.intellij.polySymbols.context.PolyContextPackageVersion
 *f:com.intellij.polySymbols.context.PolyContext$Companion
 - f:create(java.util.Map):com.intellij.polySymbols.context.PolyContext
 - f:empty():com.intellij.polySymbols.context.PolyContext
 - f:get(java.lang.String,com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):java.lang.String
 - f:get(java.lang.String,com.intellij.psi.PsiElement):java.lang.String
+- f:getPackageVersion(com.intellij.polySymbols.context.PolyContextPackage,com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):com.intellij.polySymbols.context.PolyContextPackageVersion
+- f:getPackageVersion(com.intellij.polySymbols.context.PolyContextPackage,com.intellij.psi.PsiElement):com.intellij.polySymbols.context.PolyContextPackageVersion
 *:com.intellij.polySymbols.context.PolyContextChangeListener
 - *sf:Companion:com.intellij.polySymbols.context.PolyContextChangeListener$Companion
 - a:contextMayHaveChanged():V
@@ -470,9 +474,61 @@
 - a:fileExtensions(java.util.List):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
 - a:fileNamePatterns(java.util.List):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
 - a:ideLibraries(java.util.List):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
+- pkgManagerDependencies(com.intellij.polySymbols.context.PolyContextPackageManagerId,java.util.List):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
 - a:pkgManagerDependencies(java.lang.String,java.util.List):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
 - a:pkgManagerDependencies(java.util.Map):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
 - a:projectToolExecutables(java.util.List):com.intellij.polySymbols.context.PolyContextKindRules$EnablementRulesBuilder
+*f:com.intellij.polySymbols.context.PolyContextPackage
+- *sf:Companion:com.intellij.polySymbols.context.PolyContextPackage$Companion
+- <init>(com.intellij.polySymbols.context.PolyContextPackageManagerId,java.lang.String):V
+- f:component1():com.intellij.polySymbols.context.PolyContextPackageManagerId
+- f:component2():java.lang.String
+- f:copy(com.intellij.polySymbols.context.PolyContextPackageManagerId,java.lang.String):com.intellij.polySymbols.context.PolyContextPackage
+- bs:copy$default(com.intellij.polySymbols.context.PolyContextPackage,com.intellij.polySymbols.context.PolyContextPackageManagerId,java.lang.String,I,java.lang.Object):com.intellij.polySymbols.context.PolyContextPackage
+- equals(java.lang.Object):Z
+- f:getManager():com.intellij.polySymbols.context.PolyContextPackageManagerId
+- f:getName():java.lang.String
+- hashCode():I
+- *sf:register(com.intellij.openapi.project.Project,com.intellij.polySymbols.context.PolyContextPackage,com.intellij.openapi.Disposable):V
+- *sf:register(com.intellij.openapi.project.Project,com.intellij.polySymbols.context.PolyContextPackage,com.intellij.openapi.Disposable,Z):V
+*f:com.intellij.polySymbols.context.PolyContextPackage$Companion
+- f:register(com.intellij.openapi.project.Project,com.intellij.polySymbols.context.PolyContextPackage,com.intellij.openapi.Disposable):V
+- f:register(com.intellij.openapi.project.Project,com.intellij.polySymbols.context.PolyContextPackage,com.intellij.openapi.Disposable,Z):V
+- bs:register$default(com.intellij.polySymbols.context.PolyContextPackage$Companion,com.intellij.openapi.project.Project,com.intellij.polySymbols.context.PolyContextPackage,com.intellij.openapi.Disposable,Z,I,java.lang.Object):V
+*:com.intellij.polySymbols.context.PolyContextPackageManager
+- *sf:Companion:com.intellij.polySymbols.context.PolyContextPackageManager$Companion
+- sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
+- a:findPackages(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile,java.util.Set):com.intellij.polySymbols.context.PolyContextPackageManager$Result
+- a:getId():com.intellij.polySymbols.context.PolyContextPackageManagerId
+*f:com.intellij.polySymbols.context.PolyContextPackageManager$Companion
+*f:com.intellij.polySymbols.context.PolyContextPackageManager$FoundPackage
+- <init>(D,com.intellij.polySymbols.context.PolyContextPackageVersion):V
+- <init>(D,kotlin.jvm.functions.Function0):V
+- f:getProximity():D
+- f:getVersion():com.intellij.polySymbols.context.PolyContextPackageVersion
+*f:com.intellij.polySymbols.context.PolyContextPackageManager$Result
+- *sf:Companion:com.intellij.polySymbols.context.PolyContextPackageManager$Result$Companion
+- <init>(java.util.Map,java.util.Collection):V
+- *sf:empty():com.intellij.polySymbols.context.PolyContextPackageManager$Result
+- f:getModificationTrackers():java.util.Collection
+- f:getPackages():java.util.Map
+*f:com.intellij.polySymbols.context.PolyContextPackageManager$Result$Companion
+- f:empty():com.intellij.polySymbols.context.PolyContextPackageManager$Result
+*f:com.intellij.polySymbols.context.PolyContextPackageManagerId
+- *sf:Companion:com.intellij.polySymbols.context.PolyContextPackageManagerId$Companion
+- <init>(java.lang.String,java.lang.Class,kotlin.jvm.functions.Function2):V
+- *sf:create(java.lang.String,java.lang.Class,kotlin.jvm.functions.Function2):com.intellij.polySymbols.context.PolyContextPackageManagerId
+- f:createVersion(java.lang.String,Z):com.intellij.polySymbols.context.PolyContextPackageVersion
+- equals(java.lang.Object):Z
+- f:getId():java.lang.String
+- f:getVersionClass():java.lang.Class
+- hashCode():I
+- f:pkg(java.lang.String):com.intellij.polySymbols.context.PolyContextPackage
+*f:com.intellij.polySymbols.context.PolyContextPackageManagerId$Companion
+- f:create(java.lang.String,java.lang.Class,kotlin.jvm.functions.Function2):com.intellij.polySymbols.context.PolyContextPackageManagerId
+*:com.intellij.polySymbols.context.PolyContextPackageVersion
+- a:getRawVersion():java.lang.String
+- a:isInstalled():Z
 *:com.intellij.polySymbols.context.PolyContextProvider
 - isEnabled(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.psi.util.CachedValueProvider$Result
 - isEnabled(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):Z

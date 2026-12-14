@@ -31,6 +31,7 @@ interface PolyContextSourceProximityProvider {
 
     data object ProjectToolExecutable : SourceKind
 
+    @Deprecated("Implement PolyContextPackageManager to give the proximity and the version of a package manager dependency.")
     @ConsistentCopyVisibility
     data class PackageManagerDependency internal constructor(val name: String) : SourceKind
   }

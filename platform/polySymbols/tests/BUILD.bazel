@@ -59,6 +59,7 @@ jvm_library(
         "//platform/polySymbols/web",
         "//platform/polySymbols/testFramework",
         "//libraries/junit6",
+        "//platform/projectModel-api:projectModel",
     ],
 )
 ### auto-generated section `build intellij.platform.polySymbols.tests` end
