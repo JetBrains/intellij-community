@@ -326,7 +326,7 @@ public class PsiModificationTrackerTest {
     //don't store cached psi file into a local variable, otherwise it won't be gc-ed!
     int originalIdentity = identity(getCachedPsiFile(psiManager, file));
 
-    GCWatcher.tracking(getCachedPsiFile(psiManager, file)).ensureCollected();
+    GCWatcher.tracking(getCachedPsiFile(psiManager, file)).ensureCollectedWithinTimeout(5_000);
 
     // storing the current value into a local variable to ensure identity check is correct
     PsiFile newCachedFile = getCachedPsiFile(psiManager, file);
