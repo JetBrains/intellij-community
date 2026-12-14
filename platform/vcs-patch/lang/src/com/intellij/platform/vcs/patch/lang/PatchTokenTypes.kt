@@ -91,5 +91,5 @@ object PatchTokenTypes {
    * Its PSI element is [PatchFileSection].
    */
   @JvmField
-  internal val FILE_SECTION: IElementType = IElementType("FILE_SECTION", PatchLanguage)
+  internal val FILE_SECTION: IElementType = PatchBlockType("FILE_SECTION")
 }

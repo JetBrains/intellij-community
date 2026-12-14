@@ -183,6 +183,18 @@ class PatchLexer : LexerBase() {
 
 private const val SIGNATURE_LINE = "-- "
 
+/**
+ * Lexes [line] in the lexer [state]. Returns the state after the line, or null when [line] is not one token of [type].
+ * A line with a line break is more than one token.
+ */
+internal fun stateAfterLine(line: CharSequence, state: Int, type: IElementType): Int? {
+  val lexer = PatchLexer()
+  lexer.start(line, 0, line.length, state)
+  if (lexer.tokenType != type || lexer.tokenEnd != line.length) return null
+  lexer.advance()
+  return lexer.state
+}
+
 /** Returns the end of the line break at [index] of [text]: `\r\n` before [end] is one line break. */
 @ApiStatus.Internal
 fun lineBreakEnd(text: CharSequence, index: Int, end: Int): Int =

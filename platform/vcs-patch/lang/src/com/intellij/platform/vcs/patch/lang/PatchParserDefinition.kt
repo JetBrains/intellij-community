@@ -2,11 +2,13 @@
 package com.intellij.platform.vcs.patch.lang
 
 import com.intellij.extapi.psi.ASTWrapperPsiElement
+import com.intellij.lang.ASTFactory
 import com.intellij.lang.ASTNode
 import com.intellij.lang.ParserDefinition
 import com.intellij.lang.PsiParser
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.platform.vcs.patch.lang.lexer.PatchLexer
 import com.intellij.platform.vcs.patch.lang.parser.PatchParser
 import com.intellij.platform.vcs.patch.lang.psi.PatchFile
@@ -17,6 +19,7 @@ import com.intellij.platform.vcs.patch.lang.psi.util.isDiffstatLine
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 
@@ -48,4 +51,10 @@ internal class PatchParserDefinition : ParserDefinition {
   }
 
   override fun createFile(viewProvider: FileViewProvider): PsiFile = PatchFile(viewProvider)
+
+  /** Accepts a new run of line breaks only. A space or a tab in a run of line breaks makes a line. */
+  override fun reparseSpace(originalSpaceNode: ASTNode, newWhiteSpaceSequence: CharSequence): ASTNode? {
+    if (newWhiteSpaceSequence.isEmpty() || !newWhiteSpaceSequence.all(StringUtil::isLineBreak)) return null
+    return ASTFactory.leaf(TokenType.WHITE_SPACE, newWhiteSpaceSequence.toString())
+  }
 }
