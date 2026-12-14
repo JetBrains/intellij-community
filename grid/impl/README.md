@@ -68,5 +68,6 @@ Grid tests live in two modules. The dev run rules select the module.
 - `intellij.database.grid.tests` contains the other grid tests.
 
 Both modules keep the tests in `src/grid` and `src/run/ui/table`.
-CI runs them only from `DatabaseTestSuite.GridTestSuite`, so register each new class there.
+CI runs them through the group `DATABASE_TESTS_IN_TEAMCITY` of `intellij.database.tests.aggregator`. A run by hand uses `DatabaseTestSuites.GridTestSuite`.
+Register each new class in the group and in `GridTestSuite`. `DatabaseTestSuiteGroupTest` fails when the two lists differ, except for the classes in its exception lists.
 Run them with `./tests.cmd --module intellij.database.connectivity.tests --test '<class>'` or `./tests.cmd --module intellij.database.grid.tests --test '<class>'`.
