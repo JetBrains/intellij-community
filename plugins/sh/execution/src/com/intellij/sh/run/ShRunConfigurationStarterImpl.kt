@@ -14,6 +14,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
 import com.intellij.sh.parser.ShShebangParserUtil
 import com.intellij.sh.psi.ShFile
@@ -70,9 +71,15 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    * The caller holds [registrationMutex].
    */
   private suspend fun findOrCreateScriptFileConfiguration(file: PsiFile): RunnerAndConfigurationSettings? {
-    val script = readAction { readScriptFile(file) } ?: return null
+    val (script, existing) = readAction {
+      val script = readScriptFile(file) ?: return@readAction null
+      val existing = RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance()).firstOrNull {
+        val configuration = it.configuration as ShRunConfiguration
+        configuration.isExecuteScriptFile && ShRunConfigurationProducer.hasScriptFile(configuration, script.file)
+      }
+      script to existing
+    } ?: return null
     return withContext(Dispatchers.IO) {
-      val existing = script.existing
       val settings = existing ?: createScriptFileConfiguration(script)
       if (existing == null || existing.isTemporary && (existing.configuration as ShRunConfiguration).isInterpreterFromFile) {
         setInterpreter(settings.configuration as ShRunConfiguration, script)
@@ -95,11 +102,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     if (virtualFile is LightVirtualFile) return null
     val directory = virtualFile.parent ?: return null
 
-    val existing = RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance()).firstOrNull {
-      val configuration = it.configuration as ShRunConfiguration
-      configuration.isExecuteScriptFile && ShRunConfigurationProducer.hasScriptFile(configuration, virtualFile)
-    }
-    return ScriptFileContext(virtualFile.path, directory.path, virtualFile.presentableName, shebang, file is ShFile, existing)
+    return ScriptFileContext(virtualFile, directory.path, shebang, file is ShFile)
   }
 
   /** The first call in a project also creates the configuration template. */
@@ -248,10 +251,11 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
  * The [shebang] is `null` for a shell file without a shebang.
  */
 private class ScriptFileContext(
-  val path: String,
+  val file: VirtualFile,
   val directory: String,
-  val name: @NlsSafe String,
   val shebang: String?,
   val isShellFile: Boolean,
-  val existing: RunnerAndConfigurationSettings?,
-)
+) {
+  val path: String = file.path
+  val name: @NlsSafe String = file.presentableName
+}
