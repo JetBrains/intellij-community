@@ -21,7 +21,6 @@
   <!-- endregion -->
 
   <extensionPoints>
-    <extensionPoint qualifiedName="com.intellij.database.datagrid.objectNormalizerProvider" interface="com.intellij.database.datagrid.ObjectNormalizerProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.database.datagrid.formatterCreatorProvider" interface="com.intellij.database.datagrid.FormatterCreatorProvider" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.database.datagrid.extractorsHelper" interface="com.intellij.database.extractors.ExtractorsHelper" dynamic="true"/>
   </extensionPoints>
