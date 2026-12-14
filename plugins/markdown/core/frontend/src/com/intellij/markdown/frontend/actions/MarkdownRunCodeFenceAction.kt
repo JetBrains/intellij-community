@@ -36,6 +36,6 @@ internal class MarkdownRunCodeFenceAction : DumbAwareAction() {
     val host = InjectedLanguageManager.getInstance(element.project).getInjectionHost(element) ?: element
     val fence = PsiTreeUtil.getParentOfType(host, MarkdownCodeFence::class.java, false) ?: return null
     val language = fence.node.findChildByType(MarkdownTokenTypes.FENCE_LANG)?.psi ?: return null
-    return MarkdownLocalRunLineMarkerContributor().getInfo(language)?.actions?.singleOrNull()
+    return MarkdownLocalRunLineMarkerContributor.createRunAction(language)
   }
 }
