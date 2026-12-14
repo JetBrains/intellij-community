@@ -15,13 +15,14 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.DependencyScope;
-import com.intellij.openapi.roots.ExportableOrderEntry;
-import com.intellij.openapi.roots.ModuleRootManager;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.libraries.Library;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.workspace.jps.entities.LibraryDependency;
+import com.intellij.platform.workspace.jps.entities.ModuleDependency;
+import com.intellij.platform.workspace.jps.entities.ModuleDependencyItem;
 import com.intellij.pom.java.JavaFeature;
+import com.intellij.projectModel.ModuleDependenciesGraphService;
 import com.intellij.psi.JavaModuleGraphHelper;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
@@ -43,7 +44,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
@@ -169,15 +169,10 @@ public final class JavaModuleGraphUtil {
     Module fromModule = ModuleUtilCore.findModuleForPsiElement(from);
     if (fromModule == null) return false;
 
-    Set<OrderEntry> toEntries = new HashSet<>(ProjectFileIndex.getInstance(from.getProject())
-                                                .getOrderEntriesForFile(toFile));
-    if (toEntries.isEmpty()) return false;
-
-    OrderEntry[] entries = ModuleRootManager.getInstance(fromModule).getOrderEntries();
-    for (OrderEntry entry : entries) {
-      if (toEntries.contains(entry) && entry instanceof ExportableOrderEntry exportable) {
-        return exportable.isExported();
-      }
+    ModuleDependenciesGraphService graphService = ModuleDependenciesGraphService.getInstance(from.getProject());
+    for (ModuleDependencyItem dependency : graphService.getDependenciesWithFile(fromModule, toFile)) {
+      if (dependency instanceof LibraryDependency libraryDependency) return libraryDependency.getExported();
+      if (dependency instanceof ModuleDependency moduleDependency) return moduleDependency.getExported();
     }
     return false;
   }
