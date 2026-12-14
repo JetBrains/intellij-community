@@ -510,6 +510,62 @@ internal class LspWorkspaceSymbolTest {
     private val fakeLspIntegration by workspaceSymbolIntegrationFixture()
 
     @Test
+    fun `Go to Class accepts all type kinds from SymbolInformation`() = checkSymbolKinds(workspaceSymbols = false)
+
+    @Test
+    fun `Go to Class accepts all type kinds from WorkspaceSymbol`() = checkSymbolKinds(workspaceSymbols = true)
+
+    private fun checkSymbolKinds(workspaceSymbols: Boolean) = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("symbol_kinds.txt", "").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      serverSession.expectRequest(serverSession.WORKSPACE_SYMBOL, { it.query == "Test" }) {
+        val symbols = SymbolKind.entries.mapIndexed { index, symbolKind ->
+          SymbolInformation().apply {
+            name = "Test${symbolKind.name}"
+            kind = symbolKind
+            location = Location(fileUri, Range(Position(index, 0), Position(index, 1)))
+          }
+        }
+        if (workspaceSymbols) {
+          Either.forRight(symbols.map { symbol ->
+            WorkspaceSymbol().apply {
+              name = symbol.name
+              kind = symbol.kind
+              location = Either.forLeft(symbol.location)
+            }
+          })
+        }
+        else {
+          Either.forLeft(symbols)
+        }
+      }
+
+      val model = GotoClassModel2(project)
+      val popup = withContext(Dispatchers.EDT) {
+        ChooseByNamePopup.createPopup(project, model, null as PsiElement?, "")
+      }
+
+      try {
+        val results = withContext(Dispatchers.EDT) {
+          popup.calcPopupElements("Test", false)
+        }
+
+        serverSession.awaitExpected()
+        assertEquals(
+          listOf("TestClass", "TestEnum", "TestInterface", "TestObject", "TestStruct"),
+          results.map { checkNotNull((it as NavigationItem).name) }.sorted(),
+        )
+      }
+      finally {
+        withContext(Dispatchers.EDT) {
+          popup.close(false)
+        }
+      }
+    }
+
+    @Test
     fun `the model builds the full name from the container name`() = timeoutRunBlocking {
       val virtualFile = codeInsightFixture.configureByText("full_name.txt", "").virtualFile
       val serverSession = fakeLspIntegration.serverSession(virtualFile)
