@@ -114,7 +114,7 @@ open class SelfElementInfo internal constructor(
   }
 
   override fun liveVersionChanged(minVersion: Long) {
-    val stored = STATE_ACCESSOR.getVolatile(this)
+    val stored = _state
     val cleaned = PsiVersionedField.craftCleanedUp(stored, creationVersion, minVersion)
     if (cleaned !== stored) {
       STATE_ACCESSOR.compareAndSet(this, stored, cleaned)

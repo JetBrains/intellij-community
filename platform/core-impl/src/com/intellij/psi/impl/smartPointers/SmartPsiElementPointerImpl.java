@@ -150,13 +150,13 @@ public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPo
   }
 
   private @Nullable Reference<E> getCachedReference() {
-    return PsiVersionedField.get(ELEMENT.getVolatile(this), myCreationVersion);
+    return PsiVersionedField.get(myElement, myCreationVersion);
   }
 
   private void storeCachedReference(@Nullable Reference<E> reference) {
     long version = InternalPsiVersioning.getCurrentPsiVersion();
     while (true) {
-      Object stored = ELEMENT.getVolatile(this);
+      Object stored = myElement;
       Object updated = PsiVersionedField.craftNewValue(stored, myCreationVersion, version, reference);
       if (updated == stored) return;
       if (ELEMENT.compareAndSet(this, stored, updated)) {
@@ -170,7 +170,7 @@ public class SmartPsiElementPointerImpl<E extends PsiElement> implements SmartPo
 
   @Override
   public void liveVersionChanged(long minVersion) {
-    Object stored = ELEMENT.getVolatile(this);
+    Object stored = myElement;
     Object cleaned = PsiVersionedField.craftCleanedUp(stored, myCreationVersion, minVersion);
     if (cleaned != stored) {
       ELEMENT.compareAndSet(this, stored, cleaned);
