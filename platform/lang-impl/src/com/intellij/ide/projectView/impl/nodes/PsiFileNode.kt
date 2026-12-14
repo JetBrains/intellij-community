@@ -19,7 +19,6 @@ import com.intellij.openapi.fileTypes.FileTypeRegistry
 import com.intellij.openapi.fileTypes.FileTypes
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
-import com.intellij.openapi.roots.libraries.LibraryUtil
 import com.intellij.openapi.roots.ui.configuration.ProjectSettingsService
 import com.intellij.openapi.util.Comparing
 import com.intellij.openapi.util.Iconable
@@ -32,6 +31,9 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.ide.navigation.AsyncNavigatable
 import com.intellij.platform.ide.navigation.NavigationOptions
 import com.intellij.platform.ide.navigation.impl.IdeNavigationServiceExecutor
+import com.intellij.platform.workspace.jps.entities.LibraryEntity
+import com.intellij.platform.workspace.jps.entities.SdkEntity
+import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.pom.NavigatableWithText
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
@@ -136,9 +138,9 @@ open class PsiFileNode(project: Project?, value: PsiFile, viewSettings: ViewSett
     val jarRoot = jarRoot
     val project = project
     if (requestFocus && jarRoot != null && project != null && ProjectRootsUtil.isLibraryRoot(jarRoot, project)) {
-      val orderEntry = LibraryUtil.findLibraryEntry(jarRoot, project)
-      if (orderEntry != null) {
-        ProjectSettingsService.getInstance(project).openLibraryOrSdkSettings(orderEntry)
+      val libraryOrSdk = findLibraryOrSdk(jarRoot, project)
+      if (libraryOrSdk != null) {
+        openLibraryOrSdkSettings(ProjectSettingsService.getInstance(project), project, libraryOrSdk)
         return
       }
     }
@@ -153,18 +155,18 @@ open class PsiFileNode(project: Project?, value: PsiFile, viewSettings: ViewSett
     val jarRoot = jarRoot
     val project = project
     if (requestFocus && jarRoot != null && project != null) {
-      val orderEntry = readAction {
+      val libraryOrSdk = readAction {
         if (ProjectRootsUtil.isLibraryRoot(jarRoot, project)) {
-          LibraryUtil.findLibraryEntry(jarRoot, project)
+          findLibraryOrSdk(jarRoot, project)
         }
         else {
           null
         }
       }
-      if (orderEntry != null) {
+      if (libraryOrSdk != null) {
         val projectSettingsService = project.serviceAsync<ProjectSettingsService>()
         withContext(Dispatchers.EDT) {
-          projectSettingsService.openLibraryOrSdkSettings(orderEntry)
+          openLibraryOrSdkSettings(projectSettingsService, project, libraryOrSdk)
         }
         return
       }
@@ -265,6 +267,21 @@ open class PsiFileNode(project: Project?, value: PsiFile, viewSettings: ViewSett
     else {
       return null
     }
+  }
+}
+
+/**
+ * Returns the [LibraryEntity] or the [SdkEntity] that contains [file].
+ */
+private fun findLibraryOrSdk(file: VirtualFile, project: Project): WorkspaceEntity? {
+  val fileIndex = ProjectFileIndex.getInstance(project)
+  return fileIndex.findContainingLibraries(file).firstOrNull() ?: fileIndex.findContainingSdks(file).firstOrNull()
+}
+
+private fun openLibraryOrSdkSettings(service: ProjectSettingsService, project: Project, libraryOrSdk: WorkspaceEntity) {
+  when (libraryOrSdk) {
+    is LibraryEntity -> service.openLibrarySettings(project, libraryOrSdk)
+    is SdkEntity -> service.openSdkSettings(project, libraryOrSdk)
   }
 }
 
