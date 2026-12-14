@@ -86,10 +86,11 @@ internal open class GroupPatternBuilderImpl(
       additionalLastSegmentSymbol = matchPropertyOverrides?.build(),
     )
     val complexPatterns = content.toList()
+    val staticAndRequired = required && resolver == null && additionalScopes.isEmpty()
     return ComplexPattern(object : ComplexPatternConfigProvider {
       override fun getPatterns(): List<PolySymbolPattern> = complexPatterns
       override fun getOptions(queryExecutor: PolySymbolQueryExecutor, stack: PolySymbolQueryStack): ComplexPatternOptions = options
-      override val isStaticAndRequired: Boolean get() = false
+      override val isStaticAndRequired: Boolean get() = staticAndRequired
     })
   }
 }

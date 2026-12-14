@@ -53,7 +53,7 @@ internal open class PolySymbolPatternBuilderImpl : PolySymbolPatternBuilder {
     patterns += ComplexPattern(object : ComplexPatternConfigProvider {
       override fun getPatterns(): List<PolySymbolPattern> = complexPatterns
       override fun getOptions(queryExecutor: PolySymbolQueryExecutor, stack: PolySymbolQueryStack): ComplexPatternOptions = complexOptions
-      override val isStaticAndRequired: Boolean get() = false
+      override val isStaticAndRequired: Boolean get() = true
     })
   }
 
