@@ -1,39 +1,49 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.tooling.builder;
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import org.gradle.tooling.model.DomainObjectSet;
 import org.gradle.tooling.model.idea.IdeaModule;
 import org.gradle.tooling.model.idea.IdeaProject;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.GradleBuildScriptBuilder;
 import org.jetbrains.plugins.gradle.frameworkSupport.settingsScript.GradleSettingScriptBuilder;
 import org.jetbrains.plugins.gradle.model.web.WebConfiguration;
 import org.jetbrains.plugins.gradle.service.modelAction.GradleIdeaModelHolder;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
 import java.util.Arrays;
 import java.util.List;
 
 import static org.jetbrains.plugins.gradle.model.web.WebConfiguration.WarModel;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.jetbrains.plugins.gradle.tooling.builder.GradleModelBuilderFixtures.gradleModelBuilderFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Vladislav.Soroka
  */
-public class WebConfigurationBuilderImplTest extends AbstractModelBuilderTest {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+public class WebConfigurationBuilderImplTest {
 
-  public WebConfigurationBuilderImplTest(@NotNull String gradleVersion) {
-    super(gradleVersion);
+  private final TestFixture<GradleModelBuilderTestFixture> modelBuilderFixture;
+
+  public WebConfigurationBuilderImplTest(String gradleVersion) {
+    modelBuilderFixture = gradleModelBuilderFixture(gradleVersion);
   }
 
   @Test
   public void testWarManifestContent() {
+    GradleModelBuilderTestFixture modelBuilder = modelBuilderFixture.get();
     // Use a non-default charset (UTF-16) to verify custom encoding
-    createProjectFile("build.gradle", GradleBuildScriptBuilder.create(gradleVersion, false)
+    modelBuilder.createProjectFile("build.gradle", GradleBuildScriptBuilder.create(modelBuilder.getGradleVersion(), false)
       .applyPlugin("war")
       .addPostfix("""
           war {
@@ -46,7 +56,7 @@ public class WebConfigurationBuilderImplTest extends AbstractModelBuilderTest {
       .generate()
     );
 
-    GradleIdeaModelHolder models = runBuildAction(WebConfiguration.class);
+    GradleIdeaModelHolder models = modelBuilder.runBuildAction(WebConfiguration.class);
 
     DomainObjectSet<? extends IdeaModule> ideaModules = models.getRootModel(IdeaProject.class).getModules();
     assertEquals(1, ideaModules.size());
@@ -58,19 +68,19 @@ public class WebConfigurationBuilderImplTest extends AbstractModelBuilderTest {
     WarModel warModel = webConfiguration.getWarModels().getFirst();
 
     String manifestContent = warModel.getManifestContent();
-    assertNotNull("Manifest content should not be null", manifestContent);
-    assertTrue("Manifest content should contain the Implementation-Title attribute",
-               manifestContent.contains("Implementation-Title: Test Application"));
+    assertNotNull(manifestContent, "Manifest content should not be null");
+    assertTrue(manifestContent.contains("Implementation-Title: Test Application"), "Manifest content should contain the Implementation-Title attribute");
   }
 
   @Test
   public void testDefaultWarModel() {
-    createProjectFile("settings.gradle", GradleSettingScriptBuilder.create(gradleVersion, false)
+    GradleModelBuilderTestFixture modelBuilder = modelBuilderFixture.get();
+    modelBuilder.createProjectFile("settings.gradle", GradleSettingScriptBuilder.create(modelBuilder.getGradleVersion(), false)
       .include("project")
       .generate()
     );
-    createProjectFile("project/build.gradle", "");
-    createProjectFile("build.gradle", GradleBuildScriptBuilder.create(gradleVersion, false)
+    modelBuilder.createProjectFile("project/build.gradle", "");
+    modelBuilder.createProjectFile("build.gradle", GradleBuildScriptBuilder.create(modelBuilder.getGradleVersion(), false)
       .applyPlugin("war")
       .addPostfix("""
           configurations { moreLibs }
@@ -87,7 +97,7 @@ public class WebConfigurationBuilderImplTest extends AbstractModelBuilderTest {
       .generate()
     );
 
-    GradleIdeaModelHolder models = runBuildAction(WebConfiguration.class);
+    GradleIdeaModelHolder models = modelBuilder.runBuildAction(WebConfiguration.class);
 
     DomainObjectSet<? extends IdeaModule> ideaModules = models.getRootModel(IdeaProject.class).getModules();
     assertEquals(2, ideaModules.size());
@@ -99,7 +109,7 @@ public class WebConfigurationBuilderImplTest extends AbstractModelBuilderTest {
     WarModel warModel = webConfiguration.getWarModels().getFirst();
 
     String webAppDirPath = FileUtil.toSystemIndependentName(warModel.getWebAppDir().getAbsolutePath());
-    assertTrue("Expect", webAppDirPath.endsWith("src/main/webapp"));
+    assertTrue(webAppDirPath.endsWith("src/main/webapp"), "Expect");
 
     List<String> webResources = ContainerUtil.map(warModel.getWebResources(), it -> it.getFile().getName());
     assertEquals(Arrays.asList("MANIFEST.MF", "additionalWebInf", "rootContent"), webResources);

@@ -1,36 +1,46 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.tooling.builder;
 
+import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource;
 import com.intellij.gradle.testFramework.annotations.TargetVersions;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.gradle.tooling.model.DomainObjectSet;
 import org.gradle.tooling.model.idea.IdeaModule;
 import org.gradle.tooling.model.idea.IdeaProject;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.GradleBuildScriptBuilder;
 import org.jetbrains.plugins.gradle.model.scala.ScalaCompileOptions;
 import org.jetbrains.plugins.gradle.model.scala.ScalaModel;
 import org.jetbrains.plugins.gradle.service.modelAction.GradleIdeaModelHolder;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 
 import java.io.File;
 import java.util.Set;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.jetbrains.plugins.gradle.tooling.builder.GradleModelBuilderFixtures.gradleModelBuilderFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Vladislav.Soroka
  */
-public class ScalaModelBuilderImplTest extends AbstractModelBuilderTest {
+@TestApplication
+@ParameterizedClass(name = "{index}: with Gradle-{0}", quoteTextArguments = false)
+@GradleImportingVersionsSource
+public class ScalaModelBuilderImplTest {
 
-  public ScalaModelBuilderImplTest(@NotNull String gradleVersion) {
-    super(gradleVersion);
+  private final TestFixture<GradleModelBuilderTestFixture> modelBuilderFixture;
+
+  public ScalaModelBuilderImplTest(String gradleVersion) {
+    modelBuilderFixture = gradleModelBuilderFixture(gradleVersion);
   }
 
   @Test
   public void testScalaModel() {
-    createProjectFile("build.gradle", GradleBuildScriptBuilder.create(gradleVersion, false)
+    GradleModelBuilderTestFixture modelBuilder = modelBuilderFixture.get();
+    modelBuilder.createProjectFile("build.gradle", GradleBuildScriptBuilder.create(modelBuilder.getGradleVersion(), false)
       .applyPlugin("scala")
       .withMavenCentral()
       .addImplementationDependency("org.scala-lang:scala-library:2.11.0")
@@ -47,7 +57,7 @@ public class ScalaModelBuilderImplTest extends AbstractModelBuilderTest {
       .generate()
     );
 
-    GradleIdeaModelHolder models = runBuildAction(ScalaModel.class);
+    GradleIdeaModelHolder models = modelBuilder.runBuildAction(ScalaModel.class);
 
     DomainObjectSet<? extends IdeaModule> ideaModules = models.getRootModel(IdeaProject.class).getModules();
     assertEquals(1, ideaModules.size());
@@ -63,7 +73,8 @@ public class ScalaModelBuilderImplTest extends AbstractModelBuilderTest {
   @Test
   @TargetVersions("6.4+")
   public void testScalaModelWithScalaCompilerPlugins() {
-    createProjectFile("build.gradle", GradleBuildScriptBuilder.create(gradleVersion, false)
+    GradleModelBuilderTestFixture modelBuilder = modelBuilderFixture.get();
+    modelBuilder.createProjectFile("build.gradle", GradleBuildScriptBuilder.create(modelBuilder.getGradleVersion(), false)
       .applyPlugin("scala")
       .withMavenCentral()
       .addImplementationDependency("org.scala-lang:scala-library:2.13.14")
@@ -71,7 +82,7 @@ public class ScalaModelBuilderImplTest extends AbstractModelBuilderTest {
       .generate()
     );
 
-    GradleIdeaModelHolder models = runBuildAction(ScalaModel.class);
+    GradleIdeaModelHolder models = modelBuilder.runBuildAction(ScalaModel.class);
 
     DomainObjectSet<? extends IdeaModule> ideaModules = models.getRootModel(IdeaProject.class).getModules();
     assertEquals(1, ideaModules.size());
