@@ -46,6 +46,16 @@ public interface OptionPaneRenderer {
                              @NotNull Project project);
 
   /**
+   * Renders the pane of a dialog that asks the user once, such as the options of a fix or the questions of a refactoring.
+   * Unlike {@link #render(OptionController, Supplier, Disposable, Project)}, it adds "Select all" and "Unselect all" under each list of
+   * checkboxes: two or more checkboxes and nothing else in one group or in the pane.
+   */
+  default @NotNull JComponent renderWithAdditionalCustomization(@NotNull OptionController controller, @NotNull Supplier<@NotNull OptPane> pane,
+                                                                @NotNull Disposable parent, @NotNull Project project) {
+    return render(controller, pane, parent, project);
+  }
+
+  /**
    * @param tool    inspection tool
    * @param parent  parent disposable
    * @param project context project

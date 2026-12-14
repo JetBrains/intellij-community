@@ -43,6 +43,7 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.wm.IdeFocusManager
+import com.intellij.refactoring.RefactoringBundle
 import com.intellij.ui.CheckBoxList
 import com.intellij.ui.CheckBoxListListener
 import com.intellij.ui.HyperlinkLabel
@@ -80,6 +81,7 @@ import com.intellij.ui.layout.ComponentPredicate
 import com.intellij.util.applyIf
 import com.intellij.util.ui.JBDimension
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.UIUtil.setEnabledRecursively
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
@@ -100,11 +102,16 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
 
   /**
    * @param refreshPane renders the whole pane again. See [CustomComponentExtensionWithSwingRenderer.render].
+   * @param selectAllButtons adds "Select all" and "Unselect all" under each list of checkboxes, see [renderSelectAllButtons]
    */
   private data class RendererContext(val controller: OptionController,
                                      val parent: Disposable,
                                      val project: Project,
+                                     val selectAllButtons: Boolean,
                                      val refreshPane: Runnable) {
+    /** The checkboxes of the pane by bindId. */
+    val checkBoxes: MutableMap<String, JBCheckBox> = HashMap()
+
     fun getOption(bindId: String): Any? = controller.getOption(bindId)
     fun setOption(bindId: String, value: Any) {
       controller.setOption(bindId, value)
@@ -132,7 +139,18 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
   override fun render(controller: OptionController,
                       pane: Supplier<OptPane>,
                       parent: Disposable,
-                      project: Project): JComponent {
+                      project: Project): JComponent = render(controller, pane, parent, project, selectAllButtons = false)
+
+  override fun renderWithAdditionalCustomization(controller: OptionController,
+                                                 pane: Supplier<OptPane>,
+                                                 parent: Disposable,
+                                                 project: Project): JComponent = render(controller, pane, parent, project, selectAllButtons = true)
+
+  private fun render(controller: OptionController,
+                     pane: Supplier<OptPane>,
+                     parent: Disposable,
+                     project: Project,
+                     selectAllButtons: Boolean): JComponent {
     lateinit var contentPlaceholder: Placeholder
     val holder = panel {
       row {
@@ -147,11 +165,13 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
       contentDisposable?.let { Disposer.dispose(it) }
       val disposable = Disposer.newDisposable(parent)
       contentDisposable = disposable
-      val context = RendererContext(controller, disposable, project) { renderContent() }
+      val context = RendererContext(controller, disposable, project, selectAllButtons) { renderContent() }
       contentPlaceholder.component = panel {
-        pane.get().components.forEachIndexed { i, component ->
+        val components = pane.get().components
+        components.forEachIndexed { i, component ->
           render(component, context, i == 0, component.hasBottomGap)
         }
+        renderSelectAllButtons(components, context)
       }
       context.groupRadioButtons()
     }
@@ -183,6 +203,7 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
             .apply { if (isFirst) topGap(TopGap.SMALL) }
           indent {
             component.children.forEachIndexed { i, child -> render(child, context, i == 0, i == component.children.lastIndex) }
+            renderSelectAllButtons(component.children, context)
           }
         }
       }
@@ -267,6 +288,32 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
     }
   }
 
+  /**
+   * Adds "Select all" and "Unselect all" under [components] when they are a list of checkboxes: two or more checkboxes and nothing else.
+   * The buttons change only these checkboxes. A checkbox under one of them keeps its state.
+   *
+   * For example, the buttons stand under the first group, and not under the second:
+   * ```
+   * Members to be pulled up         Options
+   *   [x] foo()                       [x] Use getters
+   *         [ ] Make abstract         Prefix: [my]
+   *   [ ] bar()
+   * ```
+   * "Select all" chooses `foo()` and `bar()`. It does not change "Make abstract".
+   */
+  private fun Panel.renderSelectAllButtons(components: List<OptRegularComponent>, context: RendererContext) {
+    if (!context.selectAllButtons || components.size < 2 || components.any { it !is OptCheckbox }) return
+    val bindIds = components.map { (it as OptCheckbox).bindId }
+    fun selectAll(selected: Boolean) {
+      bindIds.forEach { context.checkBoxes[it]?.isSelected = selected }
+    }
+    // No mnemonics: a form can have several lists, and their buttons would have the same mnemonics.
+    row {
+      button(UIUtil.removeMnemonic(RefactoringBundle.message("select.all.button"))) { selectAll(true) }
+      button(UIUtil.removeMnemonic(RefactoringBundle.message("unselect.all.button"))) { selectAll(false) }
+    }
+  }
+
   private fun Panel.renderOptRow(component: OptRegularComponent, context: RendererContext, withBottomGap: Boolean = false) {
     val splitLabel = component.splitLabel
     val nestedInRow = component.nestedInRow
@@ -330,6 +377,7 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
         is OptCheckbox -> {
           checkBox(component.label.label())
             .selected(context.getOption(component.bindId) as Boolean)
+            .applyToComponent { context.checkBoxes[component.bindId] = this }
             .onChanged { context.setOption(component.bindId, it.isSelected) }
         }
 

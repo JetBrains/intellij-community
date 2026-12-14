@@ -216,6 +216,47 @@ public class UiDslOptPaneRendererTest {
     assertEquals(4, integerFields.size());
   }
 
+  private static class MyCheckboxListInspection extends LocalInspectionTool {
+    public boolean foo = false;
+    public boolean makeAbstract = false;
+    public boolean bar = true;
+    public boolean useGetters = false;
+    public String prefix = "my";
+
+    @Override
+    public @NotNull OptPane getOptionsPane() {
+      return pane(
+        group("Members", checkbox("foo", "foo()", checkbox("makeAbstract", "Make abstract")), checkbox("bar", "bar()")),
+        group("Options", checkbox("useGetters", "Use getters"), string("prefix", "Prefix:"))
+      );
+    }
+  }
+
+  @Test
+  public void testSelectAllButtonsUnderListOfCheckboxes() {
+    MyCheckboxListInspection inspection = new MyCheckboxListInspection();
+    JComponent component = new UiDslOptPaneRenderer().renderWithAdditionalCustomization(inspection.getOptionController(), inspection::getOptionsPane,
+                                                                                        myDisposable, ProjectManager.getInstance().getDefaultProject());
+    List<JButton> buttons = UIUtil.findComponentsOfType(component, JButton.class);
+    assertEquals(List.of("Select all", "Unselect all"), ContainerUtil.map(buttons, JButton::getText));
+
+    buttons.get(0).doClick();
+    assertEquals("foo=true, makeAbstract=false, bar=true, useGetters=false", checkboxValues(inspection));
+    buttons.get(1).doClick();
+    assertEquals("foo=false, makeAbstract=false, bar=false, useGetters=false", checkboxValues(inspection));
+  }
+
+  @Test
+  public void testNoSelectAllButtonsInInspectionSettings() {
+    JComponent component = render(new MyCheckboxListInspection());
+    assertEquals(List.of(), UIUtil.findComponentsOfType(component, JButton.class));
+  }
+
+  private static @NotNull String checkboxValues(@NotNull MyCheckboxListInspection inspection) {
+    return "foo=" + inspection.foo + ", makeAbstract=" + inspection.makeAbstract + ", bar=" + inspection.bar +
+           ", useGetters=" + inspection.useGetters;
+  }
+
   private @NotNull JComponent render(InspectionProfileEntry inspection) {
     return new UiDslOptPaneRenderer().render(inspection.getOptionController(), inspection.getOptionsPane(),
                                              myDisposable, ProjectManager.getInstance().getDefaultProject());

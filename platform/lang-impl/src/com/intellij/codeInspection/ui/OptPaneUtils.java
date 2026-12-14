@@ -9,7 +9,10 @@ import com.intellij.codeInspection.options.OptionContainer;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogBuilder;
 import com.intellij.openapi.util.NlsContexts;
+import com.intellij.ui.ScreenUtil;
+import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.containers.ContainerUtil;
+import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -19,10 +22,14 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JList;
 import javax.swing.text.JTextComponent;
+import java.awt.Dimension;
 import java.util.function.Supplier;
 
 @ApiStatus.Experimental
 public final class OptPaneUtils {
+  /** The part of the screen height that a form takes at most, see {@link #createScrollPane}. */
+  private static final double MAX_SCREEN_PART = 0.7;
+
   /**
    * Shows UI dialog to edit the specified {@link OptionContainer}.
    *
@@ -65,8 +72,8 @@ public final class OptPaneUtils {
     if (helpId != null) {
       builder.setHelpId(helpId);
     }
-    JComponent component = OptionPaneRenderer.getInstance().render(data.getOptionController(), paneSupplier, builder, project);
-    builder.setCenterPanel(component);
+    JComponent component = OptionPaneRenderer.getInstance().renderWithAdditionalCustomization(data.getOptionController(), paneSupplier, builder, project);
+    builder.setCenterPanel(createScrollPane(component));
     JComponent toFocus = UIUtil.uiTraverser(component)
       .filter(JComponent.class)
       .find(c -> c instanceof JTextComponent || c instanceof JComboBox<?> || c instanceof AbstractButton || c instanceof JList<?>);
@@ -76,5 +83,24 @@ public final class OptPaneUtils {
     if (builder.showAndGet()) {
       onSuccess.run();
     }
+  }
+
+  /**
+   * A form taller than {@link #MAX_SCREEN_PART} of the screen scrolls, so the buttons of the dialog stay on the screen.
+   * A lower form keeps its own height and shows no scroll bar.
+   */
+  private static @NotNull JComponent createScrollPane(@NotNull JComponent component) {
+    JBScrollPane scrollPane = new JBScrollPane(component) {
+      @Override
+      public Dimension getPreferredSize() {
+        Dimension size = super.getPreferredSize();
+        int maxHeight = (int)(ScreenUtil.getMainScreenBounds().height * MAX_SCREEN_PART);
+        if (size.height <= maxHeight) return size;
+        // The vertical scroll bar takes a part of the width, so the form gets it back and needs no horizontal scroll bar.
+        return new Dimension(size.width + getVerticalScrollBar().getPreferredSize().width, maxHeight);
+      }
+    };
+    scrollPane.setBorder(JBUI.Borders.empty());
+    return scrollPane;
   }
 }
