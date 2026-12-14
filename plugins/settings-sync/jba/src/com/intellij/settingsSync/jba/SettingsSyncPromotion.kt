@@ -3,6 +3,7 @@ package com.intellij.settingsSync.jba
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.invokeLater
 import com.intellij.openapi.options.Configurable
+import com.intellij.openapi.options.ex.ConfigurableWrapper
 import com.intellij.openapi.options.newEditor.SettingsDialogListener
 import com.intellij.openapi.options.newEditor.SettingsEditor
 import com.intellij.openapi.options.newEditor.SettingsTreeView
@@ -41,19 +42,26 @@ class SettingsSyncPromotion : SettingsDialogListener {
       Disposer.dispose(gotItTooltip)
       return  // It was already shown once
     }
+
+    val settingsTree = settingsEditor.treeView.tree
+    // Match by the extension point ID: a display name can create a configurable or load a bundle of an unloaded plugin.
+    fun findSettingsSyncPath(): TreePath? =
+      TreeUtil.treePathTraverser(settingsTree).find { path ->
+        (getConfigurable(path) as? ConfigurableWrapper)?.extensionPoint?.id == SETTINGS_SYNC_CONFIGURABLE_ID
+      }
+
+    val settingsSyncPath = findSettingsSyncPath()
+    if (settingsSyncPath == null) {
+      Disposer.dispose(gotItTooltip)
+      return
+    }
+
     // mark it as shown, to not show it again, not depending on the way how it is closed
     Disposer.register(gotItTooltip) { gotItTooltip.gotIt() }
-
     promotionShownThisSession = true
-    val settingsTree = settingsEditor.treeView.tree
-    val settingsSyncPath = TreeUtil.treePathTraverser(settingsTree).find { path ->
-      val configurable = getConfigurable(path)
-      configurable?.displayName == SettingsSyncBundle.message("title.settings.sync")
-    } ?: return
-    val settingsSyncConfigurable = getConfigurable(settingsSyncPath)!!
-
     settingsTree.scrollPathToVisible(settingsSyncPath)
 
+    var lastPoint: Point? = null
     gotItTooltip
       .withHeader(SettingsSyncBundle.message("promotion.in.settings.header"))
       .withButtonLabel(SettingsSyncBundle.message("promotion.in.settings.open"))
@@ -62,15 +70,19 @@ class SettingsSyncPromotion : SettingsDialogListener {
       }
       .withGotItButtonAction {
         invokeLater(ModalityState.stateForComponent(settingsEditor)) {
-          settingsEditor.select(settingsSyncConfigurable)
+          findSettingsSyncPath()?.let(::getConfigurable)?.let(settingsEditor::select)
         }
         SettingsSyncEventsStatistics.PROMOTION_IN_SETTINGS.log(SettingsSyncEventsStatistics.PromotionInSettingsEvent.GO_TO_SETTINGS_SYNC)
       }
       .withPosition(Balloon.Position.atRight)
       .show(settingsTree) { _, _ ->
-        val pathBounds = settingsTree.getPathBounds(settingsSyncPath) ?: error("Failed to get bounds for path: $settingsSyncPath")
-        val x = pathBounds.x + min(pathBounds.width, JBUI.scale(150))
-        Point(x, pathBounds.y + pathBounds.height / 2)
+        // The tree can reload while the tooltip is open, so the path may have no bounds temporarily.
+        val pathBounds = findSettingsSyncPath()?.let(settingsTree::getPathBounds)
+        if (pathBounds != null) {
+          val x = pathBounds.x + min(pathBounds.width, JBUI.scale(150))
+          lastPoint = Point(x, pathBounds.y + pathBounds.height / 2)
+        }
+        lastPoint ?: Point(0, 0)
       }
 
     SettingsSyncEventsStatistics.PROMOTION_IN_SETTINGS.log(SettingsSyncEventsStatistics.PromotionInSettingsEvent.SHOWN)
@@ -99,6 +111,8 @@ class SettingsSyncPromotion : SettingsDialogListener {
   }
 
   companion object {
+    private const val SETTINGS_SYNC_CONFIGURABLE_ID = "settings.sync"
+
     var promotionShownThisSession = false
   }
 }
