@@ -67,9 +67,9 @@ internal class DevDistSelectionTest {
 
   @Test
   fun `distribution without a runtime module repository wins a tie`() {
-    val candidates = listOf(candidate("build_runtime_module_repository", runtimeModuleRepository = true), candidate("idea"))
+    val candidates = listOf(candidate("idea_with_embedded_client", runtimeModuleRepository = true), candidate("idea"))
     assertEquals("idea", select(candidates)?.name)
-    assertEquals("build_runtime_module_repository", select(candidates, runtimeModuleRepository = true)?.name)
+    assertEquals("idea_with_embedded_client", select(candidates, runtimeModuleRepository = true)?.name)
   }
 
   @Test
