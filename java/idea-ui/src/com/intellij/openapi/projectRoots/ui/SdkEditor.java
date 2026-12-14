@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.projectRoots.ui;
 
 import com.intellij.ide.JavaUiBundle;
@@ -223,6 +223,11 @@ public class SdkEditor implements Configurable, Place.Navigator {
 
   public void setNewSdkName(String name) {
     myModifiedName = name;
+    if (Objects.equals(mySdk.getName(), name)) return;
+
+    SdkModificator sdkModificator = mySdk.getSdkModificator();
+    sdkModificator.setName(name);
+    sdkModificator.applyChangesWithoutWriteAction();
   }
 
   public @NlsSafe String getActualSdkName() {
