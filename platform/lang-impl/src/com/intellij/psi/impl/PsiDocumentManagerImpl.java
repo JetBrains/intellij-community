@@ -18,6 +18,7 @@ import com.intellij.openapi.util.Segment;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.AbstractFileViewProvider;
 import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.impl.source.PostprocessReformattingAspect;
@@ -102,9 +103,10 @@ public final class PsiDocumentManagerImpl extends PsiDocumentManagerBase {
                                                @NotNull List<? extends BooleanRunnable> reparseInjectedProcessors,
                                                @NotNull DocumentCommitKind commitKind) {
     boolean success = super.finishCommitWithPublishing(document, finishProcessors, reparseInjectedProcessors, commitKind);
-    PsiFile file = getCachedPsiFile(document);
-    if (file != null) {
-      InjectedLanguageManagerImpl.clearInvalidInjections(file);
+    for (FileViewProvider viewProvider : getCachedViewProviders(document)) {
+      for (PsiFile file : ((AbstractFileViewProvider)viewProvider).getCachedPsiFiles()) {
+        InjectedLanguageManagerImpl.clearInvalidInjections(file);
+      }
     }
     if (ApplicationManager.getApplication().isWriteAccessAllowed()) { // can be false for non-physical PSI
       InjectedLanguageManagerImpl.disposeInvalidEditors();

@@ -108,7 +108,7 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
   }
 
   public static void clearInvalidInjections(@NotNull PsiFile hostFile) {
-    List<DocumentWindow> invalid = ContainerUtil.findAll(InjectedLanguageUtilBase.getCachedInjectedDocuments(hostFile), doc -> !doc.isValid());
+    List<DocumentWindow> invalid = ContainerUtil.findAll(InjectedLanguageUtilBase.getCachedInjectedDocumentsIfAny(hostFile), doc -> !doc.isValid());
     for (DocumentWindow window : invalid) {
       InjectedLanguageUtilBase.clearCaches(hostFile.getProject(), window);
     }

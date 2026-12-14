@@ -26,6 +26,9 @@ import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper
 import com.intellij.codeInspection.reference.RefFile
 import com.intellij.ide.highlighter.JavaFileType
+import com.intellij.lang.injection.InjectedLanguageManager
+import com.intellij.lang.injection.MultiHostInjector
+import com.intellij.lang.injection.MultiHostRegistrar
 import com.intellij.lang.java.JavaLanguage
 import com.intellij.module.renameModule
 import com.intellij.multiverse.LibraryContextImpl
@@ -52,6 +55,7 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.FileEditorWithTextEditors
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
@@ -68,15 +72,20 @@ import com.intellij.platform.workspace.jps.entities.LibraryTableId
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.project.stateStore
+import com.intellij.psi.ElementManipulators
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiLanguageInjectionHost
+import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiManager
+import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtil
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.InspectionTestUtil
+import com.intellij.testFramework.LeakHunter
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -910,6 +919,79 @@ class MultiverseHighlightingTest {
     }
   }
 
+  // IJPL-264741
+  @Test
+  fun testCommitClearsReplacedInjectedFilesOfEachContext(): Unit = runTest {
+    val injector = PrefixTextInjector()
+    withContext(Dispatchers.EDT) {
+      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
+    }
+    fixture.configureByText(JavaFileType.INSTANCE, "class C { String s = \"text\"; }")
+    PsiTestUtil.addModule(project, ModuleType.EMPTY, "module2", readAction { module.rootManager.contentRoots[0] })
+    val contexts = getContexts()
+    assertThat(contexts).hasSize(2)
+    val document = editor.document
+
+    fun findInjectedFiles(): List<PsiFile> = runReadActionBlocking {
+      contexts.map { context ->
+        val hostFile = psiManager.findFile(virtualFile, context)!!
+        InjectedLanguageManager.getInstance(project).findInjectedElementAt(hostFile, document.text.indexOf("text"))!!.containingFile
+      }
+    }
+
+    suspend fun editAndCommit() = withContext(Dispatchers.EDT) {
+      WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, " ") }
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+    }
+
+    val oldInjectedFiles = findInjectedFiles()
+    injector.prefix = "prefix "
+    editAndCommit()
+    // the injection in each context replaces the old injected file of the context
+    val newInjectedFiles = findInjectedFiles()
+    assertThat(newInjectedFiles).doesNotContainAnyElementsOf(oldInjectedFiles)
+
+    editAndCommit()
+    assertThat(runReadActionBlocking { oldInjectedFiles.filter { it.isValid } })
+      .describedAs("the commit clears the replaced injected files of each context")
+      .isEmpty()
+  }
+
+  @Test
+  fun testCommitRemovesInvalidInjectedDocumentsOfEachContext(): Unit = runTest {
+    val injector = PrefixTextInjector()
+    withContext(Dispatchers.EDT) {
+      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
+    }
+    fixture.configureByText(JavaFileType.INSTANCE, "class C { String s = \"text\"; }")
+    PsiTestUtil.addModule(project, ModuleType.EMPTY, "module2", readAction { module.rootManager.contentRoots[0] })
+    val contexts = getContexts()
+    assertThat(contexts).hasSize(2)
+    val document = editor.document
+    val hostFiles = runReadActionBlocking { contexts.map { psiManager.findFile(virtualFile, it)!! } }
+    val oldWindows = runReadActionBlocking {
+      hostFiles.map { hostFile ->
+        val injectedFile = InjectedLanguageManager.getInstance(project).findInjectedElementAt(hostFile, document.text.indexOf("text"))!!.containingFile
+        InjectedLanguageUtil.getDocumentWindow(injectedFile)!!
+      }
+    }
+
+    // the edit removes the injection host, so the injected document of each context becomes invalid
+    withContext(Dispatchers.EDT) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.replaceString(document.text.indexOf("\"text\""), document.text.indexOf(";"), "1")
+      }
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+    }
+
+    // the host file of each context does not keep its invalid injected document
+    for (hostFile in hostFiles) {
+      for (oldWindow in oldWindows) {
+        LeakHunter.checkLeak(hostFile, oldWindow.javaClass) { it === oldWindow }
+      }
+    }
+  }
+
   private fun recordPerFileChanges(): List<Set<VirtualFile>> {
     val changes = ArrayList<Set<VirtualFile>>()
     project.messageBus.connect(testRootDisposable).subscribe(CodeInsightContextManager.topic, object : CodeInsightContextChangeListener {
@@ -1019,6 +1101,21 @@ private class EditorWithTextEditors(
   override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
 
   override fun dispose() {}
+}
+
+/** Injects the content of each Java string literal as plain text after [prefix]. */
+private class PrefixTextInjector : MultiHostInjector {
+  var prefix: String = ""
+
+  override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
+    val host = context as? PsiLanguageInjectionHost ?: return
+    if (!host.isValidHost) return
+    registrar.startInjecting(PlainTextLanguage.INSTANCE)
+      .addPlace(prefix, null, host, ElementManipulators.getValueTextRange(host))
+      .doneInjecting()
+  }
+
+  override fun elementsToInjectIn(): List<Class<out PsiElement>> = listOf(PsiLiteralExpression::class.java)
 }
 
 private class FakeContext(private val name: String) : CodeInsightContext {
