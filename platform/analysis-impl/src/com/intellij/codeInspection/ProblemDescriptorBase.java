@@ -187,7 +187,7 @@ public class ProblemDescriptorBase extends CommonProblemDescriptorImpl implement
       PsiElement psiElement = getPsiElement();
       if (psiElement == null) return -1;
       if (!psiElement.isValid()) return -1;
-      LOG.assertTrue(psiElement.isPhysical());
+      assertPhysical(psiElement);
       InjectedLanguageManager manager = InjectedLanguageManager.getInstance(psiElement.getProject());
       PsiFile containingFile = manager.getTopLevelFile(psiElement);
       Document document = PsiDocumentManager.getInstance(psiElement.getProject()).getDocument(containingFile);

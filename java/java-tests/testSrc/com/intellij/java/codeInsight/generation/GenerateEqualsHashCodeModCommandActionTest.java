@@ -31,6 +31,8 @@ import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
+import com.siyeh.ig.performance.CallToSimpleGetterInClassInspection;
+import com.siyeh.ig.style.UnqualifiedMethodAccessInspection;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
@@ -323,6 +325,66 @@ public final class GenerateEqualsHashCodeModCommandActionTest {
     finally {
       templatesManager.getState().defaultTemplateName = null;
       settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER = useInstanceof;
+    }
+  }
+
+  @Test
+  public void cleanupQualifiesGetterBeforeInline() {
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    EqualsHashCodeTemplatesManager templatesManager = EqualsHashCodeTemplatesManager.getInstance();
+    CodeInsightSettings settings = CodeInsightSettings.getInstance();
+    boolean useInstanceof = settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER;
+    boolean useGetters = settings.USE_ACCESSORS_IN_EQUALS_HASHCODE;
+    try {
+      fixture.enableInspections(new CallToSimpleGetterInClassInspection(), new UnqualifiedMethodAccessInspection());
+      fixture.configureByText("Test.java", """
+        class Test {
+            byte a7;
+            Object a13;
+
+            public byte getA7() {
+                return a7;
+            }
+
+            <caret>
+        }
+        """);
+      ActionContext context = createContext(fixture);
+      ModEditOptions<?> templateForm = ReadAction.computeBlocking(() -> findEditOptions(perform(context)));
+      ModEditOptions<?> fieldsForm = answer(templateForm, Map.of(
+        "template", EqualsHashCodeTemplatesManager.JAVA_UTIL_OBJECTS_EQUALS_AND_HASH_CODE,
+        "typeComparison", findTypeComparison(templateForm, "GET_CLASS"),
+        "useGetters", true));
+      execute(fixture, context, ReadAction.computeBlocking(() -> fieldsForm.applyOptions(Map.of())));
+      assertEquals("""
+                     import java.util.Objects;
+
+                     class Test {
+                         byte a7;
+                         Object a13;
+
+                         public byte getA7() {
+                             return a7;
+                         }
+
+                         @Override
+                         public boolean equals(Object o) {
+                             if (o == null || this.getClass() != o.getClass()) return false;
+                             Test test = (Test) o;
+                             return this.a7 == test.a7 && Objects.equals(a13, test.a13);
+                         }
+
+                         @Override
+                         public int hashCode() {
+                             return Objects.hash(this.a7, a13);
+                         }
+                     }
+                     """, fixture.getEditor().getDocument().getText());
+    }
+    finally {
+      templatesManager.getState().defaultTemplateName = null;
+      settings.USE_INSTANCEOF_ON_EQUALS_PARAMETER = useInstanceof;
+      settings.USE_ACCESSORS_IN_EQUALS_HASHCODE = useGetters;
     }
   }
 
