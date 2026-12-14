@@ -8,17 +8,22 @@ import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.JavaSdk;
+import com.intellij.openapi.projectRoots.ProjectJdkTable;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.JdkOrderEntry;
 import com.intellij.openapi.roots.LibraryOrderEntry;
+import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.libraries.Library;
 import com.intellij.openapi.roots.ui.configuration.projectRoot.ModuleStructureConfigurable;
 import com.intellij.packaging.artifacts.Artifact;
 import com.intellij.platform.backend.workspace.WorkspaceModel;
 import com.intellij.platform.workspace.jps.entities.LibraryEntity;
+import com.intellij.platform.workspace.jps.entities.LibraryTableId;
 import com.intellij.platform.workspace.jps.entities.ModuleEntity;
+import com.intellij.platform.workspace.jps.entities.SdkEntity;
 import com.intellij.platform.workspace.storage.ImmutableEntityStorage;
+import com.intellij.util.containers.ContainerUtil;
 import com.intellij.workspaceModel.ide.legacyBridge.ModuleBridges;
 import kotlin.sequences.SequencesKt;
 import org.jetbrains.annotations.NotNull;
@@ -120,6 +125,33 @@ public final class IdeaProjectSettingsService extends ProjectSettingsService imp
         config.select((LibraryOrderEntry)orderEntry, true);
       }
     });
+  }
+
+  @Override
+  public void openLibrarySettings(@NotNull Project project, @NotNull LibraryEntity libraryEntity) {
+    ImmutableEntityStorage snapshot = WorkspaceModel.getInstance(myProject).getCurrentSnapshot();
+    Library library = findLibraryBridge(libraryEntity.getSymbolicId(), snapshot, myProject);
+    if (library == null) return;
+    if (library.getTable() != null) {
+      openLibrary(library);
+      return;
+    }
+    if (!(libraryEntity.getTableId() instanceof LibraryTableId.ModuleLibraryTableId tableId)) return;
+    ModuleEntity moduleEntity = snapshot.resolve(tableId.getModuleId());
+    Module module = moduleEntity == null ? null : ModuleBridges.findModule(moduleEntity, snapshot);
+    if (module == null) return;
+    OrderEntry orderEntry = ContainerUtil.find(ModuleRootManager.getInstance(module).getOrderEntries(),
+                                               entry -> entry instanceof LibraryOrderEntry libraryEntry &&
+                                                        library.equals(libraryEntry.getLibrary()));
+    openModuleDependenciesSettings(module, orderEntry);
+  }
+
+  @Override
+  public void openSdkSettings(@NotNull Project project, @NotNull SdkEntity sdkEntity) {
+    Sdk sdk = ProjectJdkTable.getInstance(myProject).findJdk(sdkEntity.getName(), sdkEntity.getType());
+    if (sdk == null) return;
+    ProjectStructureConfigurable config = ProjectStructureConfigurable.getInstance(myProject);
+    ShowSettingsUtil.getInstance().editConfigurable(myProject, config, () -> config.select(sdk, true));
   }
 
   @Override

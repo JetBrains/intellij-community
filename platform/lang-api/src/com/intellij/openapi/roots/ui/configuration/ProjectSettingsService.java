@@ -12,8 +12,12 @@ import com.intellij.openapi.roots.LibraryOrderEntry;
 import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.impl.libraries.LibraryEx;
 import com.intellij.openapi.roots.libraries.Library;
+import com.intellij.openapi.roots.libraries.LibraryKind;
+import com.intellij.openapi.roots.libraries.LibraryKindRegistry;
 import com.intellij.openapi.roots.libraries.PersistentLibraryKind;
 import com.intellij.platform.workspace.jps.entities.LibraryEntity;
+import com.intellij.platform.workspace.jps.entities.LibraryTypeId;
+import com.intellij.platform.workspace.jps.entities.SdkEntity;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -76,6 +80,27 @@ public class ProjectSettingsService {
   @ApiStatus.Experimental
   public boolean canOpenLibrarySettings(final LibraryEntity library) {
     return false;
+  }
+
+  /**
+   * Opens the settings of {@code library}.
+   */
+  @ApiStatus.Experimental
+  public void openLibrarySettings(@NotNull Project project, @NotNull LibraryEntity library) {
+    LibraryTypeId typeId = library.getTypeId();
+    LibraryKind kind = typeId == null ? null : LibraryKindRegistry.getInstance().findKindById(typeId.getName());
+    if (!(kind instanceof PersistentLibraryKind<?> persistentKind)) return;
+    Configurable additionalSettingsConfigurable = LibrarySettingsProvider.getAdditionalSettingsConfigurable(project, persistentKind);
+    if (additionalSettingsConfigurable != null) {
+      ShowSettingsUtil.getInstance().showSettingsDialog(project, additionalSettingsConfigurable.getDisplayName());
+    }
+  }
+
+  /**
+   * Opens the settings of {@code sdk}.
+   */
+  @ApiStatus.Experimental
+  public void openSdkSettings(@NotNull Project project, @NotNull SdkEntity sdk) {
   }
 
   private static @Nullable Configurable getLibrarySettingsConfigurable(OrderEntry orderEntry) {
