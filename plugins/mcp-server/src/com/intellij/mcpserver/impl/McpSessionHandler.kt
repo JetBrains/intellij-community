@@ -10,6 +10,7 @@ import com.intellij.mcpserver.McpToolCallResult
 import com.intellij.mcpserver.McpToolCallResultContent
 import com.intellij.mcpserver.McpToolInvocationMode
 import com.intellij.mcpserver.ToolCallListener
+import com.intellij.mcpserver.checkProjectTrusted
 import com.intellij.mcpserver.elicitation.McpElicitationKind
 import com.intellij.mcpserver.elicitation.McpSessionElement
 import com.intellij.mcpserver.impl.util.network.httpRequestOrNull
@@ -385,6 +386,8 @@ internal class McpSessionHandler(
             span.makeCurrent().use {
               @Suppress("IncorrectCancellationExceptionHandling")
               try {
+                additionalData.project?.let { checkProjectTrusted(it) }
+
                 application.messageBus.syncPublisher(ToolCallListener.TOPIC)
                   .beforeMcpToolCall(mcpTool.descriptor, additionalData)
 
