@@ -14,6 +14,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.newvfs.RefreshQueue
 import com.intellij.openapi.wm.ex.WelcomeScreenProjectProvider
 import com.intellij.platform.ide.nonModalWelcomeScreen.NonModalWelcomeScreenBundle
 import com.intellij.platform.ide.nonModalWelcomeScreen.isWelcomeExperienceProjectSync
@@ -119,49 +120,61 @@ internal fun moveEntriesRemovedOnOpen(
   if (project.isDisposed || !home.isValid || !file.isValid) {
     return
   }
-  // Load the children so the refresh scans the full directory.
-  home.getChildren()
-  home.refresh(false, false)
-  ReadAction.nonBlocking<MoveRequest?> {
+  val modality = ModalityState.current()
+  val executor = AppExecutorUtil.getAppExecutorService()
+  val prepareMove = ReadAction.nonBlocking<MoveRequest?> {
     if (project.isDisposed || findEntryRemovedOnOpen(file)?.parent != home) {
       return@nonBlocking null
     }
     val userHome = StandardFileSystems.local().findFileByPath(FileUtil.toSystemIndependentName(SystemProperties.getUserHome()))
     val initialTarget = (userHome?.let(findPsi) as? PsiDirectory)?.takeIf { it.isValid }
-    MoveRequest(home.children.toList(), initialTarget)
+    val entries = home.children
+      .filter { it.isValid && it.parent == home && WelcomeScreenProjectProvider.isRemovedOnOpen(it.toNioPath()) }
+      .associateWith { entry -> findPsi(entry)?.takeIf { it.isValid && it.virtualFile == entry } }
+    val warningNames = getEntriesForMoveWarning(entries).map { it.name }
+    val warning = warningNames.takeIf { it.isNotEmpty() }?.let(::formatMoveWarning)
+    MoveRequest(entries.values.filterNotNull(), warning, initialTarget)
   }.expireWith(project)
     .expireWhen { !home.isValid || !file.isValid }
     .coalesceBy(WelcomeHomeFolderNotificationProvider::class.java, project, home)
-    .finishOnUiThread(ModalityState.current()) { request ->
+    .finishOnUiThread(modality) { request ->
       if (request == null || project.isDisposed || !home.isValid) {
         return@finishOnUiThread
       }
-      val entries = runReadActionBlocking {
-        request.entries
-          .filter { it.isValid && it.parent == home && WelcomeScreenProjectProvider.isRemovedOnOpen(it.toNioPath()) }
-          .associateWith { entry -> findPsi(entry)?.takeIf { it.isValid && it.virtualFile == entry } }
-      }
-      val warningNames = getEntriesForMoveWarning(entries).map { it.name }
-      if (warningNames.isNotEmpty()) {
-        showWarning(formatMoveWarning(warningNames))
-      }
+      request.warning?.let(showWarning)
       if (project.isDisposed || !home.isValid) {
         return@finishOnUiThread
       }
       val elements = runReadActionBlocking {
-        entries.values.filterNotNull().filter { it.isValid && it.virtualFile.parent == home }
+        request.elements.filter { it.isValid && it.virtualFile.parent == home }
       }
       if (elements.isNotEmpty()) {
         showMove(elements, request.initialTarget?.takeIf { it.isValid })
       }
     }
-    .submit(AppExecutorUtil.getAppExecutorService())
+
+  executor.execute {
+    val loaded = runReadActionBlocking {
+      if (project.isDisposed || !home.isValid || !file.isValid) {
+        return@runReadActionBlocking false
+      }
+      // Load the children so the refresh scans the full directory.
+      home.getChildren()
+      true
+    }
+    if (!loaded) {
+      return@execute
+    }
+    RefreshQueue.getInstance().refresh(false, false, null, modality, home)
+    prepareMove.submit(executor)
+  }
 }
 
-/**
- * The [entries] of the welcome project directory and the [initialTarget] of the "Move" dialog.
- */
-private class MoveRequest(val entries: List<VirtualFile>, val initialTarget: PsiDirectory?)
+private class MoveRequest(
+  val elements: List<PsiFileSystemItem>,
+  val warning: @Nls String?,
+  val initialTarget: PsiDirectory?,
+)
 
 internal fun getEntriesForMoveWarning(entries: Map<VirtualFile, PsiFileSystemItem?>): Set<VirtualFile> {
   return entries.filterValues { it == null }.keys

@@ -2,9 +2,9 @@
 package com.intellij.platform.ide.nonModalWelcomeScreen.homeFolderNotification
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
-import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -22,9 +22,11 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -260,19 +262,29 @@ internal class WelcomeHomeFolderNotificationProviderTest {
     }
     val home = anchor.parent
     val events = mutableListOf<String>()
+    val dialogsCompleted = CompletableDeferred<Unit>()
     withContext(Dispatchers.EDT) {
       moveEntriesRemovedOnOpen(
         project, anchor, home,
-        findPsi = { if (it.parent == home && hasPsi(it)) testPsi(it, psiValid) else null },
+        findPsi = {
+          assertFalse(ApplicationManager.getApplication().isDispatchThread)
+          if (it.parent == home && hasPsi(it)) testPsi(it, psiValid) else null
+        },
         showWarning = {
           events.add("warning $it")
           duringWarning()
+          if (project.isDisposed) {
+            dialogsCompleted.complete(Unit)
+          }
         },
-        showMove = { entries, _ -> events.add("move: " + entries.map { it.virtualFile.name }.sorted().joinToString()) },
+        showMove = { entries, _ ->
+          events.add("move: " + entries.map { it.virtualFile.name }.sorted().joinToString())
+          dialogsCompleted.complete(Unit)
+        },
       )
-      NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
     }
-    return events
+    dialogsCompleted.await()
+    return withContext(Dispatchers.EDT) { events.toList() }
   }
 
   private fun testPsi(file: VirtualFile, psiValid: (VirtualFile) -> Boolean): PsiFileSystemItem {
