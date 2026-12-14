@@ -1,17 +1,96 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.vcs.patch.shared.highlighting.syntax
 
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.platform.vcs.patch.shared.highlighting.PatchColorSettingsPage
 import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
+import com.intellij.testFramework.junit5.TestApplication
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
+private const val KEYWORD = "JAVA_KEYWORD"
+
+@TestApplication
 class PatchSyntaxHighlighterTest {
+  private val added = PatchHighlighterColors.ADDED_LINE.externalName
+  private val removed = PatchHighlighterColors.REMOVED_LINE.externalName
+  private val javaPatch = "--- a/A.java\n+++ b/A.java\n@@ -1,2 +1,2 @@\n class A {\n-int b;\n+int c;\n"
+
+  @Test
+  fun hunkCodeTakesLanguageKeysOverLineBackground() {
+    val tokens = keyedTokens(javaPatch)
+    assertEquals(listOf(KEYWORD), keysAt(tokens, javaPatch, "class"))
+    assertEquals(listOf(removed, KEYWORD), keysAt(tokens, javaPatch, "int b"))
+    assertEquals(listOf(added, KEYWORD), keysAt(tokens, javaPatch, "int c"))
+    assertEquals(listOf(removed), keysAt(tokens, javaPatch, "-int b"))
+    assertEquals(listOf(added), keysAt(tokens, javaPatch, "\n", javaPatch.indexOf("int c;") + 6))
+    assertEquals(listOf(PatchHighlighterColors.HUNK_HEADER.externalName), keysAt(tokens, javaPatch, "@@"))
+  }
+
+  @Test
+  fun tokensCoverTheText() {
+    val lexer = PatchSyntaxHighlighter().highlightingLexer
+    lexer.start(javaPatch)
+    var offset = 0
+    while (lexer.tokenType != null) {
+      assertEquals(offset, lexer.tokenStart)
+      offset = lexer.tokenEnd
+      lexer.advance()
+    }
+    assertEquals(javaPatch.length, offset)
+  }
+
+  @Test
+  fun restartWithInnerStateKeepsTheFileName() {
+    val lexer = PatchSyntaxHighlighter().highlightingLexer
+    lexer.start(javaPatch)
+    var innerState = -1
+    while (lexer.tokenType != null && innerState == -1) {
+      if (lexer.tokenStart > 0) innerState = lexer.state
+      lexer.advance()
+    }
+    val start = javaPatch.indexOf("+int c")
+    lexer.start(javaPatch, start, javaPatch.length, innerState)
+    assertEquals(start, lexer.tokenStart)
+    val tokens = buildList {
+      while (lexer.tokenType != null) {
+        add(KeyedToken(lexer.tokenStart, lexer.tokenEnd, PatchSyntaxHighlighter().getTokenHighlights(lexer.tokenType!!).map { it.externalName }))
+        lexer.advance()
+      }
+    }
+    assertEquals(listOf(added, KEYWORD), keysAt(tokens, javaPatch, "int c"))
+  }
+
+  @Test
+  fun styledTokenTypesAreNotRegistered() {
+    val lexer = PatchSyntaxHighlighter().highlightingLexer
+    lexer.start(javaPatch)
+    val styled = buildList {
+      while (lexer.tokenType != null) {
+        (lexer.tokenType as? PatchStyledTokenType)?.let { add(it) }
+        lexer.advance()
+      }
+    }
+    assertTrue(styled.isNotEmpty())
+    assertTrue(styled.all { it.index < 0 })
+  }
+
+  @Test
+  fun colorSettingsPreviewColorsHunkCode() {
+    val scheme = EditorColorsManager.getInstance().globalScheme
+    val highlighter = runReadActionBlocking { PatchColorSettingsPage().createEditorHighlighter(scheme) }
+    highlighter.setText(javaPatch)
+    val iterator = highlighter.createIterator(javaPatch.indexOf("int c"))
+    assertEquals(listOf(added, KEYWORD), iterator.textAttributesKeys.map { it.externalName })
+  }
+
   @Test
   fun tokenHighlights() {
     val expected = mapOf<IElementType, List<TextAttributesKey>>(
@@ -83,8 +162,8 @@ class PatchSyntaxHighlighterTest {
       PatchTokenTypes.FILE_HEADER to "\t2026-01-01",
       PatchTokenTypes.FILE_HEADER to "+++ /dev/null",
       PatchTokenTypes.HUNK_HEADER to "@@ -1 +0,0 @@",
-      PatchTokenTypes.REMOVED_LINE to "-a",
-    ), tokens(text))
+      PatchTokenTypes.REMOVED_LINE to "-",
+    ), tokens(text).filter { it.first !is PatchStyledTokenType })
   }
 
   @Test
@@ -111,6 +190,25 @@ class PatchSyntaxHighlighterTest {
         lexer.advance()
       }
     }
+  }
+
+  private data class KeyedToken(val start: Int, val end: Int, val keys: List<String>)
+
+  private fun keyedTokens(text: String): List<KeyedToken> {
+    val highlighter = PatchSyntaxHighlighter()
+    val lexer = highlighter.highlightingLexer
+    lexer.start(text)
+    return buildList {
+      while (lexer.tokenType != null) {
+        add(KeyedToken(lexer.tokenStart, lexer.tokenEnd, highlighter.getTokenHighlights(lexer.tokenType!!).map { it.externalName }))
+        lexer.advance()
+      }
+    }
+  }
+
+  private fun keysAt(tokens: List<KeyedToken>, text: String, substring: String, offset: Int = text.indexOf(substring)): List<String> {
+    assertTrue(offset >= 0, substring)
+    return tokens.first { offset >= it.start && offset < it.end }.keys
   }
 
   @Test

@@ -2,24 +2,31 @@
 package com.intellij.platform.vcs.patch.shared.highlighting
 
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.openapi.editor.highlighter.EditorHighlighter
 import com.intellij.openapi.fileTypes.SyntaxHighlighter
 import com.intellij.openapi.options.colors.AttributesDescriptor
 import com.intellij.openapi.options.colors.ColorDescriptor
-import com.intellij.openapi.options.colors.ColorSettingsPage
+import com.intellij.openapi.options.colors.EditorHighlightingProvidingColorSettingsPage
 import com.intellij.openapi.vcs.VcsBundle
+import com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighter
 import com.intellij.platform.vcs.patch.shared.highlighting.syntax.PatchSyntaxHighlighter
 import javax.swing.Icon
 
 /**
  * The Patch page of Settings | Editor | Color Scheme. It lists the keys of [PatchHighlighterColors].
+ * The preview uses [PatchEditorHighlighter], as the editor of a patch file does.
+ * A plain `LexerEditorHighlighter` over [PatchSyntaxHighlighter] cannot store its unregistered token types.
  */
-internal class PatchColorSettingsPage : ColorSettingsPage {
+internal class PatchColorSettingsPage : EditorHighlightingProvidingColorSettingsPage {
   override fun getDisplayName(): String = VcsBundle.message("color.settings.patch.display.name")
 
   override fun getIcon(): Icon = AllIcons.Vcs.Patch_file
 
   override fun getHighlighter(): SyntaxHighlighter = PatchSyntaxHighlighter()
+
+  override fun createEditorHighlighter(scheme: EditorColorsScheme): EditorHighlighter = PatchEditorHighlighter(null, scheme)
 
   override fun getDemoText(): String = """
     |Subject: [PATCH] Greet the world

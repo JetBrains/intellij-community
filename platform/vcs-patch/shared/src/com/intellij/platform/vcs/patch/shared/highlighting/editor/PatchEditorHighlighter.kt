@@ -90,7 +90,11 @@ import java.util.IdentityHashMap
  * The backend `MarkupBasedLexerHighlighting` sends nothing for it, so no color is sent twice.
  */
 @ApiStatus.Internal
-class PatchEditorHighlighter(project: Project?, scheme: EditorColorsScheme) : EditorHighlighter, PrioritizedDocumentListener {
+class PatchEditorHighlighter(
+  project: Project?,
+  scheme: EditorColorsScheme,
+  private val coloring: PatchColoring = PatchColoring.EDITOR,
+) : EditorHighlighter, PrioritizedDocumentListener {
   @Volatile
   private var scheme: EditorColorsScheme = scheme
 
@@ -110,7 +114,7 @@ class PatchEditorHighlighter(project: Project?, scheme: EditorColorsScheme) : Ed
 
   private val sideCache = HunkSection.SideCache()
 
-  private val sectionLexer = SectionLexer(languageHighlighters, sideCache)
+  private val sectionLexer = SectionLexer(languageHighlighters, sideCache, coloring::backgroundKeyOf)
 
   private var visitedOldSegmentCount = 0
 

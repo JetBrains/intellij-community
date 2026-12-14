@@ -299,6 +299,37 @@ class PatchEditorHighlighterTest {
     assertThat(pieceAt(pieces, text, "int a").attributes.backgroundColor).isEqualTo(Color.PINK)
   }
 
+  @Test
+  fun fenceColoringLeavesContextLinesPlain() {
+    val text = javaPatch(" class A {", "-int b;", "+int c;") + "\n"
+    val pieces = pieces(fenceHighlighter().apply { setText(text) }, text)
+    assertThat(keysAt(pieces, text, "class")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int c")).containsExactly(added, KEYWORD)
+    assertThat(pieces.flatMap { it.keys }).doesNotContain(context)
+  }
+
+  /** An edit in the fence coloring gives the pieces of a new highlighter. */
+  @Test
+  fun fenceColoringKeystrokesGiveSameTokensAsNewHighlighter() {
+    val text = "diff --git a/A.java b/A.java\n" + javaPatch(" int a;", "-int b = 1;", "+int c = 2;", " int e;") + "\n"
+    val document = DocumentImpl(text)
+    val highlighter = fenceHighlighter()
+    document.addDocumentListener(highlighter)
+    highlighter.setText(document.immutableCharSequence)
+    val edits = listOf(
+      "int c" to "x",
+      " int a;" to "\n",
+      "--- a/" to "\n",
+      "@@ -1" to "@@ -1,2 +1,2 @@\n int z;\n",
+      "diff" to "Subject: x\n\n",
+    )
+    for ((marker, insert) in edits) {
+      edit { document.insertString(document.text.indexOf(marker), insert) }
+      val fresh = fenceHighlighter().apply { setText(document.text) }
+      assertThat(pieces(highlighter, document.text)).describedAs("after '$insert' at '$marker'").isEqualTo(pieces(fresh, document.text))
+    }
+  }
+
   /** The language highlighter lexes only near the change of the last side, and the result equals a new highlighter. */
   @Test
   fun keystrokesGiveSameTokensAsNewHighlighter() {
@@ -527,6 +558,9 @@ class PatchEditorHighlighterTest {
     highlighter.setText(document.immutableCharSequence)
     return document to highlighter
   }
+
+  private fun fenceHighlighter(): PatchEditorHighlighter =
+    PatchEditorHighlighter(null, EditorColorsManager.getInstance().globalScheme, PatchColoring.FENCE)
 
   private fun edit(action: () -> Unit) {
     runInEdtAndWait { WriteCommandAction.runWriteCommandAction(null, action) }

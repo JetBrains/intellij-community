@@ -11,7 +11,6 @@ import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLineKind
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkMarker
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.codeFileName
-import com.intellij.platform.vcs.patch.shared.highlighting.syntax.PatchHighlightingLexer
 import com.intellij.platform.vcs.patch.shared.highlighting.syntax.structureLineParts
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.platform.vcs.patch.lang.lexer.PatchLexer
@@ -180,7 +179,7 @@ internal class StructureWalker(
     return hash
   }
 
-  /** Adds the pieces of a structure line: one piece for each part of [structureLineParts], as in [PatchHighlightingLexer]. */
+  /** Adds the pieces of a structure line: one piece for each part of [structureLineParts]. */
   private fun addStructurePiece(tokenType: IElementType, start: Int, end: Int) {
     val parts = structureLineParts(tokenType, text, start, end)
     if (parts == null) {
