@@ -17,6 +17,17 @@ load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", _PluginModuleInfo = "PluginModuleInfo")
 load(":content_module_jar.bzl", _module_output_jar = "module_output_jar")
 
+IjPluginInfo = provider(
+    doc = "The plugin that an `ij_plugin` target builds, and the files of its distribution.",
+    fields = {
+        "plugin_descriptor_module": "The name of the module that holds `META-INF/plugin.xml`.",
+        "platform": "The target platform of the variant: `jvm` or an `IJ_TARGET_PLATFORMS` entry. `None` for a plugin without platform-specific data.",
+        "plugin_directory": "The plugin directory in the dist directory.",
+        "packed_modules_file": "The `packed-modules.yaml` file in the dist directory.",
+        "file_attributes_file": "The `file-attributes.txt` file in the dist directory.",
+    },
+)
+
 def _ij_plugin_impl(ctx):
     _check_platform_specific_modules(ctx)
     plugin_descriptor_module_info = _plugin_module_info(ctx.attr.descriptor_module)
@@ -123,6 +134,13 @@ def _ij_plugin_impl(ctx):
     )
     return [
         DefaultInfo(files = depset([output_dir, packed_modules_file, file_attributes_file])),
+        IjPluginInfo(
+            plugin_descriptor_module = plugin_descriptor_module_info.module_name,
+            platform = (target_platform or "jvm") if ctx.attr.platform_specific else None,
+            plugin_directory = output_dir,
+            packed_modules_file = packed_modules_file,
+            file_attributes_file = file_attributes_file,
+        ),
     ]
 
 def _check_platform_specific_modules(ctx):
