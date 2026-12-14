@@ -9,7 +9,6 @@ import com.intellij.ide.plugins.PluginModuleId
 import com.intellij.openapi.diagnostic.LogLevel
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.platform.ide.bootstrap.ZipFilePoolImpl
-import com.intellij.util.lang.PathClassLoader
 import com.intellij.util.lang.UrlClassLoader
 import com.intellij.util.lang.ZipFilePool
 import kotlinx.coroutines.CompletableDeferred
@@ -75,7 +74,7 @@ fun main(rawArgs: Array<String>) {
       append(logCapturingFactory.capturedLogs)
     })
   val testMainClassLoader = if (!testAdditionalModules.isNullOrEmpty()) {
-    PathClassLoader(UrlClassLoader.build().files(testAdditionalModules.split(File.pathSeparator).map(Path::of)).parent(testModule.classLoader))
+    TestRunnerClassLoader(UrlClassLoader.build().files(testAdditionalModules.split(File.pathSeparator).map(Path::of)).parent(testModule.classLoader))
   }
   else {
     testModule.classLoader
@@ -84,6 +83,34 @@ fun main(rawArgs: Array<String>) {
   val main = MethodHandles.lookup().findStatic(testMainClass, "main", MethodType.methodType(Void.TYPE, Array<String>::class.java))
   Thread.currentThread().contextClassLoader = testMainClassLoader
   main.invoke(rawArgs)
+}
+
+/**
+ * Loads the classes of the test runner files before it asks the test module.
+ *
+ * The files hold the JUnit runner of the IDE and the `intellij.java.rt` of the same IDE.
+ * The test module can see other copies of these classes, for example from the checkout through the Java plugin.
+ * A parent-first lookup mixes the copies, and a runtime API change between them causes a `NoSuchMethodError`.
+ */
+private class TestRunnerClassLoader(builder: Builder) : UrlClassLoader(builder, false) {
+  override fun loadClass(name: String, resolve: Boolean): Class<*> {
+    synchronized(getClassLoadingLock(name)) {
+      val aClass = findLoadedClass(name) ?: findOwnClass(name) ?: return super.loadClass(name, resolve)
+      if (resolve) {
+        resolveClass(aClass)
+      }
+      return aClass
+    }
+  }
+
+  private fun findOwnClass(name: String): Class<*>? {
+    return try {
+      findClass(name)
+    }
+    catch (_: ClassNotFoundException) {
+      null
+    }
+  }
 }
 
 private class LogCapturingFactory(private val mirrorToStdout: Boolean) : Logger.Factory {

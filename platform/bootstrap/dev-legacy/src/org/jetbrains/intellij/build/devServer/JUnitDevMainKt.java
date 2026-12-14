@@ -59,7 +59,12 @@ public final class JUnitDevMainKt {
       System.err.println("'idea.dev.build.test.entry.point.class' is not set");
       System.exit(1);
     }
-    if (jUnitStarterModule != null) System.setProperty("idea.dev.build.test.additional.modules", jUnitStarterModule);
+    if (jUnitStarterModule != null) {
+      // the JUnit runner of the IDE calls intellij.java.rt, so the test run takes both from the IDE
+      String ideJavaRuntime = findIdeJavaRuntime();
+      String runnerFiles = ideJavaRuntime == null ? jUnitStarterModule : jUnitStarterModule + PATH_SEPARATOR + ideJavaRuntime;
+      System.setProperty("idea.dev.build.test.additional.modules", runnerFiles);
+    }
 
     // additional.modules should be set
     if (System.getProperty("additional.modules") == null) {
@@ -104,6 +109,23 @@ public final class JUnitDevMainKt {
 
     classLoader.reset(newClassPath);
     return true;
+  }
+
+  /**
+   * Returns the {@code intellij.java.rt} entry that the IDE puts on the classpath of the run.
+   * An older installed IDE names the JAR {@code idea_rt.jar}, and an IDE from sources gives the module output.
+   */
+  private static String findIdeJavaRuntime() {
+    List<Path> testEntryPointClasspath = getTestEntryPointClasspath();
+    if (testEntryPointClasspath == null) {
+      return null;
+    }
+    for (Path path : testEntryPointClasspath) {
+      if (hasFileName(path, "idea_rt.jar") || hasFileName(path, "intellij.java.rt.jar") || hasFileName(path, "intellij.java.rt")) {
+        return path.toString();
+      }
+    }
+    return null;
   }
 
   private static List<Path> getTestEntryPointClasspath() {
