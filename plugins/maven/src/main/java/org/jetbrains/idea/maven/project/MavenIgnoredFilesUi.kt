@@ -2,6 +2,7 @@
 package org.jetbrains.idea.maven.project
 
 import com.intellij.ide.util.ElementsChooser
+import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.AlignX
@@ -14,8 +15,12 @@ internal class MavenIgnoredFilesUi {
   lateinit var ignoredFilesPattersEditor: JBTextArea
   lateinit var ignoredFilesPathsChooser: ElementsChooser<String>
 
-  @JvmField
-  val panel = panel {
+  /**
+   * The panel is created on the first access. Swing components are created on the EDT only.
+   */
+  val panel: DialogPanel by lazy(LazyThreadSafetyMode.NONE) { createPanel() }
+
+  private fun createPanel(): DialogPanel = panel {
     row {
       ignoredFilesPattersEditor = textArea()
         .label(MavenConfigurableBundle.message("maven.settings.ignored.tooltip"), LabelPosition.TOP)

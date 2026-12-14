@@ -35,7 +35,7 @@ public class MavenIgnoredFilesConfigurable implements SearchableConfigurable, Co
 
   @Override
   public JComponent createComponent() {
-    return ui.panel;
+    return ui.getPanel();
   }
 
   @Override
