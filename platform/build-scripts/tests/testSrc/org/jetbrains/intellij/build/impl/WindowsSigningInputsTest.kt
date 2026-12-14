@@ -35,18 +35,21 @@ class WindowsSigningInputsTest {
   }
 
   @Test
-  fun `an unsigned PE file is not signed by JetBrains`(@TempDir root: Path) {
+  fun `an unsigned PE file is a file to sign, and a file that is not a PE file is not`(@TempDir root: Path) {
     val library = write(root.resolve("native.dll"), peHeader())
+    val text = root.resolve("text.dll")
+    text.writeText("not a PE file")
 
-    assertThat(isSignedByJetBrains(library)).isFalse()
+    assertThat(isUnsignedWindowsBinary(library)).isTrue()
+    assertThat(isUnsignedWindowsBinary(text)).isFalse()
   }
 
   @Test
-  fun `a launcher helper of the repository is signed by JetBrains`() {
+  fun `a signed launcher helper of the repository is not a file to sign`() {
     val executable = COMMUNITY_ROOT.communityRoot.resolve("bin/win/aarch64/elevator.exe")
 
     assertThat(isWindowsBinary(executable)).isTrue()
-    assertThat(isSignedByJetBrains(executable)).isTrue()
+    assertThat(isUnsignedWindowsBinary(executable)).isFalse()
   }
 }
 

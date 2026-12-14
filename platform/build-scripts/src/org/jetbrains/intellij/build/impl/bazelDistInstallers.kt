@@ -711,9 +711,10 @@ private fun runPluginRepository(
 }
 
 /**
- * Builds the artifacts of each home, see [OsSpecificDistributionBuilder.buildArtifactsFromHome]. A Windows home first gets
- * the signatures of its natives outside `bin`. A Linux home publishes the archive of Bazel, see
- * [LinuxDistributionBuilder.publishBazelArchive].
+ * Builds the artifacts of each home, see [OsSpecificDistributionBuilder.buildArtifactsFromHome]. A Windows and a macOS home
+ * first get the signatures of their Windows natives outside `bin`, see [signWindowsBinariesOutsideBin]. A Linux home
+ * publishes the archive of Bazel, see [LinuxDistributionBuilder.publishBazelArchive], so only the signing of Bazel reaches
+ * its files.
  */
 private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHome>): List<DistributionForOsTaskResult> {
   return context.executeStep(spanBuilder("build OS-specific distributions from the staged homes"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {
@@ -727,7 +728,7 @@ private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHom
 
       fork("$stepId build step") {
         spanBuilder(stepId).use {
-          if (home.os == OsFamily.WINDOWS && context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.DISABLED) {
+          if (home.os != OsFamily.LINUX && context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.DISABLED) {
             context.executeStep(spanBuilder("sign windows natives outside bin"), BuildOptions.WIN_SIGN_STEP) {
               signWindowsBinariesOutsideBin(home.home, context)
             }

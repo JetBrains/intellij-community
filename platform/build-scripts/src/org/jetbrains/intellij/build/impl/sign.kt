@@ -31,7 +31,6 @@ import org.jetbrains.intellij.build.io.writeToFileChannelFully
 import org.jetbrains.intellij.build.io.writeZipUsingTempFile
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
-import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.channels.SeekableByteChannel
@@ -41,12 +40,8 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
-import java.security.cert.CertificateException
-import java.security.cert.CertificateFactory
-import java.security.cert.X509Certificate
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
-import javax.naming.ldap.LdapName
 import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.invariantSeparatorsPathString
@@ -123,13 +118,12 @@ private fun signAndRepackZipIfMacSignaturesAreMissing(zip: Path, context: BuildC
 }
 
 /**
- * Signs the Windows binaries of the Windows IDE home [home] that the signing of its `bin` directory leaves out: each `.exe`
- * and `.dll` file below `lib` and `plugins`. [signNativesInJar] signs the binaries inside the jars.
+ * Signs the Windows binaries of the IDE home [home] that the signing of its `bin` directory leaves out: each `.exe` and
+ * `.dll` file below `lib` and `plugins`, see [signWindowsBinaries]. [signNativesInJar] signs the binaries inside the jars.
  *
- * The signing replaces an existing signature. A home of a Bazel distribution export needs it, because the export holds
- * the natives as the libraries ship them, and no presigned file replaces them.
- * A file that already has a valid signature of JetBrains stays as it is, see [isSignedByJetBrains]. The Bazel export
- * signs the native files of a library in a cached action when its signing setting is on.
+ * A macOS home needs it too: a plugin can hold the Windows files of every platform, as async-profiler holds the agent of
+ * each remote target. The Bazel export holds the natives as the libraries ship them. It signs the native files of a
+ * library in a cached action when its signing setting is on, and [signWindowsBinaries] then keeps them.
  */
 internal fun signWindowsBinariesOutsideBin(home: Path, context: BuildContext) {
   val files = ArrayList<Path>()
@@ -147,17 +141,24 @@ internal fun signWindowsBinariesOutsideBin(home: Path, context: BuildContext) {
       }
     })
   }
+  files.sort()
+  signWindowsBinaries(files, context)
+}
 
-  val (signed, unsigned) = files.partition { isWindowsBinary(it) && isSignedByJetBrains(it) }
-  val span = Span.current()
-  span.setAttribute(AttributeKey.stringArrayKey("files"), unsigned.map { home.relativize(it).invariantSeparatorsPathString })
-  span.setAttribute(AttributeKey.stringArrayKey("signedByJetBrains"), signed.map { home.relativize(it).invariantSeparatorsPathString })
+/**
+ * Signs each Windows PE file of [files] without a valid signature, see [isUnsignedWindowsBinary], and returns the signed
+ * files. A file with a valid signature of any signer stays as it is, as the legacy build keeps it outside `bin`.
+ */
+internal fun signWindowsBinaries(files: Collection<Path>, context: BuildContext): List<Path> {
+  val unsigned = files.filter(::isUnsignedWindowsBinary)
+  Span.current().setAttribute(AttributeKey.stringArrayKey("unsignedWindowsBinaries"), unsigned.map { it.toString() })
   if (unsigned.isNotEmpty()) {
     context.signFiles(unsigned, WINDOWS_REPLACING_SIGN_OPTIONS)
   }
+  return unsigned
 }
 
-/** The sign options of a Windows binary whose existing signature the new one replaces. */
+/** The sign options of a Windows binary without a valid signature. The new signature replaces an invalid one. */
 private val WINDOWS_REPLACING_SIGN_OPTIONS: PersistentMap<String, String>
   get() = BuildOptions.WIN_SIGN_OPTIONS.putAll(mapOf("contentType" to "application/x-exe", "jsign_replace" to "true"))
 
@@ -178,8 +179,8 @@ internal fun hasNativeBinaryEntry(jar: Path): Boolean {
 
 /**
  * Signs the native binaries inside [jar] and writes the jar again with the signed binaries. With [signMac], each unsigned
- * Mach-O entry gets a macOS signature. With [signWindows], each `.exe` and `.dll` entry gets an Authenticode signature that
- * replaces an existing one. Returns `true` when the jar changed.
+ * Mach-O entry gets a macOS signature. With [signWindows], each `.exe` and `.dll` entry without a valid signature gets an
+ * Authenticode signature, see [signWindowsBinaries]. Returns `true` when the jar changed.
  */
 internal fun signNativesInJar(jar: Path, signMac: Boolean, signWindows: Boolean, context: BuildContext): Boolean {
   val macEntries = LinkedHashMap<String, Path>()
@@ -205,10 +206,12 @@ internal fun signNativesInJar(jar: Path, signMac: Boolean, signWindows: Boolean,
     if (macEntries.isNotEmpty()) {
       signMacBinaries(macEntries.values.toList(), context, checkPermissions = false)
     }
-    if (windowsEntries.isNotEmpty()) {
-      context.signFiles(windowsEntries.values.toList(), WINDOWS_REPLACING_SIGN_OPTIONS)
+    val signedWindowsFiles = if (windowsEntries.isEmpty()) emptySet() else signWindowsBinaries(windowsEntries.values, context).toSet()
+    val signedEntries = macEntries + windowsEntries.filterValues { it in signedWindowsFiles }
+    if (signedEntries.isEmpty()) {
+      return false
     }
-    copyZipReplacing(origin = jar, entries = macEntries + windowsEntries, lastModifiedTimeInSeconds = context.options.buildDateInSeconds)
+    copyZipReplacing(origin = jar, entries = signedEntries, lastModifiedTimeInSeconds = context.options.buildDateInSeconds)
   }
   finally {
     for (file in macEntries.values + windowsEntries.values) {
@@ -220,7 +223,8 @@ internal fun signNativesInJar(jar: Path, signMac: Boolean, signWindows: Boolean,
 
 /**
  * Signs the native binaries of the plugin directory [dir]: with [signMac], each unsigned Mach-O file and each unsigned Mach-O
- * entry of a jar; with [signWindows], each `.exe` and `.dll` file and entry of a jar. Returns `true` when a file changed.
+ * entry of a jar; with [signWindows], each `.exe` and `.dll` file and entry of a jar, see [signWindowsBinaries]. Returns
+ * `true` when a file changed.
  */
 internal fun signNativesInDirectory(dir: Path, signMac: Boolean, signWindows: Boolean, context: BuildContext): Boolean {
   val inputs = collectMacSigningInputs(dir)
@@ -234,10 +238,8 @@ internal fun signNativesInDirectory(dir: Path, signMac: Boolean, signWindows: Bo
   if (macFiles.isNotEmpty()) {
     signMacBinaries(macFiles, context, checkPermissions = false)
   }
-  if (windowsFiles.isNotEmpty()) {
-    context.signFiles(windowsFiles, WINDOWS_REPLACING_SIGN_OPTIONS)
-  }
-  var changed = macFiles.isNotEmpty() || windowsFiles.isNotEmpty()
+  val signedWindowsFiles = if (windowsFiles.isEmpty()) emptyList() else signWindowsBinaries(windowsFiles, context)
+  var changed = macFiles.isNotEmpty() || signedWindowsFiles.isNotEmpty()
   for (jar in inputs.archives) {
     if (jar.fileName.toString().endsWith(".jar") && signNativesInJar(jar = jar, signMac = signMac, signWindows = signWindows, context = context)) {
       changed = true
@@ -476,7 +478,7 @@ internal fun collectUnsignedWindowsBinaries(root: Path, excludedDir: Path): List
     }
 
     override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-      if (attrs.isRegularFile && file.extension in WINDOWS_BINARY_EXTENSIONS && isWindowsBinary(file) && !isWindowsSigned(file)) {
+      if (attrs.isRegularFile && file.extension in WINDOWS_BINARY_EXTENSIONS && isUnsignedWindowsBinary(file)) {
         result.add(file)
       }
       return FileVisitResult.CONTINUE
@@ -487,6 +489,9 @@ internal fun collectUnsignedWindowsBinaries(root: Path, excludedDir: Path): List
 }
 
 private val WINDOWS_BINARY_EXTENSIONS = java.util.Set.of("exe", "dll")
+
+/** Returns whether [path] is a Windows PE file without a valid Authenticode signature, see [isWindowsSigned]. */
+internal fun isUnsignedWindowsBinary(path: Path): Boolean = isWindowsBinary(path) && !isWindowsSigned(path)
 
 /** Returns whether [path] is a Windows PE executable or library. */
 internal fun isWindowsBinary(path: Path): Boolean = detectFileType(Files.newByteChannel(path)).first == FileType.Pe
@@ -502,43 +507,6 @@ internal fun isWindowsSigned(path: Path): Boolean {
       return false
     }
     isValidSignature(signatureData, binaryId = path.toString())
-  }
-}
-
-/**
- * Returns whether the Windows PE file [path] has a valid Authenticode signature of JetBrains: the signature is valid, and its
- * certificates hold a code signing certificate of the organization [JETBRAINS_ORGANIZATION]. Assumes [isWindowsBinary].
- */
-internal fun isSignedByJetBrains(path: Path): Boolean {
-  return Files.newByteChannel(path).use { byteChannel ->
-    val signatureData = try {
-      PeFile(byteChannel).GetSignatureData()
-    }
-    catch (_: IllegalStateException) {
-      // `PeFile` rejects a PE file of an unknown format
-      return false
-    }
-    isValidSignature(signatureData, binaryId = path.toString()) && hasJetBrainsCodeSigningCertificate(signatureData.CmsData!!)
-  }
-}
-
-private const val JETBRAINS_ORGANIZATION = "JetBrains s.r.o."
-
-/** The extended key usage of a code signing certificate. */
-private const val CODE_SIGNING_KEY_USAGE = "1.3.6.1.5.5.7.3.3"
-
-/** Returns whether the PKCS #7 signed data [cms] holds a code signing certificate of [JETBRAINS_ORGANIZATION]. */
-private fun hasJetBrainsCodeSigningCertificate(cms: ByteArray): Boolean {
-  val certificates = try {
-    CertificateFactory.getInstance("X.509").generateCertificates(ByteArrayInputStream(cms))
-  }
-  catch (_: CertificateException) {
-    return false
-  }
-  return certificates.any { certificate ->
-    certificate is X509Certificate &&
-    certificate.extendedKeyUsage?.contains(CODE_SIGNING_KEY_USAGE) == true &&
-    LdapName(certificate.subjectX500Principal.name).rdns.any { it.type.equals("O", ignoreCase = true) && it.value == JETBRAINS_ORGANIZATION }
   }
 }
 
