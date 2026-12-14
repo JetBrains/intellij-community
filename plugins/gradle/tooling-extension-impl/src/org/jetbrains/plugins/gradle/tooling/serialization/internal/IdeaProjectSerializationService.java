@@ -14,7 +14,6 @@ import org.gradle.tooling.model.GradleModuleVersion;
 import org.gradle.tooling.model.GradleProject;
 import org.gradle.tooling.model.GradleTask;
 import org.gradle.tooling.model.ProjectIdentifier;
-import org.gradle.tooling.model.UnsupportedMethodException;
 import org.gradle.tooling.model.idea.IdeaCompilerOutput;
 import org.gradle.tooling.model.idea.IdeaContentRoot;
 import org.gradle.tooling.model.idea.IdeaDependency;
@@ -46,7 +45,6 @@ import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.Inter
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalIdeaSourceDirectory;
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalInstalledJdk;
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalProjectIdentifier;
-import org.jetbrains.plugins.gradle.tooling.util.GradleContainerUtil;
 import org.jetbrains.plugins.gradle.tooling.util.GradleVersionComparator;
 import org.jetbrains.plugins.gradle.tooling.util.IntObjectMap;
 import org.jetbrains.plugins.gradle.tooling.util.IntObjectMap.SimpleObjectFactory;
@@ -61,7 +59,6 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Supplier;
 
 import static com.intellij.openapi.util.Comparing.compare;
 import static org.jetbrains.plugins.gradle.tooling.serialization.ToolingStreamApiUtils.OBJECT_ID_FIELD;
@@ -158,15 +155,11 @@ public final class IdeaProjectSerializationService implements SerializationServi
     writer.stepIn(IonType.STRUCT);
     writeString(writer, "name", ideaModule.getName());
     writeString(writer, "description", ideaModule.getDescription());
-    writeString(writer, "jdkName", nullizeUnsupported((Supplier<String>)() -> ideaModule.getJdkName()));
+    writeString(writer, "jdkName", ideaModule.getJdkName());
     writeGradleProject(writer, "gradleProject", context, ideaModule.getGradleProject());
     writeCompilerOutput(writer, context, ideaModule.getCompilerOutput());
     writeContentRoots(writer, ideaModule.getContentRoots());
-    writeJavaLanguageSettings(
-      writer,
-      context,
-      nullizeUnsupported((Supplier<IdeaJavaLanguageSettings>)() -> ideaModule.getJavaLanguageSettings())
-    );
+    writeJavaLanguageSettings(writer, context, ideaModule.getJavaLanguageSettings());
     writeDependencies(writer, context, ideaModule.getDependencies());
     writer.stepOut();
   }
@@ -248,7 +241,7 @@ public final class IdeaProjectSerializationService implements SerializationServi
         writer.writeInt(objectId);
         if (isAdded) {
           writeString(writer, "_type", IdeaModuleDependency.class.getSimpleName());
-          writeString(writer, "targetModuleName", new TargetModuleNameGetter(moduleDependency).get());
+          writeString(writer, "targetModuleName", moduleDependency.getTargetModuleName());
           writeString(writer, "scope", moduleDependency.getScope().getScope());
           writeBoolean(writer, "exported", moduleDependency.getExported());
         }
@@ -273,10 +266,9 @@ public final class IdeaProjectSerializationService implements SerializationServi
         writer.writeInt(objectId);
         if (isAdded) {
           writeString(writer, "languageLevel", getJavaVersion(getLanguageLevel(languageSettings)));
-          writeString(writer, "targetBytecodeVersion",
-                      getJavaVersion(nullizeUnsupported(new TargetBytecodeVersionGetter(languageSettings))));
+          writeString(writer, "targetBytecodeVersion", getJavaVersion(getTargetBytecodeVersion(languageSettings)));
           writer.setFieldName("jdk");
-          InstalledJdk jdk = nullizeUnsupported(new JdkGetter(languageSettings));
+          InstalledJdk jdk = languageSettings.getJdk();
           if (jdk != null) {
             writer.stepIn(IonType.STRUCT);
             writeFile(writer, "javaHome", jdk.getJavaHome());
@@ -307,9 +299,8 @@ public final class IdeaProjectSerializationService implements SerializationServi
     writeFile(writer, "rootDirectory", contentRoot.getRootDirectory());
     writeSourceDirectories(writer, "sourceDirectories", contentRoot.getSourceDirectories());
     writeSourceDirectories(writer, "testDirectories", contentRoot.getTestDirectories());
-    writeSourceDirectories(writer, "resourceDirectories", notNullize(nullizeUnsupported(new ResourceDirectoriesGetter(contentRoot))));
-    writeSourceDirectories(writer, "testResourceDirectories",
-                           notNullize(nullizeUnsupported(new TestResourceDirectoriesGetter(contentRoot))));
+    writeSourceDirectories(writer, "resourceDirectories", contentRoot.getResourceDirectories());
+    writeSourceDirectories(writer, "testResourceDirectories", contentRoot.getTestResourceDirectories());
     writeFiles(writer, "excludeDirectories", contentRoot.getExcludeDirectories());
     writer.stepOut();
   }
@@ -969,7 +960,7 @@ public final class IdeaProjectSerializationService implements SerializationServi
           }
 
           private int computeHashCode(final @NotNull IdeaModuleDependency object) {
-            return argsHashCode(new TargetModuleNameGetter(object).get(), object.getScope().getScope());
+            return argsHashCode(object.getTargetModuleName(), object.getScope().getScope());
           }
 
           private int computeHashCode(@NotNull IdeaSingleEntryLibraryDependency object) {
@@ -982,8 +973,7 @@ public final class IdeaProjectSerializationService implements SerializationServi
 
           private boolean equals(@NotNull IdeaModuleDependency o1, @NotNull IdeaModuleDependency o2) {
             return o1.getExported() == o2.getExported() &&
-                   nullsafeEqual(new TargetModuleNameGetter(o1).get(),
-                                 new TargetModuleNameGetter(o2).get()) &&
+                   nullsafeEqual(o1.getTargetModuleName(), o2.getTargetModuleName()) &&
                    nullsafeEqual(o1.getScope().getScope(), o2.getScope().getScope());
           }
 
@@ -1007,9 +997,7 @@ public final class IdeaProjectSerializationService implements SerializationServi
         new ObjectCollector.Hasher<IdeaJavaLanguageSettings>() {
           @Override
           public int computeHashCode(final IdeaJavaLanguageSettings object) {
-            return object == null ? 0 : argsHashCode(getLanguageLevel(object),
-                                                         nullizeUnsupported(new TargetBytecodeVersionGetter(object)),
-                                                         nullizeUnsupported(new JavaHomePathGetter(object)));
+            return object == null ? 0 : argsHashCode(getLanguageLevel(object), getTargetBytecodeVersion(object), getJavaHomePath(object));
           }
 
           @Override
@@ -1017,9 +1005,8 @@ public final class IdeaProjectSerializationService implements SerializationServi
             return o1 == o2 ||
                    o1 != null && o2 != null &&
                    getLanguageLevel(o1) == getLanguageLevel(o2) &&
-                   nullsafeEqual(nullizeUnsupported(new TargetBytecodeVersionGetter(o1)),
-                                 nullizeUnsupported(new TargetBytecodeVersionGetter(o2))) &&
-                   nullsafeEqual(nullizeUnsupported(new JavaHomePathGetter(o1)), nullizeUnsupported(new JavaHomePathGetter(o2)));
+                   nullsafeEqual(getTargetBytecodeVersion(o1), getTargetBytecodeVersion(o2)) &&
+                   nullsafeEqual(getJavaHomePath(o1), getJavaHomePath(o2));
           }
         });
 
@@ -1096,90 +1083,13 @@ public final class IdeaProjectSerializationService implements SerializationServi
     }
   }
 
-  private static final class TargetBytecodeVersionGetter implements Supplier<JavaVersion> {
-    private final IdeaJavaLanguageSettings myObject;
-
-    private TargetBytecodeVersionGetter(IdeaJavaLanguageSettings object) {myObject = object;}
-
-    @Override
-    public JavaVersion get() {
-      return getTargetBytecodeVersion(myObject);
+  private static @Nullable String getJavaHomePath(@NotNull IdeaJavaLanguageSettings languageSettings) {
+    InstalledJdk jdk = languageSettings.getJdk();
+    if (jdk != null) {
+      File home = jdk.getJavaHome();
+      return home == null ? null : home.getPath();
     }
-  }
-
-  private static final class JdkGetter implements Supplier<InstalledJdk> {
-    private final IdeaJavaLanguageSettings myObject;
-
-    private JdkGetter(IdeaJavaLanguageSettings object) {myObject = object;}
-
-    @Override
-    public InstalledJdk get() {
-      return myObject.getJdk();
-    }
-  }
-
-  private static final class JavaHomePathGetter implements Supplier<String> {
-    private final IdeaJavaLanguageSettings myObject;
-
-    private JavaHomePathGetter(IdeaJavaLanguageSettings object) {myObject = object;}
-
-    @Override
-    public String get() {
-      InstalledJdk jdk = myObject.getJdk();
-      if (jdk != null) {
-        File home = jdk.getJavaHome();
-        return home == null ? null : home.getPath();
-      }
-      return null;
-    }
-  }
-
-  private static @Nullable <T> T nullizeUnsupported(@NotNull Supplier<T> getter) {
-    try {
-      return getter.get();
-    }
-    catch (UnsupportedMethodException e) {
-      return null;
-    }
-  }
-
-  public static @NotNull <T> DomainObjectSet<T> notNullize(@Nullable DomainObjectSet<T> set) {
-    return set == null ? GradleContainerUtil.emptyDomainObjectSet() : set;
-  }
-
-  private static final class ResourceDirectoriesGetter implements Supplier<DomainObjectSet<? extends IdeaSourceDirectory>> {
-    private final IdeaContentRoot myContentRoot;
-
-    private ResourceDirectoriesGetter(IdeaContentRoot contentRoot) {myContentRoot = contentRoot;}
-
-    @Override
-    public DomainObjectSet<? extends IdeaSourceDirectory> get() {
-      return myContentRoot.getResourceDirectories();
-    }
-  }
-
-  private static final class TestResourceDirectoriesGetter implements Supplier<DomainObjectSet<? extends IdeaSourceDirectory>> {
-    private final IdeaContentRoot myContentRoot;
-
-    private TestResourceDirectoriesGetter(IdeaContentRoot contentRoot) {myContentRoot = contentRoot;}
-
-    @Override
-    public DomainObjectSet<? extends IdeaSourceDirectory> get() {
-      return myContentRoot.getTestResourceDirectories();
-    }
-  }
-
-  private static final class TargetModuleNameGetter implements Supplier<String> {
-    private final IdeaModuleDependency myModuleDependency;
-
-    private TargetModuleNameGetter(@NotNull IdeaModuleDependency moduleDependency) {
-      myModuleDependency = moduleDependency;
-    }
-
-    @Override
-    public String get() {
-      return myModuleDependency.getTargetModuleName();
-    }
+    return null;
   }
 
   private static @NotNull GradleVersion getBuildGradleVersion(@Nullable IdeaProject ideaProject) {
@@ -1201,7 +1111,6 @@ public final class IdeaProjectSerializationService implements SerializationServi
   private static boolean nullsafeEqual(Object a, Object b) {
     return a == b || a != null && a.equals(b);
   }
-
 
 }
 
