@@ -1,0 +1,51 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.vcs.patch.frontend` start
+content_module_jar(module = ":frontend")
+### auto-generated section `dev intellij.platform.vcs.patch.frontend` end
+
+### auto-generated section `build intellij.platform.vcs.patch.frontend` start
+jvm_library(
+    name = "frontend",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.vcs.patch.frontend",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/platform-frontend:frontend"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/vcs-patch/lang",
+        "//platform/vcs-patch/shared",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/util:util-ui",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/core-impl",
+        "//platform/platform-api:ide",
+        "//platform/platform-impl:ide-impl",
+        "//platform/vcs-api/vcs-api-core:vcs-core",
+        "//libraries/kotlinx/coroutines/core",
+    ],
+)
+### auto-generated section `build intellij.platform.vcs.patch.frontend` end
+
+### auto-generated section `iml intellij.platform.vcs.patch.frontend` start
+jps_module(
+    name = "intellij.platform.vcs.patch.frontend",
+    descriptors = ["resources/intellij.platform.vcs.patch.frontend.xml"],
+    target = "frontend",
+)
+### auto-generated section `iml intellij.platform.vcs.patch.frontend` end

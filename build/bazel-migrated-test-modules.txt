@@ -46,6 +46,7 @@ intellij.platform.tests.wsl
 intellij.platform.vcs.impl.shared.tests
 intellij.platform.vcs.impl.tests
 intellij.platform.vcs.patch.lang.tests
+intellij.platform.vcs.patch.shared.tests
 intellij.platform.vcs.tests
 intellij.python.community.junit5Tests.framework.tests
 intellij.python.community.services.internal.impl.tests

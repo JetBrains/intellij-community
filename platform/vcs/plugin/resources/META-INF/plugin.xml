@@ -45,6 +45,7 @@
     <module name="intellij.platform.vcs.impl.frontend"/>
     <module name="intellij.platform.vcs.frontend.split"/>
     <module name="intellij.platform.vcs.protocol.split.generated"/>
+    <module name="intellij.platform.vcs.patch.frontend" required-if-available="intellij.platform.frontend"/>
   </content>
   <!-- sqlite-native is a private library of this plugin. An unnamed content tag registers it in the implicit
        per-plugin namespace, so a copy in another plugin cannot clash with it. The build extracts its native binaries

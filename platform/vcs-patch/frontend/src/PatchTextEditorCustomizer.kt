@@ -1,0 +1,24 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.vcs.patch.frontend
+
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.fileEditor.TextEditor
+import com.intellij.openapi.fileEditor.impl.text.TextEditorCustomizer
+import com.intellij.platform.vcs.patch.lang.psi.PatchFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/**
+ * Hides the caret row background in the editor of a patch file.
+ *
+ * The background of the caret row hides the background of an added or a removed hunk line.
+ */
+internal class PatchTextEditorCustomizer : TextEditorCustomizer {
+  override fun customize(textEditor: TextEditor, coroutineScope: CoroutineScope) {
+    if (!PatchFile.hasPatchLanguage(textEditor.file)) return
+    coroutineScope.launch(Dispatchers.EDT) {
+      textEditor.editor.settings.isCaretRowShown = false
+    }
+  }
+}

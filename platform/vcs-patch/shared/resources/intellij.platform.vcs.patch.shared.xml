@@ -15,12 +15,19 @@
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.ide.impl"/>
     <module name="intellij.platform.indexing"/>
+    <module name="intellij.platform.indexing.impl"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.util.diff"/>
     <module name="intellij.platform.util.ui"/>
     <module name="intellij.platform.vcs"/>
     <module name="intellij.platform.vcs.core"/>
     <module name="intellij.platform.vcs.impl.shared"/>
+    <module name="intellij.platform.vcs.patch.lang"/>
   </dependencies>
   <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <lang.syntaxHighlighterFactory language="Patch" implementationClass="com.intellij.platform.vcs.patch.shared.highlighting.syntax.PatchSyntaxHighlighterFactory"/>
+    <colorSettingsPage implementation="com.intellij.platform.vcs.patch.shared.highlighting.PatchColorSettingsPage"/>
+    <editorHighlighterProvider filetype="PATCH" implementationClass="com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighterProvider"/>
+  </extensions>
 </idea-plugin>

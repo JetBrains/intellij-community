@@ -18,5 +18,6 @@
   <extensions defaultExtensionNs="com.intellij">
     <fileType name="PATCH" implementationClass="com.intellij.openapi.vcs.changes.patch.PatchFileType" fieldName="INSTANCE" language="Patch" extensions="diff;patch" />
     <lang.parserDefinition language="Patch" implementationClass="com.intellij.platform.vcs.patch.lang.PatchParserDefinition"/>
+    <todoIndexer filetype="PATCH" implementationClass="com.intellij.platform.vcs.patch.lang.PatchTodoIndexer"/>
   </extensions>
 </idea-plugin>

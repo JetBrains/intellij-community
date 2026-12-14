@@ -1,0 +1,144 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.vcs.patch.shared.highlighting.syntax
+
+import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.platform.vcs.patch.shared.highlighting.PatchColorSettingsPage
+import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
+import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
+import com.intellij.psi.TokenType
+import com.intellij.psi.tree.IElementType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Test
+
+class PatchSyntaxHighlighterTest {
+  @Test
+  fun tokenHighlights() {
+    val expected = mapOf<IElementType, List<TextAttributesKey>>(
+      PatchTokenTypes.COMMAND to listOf(PatchHighlighterColors.COMMAND),
+      PatchTokenTypes.FILE_HEADER to listOf(PatchHighlighterColors.FILE_HEADER),
+      PatchTokenTypes.INDEX_LINE to listOf(PatchHighlighterColors.FILE_HEADER),
+      PatchTokenTypes.HUNK_HEADER to listOf(PatchHighlighterColors.HUNK_HEADER),
+      PatchTokenTypes.FIELD_NAME to listOf(PatchHighlighterColors.FIELD_NAME),
+      PatchTokenTypes.FILE_PATH to listOf(PatchHighlighterColors.FILE_PATH),
+      PatchTokenTypes.NO_NEWLINE_MARKER to listOf(PatchHighlighterColors.NO_NEWLINE_MARKER),
+      PatchTokenTypes.ADDED_LINE to listOf(PatchHighlighterColors.ADDED_LINE),
+      PatchTokenTypes.REMOVED_LINE to listOf(PatchHighlighterColors.REMOVED_LINE),
+      PatchTokenTypes.CHANGED_LINE to listOf(PatchHighlighterColors.CHANGED_LINE),
+      PatchTokenTypes.CONTEXT_LINE to emptyList(),
+      PatchTokenTypes.TEXT to emptyList(),
+      TokenType.WHITE_SPACE to emptyList(),
+    )
+    val highlighter = PatchSyntaxHighlighter()
+    val actual = expected.keys.associateWith { highlighter.getTokenHighlights(it).toList() }
+    assertEquals(expected, actual)
+  }
+
+  @Test
+  fun prefaceFieldNames() {
+    val text = "From 3b18e51 Mon Sep 17 00:00:00 2001\nFrom: A <a@b.c>\nDate: Mon, 1 Jan 2026\nSubject: [PATCH] Fix\n---\nIndex: A.java\nIDEA additional info:\nSubsystem: CharsetEP\n<+>UTF-8\nSubjects: none\n"
+    assertEquals(listOf(
+      PatchTokenTypes.TEXT to "From 3b18e51 Mon Sep 17 00:00:00 2001",
+      PatchTokenTypes.FIELD_NAME to "From:",
+      PatchTokenTypes.TEXT to " A <a@b.c>",
+      PatchTokenTypes.FIELD_NAME to "Date:",
+      PatchTokenTypes.TEXT to " Mon, 1 Jan 2026",
+      PatchTokenTypes.FIELD_NAME to "Subject:",
+      PatchTokenTypes.TEXT to " [PATCH] Fix",
+      PatchTokenTypes.TEXT to "---",
+      PatchTokenTypes.FIELD_NAME to "Index:",
+      PatchTokenTypes.INDEX_LINE to " ",
+      PatchTokenTypes.FILE_PATH to "A.java",
+      PatchTokenTypes.FIELD_NAME to "IDEA additional info:",
+      PatchTokenTypes.FIELD_NAME to "Subsystem:",
+      PatchTokenTypes.TEXT to " CharsetEP",
+      PatchTokenTypes.FIELD_NAME to "<+>",
+      PatchTokenTypes.TEXT to "UTF-8",
+      PatchTokenTypes.TEXT to "Subjects: none",
+    ), tokens(text))
+  }
+
+  @Test
+  fun pathsOfAllPathLines() {
+    val text = "Subject: [PATCH] Fix\n---\n a.txt | 2 +-\n .../b.txt | 1 +\n 2 files changed\n\n" +
+               "diff --git a/a.txt \"b/a b.txt\"\n--- a/a.txt\t2026-01-01\n+++ /dev/null\n@@ -1 +0,0 @@\n-a\n"
+    assertEquals(listOf(
+      PatchTokenTypes.FIELD_NAME to "Subject:",
+      PatchTokenTypes.TEXT to " [PATCH] Fix",
+      PatchTokenTypes.TEXT to "---",
+      PatchTokenTypes.TEXT to " ",
+      PatchTokenTypes.FILE_PATH to "a.txt",
+      PatchTokenTypes.TEXT to " | 2 +-",
+      PatchTokenTypes.TEXT to " .../",
+      PatchTokenTypes.FILE_PATH to "b.txt",
+      PatchTokenTypes.TEXT to " | 1 +",
+      PatchTokenTypes.TEXT to " 2 files changed",
+      PatchTokenTypes.COMMAND to "diff --git a/",
+      PatchTokenTypes.FILE_PATH to "a.txt",
+      PatchTokenTypes.COMMAND to " \"b/",
+      PatchTokenTypes.FILE_PATH to "a b.txt",
+      PatchTokenTypes.COMMAND to "\"",
+      PatchTokenTypes.FILE_HEADER to "--- a/",
+      PatchTokenTypes.FILE_PATH to "a.txt",
+      PatchTokenTypes.FILE_HEADER to "\t2026-01-01",
+      PatchTokenTypes.FILE_HEADER to "+++ /dev/null",
+      PatchTokenTypes.HUNK_HEADER to "@@ -1 +0,0 @@",
+      PatchTokenTypes.REMOVED_LINE to "-a",
+    ), tokens(text))
+  }
+
+  @Test
+  fun pathIsNoRestartPoint() {
+    val lexer = PatchSyntaxHighlighter().highlightingLexer
+    lexer.start("--- a/A.java\tdate\n")
+    val states = buildList {
+      while (lexer.tokenType != null) {
+        add(lexer.state)
+        lexer.advance()
+      }
+    }
+    assertEquals(4, states.size)
+    assertNotEquals(states[0], states[1])
+    assertEquals(states[1], states[2])
+  }
+
+  private fun tokens(text: String): List<Pair<IElementType?, String>> {
+    val lexer = PatchSyntaxHighlighter().highlightingLexer
+    lexer.start(text)
+    return buildList {
+      while (lexer.tokenType != null) {
+        if (lexer.tokenType != TokenType.WHITE_SPACE) add(lexer.tokenType to text.substring(lexer.tokenStart, lexer.tokenEnd))
+        lexer.advance()
+      }
+    }
+  }
+
+  @Test
+  fun fieldValueIsNoRestartPoint() {
+    val lexer = PatchSyntaxHighlighter().highlightingLexer
+    lexer.start("Index: A.java\n")
+    val nameState = lexer.state
+    lexer.advance()
+    assertEquals(PatchTokenTypes.INDEX_LINE, lexer.tokenType)
+    assertNotEquals(nameState, lexer.state)
+  }
+
+  @Test
+  fun colorSettingsPageListsEachKeyOnce() {
+    val descriptors = PatchColorSettingsPage().attributeDescriptors
+    val keys = listOf(
+      PatchHighlighterColors.FIELD_NAME,
+      PatchHighlighterColors.COMMAND,
+      PatchHighlighterColors.FILE_HEADER,
+      PatchHighlighterColors.FILE_PATH,
+      PatchHighlighterColors.HUNK_HEADER,
+      PatchHighlighterColors.NO_NEWLINE_MARKER,
+      PatchHighlighterColors.ADDED_LINE,
+      PatchHighlighterColors.REMOVED_LINE,
+      PatchHighlighterColors.CHANGED_LINE,
+      PatchHighlighterColors.CONTEXT_LINE,
+    )
+    assertEquals(keys, descriptors.map { it.key })
+    assertEquals(descriptors.size, descriptors.map { it.displayName }.filter { it.isNotBlank() }.toSet().size)
+  }
+}

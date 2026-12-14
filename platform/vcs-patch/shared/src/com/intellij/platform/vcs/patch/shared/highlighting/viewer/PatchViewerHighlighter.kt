@@ -1,31 +1,31 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.vcs.patch.shared.highlighting.viewer
 
-import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.diff.tools.util.text.LineOffsetsUtil
 import com.intellij.diff.util.Side
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diff.impl.patch.FilePatch
-import com.intellij.openapi.diff.impl.patch.PatchLine
 import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.event.DocumentEvent
-import com.intellij.openapi.editor.ex.util.LexerEditorHighlighter
 import com.intellij.openapi.editor.highlighter.EditorHighlighter
-import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory
 import com.intellij.openapi.editor.highlighter.HighlighterClient
 import com.intellij.openapi.editor.highlighter.HighlighterIterator
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.limits.FileSizeLimit
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkGap
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkItem
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLine
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLineKind
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkSection
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.Piece
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceIterator
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
-import com.intellij.util.PathUtil
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.codeFileName
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.createLanguageHighlighter
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +65,7 @@ class PatchViewerHighlighter(
   private val project: Project?,
   private var scheme: EditorColorsScheme,
   private val fileName: String?,
-  private val lineKindAt: (line: Int) -> PatchLine.Type?,
+  private val lineKindAt: (line: Int) -> HunkLineKind?,
   private val unified: Boolean,
   private val cs: CoroutineScope,
 ) : EditorHighlighter {
@@ -113,17 +113,18 @@ class PatchViewerHighlighter(
     job?.join()
   }
 
+  @RequiresEdt
   private fun restart(text: CharSequence) {
     job?.cancel()
     this.text = text
-    pieces = PieceListBuilder().apply { addPlain(0, text.length, null) }.pieces
-    fontFamilies = emptySet()
     val scheme = scheme
+    pieces = PieceListBuilder(scheme).apply { addGap(0, text.length) }.pieces
+    fontFamilies = emptySet()
     val fileName = fileName ?: return
     if (text.length > FileSizeLimit.getDefaultIntellisenseLimit()) return
     job = cs.launch(Dispatchers.Default) {
-      val highlighter = createLanguageHighlighter(fileName, scheme) ?: return@launch
-      val pieces = buildPieces(text, highlighter)
+      val highlighter = readAction { createLanguageHighlighter(project, scheme, fileName) } ?: return@launch
+      val pieces = buildPieces(text, scheme, highlighter)
       val fontFamilies = highlighter.textAttributesFontFamilies
       withContext(Dispatchers.UI) {
         this@PatchViewerHighlighter.pieces = pieces
@@ -133,54 +134,42 @@ class PatchViewerHighlighter(
     }
   }
 
-  private suspend fun buildPieces(text: CharSequence, highlighter: EditorHighlighter): List<Piece> {
-    val builder = PieceListBuilder()
+  @RequiresBackgroundThread
+  private suspend fun buildPieces(text: CharSequence, scheme: EditorColorsScheme, highlighter: EditorHighlighter): List<Piece> {
+    val builder = PieceListBuilder(scheme)
     val lineOffsets = LineOffsetsUtil.create(text)
-    var lines = ArrayList<HunkLine>()
+    var items = ArrayList<HunkItem>()
     fun addSection() {
-      if (lines.isEmpty()) return
-      HunkSection(text, lines, unified).addPieces(builder, highlighter)
-      lines = ArrayList()
+      if (items.isEmpty()) return
+      HunkSection(text, items, unified, cancellable = true).addPieces(builder, highlighter) { null }
+      items = ArrayList()
     }
     for (line in 0 until lineOffsets.lineCount) {
       checkCanceled()
       val start = lineOffsets.getLineStart(line)
+      val end = lineOffsets.getLineEnd(line)
       val endWithBreak = lineOffsets.getLineEnd(line, true)
       val kind = lineKindAt(line)
       if (kind == null) {
         addSection()
-        builder.addPlain(start, endWithBreak, null)
+        builder.addGap(start, endWithBreak)
       }
       else {
-        lines += HunkLine(kind, start, lineOffsets.getLineEnd(line), endWithBreak)
+        items += HunkLine(kind, start, start, end)
+        items += HunkGap(end, endWithBreak)
       }
     }
     addSection()
     return builder.pieces
   }
 
-  /** Returns the highlighter of the file type of [fileName], or null for a plain text file or on an error. */
-  private suspend fun createLanguageHighlighter(fileName: String, scheme: EditorColorsScheme): EditorHighlighter? =
-    try {
-      readAction { EditorHighlighterFactory.getInstance().createEditorHighlighter(scheme, fileName, project) }
-        .takeUnless { it is LexerEditorHighlighter && it.isPlain }
-    }
-    catch (e: Throwable) {
-      rethrowControlFlowException(e)
-      LOG.error(e)
-      null
-    }
-
   companion object {
-    private val LOG = logger<PatchViewerHighlighter>()
-
     /**
      * Returns the file name of the code of [patch] on [side], or null.
      * [Side.RIGHT] prefers the after name, and [Side.LEFT] prefers the before name.
      */
     fun viewerFileName(patch: FilePatch, side: Side): String? {
-      val name = side.select(patch.beforeName ?: patch.afterName, patch.afterName ?: patch.beforeName) ?: return null
-      return PathUtil.getFileName(name).takeIf { it.isNotEmpty() }
+      return codeFileName(side.select(patch.beforeName ?: patch.afterName, patch.afterName ?: patch.beforeName))
     }
   }
 }

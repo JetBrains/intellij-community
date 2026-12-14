@@ -34,14 +34,6 @@ internal class PieceIterator(private val pieces: List<Piece>, private var index:
 
   companion object {
     /** Returns the index of the last piece that starts at or before [offset], or 0. */
-    fun pieceIndexAt(pieces: List<Piece>, offset: Int): Int {
-      var low = 0
-      var high = pieces.size - 1
-      while (low < high) {
-        val middle = (low + high + 1) ushr 1
-        if (pieces[middle].start <= offset) low = middle else high = middle - 1
-      }
-      return low
-    }
+    fun pieceIndexAt(pieces: List<Piece>, offset: Int): Int = pieces.lastIndexStartingAtOrBefore(offset) { it.start }
   }
 }

@@ -6,7 +6,7 @@ import com.intellij.openapi.diff.impl.patch.FilePatch
 import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.openapi.diff.impl.patch.PatchLine
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLineKind
 import com.intellij.platform.vcs.patch.shared.highlighting.viewer.PatchViewerHighlighter
 import com.intellij.platform.vcs.patch.shared.highlighting.viewer.PatchViewerHighlighter.Companion.viewerFileName
 import kotlinx.coroutines.CoroutineScope
@@ -26,10 +26,10 @@ object PatchViewerHighlighters {
     state: PatchChangeBuilder.PatchState,
     cs: CoroutineScope,
   ): PatchViewerHighlighter {
-    val kinds = Array<PatchLine.Type?>(StringUtil.countNewLines(state.patchContent) + 1) { PatchLine.Type.CONTEXT }
+    val kinds = Array<HunkLineKind?>(StringUtil.countNewLines(state.patchContent) + 1) { HunkLineKind.CONTEXT }
     for (hunk in state.hunks) {
-      for (line in hunk.patchDeletionRange.start until hunk.patchDeletionRange.end) kinds[line] = PatchLine.Type.REMOVE
-      for (line in hunk.patchInsertionRange.start until hunk.patchInsertionRange.end) kinds[line] = PatchLine.Type.ADD
+      for (line in hunk.patchDeletionRange.start until hunk.patchDeletionRange.end) kinds[line] = HunkLineKind.REMOVED
+      for (line in hunk.patchInsertionRange.start until hunk.patchInsertionRange.end) kinds[line] = HunkLineKind.ADDED
     }
     val separatorLines = state.separatorLines
     for (index in separatorLines.indices) kinds[separatorLines.getInt(index)] = null
@@ -53,7 +53,7 @@ object PatchViewerHighlighters {
     val separatorLines = side.select(state.separatorLines1, state.separatorLines2)
     val separators = BooleanArray(StringUtil.countNewLines(content) + 1)
     for (index in separatorLines.indices) separators[separatorLines.getInt(index)] = true
-    val lineKindAt = { line: Int -> if (separators.getOrElse(line) { false }) null else PatchLine.Type.CONTEXT }
+    val lineKindAt = { line: Int -> if (separators.getOrElse(line) { false }) null else HunkLineKind.CONTEXT }
     return PatchViewerHighlighter(project, scheme, viewerFileName(patch, side), lineKindAt, unified = false, cs)
   }
 }
