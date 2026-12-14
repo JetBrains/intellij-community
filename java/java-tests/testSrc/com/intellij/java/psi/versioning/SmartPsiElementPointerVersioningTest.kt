@@ -814,6 +814,27 @@ internal class SmartPsiElementPointerVersioningTest {
   }
 
   /**
+   * A save can set a new modification stamp on a committed document, for example the stamp of the file.
+   * The committed text stays the same, so a frozen reader must still apply the pending events to its ranges.
+   */
+  @Test
+  @Disabled // should be enabled after refactoring of isolated timelines after the double-document
+  fun `a stamp change of a committed document keeps the pending events for a frozen reader`(): Unit = pointerTest { pointer, v0 ->
+    val pendingInsertion = "// pending\n"
+    asyncEdit {
+      (document as DocumentEx).setModificationStamp(document.modificationStamp + 1000)
+    }
+    assertTrue(PsiDocumentManager.getInstance(project).isCommitted(document))
+    editBeforeTarget(pendingInsertion, commit = false)
+
+    PsiVersioningService.freezePsiVersion {
+      assertFrozenAccess()
+      assertEquals(v0.psiRange, pointer.psiRange.asTextRange())
+      assertEquals(v0.range.shiftRight(pendingInsertion.length), pointer.range.asTextRange())
+    }
+  }
+
+  /**
    * A commit that does not move the range of a pointer must keep the stored state of the pointer.
    * A new state in a new PSI version costs a payload map and a cleanup registration for each pointer.
    */
