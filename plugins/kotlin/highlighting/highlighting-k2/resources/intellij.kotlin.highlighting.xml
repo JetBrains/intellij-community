@@ -47,6 +47,10 @@
             qualifiedName="org.jetbrains.kotlin.callHighlighterExtension"
             interface="org.jetbrains.kotlin.idea.highlighting.KotlinCallHighlighterExtension"
             dynamic="true"/>
+    <extensionPoint
+            qualifiedName="org.jetbrains.kotlin.kdocSampleUrlProvider"
+            interface="org.jetbrains.kotlin.idea.highlighting.kdoc.KDocSampleUrlProvider"
+            dynamic="true"/>
   </extensionPoints>
 
   <extensions defaultExtensionNs="com.intellij">
