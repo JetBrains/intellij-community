@@ -51,6 +51,7 @@ import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.IOException
 import java.nio.file.Files
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Consumer
 
@@ -235,6 +236,37 @@ class SeNonIndexableFilesProviderTest {
     }
 
     assertThat(collectorCalls).isEqualTo(1)
+  }
+
+  @Test
+  fun `the walk asks an engine for the weight of a directory only`(): Unit = timeoutRunBlocking {
+    val root = baseDir.newVirtualDirectory("root")
+    baseDir.newVirtualFile("root/sub/file.txt")
+    baseDir.newVirtualFile("root/other-file.txt")
+    addNonIndexableRoots(root)
+    val weighed = ConcurrentHashMap.newKeySet<String>()
+    registerNameSearchEngine(getWeight = { weighed.add(it.name); -1 }) { _, _, _ -> error("No item has a weight") }
+
+    val names = searchNonIndexableFiles("file").map { it.name }
+
+    assertThat(names).containsExactlyInAnyOrder("file.txt", "other-file.txt")
+    assertThat(weighed).containsExactlyInAnyOrder("root", "sub")
+  }
+
+  @Test
+  fun `the walk leaves out an excluded file whose name matches`(): Unit = timeoutRunBlocking {
+    val root = baseDir.newVirtualDirectory("root")
+    baseDir.newVirtualFile("root/needle-kept.txt")
+    val excluded = baseDir.newVirtualFile("root/needle-excluded.txt")
+    workspaceModel.update { storage ->
+      storage.addEntity(NonIndexableTestEntity(urlManager.storeAndGet(root.url), NonPersistentEntitySource))
+      storage.addEntity(IndexingTestEntity(emptyList(), listOf(urlManager.storeAndGet(excluded.url)), NonPersistentEntitySource))
+    }
+    VfsTestUtil.syncRefresh()
+
+    val names = searchNonIndexableFiles("needle").map { it.name }
+
+    assertThat(names).containsExactly("needle-kept.txt")
   }
 
   @Test

@@ -96,14 +96,18 @@ class SeNonIndexableFilesSearch(private val project: Project) {
         ParallelQueueProcessor.createRunning(
           scope = this@launch, jobsNumber = MAX_JOBS, initialItems = state.roots, workerJobYieldTimeout = 50.milliseconds
         ) { handle, item ->
-          fun processResult(file: FileSearchCandidate) {
+          /**
+           * Sends a good match of [file] and keeps a suboptimal match for later.
+           * [isProcessed] runs only for a file whose path matches.
+           */
+          fun processResult(file: FileSearchCandidate, isProcessed: () -> Boolean = { true }) {
             val pathFromNonIndexableRoot = state.getPathFromRoot(file)
             if (pathFromNonIndexableRoot == null) {
               LOG.warn("File $file that was yielded as a file under a non-indexable root didn't match any non-indexable roots; Continue search...")
               return
             }
 
-            if (pathMatcher.matches(pathFromNonIndexableRoot)) {
+            if (pathMatcher.matches(pathFromNonIndexableRoot) && isProcessed()) {
               val matchingDegree = nameMatcher.matchingDegree(file.name)
               if (matchingDegree <= 0) {
                 // suboptimal match, process later, after "optimal" matches
@@ -122,7 +126,7 @@ class SeNonIndexableFilesSearch(private val project: Project) {
           }
 
           val handled: Boolean = try {
-            bestEngine?.searchNames(item.file, pathPattern, ::processResult) != null
+            bestEngine?.searchNames(item.file, pathPattern) { file -> processResult(file) } != null
           }
           catch (_: Throwable) {
             checkCanceled()
@@ -130,7 +134,9 @@ class SeNonIndexableFilesSearch(private val project: Project) {
           }
 
           if (!handled) {
-            val shouldProcessSelf = state.processItem(item, handle)
+            val shouldProcessSelf = state.processItem(item, handle) { fileItem ->
+              processResult(FileSearchCandidate.fromVirtualFile(fileItem.file)) { fileItem.getSubtreeProcessingMode().shouldProcessRoot }
+            }
             if (shouldProcessSelf) {
               processResult(FileSearchCandidate.fromVirtualFile(item.file))
             }

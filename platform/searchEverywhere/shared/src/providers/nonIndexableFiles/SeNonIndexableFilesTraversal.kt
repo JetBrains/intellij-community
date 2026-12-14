@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -36,9 +37,21 @@ internal class SearchJobsState(traversal: ConcurrentFileTraversal) {
     is FileSearchCandidate.FromVirtualFile -> pathFromRootResolver.getPathFromRoot(file.file)
   }
 
-  fun processItem(item: TraversalItem, handle: ParallelQueueProcessor<TraversalItem>): Boolean {
+  /**
+   * Expands [item]: queues each child directory and gives each child plain file to [processFile].
+   *
+   * A plain file has no children, so the caller can skip its processing mode when it does not need the file.
+   * Before each child, it stops when the job of the caller is cancelled.
+   *
+   * @return `true` when the caller must process the file of [item].
+   */
+  suspend fun processItem(item: TraversalItem, handle: ParallelQueueProcessor<TraversalItem>, processFile: (TraversalItem) -> Unit): Boolean {
+    val job = currentCoroutineContext().job
     return item.expand { children ->
-      children.forEach(handle::queueSpawningWorkerJobIfNotAtLimit)
+      for (child in children) {
+        job.ensureActive()
+        if (child.file.isDirectory) handle.queueSpawningWorkerJobIfNotAtLimit(child) else processFile(child)
+      }
     }
   }
 
