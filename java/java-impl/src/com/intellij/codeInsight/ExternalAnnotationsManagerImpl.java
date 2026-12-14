@@ -42,12 +42,9 @@ import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.AnnotationOrderRootType;
-import com.intellij.openapi.roots.ModuleOrderEntry;
 import com.intellij.openapi.roots.ModuleRootEvent;
 import com.intellij.openapi.roots.ModuleRootListener;
-import com.intellij.openapi.roots.OrderEntry;
 import com.intellij.openapi.roots.ProjectFileIndex;
-import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.Comparing;
@@ -233,14 +230,11 @@ public class ExternalAnnotationsManagerImpl extends ModCommandAwareExternalAnnot
     if (!(containingFile instanceof PsiJavaFile)) return ModCommand.nop();
     final VirtualFile containingVirtualFile = containingFile.getVirtualFile();
     LOG.assertTrue(containingVirtualFile != null);
-    final List<OrderEntry> entries = ProjectRootManager.getInstance(project).getFileIndex().getOrderEntriesForFile(containingVirtualFile);
-    if (entries.isEmpty()) return ModCommand.nop();
+    ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(project);
+    if (!fileIndex.isInSource(containingVirtualFile) && !fileIndex.isInLibraryClasses(containingVirtualFile)) return ModCommand.nop();
     ExternalAnnotation annotation = new ExternalAnnotation(listOwner, annotationFQName, value);
-    OrderEntry entry = ContainerUtil.find(entries, e -> !(e instanceof ModuleOrderEntry));
-    if (entry == null) return ModCommand.nop();
-    List<AnnotateForRootCommand> commands = StreamEx.of(AnnotationOrderRootType.getFiles(entry))
+    List<AnnotateForRootCommand> commands = StreamEx.of(getConfiguredAnnotationRoots(containingVirtualFile))
       .filter(VirtualFile::isInLocalFileSystem)
-      .distinct()
       .map(root -> new AnnotateForRootCommand(this, root, annotation, annotationsToRemove))
       .toList();
 
@@ -589,7 +583,6 @@ public class ExternalAnnotationsManagerImpl extends ModCommandAwareExternalAnnot
       return AnnotationPlace.IN_CODE;
     }
     if (!element.getManager().isInProject(element)) return AnnotationPlace.EXTERNAL;
-    final Project project = myPsiManager.getProject();
 
     //choose external place iff USE_EXTERNAL_ANNOTATIONS option is on,
     //otherwise external annotations should be read-only
@@ -597,16 +590,8 @@ public class ExternalAnnotationsManagerImpl extends ModCommandAwareExternalAnnot
     if (containingFile != null && JavaCodeStyleSettings.getInstance(containingFile).USE_EXTERNAL_ANNOTATIONS) {
       final VirtualFile virtualFile = containingFile.getVirtualFile();
       LOG.assertTrue(virtualFile != null);
-      final List<OrderEntry> entries = ProjectRootManager.getInstance(project).getFileIndex().getOrderEntriesForFile(virtualFile);
-      if (!entries.isEmpty()) {
-        for (OrderEntry entry : entries) {
-          if (!(entry instanceof ModuleOrderEntry)) {
-            if (AnnotationOrderRootType.hasUrls(entry)) {
-              return AnnotationPlace.EXTERNAL;
-            }
-            break;
-          }
-        }
+      if (hasConfiguredAnnotationRootUrl(virtualFile)) {
+        return AnnotationPlace.EXTERNAL;
       }
 
       return confirmNewExternalAnnotationRoot.get();
@@ -699,15 +684,7 @@ public class ExternalAnnotationsManagerImpl extends ModCommandAwareExternalAnnot
 
   @Override
   public boolean hasAnnotationRootsForFile(@NotNull VirtualFile file) {
-    if (hasAnyAnnotationsRoots()) {
-      ProjectFileIndex fileIndex = ProjectRootManager.getInstance(myPsiManager.getProject()).getFileIndex();
-      for (OrderEntry entry : fileIndex.getOrderEntriesForFile(file)) {
-        if (!(entry instanceof ModuleOrderEntry) && AnnotationOrderRootType.hasUrls(entry)) {
-          return true;
-        }
-      }
-    }
-    return false;
+    return hasAnyAnnotationsRoots() && hasConfiguredAnnotationRootUrl(file);
   }
 
   @Override
