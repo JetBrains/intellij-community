@@ -585,7 +585,9 @@ internal class ShRunConfigurationStarterTest {
     val runManager = RunManager.getInstance(project)
     val settings = readAction {
       val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
-      RunConfigurationProducer.getInstance(ShRunConfigurationProducer::class.java).createConfigurationFromContext(context)!!.configurationSettings
+      RunConfigurationProducer.EP_NAME.extensionList
+        .single { it.configurationType == ShConfigurationType.getInstance() }
+        .createConfigurationFromContext(context)!!.configurationSettings
     }
     withContext(Dispatchers.EDT) {
       runManager.setTemporaryConfiguration(settings)

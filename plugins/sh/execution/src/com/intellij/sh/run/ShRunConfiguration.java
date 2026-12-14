@@ -34,6 +34,7 @@ import com.intellij.refactoring.listeners.RefactoringElementAdapter;
 import com.intellij.refactoring.listeners.RefactoringElementListener;
 import com.intellij.util.PathUtil;
 import org.jdom.Element;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -112,7 +113,8 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     }
   }
 
-  void checkInterpreterConfiguration(@NotNull EelDescriptor target) throws RuntimeConfigurationError {
+  @ApiStatus.Internal
+  public void checkInterpreterConfiguration(@NotNull EelDescriptor target) throws RuntimeConfigurationError {
     var interpreterPath = getInterpreterEelPath(target);
     Path path;
     if (interpreterPath != null) {
@@ -213,7 +215,8 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
    * It can also be a path in the spelling of {@code target}, such as the {@code /usr/bin/env} of a shebang in a container.
    * Returns {@code null} when the path is not an absolute path of {@code target}, for example a plain name such as {@code bash}.
    */
-  @Nullable EelPath getInterpreterEelPath(@NotNull EelDescriptor target) {
+  @ApiStatus.Internal
+  public @Nullable EelPath getInterpreterEelPath(@NotNull EelDescriptor target) {
     Path hostPath = toPathOrNull(myInterpreterPath);
     try {
       if (hostPath != null && hostPath.isAbsolute() && getEelDescriptor(hostPath).equals(target)) {
