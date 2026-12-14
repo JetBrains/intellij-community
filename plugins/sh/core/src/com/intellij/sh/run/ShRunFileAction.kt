@@ -4,6 +4,7 @@ package com.intellij.sh.run
 import com.intellij.codeWithMe.ClientId
 import com.intellij.codeWithMe.asContextElement
 import com.intellij.ide.TrustedFiles
+import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -16,6 +17,10 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.NlsActions
+import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.platform.eel.EelDescriptor
@@ -24,6 +29,7 @@ import com.intellij.platform.eel.path.EelPathException
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.psi.PsiFile
+import com.intellij.sh.ShBundle
 import com.intellij.sh.parser.ShShebangParserUtil
 import com.intellij.sh.psi.ShFile
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +58,10 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
 
   override fun update(e: AnActionEvent) {
     e.presentation.isEnabledAndVisible = isEnabled(e)
+    if (e.place == ActionPlaces.EDITOR_GUTTER_POPUP) {
+      val file = e.getData(CommonDataKeys.PSI_FILE) ?: return
+      e.presentation.setText(gutterPopupText(file.name), false)
+    }
   }
 
   override fun actionPerformed(e: AnActionEvent) {
@@ -117,6 +127,11 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
       if (ApplicationManager.getApplication().getService(ShRunner::class.java) == null) return false
       if (ShRunnerAdditionalCondition.EP.extensionsIfPointIsRegistered.any { it.isRunningProhibitedForFile(file) }) return false
       return file is ShFile || startsWithShebang(file)
+    }
+
+    private fun gutterPopupText(fileName: @NlsSafe String): @NlsActions.ActionText String {
+      val name = StringUtil.trimMiddle(fileName, Registry.intValue("run.configuration.max.name.length", 80))
+      return ShBundle.message("action.runShellFileAction.gutter.text", name)
     }
 
     /** Reads the document rather than the PSI tree, which is cheap and works for any text file; a binary file has no document. */
