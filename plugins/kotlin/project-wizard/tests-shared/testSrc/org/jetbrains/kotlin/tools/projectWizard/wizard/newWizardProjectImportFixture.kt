@@ -3,21 +3,27 @@
 package org.jetbrains.kotlin.tools.projectWizard.wizard
 
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil.getSettings
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.ProjectJdkTable
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.platform.backend.workspace.findEntitiesByVirtualFile
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.psi.PsiManager
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.enableInspectionTool
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
+import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.diagnostics.KaDiagnosticCheckerKind
 import org.jetbrains.kotlin.analysis.api.diagnostics.KaSeverity
@@ -25,15 +31,15 @@ import org.jetbrains.kotlin.analysis.api.diagnostics.diagnostics
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.gradle.scripting.workspaceModel.GradleKotlinScriptEntitySource
 import org.jetbrains.kotlin.idea.codeInsight.inspections.ReplaceUntilWithRangeUntilInspection
-import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptEntity
 import org.jetbrains.kotlin.idea.core.script.alwaysVirtualFile
+import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptEntity
 import org.jetbrains.kotlin.idea.test.KotlinSdkCreationChecker
 import org.jetbrains.kotlin.idea.test.PluginTestCaseBase
-import org.jetbrains.kotlin.idea.test.runAll
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.tools.projectWizard.Versions
 import org.jetbrains.kotlin.tools.projectWizard.cli.BuildSystem
 import org.jetbrains.kotlin.tools.projectWizard.cli.DefaultTestParameters
+import org.jetbrains.kotlin.tools.projectWizard.cli.ProjectTemplateBasedTestWizard
 import org.jetbrains.kotlin.tools.projectWizard.cli.TestWizardService
 import org.jetbrains.kotlin.tools.projectWizard.cli.assertSuccess
 import org.jetbrains.kotlin.tools.projectWizard.cli.isGradle
@@ -48,22 +54,73 @@ import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 import org.jetbrains.plugins.gradle.settings.GradleSettings
 import org.jetbrains.plugins.gradle.util.GradleConstants.SYSTEM_ID
 import org.jetbrains.plugins.gradle.util.GradleEnvironment
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-abstract class AbstractNewWizardProjectImportTest : HeavyPlatformTestCase() {
-    abstract fun createWizard(directory: Path, buildSystem: BuildSystem, projectDirectory: Path): Wizard
+/**
+ * Creates a Kotlin project wizard from the test data directory, for a build system, into a project directory.
+ * It replaces the abstract `createWizard` of the JUnit 3 `AbstractNewWizardProjectImportTest`.
+ */
+fun interface NewWizardFactory {
+    fun createWizard(directory: Path, buildSystem: BuildSystem, projectDirectory: Path): Wizard
+}
+
+/**
+ * Creates the JUnit 6 form of the JUnit 3 `AbstractNewWizardProjectImportTest`.
+ * The fixture runs the Kotlin project wizard of [wizardFactory] in the project of [projectFixture].
+ * During the test, the JDK table holds the JDKs `defaultSdk`, `1.8` and `11` of the real test JDK.
+ * After the test, the fixture removes these JDKs and the Kotlin SDK that the test created.
+ *
+ * The default [wizardFactory] creates a wizard from a project template, as `AbstractProjectTemplateNewWizardProjectImportTestBase` did.
+ * The wizard links a Gradle project to the project and imports its modules.
+ * So declare [projectFixture] as an instance property, and each test gets a new project:
+ * ```kotlin
+ * private val projectFixture = projectFixture(openAfterCreation = true)
+ * private val wizardImport by newWizardProjectImportFixture(projectFixture)
+ * ```
+ */
+@TestOnly
+fun newWizardProjectImportFixture(
+    projectFixture: TestFixture<Project>,
+    wizardFactory: NewWizardFactory = PROJECT_TEMPLATE_WIZARD_FACTORY,
+): TestFixture<NewWizardProjectImportTestFixture> = testFixture("newWizardProjectImportFixture") {
+    val project = projectFixture.init()
+    val fixture = NewWizardProjectImportTestFixture(project, wizardFactory)
+    fixture.setUp()
+    initialized(fixture) {
+        fixture.tearDown()
+    }
+}
+
+/** The wizard factory of the JUnit 3 `AbstractProjectTemplateNewWizardProjectImportTestBase`. */
+@JvmField
+val PROJECT_TEMPLATE_WIZARD_FACTORY: NewWizardFactory = NewWizardFactory { directory, buildSystem, projectDirectory ->
+    ProjectTemplateBasedTestWizard.createByDirectory(
+        directory, buildSystem, projectDirectory, NewWizardProjectImportTestFixture.createWizardTestServiceManager()
+    )
+}
+
+/**
+ * The members of the JUnit 3 `AbstractNewWizardProjectImportTest`. [newWizardProjectImportFixture] creates it.
+ */
+class NewWizardProjectImportTestFixture internal constructor(
+    val project: Project,
+    private val wizardFactory: NewWizardFactory,
+) {
+    /** A disposable that the fixture disposes after the test. It replaces `testRootDisposable`. */
+    val testDisposable: Disposable = Disposer.newDisposable("NewWizardProjectImportTestFixture")
 
     lateinit var sdkCreationChecker: KotlinSdkCreationChecker
+        private set
 
-    override fun setUp() {
-        super.setUp()
-        setRegistryPropertyForTest("use.jdk.vendor.in.suggested.jdk.name", "false")
-        runWriteAction {
+    internal fun setUp() {
+        Registry.get("use.jdk.vendor.in.suggested.jdk.name").setValue(false, testDisposable)
+        runWriteActionAndWait {
             listOf(SDK_NAME, "1.8", "11").forEach { name ->
-                PluginTestCaseBase.addJdk(testRootDisposable) {
+                PluginTestCaseBase.addJdk(testDisposable) {
                     val jdk = JavaSdk.getInstance().createJdk(name, IdeaTestUtil.requireRealJdkHome(), false)
                     val homePath = jdk.homePath ?: return@addJdk jdk
                     if (homePath.isNotEmpty()) {
@@ -78,15 +135,15 @@ abstract class AbstractNewWizardProjectImportTest : HeavyPlatformTestCase() {
         sdkCreationChecker = KotlinSdkCreationChecker()
     }
 
-    override fun tearDown() {
+    internal fun tearDown() {
         runAll(
-            ThrowableRunnable { sdkCreationChecker.removeNewKotlinSdk() },
-            ThrowableRunnable { super.tearDown() },
-            ThrowableRunnable {
-                runWriteAction {
+            { sdkCreationChecker.removeNewKotlinSdk() },
+            { Disposer.dispose(testDisposable) },
+            {
+                runWriteActionAndWait {
                     ProjectJdkTable.getInstance().findJdk(SDK_NAME)?.let(ProjectJdkTable.getInstance()::removeJdk)
                 }
-            }
+            },
         )
     }
 
@@ -116,7 +173,7 @@ abstract class AbstractNewWizardProjectImportTest : HeavyPlatformTestCase() {
     private fun doTest(directoryPath: String, buildSystem: BuildSystem) {
         // Enable inspection to avoid "Can't find tools" exception (only reproducible on TeamCity)
         val wrapper = LocalInspectionToolWrapper(ReplaceUntilWithRangeUntilInspection())
-        enableInspectionTool(project, wrapper, testRootDisposable)
+        enableInspectionTool(project, wrapper, testDisposable)
 
         val directory = Paths.get(directoryPath)
 
@@ -132,23 +189,24 @@ abstract class AbstractNewWizardProjectImportTest : HeavyPlatformTestCase() {
         runWizard(directory, buildSystem, tempDirectory)
     }
 
-    protected fun runWizard(
+    fun runWizard(
         directory: Path,
         buildSystem: BuildSystem,
-        tempDirectory: Path
+        tempDirectory: Path,
     ) {
-        val wizard = createWizard(directory, buildSystem, tempDirectory)
+        val wizard = wizardFactory.createWizard(directory, buildSystem, tempDirectory)
 
         val projectDependentServices =
             IdeaServices.createScopeDependent(project) +
-                    TestWizardServices.createProjectDependent(project) +
-                    TestWizardServices.PROJECT_INDEPENDENT
+            TestWizardServices.createProjectDependent(project) +
+            TestWizardServices.PROJECT_INDEPENDENT
         wizard.apply(projectDependentServices, GenerationPhase.ALL).assertSuccess()
     }
 
-    protected fun prepareGradleBuildSystem(
+    @JvmOverloads
+    fun prepareGradleBuildSystem(
         directory: Path,
-        distributionTypeSettings: DistributionType = DistributionType.WRAPPED
+        distributionTypeSettings: DistributionType = DistributionType.WRAPPED,
     ) {
         project.serviceOrNull<GradleSettings>()?.apply {
             isOfflineWork = GradleEnvironment.Headless.GRADLE_OFFLINE?.toBoolean() ?: isOfflineWork
@@ -165,9 +223,9 @@ abstract class AbstractNewWizardProjectImportTest : HeavyPlatformTestCase() {
         getSettings(project, SYSTEM_ID).linkProject(settings)
     }
 
-    protected fun checkScriptConfigurationsIfAny() {
+    fun checkScriptConfigurationsIfAny() {
         val settings = (getSettings(project, SYSTEM_ID) as GradleSettings).linkedProjectsSettings.firstOrNull()
-            ?: error("Cannot find linked gradle project: ${project.basePath}")
+                       ?: error("Cannot find linked gradle project: ${project.basePath}")
         val scripts = File(settings.externalProjectPath).walkTopDown().filter {
             it.name.endsWith("gradle.kts")
         }
@@ -176,11 +234,8 @@ abstract class AbstractNewWizardProjectImportTest : HeavyPlatformTestCase() {
         scripts.map { it.canonicalFile }.forEach { file ->
             val virtualFile = StandardFileSystems.local().refreshAndFindFileByPath(file.absolutePath)!!
             val psiFile = runReadActionBlocking { PsiManager.getInstance(project).findFile(virtualFile) as? KtFile }
-                ?: error("Cannot find KtFile for $file")
-            assertTrue(
-                "Configuration for ${file.path} is missing",
-                psiFile.isProcessedAsKotlinScript()
-            )
+                          ?: error("Cannot find KtFile for $file")
+            assertTrue(psiFile.isProcessedAsKotlinScript(), "Configuration for ${file.path} is missing")
             analyze(psiFile) {
                 val diagnostics = psiFile.diagnostics()
                     .withCheckers(KaDiagnosticCheckerKind.COMMON, KaDiagnosticCheckerKind.EXTENDED)
@@ -204,12 +259,12 @@ abstract class AbstractNewWizardProjectImportTest : HeavyPlatformTestCase() {
     companion object {
         private const val SDK_NAME = "defaultSdk"
 
-        fun createWizardTestServiceManager() = ServicesManager(
+        fun createWizardTestServiceManager(): ServicesManager = ServicesManager(
             IdeaServices.PROJECT_INDEPENDENT + Services.IDEA_INDEPENDENT_SERVICES
         ) { services ->
             services.firstNotNullOfOrNull { it as? TestWizardService }
-                ?: services.firstNotNullOfOrNull { it as? IdeaWizardService }
-                ?: services.firstOrNull()
+            ?: services.firstNotNullOfOrNull { it as? IdeaWizardService }
+            ?: services.firstOrNull()
         }
     }
 }
