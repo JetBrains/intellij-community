@@ -66,7 +66,7 @@ class PrimaryConstructorDetectConversion(context: ConverterContext) : RecursiveC
                 primaryConstructorCandidate.otherModifierElements,
                 primaryConstructorCandidate.visibilityElement,
                 primaryConstructorCandidate.modalityElement
-            ).withCommentsFrom(primaryConstructorCandidate)
+            ).withCommentsFrom(primaryConstructorCandidate).also { it.psi = primaryConstructorCandidate.psi }
 
         symbolProvider.transferSymbol(primaryConstructor, primaryConstructorCandidate)
 

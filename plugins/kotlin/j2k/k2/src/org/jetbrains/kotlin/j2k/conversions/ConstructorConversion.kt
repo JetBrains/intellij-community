@@ -13,7 +13,7 @@ import org.jetbrains.kotlin.j2k.tree.JKMethod
 import org.jetbrains.kotlin.j2k.tree.JKStubExpression
 import org.jetbrains.kotlin.j2k.tree.JKTreeElement
 import org.jetbrains.kotlin.j2k.tree.parentOfType
-import org.jetbrains.kotlin.j2k.tree.withFormattingFrom
+import org.jetbrains.kotlin.j2k.tree.withPsiAndFormattingFrom
 
 class ConstructorConversion(context: ConverterContext) : RecursiveConversion(context) {
     override fun applyToElement(element: JKTreeElement): JKTreeElement {
@@ -35,7 +35,7 @@ class ConstructorConversion(context: ConverterContext) : RecursiveConversion(con
             element.modalityElement
         ).also {
             symbolProvider.transferSymbol(it, element)
-        }.withFormattingFrom(element)
+        }.withPsiAndFormattingFrom(element)
     }
 
     private fun lookupDelegationCall(block: JKBlock): JKDelegationConstructorCall? {

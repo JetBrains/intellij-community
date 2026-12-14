@@ -8029,6 +8029,36 @@ abstract class K2JavaToKotlinConverterSingleFileTestGenerated {
         fun testOverrideEqualsBuiltIn() {
             runTest("../../shared/tests/testData/newJ2k/visibility/overrideEqualsBuiltIn.java")
         }
+
+        @Test
+        @TestMetadata("privateConstructorOfNestedClassUsedOutside.java")
+        fun testPrivateConstructorOfNestedClassUsedOutside() {
+            runTest("../../shared/tests/testData/newJ2k/visibility/privateConstructorOfNestedClassUsedOutside.java")
+        }
+
+        @Test
+        @TestMetadata("privateMemberOfLocalClassUsedOutside.java")
+        fun testPrivateMemberOfLocalClassUsedOutside() {
+            runTest("../../shared/tests/testData/newJ2k/visibility/privateMemberOfLocalClassUsedOutside.java")
+        }
+
+        @Test
+        @TestMetadata("privateMemberOfNestedClassUsedInJavadoc.java")
+        fun testPrivateMemberOfNestedClassUsedInJavadoc() {
+            runTest("../../shared/tests/testData/newJ2k/visibility/privateMemberOfNestedClassUsedInJavadoc.java")
+        }
+
+        @Test
+        @TestMetadata("privateMemberOfNestedClassUsedOutside.java")
+        fun testPrivateMemberOfNestedClassUsedOutside() {
+            runTest("../../shared/tests/testData/newJ2k/visibility/privateMemberOfNestedClassUsedOutside.java")
+        }
+
+        @Test
+        @TestMetadata("privateMethodOfNestedInterfaceUsedOutside.java")
+        fun testPrivateMethodOfNestedInterfaceUsedOutside() {
+            runTest("../../shared/tests/testData/newJ2k/visibility/privateMethodOfNestedInterfaceUsedOutside.java")
+        }
     }
 
     @TestApplication

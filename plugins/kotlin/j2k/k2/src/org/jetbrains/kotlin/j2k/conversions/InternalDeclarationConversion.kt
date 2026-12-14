@@ -3,6 +3,9 @@
 package org.jetbrains.kotlin.j2k.conversions
 
 import com.intellij.psi.PsiMember
+import com.intellij.psi.javadoc.PsiDocComment
+import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.PsiUtil
 import org.jetbrains.kotlin.j2k.ConverterContext
 import org.jetbrains.kotlin.j2k.OriginalJavaSemanticResolver
 import org.jetbrains.kotlin.j2k.RecursiveConversion
@@ -29,6 +32,10 @@ import org.jetbrains.kotlin.j2k.visibility
 class InternalDeclarationConversion(context: ConverterContext) : RecursiveConversion(context) {
     override fun applyToElement(element: JKTreeElement): JKTreeElement {
         if (element !is JKVisibilityOwner || element !is JKModalityOwner) return recurse(element)
+        if (element.visibility == PRIVATE && isUsedOutsideNestedClass(element.psi<PsiMember>())) {
+            element.visibility = if (element.parentOfType<JKClass>()?.classKind == INTERFACE) PUBLIC else INTERNAL
+            return recurse(element)
+        }
         if (element.visibility != INTERNAL) return recurse(element)
 
         val containingClass: JKClass? = element.parentOfType<JKClass>()
@@ -71,5 +78,17 @@ class InternalDeclarationConversion(context: ConverterContext) : RecursiveConver
         }
 
         return recurse(element)
+    }
+
+    // Kotlin hides a private member of a nested class from the rest of the top-level class
+    private fun isUsedOutsideNestedClass(psiMember: PsiMember?): Boolean {
+        val member = OriginalJavaSemanticResolver().originalElementOrSelf(psiMember ?: return false)
+        val nestedClass = member.containingClass ?: return false
+        val topLevelClass = PsiUtil.getTopLevelClass(nestedClass)
+        if (topLevelClass == null || topLevelClass == nestedClass) return false
+        return context.converter.referenceSearcher.findLocalUsages(member, topLevelClass).any {
+            val element = it.element
+            !PsiTreeUtil.isAncestor(nestedClass, element, true) && PsiTreeUtil.getParentOfType(element, PsiDocComment::class.java) == null
+        }
     }
 }

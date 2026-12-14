@@ -7,7 +7,7 @@ internal class Outer {
 
     private class C {
         var string: String? = ""
-            private set
+            internal set
 
         fun report(s: String?) {
             this.string = s
