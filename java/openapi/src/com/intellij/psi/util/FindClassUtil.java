@@ -3,10 +3,8 @@ package com.intellij.psi.util;
 
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.OrderEntry;
-import com.intellij.openapi.roots.ProjectFileIndex;
-import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.projectModel.ModuleDependenciesGraphService;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.search.GlobalSearchScope;
@@ -35,12 +33,10 @@ public final class FindClassUtil {
       return Collections.emptyList();
     }
     Set<Module> relevantModules = new LinkedHashSet<>();
-    ProjectFileIndex fileIndex = ProjectRootManager.getInstance(project).getFileIndex();
+    ModuleDependenciesGraphService graphService = ModuleDependenciesGraphService.getInstance(project);
     for (PsiClass aClass : possibleClasses) {
       VirtualFile classFile = aClass.getContainingFile().getVirtualFile();
-      for (OrderEntry orderEntry : fileIndex.getOrderEntriesForFile(classFile)) {
-        relevantModules.add(orderEntry.getOwnerModule());
-      }
+      relevantModules.addAll(graphService.getDependantModules(classFile));
     }
     return relevantModules;
   }
