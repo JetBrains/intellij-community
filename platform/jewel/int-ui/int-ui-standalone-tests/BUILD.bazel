@@ -54,6 +54,7 @@ jps_test(
         "//platform/jewel/int-ui/int-ui-standalone:generated_themes",
         "@community//:build.txt",
     ],
+    tags = ["community-aggregator"],
     runtime_deps = [":jewel-intUi-standalone-tests_test_lib"],
 )
 

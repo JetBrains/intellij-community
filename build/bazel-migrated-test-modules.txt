@@ -294,6 +294,7 @@ intellij.platform.instanceContainer.tests
 intellij.platform.jewel.decoratedWindow.tests
 intellij.platform.jewel.foundation.tests
 intellij.platform.jewel.ideLafBridge.tests
+intellij.platform.jewel.intUi.standalone.tests
 intellij.platform.jewel.markdown.core.tests
 intellij.platform.jewel.markdown.extensions.autolink.tests
 intellij.platform.jewel.markdown.extensions.frontMatter.tests
