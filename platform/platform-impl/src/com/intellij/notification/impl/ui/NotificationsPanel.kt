@@ -286,6 +286,24 @@ class NotificationsPanel(private val project: Project, parentDisposable: Disposa
   }
 
   override fun add(notification: Notification) {
+    addImpl(notification)
+
+    searchController.update()
+    autoProportionController.update()
+  }
+
+  override fun add(notifications: List<Notification>) {
+    notifications.forEach(::addImpl)
+
+    searchController.update()
+    autoProportionController.update()
+  }
+
+  private fun addImpl(notification: Notification) {
+    // an application level notification reaches the panel once per registered project; keep one entry
+    if (myNotifications.contains(notification)) {
+      return
+    }
     if (notification.isSuggestionType) {
       suggestions.add(notification, singleSelectionHandler)
     }
@@ -294,24 +312,6 @@ class NotificationsPanel(private val project: Project, parentDisposable: Disposa
     }
 
     myNotifications.add(notification)
-
-    searchController.update()
-    autoProportionController.update()
-  }
-
-  override fun add(notifications: List<Notification>) {
-    notifications.forEach {
-      if (it.isSuggestionType) {
-        suggestions.add(it, singleSelectionHandler)
-      }
-      else {
-        timeline.add(it, singleSelectionHandler)
-      }
-      myNotifications.add(it)
-    }
-
-    searchController.update()
-    autoProportionController.update()
   }
 
   override fun getNotifications(): ArrayList<Notification> = ArrayList(myNotifications)

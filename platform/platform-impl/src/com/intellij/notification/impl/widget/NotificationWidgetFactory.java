@@ -2,6 +2,7 @@
 package com.intellij.notification.impl.widget;
 
 import com.intellij.ide.ui.UISettings;
+import com.intellij.notification.impl.NotificationsLogPopup;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.wm.StatusBar;
 import com.intellij.openapi.wm.StatusBarWidget;
@@ -11,7 +12,9 @@ import org.jetbrains.annotations.NotNull;
 
 final class NotificationWidgetFactory implements StatusBarWidgetFactory {
   public static boolean isAvailable() {
-    return UISettings.getInstance().getHideToolStripes() || UISettings.getInstance().getPresentationMode();
+    return NotificationsLogPopup.isEnabled() ||
+           UISettings.getInstance().getHideToolStripes() ||
+           UISettings.getInstance().getPresentationMode();
   }
 
   @Override

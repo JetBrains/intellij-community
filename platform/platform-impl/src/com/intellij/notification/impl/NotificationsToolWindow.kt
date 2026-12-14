@@ -28,6 +28,9 @@ internal class NotificationsToolWindowFactory : ToolWindowFactory, DumbAware {
     const val ID: String = "Notifications"
   }
 
+  /** With the status bar popup on, the feed opens in a popup and the tool window has no stripe button. */
+  override fun shouldBeAvailable(project: Project): Boolean = !NotificationsLogPopup.isEnabled()
+
   override suspend fun manage(toolWindow: ToolWindow, toolWindowManager: ToolWindowManager) {
     fun updateIcon() {
       val notifications = ApplicationNotificationsModel.getStateNotifications(toolWindow.project)

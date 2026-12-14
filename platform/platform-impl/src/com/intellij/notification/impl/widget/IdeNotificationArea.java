@@ -7,6 +7,7 @@ import com.intellij.notification.ActionCenter;
 import com.intellij.notification.Notification;
 import com.intellij.notification.NotificationType;
 import com.intellij.notification.impl.ApplicationNotificationsModel;
+import com.intellij.notification.impl.NotificationsLogPopup;
 import com.intellij.notification.impl.ui.NotificationsUtil;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
@@ -14,6 +15,8 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.wm.CustomStatusBarWidget;
 import com.intellij.openapi.wm.IconLikeCustomStatusBarWidget;
 import com.intellij.openapi.wm.StatusBar;
+import com.intellij.openapi.workspace.ProjectWorkspacesKt;
+import com.intellij.openapi.workspace.Workspace;
 import com.intellij.ui.BadgeIconSupplier;
 import com.intellij.ui.ClickListener;
 import com.intellij.ui.ExperimentalUI;
@@ -40,7 +43,10 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class IdeNotificationArea implements CustomStatusBarWidget, IconLikeCustomStatusBarWidget {
   public static final String WIDGET_ID = "Notifications";
@@ -99,12 +105,31 @@ public final class IdeNotificationArea implements CustomStatusBarWidget, IconLik
     if (project == null || project.isDisposed()) {
       return;
     }
-    List<Notification> notifications = ApplicationNotificationsModel.getStateNotifications(project);
+    List<Notification> notifications = getStateNotifications(project);
     updateIconOnStatusBar(notifications);
 
     int count = notifications.size();
     myComponent.get().setToolTipText(count > 0 ? UIBundle.message("status.bar.notifications.widget.tooltip", count)
                              : UIBundle.message("status.bar.notifications.widget.no.notification.tooltip"));
+  }
+
+  /** With the status bar popup on, the widget counts the unread notifications of every project of the workspace. */
+  private static @NotNull List<Notification> getStateNotifications(@NotNull Project project) {
+    List<Notification> result = ApplicationNotificationsModel.getStateNotifications(project);
+    if (!NotificationsLogPopup.isEnabled()) {
+      return result;
+    }
+    Workspace workspace = ProjectWorkspacesKt.getWorkspaceOrNull(project);
+    if (workspace == null) {
+      return result;
+    }
+    Set<Notification> all = new LinkedHashSet<>(result);
+    for (Project p : workspace.getProjects()) {
+      if (p != project && !p.isDisposed()) {
+        all.addAll(ApplicationNotificationsModel.getStateNotifications(p));
+      }
+    }
+    return new ArrayList<>(all);
   }
 
   private void updateIconOnStatusBar(List<? extends Notification> notifications) {
