@@ -107,6 +107,9 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
         checkInterpreterConfiguration(computeEelDescriptor());
       }
     }
+    else if (StringUtil.isEmptyOrSpaces(myScriptText)) {
+      throw new RuntimeConfigurationError(message("sh.run.command.not.specified"));
+    }
     Path workingDirectory = toPathOrNull(myScriptWorkingDirectory);
     if (workingDirectory == null || Boolean.FALSE.equals(cache.getVerdict(workingDirectory).getExists())) {
       throw new RuntimeConfigurationError(message("sh.run.working.dir.not.found"));
