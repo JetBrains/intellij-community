@@ -308,6 +308,9 @@
     <action id="UndoDumpAction" internal="true" class="com.intellij.dev.core.UndoDumpHistoryAction"/>
     <action id="UndoClearAction" internal="true" class="com.intellij.dev.core.UndoClearHistoryAction"/>
     <action id="TriggerLowMemoryNotification" internal="true" class="com.intellij.dev.core.TriggerLowMemoryNotificationAction"/>
+    <action id="AddSampleNotifications" internal="true" class="com.intellij.dev.core.AddSampleNotificationsAction">
+      <add-to-group group-id="Internal.UI"/>
+    </action>
     <action id="RemoveMainToolbarActions" internal="true" class="com.intellij.dev.core.RemoveMainToolbarActionsAction"/>
 
     <action id="TrustProject" internal="true" class="com.intellij.dev.core.YesTrustAction">
