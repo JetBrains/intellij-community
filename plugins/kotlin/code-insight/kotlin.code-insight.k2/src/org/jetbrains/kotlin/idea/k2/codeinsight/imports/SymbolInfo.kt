@@ -2,12 +2,12 @@
 package org.jetbrains.kotlin.idea.k2.codeinsight.imports
 
 import org.jetbrains.kotlin.analysis.api.KaSession
-import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassLikeSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
 import org.jetbrains.kotlin.analysis.api.symbols.findClassLike
 import org.jetbrains.kotlin.analysis.api.symbols.isLocal
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.isJavaSourceOrLibrary
@@ -91,12 +91,13 @@ private fun computeImportableName(
     substitutedContainingClass: KaClassLikeSymbol?
 ): CallableId? {
     if (target.isLocal) return null
-    
-    val containingClass = substitutedContainingClass 
+
+    val containingClass = substitutedContainingClass
         ?: target.containingDeclaration as? KaClassLikeSymbol
         ?: return target.callableId
-    
+
     val canBeImported = containingClass.origin.isJavaSourceOrLibrary() && target.isJavaStaticDeclaration() ||
+            target.isCompanion ||
             (containingClass as? KaClassSymbol)?.classKind == KaClassKind.ENUM_CLASS && isEnumStaticMember(target) ||
             (containingClass as? KaClassSymbol)?.classKind?.isObject == true
 

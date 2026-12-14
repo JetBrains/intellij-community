@@ -491,6 +491,21 @@ abstract class SharedK2InspectionTestGenerated {
             }
 
             @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
+            @TestMetadata("testData/inspections/unusedImport/companionBlockMembers")
+            abstract class CompanionBlockMembers {
+                @TestApplication
+                @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
+                @TestMetadata("testData/inspections/unusedImport/companionBlockMembers/inspectionData")
+                class InspectionData : AbstractSharedK2InspectionTest() {
+                    @Test
+                    @TestMetadata("inspections.test")
+                    fun testInspections_test() {
+                        runTest("testData/inspections/unusedImport/companionBlockMembers/inspectionData/inspections.test")
+                    }
+                }
+            }
+
+            @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
             @TestMetadata("testData/inspections/unusedImport/contextSensitiveResolution")
             abstract class ContextSensitiveResolution {
                 @TestApplication

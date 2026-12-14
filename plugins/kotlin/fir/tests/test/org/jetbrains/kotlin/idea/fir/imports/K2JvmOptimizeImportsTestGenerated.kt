@@ -537,6 +537,113 @@ abstract class K2JvmOptimizeImportsTestGenerated {
 
         @TestApplication
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/fir/tests")
+        @TestMetadata("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks")
+        class CompanionBlocks : AbstractK2JvmOptimizeImportsTest() {
+            @Test
+            @TestMetadata("Alias.kt")
+            fun testAlias() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/Alias.kt")
+            }
+
+            @Test
+            @TestMetadata("CallableReference.kt")
+            fun testCallableReference() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/CallableReference.kt")
+            }
+
+            @Test
+            @TestMetadata("CompanionBlockAndCompanionObject.kt")
+            fun testCompanionBlockAndCompanionObject() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/CompanionBlockAndCompanionObject.kt")
+            }
+
+            @Test
+            @TestMetadata("CompanionExtensionFunction.kt")
+            fun testCompanionExtensionFunction() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/CompanionExtensionFunction.kt")
+            }
+
+            @Test
+            @TestMetadata("CompanionExtensionProperty.kt")
+            fun testCompanionExtensionProperty() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/CompanionExtensionProperty.kt")
+            }
+
+            @Test
+            @TestMetadata("CompanionExtensionUnused.kt")
+            fun testCompanionExtensionUnused() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/CompanionExtensionUnused.kt")
+            }
+
+            @Test
+            @TestMetadata("ConstProperty.kt")
+            fun testConstProperty() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/ConstProperty.kt")
+            }
+
+            @Test
+            @TestMetadata("EnumClass.kt")
+            fun testEnumClass() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/EnumClass.kt")
+            }
+
+            @Test
+            @TestMetadata("GenericClass.kt")
+            fun testGenericClass() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/GenericClass.kt")
+            }
+
+            @Test
+            @TestMetadata("KDocReference.kt")
+            fun testKDocReference() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/KDocReference.kt")
+            }
+
+            @Test
+            @TestMetadata("MemberFunction.kt")
+            fun testMemberFunction() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MemberFunction.kt")
+            }
+
+            @Test
+            @TestMetadata("MemberProperty.kt")
+            fun testMemberProperty() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MemberProperty.kt")
+            }
+
+            @Test
+            @TestMetadata("MultipleCompanionBlocks.kt")
+            fun testMultipleCompanionBlocks() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/MultipleCompanionBlocks.kt")
+            }
+
+            @Test
+            @TestMetadata("NestedClass.kt")
+            fun testNestedClass() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/NestedClass.kt")
+            }
+
+            @Test
+            @TestMetadata("QualifiedAndUnqualifiedUsage.kt")
+            fun testQualifiedAndUnqualifiedUsage() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/QualifiedAndUnqualifiedUsage.kt")
+            }
+
+            @Test
+            @TestMetadata("QualifiedUsage.kt")
+            fun testQualifiedUsage() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/QualifiedUsage.kt")
+            }
+
+            @Test
+            @TestMetadata("UnusedMember.kt")
+            fun testUnusedMember() {
+                runTest("../../idea/tests/testData/editor/optimizeImports/common/companionBlocks/UnusedMember.kt")
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/fir/tests")
         @TestMetadata("../../idea/tests/testData/editor/optimizeImports/common/contextSensitiveResolution")
         class ContextSensitiveResolution : AbstractK2JvmOptimizeImportsTest() {
             @Test
