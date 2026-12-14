@@ -16,11 +16,6 @@ public interface GridDataRequest extends UserDataHolder {
   interface Context {
   }
 
-  //todo: marker interface to reduce module dependency
-  //the only usage I consider invalid
-  interface DatabaseContext extends Context {
-  }
-
   interface GridDataRequestOwner extends Disposable {
     @Nls
     @NotNull
