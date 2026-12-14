@@ -5,11 +5,13 @@ import com.intellij.execution.lineMarker.RunLineMarkerContributorBase
 import com.intellij.execution.lineMarker.RunLineMarkerContributorBase.InfoBase
 import com.intellij.icons.AllIcons
 import com.intellij.ide.vfs.rpcId
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
@@ -47,9 +49,15 @@ internal class MarkdownLocalRunLineMarkerContributor : RunLineMarkerContributorB
     val runner = runnableFence.runner
     val fence = runnableFence.fence
     val runAction = RunCodeFenceAction(fence, runner.title())
+    val gutterAction: AnAction = if (runner.hasRunConfiguration()) {
+      CodeFenceGutterGroup(fence, runAction, ModifyCodeFenceRunConfigurationAction(fence))
+    }
+    else {
+      runAction
+    }
     return object : InfoBase {
       override val icon = AllIcons.RunConfigurations.TestState.Run_run
-      override val actions = listOf(runAction)
+      override val actions = listOf(gutterAction)
       override val tooltipProvider: (PsiElement) -> String = {
         MarkdownBundle.message("markdown.runner.launch.block.tooltip", runner.title())
       }
@@ -84,6 +92,31 @@ internal class MarkdownLocalRunLineMarkerContributor : RunLineMarkerContributorB
     val fenceLanguage: String,
     val command: String,
   )
+
+  private class CodeFenceGutterGroup(
+    private val fence: CodeFence,
+    runAction: RunCodeFenceAction,
+    modifyAction: ModifyCodeFenceRunConfigurationAction,
+  ) : DefaultActionGroup(runAction, modifyAction), DumbAware {
+    init {
+      copyFrom(runAction)
+      templatePresentation.isPerformGroup = true
+    }
+
+    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
+
+    override fun actionPerformed(event: AnActionEvent) {
+      val editor = event.getData(CommonDataKeys.EDITOR) ?: return
+      val mouseEvent = event.inputEvent as? MouseEvent
+      val place = if (mouseEvent?.isControlDown == true) ActionPlaces.EDITOR_GUTTER_POPUP else ActionPlaces.EDITOR_GUTTER
+      val component = mouseEvent?.component ?: editor.contentComponent
+      if (!component.isShowing) return
+      val point = mouseEvent?.point ?: editor.offsetToXY(fence.offset.coerceIn(0, editor.document.textLength))
+      val popup = ActionManager.getInstance().createActionPopupMenu(place, this)
+      popup.setDataContext { event.dataContext }
+      popup.component.show(component, point.x, point.y)
+    }
+  }
 
   /** Finds the runner and the working directories of the code block on the EDT, then calls [perform] with them. */
   private abstract class CodeFenceAction(
@@ -156,6 +189,14 @@ internal class MarkdownLocalRunLineMarkerContributor : RunLineMarkerContributorB
       if (runner.run(fence.command, project, context)) {
         RUNNER_EXECUTED.log(project, RunnerPlace.EDITOR, RunnerType.BLOCK, runner.javaClass)
       }
+    }
+  }
+
+  private class ModifyCodeFenceRunConfigurationAction(
+    fence: CodeFence,
+  ) : CodeFenceAction(fence, MarkdownBundle.messagePointer("markdown.runner.modify.run.configuration"), null) {
+    override fun perform(runner: MarkdownCodeFenceRunner, project: Project, context: MarkdownRunnerContext) {
+      runner.modifyRunConfiguration(fence.command, project, context)
     }
   }
 }

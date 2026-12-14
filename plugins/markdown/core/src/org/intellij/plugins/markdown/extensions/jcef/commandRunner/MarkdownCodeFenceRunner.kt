@@ -28,6 +28,16 @@ interface MarkdownCodeFenceRunner {
   @Nls
   fun title(): String
 
+  /**
+   * Tells if the runner gives a code block a run configuration.
+   * Then the gutter popup of the code block has the item "Modify Run Configuration…", which calls [modifyRunConfiguration].
+   */
+  fun hasRunConfiguration(): Boolean = false
+
+  /** Opens the run configuration of [command] in the editor dialog. The call returns before the dialog closes. */
+  fun modifyRunConfiguration(command: String, project: Project, context: MarkdownRunnerContext) {
+  }
+
   interface Provider {
     fun findRunner(language: Language?): MarkdownCodeFenceRunner?
   }
