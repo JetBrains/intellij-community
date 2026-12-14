@@ -259,6 +259,17 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `the same command in another Markdown file gets its own configuration`(): Unit = timeoutRunBlocking {
+    val directory = project.basePath!!
+    val readme = starter.prepareCommand("echo test", directory, "README.md: bash", "bash")
+    val contributing = starter.prepareCommand("echo test", directory, "CONTRIBUTING.md: bash", "bash")
+
+    assertThat(contributing).isNotSameAs(readme)
+    assertThat(contributing.name).isEqualTo("CONTRIBUTING.md: bash")
+    assertThat(starter.prepareCommand("echo test", directory, "CONTRIBUTING.md: bash", "bash")).isSameAs(contributing)
+  }
+
+  @Test
   fun `the API of the frontend adds the command configuration to the project of the id`(): Unit = timeoutRunBlocking {
     val runManager = RunManager.getInstance(project)
     val directory = project.basePath!!
@@ -443,6 +454,7 @@ internal class ShRunConfigurationStarterTest {
     try {
       assertThat(second).isNotSameAs(first)
       assertThat(second.name).isNotEqualTo(first.name).startsWith("README.md: bash")
+      assertThat(starter.prepareCommand("echo two", directory, "README.md: bash", "bash")).isSameAs(second)
     }
     finally {
       withContext(Dispatchers.EDT) {

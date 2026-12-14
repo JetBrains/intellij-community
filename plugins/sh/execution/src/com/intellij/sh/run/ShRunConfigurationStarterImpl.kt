@@ -125,7 +125,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
   }
 
   /**
-   * Finds or creates a command configuration for the given [command], [workingDirectory], and [shell].
+   * Finds or creates a command configuration for the given [command], [workingDirectory], [name], and [shell].
    *
    * A Markdown code block runs its command in the terminal with no environment variables and no before-run tasks.
    * The configuration repeats this run, so a found configuration must have these settings.
@@ -147,7 +147,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
       val commandShell = shell.orEmpty()
 
       val settings = withContext(Dispatchers.IO) {
-        findMarkdownConfiguration(runManager, command, workingDirectory, commandShell)
+        findMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
         ?: createMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
       }
 
@@ -157,6 +157,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
 
   private fun findMarkdownConfiguration(
     runManager: RunManager,
+    name: String,
     command: String,
     workingDirectory: String,
     shell: String,
@@ -164,6 +165,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).firstOrNull {
       val configuration = it.configuration as ShRunConfiguration
       configuration.isMarkdownCodeBlock &&
+      (it.name == name || RunManager.extractBaseName(it.name) == name) &&
       !configuration.isExecuteScriptFile &&
       configuration.scriptText == command &&
       configuration.scriptTextShell == shell &&
