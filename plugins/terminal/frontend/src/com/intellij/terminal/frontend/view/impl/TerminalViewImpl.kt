@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.view.impl
 
+// @spec community/plugins/terminal/openspec/specs/startup-metrics/spec.md
+
 import com.intellij.execution.impl.EditorTextDecorationApplier
 import com.intellij.execution.impl.createEditorTextDecorationApplier
 import com.intellij.ide.ActivityTracker

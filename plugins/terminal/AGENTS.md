@@ -53,22 +53,22 @@ the MCP server. Other teams own them. List them with `./community/tools/fd.cmd -
 
 | Before you | Read |
 | --- | --- |
-| plan a change or diagnose a bug | The spec of the area and the decisions that its References section links. [`openspec/README.md`](openspec/README.md) lists the specs. An area without a spec can have a design doc of the old format in [`docs/design/`](docs/design/). Keep that doc current when your change touches its area. |
+| plan a change or diagnose a bug | The spec of the area and the decisions that its References section links. [`openspec/README.md`](openspec/README.md) lists the specs. |
 | start a task, write a spec or a decision | The `openspec` skill, the [`config.yaml`](openspec/config.yaml) of the root, and "The work of a task" in [`openspec/README.md`](openspec/README.md). An Ultimate-only area has the root `plugins/terminal/openspec/` of the Ultimate repository. |
 | finish a task | "The docs gate" and "After a task" in [`openspec/README.md`](openspec/README.md). |
 | commit | [`docs/commit.md`](docs/commit.md): the checks before a commit, the rule of no new clone, and the commit message. |
 
 ## Rules
 
-- The code takes precedence over a document. When a spec, a decision or a design doc disagrees with the code, say so
+- The code takes precedence over a document. When a spec or a decision disagrees with the code, say so
   in your report. Fix the document in the same change when the change touches the area, else in its own commit.
 - A code comment names no ticket by default. When it must, it names the ticket by its ID, such as `IJPL-247248`. Only a
   Markdown file links a ticket by its URL.
 - A code comment cites an archived decision as `decision <YYYY-MM-DD>-<id>, D<N>`.
 - When a change breaks a requirement or a decision, stop and ask.
 - Write a fact about the Terminal into a spec, a decision or a KDoc, not into your private memory.
-- The report of each task ends with the line "Docs:". It names the specs, the decisions and the design docs that
-  changed, or it says why none needed a change.
+- The report of each task ends with the line "Docs:". It names the specs and the decisions that changed, or
+  it says why none needed a change.
 
 ## Tests
 

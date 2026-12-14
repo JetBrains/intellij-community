@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.fus
 
+// @spec community/plugins/terminal/openspec/specs/startup-metrics/spec.md
+
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger

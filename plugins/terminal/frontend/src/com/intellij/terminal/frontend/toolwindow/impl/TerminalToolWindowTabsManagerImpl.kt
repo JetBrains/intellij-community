@@ -2,6 +2,7 @@
 package com.intellij.terminal.frontend.toolwindow.impl
 
 // @spec community/plugins/terminal/openspec/specs/persistent-sessions/spec.md
+// @spec community/plugins/terminal/openspec/specs/startup-metrics/spec.md
 
 import com.intellij.codeWithMe.ClientId
 import com.intellij.codeWithMe.asContextElement

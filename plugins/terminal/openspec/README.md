@@ -46,18 +46,6 @@ Before the push, ask these questions, also for a task with no change:
 | Did I reject an obvious approach for a reason that the next developer can miss? | An alternative under its decision in the design |
 | Is the rest the story of this task? | The commit message |
 
-## Migrate a design doc
-
-A design doc of the old format in [`docs/design/`](../docs/design/) moves to this root as a task of its own, in one
-commit.
-
-1. Write the spec straight into `specs/<capability>/spec.md`, with the `[@test]` links of the current tests. The
-   migration states the current contract, so it has no delta.
-2. Write the decisions into `changes/archive/<YYYY-MM-DD>-<id>/design.md`, with the date of the decisions. Its
-   `.openspec.yaml` has `skip_specs: true` and an `x-topic`.
-3. Add the `// @spec` backlinks and the row of the spec to [The specs](#the-specs).
-4. Delete the old doc, and point each link to it to the spec.
-
 ## Path conventions
 
 A `targets` entry, a `[@test]` path and a `// @spec` backlink are from the repository root, for example
@@ -78,6 +66,6 @@ A markdown link stays relative to the spec file. A delta writes it from the fold
 |---|---|
 | [`clipboard-protocols`](specs/clipboard-protocols/spec.md) | A program in a Reworked terminal tab writes the clipboard of the user with OSC 52, OSC 1337 `Copy` or OSC 5522. |
 | [`persistent-sessions`](specs/persistent-sessions/spec.md) | The backend keeps the shell process of a Reworked terminal tab in Remote Development, and a client attaches to it. |
+| [`startup-metrics`](specs/startup-metrics/spec.md) | The times from the user action that opens a Reworked terminal tab to its startup events, in FUS and in two OpenTelemetry spans. |
 
-The other areas of the Terminal have no spec yet. Some of them keep a design doc in [`docs/design/`](../docs/design/),
-in the format that came before this root.
+The other areas of the Terminal have no spec yet.
