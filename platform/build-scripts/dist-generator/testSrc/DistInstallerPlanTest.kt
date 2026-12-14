@@ -240,7 +240,7 @@ class DistInstallerPlanTest {
   }
 
   @Test
-  fun `a published variant of a per-platform plugin is a neutral zip, and of another plugin it fails`() {
+  fun `a published variant is a neutral zip, the only one of a host variant plugin, and of a plugin without a platform component it fails`() {
     val layouts = listOf(
       PluginLayout.pluginAuto("intellij.native") { spec ->
         spec.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.LINUX)
@@ -248,12 +248,16 @@ class DistInstallerPlanTest {
       },
       PluginLayout.pluginAuto("intellij.native") { it.bundlingRestrictions.marketplace = true },
       PluginLayout.pluginAuto("intellij.agents") { it.bundlingRestrictions.marketplace = true },
+      PluginLayout.pluginAuto("intellij.chatter") {},
+      PluginLayout.pluginAuto("intellij.neutral") {},
     )
     val native = "//build/dist-descriptors/intellij.native:intellij.native.Example-published_component"
+    val chatter = "//build/dist-descriptors/intellij.chatter:intellij.chatter.Example-published_component"
+    val components = setOf("intellij.native", "intellij.agents", "intellij.chatter")
 
-    val zips = installerPluginZips(layouts, setOf("intellij.native", "intellij.agents"), mapOf("intellij.native" to native))
+    val zips = installerPluginZips(layouts, components, mapOf("intellij.native" to native, "intellij.chatter" to chatter))
 
-    assertThat(zips.neutral).containsExactly(entry("intellij.native", native))
+    assertThat(zips.neutral).containsExactly(entry("intellij.chatter", chatter), entry("intellij.native", native))
     assertThat(renderInstallerPlanFields(zkm = null, zips = zips, indent = "    ")).isEqualTo(
       """
       |    installer_per_platform_plugins = [
@@ -263,13 +267,14 @@ class DistInstallerPlanTest {
       |        "intellij.agents",
       |    ],
       |    installer_neutral_plugins = {
+      |        "intellij.chatter": "$chatter",
       |        "intellij.native": "$native",
       |    },
       |
       """.trimMargin()
     )
-    assertThatThrownBy { installerPluginZips(layouts, setOf("intellij.native", "intellij.agents"), mapOf("intellij.agents" to native)) }
+    assertThatThrownBy { installerPluginZips(layouts, components, mapOf("intellij.neutral" to native)) }
       .isInstanceOf(IllegalStateException::class.java)
-      .hasMessageContaining("intellij.agents")
+      .hasMessageContaining("intellij.neutral")
   }
 }

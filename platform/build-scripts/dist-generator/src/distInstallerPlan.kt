@@ -175,8 +175,10 @@ internal data class InstallerPluginZips(
    */
   @JvmField val hostVariant: List<String>,
   /**
-   * The label of the published variant of each plugin of [perPlatform] that has one, keyed by main module and sorted, see
-   * [DistPluginRequest.published]. The installers publish that marketplace layout as one more zip for every platform.
+   * The label of the published variant of each plugin that has one, keyed by main module and sorted, see
+   * [DistPluginRequest.published]. For a plugin of [perPlatform], the installers publish that marketplace layout as one
+   * more zip. For each other plugin, it is the layout without its platform content and the only zip, so [hostVariant]
+   * leaves the plugin out.
    */
   @JvmField val neutral: Map<String, String> = emptyMap(),
 )
@@ -188,7 +190,8 @@ internal data class InstallerPluginZips(
  * architecture, as `satisfiesOsArchRestrictions` of `nonBundledPluginBuilder.kt` states. The marketplace layout beside
  * such layouts does not count: the component of the plugin holds the per-platform layouts, see `devModePluginCandidates`.
  * Each other plugin of [platformComponents] is a host variant plugin. Its zip is for every platform or for one OS.
- * [publishedComponents] holds the label of the published variant of a per-platform plugin, see [InstallerPluginZips.neutral].
+ * [publishedComponents] holds the label of the published variant of a plugin of [platformComponents], see
+ * [InstallerPluginZips.neutral].
  */
 internal fun installerPluginZips(
   publishedPluginLayouts: Collection<PluginLayout>,
@@ -211,9 +214,11 @@ internal fun installerPluginZips(
     }
   }
   val neutral = TreeMap(publishedComponents)
-  check(perPlatform.containsAll(neutral.keys)) {
-    "The published variants of ${neutral.keys - perPlatform} have no per-platform component, so no installer publishes them"
+  val withoutComponent = neutral.keys.filter { it !in perPlatform && it !in hostVariant }
+  check(withoutComponent.isEmpty()) {
+    "The published variants of $withoutComponent have no per-platform component, so no installer publishes them"
   }
+  hostVariant.removeAll(neutral.keys)
   return InstallerPluginZips(
     perPlatform = java.util.List.copyOf(perPlatform),
     hostVariant = java.util.List.copyOf(hostVariant),

@@ -59,8 +59,10 @@ data class DistPluginRequest(
    */
   @JvmField val updateOnly: Boolean = false,
   /**
-   * Whether the request plans the published variant of the plugin: the marketplace layout that the installers publish
-   * beside the per-platform layouts. Such a request has the tier [DistPluginTier.PUBLISHED].
+   * Whether the request plans the published variant of the plugin, the one zip that the installers publish for every
+   * platform. Such a request has the tier [DistPluginTier.PUBLISHED]. Beside per-platform layouts, it is the marketplace
+   * layout. For a layout of every platform with platform content, it is that layout without the platform content: the
+   * variant of the request has no distribution, as the old update path packs the layout with no platform.
    */
   @JvmField val published: Boolean = false,
 ) {
@@ -132,7 +134,9 @@ private fun throwUpdateRefusal(@Suppress("UNUSED_PARAMETER") mainModule: String,
  *
  * With [plansPublishedVariants], an update plugin whose request takes a per-platform layout and that has a marketplace
  * layout gets a second request on each platform: the published variant, see [DistPluginRequest.published]. The
- * installers publish that layout as one zip for every platform, as the old update path publishes it.
+ * installers publish that layout as one zip for every platform, as the old update path publishes it. An update plugin
+ * whose layout serves every platform and states platform content gets a published variant of that layout, without a
+ * distribution.
  */
 @ApiStatus.Internal
 fun enumerateDistPluginRequests(
@@ -273,13 +277,18 @@ fun enumerateDistPluginRequests(
     requested.addAll(tiers.keys)
     if (plansPublishedVariants) {
       for (layout in selected) {
-        val marketplace = publishedMarketplaceLayout(layout, updateLayouts.get(layout.mainModule) ?: continue) ?: continue
+        val layouts = updateLayouts.get(layout.mainModule) ?: continue
+        val marketplace = publishedMarketplaceLayout(layout, layouts)
+        val withoutPlatformContent = marketplace == null && servesEveryPlatformWithPlatformContent(layout)
+        if (marketplace == null && !withoutPlatformContent) {
+          continue
+        }
         result.add(DistPluginRequest(
           product = product,
           properties = properties,
           tier = DistPluginTier.PUBLISHED,
-          variant = variant,
-          layout = marketplace,
+          variant = if (withoutPlatformContent) variant.copy(distribution = null) else variant,
+          layout = marketplace ?: layout,
           updateOnly = layout.mainModule in updateOnly,
           published = true,
         ))
@@ -308,6 +317,14 @@ private fun publishedMarketplaceLayout(selected: PluginLayout, layouts: List<Plu
     return null
   }
   return layouts.singleOrNull { it.bundlingRestrictions == PluginBundlingRestrictions.MARKETPLACE }
+}
+
+/**
+ * Whether [layout] serves every platform and states platform content, see [hasPlatformLayoutContent]. The component of
+ * such a plugin has the content of each platform, and the old update path publishes the layout without it.
+ */
+private fun servesEveryPlatformWithPlatformContent(layout: PluginLayout): Boolean {
+  return layout.bundlingRestrictions == PluginBundlingRestrictions.NONE && hasPlatformLayoutContent(layout)
 }
 
 /** The one tier of a selected plugin. A plugin in two of the populations, or in none, has no tier. */

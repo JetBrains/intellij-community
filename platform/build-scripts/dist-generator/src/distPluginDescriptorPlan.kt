@@ -455,7 +455,10 @@ internal fun collectPluginDescriptorPlan(
     // target platform then selects one - `devModePluginCandidates`. So a plan entry is one (plugin, variant), and it
     // states which platforms the variant serves. A release-cycle restriction such as `NOT_FOR_RELEASE` is not a
     // platform restriction and does not split a plugin.
-    val (published, variants) = layoutsByMainModule.getValue(mainModule).partition { it in publishedLayouts }
+    // A published layout other than the marketplace layout is a layout of every platform, so it serves its platforms too.
+    val layoutsOfPlugin = layoutsByMainModule.getValue(mainModule)
+    val published = layoutsOfPlugin.filter { it in publishedLayouts }
+    val variants = layoutsOfPlugin.filter { it !in publishedLayouts || it.bundlingRestrictions != PluginBundlingRestrictions.MARKETPLACE }
     val entries = ArrayList<PluginDescriptorEntry>()
     val claimant = HashMap<String, String>()
     // A published variant serves no distribution, so it claims no platform. Its leaf is neutral.

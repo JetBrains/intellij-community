@@ -186,8 +186,9 @@ private fun computePluginPlanGroup(
     }
 
     // A group whose platforms state the same inputs plans one platform, when nothing of that plan reads the platform.
+    // A request without a distribution plans no platform content, see [DistPluginRequest.published].
     val firstRecord = if (neutralShape && inputs.map(PluginRequestInputs::platformMask).distinct().size == 1 &&
-                          !hasPlatformLayoutContent(first.layout)) {
+                          (first.variant.distribution == null || !hasPlatformLayoutContent(first.layout))) {
       inputs.first().computeRecord(owner)
     }
     else {
@@ -236,7 +237,7 @@ private fun computePluginPlanGroup(
  * Whether [layout] states content for one platform: a platform resource generator or a platform custom asset. Such a
  * layout gives each platform its own inputs, so its platforms are planned one by one.
  */
-private fun hasPlatformLayoutContent(layout: PluginLayout): Boolean {
+internal fun hasPlatformLayoutContent(layout: PluginLayout): Boolean {
   return layout.platformResourceGenerators.isNotEmpty() || layout.customAssets.any { it.platformSpecific != null }
 }
 
@@ -1640,7 +1641,7 @@ private fun DistPluginRequest.propertiesProject(outputProvider: ModuleOutputProv
   outputProvider.findRequiredModule(properties.applicationInfoModule).project
 
 private fun DistPluginRequest.nativePolicy(): PluginSymbolicNativePolicy {
-  checkNotNull(variant.distribution)
+  check(variant.distribution != null || published) { "The request of '${layout.mainModule}' on '${variant.id}' has no distribution" }
   return PluginSymbolicNativePolicy(
     handlerEnabled = true,
     macSigningEnabled = false,

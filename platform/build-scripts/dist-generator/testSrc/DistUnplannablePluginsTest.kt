@@ -15,6 +15,7 @@ import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PluginDistribution
 import org.jetbrains.intellij.build.ProductProperties
+import org.jetbrains.intellij.build.dev.LayoutAssetSpec
 import org.jetbrains.intellij.build.impl.BazelTargetsInfo
 import org.jetbrains.intellij.build.impl.DescriptorMarker
 import org.jetbrains.intellij.build.impl.DescriptorMarkerPatcher
@@ -304,6 +305,33 @@ class DistUnplannablePluginsTest {
       listOf("mac_aarch64", marketplace, DistPluginTier.PUBLISHED, true),
     )
     assertThat(published.map { it.key }.toSet()).hasSize(4)
+  }
+
+  @Test
+  fun `an installer product publishes an update layout of every platform without its platform content`() {
+    val chatter = PluginLayout.pluginAuto("intellij.chatter") { spec ->
+      spec.withCustomAsset(checkNotNull(linuxX64.distribution), LayoutAssetSpec.OMITTED) { null }
+    }
+    val plain = PluginLayout.pluginAuto("intellij.plain") {}
+    val published = enumerateDistPluginRequests(
+      product = "idea",
+      properties = SyntheticProductProperties(persistentListOf(chatter, plain)),
+      bundledPluginModules = emptyList(),
+      variants = listOf(linuxX64, macAarch64),
+      additionalModules = emptyList(),
+      extraPluginModules = emptyList(),
+      updateModules = listOf("intellij.chatter", "intellij.plain"),
+      plansPublishedVariants = true,
+    )
+
+    // The published variant takes the same layout, and its variant has no distribution, so it plans no platform content.
+    assertThat(published.filter { it.published }.map { listOf(it.variant.id, it.variant.distribution, it.layout, it.tier) }).containsExactly(
+      listOf("linux_x64", null, chatter, DistPluginTier.PUBLISHED),
+      listOf("mac_aarch64", null, chatter, DistPluginTier.PUBLISHED),
+    )
+    assertThat(published.filter { !it.published }.map { it.layout.mainModule }).containsExactly(
+      "intellij.chatter", "intellij.plain", "intellij.chatter", "intellij.plain",
+    )
   }
 
   @Test
