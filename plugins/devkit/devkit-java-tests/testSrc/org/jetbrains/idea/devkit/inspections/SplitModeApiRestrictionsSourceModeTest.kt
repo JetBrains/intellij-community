@@ -7,6 +7,7 @@ import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsigh
 import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -124,6 +125,7 @@ internal class SplitModeApiRestrictionsSourceModeTest {
     }
   }
 
+  @Test
   fun testUnknownTargetIdIsDroppedFromTargetModules() {
     withApiRestrictionsSourceMode(
       "project",
@@ -133,13 +135,14 @@ internal class SplitModeApiRestrictionsSourceModeTest {
         ]
       """.trimIndent(),
     ) { service ->
-      Assert.assertEquals(
+      assertEquals(
         SplitModeApiRestrictionsService.ModuleKind.BACKEND,
         service.getCodeApiKind("custom.split.mode.api", null),
       )
     }
   }
 
+  @Test
   fun testEntryWithOnlyUnknownTargetIdsIsSkipped() {
     withApiRestrictionsSourceMode(
       "project",
@@ -150,9 +153,9 @@ internal class SplitModeApiRestrictionsSourceModeTest {
         ]
       """.trimIndent(),
     ) { service ->
-      Assert.assertTrue(service.ensureLoadedBlocking())
-      Assert.assertNull(service.getCodeApiKind("custom.split.mode.api.unknown", null))
-      Assert.assertEquals(
+      assertTrue(service.ensureLoadedBlocking())
+      assertNull(service.getCodeApiKind("custom.split.mode.api.unknown", null))
+      assertEquals(
         SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
         service.getCodeApiKind("custom.split.mode.api.known", null),
       )
