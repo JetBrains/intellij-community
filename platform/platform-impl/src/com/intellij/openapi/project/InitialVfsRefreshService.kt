@@ -10,6 +10,7 @@ import com.intellij.openapi.vfs.newvfs.RefreshQueue
 import com.intellij.openapi.vfs.newvfs.monitoring.VfsUsageCollector
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.util.AwaitCancellationAndInvoke
+import com.intellij.util.StartupUiGate
 import com.intellij.util.application
 import com.intellij.util.awaitCancellationAndInvoke
 import kotlinx.coroutines.CompletableDeferred
@@ -107,11 +108,16 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
     }
   }
 
-  fun isInitialVfsRefreshFinished(): Boolean = job.isCompleted
+  // A light process never runs the indexing scan that completes this refresh. It counts the refresh as finished
+  // once the startup UI gate has opened.
+  fun isInitialVfsRefreshFinished(): Boolean =
+    if (IdeProductMode.isLight) StartupUiGate.isReady else job.isCompleted
 
   suspend fun awaitInitialVfsRefreshFinished() {
-    // A light process never runs the indexing scan that completes this refresh, so waiting for it would hang forever.
-    if (IdeProductMode.isLight) return
+    if (IdeProductMode.isLight) {
+      StartupUiGate.awaitEditorsShown()
+      return
+    }
     job.await()
   }
 
