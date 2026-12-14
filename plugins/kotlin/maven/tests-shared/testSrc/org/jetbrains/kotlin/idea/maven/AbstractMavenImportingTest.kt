@@ -26,7 +26,6 @@ import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.utils.io.deleteRecursively
 import com.intellij.testFramework.utils.vfs.refreshAndGetVirtualDirectory
-import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -166,19 +165,20 @@ abstract class AbstractMavenImportingTest(
         codeInsightTestFixture.configureFromExistingVirtualFile(mainVirtualFile)
         codeInsightTestFixture.openFileInEditor(mainVirtualFile)
       }
-      if (customAction == null) {
-        doTestAction(mainFile)
-
-        checkExpected(afterDirectory)
-      }
     }
 
-    if (customAction != null) {
+    if (customAction == null) {
+      doTestAction(mainFile)
+    }
+    else {
       customAction()
-      withContext(Dispatchers.EDT) {
+    }
+
+    withContext(Dispatchers.EDT) {
+      if (customAction != null) {
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-        checkExpected(afterDirectory)
       }
+      checkExpected(afterDirectory)
     }
   }
 
@@ -230,6 +230,5 @@ abstract class AbstractMavenImportingTest(
     TestFile(it.name.removePrefix(prefix), it.content)
   }
 
-  @RequiresEdt
   protected abstract fun doTestAction(mainFile: TestFile)
 }

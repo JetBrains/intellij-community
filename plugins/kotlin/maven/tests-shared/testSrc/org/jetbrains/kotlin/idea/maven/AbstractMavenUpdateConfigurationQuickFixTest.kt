@@ -4,7 +4,6 @@ package org.jetbrains.kotlin.idea.maven
 import com.intellij.maven.testFramework.fixtures.createProjectSubFile
 import com.intellij.maven.testFramework.fixtures.importProjectAsync
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.LoadTextUtil
 import com.intellij.openapi.project.modules
@@ -44,22 +43,22 @@ abstract class AbstractMavenUpdateConfigurationQuickFixTest(
         RefreshQueue.getInstance().refresh(false, false, null, listOfNotNull(pomVFile, sourceVFile, parentPomVFile))
         maven.projectPom = pomVFile
         maven.importProjectAsync(pomVFile)
+        val fixture = codeInsightTestFixture
         withContext(Dispatchers.EDT) {
-            writeIntentReadAction {
-                assertTrue(ModuleRootManager.getInstance(project.modules.single()).fileIndex.isInSourceContent(sourceVFile))
-                with(codeInsightTestFixture) {
-                    configureFromExistingVirtualFile(sourceVFile)
-                    canChangeDocumentDuringHighlighting(true)
-                    if (shouldBeAvailable) {
-                        launchAction(codeInsightTestFixture.findSingleIntention(intentionName))
-                        FileDocumentManager.getInstance().saveAllDocuments()
-                        checkResult(pomVFile)
-                    } else {
-                        val intentions = filterAvailableIntentions(intentionName)
-                        assertTrue(intentions.isEmpty(), "Intention '$intentionName' should not be available")
-                    }
-                }
+            assertTrue(ModuleRootManager.getInstance(project.modules.single()).fileIndex.isInSourceContent(sourceVFile))
+            fixture.configureFromExistingVirtualFile(sourceVFile)
+            fixture.canChangeDocumentDuringHighlighting(true)
+        }
+        if (shouldBeAvailable) {
+            val intention = fixture.findSingleIntention(intentionName)
+            withContext(Dispatchers.EDT) {
+                fixture.launchAction(intention)
+                FileDocumentManager.getInstance().saveAllDocuments()
+                checkResult(pomVFile)
             }
+        } else {
+            val intentions = fixture.filterAvailableIntentions(intentionName)
+            assertTrue(intentions.isEmpty(), "Intention '$intentionName' should not be available")
         }
     }
 

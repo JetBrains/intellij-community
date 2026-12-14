@@ -48,41 +48,29 @@ internal class KaptKotlinMavenInspectionTest(mavenVersion: String, modelVersion:
     @Test
     fun testNoKaptCompilerPluginInspectionWhenKspConfigured() = runBlocking {
         doMultiFileTest {
-            withContext(Dispatchers.EDT) {
-                writeIntentReadAction {
-                    assertTrue(
-                        codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isEmpty()
-                    )
-                }
-            }
+            assertTrue(
+                codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isEmpty()
+            )
         }
     }
 
     @Test
     fun testNoKaptCompilerPluginInspectionWhenKaptInheritedFromParentPluginManagement() = runBlocking {
         doMultiFileTest {
-            withContext(Dispatchers.EDT) {
-                writeIntentReadAction {
-                    assertTrue(
-                        codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isEmpty(),
-                        "kapt execution is inherited from the parent's <pluginManagement>, so the inspection must not fire"
-                    )
-                }
-            }
+            assertTrue(
+                codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isEmpty(),
+                "kapt execution is inherited from the parent's <pluginManagement>, so the inspection must not fire"
+            )
         }
     }
 
     @Test
     fun testKaptInspectionFiresWhenParentHasProcessorPathButNoKapt() = runBlocking {
         doMultiFileTest {
-            withContext(Dispatchers.EDT) {
-                writeIntentReadAction {
-                    assertTrue(
-                        codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isNotEmpty(),
-                        "annotation processor is inherited from the parent and kapt is absent, so the inspection must fire"
-                    )
-                }
-            }
+            assertTrue(
+                codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isNotEmpty(),
+                "annotation processor is inherited from the parent and kapt is absent, so the inspection must fire"
+            )
         }
     }
 
@@ -90,11 +78,7 @@ internal class KaptKotlinMavenInspectionTest(mavenVersion: String, modelVersion:
     fun testNoKaptInspectionWhenExternalParentManagesKapt() = runBlocking {
         importExternalParent(hasKaptExecution = true)
 
-        withContext(Dispatchers.EDT) {
-            writeIntentReadAction {
-                assertTrue(codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isEmpty())
-            }
-        }
+        assertTrue(codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isEmpty())
     }
 
     @Test
@@ -102,11 +86,9 @@ internal class KaptKotlinMavenInspectionTest(mavenVersion: String, modelVersion:
         val module = importExternalParent(hasKaptExecution = false)
 
         withContext(Dispatchers.EDT) {
-            writeIntentReadAction {
-                assertTrue(KaptMavenKotlinCompilerPluginProjectConfigurator().isApplicable(module))
-                assertTrue(codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isNotEmpty())
-            }
+            assertTrue(KaptMavenKotlinCompilerPluginProjectConfigurator().isApplicable(module))
         }
+        assertTrue(codeInsightTestFixture.filterAvailableIntentions("Add Kotlin kapt compiler plugin").isNotEmpty())
     }
 
     private suspend fun importExternalParent(hasKaptExecution: Boolean): Module {
