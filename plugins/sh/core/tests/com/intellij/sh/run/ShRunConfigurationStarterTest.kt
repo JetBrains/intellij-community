@@ -50,19 +50,21 @@ private const val FAKE_DEFAULT_SHELL = "/bin/fake-default-shell"
 private class FakeDefaultShellPathProvider : ShDefaultShellPathProvider {
   @Volatile
   var shell: String = FAKE_DEFAULT_SHELL
+  @Volatile
+  var startupArguments: String = ""
   val calls = AtomicInteger()
   val callsUnderReadLock = AtomicInteger()
 
   @Deprecated("Deprecated in Java")
-  override fun getDefaultShell(): String {
+  override fun getDefaultShell(): String = "${getDefaultShellExecutable()} $startupArguments".trimEnd()
+
+  override fun getDefaultShellExecutable(): String {
     calls.incrementAndGet()
     if (ApplicationManager.getApplication().isReadAccessAllowed) {
       callsUnderReadLock.incrementAndGet()
     }
     return shell
   }
-
-  override fun getDefaultShellExecutable(): String = shell
 }
 
 @TestApplication
@@ -126,6 +128,16 @@ internal class ShRunConfigurationStarterTest {
         runManager.removeConfiguration(settings)
       }
     }
+  }
+
+  @Test
+  fun `a shell file without a shebang ignores terminal startup arguments`(): Unit = timeoutRunBlocking {
+    defaultShell.startupArguments = "--login"
+
+    val configuration = starter.prepare(scriptFixture.get())!!.configuration as ShRunConfiguration
+
+    assertThat(configuration.interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
+    assertThat(configuration.interpreterOptions).isEmpty()
   }
 
   @Test

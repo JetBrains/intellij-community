@@ -117,7 +117,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
   private fun setInterpreter(configuration: ShRunConfiguration, script: ScriptFileContext) {
     val shebang = script.shebang
     val (interpreter, options) = when {
-      shebang == null -> getDefaultShell(project) to ""
+      shebang == null -> getDefaultShellExecutable(project) to ""
       script.isShellFile -> ShShebangParserUtil.parseInterpreterAndOptions(shebang).let { it.first to it.second }
       else -> ShShebangParserUtil.splitAtFirstWhitespace(shebang).let { it.first to it.second }
     }

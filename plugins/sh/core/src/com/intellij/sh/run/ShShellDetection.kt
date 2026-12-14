@@ -26,13 +26,20 @@ import java.nio.file.Path
  * For other projects, the path comes from [detectDefaultShell].
  */
 @ApiStatus.Internal
-fun getDefaultShell(project: Project): String {
+fun getDefaultShell(project: Project): String = getDefaultShell(project, executableOnly = false)
+
+/** Returns the executable of the default shell for the [project] without terminal startup arguments. */
+@ApiStatus.Internal
+fun getDefaultShellExecutable(project: Project): String = getDefaultShell(project, executableOnly = true)
+
+private fun getDefaultShell(project: Project, executableOnly: Boolean): String {
   val shellPathProvider = project.getService(ShDefaultShellPathProvider::class.java)
   val eelDescriptor = if (project.isDefault) LocalEelDescriptor else project.getEelDescriptor()
 
   if (shellPathProvider != null && eelDescriptor == LocalEelDescriptor) { // todo: remove this check when terminal will be migrated to eel
     @Suppress("DEPRECATION")
-    return shellPathProvider.defaultShell
+    val terminalShell = if (executableOnly) shellPathProvider.defaultShellExecutable else shellPathProvider.defaultShell
+    if (terminalShell != null) return terminalShell
   }
   return eelDescriptor.detectDefaultShell().toString()
 }

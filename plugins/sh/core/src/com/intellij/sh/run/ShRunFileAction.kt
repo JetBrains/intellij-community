@@ -88,7 +88,7 @@ class ShRunFileAction : DumbAwareAction(), ActionRemoteBehaviorSpecification.Bac
     val scriptPath = toEelPath(virtualFile, nioPath, projectDescriptor) ?: return null
     val (interpreter, interpreterOptions) = when {
       shebang != null -> ShShebangParserUtil.parseInterpreterAndOptions(shebang).let { it.first to it.second }
-      isShellFile -> toTargetPath(getDefaultShell(project)) to ""
+      isShellFile -> toTargetPath(getDefaultShellExecutable(project)) to ""
       // A file of another language with a `#!` first line runs by its own shebang.
       else -> "" to ""
     }
