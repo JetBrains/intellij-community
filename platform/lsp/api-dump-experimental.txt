@@ -80,6 +80,7 @@ a:com.intellij.platform.lsp.api.LspClientDescriptor
 - f:getInstance():com.intellij.platform.lsp.api.customization.LspCodeActionRunner
 c:com.intellij.platform.lsp.api.customization.LspCodeActionsSupport
 - com.intellij.platform.lsp.api.customization.LspCodeActionsCustomizer
+- *:createQuickFixes(com.intellij.platform.lsp.api.LspClient,java.util.List):java.util.List
 - *:showInIntentionPopup(com.intellij.platform.lsp.api.LspClient,org.eclipse.lsp4j.CodeAction):Z
 c:com.intellij.platform.lsp.api.customization.LspCodeLensSupport
 - com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer

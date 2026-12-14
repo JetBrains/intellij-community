@@ -45,6 +45,17 @@ open class LspCodeActionsSupport : LspCodeActionsCustomizer() {
     @Suppress("DEPRECATION")
     createQuickFix(lspClient as LspServer, codeAction)
 
+  /**
+   * Creates the quick fixes of one [Diagnostic] from all the [codeActions] that the server answered for it, in the order of the popup.
+   * The default implementation calls [createQuickFix] for each action.
+   * Override it to make one quick fix from several actions,
+   * for example to show some actions in the submenu of another one (see [com.intellij.codeInsight.intention.IntentionActionWithOptions]).
+   * The IDE uses the first few quick fixes only.
+   */
+  @ApiStatus.Experimental
+  open fun createQuickFixes(lspClient: LspClient, codeActions: List<CodeAction>): List<LspIntentionAction> =
+    codeActions.mapNotNull { createQuickFix(lspClient, it) }
+
   @Deprecated(
     "Override or call createQuickFix(lspClient, codeAction) — the LspClient overload",
     ReplaceWith("createQuickFix(lspServer as LspClient, codeAction)", "com.intellij.platform.lsp.api.LspClient"),

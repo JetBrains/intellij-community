@@ -1,6 +1,7 @@
 package com.intellij.platform.lsp.impl.features.quickFix
 
 import com.intellij.codeInsight.intention.IntentionAction
+import com.intellij.codeInsight.intention.IntentionActionWithOptions
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.editor.Editor
@@ -103,16 +104,12 @@ internal class LspQuickFixSet(
    */
   private fun codeActionsReceived(codeActions: List<CodeAction>) {
     val codeActionsSupport = lspClient.descriptor.lspCustomization.codeActionsCustomizer as? LspCodeActionsSupport ?: return
-    var i = 0
-    for (codeAction in codeActions.sortedByDescending { it.isEnabledAndPreferred }) {
-      if (i == quickFixes.size) {
-        thisLogger().info("Received ${codeActions.size} quick fixes from server, only ${quickFixes.size} will be handled")
-        break
-      }
-
-      codeActionsSupport.createQuickFix(lspClient as LspClient, codeAction)?.let {
-        (quickFixes[i++] as LspQuickFixWrapper).lspIntentionAction = it
-      }
+    val intentionActions = codeActionsSupport.createQuickFixes(lspClient as LspClient, codeActions.sortedByDescending { it.isEnabledAndPreferred })
+    if (intentionActions.size > quickFixes.size) {
+      thisLogger().info("Received ${intentionActions.size} quick fixes from server, only ${quickFixes.size} will be handled")
+    }
+    val _ = intentionActions.zip(quickFixes) { intentionAction, quickFix ->
+      (quickFix as LspQuickFixWrapper).lspIntentionAction = intentionAction
     }
   }
 }
@@ -122,8 +119,10 @@ internal class LspQuickFixSet(
  *
  * One instance belongs to one [LspQuickFixSet], so the resolved [lspIntentionAction] holds the project only for
  * the lifetime of the set. The wrapper delegates [getText], [isAvailable], [generatePreview] and [invoke] to it.
+ * When the resolved action is an [IntentionActionWithOptions], the wrapper also shows its options as the submenu.
  */
-private class LspQuickFixWrapper(private val quickFixSet: LspQuickFixSet, index: Int) : LspIntentionActionWrapperBase(index) {
+private class LspQuickFixWrapper(private val quickFixSet: LspQuickFixSet, index: Int) :
+  LspIntentionActionWrapperBase(index), IntentionActionWithOptions {
   var lspIntentionAction: LspIntentionAction? = null
     get() {
       quickFixSet.ensureInitialized()
@@ -141,4 +140,10 @@ private class LspQuickFixWrapper(private val quickFixSet: LspQuickFixSet, index:
   override fun invoke(project: Project, editor: Editor, psiFile: PsiFile) {
     lspIntentionAction?.invoke(project, editor, psiFile)
   }
+
+  override fun getOptions(): List<IntentionAction> = (lspIntentionAction as? IntentionActionWithOptions)?.options.orEmpty()
+
+  // An action without options gives an empty list, so the popup shows the default inspection options then.
+  override fun getCombiningPolicy(): IntentionActionWithOptions.CombiningPolicy =
+    (lspIntentionAction as? IntentionActionWithOptions)?.combiningPolicy ?: IntentionActionWithOptions.CombiningPolicy.IntentionOptionsOnly
 }
