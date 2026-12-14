@@ -55,6 +55,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 
 import static com.intellij.util.SystemProperties.getBooleanProperty;
@@ -65,6 +66,9 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 public class VirtualDirectoryImpl extends VirtualFileSystemEntry {
   private static final Logger LOG = Logger.getInstance(VirtualDirectoryImpl.class);
   private static final ThrottledLogger THROTTLED_LOG = new ThrottledLogger(LOG, SECONDS.toMillis(30));
+
+  /// To throttle repeating VFS rebuild requests
+  private static final AtomicBoolean REBUILD_ALREADY_REQUESTED = new AtomicBoolean(false);
 
   private static final boolean CHECK_CONSISTENCY = ApplicationManager.getApplication().isUnitTestMode()
                                                    && !ApplicationManagerEx.isInStressTest();
@@ -297,7 +301,17 @@ public class VirtualDirectoryImpl extends VirtualFileSystemEntry {
             "file is deleted, but still in [" + getId() + "].children list: " + directoryData.children
           );
         }
-        newlyLoadedChild = getCachedOrLoadChild(childId, vfsData);
+        try {
+          newlyLoadedChild = getCachedOrLoadChild(childId, vfsData);
+        }
+        catch (FileDeletedException e) {
+          //I'm almost sure we fixed all the 'legal' causes for FileDeletedException from getCachedOrLoadChild(), except for
+          // corrupted VFS persistent state => lets' at least make it self-heal:
+          if (REBUILD_ALREADY_REQUESTED.compareAndSet(false, true)) {
+            pFS.peer().scheduleRebuild("[" + getId() + "] is alive, but has a deleted child in its persistent children list", e);
+          }
+          throw e;
+        }
         addChild(newlyLoadedChild);
       }
     }
@@ -310,6 +324,8 @@ public class VirtualDirectoryImpl extends VirtualFileSystemEntry {
 
     return newlyLoadedChild;
   }
+
+  //@GuardedBy("directoryData")
 
   /**
    * Updates this directory case-sensitivity to new sensitivity, and set case-sensitivity-cached flag
