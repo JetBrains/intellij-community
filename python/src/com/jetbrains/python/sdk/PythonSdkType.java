@@ -199,8 +199,8 @@ public final class PythonSdkType extends SdkType {
               Path adjustedPath = Path.of(adjustSelectedSdkHome(file.getPath()));
               // A flavor accepts any executable path, and a directory is one. So a directory is valid only when it holds
               // a Python binary, which the adjusted path then names.
-              boolean isValid = !Files.isDirectory(adjustedPath) && isLocalPathValid(adjustedPath);
-              return new ValidationResult(isLocatedInWsl(file) || isValid, file.isDirectory());
+              boolean isValid = !Files.isDirectory(adjustedPath) && isSelectedPathValid(adjustedPath);
+              return new ValidationResult(isValid, file.isDirectory());
             }
             catch (InvalidPathException e) {
               return new ValidationResult(false, false);
@@ -241,9 +241,13 @@ public final class PythonSdkType extends SdkType {
     return descriptor;
   }
 
-  @ApiStatus.Internal
-  private static boolean isLocatedInWsl(@NotNull VirtualFile file) {
-    return SystemInfo.isWindows && isCustomPythonSdkHomePath(file.getPath());
+  /**
+   * Checks the files of {@code path} through the file system of its eel. So a UNC path of an eel, such as WSL or a dev
+   * container ({@code \\devcontainer.ij\...}), gets the same check as a local path. Only a path with a scheme is rejected.
+   */
+  @RequiresBackgroundThread(generateAssertion = false)
+  private static boolean isSelectedPathValid(@NotNull Path path) {
+    return !isPreTargetSdkHomePath(path.toString()) && PythonSdkFlavor.tryDetectFlavorByLocalPath(path) != null;
   }
 
   @Override

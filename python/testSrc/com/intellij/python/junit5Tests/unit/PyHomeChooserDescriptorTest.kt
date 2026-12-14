@@ -14,7 +14,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
+import kotlin.io.path.setPosixFilePermissions
 import kotlin.io.path.writeText
 
 /**
@@ -53,6 +56,24 @@ class PyHomeChooserDescriptorTest {
       assertThrows<Exception> { descriptor.validateSelectedFiles(arrayOf(file)) }
     }
     assertEquals(PyBundle.message("python.sdk.error.invalid.interpreter.selected", file.name), error.message)
+  }
+
+  /**
+   * [PY-94889](https://youtrack.jetbrains.com/issue/PY-94889): the validation checks the files of the NIO path, not the path
+   * string. So an executable passes, as an executable of an eel (`\\devcontainer.ij\...`) does.
+   */
+  @Test
+  fun `an executable passes the validation`(@TempDir tempDir: Path): Unit = timeoutRunBlocking {
+    val python = tempDir.resolve("python").createFile()
+    if (python.fileSystem.supportedFileAttributeViews().contains("posix")) {
+      python.setPosixFilePermissions(PosixFilePermissions.fromString("rwxr-xr-x"))
+    }
+    val file = checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(python))
+
+    val descriptor = PythonSdkType.getInstance().homeChooserDescriptor
+    withContext(Dispatchers.IO) {
+      descriptor.validateSelectedFiles(arrayOf(file))
+    }
   }
 
   /**
