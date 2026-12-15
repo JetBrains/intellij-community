@@ -1,0 +1,7 @@
+MODULE common { platform=[JVM, JS]; root=common; additionalCompilerArgs=-XXLanguage:+ExplicitInlineValueClassesSyntax }
+MODULE jvm { platform=[JVM]; root=jvm; additionalCompilerArgs=-XXLanguage:+ExplicitInlineValueClassesSyntax }
+
+common -> STDLIB_COMMON { kind=DEPENDENCY }
+jvm -> common { kind=DEPENDS_ON }
+jvm -> STDLIB_JVM { kind=DEPENDENCY }
+jvm -> MOCK_JDK { kind=DEPENDENCY }

@@ -1,0 +1,3 @@
+// "Remove redundant '@JvmInline' annotation" "true"
+
+inline value class Color(val rgb: Int)

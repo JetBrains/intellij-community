@@ -1,0 +1,4 @@
+// "Replace '@JvmInline' with 'inline' modifier" "true"
+// K2_TOOL: org.jetbrains.kotlin.idea.codeInsight.inspections.JvmInlineValueClassToInlineValueClassInspection
+
+inline value class Color(val rgb: Int)

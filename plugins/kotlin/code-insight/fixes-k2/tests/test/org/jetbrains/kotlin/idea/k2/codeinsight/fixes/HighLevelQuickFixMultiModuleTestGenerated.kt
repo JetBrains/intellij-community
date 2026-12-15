@@ -1377,6 +1377,35 @@ abstract class HighLevelQuickFixMultiModuleTestGenerated {
 
     @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+    @TestMetadata("../../../idea/tests/testData/multiModuleQuickFix/inlineValueClass")
+    class InlineValueClass : AbstractHighLevelQuickFixMultiModuleTest() {
+        @Test
+        @TestMetadata("jvmInlineToInlineCommonWithJvm")
+        fun testJvmInlineToInlineCommonWithJvm() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/inlineValueClass/jvmInlineToInlineCommonWithJvm/")
+        }
+
+        @Test
+        @TestMetadata("jvmInlineToInlineCommonWithoutJvm")
+        fun testJvmInlineToInlineCommonWithoutJvm() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/inlineValueClass/jvmInlineToInlineCommonWithoutJvm/")
+        }
+
+        @Test
+        @TestMetadata("redundantJvmInlineCommonWithJvm")
+        fun testRedundantJvmInlineCommonWithJvm() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/inlineValueClass/redundantJvmInlineCommonWithJvm/")
+        }
+
+        @Test
+        @TestMetadata("redundantJvmInlineCommonWithoutJvm")
+        fun testRedundantJvmInlineCommonWithoutJvm() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/inlineValueClass/redundantJvmInlineCommonWithoutJvm/")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/multiModuleQuickFix/makeOverridenMemberOpen")
     class MakeOverridenMemberOpen : AbstractHighLevelQuickFixMultiModuleTest() {
         @Test

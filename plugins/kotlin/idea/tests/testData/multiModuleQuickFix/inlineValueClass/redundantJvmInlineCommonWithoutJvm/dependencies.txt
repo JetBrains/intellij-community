@@ -1,0 +1,6 @@
+MODULE common { platform=[JS, Native]; root=common; additionalCompilerArgs=-XXLanguage:+ExplicitInlineValueClassesSyntax }
+MODULE js { platform=[JS]; root=js; additionalCompilerArgs=-XXLanguage:+ExplicitInlineValueClassesSyntax }
+
+common -> STDLIB_COMMON { kind=DEPENDENCY }
+js -> common { kind=DEPENDS_ON }
+js -> STDLIB_JS { kind=DEPENDENCY }
