@@ -1564,6 +1564,8 @@
                         testServiceImplementation="com.intellij.refactoring.modplan.impl.ModPlanTestFlowUi"/>
     <applicationService serviceInterface="com.intellij.refactoring.modplan.ModPlanUiInterpreter"
                         serviceImplementation="com.intellij.refactoring.modplan.impl.ModPlanUiInterpreterImpl"/>
+    <applicationService serviceInterface="com.intellij.refactoring.modplan.ModPlanIndentDetector"
+                        serviceImplementation="com.intellij.refactoring.modplan.impl.ModPlanIndentDetectorImpl"/>
     <inspectionCustomComponent implementation="com.intellij.refactoring.modplan.impl.ModPlanQuestionComponent"/>
     <automaticRenamerFactory implementation="com.intellij.refactoring.rename.RelatedFilesRenamerFactory"/>
     <refactoring.moveHandler implementation="com.intellij.refactoring.move.moveFilesOrDirectories.MoveRelatedFilesHandler"

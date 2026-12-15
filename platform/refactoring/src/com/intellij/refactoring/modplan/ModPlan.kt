@@ -324,12 +324,15 @@ sealed interface ModPlan {
     /**
      * The editor detects the indent of a file and keeps it with the document, but it ignores a copy, which is not a physical file. Then the
      * formatter of an edit in the copy sets the indent of the style of the project, and the lines that it touches differ from the lines
-     * around them. The copy takes the indent that the document of the file has.
+     * around them. The copy takes the indent that the document of the file has; if no editor detected it, as in the language server, the
+     * indent is detected now, see [ModPlanIndentDetector].
      */
     private fun keepIndentOfFiles(updater: ModPsiUpdater, copies: List<PsiElement>) {
       for (copyFile in copies.mapNotNull { it.containingFile }.distinct()) {
         val originalFile = updater.getOriginalFile(copyFile)
-        val options = originalFile.viewProvider.document?.let { IndentOptions.retrieveFromAssociatedDocument(it) } ?: continue
+        val options = originalFile.viewProvider.document?.let { IndentOptions.retrieveFromAssociatedDocument(it) }
+                      ?: ModPlanIndentDetector.getInstance()?.detectIndentOptions(originalFile)
+                      ?: continue
         copyFile.viewProvider.document?.let { options.associateWithDocument(it) }
       }
     }

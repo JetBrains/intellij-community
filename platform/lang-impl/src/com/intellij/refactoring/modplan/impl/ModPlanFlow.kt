@@ -11,6 +11,7 @@ import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.GeneratedSourcesFilter
+import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.vfs.ReadonlyStatusHandler
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDirectory
@@ -120,6 +121,15 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
       val planned = run.plan(request) ?: return@runOrNotifyDumbMode Result.CANCELLED
       run.proceed(planned, confirm = true)
     }
+  }
+
+  /**
+   * Shows the refusal of the plan with its [message]. By default "Cannot perform refactoring." and [message], see [ModPlanFlowUi.showError];
+   * a refactoring whose legacy flow words the error differently shows the legacy text.
+   */
+  @RequiresEdt
+  protected open fun showRefusal(ui: ModPlanFlowUi, project: Project, message: @NlsContexts.DialogMessage String?) {
+    ui.showError(project, refactoring, message)
   }
 
   /** The targets of the preview of [plan]. By default, the subjects of [request] with [ModPlanRefactoring.targetsNodeText]. */
@@ -234,7 +244,7 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
           // An element that the questions added, such as a base method of a library, is refused with the message of the legacy flow.
           val element = plannedOutcome.refusedPlan.location?.let { location -> runReadActionBlocking { location.findElement() } }
           if (element == null || CommonRefactoringUtil.checkReadOnlyStatus(project, element)) {
-            ui.showError(project, refactoring, plannedOutcome.refusedPlan.message)
+            showRefusal(ui, project, plannedOutcome.refusedPlan.message)
           }
           return Result.FAILED
         }
