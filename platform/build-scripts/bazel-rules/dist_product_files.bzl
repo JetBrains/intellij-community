@@ -266,19 +266,21 @@ def _dist_product_files_impl(ctx):
         args.add("--runtime-module-repository")
     licenses = [ctx.outputs.third_party_libraries_html, ctx.outputs.third_party_libraries_json]
     if ctx.file.third_party_libraries:
-        if None in licenses:
-            fail("%s: third_party_libraries needs third_party_libraries_html and third_party_libraries_json" % ctx.label)
+        if None in licenses or not ctx.file.third_party_libraries_catalog:
+            fail("%s: third_party_libraries needs third_party_libraries_catalog, third_party_libraries_html and third_party_libraries_json" % ctx.label)
         args.add("--third-party-libraries=" + ctx.file.third_party_libraries.path)
+        args.add("--third-party-libraries-catalog=" + ctx.file.third_party_libraries_catalog.path)
         args.add("--third-party-libraries-html-out=" + ctx.outputs.third_party_libraries_html.path)
         args.add("--third-party-libraries-json-out=" + ctx.outputs.third_party_libraries_json.path)
         args.add_all(ctx.files.library_declarations, format_each = "--library-declaration=%s")
         args.add_all(ctx.files.license_entries, format_each = "--license-entries=%s")
         inputs.append(ctx.file.third_party_libraries)
+        inputs.append(ctx.file.third_party_libraries_catalog)
         inputs.extend(ctx.files.library_declarations)
         inputs.extend(ctx.files.license_entries)
         outputs.extend(licenses)
-    elif licenses != [None, None] or ctx.files.library_declarations or ctx.attr.license_entries:
-        fail("%s: third_party_libraries_html, third_party_libraries_json, library_declarations and license_entries need third_party_libraries" % ctx.label)
+    elif licenses != [None, None] or ctx.file.third_party_libraries_catalog or ctx.files.library_declarations or ctx.attr.license_entries:
+        fail("%s: third_party_libraries_catalog, third_party_libraries_html, third_party_libraries_json, library_declarations and license_entries need third_party_libraries" % ctx.label)
     if ctx.file.builtin_modules:
         args.add("--builtin-modules=" + ctx.file.builtin_modules.path)
         inputs.append(ctx.file.builtin_modules)
@@ -417,8 +419,13 @@ dist_product_files = rule(
         "product_info": attr.output(mandatory = True),
         "third_party_libraries": attr.label(
             allow_single_file = [".json"],
-            doc = "The table of the third-party libraries that the plan generator writes for an installer product. The tool " +
-                  "writes `license/third-party-libraries.json` and `license/third-party-libraries.html` from it.",
+            doc = "The table of the third-party libraries that the plan generator writes for an installer product: the keys " +
+                  "of its entries in `third_party_libraries_catalog`. The tool writes `license/third-party-libraries.json` " +
+                  "and `license/third-party-libraries.html` from it.",
+        ),
+        "third_party_libraries_catalog": attr.label(
+            allow_single_file = [".json"],
+            doc = "The entries of the tables of all installer products, each one once, by key. Set it with `third_party_libraries`.",
         ),
         "library_declarations": attr.label_list(
             allow_files = [".iml", ".xml"],

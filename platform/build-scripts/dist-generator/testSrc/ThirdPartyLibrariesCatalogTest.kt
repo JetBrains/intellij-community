@@ -1,0 +1,75 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.platform.buildScripts.distGenerator
+
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.entry
+import org.junit.jupiter.api.Test
+
+/**
+ * The catalog holds each entry of the third-party library tables once, by key. The table of a product lists the keys of
+ * its entries in the order of its entries.
+ */
+class ThirdPartyLibrariesCatalogTest {
+  @Test
+  fun `the catalog holds each entry once and a table lists the keys in its order`() {
+    val koogAgents = """{"name": "Koog", "url": null, "library": "ai.koog.agents", "license": "Apache 2.0", "licenseUrl": null}"""
+    val koogRag = """{"name": "Koog", "url": null, "library": "ai.koog.rag", "license": "Apache 2.0", "licenseUrl": null}"""
+    val schema = """{"name": "Schema", "url": "https://s", "version": "6", "license": "MIT", "licenseUrl": null}"""
+    val plain = """{"name": "Plain", "url": null, "version": null, "license": "MIT", "licenseUrl": null}"""
+
+    val catalog = thirdPartyLibrariesCatalog(linkedMapOf(
+      "b.json" to "[$koogRag, $koogAgents, $plain]",
+      "a.json" to "[$koogAgents, $schema]",
+    ))
+
+    assertThat(catalog.tables).containsExactly(
+      entry("b.json", "[\n  \"Koog | ai.koog.rag\",\n  \"Koog | ai.koog.agents\",\n  \"Plain\"\n]\n"),
+      entry("a.json", "[\n  \"Koog | ai.koog.agents\",\n  \"Schema | 6\"\n]\n"),
+    )
+    assertThat(catalog.catalog).isEqualTo(
+      """
+      |{
+      |  "Koog | ai.koog.agents": {
+      |    "name": "Koog",
+      |    "url": null,
+      |    "library": "ai.koog.agents",
+      |    "license": "Apache 2.0",
+      |    "licenseUrl": null
+      |  },
+      |  "Koog | ai.koog.rag": {
+      |    "name": "Koog",
+      |    "url": null,
+      |    "library": "ai.koog.rag",
+      |    "license": "Apache 2.0",
+      |    "licenseUrl": null
+      |  },
+      |  "Plain": {
+      |    "name": "Plain",
+      |    "url": null,
+      |    "version": null,
+      |    "license": "MIT",
+      |    "licenseUrl": null
+      |  },
+      |  "Schema | 6": {
+      |    "name": "Schema",
+      |    "url": "https://s",
+      |    "version": "6",
+      |    "license": "MIT",
+      |    "licenseUrl": null
+      |  }
+      |}
+      |""".trimMargin()
+    )
+  }
+
+  @Test
+  fun `two different entries with one key fail`() {
+    val first = """{"name": "A", "url": null, "version": "1", "license": "MIT", "licenseUrl": null}"""
+    val second = """{"name": "A", "url": "https://a", "version": "1", "license": "MIT", "licenseUrl": null}"""
+
+    assertThatThrownBy { thirdPartyLibrariesCatalog(mapOf("a.json" to "[$first]", "b.json" to "[$second]")) }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageStartingWith("The third-party libraries have two entries with the key 'A | 1'")
+  }
+}

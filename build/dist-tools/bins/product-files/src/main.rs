@@ -150,7 +150,10 @@ fn take_path(options: &mut cli::Options, name: &str) -> anyhow::Result<Option<Pa
 
 /// The table of the third-party libraries and the two files that the tool writes from it.
 struct ThirdPartyLibraries {
+    /// The keys of the entries of the product, see [`licenses::resolve`].
     table: PathBuf,
+    /// The entries of all installer products, each one once, by key.
+    catalog: PathBuf,
     /// The `.iml` files and the project library files that declare the libraries that the table names in place of a version.
     declarations: Vec<PathBuf>,
     /// The license entries of the prepared layout asset sources that the tool adds to the table.
@@ -184,7 +187,7 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
 /// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision`,
 /// `--plugin-repository-artifacts-url`, `--runtime-module-repository`, `--builtin-modules`, the two `--broken-plugins`
-/// options, the three `--third-party-libraries` options, `--library-declaration` and `--license-entries` is required, and the
+/// options, the four `--third-party-libraries` options, `--library-declaration` and `--license-entries` is required, and the
 /// first missing one fails in this order. A request can state `--replacement`, `--mac-bundle-template`,
 /// `--library-declaration` and `--license-entries` more than once. A replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
@@ -239,22 +242,27 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let license_entries: Vec<PathBuf> = options.take_all("--license-entries")?.into_iter().map(PathBuf::from).collect();
     let third_party_libraries = match (
         options.take("--third-party-libraries")?,
+        options.take("--third-party-libraries-catalog")?,
         options.take("--third-party-libraries-html-out")?,
         options.take("--third-party-libraries-json-out")?,
     ) {
-        (Some(table), Some(html_out), Some(json_out)) if !table.is_empty() && !html_out.is_empty() && !json_out.is_empty() => {
+        (Some(table), Some(catalog), Some(html_out), Some(json_out))
+            if !table.is_empty() && !catalog.is_empty() && !html_out.is_empty() && !json_out.is_empty() =>
+        {
             Some(ThirdPartyLibraries {
                 table: table.into(),
+                catalog: catalog.into(),
                 declarations,
                 license_entries,
                 html_out: html_out.into(),
                 json_out: json_out.into(),
             })
         }
-        (None, None, None) if declarations.is_empty() && license_entries.is_empty() => None,
-        (None, None, None) => anyhow::bail!("--library-declaration and --license-entries need --third-party-libraries"),
+        (None, None, None, None) if declarations.is_empty() && license_entries.is_empty() => None,
+        (None, None, None, None) => anyhow::bail!("--library-declaration and --license-entries need --third-party-libraries"),
         _ => anyhow::bail!(
-            "--third-party-libraries, --third-party-libraries-html-out and --third-party-libraries-json-out go together and must not be empty"
+            "--third-party-libraries, --third-party-libraries-catalog, --third-party-libraries-html-out and \
+             --third-party-libraries-json-out go together and must not be empty"
         ),
     };
     let windows_launchers = take_launchers(&mut options, "windows-")?;
@@ -507,7 +515,8 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
                 .iter()
                 .map(|file| Ok((file.clone(), read_text(file)?)))
                 .collect::<anyhow::Result<Vec<_>>>()?;
-            let licenses = licenses::render(&read_text(&libraries.table)?, &declarations, &license_entries)
+            let licenses = licenses::resolve(&read_text(&libraries.catalog)?, &read_text(&libraries.table)?)
+                .and_then(|table| licenses::render_table(&table, &declarations, &license_entries))
                 .with_context(|| libraries.table.display().to_string())?;
             Some((libraries, licenses))
         }

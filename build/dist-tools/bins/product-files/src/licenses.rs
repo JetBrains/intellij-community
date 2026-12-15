@@ -11,6 +11,9 @@
 //!
 //! The build scripts also add the license entries of a prepared layout asset source to `allLibraryLicenses`, such as
 //! the npm packages of the Jupyter frontend. The plan generator cannot know them, so the tool adds them to the table.
+//!
+//! The plan generator writes each entry of the tables of all installer products once, in a catalog. The table of a
+//! product is the list of the keys of its entries, see [`resolve`].
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -229,12 +232,43 @@ fn add_entries<'a>(libraries: &mut Vec<Library<'a>>, entries: Vec<LicenseEntry<'
 /// `LibraryLicense.JETBRAINS_OWN`: the license of a library of JetBrains, which the table leaves out.
 const JETBRAINS_OWN: &str = "JetBrains";
 
-/// Renders the two license files from the text of the table, the path and the text of each library declaration, and
-/// the path and the text of each file of license entries.
-pub(crate) fn render(table: &str, declarations: &[(PathBuf, String)], license_entries: &[(PathBuf, String)]) -> anyhow::Result<Licenses> {
+/// The table of a product: the entry of the catalog for each key of the product, in the order of the keys.
+///
+/// The catalog is a JSON object that holds each entry by its key. The keys are a JSON array of strings. A key that the
+/// catalog does not have fails.
+pub(crate) fn resolve(catalog: &str, keys: &str) -> anyhow::Result<Value> {
+    let catalog: Value = serde_json::from_str(catalog).context("the catalog of the third-party libraries is not JSON")?;
+    let Some(catalog) = catalog.as_object() else {
+        bail!("the catalog of the third-party libraries is not an object");
+    };
+    let keys: Value = serde_json::from_str(keys).context("the table of the third-party libraries is not JSON")?;
+    let Some(keys) = keys.as_array() else {
+        bail!("the table of the third-party libraries is not an array");
+    };
+    keys.iter()
+        .enumerate()
+        .map(|(index, key)| {
+            let Some(key) = key.as_str() else {
+                bail!("key {index} of the table is not a string");
+            };
+            catalog
+                .get(key)
+                .cloned()
+                .with_context(|| format!("the catalog of the third-party libraries has no entry `{key}`"))
+        })
+        .collect::<anyhow::Result<Vec<_>>>()
+        .map(Value::Array)
+}
+
+/// Renders the two license files from the table, the path and the text of each library declaration, and the path and
+/// the text of each file of license entries.
+pub(crate) fn render_table(
+    table: &Value,
+    declarations: &[(PathBuf, String)],
+    license_entries: &[(PathBuf, String)],
+) -> anyhow::Result<Licenses> {
     let declared = read_declarations(declarations)?;
-    let table: Value = serde_json::from_str(table).context("the table of the third-party libraries is not JSON")?;
-    let mut libraries = parse_libraries(&table, &declared)?;
+    let mut libraries = parse_libraries(table, &declared)?;
     let entry_files = license_entries
         .iter()
         .map(|(file, text)| {

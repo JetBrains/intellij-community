@@ -198,6 +198,15 @@ fn the_tool_writes_the_values_of_an_installer_build() {
     model["customProperties"] = serde_json::json!([{"key": "product.property", "value": "1"}]);
     let model = tool.write("model.json", &model.to_string());
     let urls = "https://example.com/1:id/IU-plugins/plugins.xml,https://example.com/1:id/IU-plugins/auto-uploading/plugins.xml";
+    // The catalog holds the entries of the plan table by their index, and the table of the product lists every index.
+    let plan_table: Value = serde_json::from_str(&read_text(testdata("third-party-libraries/plan-table.json"))).unwrap();
+    let entries = plan_table.as_array().unwrap();
+    let catalog: serde_json::Map<String, Value> = entries
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| (index.to_string(), entry.clone()))
+        .collect();
+    let keys: Vec<String> = (0..entries.len()).map(|index| index.to_string()).collect();
     let mut args = tool.args_with(&model, "linux_x64", "", "a=@@settings_dir@@\n", "-XX:+Common\n");
     args.extend([
         "--git-revision=897abcac7e67d9c3f2b0a1e4d5c6b7a8f9e0d1c2".to_owned(),
@@ -205,7 +214,11 @@ fn the_tool_writes_the_values_of_an_installer_build() {
         "--runtime-module-repository".to_owned(),
         format!(
             "--third-party-libraries={}",
-            testdata("third-party-libraries/plan-table.json").display()
+            tool.write("keys.json", &serde_json::to_string(&keys).unwrap())
+        ),
+        format!(
+            "--third-party-libraries-catalog={}",
+            tool.write("catalog.json", &Value::Object(catalog).to_string())
         ),
         format!(
             "--library-declaration={}",

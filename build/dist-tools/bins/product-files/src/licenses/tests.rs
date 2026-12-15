@@ -2,9 +2,18 @@
 
 use std::path::PathBuf;
 
+use anyhow::Context;
+use serde_json::Value;
+
 use testkit::{read_text, testdata};
 
-use super::render;
+use super::{Licenses, render_table, resolve};
+
+/// Renders the two license files from the text of the table, see [`render_table`].
+fn render(table: &str, declarations: &[(PathBuf, String)], license_entries: &[(PathBuf, String)]) -> anyhow::Result<Licenses> {
+    let table: Value = serde_json::from_str(table).context("the table of the third-party libraries is not JSON")?;
+    render_table(&table, declarations, license_entries)
+}
 
 /// The declarations of the two libraries that `plan-table.json` names in place of a version.
 fn declarations() -> Vec<(PathBuf, String)> {
@@ -162,7 +171,7 @@ fn the_license_entries_of_a_prepared_source_join_the_table() {
         &[(PathBuf::from("first.json"), first), (PathBuf::from("second.json"), second)],
     )
     .unwrap();
-    let rows: Vec<(String, String)> = serde_json::from_str::<serde_json::Value>(&licenses.json)
+    let rows: Vec<(String, String)> = serde_json::from_str::<Value>(&licenses.json)
         .unwrap()
         .as_array()
         .unwrap()
@@ -200,5 +209,42 @@ fn wrong_license_entries_fail() {
             .err()
             .unwrap();
         assert_eq!(format!("{error:#}"), message, "{json}");
+    }
+}
+
+/// The table of a product is the entry of the catalog for each of its keys, in the order of the keys. Two entries of
+/// one library name with two versions are two keys, and both reach the files.
+#[test]
+fn the_keys_of_a_product_resolve_through_the_catalog() {
+    let catalog = r#"{
+        "Koog | 1": {"name": "Koog", "url": null, "version": "1", "license": "Apache 2.0", "licenseUrl": null},
+        "Koog | 2": {"name": "Koog", "url": null, "version": "2", "license": "Apache 2.0", "licenseUrl": null},
+        "Other": {"name": "Other", "url": null, "version": null, "license": "MIT", "licenseUrl": null}
+    }"#;
+    let table = resolve(catalog, r#"["Koog | 2", "Koog | 1"]"#).unwrap();
+    let licenses = render_table(&table, &[], &[]).unwrap();
+    assert_eq!(
+        licenses.json,
+        "[ {\n  \"name\" : \"Koog\",\n  \"url\" : null,\n  \"version\" : \"2\",\n  \"license\" : \"Apache 2.0\",\n  \"licenseUrl\" : null\n}, \
+         {\n  \"name\" : \"Koog\",\n  \"url\" : null,\n  \"version\" : \"1\",\n  \"license\" : \"Apache 2.0\",\n  \"licenseUrl\" : null\n} ]"
+    );
+    assert_eq!(render_table(&resolve(catalog, "[]").unwrap(), &[], &[]).unwrap().json, "[ ]");
+}
+
+#[test]
+fn a_wrong_catalog_or_key_fails() {
+    for (catalog, keys, message) in [
+        (
+            "{}",
+            r#"["Koog | 1"]"#,
+            "the catalog of the third-party libraries has no entry `Koog | 1`",
+        ),
+        ("[]", "[]", "the catalog of the third-party libraries is not an object"),
+        ("{", "[]", "the catalog of the third-party libraries is not JSON"),
+        ("{}", "{}", "the table of the third-party libraries is not an array"),
+        ("{}", "[1]", "key 0 of the table is not a string"),
+    ] {
+        let error = resolve(catalog, keys).err().unwrap();
+        assert_eq!(error.to_string(), message, "{catalog} {keys}");
     }
 }

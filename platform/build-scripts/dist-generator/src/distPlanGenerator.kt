@@ -126,6 +126,11 @@ private fun launchModelRelativePath(caseSafeName: String): String = "$DIST_LAUNC
 
 private const val THIRD_PARTY_LIBRARIES_SUFFIX: String = ".third-party-libraries.json"
 
+/** The catalog of the entries of the third-party library tables of all installer products, see [ThirdPartyLibrariesCatalog]. */
+private const val THIRD_PARTY_LIBRARIES_CATALOG_FILE_NAME: String = "third-party-libraries.catalog.json"
+
+private const val THIRD_PARTY_LIBRARIES_CATALOG_RELATIVE_PATH: String = "$DIST_LAUNCH_DIRECTORY/$THIRD_PARTY_LIBRARIES_CATALOG_FILE_NAME"
+
 /**
  * The `lib/` jar order of the platform as a rule with two lists. The core plugin lists the jars of [first] in that
  * order. Then it lists every other jar with a module, sorted by its smallest member module name. Then it lists the jars
@@ -197,7 +202,7 @@ private fun listLaunchModels(projectRoot: Path): List<String> {
   }
   return Files.newDirectoryStream(directory).use { stream ->
     stream.map { it.fileName.toString() }
-      .filter { it.endsWith(LAUNCH_MODEL_SUFFIX) || it.endsWith(THIRD_PARTY_LIBRARIES_SUFFIX) }
+      .filter { it.endsWith(LAUNCH_MODEL_SUFFIX) || it.endsWith(THIRD_PARTY_LIBRARIES_SUFFIX) || it == THIRD_PARTY_LIBRARIES_CATALOG_FILE_NAME }
       .map { "$DIST_LAUNCH_DIRECTORY/$it" }
       .sorted()
   }
@@ -525,10 +530,12 @@ internal fun computeDistPlan(
       productDescriptorFiles.entries.mapTo(this) { it.key to it.value }
       collected.platformPatches?.renderPackage()?.entries?.mapTo(this) { it.key to it.value }
       relocatedContentModuleJarPackage?.let { add(relocatedContentModuleJarPackagePath to it) }
+      val librariesCatalog = librariesCatalog(sortedProducts)
       for (product in sortedProducts) {
         add(product.launchModelRelativePath to encodeProductLaunchModel(product.launchModel))
-        product.thirdPartyLibraries?.let { add(product.thirdPartyLibrariesRelativePath to it.json) }
+        librariesCatalog?.tables?.get(product.thirdPartyLibrariesRelativePath)?.let { add(product.thirdPartyLibrariesRelativePath to it) }
       }
+      librariesCatalog?.let { add(THIRD_PARTY_LIBRARIES_CATALOG_RELATIVE_PATH to it.catalog) }
     }
     renderSpan.setAttribute("files", contents.size.toLong())
     contents
@@ -557,6 +564,9 @@ internal fun computeDistPlan(
     // A product that leaves the split path, or that the community half now plans, leaves its launch model behind.
     val launchModelPaths = sortedProducts.mapTo(HashSet()) { it.launchModelRelativePath }
     sortedProducts.filter { it.thirdPartyLibraries != null }.mapTo(launchModelPaths) { it.thirdPartyLibrariesRelativePath }
+    if (launchModelPaths.any { it.endsWith(THIRD_PARTY_LIBRARIES_SUFFIX) }) {
+      launchModelPaths.add(THIRD_PARTY_LIBRARIES_CATALOG_RELATIVE_PATH)
+    }
     for (relativePath in listLaunchModels(projectRoot)) {
       if (relativePath !in launchModelPaths) {
         updater.delete(projectRoot.resolve(relativePath))
@@ -4081,6 +4091,12 @@ private fun installerArtifactNames(
     targetPrefix = targetPrefix,
     docAuthoringAssets = properties.buildDocAuthoringAssets,
   )
+}
+
+/** The catalog of the tables of [products], or `null` when no product has a table. */
+private fun librariesCatalog(products: List<ProductComponentPlan>): ThirdPartyLibrariesCatalog? {
+  val tables = products.mapNotNull { product -> product.thirdPartyLibraries?.let { product.thirdPartyLibrariesRelativePath to it.json } }
+  return if (tables.isEmpty()) null else thirdPartyLibrariesCatalog(tables.toMap(LinkedHashMap()))
 }
 
 /** Where the table of the third-party libraries of [this] product lives: beside its launch model, under the same name. */
