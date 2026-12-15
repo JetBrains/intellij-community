@@ -19,13 +19,16 @@ import java.awt.Rectangle
 import java.awt.Shape
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
+import java.awt.image.ColorModel
 import java.awt.image.ImageConsumer
 import java.awt.image.ImageObserver
 import java.awt.image.ImageProducer
 import java.awt.image.MemoryImageSource
 import java.util.Hashtable
+import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JComponent
 import javax.swing.JEditorPane
+import javax.swing.JPanel
 import javax.swing.RepaintManager
 import javax.swing.text.GlyphView
 import javax.swing.text.SimpleAttributeSet
@@ -209,6 +212,52 @@ internal class ResizingHtmlImageViewTest {
 
     val loadingIcon = AllIcons.Process.Step_passive
     assertThat(layout.image.size).isEqualTo(Dimension(loadingIcon.iconWidth, loadingIcon.iconHeight))
+  }
+
+  @Test
+  fun `toolkit image lays out the document once when all its rows arrive`(): Unit = timeoutRunBlocking {
+    val consumer = CompletableDeferred<ImageConsumer>()
+    val producer = object : ImageProducer {
+      override fun addConsumer(ic: ImageConsumer) {}
+      override fun isConsumer(ic: ImageConsumer): Boolean = false
+      override fun removeConsumer(ic: ImageConsumer) {}
+      override fun requestTopDownLeftRightResend(ic: ImageConsumer) {}
+      override fun startProduction(ic: ImageConsumer) {
+        consumer.complete(ic)
+      }
+    }
+    var pane: JEditorPane? = null
+    renderImage(Dimension(16, 200), image = Toolkit.getDefaultToolkit().createImage(producer), createPane = { loader ->
+      // A component without a parent ignores revalidation
+      createSimpleHtmlPane(loader).also { pane = it; JPanel().add(it) }
+    })
+
+    val invalidations = AtomicInteger()
+    val originalManager = withContext(Dispatchers.UI) {
+      RepaintManager.currentManager(pane).also {
+        RepaintManager.setCurrentManager(object : RepaintManager() {
+          override fun addInvalidComponent(invalidComponent: JComponent) {
+            if (invalidComponent === pane) invalidations.incrementAndGet()
+          }
+        })
+      }
+    }
+    try {
+      // The updates block until the view handles them on the EDT.
+      withContext(Dispatchers.Default) {
+        val ic = consumer.await()
+        val colorModel = ColorModel.getRGBdefault()
+        ic.setDimensions(16, 200)
+        ic.setColorModel(colorModel)
+        repeat(200) { row -> ic.setPixels(0, row, 16, 1, colorModel, IntArray(16), 0, 16) }
+        ic.imageComplete(ImageConsumer.STATICIMAGEDONE)
+      }
+    }
+    finally {
+      withContext(Dispatchers.UI) { RepaintManager.setCurrentManager(originalManager) }
+    }
+
+    assertThat(invalidations.get()).isEqualTo(1)
   }
 
   @Test

@@ -203,12 +203,17 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
     val asyncLoader = document.getProperty(AsyncHtmlImageLoader.KEY) as? AsyncHtmlImageLoader
 
     return ImageLoader(base, src, asyncLoader) { old, new ->
-      if (old != new) {
+      if (old.layoutKey() != new.layoutKey()) {
         preferenceChanged(null, true, true)
       }
       requestRepaint()
     }
   }
+
+  /**
+   * A new frame of a loaded image keeps the layout when the image keeps its size
+   */
+  private fun ImageLoader.State.layoutKey(): Any = if (this is ImageLoader.State.Loaded) dimension else this
 
   private fun requestRepaint() {
     val rect = lastPaintedRectangle
@@ -261,6 +266,12 @@ private class ImageLoader(
 ) : ImageObserver {
 
   private var loadingJob: Job? = null
+
+  /**
+   * The job of a toolkit image completes when the observer is registered, so the observer cannot check the job
+   */
+  @Volatile
+  private var cancelled = false
 
   var state: State by observable(State.NotLoaded) { _, old, new ->
     onStateChange(old, new)
@@ -328,10 +339,16 @@ private class ImageLoader(
       }
     }
 
-  override fun imageUpdate(img: Image, flags: Int, x: Int, y: Int, width: Int, height: Int): Boolean =
-    invokeAndWaitIfNeeded {
-      if (loadingJob?.isCancelled != false) false else doUpdate(img, flags)
+  override fun imageUpdate(img: Image, flags: Int, x: Int, y: Int, width: Int, height: Int): Boolean {
+    // A decoder reports each row of a frame, and the view draws only a complete frame
+    if (flags and (ImageObserver.WIDTH or ImageObserver.HEIGHT or ImageObserver.FRAMEBITS or ImageObserver.ALLBITS or
+                   ImageObserver.ERROR or ImageObserver.ABORT) == 0) {
+      return !cancelled
     }
+    return invokeAndWaitIfNeeded {
+      if (cancelled || loadingJob?.isCancelled != false) false else doUpdate(img, flags)
+    }
+  }
 
   private fun doUpdate(img: Image, flags: Int): Boolean {
     if (flags and (ImageObserver.ABORT or ImageObserver.ERROR) != 0) {
@@ -339,7 +356,7 @@ private class ImageLoader(
       return false
     }
 
-    if (flags and (ImageObserver.FRAMEBITS or ImageObserver.ALLBITS or ImageObserver.SOMEBITS) != 0) {
+    if (flags and (ImageObserver.FRAMEBITS or ImageObserver.ALLBITS) != 0) {
       val dim = getImageSize(img)
       state = State.Loaded(img, dim)
     }
@@ -351,6 +368,7 @@ private class ImageLoader(
   }
 
   fun cancel() {
+    cancelled = true
     loadingJob?.cancel()
   }
 
