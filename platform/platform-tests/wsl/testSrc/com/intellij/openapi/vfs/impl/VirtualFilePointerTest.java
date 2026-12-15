@@ -7,12 +7,15 @@ import com.intellij.concurrency.Job;
 import com.intellij.concurrency.JobLauncher;
 import com.intellij.concurrency.JobLauncherImpl;
 import com.intellij.mock.MockVirtualFile;
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.PathManagerEx;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.io.FileAttributes;
@@ -44,13 +47,13 @@ import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.ProjectRule;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.Timings;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.common.BazelTestUtil;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.FileContentUtilCore;
@@ -66,10 +69,11 @@ import kotlin.Unit;
 import kotlin.io.path.PathsKt;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.File;
 import java.io.IOException;
@@ -89,37 +93,43 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-public class VirtualFilePointerTest extends BareTestFixtureTestCase {
+@TestApplication
+public class VirtualFilePointerTest {
   private static final Logger LOG = Logger.getInstance(VirtualFilePointerTest.class);
 
-  @Rule public TempDirectory tempDir = new TempDirectory();
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private static final TestFixture<Module> moduleFixture = moduleFixture(projectFixture);
 
-  @Rule public ProjectRule projectRule = new ProjectRule();
+  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
 
   private final Disposable disposable = Disposer.newDisposable();
   private VirtualFilePointerManagerImpl myVirtualFilePointerManager;
   private Collection<VirtualFilePointer> pointersBefore;
   private int numberOfListenersBefore;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     myVirtualFilePointerManager = (VirtualFilePointerManagerImpl)VirtualFilePointerManager.getInstance();
     pointersBefore = myVirtualFilePointerManager.dumpAllPointers();
     numberOfListenersBefore = myVirtualFilePointerManager.numberOfListeners();
   }
 
-  @After
+  @AfterEach
   public void tearDown() {
     Disposer.dispose(disposable);
     var pointersAfter = myVirtualFilePointerManager.dumpAllPointers();
@@ -305,7 +315,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
       @Override
       public void after(@NotNull List<? extends @NotNull VFileEvent> events) {
         var url = ((VirtualFilePointerImpl)pointer).getNodeForTesting().getFileOrUrl();
-        assertTrue(url.toString(), url instanceof String);
+        assertTrue(url instanceof String, url.toString());
         assertFalse(pointer.isValid());
       }
     });
@@ -335,7 +345,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
     var rootPointerByUrl = myVirtualFilePointerManager.create("file:///", disposable, null);
     assertTrue(rootPointerByUrl.isValid());
 
-    assertEquals("Root('/') access via File and via URL('file:///') should give the same results", rootPointerByFile, rootPointerByUrl);
+    assertEquals(rootPointerByFile, rootPointerByUrl, "Root('/') access via File and via URL('file:///') should give the same results");
   }
 
   @Test
@@ -828,11 +838,11 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
   }
 
   @Test
-  public void testListenerWorksInTempFileSystem() throws IOException {
+  public void testListenerWorksInTempFileSystem(TestInfo testInfo) throws IOException {
     var tmpRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///");
     assertNotNull(tmpRoot);
     assertThat(tmpRoot.getFileSystem()).isInstanceOf(TempFileSystem.class);
-    var testDir = WriteAction.computeAndWait(() -> tmpRoot.createChildDirectory(this, getTestName(true)));
+    var testDir = WriteAction.computeAndWait(() -> tmpRoot.createChildDirectory(this, PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true)));
     Disposer.register(disposable, () -> VfsTestUtil.deleteFile(testDir));
 
     var child = WriteAction.computeAndWait(() -> testDir.createChildData(this, "a.txt"));
@@ -884,7 +894,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
           jobs.add(((JobLauncherImpl)JobLauncher.getInstance()).submitToJobThread(read, null));
         }
         var isReady = ready.await(10, TimeUnit.SECONDS);
-        assumeTrue("It took too long to start all jobs", isReady);
+        assumeTrue(isReady, "It took too long to start all jobs");
 
         myVirtualFilePointerManager.create(fileToCreatePointer.getUrl() + "/b/c", disposable, listener);
 
@@ -938,7 +948,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
     var vDir = getVirtualTempRoot();
     assertNotNull(vDir);
 
-    PsiTestUtil.addContentRoot(projectRule.getModule(), vDir);
+    PsiTestUtil.addContentRoot(moduleFixture.get(), vDir);
 
     vDir.getChildren();
     vDir.refresh(false, true);
@@ -1164,10 +1174,10 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
   public void testUnc() throws IOException {
     IoTestUtil.assumeWindows();
     var uncRootPath = Paths.get(IoTestUtil.toLocalUncPath(tempDir.getRoot().getPath()));
-    assumeTrue("Cannot access " + uncRootPath, Files.isDirectory(uncRootPath));
+    assumeTrue(Files.isDirectory(uncRootPath), "Cannot access " + uncRootPath);
 
     var vTemp = LocalFileSystem.getInstance().refreshAndFindFileByPath(uncRootPath.toString());
-    assertNotNull("not found: " + uncRootPath, vTemp);
+    assertNotNull(vTemp, "not found: " + uncRootPath);
     var jarParent = Files.createDirectory(uncRootPath.resolve("jarParent"));
     var jar = jarParent.resolve("x.jar");
     var originalJar = getTestJar();
@@ -1179,30 +1189,30 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
     var jarUrl = VirtualFileManager.constructUrl(JarFileSystem.PROTOCOL, PathsKt.getInvariantSeparatorsPathString(jar) + JarFileSystem.JAR_SEPARATOR);
     var jarPointer = myVirtualFilePointerManager.create(jarUrl, disposable, listener);
     VirtualFilePointer[] pointersToWatch = {jarParentPointer, jarPointer};
-    assertTrue("invalid: " + jarParentPointer, jarParentPointer.isValid());
-    assertTrue("invalid: " + jarPointer, jarPointer.isValid());
+    assertTrue(jarParentPointer.isValid(), "invalid: " + jarParentPointer);
+    assertTrue(jarPointer.isValid(), "invalid: " + jarPointer);
 
     Files.delete(jar);
     Files.delete(jarParent);
     vTemp.refresh(false, true);
     verifyPointersInCorrectState(pointersToWatch);
-    assertFalse("still valid: " + jarParentPointer, jarParentPointer.isValid());
-    assertFalse("still valid: " + jarPointer, jarPointer.isValid());
+    assertFalse(jarParentPointer.isValid(), "still valid: " + jarParentPointer);
+    assertFalse(jarPointer.isValid(), "still valid: " + jarPointer);
 
     Files.createDirectory(jarParent);
     Files.copy(originalJar, jar);
     Files.setLastModifiedTime(jar, FileTime.from(Instant.now()));
     vTemp.refresh(false, true);
     verifyPointersInCorrectState(pointersToWatch);
-    assertTrue("invalid: " + jarParentPointer, jarParentPointer.isValid());
-    assertTrue("invalid: " + jarPointer, jarPointer.isValid());
+    assertTrue(jarParentPointer.isValid(), "invalid: " + jarParentPointer);
+    assertTrue(jarPointer.isValid(), "invalid: " + jarPointer);
 
     Files.delete(jar);
     Files.delete(jarParent);
     vTemp.refresh(false, true);
     verifyPointersInCorrectState(pointersToWatch);
-    assertFalse("still valid: " + jarParentPointer, jarParentPointer.isValid());
-    assertFalse("still valid: " + jarPointer, jarPointer.isValid());
+    assertFalse(jarParentPointer.isValid(), "still valid: " + jarParentPointer);
+    assertFalse(jarPointer.isValid(), "still valid: " + jarPointer);
   }
 
   @Test
@@ -1291,14 +1301,14 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
   public void pointerSortsChildrenWhenDirectoryCaseSensitivityChanges() throws IOException {
     IoTestUtil.assumeWindows();
     IoTestUtil.assumeWslPresence();
-    assumeTrue("'fsutil.exe' needs elevated privileges to work", SuperUserStatus.isSuperUser());
+    assumeTrue(SuperUserStatus.isSuperUser(), "'fsutil.exe' needs elevated privileges to work");
 
     myVirtualFilePointerManager.assertConsistency();
     var dir = tempDir.getRootPath().resolve("dir");
     var file = dir.resolve("child.txt");
     var FILE = dir.resolve("CHILD.TXT");
     assertThat(dir).doesNotExist();
-    assertEquals(tempDir.getRootPath().toString(), FileAttributes.CaseSensitivity.INSENSITIVE, FileSystemUtil.readParentCaseSensitivity(tempDir.getRootPath()));
+    assertEquals(FileAttributes.CaseSensitivity.INSENSITIVE, FileSystemUtil.readParentCaseSensitivity(tempDir.getRootPath()), tempDir.getRootPath().toString());
 
     var pointer = myVirtualFilePointerManager.create(VfsUtilCore.pathToUrl(file.toString()), disposable, null);
     myVirtualFilePointerManager.assertConsistency();
@@ -1332,7 +1342,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
     Files.createFile(file);
     assertThat(file).exists();
     var _83Abomination = tempDir.getRootPath().resolve("Docume~1/Absolu~1/x.txt");
-    assumeTrue("This version of Windows doesn't support 8.3. abbreviated file names: " + OS.CURRENT, Files.exists(_83Abomination));
+    assumeTrue(Files.exists(_83Abomination), "This version of Windows doesn't support 8.3. abbreviated file names: " + OS.CURRENT);
     var p1 = myVirtualFilePointerManager.create(VfsUtilCore.pathToUrl(file.toString()), disposable, null);
     assertEquals(VfsUtilCore.pathToUrl(file.toString()), p1.getUrl());
     var p2 = myVirtualFilePointerManager.create(VfsUtilCore.pathToUrl(_83Abomination.toString()), disposable, null);
@@ -1445,7 +1455,7 @@ public class VirtualFilePointerTest extends BareTestFixtureTestCase {
   public void testIncorrectRelativeUrlMustNotCrashVirtualPointers() {
     var path = "$KOTLIN_BUNDLED$/lib/allopen-compiler-plugin.jar!/";
     var pointer = myVirtualFilePointerManager.create("jar://" + path, disposable, null);
-    assertTrue(pointer.getUrl(), pointer.getUrl().endsWith(path));
+    assertTrue(pointer.getUrl().endsWith(path), pointer.getUrl());
     assertEquals("allopen-compiler-plugin.jar", pointer.getFileName());
   }
 

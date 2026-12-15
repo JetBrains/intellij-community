@@ -2,6 +2,7 @@
 package com.intellij.openapi.vfs.local;
 
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.util.io.FileAttributes;
@@ -14,39 +15,41 @@ import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
 import com.intellij.openapi.vfs.newvfs.impl.VirtualDirectoryImpl;
 import com.intellij.openapi.vfs.newvfs.impl.VirtualFileSystemEntry;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.util.concurrency.Semaphore;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.SuperUserStatus;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.BeforeClass;
-import org.junit.Ignore;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
 
 import static com.intellij.openapi.util.io.IoTestUtil.assumeWindows;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-public class WindowsCaseSensitivityTest extends BareTestFixtureTestCase {
-  @Rule public TempDirectory myTempDir = new TempDirectory();
+@TestApplication
+public class WindowsCaseSensitivityTest {
+  @RegisterExtension public final TempDirectoryExtension myTempDir = new TempDirectoryExtension();
 
-  @BeforeClass
+  @BeforeAll
   public static void setUp() {
     assumeWindows();
-    assumeTrue("'fsutil.exe' needs elevated privileges to work", SuperUserStatus.isSuperUser());
-    assumeTrue("'fsutil.exe' not found in %Path%", PathEnvironmentVariableUtil.findFirst("fsutil.exe") != null);
-    assumeTrue("'wsl.exe' not found in %Path% (needed for 'setCaseSensitiveInfo')", PathEnvironmentVariableUtil.findFirst("wsl.exe") != null);
+    assumeTrue(SuperUserStatus.isSuperUser(), "'fsutil.exe' needs elevated privileges to work");
+    assumeTrue(PathEnvironmentVariableUtil.findFirst("fsutil.exe") != null, "'fsutil.exe' not found in %Path%");
+    assumeTrue(PathEnvironmentVariableUtil.findFirst("wsl.exe") != null, "'wsl.exe' not found in %Path% (needed for 'setCaseSensitiveInfo')");
   }
 
   @Test
@@ -86,16 +89,16 @@ public class WindowsCaseSensitivityTest extends BareTestFixtureTestCase {
     VirtualFile readme = createChildData(vDir, "readme.txt");
     VirtualFile README = createChildData(vDir, "README.TXT");
     assertTrue(vDir.isCaseSensitive());
-    assertNotEquals("Should be different files", readme, README);
+    assertNotEquals(readme, README, "Should be different files");
   }
 
   @Test
-  public void vfsEventMustBeFiredOnCaseSensitivityChange() throws IOException {
+  public void vfsEventMustBeFiredOnCaseSensitivityChange(@TestDisposable Disposable testRootDisposable) throws IOException {
     File dir = myTempDir.newDirectory("xxx");
     assertTrue(dir.exists());
     VirtualDirectoryImpl vDir = (VirtualDirectoryImpl)LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dir);
     Semaphore eventFound = new Semaphore(1);
-    ApplicationManager.getApplication().getMessageBus().connect(getTestRootDisposable()).subscribe(VirtualFileManager.VFS_CHANGES, new BulkFileListener(){
+    ApplicationManager.getApplication().getMessageBus().connect(testRootDisposable).subscribe(VirtualFileManager.VFS_CHANGES, new BulkFileListener(){
       @Override
       public void after(@NotNull List<? extends @NotNull VFileEvent> events) {
         VFileEvent changeEvent = ContainerUtil.find(events, event -> event instanceof VFilePropertyChangeEvent
@@ -116,7 +119,7 @@ public class WindowsCaseSensitivityTest extends BareTestFixtureTestCase {
   }
 
   @Test
-  @Ignore("Can't change case-sensitivity on non-empty folder")
+  @Disabled("Can't change case-sensitivity on non-empty folder")
   public void testChangeCaseSensitivityMidWayMustNotLeadToCollisions() throws Exception {
     File dir = myTempDir.newDirectory();
     VirtualFile vDir = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dir);
@@ -134,7 +137,7 @@ public class WindowsCaseSensitivityTest extends BareTestFixtureTestCase {
   }
 
   @Test
-  @Ignore("Can't change case-sensitivity on non-empty folder")
+  @Disabled("Can't change case-sensitivity on non-empty folder")
   public void testChangeCSInDirectoryWithManyChildrenMustLeadToChildrenResort() throws Exception {
     File dir = myTempDir.newDirectory();
     assertTrue(new File(dir, "xt_esp.h").createNewFile());

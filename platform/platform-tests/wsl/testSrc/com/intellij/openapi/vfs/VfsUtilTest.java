@@ -2,6 +2,7 @@
 package com.intellij.openapi.vfs;
 
 import com.intellij.ide.impl.ProjectUtil;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.PathManagerEx;
@@ -30,8 +31,9 @@ import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.common.BazelTestUtil;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.concurrency.Semaphore;
 import com.intellij.util.concurrency.ThreadingAssertions;
@@ -40,8 +42,9 @@ import com.intellij.util.io.SuperUserStatus;
 import com.intellij.util.system.OS;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
 import java.net.URI;
@@ -60,19 +63,23 @@ import java.util.jar.Manifest;
 import java.util.stream.Stream;
 
 import static com.intellij.openapi.util.io.IoTestUtil.assumeWindows;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
 import static com.intellij.openapi.util.io.IoTestUtil.assumeWslPresence;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-public class VfsUtilTest extends BareTestFixtureTestCase {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+@TestApplication
+public class VfsUtilTest {
+  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
+
+  private final TestFixture<Disposable> testRootDisposable = disposableFixture();
 
   private static Path getTestDataPath() {
     if (BazelTestUtil.isUnderBazelTest()) {
@@ -302,9 +309,9 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
     for (var i = 0; i < 10; i++) {
       var path = StringUtil.repeat("/", i);
       var root = LocalFileSystem.getInstance().findFileByPathIfCached(path);
-      assertTrue(path, root == null || !root.getPath().contains("//"));
+      assertTrue(root == null || !root.getPath().contains("//"), path);
       var root2 = LocalFileSystem.getInstance().findFileByPath(path);
-      assertTrue(path, root2 == null || !root2.getPath().contains("//"));
+      assertTrue(root2 == null || !root2.getPath().contains("//"), path);
     }
   }
 
@@ -322,12 +329,12 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
     assertNotNull(vDir.findChild("libFiles"));
     assertNotNull(vDir.findChild("CssInvalidElement"));
 
-    assertNotNull(Arrays.toString(vDir.getChildren()), vDir.findChild("extFiles"));
-    assertNotNull(Arrays.toString(vDir.getChildren()), vDir.findChild("/extFiles/"));
-    assertNotNull(Arrays.toString(vDir.getChildren()), vDir.findChild("extFiles/"));
-    assertNotNull(Arrays.toString(vDir.getChildren()), vDir.findChild("/extFiles"));
-    assertNotNull(Arrays.toString(vDir.getChildren()), vDir.findChild("//extFiles"));
-    assertNotNull(Arrays.toString(vDir.getChildren()), vDir.findChild("extFiles///"));
+    assertNotNull(vDir.findChild("extFiles"), Arrays.toString(vDir.getChildren()));
+    assertNotNull(vDir.findChild("/extFiles/"), Arrays.toString(vDir.getChildren()));
+    assertNotNull(vDir.findChild("extFiles/"), Arrays.toString(vDir.getChildren()));
+    assertNotNull(vDir.findChild("/extFiles"), Arrays.toString(vDir.getChildren()));
+    assertNotNull(vDir.findChild("//extFiles"), Arrays.toString(vDir.getChildren()));
+    assertNotNull(vDir.findChild("extFiles///"), Arrays.toString(vDir.getChildren()));
 
     assertNull(vDir.findChild("/xxx/extFiles/"));
     assertNull(vDir.findChild("xxx/extFiles/"));
@@ -336,10 +343,12 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
     assertNull(vDir.findChild("xxx//extFiles"));
   }
 
-  @Test(timeout = 30_000)
+  @Test
+  @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testRenameDuringFullRefreshPerformance() throws IOException { doRenameAndRefreshTest(true); }
 
-  @Test(timeout = 120_000)
+  @Test
+  @Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testRenameDuringPartialRefreshPerformance() throws IOException { doRenameAndRefreshTest(false); }
 
   private void doRenameAndRefreshTest(boolean full) throws IOException {
@@ -372,18 +381,20 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
     semaphore.waitFor();
   }
 
-  @Test(timeout = 20_000)
+  @Test
+  @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testScanNewChildrenMustNotBeRunOutsideOfProjectRoots() throws Exception {
     checkNewDirAndRefresh(_-> {}, scanStarted -> assertFalse(scanStarted.get()));
   }
 
-  @Test(timeout = 20_000)
+  @Test
+  @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testRefreshAndEspeciallyScanChildrenMustBeRunOutsideReadActionToAvoidUILags() throws Exception {
     var project = new AtomicReference<Project>();
     checkNewDirAndRefresh(
       temp -> {
         var p = ProjectUtil.openOrImport(temp);
-        Disposer.register(getTestRootDisposable(), () -> PlatformTestUtil.forceCloseProjectWithoutSaving(p));
+        Disposer.register(testRootDisposable.get(), () -> PlatformTestUtil.forceCloseProjectWithoutSaving(p));
         project.set(p);
         assertTrue(p.isOpen());
       },
@@ -401,7 +412,7 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
 
   private void checkNewDirAndRefresh(Consumer<? super Path> dirCreatedCallback, Consumer<? super AtomicBoolean> scanStartedChecker) throws IOException {
     var scanStarted = new AtomicBoolean();
-    TransientChildScanner.setScanStartedCallbackForTests(getTestRootDisposable(), () -> {
+    TransientChildScanner.setScanStartedCallbackForTests(testRootDisposable.get(), () -> {
       scanStarted.set(true);
       assertFalse(ApplicationManager.getApplication().isReadAccessAllowed());
     });
@@ -449,12 +460,14 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
     });
   }
 
-  @Test(timeout = 20_000)
+  @Test
+  @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void olderRefreshWithLessSpecificModalityDoesNotBlockNewerRefresh_NoWaiting() throws IOException {
     checkNonModalThenModalRefresh(false);
   }
 
-  @Test(timeout = 20_000)
+  @Test
+  @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void olderRefreshWithLessSpecificModalityDoesNotBlockNewerRefresh_WithWaiting() throws IOException {
     checkNonModalThenModalRefresh(true);
   }
@@ -538,7 +551,7 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
   @Test
   public void testVfsUtilCopyMustCopyBOMCorrectlyForFileUnderProjectRoot() throws IOException {
     var dir1 = tempDir.newDirectoryPath("dir1");
-    var project = PlatformTestUtil.loadAndOpenProject(dir1, getTestRootDisposable());
+    var project = PlatformTestUtil.loadAndOpenProject(dir1, testRootDisposable.get());
     WriteAction.runAndWait(() -> {
       var root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir1);
       var module1 = PsiTestUtil.addModule(project, ModuleType.EMPTY, "module1", root);
@@ -560,7 +573,7 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
   @Test
   public void testVfsUtilCopyMustCopyBOMLessFileCorrectlyWhenEncodingProjectManagerBOMForNewFilesOptionIsSetToTrue() throws IOException {
     var dir1 = tempDir.newDirectoryPath("dir1");
-    var project = PlatformTestUtil.loadAndOpenProject(dir1, getTestRootDisposable());
+    var project = PlatformTestUtil.loadAndOpenProject(dir1, testRootDisposable.get());
     WriteAction.runAndWait(() -> {
       ((EncodingProjectManagerImpl)EncodingProjectManager.getInstance(project))
         .setBOMForNewUtf8Files(EncodingProjectManagerImpl.BOMForNewUTF8Files.ALWAYS);
@@ -585,12 +598,12 @@ public class VfsUtilTest extends BareTestFixtureTestCase {
   public void refreshAndFindFileMustUpdateParentDirectoryCaseSensitivityToReturnCorrectFile() throws IOException {
     assumeWindows();
     assumeWslPresence();
-    assumeTrue("'fsutil.exe' needs elevated privileges to work", SuperUserStatus.isSuperUser());
+    assumeTrue(SuperUserStatus.isSuperUser(), "'fsutil.exe' needs elevated privileges to work");
 
     var dir = tempDir.getRootPath().resolve("dir");
     var file = dir.resolve("child.txt");
     assertFalse(Files.exists(file));
-    assertEquals(tempDir.getRootPath().toString(), FileAttributes.CaseSensitivity.INSENSITIVE, FileSystemUtil.readParentCaseSensitivity(tempDir.getRootPath()));
+    assertEquals(FileAttributes.CaseSensitivity.INSENSITIVE, FileSystemUtil.readParentCaseSensitivity(tempDir.getRootPath()), tempDir.getRootPath().toString());
 
     Files.createDirectories(dir);
 

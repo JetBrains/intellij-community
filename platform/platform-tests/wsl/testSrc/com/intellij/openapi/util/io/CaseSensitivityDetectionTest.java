@@ -3,11 +3,11 @@ package com.intellij.openapi.util.io;
 
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.io.FileAttributes.CaseSensitivity;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.util.io.SuperUserStatus;
 import com.intellij.util.system.OS;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
@@ -22,15 +22,15 @@ import static com.intellij.openapi.util.io.IoTestUtil.assumeWslPresence;
 import static com.intellij.openapi.util.io.IoTestUtil.getUnicodeName;
 import static java.util.Objects.requireNonNullElse;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /// Tests low-level functions for reading file case-sensitivity attributes in [FileSystemUtil].
 public class CaseSensitivityDetectionTest {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
 
   @Test public void windowsRoots() {
     assumeWindows();
@@ -53,7 +53,7 @@ public class CaseSensitivityDetectionTest {
   @Test public void caseSensitivityChangesReloading() throws IOException {
     assumeWindows();
     assumeWslPresence();
-    assumeTrue("'fsutil.exe' needs elevated privileges to work", SuperUserStatus.isSuperUser());
+    assumeTrue(SuperUserStatus.isSuperUser(), "'fsutil.exe' needs elevated privileges to work");
 
     var dir = tempDir.newDirectoryPath("dir");
     var file = dir.resolve("child.txt");
@@ -122,14 +122,14 @@ public class CaseSensitivityDetectionTest {
       OS.CURRENT == OS.macOS ||
       OS.CURRENT == OS.Linux && actual.isKnown()
     ) {
-      assertEquals("native: " + directory, expected, actual);
+      assertEquals(expected, actual, "native: " + directory);
     }
 
     actual = FileSystemUtil.readParentCaseSensitivityByJavaIO(anyChild);
     if (actual.isKnown()) {
-      assertEquals("I/O: " + anyChild, expected, actual);
+      assertEquals(expected, actual, "I/O: " + anyChild);
     }
 
-    assertEquals(anyChild.toString(), expected, FileSystemUtil.readParentCaseSensitivity(anyChild));
+    assertEquals(expected, FileSystemUtil.readParentCaseSensitivity(anyChild), anyChild.toString());
   }
 }
