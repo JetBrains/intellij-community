@@ -24,7 +24,6 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
@@ -245,25 +244,14 @@ class EvoToolContext(
 interface PyEvoEnvironmentProvider {
   /**
    * The tool that manages the environments of this node. It is the manager of every [PyInterpreterRef] this node
-   * gives out, and its `fusId` is what usage statistics report for the node.
+   * gives out. Its `fusId` is the id of the node, see [nodeId], and usage statistics report it.
    *
    * A property rather than a constructor parameter so the lookup stays lazy: providers are instantiated when the
    * extension list is first read, which is not a good time to reach for a service.
    */
   val tool: PyTool
 
-  /**
-   * This provider's identity, and the node id the frontend addresses it by.
-   *
-   * Use the tool's *canonical* [ToolId] — the same constant its `PyProjectSdkConfigurationExtension` uses — rather
-   * than a string spelled for the widget. The widget already speaks that vocabulary on its other path
-   * (`EvoRowAction.Autoconfigure` carries a setup option's `toolId`), so reusing it keeps one id space instead of
-   * a parallel one that can drift from it. A node that is not a tool's takes an id from
-   * [com.intellij.python.sdk.common.evolution.EvoNodeIds] instead.
-   */
-  val toolId: ToolId
-
-  /** Collapsed node label — the display string, unrelated to [toolId]. */
+  /** Collapsed node label — the display string, unrelated to [nodeId]. */
   val label: @Nls String
 
   /** Collapsed node icon (this provider's own tool icon). */
@@ -288,7 +276,7 @@ interface PyEvoEnvironmentProvider {
   val stepDescription: @Nls String? get() = null
 
   fun getNode(): EvoNodeDto =
-    EvoNodeDto(id = toolId.id, label = label, icon = icon.rpcId(), kind = EvoNodeKind.TOOL, fusId = tool.fusId.value,
+    EvoNodeDto(id = nodeId, label = label, icon = icon.rpcId(), kind = EvoNodeKind.TOOL, fusId = tool.fusId.value,
                stepDescription = stepDescription)
 
   /**
@@ -416,11 +404,18 @@ interface PyEvoEnvironmentProvider {
 }
 
 /**
+ * The id that the frontend addresses this node by. It is the `fusId` of [PyEvoEnvironmentProvider.tool]. A node that is
+ * not a tool's takes an id from [com.intellij.python.sdk.common.evolution.EvoNodeIds].
+ */
+@get:ApiStatus.Internal
+val PyEvoEnvironmentProvider.nodeId: @NonNls String get() = tool.fusId.value
+
+/**
  * The tool that made an environment: enough to name it in a message, draw its row, and tell it from the node the row is
  * shown on. Taken from a provider, so a tool is drawn and named the same way wherever it appears.
  */
 @ApiStatus.Internal
-data class EvoVenvCreator(val toolId: ToolId, val label: @Nls String, val icon: Icon)
+data class EvoVenvCreator(val tool: PyTool, val label: @Nls String, val icon: Icon)
 
 /**
  * A virtualenv found by the central discovery, together with its parsed `pyvenv.cfg` [config] (tool markers +
@@ -445,7 +440,7 @@ data class DiscoveredVenv(
 @ApiStatus.Internal
 fun List<PyEvoEnvironmentProvider>.nodeIdFor(interpreter: PythonInterpreter): String? {
   val manager = interpreter.ref.manager
-  return firstOrNull { it.tool.fusId == manager }?.toolId?.id
+  return firstOrNull { it.tool.fusId == manager }?.nodeId
 }
 
 /**
@@ -459,7 +454,7 @@ fun List<PyEvoEnvironmentProvider>.nodeIdFor(interpreter: PythonInterpreter): St
 @ApiStatus.Internal
 fun List<DiscoveredVenv>.withCreators(providers: List<PyEvoEnvironmentProvider>): List<DiscoveredVenv> {
   val byMarker = providers.mapNotNull { provider ->
-    provider.pyvenvMarker?.let { it to EvoVenvCreator(provider.toolId, provider.label, provider.icon) }
+    provider.pyvenvMarker?.let { it to EvoVenvCreator(provider.tool, provider.label, provider.icon) }
   }
   if (byMarker.isEmpty()) return this
   return map { venv -> venv.copy(creator = byMarker.firstOrNull { (marker, _) -> marker in venv.config }?.second) }
@@ -701,7 +696,7 @@ const val NO_VERSION: @NlsSafe String = "n/a"
 @ApiStatus.Internal
 fun DiscoveredVenv.toLeaf(owner: PyEvoEnvironmentProvider, pyProject: PyProject): EvoLeafDto {
   val name: @NlsSafe String = venvRoot?.fileName?.toString() ?: pythonBinary.fileName.toString()
-  val otherTool = creator?.takeIf { it.toolId != owner.toolId }
+  val otherTool = creator?.takeIf { it.tool.fusId != owner.tool.fusId }
   return EvoLeafDto(
     title = name,
     description = pythonBinary.toDisplayPath(),
@@ -711,7 +706,7 @@ fun DiscoveredVenv.toLeaf(owner: PyEvoEnvironmentProvider, pyProject: PyProject)
     action = EvoRowAction.Select(owner.interpreterRefOf(owner.envRefOf(pyProject, pythonBinary))),
     pythonBinary = pythonBinary.pathString,
     unavailable = otherTool?.let { PySdkBundle.message("evolution.env.owned.by.other.tool", it.label) },
-    ownerNodeId = otherTool?.toolId?.id,
+    ownerNodeId = otherTool?.tool?.fusId?.value,
   )
 }
 

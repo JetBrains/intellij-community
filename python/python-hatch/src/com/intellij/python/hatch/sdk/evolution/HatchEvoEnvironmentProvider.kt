@@ -15,14 +15,12 @@ import com.intellij.python.sdk.backend.evolution.interpreterRefOf
 import com.intellij.python.sdk.backend.evolution.PyEvoEnvironmentProvider
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.hatch.HatchPyTool
 import com.intellij.python.hatch.HatchService
 import com.intellij.python.hatch.HatchVirtualEnvironment
 import com.intellij.python.hatch.PyHatchBundle
 import com.intellij.python.hatch.cli.HatchEnv
 import com.intellij.python.hatch.getHatchService
-import com.intellij.python.hatch.impl.HATCH_TOOL_ID
 import com.intellij.python.hatch.common.icons.PythonHatchCommonIcons
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.evolution.DiscoveredVenv
@@ -55,7 +53,6 @@ internal class HatchEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   override val tool: PyTool get() = HatchPyTool.getInstance()
   override val label: String get() = PySdkBundle.message("evolution.node.label.hatch")
   override val icon get() = PythonHatchCommonIcons.Logo
-  override val toolId: ToolId get() = HATCH_TOOL_ID
 
   override val stepDescription: String get() = PySdkBundle.message("evolution.node.step.hatch")
 

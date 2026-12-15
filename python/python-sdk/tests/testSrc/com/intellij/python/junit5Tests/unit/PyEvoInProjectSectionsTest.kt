@@ -6,7 +6,6 @@ import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.jetbrains.python.packaging.PyPackageName
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.icons.AllIcons
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.sdk.backend.evolution.DiscoveredVenv
 import com.intellij.python.sdk.backend.evolution.PyEvoEnvironmentProvider
 import com.intellij.python.sdk.backend.evolution.toInProjectAndOtherSections
@@ -33,14 +32,13 @@ class PyEvoInProjectSectionsTest {
   private val baseDir: Path get() = pyProject.baseDir
 
   /**
-   * A provider that is nothing but the members [toInProjectAndOtherSections] reads off one: its tool, which names each row, its id, which says
+   * A provider that is nothing but the members [toInProjectAndOtherSections] reads off one: its tool, which names each row and says
    * whether another tool made an environment, and its name and icon, which every row it owns wears.
    */
   private val owner = object : PyEvoEnvironmentProvider {
     override val tool: PyTool = object : PyTool {
       override val packageName: PyPackageName = PyPackageName.from("uv")
     }
-    override val toolId: ToolId = ToolId("uv")
     override val label: String = "uv"
     override val icon: Icon = AllIcons.Language.Python
 

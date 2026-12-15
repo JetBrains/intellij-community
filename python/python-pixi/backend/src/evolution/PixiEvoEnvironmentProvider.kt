@@ -5,9 +5,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.eel.fs.EelFileUtils
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.community.execService.ZeroCodeStdoutTransformer
-import com.intellij.python.pixi.backend.PIXI_TOOL_ID
 import com.intellij.python.pixi.backend.PixiPyTool
 import com.intellij.python.pixi.backend.PyPixiBackendBundle
 import com.intellij.python.pixi.backend.workspace.findPixiWorkspace
@@ -59,7 +57,6 @@ import kotlin.io.path.isDirectory
 
 internal class PixiEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   override val tool: PyTool get() = PixiPyTool.getInstance()
-  override val toolId: ToolId get() = PIXI_TOOL_ID
   override val label: String get() = PyPixiBackendBundle.message("python.pixi.evolution.node.label")
   override val icon get() = AllIcons.Nodes.Package
   override val stepDescription: String get() = PyPixiBackendBundle.message("python.pixi.evolution.node.step")

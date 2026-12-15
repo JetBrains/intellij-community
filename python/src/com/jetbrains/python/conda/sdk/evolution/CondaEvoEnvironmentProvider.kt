@@ -15,7 +15,6 @@ import com.intellij.python.sdk.common.evolution.EvoLeafDto
 import com.intellij.python.sdk.backend.evolution.EvoRecreateSpec
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.toNioPathOrNull
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.community.impl.conda.CondaPyTool
 import com.intellij.python.community.impl.conda.PyCondaBundle
 import com.intellij.python.community.impl.conda.common.icons.PythonCommunityImplCondaCommonIcons
@@ -37,7 +36,6 @@ import com.jetbrains.python.getOrNull
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.sdk.conda.condaSupportedLanguages
 import com.jetbrains.python.sdk.conda.createCondaSdkAlongWithNewEnv
-import com.jetbrains.python.sdk.configuration.CONDA_TOOL_ID
 import com.jetbrains.python.sdk.flavors.conda.NewCondaEnvRequest
 import com.jetbrains.python.sdk.flavors.conda.PyCondaCommand
 import com.jetbrains.python.sdk.flavors.conda.PyCondaEnv
@@ -55,7 +53,6 @@ internal class CondaEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   override val tool: PyTool get() = CondaPyTool.getInstance()
   override val label: String get() = PySdkBundle.message("evolution.node.label.conda")
   override val icon get() = PythonCommunityImplCondaCommonIcons.Anaconda
-  override val toolId: ToolId get() = CONDA_TOOL_ID
 
   override val stepDescription: String get() = PySdkBundle.message("evolution.node.step.conda")
 

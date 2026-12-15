@@ -3,11 +3,6 @@
 
 package com.jetbrains.python.sdk.evolution
 
-import com.intellij.python.pyproject.model.api.getModuleSdkState
-import com.intellij.python.pyproject.model.api.SdkForModuleConfigInstruction
-import com.intellij.python.pyproject.model.api.ModuleSdkState
-import com.intellij.python.sdk.backend.asUnavailableItem
-import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.github.benmanes.caffeine.cache.Expiry
@@ -38,29 +33,35 @@ import com.intellij.platform.project.findProjectOrNull
 import com.intellij.platform.rpc.backend.RemoteApiProvider
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.psi.PsiManager
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.community.impl.conda.CondaPyTool
 import com.intellij.python.community.impl.installer.PySdkToInstallManager
-import com.intellij.python.community.impl.poetry.common.POETRY_TOOL_ID
+import com.intellij.python.community.impl.poetry.backend.PoetryPyTool
 import com.intellij.python.community.impl.uv.common.UV_UI_INFO
 import com.intellij.python.community.services.systemPython.SystemPython
 import com.intellij.python.community.services.systemPython.SystemPythonService
-import com.intellij.python.hatch.impl.HATCH_TOOL_ID
+import com.intellij.python.hatch.HatchPyTool
 import com.intellij.python.processOutput.common.ProcessOutputTopic
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.PyProjectToml
+import com.intellij.python.pyproject.model.api.ModuleSdkState
+import com.intellij.python.pyproject.model.api.SdkForModuleConfigInstruction
+import com.intellij.python.pyproject.model.api.getModuleSdkState
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.evolution.pythonProjectBaseDirs
 import com.intellij.python.pyproject.model.evolution.readStoredInterpreter
 import com.intellij.python.pyproject.model.evolution.setOnWorkspace
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
+import com.intellij.python.pytools.backend.PipPyTool
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.performToolInstallation
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
 import com.intellij.python.sdk.backend.PythonInterpreterRoots
 import com.intellij.python.sdk.backend.PythonInterpreterUpdater
 import com.intellij.python.sdk.backend.asItem
+import com.intellij.python.sdk.backend.asUnavailableItem
 import com.intellij.python.sdk.backend.detectPythonEnvironment
 import com.intellij.python.sdk.backend.detectedEnvironment
 import com.intellij.python.sdk.backend.evolution.EvoPyProject
@@ -71,6 +72,7 @@ import com.intellij.python.sdk.backend.evolution.PyEvoEnvironmentProvider
 import com.intellij.python.sdk.backend.evolution.areToolsEnabledFor
 import com.intellij.python.sdk.backend.evolution.discoverVenvs
 import com.intellij.python.sdk.backend.evolution.evoEnvLeaf
+import com.intellij.python.sdk.backend.evolution.nodeId
 import com.intellij.python.sdk.backend.evolution.nodeIdFor
 import com.intellij.python.sdk.backend.evolution.toDisplayPath
 import com.intellij.python.sdk.backend.evolution.toSectionLabel
@@ -98,9 +100,9 @@ import com.intellij.python.sdk.common.evolution.PyEvoWidgetCollector
 import com.intellij.python.sdk.common.evolution.PyInterpreterDto
 import com.intellij.python.sdk.common.evolution.evoRefKind
 import com.intellij.python.sdk.common.evolution.evoReusesExistingEnv
+import com.intellij.python.uv.backend.UvPyTool
 import com.intellij.python.uv.backend.UvSystemPythonService
 import com.intellij.python.uv.backend.cli.uv.UvPythonEntry
-import com.intellij.python.uv.common.UV_TOOL_ID
 import com.jetbrains.python.Result
 import com.jetbrains.python.TraceContext
 import com.jetbrains.python.errorProcessing.ErrorSink
@@ -128,11 +130,9 @@ import com.jetbrains.python.sdk.add.v2.eelDescriptor
 import com.jetbrains.python.sdk.add.v2.toEelFileSystem
 import com.jetbrains.python.sdk.collectAddInterpreterActions
 import com.jetbrains.python.sdk.collectExtraAddInterpreterActions
-import com.jetbrains.python.sdk.configuration.CONDA_TOOL_ID
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithTool
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
-import com.jetbrains.python.sdk.configuration.VENV_TOOL_ID
 import com.jetbrains.python.sdk.configuration.getInterpreterCreator
 import com.jetbrains.python.sdk.evolution.PyEvoSdkApiImpl.applySdk
 import com.jetbrains.python.sdk.evolution.PyEvoSdkApiImpl.dependencyFileContext
@@ -146,6 +146,15 @@ import com.jetbrains.python.sdk.isSdkConfigurationInProgress
 import com.jetbrains.python.sdk.updateInterpreterFacts
 import com.jetbrains.python.sdk.withSdkConfigurationLock
 import fleet.rpc.remoteApiDescriptor
+import org.jetbrains.annotations.Nls
+import java.nio.file.Path
+import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.io.path.pathString
+import kotlin.time.Duration as KotlinDuration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTimedValue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -153,22 +162,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.jetbrains.annotations.Nls
-import java.nio.file.Path
-import java.time.Duration
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
-import kotlin.io.path.pathString
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.measureTimedValue
-import kotlin.time.Duration as KotlinDuration
 
 private val LOG = logger<PyEvoSdkApiProvider>()
 
@@ -197,7 +197,7 @@ private fun evoNodeStats(nodeId: String, ref: EvoRowAction? = null): EvoNodeStat
   if (ref is EvoRowAction.Autoconfigure) return EvoNodeStats(EvoNodeKind.SHORTCUTS)
   if (nodeId == EvoNodeIds.ADVANCED) return EvoNodeStats(EvoNodeKind.ADVANCED)
   val provider =
-    PyEvoEnvironmentProvider.EP_NAME.extensionList.firstOrNull { it.toolId == ToolId(nodeId) } ?: return EvoNodeStats(EvoNodeKind.OTHER)
+    PyEvoEnvironmentProvider.EP_NAME.extensionList.firstOrNull { it.nodeId == nodeId } ?: return EvoNodeStats(EvoNodeKind.OTHER)
   return EvoNodeStats(EvoNodeKind.TOOL, provider.tool.fusId.value)
 }
 
@@ -435,7 +435,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
    * The contributed providers, in the order the widget shows them — which is the order they are registered in, pinned by
    * the `order` attributes on those registrations — minus any whose id cannot address a node.
    *
-   * A node id is resolved by lookup ([PyEvoEnvironmentProvider.toolId]), so two providers sharing one id would make
+   * A node id is resolved by lookup ([nodeId]), so two providers sharing one id would make
    * the loser unreachable — every request for that id would land on the winner — and a provider claiming a reserved
    * [EvoNodeIds] id would shadow that node instead. Both are contribution bugs, not user-visible states, so they are
    * logged and dropped here rather than left to surface as a node that silently lists the wrong tool's environments.
@@ -445,7 +445,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
       val all = PyEvoEnvironmentProvider.EP_NAME.extensionList
       val seen = mutableSetOf<String>()
       return all.filter { provider ->
-        val id = provider.toolId.id
+        val id = provider.nodeId
         when {
           id in EvoNodeIds.RESERVED -> {
             LOG.error("Evo provider ${provider.javaClass.name} claims reserved node id '$id'; dropped")
@@ -699,7 +699,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
                                                                                                   pyProjectKey))
     if (nodeId == EvoNodeIds.ADVANCED) return AdvancedEvoNode.loadSections(target.toolContext(eelFileSystem(target.workspace)))
     val provider =
-      providers.firstOrNull { it.toolId.id == nodeId } ?: return EvoLoadResultDto.Error(PySdkBundle.message("evolution.error.unknown.node",
+      providers.firstOrNull { it.nodeId == nodeId } ?: return EvoLoadResultDto.Error(PySdkBundle.message("evolution.error.unknown.node",
                                                                                                             nodeId))
     val cacheKey = "$projectId|$pyProjectKey|$nodeId"
     if (cacheKey in slowTools && !forceRefresh) {
@@ -709,7 +709,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     val discovered = discoverVenvs(baseDirs(target.workspace), excludedRoots(target)).withCreators(providers)
     // Run (and time) the tool's env listing in the tool's own coroutine.
     val timed = measureTimedValue {
-      toolScope(target.workspace.project, traceId, provider.toolId.id, provider.label).async {
+      toolScope(target.workspace.project, traceId, provider.nodeId, provider.label).async {
         val context = target.toolContext(eelFileSystem(target.workspace))
         val loaded = provider.loadSections(context, discovered)
         // The node's own decorations: its add-new flow, then whatever else the tool adds (hatch's version pickers),
@@ -985,7 +985,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     traceId: String,
     build: suspend (PyEvoEnvironmentProvider, EvoToolContext) -> PyResult<PythonInterpreter>,
   ): PyResult<PythonInterpreter> {
-    val (provider, context) = toolContextFor(ToolId(nodeId), target, fileSystem)
+    val (provider, context) = toolContextFor(nodeId, target, fileSystem)
                               ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.unknown.node", nodeId))
     return inToolTrace(target.workspace.project, traceId, nodeId) { build(provider, context) }
   }
@@ -1004,7 +1004,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     val provider = providers.firstOrNull { it.tool.fusId == ref.manager }
                    ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.unknown.node", ref.manager.value))
     val context = target.toolContext(fileSystem)
-    return inToolTrace(target.workspace.project, traceId, provider.toolId.id) { build(provider, context, ref) }
+    return inToolTrace(target.workspace.project, traceId, provider.nodeId) { build(provider, context, ref) }
   }
 
   /**
@@ -1018,7 +1018,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     toolScope(project, traceId, nodeId, providerLabel(nodeId)).async { block() }.await()
 
   /** The display name of the tool behind [nodeId], or the id itself when no provider claims it. */
-  private fun providerLabel(nodeId: String): @Nls String = providers.firstOrNull { it.toolId.id == nodeId }?.label ?: nodeId
+  private fun providerLabel(nodeId: String): @Nls String = providers.firstOrNull { it.nodeId == nodeId }?.label ?: nodeId
 
   /**
    * Turns a failed selection into the widget's error result, and reports it to the [ErrorSink] on the way out.
@@ -1259,8 +1259,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
                  ?: return null.also { LOG.info("Evo: no rebuild for $interpreter, which has no interpreter path") }
     val nodeId =
       providers.nodeIdFor(interpreter) ?: return null.also { LOG.info("Evo: no rebuild for $binary, whose flavor no node claims") }
-    val toolId = providers.firstOrNull { it.toolId.id == nodeId }?.toolId ?: return null
-    val (provider, context) = toolContextFor(toolId, target, eelFileSystem(target.workspace)) ?: return null
+    val (provider, context) = toolContextFor(nodeId, target, eelFileSystem(target.workspace)) ?: return null
     val title = interpreter.asItem().shortName
     // Asked in the tool's own coroutine, so whatever it runs to answer — uv listing its Pythons, hatch its environments
     // — is reported under that tool rather than beside the widget's tree.
@@ -1398,14 +1397,15 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
   }
 
   /** Maps an Evo tool node id (provider `id`) to the v2 dialog's environment manager to preselect; null → dialog default. */
-  private fun nodeIdToManager(nodeId: String): PythonSupportedEnvironmentManagers? = when (ToolId(nodeId)) {
-    VENV_TOOL_ID -> PythonSupportedEnvironmentManagers.VIRTUALENV
-    CONDA_TOOL_ID -> PythonSupportedEnvironmentManagers.CONDA
-    POETRY_TOOL_ID -> PythonSupportedEnvironmentManagers.POETRY
-    UV_TOOL_ID -> PythonSupportedEnvironmentManagers.UV
-    HATCH_TOOL_ID -> PythonSupportedEnvironmentManagers.HATCH
-    else -> null
-  }
+  private fun nodeIdToManager(nodeId: String): PythonSupportedEnvironmentManagers? =
+    when (providers.firstOrNull { it.nodeId == nodeId }?.tool) {
+      is PipPyTool -> PythonSupportedEnvironmentManagers.VIRTUALENV
+      is CondaPyTool -> PythonSupportedEnvironmentManagers.CONDA
+      is PoetryPyTool -> PythonSupportedEnvironmentManagers.POETRY
+      is UvPyTool -> PythonSupportedEnvironmentManagers.UV
+      is HatchPyTool -> PythonSupportedEnvironmentManagers.HATCH
+      else -> null
+    }
 
   /**
    * Base dirs to scan for virtualenvs — the widget's working dir, i.e. the workspace root's for a member (a
@@ -1424,17 +1424,17 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
   private suspend fun eelFileSystem(workspace: EvoWorkspace): EelFileSystem = workspace.baseDir.toEelFileSystem()
 
   /**
-   * The provider owning [toolId], paired with the context its tool-owned operations run in.
+   * The provider of the node [nodeId], paired with the context its tool-owned operations run in.
    *
    * `null` when no provider claims the id — an unknown or no-longer-available tool, which every caller treats as "no
    * tool logic for this", falling back to the central arm or a generic SDK.
    */
   private fun toolContextFor(
-    toolId: ToolId,
+    nodeId: String,
     target: EvoTarget,
     fileSystem: EelFileSystem,
   ): Pair<PyEvoEnvironmentProvider, EvoToolContext>? {
-    val provider = providers.firstOrNull { it.toolId == toolId } ?: return null
+    val provider = providers.firstOrNull { it.nodeId == nodeId } ?: return null
     return provider to target.toolContext(fileSystem)
   }
 

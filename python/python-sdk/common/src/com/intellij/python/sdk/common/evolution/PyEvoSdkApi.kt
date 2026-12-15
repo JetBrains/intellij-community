@@ -412,9 +412,9 @@ data class EvoPyProjectDto(
 
 /**
  * Node ids that are not a tool's, declared here — the one module both sides of the RPC see — because a node id is a
- * wire value: the backend names a node and the frontend sends the same string back. A tool node's id is its
- * `ToolId`, which the backend resolves through its provider list; these are the ids no `ToolId` can supply, so they
- * are the ones at risk of being spelled twice and drifting.
+ * wire value: the backend names a node and the frontend sends the same string back. A tool node's id is the `fusId`
+ * of its tool, which the backend resolves through its provider list. No tool supplies these ids, so they are the ones
+ * at risk of being spelled twice and drifting.
  *
  * [ADVANCED] and [PACKAGE_MANAGER] are the ones both sides use ([ASSOCIATED] and [SHORTCUTS] name frontend-synthetic
  * nodes the backend never dispatches on), but all four are reserved: a provider claiming one would shadow it, which is
@@ -446,7 +446,7 @@ object EvoNodeIds {
 /**
  * A collapsed expandable node in the popup's "select environment" section, contributed by a backend provider.
  *
- * [id] is the provider's `ToolId` string (or one of [EvoNodeIds]); the frontend passes it back verbatim to address
+ * [id] is the `fusId` of the provider's tool (or one of [EvoNodeIds]); the frontend passes it back verbatim to address
  * the node, so it is a wire value and never a display string — [label] is what the user reads.
  */
 @ApiStatus.Internal

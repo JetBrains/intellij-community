@@ -21,10 +21,8 @@ import com.intellij.python.sdk.backend.evolution.ownedEnvDirOf
 import com.intellij.python.sdk.backend.evolution.PyEvoEnvironmentProvider
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.toNioPathOrNull
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.community.impl.poetry.backend.PoetryPyTool
 import com.intellij.python.community.impl.poetry.common.icons.PythonCommunityImplPoetryCommonIcons
-import com.intellij.python.community.impl.poetry.common.POETRY_TOOL_ID
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -64,7 +62,6 @@ internal class PoetryEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   override val tool: PyTool get() = PoetryPyTool.getInstance()
   override val label: String get() = PySdkBundle.message("evolution.node.label.poetry")
   override val icon get() = PythonCommunityImplPoetryCommonIcons.Poetry
-  override val toolId: ToolId get() = POETRY_TOOL_ID
 
   override val stepDescription: String get() = PySdkBundle.message("evolution.node.step.poetry")
 

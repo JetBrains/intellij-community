@@ -4,7 +4,6 @@ package com.jetbrains.python.pipenv.sdk.evolution
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.evolution.PyEvoEnvironmentProvider
 import com.intellij.openapi.projectRoots.Sdk
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.community.impl.pipenv.PipEnvPyTool
 import com.intellij.python.community.impl.pipenv.common.icons.PythonCommunityImplPipenvCommonIcons
 import com.intellij.python.pytools.backend.PyTool
@@ -23,7 +22,6 @@ import com.intellij.python.sdk.common.evolution.EvoSectionDto
 import com.intellij.python.sdk.common.EvoRowAction
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.sdk.add.v2.PathHolder
-import com.jetbrains.python.sdk.configuration.PIPENV_TOOL_ID
 import com.intellij.python.sdk.backend.resolvePythonBinary
 import com.jetbrains.python.sdk.add.v2.FileSystemWithEel
 import com.jetbrains.python.sdk.pipenv.pipfileRequiresPython
@@ -59,7 +57,6 @@ internal class PipenvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   override val tool: PyTool get() = PipEnvPyTool.getInstance()
   override val label: String get() = PySdkBundle.message("evolution.node.label.pipenv")
   override val icon get() = PythonCommunityImplPipenvCommonIcons.Pipenv
-  override val toolId: ToolId get() = PIPENV_TOOL_ID
 
   override suspend fun loadSections(context: EvoToolContext, discovered: List<DiscoveredVenv>): EvoLoadResultDto {
     val projectDir = context.workspace.baseDir

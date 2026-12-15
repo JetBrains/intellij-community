@@ -2,7 +2,6 @@ package com.jetbrains.python.uv.sdk.evolution
 
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.python.sdk.backend.evolution.PyEvoEnvironmentProvider
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.PySdkBundle
@@ -30,7 +29,6 @@ import com.intellij.python.uv.backend.UvSystemPythonService
 import com.intellij.python.uv.backend.UnmetUvVersion
 import com.intellij.python.uv.backend.unmetRequiredUvVersion
 import com.intellij.python.uv.backend.cli.uv.UvPythonEntry
-import com.intellij.python.uv.common.UV_TOOL_ID
 import com.intellij.python.uv.common.icons.PythonUvCommonIcons
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyError
@@ -53,7 +51,6 @@ internal class UvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   override val tool: PyTool get() = UvPyTool.getInstance()
   override val label: String get() = PySdkBundle.message("evolution.node.label.uv")
   override val icon get() = PythonUvCommonIcons.UV
-  override val toolId: ToolId get() = UV_TOOL_ID
 
   /**
    * `uv venv` writes its own version into the environment's `pyvenv.cfg`, which is what lets every node say that uv made
