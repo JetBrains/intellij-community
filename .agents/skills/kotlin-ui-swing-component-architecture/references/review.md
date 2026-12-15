@@ -5,7 +5,7 @@
 Treat these as severity defaults and adjust for actual impact.
 
 - **Critical:** Blocking the EDT; accessing Swing from background threads; network, filesystem, database, or domain mutations in the View; domain layers depending on Swing.
-- **Major:** Exposed internal widgets or unnecessary Swing types in public APIs; avoidable Swing inheritance; unnecessary custom widgets or painting; a reusable custom widget without a proper `ComponentUI`; application state inferred from widgets; Controller-built layouts; uncancelled or stale async results; missing lifecycle cleanup; a god panel mixing UI, services, and workflows.
+- **Major:** Exposed internal widgets or unnecessary Swing types in public APIs; avoidable Swing inheritance; unnecessary custom widgets or painting; a reusable custom widget without a proper `ComponentUI`; application state inferred from widgets; Controller-built layouts; uncancelled or stale async results; a required dialog update that waits until the dialog closes because of its modality; code under `ModalityState.any()` that accesses PSI, VFS, the project model or indexes, or shows a modal dialog; missing lifecycle cleanup; a god panel mixing UI, services, and workflows.
 - **Minor:** Large anonymous listeners; unnecessary widget getters or interfaces; mixed construction and behavior that remains understandable; small duplication in imperative rendering.
 
 A panel over roughly 500 lines is a review signal, not an automatic defect. Judge responsibility count, coupling, asynchronous behavior, and change risk.

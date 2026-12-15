@@ -21,7 +21,7 @@ Do not enforce MVC, MVP, MVVM, or MVI by name.
              '--- render(State)-'
    ```
 
-6. Verify EDT safety, cancellation, disposal, state transitions, and the minimal public API.
+6. Verify EDT safety, modality, cancellation, disposal, state transitions, and the minimal public API.
 7. Apply the [UI accessibility skill](../ui-accessibility/SKILL.md) when creating, changing, or reviewing the UI itself.
 
 ## Choose the architecture level
@@ -151,21 +151,23 @@ Inspect every listener and callback for blocking operations, including:
 - Database queries
 - Expensive parsing or computation
 
-Capture required input on the EDT, run expensive work away from it, then return to the EDT before updating state or rendering. Follow the surrounding module's platform coroutine, modality, read/write-action, and dispatcher conventions. If using `SwingUtilities.invokeLater`, verify that platform modality and disposal semantics do not require an IntelliJ scheduling API instead.
+Capture required input on the EDT, run expensive work away from it, then return to the EDT before updating state or rendering. Follow the surrounding module's platform coroutine, modality, read/write-action, and dispatcher conventions. In coroutines, update Swing state under `Dispatchers.UI`, or under `Dispatchers.EDT` when the block or a callee can need read access or the write-intent lock. Outside coroutines, return with `Application.invokeLater(runnable, modality)` instead of `SwingUtilities.invokeLater`. Read the modality on the EDT before the work leaves it: `ModalityState.stateForComponent(component)` or `ModalityState.current()`. A component that is not in a window gives `nonModal()`, so read the modality in the event handler, not at construction. To skip the update after the owner closes, use `Application.invokeLater(runnable, modality, expired)`. The platform checks `expired` on the calling thread and again on the EDT, so keep the check thread-safe. The overloads without `expired` use `getDisposed()` of the application. Choose as the owner the object with the shortest lifetime that the update touches, such as a tab or a dialog, not the project. Apply the same rules when EDT code queues a later update, not only after background work.
 
-Modality rides in the coroutine context and defers on the EDT: capture a `ModalityState` per operation on the submitting thread (`ModalityState.defaultModalityState()`) and pass it to the work — `launch(modality.asContextElement())` or `invokeLater(runnable, modality)` — rather than freezing one modality onto a long-lived scope. Work submitted with a modality lower than the currently open modal dialog is deferred until that dialog closes, which reads as a hang; completing with the modality captured at submit time dispatches it inside the originating modal state. `ModalityState.any()` is the opposite trap — it never defers, so a non-trivial callback can run inside an unrelated modal dialog while your model is mid-transition (reentrancy / inconsistent state); reserve `any()` for trivial, state-independent bookkeeping.
+The EDT dispatchers take the modality from the coroutine context. Child coroutines and `withContext` blocks inherit it. Where non-coroutine code hands work for a dialog to a coroutine, set the modality of the dialog once for that operation. Skip this step when the context already has that modality, as in a `launchOnShow` block. If a queue breaks the context, such as `trySend` into a channel, pass the modality with the request. In the coroutine launched for that request, apply it once around the step that needs it. Pass a saved modality directly, with no fallback such as `?: ModalityState.nonModal()`. The [Modality section of the platform-coroutines-structured-concurrency skill](../platform-coroutines-structured-concurrency/SKILL.md#modality) lists the options.
+
+Work that can wait for dialogs to close needs no modality, because `Dispatchers.UI` and `Dispatchers.EDT` then use `nonModal()`. Work with a modality lower than that of the open modal dialog waits until that dialog closes, which reads as a hang. If the dialog waits for that work, the UI freezes. `ModalityState.any()` is the opposite trap. Work under it never waits, so a callback can run inside an unrelated modal dialog while your model is mid-transition. Reserve `any()` for pure UI operations that are safe during any dialog. Such code must not access PSI, VFS, the project model or indexes, and must not show a modal dialog.
 
 For concurrent requests, cancel obsolete work or tag requests and ignore stale completion. Re-check lifecycle before applying results.
 
 ## Own lifecycle
 
-Prefer a `CoroutineScope` tied to the feature lifetime as the primary lifecycle mechanism. Launch asynchronous work, flow subscriptions, and retries in that scope so cancelling it tears everything down in one place. Apply the [platform-coroutines-structured-concurrency skill](../platform-coroutines-structured-concurrency/SKILL.md) for the rules of coroutine scope ownership and cancellation.
+Prefer a `CoroutineScope` tied to the feature lifetime as the primary lifecycle mechanism. Launch asynchronous work, flow subscriptions, and retries in that scope so cancelling it tears everything down in one place. For work that follows the visibility of a component, call the experimental `launchOnShow` on the EDT. It runs the block under `Dispatchers.UI` with the modality of the component. It cancels the block when the component becomes hidden, and can start it again when the component becomes visible. Keep state that must survive these restarts outside the block. Cancelling the feature scope does not cancel this work. When the feature closes, cancel the job that `launchOnShow` returns. Apply the [platform-coroutines-structured-concurrency skill](../platform-coroutines-structured-concurrency/SKILL.md) for the rules of coroutine scope ownership, cancellation, EDT dispatchers and modality.
 
 For event, message-bus, RPC, or `Flow` subscriptions, use the shortest lifecycle that consumes the updates. Prefer a caller/client scope owned by the UI content, dialog, popup, tool-window panel, or explicit operation over an application- or project-level service scope. Use an app/project service scope only when the collected state is intentionally app/project-owned for that full lifecycle and retaining everything reachable from the stream for that lifetime is acceptable.
 
 Avoid API methods that both start a subscription and expose a synchronous snapshot without an explicit owner. Split them into an owner-taking subscription method, for example one accepting `CoroutineScope`, and a snapshot accessor that only reads already-collected state. Action `update` paths and menu builders should read snapshots and must not implicitly start long-lived subscriptions. If a service caches per-project mirrors keyed by `ProjectId`, remove entries when the owning client scope completes.
 
-Implement `Disposable`, `AutoCloseable`, or the lifecycle type already used by the module when a platform integration point requires it, and bridge it to the scope by cancelling the scope on disposal. Ensure teardown:
+Implement `Disposable`, `AutoCloseable`, or the lifecycle type already used by the module when a platform integration point requires it. Cancel only a scope that the feature owns. If the scope serves other features, create a named child scope with `scope.childScope("SearchPanel")` and use that. For a `Disposable`, bridge it to the scope with `scope.coroutineContext.job.cancelOnDispose(disposable)` before you start work in the scope. For an `AutoCloseable` or another lifecycle type, cancel the scope when the owner closes. Ensure teardown:
 
 - Removes listeners and subscriptions.
 - Stops timers and animations.
@@ -200,7 +202,7 @@ Do not perform a large architectural rewrite when a small extraction resolves th
 
 - Test controller state transitions, validation, service interactions, errors, cancellation, and stale-result handling without requiring real network or filesystem work.
 - Test View rendering and semantic event translation on the EDT.
-- Test disposal when listeners, timers, or background tasks exist.
+- Test disposal when listeners, timers, queued EDT work, or background tasks exist.
 - Prefer observable behavior over tests that reach into private widgets.
 - Do not introduce a View interface solely to satisfy a mocking framework; add a narrow test seam only when it has a concrete design benefit.
 
