@@ -304,7 +304,6 @@ jvm_library(
         "//plugins/groovy/testFramework",
         "//plugins/groovy-scripting",
         "//plugins/groovy-live-templates",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",

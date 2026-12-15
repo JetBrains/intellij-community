@@ -108,7 +108,6 @@ jvm_library(
         "//java/idea-ui:ui",
         "//java/testFramework",
         "//java/java-tests:tests_test_lib",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
     ],
