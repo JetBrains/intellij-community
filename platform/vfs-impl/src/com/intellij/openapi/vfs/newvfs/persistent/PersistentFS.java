@@ -60,7 +60,7 @@ public abstract class PersistentFS extends ManagingFS {
   @Deprecated(forRemoval = true)
   public abstract void clearIdCache();
 
-  /// @return children already cached in VFS (persistent) storage. It may be \_not all\_ the actual children!
+  /// @return children already cached in VFS (persistent) storage. It may be **not all** the actual children!
   //MAYBE RC: rename to listCachedNames()
   //MAYBE RC: remove this method, use FSRecordsImpl.list() instead
   @ApiStatus.Internal

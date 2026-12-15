@@ -85,7 +85,7 @@ public abstract class ManagingFS implements FileSystemInterface {
    * 'Experimental' because in most use-cases you shouldn't need this method: if you access files via VFS only, then VFS
    * hides all the asynchronicity involved.
    * But if you switch between VFS and java.io.File/Path APIs to access files, then the fact that VFS may postpone
-   * some IO operations becomes observable -- and you may need this method. Also, it may be necessary than switching
+   * some IO operations becomes observable -- and you may need this method. Also, it may be necessary when switching
    * outside IDE and then running external processes that access the files modified via VFS.
    */
   @ApiStatus.Experimental
@@ -98,7 +98,7 @@ public abstract class ManagingFS implements FileSystemInterface {
    * 'Experimental' because in most use-cases you shouldn't need this method: if you access files via VFS only, then VFS
    * hides all the asynchronicity involved.
    * But if you switch between VFS and java.io.File/Path APIs to access files, then the fact that VFS may postpone
-   * some IO operations becomes observable -- and you may need this method. Also, it may be necessary than switching
+   * some IO operations becomes observable -- and you may need this method. Also, it may be necessary when switching
    * outside IDE and then running external processes that access the files modified via VFS.
    */
   @ApiStatus.Experimental
