@@ -30,8 +30,14 @@ class KotlinDocumentationLinkHandler : DocumentationLinkHandler {
 }
 
 fun resolveKDocLink(names: List<String>, element: KtElement): PsiElement? {
-    val ktPsiFactory = KtPsiFactory(element.project)
-    val fragment = ktPsiFactory.createBlockCodeFragment("/**[${names.joinToString(".")}]*/ val __p = 42", element)
+    val qualifiedName = names.joinToString(".")
+    return resolveKDocFragment("/**[$qualifiedName]*/ val __p = 42", element)
+        // A `@sample` subject can be outside the scope of the documented declaration, for example in the tests of its module.
+        ?: resolveKDocFragment("/** @sample $qualifiedName */ val __p = 42", element)
+}
+
+private fun resolveKDocFragment(text: String, element: KtElement): PsiElement? {
+    val fragment = KtPsiFactory(element.project).createBlockCodeFragment(text, element)
     val kDocReference = findChildOfType(fragment, KDocName::class.java)?.reference as? KDocReference ?: return null
     return kDocReference.multiResolve(incompleteCode = false).firstOrNull()?.element
 }
