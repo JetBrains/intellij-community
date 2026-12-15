@@ -68,7 +68,8 @@ internal class ModuleHostReaderTest {
 
     assertThat(graph.projects.map { it.name }).containsExactlyInAnyOrder("lib", "app")
     val app = graph.projects.single { it.name == "app" }
-    assertThat(app.key).isEqualTo(NodeKey.Module(ModuleId("app")))
+    val appKey: NodeKey = NodeKey.Module(ModuleId("app"))
+    assertThat(app.key).isEqualTo(appKey)
     assertThat(app.baseDir).isEqualTo(pathOf("app"))
     assertThat(app.sourceRoots).containsExactly(pathOf("app/src"))
     assertThat(app.excludedRoots).containsExactly(pathOf("app/.venv"))
