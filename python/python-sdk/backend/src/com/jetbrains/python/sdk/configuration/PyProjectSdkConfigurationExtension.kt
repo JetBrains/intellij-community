@@ -9,7 +9,6 @@ import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pytools.backend.PyTool
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.project.PyProject
@@ -209,12 +208,3 @@ suspend fun nativeHomeOf(key: PythonInterpreterKey): Path? {
 data class CreateSdkInfoWithToolBase<T>(val createSdkInfo: T, val configurator: PyProjectSdkConfigurationExtension)
 typealias CreateSdkInfoWithTool = CreateSdkInfoWithToolBase<CreateInterpreterInfo>
 
-
-@ApiStatus.Internal
-val VENV_TOOL_ID: ToolId = ToolId("Venv")
-
-@ApiStatus.Internal
-val CONDA_TOOL_ID: ToolId = ToolId("Conda")
-
-@ApiStatus.Internal
-val PIPENV_TOOL_ID: ToolId = ToolId("pipenv")
