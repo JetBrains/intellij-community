@@ -2,13 +2,11 @@
 package com.intellij.openapi.editor.impl.zombie
 
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
 
 abstract class CleaverNecromancer<Z : LimbedZombie<L>, L>(
   project: Project,
@@ -48,11 +46,7 @@ abstract class CleaverNecromancer<Z : LimbedZombie<L>, L>(
         val editor = recipe.editorSupplier.invoke()
         withContext(Dispatchers.EDT) {
           if (recipe.isValid()) {
-            writeIntentReadAction {
-              if (recipe.isValid()) {
-                applyOnEdt(editor)
-              }
-            }
+            applyOnEdt(editor)
           }
         }
       }
