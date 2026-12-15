@@ -32,6 +32,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiLanguageInjectionHost;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import com.intellij.psi.impl.DocumentCommitKind;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.source.resolve.FileContextUtil;
@@ -107,13 +108,20 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
     disposeInvalidEditors();
   }
 
-  public static void clearInvalidInjections(@NotNull PsiFile hostFile) {
+  /**
+   * Clears the invalid injected windows of {@code hostFile} at the end of a commit of {@code commitKind}.
+   * Clears the replaced windows too, when no other reader can use them.
+   */
+  public static void clearInvalidInjections(@NotNull PsiFile hostFile, @NotNull DocumentCommitKind commitKind) {
     List<DocumentWindow> invalid = ContainerUtil.findAll(InjectedLanguageUtilBase.getCachedInjectedDocumentsIfAny(hostFile), doc -> !doc.isValid());
     for (DocumentWindow window : invalid) {
       InjectedLanguageUtilBase.clearCaches(hostFile.getProject(), window);
     }
-    // a lightweight commit and a commit of non-physical PSI have no write access: a reader can still use a replaced window
-    if (!ApplicationManager.getApplication().isWriteAccessAllowed()) return;
+    // a lightweight commit runs in a read action, so another reader can still use a replaced window.
+    // the thread that commits a host with no PSI events, such as a completion copy, is the only reader of the host.
+    boolean noOtherReader = ApplicationManager.getApplication().isWriteAccessAllowed() ||
+                            !commitKind.isLightweight() && !hostFile.getViewProvider().isEventSystemEnabled();
+    if (!noOtherReader) return;
     for (DocumentWindow window : InjectedLanguageUtilBase.takeReplacedInjectedDocuments(hostFile)) {
       InjectedLanguageUtilBase.clearCaches(hostFile.getProject(), window);
     }

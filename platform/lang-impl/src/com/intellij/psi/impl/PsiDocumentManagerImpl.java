@@ -105,7 +105,7 @@ public final class PsiDocumentManagerImpl extends PsiDocumentManagerBase {
     boolean success = super.finishCommitWithPublishing(document, finishProcessors, reparseInjectedProcessors, commitKind);
     for (FileViewProvider viewProvider : getCachedViewProviders(document)) {
       for (PsiFile file : ((AbstractFileViewProvider)viewProvider).getCachedPsiFiles()) {
-        InjectedLanguageManagerImpl.clearInvalidInjections(file);
+        InjectedLanguageManagerImpl.clearInvalidInjections(file, commitKind);
       }
     }
     if (ApplicationManager.getApplication().isWriteAccessAllowed()) { // can be false for non-physical PSI
