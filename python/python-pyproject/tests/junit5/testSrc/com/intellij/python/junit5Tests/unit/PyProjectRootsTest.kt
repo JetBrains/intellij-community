@@ -245,7 +245,10 @@ internal class PyProjectRootsTest {
   @Test
   fun `the snapshot flow emits after a source root is added to a Python module`(): Unit = timeoutRunBlocking {
     val src = newDir(rootFixture.get().resolve("src"))
-    val snapshots = EvoPyProjectModel.getInstance(projectFixture.get()).snapshotFlow()
+    val model = EvoPyProjectModel.getInstance(projectFixture.get())
+    // The first snapshot can come after the change. Wait for it, so the dropped snapshot is one from before the change.
+    model.snapshot()
+    val snapshots = model.snapshotFlow()
     // The unconfined start reads the current snapshot before async returns, so the second snapshot follows the change.
     val change = async(Dispatchers.Unconfined) { snapshots.drop(1).first() }
 

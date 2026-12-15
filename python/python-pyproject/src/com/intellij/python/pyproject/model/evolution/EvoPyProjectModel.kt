@@ -2,12 +2,9 @@
 package com.intellij.python.pyproject.model.evolution
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
-import com.intellij.openapi.extensions.TechnologyFilter
-import com.intellij.openapi.extensions.TechnologyFilterListener
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diagnostic.fileLogger
@@ -20,25 +17,14 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.util.coroutines.flow.zipWithNext
-import com.intellij.platform.workspace.jps.entities.ContentRootEntity
-import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity
-import com.intellij.platform.workspace.jps.entities.FacetEntity
-import com.intellij.platform.workspace.jps.entities.InheritedSdkDependency
-import com.intellij.platform.workspace.jps.entities.ModuleEntity
-import com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity
-import com.intellij.platform.workspace.jps.entities.SourceRootEntity
-import com.intellij.platform.workspace.storage.VersionedStorageChange
-import com.intellij.platform.workspace.storage.WorkspaceEntity
-import com.intellij.platform.workspace.storage.entities
 import com.intellij.psi.PsiElement
 import com.intellij.python.community.common.sdk.sendPythonAvailableEvent
 import com.intellij.python.externalIndex.PyExternalFilesIndexService
-import com.intellij.python.pyproject.model.internal.pyProject.getPyProjectsWithCurrentStorage
+import com.intellij.python.pyproject.model.internal.graph.NodeKey
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
+import com.intellij.python.pyproject.model.internal.host.HostRead
 import com.intellij.python.pyproject.model.internal.pyProject.getPyProjectsWithStorage
-import com.intellij.python.pyproject.model.internal.workspaceBridge.affectsWorkspaceLayout
-import com.intellij.python.pyproject.model.internal.workspaceBridge.getWorkspaceLayout
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.isInterpreterLibraryFlowEnabled
@@ -54,9 +40,7 @@ import com.jetbrains.python.project.isMain
 import com.jetbrains.python.project.project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,7 +51,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -82,46 +65,14 @@ private val logger = fileLogger()
 private val AWAIT_INTERPRETER_TIMEOUT = 1.minutes
 
 /**
- * The entities that a [PyProject] comes from, see [com.intellij.python.pyproject.model.internal.pyProject.baseDirOf]:
- * the module (for its type), its facets (for a Python facet on a module of another type) and its content roots (for
- * the base dir). A change to any of them can add, remove or move a `PyProject`, or repoint one at another interpreter,
- * which a module holds among its dependencies. The source roots and the exclusions are the other roots of a
- * `PyProject`, see `com.jetbrains.python.project.sourceRoots`. A change to anything else cannot alter a
- * snapshot.
- */
-private val PY_PROJECT_ENTITIES: List<Class<out WorkspaceEntity>> = listOf(
-  ModuleEntity::class.java,
-  FacetEntity::class.java,
-  ContentRootEntity::class.java,
-  SourceRootEntity::class.java,
-  ExcludeUrlEntity::class.java,
-)
-
-/**
- * Whether this change can alter anything [EvoPyProjectModel.computeSnapshot] reads: the entities a [PyProject] is
- * derived from, or the workspace membership the clusters are built from. The latter moves entirely on its own — a member
- * dropped from `[tool.uv.workspace]` and added back changes no module and no content root — so watching only the former
- * leaves a stale workspace behind.
- */
-private fun VersionedStorageChange.affectsPyProjects(): Boolean =
-  PY_PROJECT_ENTITIES.any { getChanges(it).isNotEmpty() } || changesInheritedPythonSdk() || affectsWorkspaceLayout()
-
-/**
- * Whether this change makes the project SDK a Python SDK while a module inherits it. The legacy flow then reads that SDK
- * as the interpreter of the module, see [sdkReferenceOf]. A change of any other setting publishes no snapshot.
- */
-private fun VersionedStorageChange.changesInheritedPythonSdk(): Boolean =
-  getChanges(ProjectSettingsEntity::class.java).any { it.oldEntity?.projectSdk != it.newEntity?.projectSdk } &&
-  storageAfter.entities<ModuleEntity>().any { module -> module.dependencies.any { it is InheritedSdkDependency } }
-
-/**
  * The project's Python structure — every [PyProject], which one is the *main* one, and how they cluster into tool
- * workspaces — computed once and recomputed only when the workspace model actually changes it.
+ * workspaces — computed from the graph of the Python projects, see [PyProjectGraphService]. It is recomputed when the
+ * graph changes, and when the registry changes an interpreter that the graph names.
  *
  * It exists because the widget asks the same three questions on every single RPC, and answering them from scratch each
- * time is expensive: [getPyProjects] awaits a JPS↔workspace-model synchronization, and
- * [getWorkspaceLayout] scans every module entity to find a workspace's members. Both are facts about the *project*, not
- * about the target of any one call, so they are computed per project-model generation instead of per call.
+ * time is expensive: [getPyProjects] awaits a JPS↔workspace-model synchronization, and a workspace needs a scan of every
+ * module to find its members. Both are facts about the *project*, not about the target of any one call, so they are
+ * computed per graph instead of per call.
  *
  * It is also the frontend's only source of this knowledge: `PyProject` is backend-only (its service lives in
  * `intellij.python.pyproject`), so an [EvoPyProjectDto] of each is pushed over RPC and the frontend resolves its
@@ -249,18 +200,16 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
     // The migration runs in a coroutine of its own, so a write of it that waits stops no pass of this model.
     PySdkReferenceMigration.getInstance(project)
 
+    // Created here and not in the coroutine below, so that its first pass starts with this model.
+    val graphService = PyProjectGraphService.getInstance(project)
     scope.launch {
-      // Compute up front, then on every workspace-model change that can alter the PyProject set. Conflated: a
-      // recomputation reads the whole model from scratch, so an intermediate generation is worth nothing.
-      merge(
-        WorkspaceModel.getInstance(project).eventLog.filter { it.affectsPyProjects() }.map { },
-        interpreterChanges(),
-        technologyChanges(),
-      )
-        .onStart { emit(Unit) }
+      // Compute on each graph, and on each change of an interpreter that the graph names. Conflated: a recomputation
+      // reads the latest graph, so an intermediate generation is worth nothing.
+      val graph = graphService.graph.filterNotNull()
+      merge(graph.map { }, interpreterChanges())
         .conflate()
         .collect {
-          val snapshot = computeSnapshot()
+          val snapshot = computeSnapshot(graph.first())
           state.value = snapshot
           // The writes come after the publish, and from this coroutine. A write from inside the pass waits for the write
           // lock, and a caller under a modal progress that waits for this snapshot holds that lock. Each write reports
@@ -338,17 +287,6 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
   }
 
   /**
-   * An event for each change of the technologies that apply to [project]. The Python technology makes the root module a
-   * Python project in a product with technologies, see `com.intellij.python.pyproject.model.internal.pyProject.create`.
-   */
-  private fun technologyChanges(): Flow<Unit> = callbackFlow {
-    ApplicationManager.getApplication().messageBus.connect(this).subscribe(TechnologyFilter.TOPIC, TechnologyFilterListener { changed ->
-      if (changed == project) trySend(Unit)
-    })
-    awaitClose()
-  }
-
-  /**
    * An event for each change of [PythonInterpreterRegistry] that adds or removes an interpreter in
    * [Snapshot.interpreterKeys]. The project event log does not report interpreters. A change before the first snapshot is
    * ignored. The legacy flow lets the SDK table decide, so there each change of the registry is an event.
@@ -379,57 +317,35 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
     PyInterpreterLibrarySync.getInstance(project).sync(snapshot.evoPyProjects)
   }
 
-  private suspend fun computeSnapshot(): Snapshot {
-    // Read all module data from this one storage. It does not change, so a module removal cannot break the pass. It
-    // does not wait for the JPS model, so a reader gets a snapshot while the project opens, also under a modal dialog
-    // that holds the synchronization back (PY-93821). The synchronization changes the workspace model, so the next pass
-    // reads its result.
-    val (sources, storage) = project.getPyProjectsWithCurrentStorage()
-    val layouts = sources.associate { it.residesOnModule to it.residesOnModule.getWorkspaceLayout(storage) }
-    val references = sources.associate { pyProject ->
-      pyProject.residesOnModule to pyProject.residesOnModule.findModuleEntity(storage)?.let { project.storedInterpreterReferenceOf(it, storage) }
-    }
+  private suspend fun computeSnapshot(read: HostRead): Snapshot {
+    // Every fact comes from one read of the host, so a module removal cannot break the pass. The read does not wait for
+    // the JPS model, so a reader gets a snapshot while the project opens, also under a modal dialog that holds the
+    // synchronization back (PY-93821). The synchronization changes the host, so the next read holds its result.
+    val graph = read.graph
     val registry = PythonInterpreterRegistry.getInstance(project)
-    val interpreters = references.mapValues { (_, reference) -> reference?.let { registry.find(it) } }
-    val interpreterKeys = references.values.filterIsInstance<StoredInterpreterReference.Library>().mapTo(mutableSetOf()) { it.key }
+    val interpreterKeys = graph.projects.mapNotNullTo(mutableSetOf()) { (it.interpreter as? StoredInterpreterReference.Library)?.key }
 
-    // Every project first, indexed by its module: a project states nothing about a workspace, and a workspace is built
-    // from the projects it owns, so this pass has to come first.
-    val projectsByModule = sources.associate { pyProject ->
-      val entryKey = when (val reference = references[pyProject.residesOnModule]) {
-        is StoredInterpreterReference.Library -> reference.key
-        is StoredInterpreterReference.SdkName, null -> null
-      }
-      pyProject.residesOnModule to EvoPyProject(pyProject, interpreters[pyProject.residesOnModule], entryKey)
+    // Every project first: a project states nothing about a workspace, and a workspace is built from the projects it
+    // owns, so this pass has to come first.
+    val projectsByKey = graph.projects.associate { node ->
+      val reference = node.interpreter
+      val entryKey = (reference as? StoredInterpreterReference.Library)?.key
+      val pyProject = PyProject(node.baseDir, residesOnModule = read.modules.getValue(node.key))
+      node.key to EvoPyProject(pyProject, reference?.let { registry.find(it) }, entryKey)
     }
 
-    /**
-     * The module that identifies the workspace [module] belongs to: its workspace root, or itself when it is in no
-     * workspace.
-     *
-     * A null layout covers a standalone project and a root-only workspace alike — a declared workspace with no members
-     * yet, which `getWorkspaceLayout` cannot tell from a plain project. A workspace whose root is not itself a Python
-     * module has no project to resolve directories against, so `takeIf` leaves its members standalone rather than
-     * grouping them under a root that cannot answer.
-     */
-    fun workspaceKeyOf(module: Module): Module =
-      layouts[module]?.rootModule?.takeIf { it in projectsByModule } ?: module
-
-    /** The workspace [module] belongs to. A project in no workspace is a workspace of one, its own root. */
-    fun workspaceOf(module: Module): EvoWorkspace {
-      val rootModule = workspaceKeyOf(module)
-      val root = projectsByModule.getValue(rootModule)
-      // Only a layout whose root answers a project describes a workspace here, which is what `workspaceKeyOf` states
-      // by answering that root. Anything else is a workspace of one.
-      val layout = layouts[module]?.takeIf { it.rootModule == rootModule }
-      // Every module of a layout is pyproject-based, so each one has a project here.
-      val members = layout?.allModules?.mapNotNull { projectsByModule[it] } ?: listOf(root)
-      return EvoWorkspace(root, members)
+    // A project in no workspace is a workspace of one, its own root. The graph answers only a workspace whose root and
+    // members are projects, so a workspace whose root is not a project leaves its members standalone.
+    val layouts = graph.projects.associate { it.key to graph.workspaceOf(it.key) }
+    fun workspaceKeyOf(key: NodeKey): NodeKey = layouts[key]?.root ?: key
+    fun workspaceOf(key: NodeKey): EvoWorkspace {
+      val layout = layouts[key] ?: return EvoWorkspace(projectsByKey.getValue(key), listOf(projectsByKey.getValue(key)))
+      return EvoWorkspace(projectsByKey.getValue(layout.root), (listOf(layout.root) + layout.members).map(projectsByKey::getValue))
     }
 
-    // One workspace per group, built where its first member appears, so the order follows the project model.
-    val workspaces = sources.map { it.residesOnModule }.distinctBy(::workspaceKeyOf).map(::workspaceOf)
-    return Snapshot(workspaces, projectsByModule.values.firstOrNull { it.pyProject.isMain }, interpreterKeys)
+    // One workspace per group, built where its first member appears, so the order follows the host.
+    val workspaces = graph.projects.map { it.key }.distinctBy(::workspaceKeyOf).map(::workspaceOf)
+    return Snapshot(workspaces, projectsByKey.values.firstOrNull { it.pyProject.isMain }, interpreterKeys)
   }
 
   /**
