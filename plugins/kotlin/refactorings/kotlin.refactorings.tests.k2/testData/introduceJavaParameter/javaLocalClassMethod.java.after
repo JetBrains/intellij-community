@@ -1,0 +1,10 @@
+class A {
+    void foo(int a) {
+        class Local {
+            void baz(int i) {
+                System.out.println(i);
+            }
+        }
+        new Local().baz(a + 1);
+    }
+}

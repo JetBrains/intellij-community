@@ -7,17 +7,22 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.NlsContexts.DialogMessage
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.PsiType
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.parentOfType
 import com.intellij.refactoring.RefactoringActionHandler
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.changeSignature.ChangeSignatureProcessor
+import com.intellij.refactoring.changeSignature.JavaChangeInfo
+import com.intellij.refactoring.changeSignature.JavaChangeInfoImpl
 import com.intellij.refactoring.changeSignature.ParameterInfoImpl
 import com.intellij.refactoring.introduce.inplace.AbstractInplaceIntroducer
+import com.intellij.refactoring.util.CanonicalTypes
 import com.intellij.refactoring.util.CommonRefactoringUtil
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.SmartList
@@ -40,7 +45,6 @@ import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.resolution.simple
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.session.analyze
-import org.jetbrains.kotlin.analysis.api.session.useSiteSession
 import org.jetbrains.kotlin.analysis.api.symbols.KaContextParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaReceiverParameterSymbol
@@ -147,7 +151,7 @@ private val NEW_PARAMETER_TYPE_RENDERER: KaRenderer = KaRenderer.withQualifiedDe
 open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduceParameterHelper<KtNamedDeclaration> = KotlinIntroduceParameterHelper.Default()) : RefactoringActionHandler {
 
     context(_: KaSession)
-    protected fun findInternalUsagesOfParametersAndReceiver(
+    internal fun findInternalUsagesOfParametersAndReceiver(
         targetParent: KtNamedDeclaration
     ): MultiMap<KtElement, KtElement> {
         val usages = MultiMap<KtElement, KtElement>()
@@ -210,11 +214,23 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
     }
 
     open operator fun invoke(project: Project, editor: Editor, expression: KtExpression, targetParent: KtNamedDeclaration) {
-        val expressionTypeEvaluator: context(KaSession) () -> KaType? = {
+        addParameter(
+            project, editor, expression, expression, targetParent, createExpressionTypeEvaluator(expression),
+            createNameSuggester(expression, targetParent),
+        )
+    }
+
+    /** The type of the parameter of [invoke]: the type of the selected [expression], of the selected local variable or of the substring. */
+    internal fun createExpressionTypeEvaluator(expression: KtExpression): context(KaSession) () -> KaType? {
+        return {
             val physicalExpression = expression.substringContextOrThis
             getExpressionType(physicalExpression, expression)
         }
-        val nameSuggester: context(KaSession) (KaType) -> List<String> = { expressionType ->
+    }
+
+    /** The names of the parameter of [invoke] that the dialog suggests, the first one first. */
+    internal fun createNameSuggester(expression: KtExpression, targetParent: KtNamedDeclaration): context(KaSession) (KaType) -> List<String> {
+        return { expressionType ->
             val suggestedNames = SmartList<String>()
             val physicalExpression = expression.substringContextOrThis
             val body = when (targetParent) {
@@ -236,7 +252,6 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
             suggestedNames.addAll(KotlinNameSuggester.suggestNamesByType(expressionType, targetParent, nameValidator, "p"))
             suggestedNames
         }
-        addParameter(project, editor, expression, expression, targetParent, expressionTypeEvaluator, nameSuggester)
     }
 
     /**
@@ -259,82 +274,25 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
             return
         }
 
-        var message: @Nls String? = null
-        var suggestedNames: List<String> = listOf()
-        val descriptorToType = analyzeInModalWindow(physicalExpression, KotlinBundle.message("find.usages.prepare.dialog.progress")) {
-            val expressionType = expressionTypeEvaluator.invoke(useSiteSession)
-            message = if (expressionType == null) {
-                KotlinBundle.message("error.text.expression.has.no.type")
-            } else if (expressionType.classId == KaStandardTypeClassIds.UNIT || expressionType.classId == KaStandardTypeClassIds.NOTHING) {
-                KotlinBundle.message(
-                    "cannot.introduce.parameter.of.0.type",
-                    KaRenderer.withShortNames.renderToString(expressionType),
-                )
-            } else if (usesLocalDeclarationOfNestedFunction(physicalExpression, targetParent)) {
-                KotlinBundle.message("cannot.refactor.no.container")
-            } else null
-
-            if (message != null) {
-                return@analyzeInModalWindow null
+        val introduction = analyzeInModalWindow(physicalExpression, KotlinBundle.message("find.usages.prepare.dialog.progress")) {
+            analyzeIntroduction(expression, argumentValue, targetParent, expressionTypeEvaluator, nameSuggester)
+        }
+        val found = when (introduction) {
+            is Introduction.Refused -> {
+                showErrorHint(project, editor, introduction.message, INTRODUCE_PARAMETER)
+                return
             }
-            require(expressionType != null)
-            suggestedNames = nameSuggester.invoke(useSiteSession, expressionType)
-
-            val parametersUsages = findInternalUsagesOfParametersAndReceiver(targetParent)
-
-            val forbiddenRanges = (targetParent as? KtClass)?.declarations?.asSequence()
-                ?.filter(::isObjectOrNonInnerClass)
-                ?.map { it.textRange }
-                ?.toList()
-                ?: Collections.emptyList()
-
-            val occurrencesToReplace = if (expression is KtProperty) {
-                ReferencesSearch.search(expression).asIterable().mapNotNullTo(SmartList(expression.toRange())) { it.element.toRange() }
-            } else {
-                K2SemanticMatcher.findMatches(patternElement = expression, scopeElement = targetParent)
-                    .filterNot {
-                        val textRange = it.textRange
-                        forbiddenRanges.any { range -> range.intersects(textRange) }
-                    }
-                    .mapNotNull { match ->
-                        when (match) {
-                            is KtExpression -> match
-                            is KtStringTemplateEntryWithExpression -> match.expression
-                            else -> null
-                        }?.toRange()
-                    }
-            }
-
-            val psiFactory = KtPsiFactory(project)
-            introduceParameterDescriptor(
-                expression,
-                targetParent,
-                suggestedNames,
-                physicalExpression,
-                expressionType,
-                parametersUsages,
-                occurrencesToReplace,
-                psiFactory,
-                argumentValue
-            ) to expressionType
+            is Introduction.Found -> introduction
         }
-
-        message?.let {
-            showErrorHint(project, editor, it, INTRODUCE_PARAMETER)
-            return
-        }
-
-        if (descriptorToType == null) {
-            return
-        }
-
-        val (introduceParameterDescriptor, replacementType) = descriptorToType
+        val introduceParameterDescriptor = found.descriptor
+        val replacementType = found.type
+        val suggestedNames = found.suggestedNames
 
         project.executeCommand(
             INTRODUCE_PARAMETER,
             null,
             fun() {
-                val isTestMode = isUnitTestMode()
+                val isTestMode = isWithoutUi()
                 val haveLambdaArgumentsToReplace = introduceParameterDescriptor.occurrencesToReplace.any { range ->
                     range.elements.any { it is KtLambdaExpression && it.parent is KtLambdaArgument }
                 }
@@ -377,6 +335,80 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
             }
         )
     }
+
+    /**
+     * The analysis of [addParameter], without an editor: the type of the parameter, the names it suggests and the descriptor that the
+     * dialog and the inplace template start with.
+     */
+    context(session: KaSession)
+    internal fun analyzeIntroduction(
+        expression: KtExpression,
+        argumentValue: KtExpression?,
+        targetParent: KtNamedDeclaration,
+        expressionTypeEvaluator: context(KaSession) () -> KaType?,
+        nameSuggester: context(KaSession) (KaType) -> List<String>,
+    ): Introduction {
+        val physicalExpression = expression.substringContextOrThis
+        val expressionType = expressionTypeEvaluator.invoke(session)
+        val message = if (expressionType == null) {
+            KotlinBundle.message("error.text.expression.has.no.type")
+        } else if (expressionType.classId == KaStandardTypeClassIds.UNIT || expressionType.classId == KaStandardTypeClassIds.NOTHING) {
+            KotlinBundle.message(
+                "cannot.introduce.parameter.of.0.type",
+                KaRenderer.withShortNames.renderToString(expressionType),
+            )
+        } else if (usesLocalDeclarationOfNestedFunction(physicalExpression, targetParent)) {
+            KotlinBundle.message("cannot.refactor.no.container")
+        } else null
+
+        if (message != null) {
+            return Introduction.Refused(message)
+        }
+        require(expressionType != null)
+        val suggestedNames = nameSuggester.invoke(session, expressionType)
+
+        val parametersUsages = findInternalUsagesOfParametersAndReceiver(targetParent)
+
+        val forbiddenRanges = (targetParent as? KtClass)?.declarations?.asSequence()
+            ?.filter(::isObjectOrNonInnerClass)
+            ?.map { it.textRange }
+            ?.toList()
+            ?: Collections.emptyList()
+
+        val occurrencesToReplace = if (expression is KtProperty) {
+            ReferencesSearch.search(expression).findAll().mapNotNullTo(SmartList(expression.toRange())) { it.element.toRange() }
+        } else {
+            K2SemanticMatcher.findMatches(patternElement = expression, scopeElement = targetParent)
+                .filterNot {
+                    val textRange = it.textRange
+                    forbiddenRanges.any { range -> range.intersects(textRange) }
+                }
+                .mapNotNull { match ->
+                    when (match) {
+                        is KtExpression -> match
+                        is KtStringTemplateEntryWithExpression -> match.expression
+                        else -> null
+                    }?.toRange()
+                }
+        }
+
+        val psiFactory = KtPsiFactory(targetParent.project)
+        val descriptor = introduceParameterDescriptor(
+            expression,
+            targetParent,
+            suggestedNames,
+            physicalExpression,
+            expressionType,
+            parametersUsages,
+            occurrencesToReplace,
+            psiFactory,
+            argumentValue
+        )
+        return Introduction.Found(descriptor, expressionType, suggestedNames)
+    }
+
+    /** Whether the refactoring runs with the answers of the helper, without the inplace template and the dialog; an inplace test says no. */
+    protected open fun isWithoutUi(): Boolean = isUnitTestMode()
 
     private fun showDialog(
         project: Project,
@@ -496,6 +528,19 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
     }
 }
 
+/** The result of [KotlinFirIntroduceParameterHandler.analyzeIntroduction]. */
+internal sealed interface Introduction {
+    /** The parameter cannot be introduced, for the reason [message], such as an expression of the type `Unit`. */
+    class Refused(val message: @Nls String) : Introduction
+
+    /** The descriptor that the dialog starts with, the type of the parameter and the names that the dialog suggests. */
+    class Found(
+        val descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>,
+        val type: KaType,
+        val suggestedNames: List<String>,
+    ) : Introduction
+}
+
 /**
  * Whether [expression] uses a parameter or a local declaration in [targetParent] that is not one of [targetParent] itself: a call of
  * [targetParent] has no such declaration in scope. For example, `o` in `class A(val a: Int) { fun f(o: A) = o.a + 1 }` and `t` in
@@ -512,17 +557,13 @@ internal fun usesLocalDeclarationOfNestedFunction(expression: KtExpression, targ
 }
 
 fun IntroduceParameterDescriptor<KtNamedDeclaration>.performRefactoring(editor: Editor) {
+    if (ModPlanKotlinIntroduceParameterFlow.run(this)) return
+
     val superMethods = checkSuperMethods(callable, emptyList(), RefactoringBundle.message("to.refactor"))
     val targetCallable = superMethods.firstOrNull() ?: return
 
     if (!targetCallable.canRefactorElement()) {
-        val unmodifiableFileName = targetCallable.containingFile?.name
-        val message = RefactoringBundle.message("refactoring.cannot.be.performed") + "\n" +
-                KotlinBundle.message(
-                    "error.hint.cannot.modify.0.declaration.from.1.file",
-                    DescriptiveNameUtil.getDescriptiveName(targetCallable),
-                    unmodifiableFileName!!,
-                )
+        val message = RefactoringBundle.message("refactoring.cannot.be.performed") + "\n" + createCannotModifyMessage(targetCallable)
         CommonRefactoringUtil.showErrorHint(callable.project, editor, message, CommonBundle.getErrorTitle(), INTRODUCE_PARAMETER)
         return
     }
@@ -535,17 +576,7 @@ fun IntroduceParameterDescriptor<KtNamedDeclaration>.performRefactoring(editor: 
             typeReference.type.asPsiType(targetCallable, true)
         }
 
-        val newParam = ParameterInfoImpl.create(-1).withName(newParameterName).withType(psiType)
-        val newParameters = ParameterInfoImpl.fromMethod(targetCallable) + newParam
-        object : ChangeSignatureProcessor(
-            targetCallable.project,
-            targetCallable,
-            false,
-            null,
-            targetCallable.name,
-            targetCallable.returnType,
-            newParameters
-        ) {
+        object : ChangeSignatureProcessor(targetCallable.project, createJavaChangeInfo(targetCallable, psiType)) {
             override fun performRefactoring(usages: Array<out UsageInfo?>) {
                 super.performRefactoring(usages)
                 occurrencesToReplace.forEach {
@@ -557,6 +588,39 @@ fun IntroduceParameterDescriptor<KtNamedDeclaration>.performRefactoring(editor: 
 
     if (targetCallable !is KtNamedDeclaration) return
 
+    val changeInfo = createChangeInfo(targetCallable)
+
+    object : KotlinChangeSignatureProcessor(targetCallable.project, changeInfo) {
+        override fun performRefactoring(usages: Array<out UsageInfo?>) {
+            super.performRefactoring(usages)
+            occurrencesToReplace.forEach {
+                occurrenceReplacer(it)
+            }
+        }
+    }.run()
+}
+
+/**
+ * The message that the declaration [target], such as a method of a library, cannot be changed: "Cannot modify 'run() of interface
+ * java.lang.Runnable' declaration from 'Runnable.class' file".
+ */
+internal fun createCannotModifyMessage(target: PsiElement): @DialogMessage String =
+    KotlinBundle.message("error.hint.cannot.modify.0.declaration.from.1.file", DescriptiveNameUtil.getDescriptiveName(target), target.containingFile.name)
+
+/**
+ * The change of the signature of the Java base declaration [base] that [performRefactoring] gives to the Java change signature: [base]
+ * gets the new parameter of [psiType] at the end, with no default value, and keeps its parameters.
+ */
+internal fun IntroduceParameterDescriptor<KtNamedDeclaration>.createJavaChangeInfo(base: PsiMethod, psiType: PsiType?): JavaChangeInfo {
+    val newParameter = ParameterInfoImpl.create(-1).withName(newParameterName).withType(psiType)
+    val returnType = base.returnType?.let { CanonicalTypes.createTypeWrapper(it) }
+    return JavaChangeInfoImpl.generateChangeInfo(
+        base, false, true, null, base.name, returnType, ParameterInfoImpl.fromMethod(base) + newParameter, null, null, null,
+    )
+}
+
+/** The change of the signature of [targetCallable] that [performRefactoring] gives to the Kotlin change signature. */
+internal fun IntroduceParameterDescriptor<KtNamedDeclaration>.createChangeInfo(targetCallable: KtNamedDeclaration): KotlinChangeInfo {
     val methodDescriptor = KotlinMethodDescriptor((targetCallable as? KtClass)?.primaryConstructor ?: targetCallable)
     val changeInfo = KotlinChangeInfo(methodDescriptor)
 
@@ -602,14 +666,7 @@ fun IntroduceParameterDescriptor<KtNamedDeclaration>.performRefactoring(editor: 
 
     changeInfo.addParameter(parameterInfo, targetParameterIndex)
 
-    object : KotlinChangeSignatureProcessor(targetCallable.project, changeInfo) {
-        override fun performRefactoring(usages: Array<out UsageInfo?>) {
-            super.performRefactoring(usages)
-            occurrencesToReplace.forEach {
-                occurrenceReplacer(it)
-            }
-        }
-    }.run()
+    return changeInfo
 }
 
 open class KotlinFirIntroduceLambdaParameterHandler(

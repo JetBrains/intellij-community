@@ -1,0 +1,7 @@
+fun foo(a: Int, i: Int): Int {
+    return a + i
+}
+
+fun bar() {
+    foo(2, 1)
+}

@@ -15,6 +15,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.parents
 import com.intellij.refactoring.util.CommonRefactoringUtil
 import com.intellij.util.SmartList
+import org.jetbrains.annotations.Nls
 import org.jetbrains.kotlin.idea.base.psi.dropCurlyBracketsIfPossible
 import org.jetbrains.kotlin.idea.base.psi.unifier.KotlinPsiRange
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
@@ -157,7 +158,7 @@ fun calculateAnchorForExpressions(commonParent: PsiElement, commonContainer: Psi
     return commonContainer.allChildren.lastOrNull { it.textRange.contains(startOffset) } as? KtElement
 }
 
-fun validateExpressionElements(elements: List<PsiElement>): String? {
+fun validateExpressionElements(elements: List<PsiElement>): @Nls String? {
     if (elements.any { it is KtConstructor<*> || it is KtParameter || it is KtTypeAlias || it is KtPropertyAccessor || it is KtFunction && !it.isLocal && it.parent?.parent !is KtScript }) {
         return KotlinBundle.message("text.refactoring.is.not.applicable.to.this.code.fragment")
     }

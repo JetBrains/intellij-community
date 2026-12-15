@@ -1,0 +1,9 @@
+interface I {
+    void m(int i);
+}
+
+class J implements I {
+    @Override
+    public void m(int i) {
+    }
+}

@@ -1,0 +1,5 @@
+enum class E(i: Int = 1) {
+    A(), B();
+
+    val n = i
+}

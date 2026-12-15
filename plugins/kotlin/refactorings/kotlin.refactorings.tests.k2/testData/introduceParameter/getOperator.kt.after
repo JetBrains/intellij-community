@@ -1,0 +1,11 @@
+// WITH_DEFAULT_VALUE: false
+
+class V(val x: Int) {
+    operator fun get(a: Int, i: Int): Int {
+        return x + a + i
+    }
+}
+
+fun test() {
+    V(1).get(2, 1)
+}

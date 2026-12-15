@@ -1,0 +1,15 @@
+// TARGET:
+// WITH_DEFAULT_VALUE: false
+open class A(val i: Int) {
+    fun f() = i
+}
+
+class B : A(1 + 2)
+
+class C : A {
+    constructor(i: Int) : super(1 + 2)
+}
+
+fun test() {
+    A(1 + 2)
+}

@@ -1,0 +1,15 @@
+// WITH_DEFAULT_VALUE: false
+
+open class Base<T> {
+    open fun f(ts: List<T>) {
+        val p = ts
+    }
+}
+
+class Child : Base<String>() {
+    override fun f(ts: List<String>) {}
+}
+
+class GenericChild<U> : Base<U>() {
+    override fun f(ts: List<U>) {}
+}

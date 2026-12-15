@@ -223,6 +223,17 @@ fun <ListType : KtElement> replaceListPsiAndKeepDelimiters(
     newList: ListType,
     @Suppress("UNCHECKED_CAST") listReplacer: ListType.(ListType) -> ListType = { replace(it) as ListType },
     itemsFun: ListType.() -> List<KtElement>
+): ListType = replaceListPsiAndKeepDelimiters(changeInfo.newParameters.map { it.oldIndex }, originalList, newList, listReplacer, itemsFun)
+
+/**
+ * @param originalIndexes the index in the original list of each item of the new list, `-1` for an item that is new
+ */
+fun <ListType : KtElement> replaceListPsiAndKeepDelimiters(
+    originalIndexes: List<Int>,
+    originalList: ListType,
+    newList: ListType,
+    @Suppress("UNCHECKED_CAST") listReplacer: ListType.(ListType) -> ListType = { replace(it) as ListType },
+    itemsFun: ListType.() -> List<KtElement>
 ): ListType {
     originalList.children.takeWhile { it is PsiErrorElement }.forEach { it.delete() }
 
@@ -232,7 +243,6 @@ fun <ListType : KtElement> replaceListPsiAndKeepDelimiters(
     val newCount = newParameters.size
 
     val commonCount = min(oldCount, newCount)
-    val originalIndexes = changeInfo.newParameters.map { it.oldIndex }
     val keepComments = originalList.allChildren.any { it is PsiComment } &&
             oldCount > commonCount && originalIndexes == originalIndexes.sorted()
     if (!keepComments) {

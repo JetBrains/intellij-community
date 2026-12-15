@@ -1,0 +1,8 @@
+// WITH_DEFAULT_VALUE
+fun foo(a: Int, i: Int = 1): Int {
+    return a + i
+}
+
+fun bar() {
+    foo(2)
+}

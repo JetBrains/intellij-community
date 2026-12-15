@@ -1,0 +1,9 @@
+open class Base {
+    open fun foo(a: Int, i: Int): Int = a
+}
+
+class Derived : Base() {
+    override fun foo(a: Int, i: Int): Int = a + i
+}
+
+fun bar(b: Base) = b.foo(2, 1)

@@ -1,0 +1,6 @@
+// CHANGED_NAME: greeting
+fun foo(greeting: String): String {
+    return greeting + "!"
+}
+
+fun bar() = foo("hello")

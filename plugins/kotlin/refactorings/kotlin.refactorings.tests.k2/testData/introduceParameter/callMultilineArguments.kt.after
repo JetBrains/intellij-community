@@ -1,0 +1,13 @@
+// WITH_DEFAULT_VALUE: false
+
+fun foo(a: Int, b: Int, i: Int) {
+    val p = i
+}
+
+fun test() {
+    foo(
+        1,
+        2,
+        42
+    )
+}

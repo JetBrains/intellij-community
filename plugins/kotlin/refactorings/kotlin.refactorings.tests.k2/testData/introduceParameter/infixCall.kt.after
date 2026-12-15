@@ -1,0 +1,12 @@
+// WITH_DEFAULT_VALUE: false
+
+class V(val x: Int) {
+    infix fun add(o: V, i: Int): V {
+        return V(x + o.x + i)
+    }
+}
+
+fun test() {
+    V(1) add V(2)
+    V(1).add(V(2), 1)
+}

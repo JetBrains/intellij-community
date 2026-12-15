@@ -1,0 +1,7 @@
+// WITH_DEFAULT_VALUE: false
+
+enum class E(i: Int) {
+    A(1), B(1);
+
+    val n = i
+}

@@ -8,6 +8,7 @@ import com.intellij.refactoring.changeSignature.ChangeInfo
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolVisibility
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
+import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.psiUtil.allChildren
 
 interface KotlinChangeInfoBase: ChangeInfo {
@@ -44,24 +45,38 @@ interface KotlinChangeInfoBase: ChangeInfo {
             return signatureParameters[0].getDeclarationSignature(inheritedCallable, baseFunction, isInherited).text
         }
 
-        return buildString {
-            val indices = signatureParameters.indices
-            val lastIndex = indices.last
-            indices.forEach { index ->
-                val parameter = signatureParameters[index].getDeclarationSignature(inheritedCallable, baseFunction, isInherited)
-                if (index == lastIndex) {
-                    append(parameter.text)
-                } else {
-                    val lastCommentsOrWhiteSpaces =
-                        parameter.allChildren.toList().reversed().takeWhile { it is PsiComment || it is PsiWhiteSpace }
-                    if (lastCommentsOrWhiteSpaces.any { it is PsiComment }) {
-                        val commentsText = lastCommentsOrWhiteSpaces.reversed().joinToString(separator = "") { it.text }
-                        lastCommentsOrWhiteSpaces.forEach { it.delete() }
-                        append("${parameter.text},$commentsText\n")
-                    } else {
-                        append("${parameter.text}, ")
-                    }
-                }
+        return joinParametersKeepingTrailingComments(signatureParameters.map {
+            it.getDeclarationSignature(inheritedCallable, baseFunction, isInherited)
+        })
+    }
+}
+
+/**
+ * Joins the texts of [parameters] with `, `. The comments at the end of a parameter that is not the last go after its comma, followed by
+ * a line break, and are deleted from that parameter.
+ *
+ * For example, `val a: String // parameter comment` and `i: Int = 1` give:
+ * ```
+ * val a: String, // parameter comment
+ * i: Int = 1
+ * ```
+ */
+internal fun joinParametersKeepingTrailingComments(parameters: List<KtParameter>): String = buildString {
+    val indices = parameters.indices
+    val lastIndex = indices.last
+    indices.forEach { index ->
+        val parameter = parameters[index]
+        if (index == lastIndex) {
+            append(parameter.text)
+        } else {
+            val lastCommentsOrWhiteSpaces =
+                parameter.allChildren.toList().reversed().takeWhile { it is PsiComment || it is PsiWhiteSpace }
+            if (lastCommentsOrWhiteSpaces.any { it is PsiComment }) {
+                val commentsText = lastCommentsOrWhiteSpaces.reversed().joinToString(separator = "") { it.text }
+                lastCommentsOrWhiteSpaces.forEach { it.delete() }
+                append("${parameter.text},$commentsText\n")
+            } else {
+                append("${parameter.text}, ")
             }
         }
     }

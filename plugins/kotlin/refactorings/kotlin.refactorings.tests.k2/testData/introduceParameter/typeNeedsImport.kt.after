@@ -1,0 +1,11 @@
+import java.io.File
+
+// WITH_DEFAULT_VALUE: false
+
+fun foo(file: File) {
+    val p = file
+}
+
+fun test() {
+    foo(java.io.File("a"))
+}

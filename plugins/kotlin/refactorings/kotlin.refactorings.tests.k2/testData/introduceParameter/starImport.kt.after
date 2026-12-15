@@ -1,0 +1,12 @@
+// WITH_DEFAULT_VALUE: false
+
+import a.*
+
+fun test(n: Int, foo: Foo): Int {
+    val f = foo
+    return n
+}
+
+fun bar() {
+    test(1, Foo())
+}

@@ -1,0 +1,9 @@
+// WITH_DEFAULT_VALUE: false
+
+class A(i: Int) {
+    val a = i
+}
+
+fun test(): A {
+    return A(1 + 2)
+}

@@ -1,0 +1,12 @@
+// WITH_DEFAULT_VALUE: false
+
+/**
+ * Adds one, see [foo].
+ */
+fun foo(a: Int, i: Int): Int {
+    return a + i
+}
+
+fun test() {
+    foo(2, 1)
+}

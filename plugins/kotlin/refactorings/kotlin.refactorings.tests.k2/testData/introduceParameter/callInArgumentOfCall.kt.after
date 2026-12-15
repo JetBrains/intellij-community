@@ -1,0 +1,9 @@
+// WITH_DEFAULT_VALUE: false
+
+fun f(a: Int, i: Int): Int {
+    return a + i
+}
+
+fun test() {
+    f(f(0, 1), 1)
+}

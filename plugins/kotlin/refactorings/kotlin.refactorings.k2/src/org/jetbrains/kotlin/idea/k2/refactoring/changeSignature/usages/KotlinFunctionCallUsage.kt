@@ -602,11 +602,18 @@ internal class KotlinFunctionCallUsage(
         }
     }
 
-    @OptIn(KaAllowAnalysisOnEdt::class, KaAllowAnalysisFromWriteAction::class)
-    private fun substituteReferences(
+    /**
+     * [expression] with each reference of [referenceMap] replaced by the argument of this call for its parameter, see
+     * [KotlinParameterInfo.defaultValueParameterReferences]. A physical argument that [needSeparateVariable] is given to
+     * [separateVariable], whose result replaces the reference.
+     *
+     * @param separateVariable by default, introduces a variable for the argument before the call and returns its name
+     */
+    internal fun substituteReferences(
         expression: KtExpression,
         referenceMap: MutableMap<PsiReference, Int>,
-        psiFactory: KtPsiFactory
+        psiFactory: KtPsiFactory,
+        separateVariable: (KtExpression) -> KtExpression = { introduceVariable(it, psiFactory) },
     ): KtExpression {
         if (referenceMap.isEmpty()) return expression
 
@@ -618,19 +625,7 @@ internal class KotlinFunctionCallUsage(
 
         val nameCounterpartMap = createNameCounterpartMap(expression, newExpression)
 
-
-        fun needSeparateVariable(element: PsiElement): Boolean {
-            return when (element) {
-                is KtConstantExpression, is KtThisExpression, is KtSimpleNameExpression -> false
-                is KtBinaryExpression if OperatorConventions.ASSIGNMENT_OPERATIONS.contains(element.operationToken) -> true
-                is KtUnaryExpression if OperatorConventions.INCREMENT_OPERATIONS.contains(element.operationToken) -> true
-                is KtCallExpression -> element.calleeExpression?.mainReference?.resolve() is KtConstructor<*>
-                else -> element.children.any { needSeparateVariable(it) }
-            }
-        }
-
         fun separateVariableIfNeeded(argumentExpression: KtExpression): KtExpression {
-            var result = argumentExpression
             if (argumentExpression.isPhysical &&  //don't create variable for default value expression
                 needSeparateVariable(argumentExpression)
                 && PsiTreeUtil.getNonStrictParentOfType(
@@ -640,19 +635,9 @@ internal class KotlinFunctionCallUsage(
                     KtParameter::class.java
                 ) == null
             ) {
-                allowAnalysisFromWriteAction {
-                    allowAnalysisOnEdt {
-                        K2IntroduceVariableHandler.collectCandidateTargetContainersAndDoRefactoring(
-                            project, null, argumentExpression,
-                            isVar = false,
-                            occurrencesToReplace = listOf(argumentExpression),
-                            onNonInteractiveFinish = {
-                                result = psiFactory.createExpression(it.name!!)
-                            })
-                    }
-                }
+                return separateVariable(argumentExpression)
             }
-            return result
+            return argumentExpression
         }
 
         val varargArrays = mutableMapOf<Int, KtExpression?>()
@@ -728,6 +713,23 @@ internal class KotlinFunctionCallUsage(
         return qualified to selector
     }
 
+    @OptIn(KaAllowAnalysisOnEdt::class, KaAllowAnalysisFromWriteAction::class)
+    private fun introduceVariable(argumentExpression: KtExpression, psiFactory: KtPsiFactory): KtExpression {
+        var result = argumentExpression
+        allowAnalysisFromWriteAction {
+            allowAnalysisOnEdt {
+                K2IntroduceVariableHandler.collectCandidateTargetContainersAndDoRefactoring(
+                    project, null, argumentExpression,
+                    isVar = false,
+                    occurrencesToReplace = listOf(argumentExpression),
+                    onNonInteractiveFinish = {
+                        result = psiFactory.createExpression(it.name!!)
+                    })
+            }
+        }
+        return result
+    }
+
     /**
      * The array of the arguments of the vararg parameter [parameterIndex], which a reference to the parameter stands for; null if the
      * parameter is not a vararg one. Each argument goes through [separateVariableIfNeeded] first. For example, `foo(1, 2)` and `foo(*a)` of
@@ -763,7 +765,18 @@ internal class KotlinFunctionCallUsage(
     }
 }
 
-private val VARARG_ARRAY_TYPE_KEY: Key<Boolean> = Key.create("VARARG_ARRAY_TYPE")
+internal val VARARG_ARRAY_TYPE_KEY: Key<Boolean> = Key.create("VARARG_ARRAY_TYPE")
+
+/** Whether an argument [element], which the new value of a call uses, is written into a variable before the call. */
+internal fun needSeparateVariable(element: PsiElement): Boolean {
+    return when (element) {
+        is KtConstantExpression, is KtThisExpression, is KtSimpleNameExpression -> false
+        is KtBinaryExpression if OperatorConventions.ASSIGNMENT_OPERATIONS.contains(element.operationToken) -> true
+        is KtUnaryExpression if OperatorConventions.INCREMENT_OPERATIONS.contains(element.operationToken) -> true
+        is KtCallExpression -> element.calleeExpression?.mainReference?.resolve() is KtConstructor<*>
+        else -> element.children.any { needSeparateVariable(it) }
+    }
+}
 
 /**
  * The function that makes the array of a vararg parameter of the declared element type [declaredType] and the element type [elementType]

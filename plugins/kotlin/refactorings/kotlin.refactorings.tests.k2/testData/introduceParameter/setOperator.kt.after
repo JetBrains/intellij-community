@@ -1,0 +1,13 @@
+// WITH_DEFAULT_VALUE: false
+
+class V {
+    var x = 0
+
+    operator fun set(a: Int, b: Int, i: Int) {
+        x = a + b + i
+    }
+}
+
+fun test() {
+    V().set(2, 3, 1)
+}

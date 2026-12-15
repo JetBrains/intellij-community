@@ -1,0 +1,5 @@
+class A(i: Int) {
+    val a = i
+}
+
+fun bar() = A(1)

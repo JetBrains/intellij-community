@@ -1,0 +1,10 @@
+// WITH_DEFAULT_VALUE: false
+
+fun f(a: Int, i: Int): Int {
+    if (a > 10) return 0
+    return f(a + 1, a + 1 + 1)
+}
+
+fun test() {
+    f(0, 0 + 1)
+}

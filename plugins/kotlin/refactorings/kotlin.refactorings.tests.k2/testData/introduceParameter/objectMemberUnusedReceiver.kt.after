@@ -1,0 +1,15 @@
+// WITH_DEFAULT_VALUE: false
+
+class A(val n: Int)
+
+object O {
+    fun foo(i: Int): Int {
+        return i
+    }
+}
+
+fun test(a: A) {
+    with(O) {
+        foo(a.n + 1)
+    }
+}

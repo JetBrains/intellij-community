@@ -1,0 +1,6 @@
+fun foo(string: String): String {
+    val x = string
+    return string + x
+}
+
+fun bar() = foo("hello")

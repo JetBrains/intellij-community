@@ -1,0 +1,6 @@
+// WITH_DEFAULT_VALUE: false
+fun foo(vararg a: Int, i: Int): Int = i
+
+fun test(arr: IntArray) {
+    foo(*arr, 42)
+}

@@ -1,0 +1,7 @@
+// WITH_DEFAULT_VALUE: false
+
+open class K {
+    open fun foo(a: Int, i: Int): Int {
+        return a + i
+    }
+}

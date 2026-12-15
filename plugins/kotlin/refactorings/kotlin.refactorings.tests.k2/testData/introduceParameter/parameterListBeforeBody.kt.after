@@ -1,0 +1,8 @@
+// WITH_DEFAULT_VALUE: false
+fun foo(a: Int, i: Int){
+    val b = i
+}
+
+fun test() {
+    foo(2, 1)
+}

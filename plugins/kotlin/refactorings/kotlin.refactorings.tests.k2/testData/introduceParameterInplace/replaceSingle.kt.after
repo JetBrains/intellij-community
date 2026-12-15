@@ -1,0 +1,7 @@
+// SINGLE_REPLACE
+fun foo(string: String): String {
+    val x = string
+    return "hello" + x
+}
+
+fun bar() = foo("hello")

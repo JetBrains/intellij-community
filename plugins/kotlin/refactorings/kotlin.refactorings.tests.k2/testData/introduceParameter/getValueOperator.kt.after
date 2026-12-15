@@ -1,0 +1,13 @@
+// WITH_DEFAULT_VALUE: false
+
+import kotlin.reflect.KProperty
+
+class D {
+    fun getValue(owner: Any?, property: KProperty<*>, i: Int): Int {
+        return owner.hashCode() + property.name.length + i
+    }
+}
+
+fun test(property: KProperty<*>) {
+    D().getValue(null, property, 1)
+}

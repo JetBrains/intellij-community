@@ -1,0 +1,6 @@
+// WITH_DEFAULT_VALUE: false
+fun greet(name: String, string: String) = "Hello, $string!"
+
+fun test() {
+    greet("x", "World")
+}

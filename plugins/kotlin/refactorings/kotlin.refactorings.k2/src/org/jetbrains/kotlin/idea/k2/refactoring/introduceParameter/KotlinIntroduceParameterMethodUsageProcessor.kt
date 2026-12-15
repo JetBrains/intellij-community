@@ -101,7 +101,7 @@ class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsa
      * method, static imports included.
      */
     private fun convertInitializer(data: IntroduceParameterData): KotlinInitializer? {
-        val initializer = data.parameterInitializer.expression as? PsiExpression ?: return null
+        val initializer = data.parameterInitializer?.expression as? PsiExpression ?: return null
         val parameterList = data.methodToReplaceIn.parameterList
         val removedRanges = mutableListOf<TextRange>()
         val javaOffsetToParameterIndex = mutableMapOf<Int, Int>()
@@ -119,7 +119,8 @@ class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsa
                 }
                 is PsiReferenceExpression if element.qualifierExpression == null -> when (val target = element.resolve()) {
                     is PsiParameter -> {
-                        val index = parameterList.getParameterIndex(target).takeIf { it >= 0 } ?: return null
+                        if (target.parent != parameterList) return null
+                        val index = parameterList.getParameterIndex(target)
                         javaOffsetToParameterIndex[element.textRange.startOffset] = index
                     }
                     is PsiLocalVariable, is PsiField, is PsiMethod -> return null

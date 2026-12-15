@@ -1,0 +1,14 @@
+// WITH_DEFAULT_VALUE: false
+open class A {
+    constructor(i: Int) {
+        val b = i
+    }
+}
+
+class B : A {
+    constructor(i: Int) : super(1 + 2)
+}
+
+fun test() {
+    A(1 + 2)
+}
