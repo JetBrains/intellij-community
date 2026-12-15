@@ -132,9 +132,9 @@ answer. Same shape on attributes (`HtmlAttributeSymbolDescriptorsProvider.kt:43-
 the pre-existing `CssElementDescriptorProviderImpl` registered with **`order="last"`** as the
 guaranteed fallback (lines 235-236). Standard property/pseudo-class/function knowledge comes from
 `CssElementDescriptorFactory2`, itself sourced from webref-derived XML schema files
-(`syntax-data/webref/*.xml`), entirely independent of Web Types. The bundled
-`plugins/css/backend/resources/web-types/css.web-types.json` is only ~330 lines (units + a
-catch-all class pattern) — it does **not** enumerate the standard CSS property list.
+(`syntax-data/webref/*.xml`), entirely independent of Web Types. The static symbols in
+`plugins/css/backend/src/com/intellij/polySymbols/css/CssStaticSymbols.kt` hold only the units and a
+catch-all class pattern. They do **not** enumerate the standard CSS property list.
 
 **Plain JS/TS resolution is still the classic engine**: `TypeScriptReferenceExpressionResolver.resolve()`
 (`plugins/JavaScriptLanguage/javascript-backend/.../TypeScriptReferenceExpressionResolver.kt:47-96`)
@@ -228,8 +228,9 @@ selector resolution + Web Types instead).
 (`Angular2SymbolQueryScopeContributor`); `queryConfigurator`; `queryResultsCustomizerFactory` ×2
 (base + Forms); 6 `psiReferenceProvider`s (selectors, directive-property literals, block/block-param
 refs, template-binding keys); 5 `declarationProvider`s; `psiLinkedSymbolProvider`
-(`Angular2PsiLinkedPolySymbolProvider`); `highlightingCustomizer`; 18+ `webTypes` (one per Angular
-version, plus `angular-base`, `angular-hacks`, `hammerjs`, `ionic-angular`).
+(`Angular2PsiLinkedPolySymbolProvider`); `highlightingCustomizer`. The static symbols are Kotlin
+static web symbols, one scope per version range, in `angular-common/src/org/angular2/web/`. They
+replace the 18 web-types files of WEB-81042. See [static-web-symbols.md](static-web-symbols.md).
 
 **How components and directives become symbols**: pre-modeled as a full domain graph in
 `entities/` (`Angular2ClassBasedComponent`/`Angular2ClassBasedDirective`/`Angular2Pipe`, `Angular2DirectiveProperty`,
@@ -250,7 +251,7 @@ variant** (`@Input('alias')`, kebab-case attribute form, banana-in-a-box binding
 the class field would silently degrade to a literal-name text search and miss aliased template
 usages. See [query-model.md](query-model.md) for the general mechanism.
 
-**Custom-event pattern**: Angular's *own* `js/ng-custom-events` usage in `angular-base@0.0.0.web-types.json`
+**Custom-event pattern**: Angular's *own* `js/ng-custom-events` usage in `Angular2StaticSymbolDefinitions.kt`
 covers extended key-event modifiers (`(keydown.control.shift.enter)`), not `.prevent`/`.stop` — that
 exact modifier pair appears only in a **test fixture**
 (`contrib/Angular/angular-tests/testData/highlighting/customUserEvents/custom-user-events.web-types.json`).

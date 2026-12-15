@@ -88,7 +88,8 @@ rule has the lowest total):
 
 The package managers of the next section compute the proximity of the package manager rule kinds.
 
-Web Types shipping a context rule are registered at EP `com.intellij.polySymbols.webTypes`
+A plugin does not bundle a new web-types file for a context rule. Use `PolyContextRulesProvider.create`
+of the next section. Web Types shipping a context rule are registered at EP `com.intellij.polySymbols.webTypes`
 (currently Node Package Manager only, requires the JS plugin) with two naming strategies: set the
 `name` property of the file to the real npm package if the rule should trigger on that package's
 presence, or use an arbitrary name + `enableByDefault="true"` if it should always apply.

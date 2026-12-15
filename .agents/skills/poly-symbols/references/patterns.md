@@ -25,9 +25,10 @@ interface PolySymbolWithPattern : PolySymbol { val pattern: PolySymbolPattern }
 Matching produces a `PolySymbolMatch` (a `CompositePolySymbol`) whose `nameSegments` is a list of
 `PolySymbolNameSegment`, each describing a name range that may itself reference other symbols and
 carry a `MatchProblem` (`UNKNOWN_SYMBOL`, `MISSING_REQUIRED_PART`, `DUPLICATE`). Programmatic
-pattern creation is possible via the DSL below, but **Web Types JSON is the usual approach** for
-static vocabularies — see [web-types.md](web-types.md) for the JSON shape, which mirrors this DSL
-almost 1:1 (`template`/`items`/`delegate`/`repeat`/`required`).
+pattern creation uses the DSL below. A static symbol of a plugin sets it with `pattern { }` of
+[static-web-symbols.md](static-web-symbols.md), and `items(KIND)` resolves the symbols of a kind.
+The JSON shape of [web-types.md](web-types.md) mirrors this DSL almost 1:1
+(`template`/`items`/`delegate`/`repeat`/`required`).
 
 ## The pattern DSL
 
@@ -118,8 +119,8 @@ conditionality without any code.
 `"delegate"`: `"/html/vue-directives/on"` for `@`, `"/html/vue-directives/bind"` for `:`.
 
 Angular's analogous microsyntax — extended key-event modifiers (`(keydown.control.shift.enter)`) —
-is also Web Types-declared, under the `js/ng-custom-events` kind
-(`angular-base@0.0.0.web-types.json`). A companion test fixture
+uses the `js/ng-custom-events` kind. The plugin defines it in Kotlin, in
+`Angular2StaticSymbolDefinitions.kt`. A companion test fixture
 (`contrib/Angular/angular-tests/testData/highlighting/customUserEvents/`) demonstrates that *any*
 library can add its own event-modifier microsyntax purely via a `js/ng-custom-events` Web Types
 contribution — no Kotlin required — and get full validation ("Unrecognized modifier"/"Unrecognized
@@ -161,4 +162,5 @@ kind for `formControlName="..."` (see [case-studies.md](case-studies.md#angular)
 ## Related
 
 - [Query model](query-model.md) — how a matched pattern's segments interact with the scope stack (`queryScope` chaining).
+- [Static web symbols](static-web-symbols.md): the Kotlin DSL that sets the patterns of the static symbols of a plugin.
 - [Web Types](web-types.md) — the declarative JSON equivalent of this DSL, and how it's loaded.

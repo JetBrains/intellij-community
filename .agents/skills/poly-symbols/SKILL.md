@@ -73,7 +73,8 @@ symbols of unexpected classes contributed by some 3rd party plugins.
 | `PsiLinkedPolySymbol` | A symbol backed 1:1 by a real `PsiElement` — gets declarations/navigation/find-usages "for free" |
 | `ReferencingPolySymbol` | Utility: makes one symbol kind stand in for/alias another kind |
 | `PolyContext` | Gates scopes/configurators. A general-purpose context API: see **[PolyContext](references/poly-context.md)** |
-| Web Types | Static JSON symbol definitions — see **[references/web-types.md](references/web-types.md)** |
+| `staticWebSymbols` / `StaticWebSymbolLibrary` | Static symbols of a plugin in Kotlin, in place of a bundled web-types file — see **[references/static-web-symbols.md](references/static-web-symbols.md)** |
+| Web Types | Static JSON symbol definitions of libraries and projects — see **[references/web-types.md](references/web-types.md)** |
 
 ## The rule: PolySymbols is additive, not automatically authoritative
 
@@ -126,8 +127,10 @@ assume the platform will pick one for you.
    `PolySymbolsCompletionProviderBase` and calls `queryExecutor.codeCompletionQuery(...)`.
 6. **Optional**: `PolySymbolQueryConfigurator` for context rules/name-conversion rules;
    `PolySymbolQueryResultsCustomizerFactory` to post-filter/remap query results;
-   `polySymbols.webTypes` if standard-library symbols can be shipped as static JSON instead of code
-   (see [references/web-types.md](references/web-types.md)); a `PolySymbolFramework`
+   `staticWebSymbols` for a fixed vocabulary of the plugin, with a scope contributor and
+   `PolyContextRulesProvider.create` for its context rules (see
+   [references/static-web-symbols.md](references/static-web-symbols.md)). Do not bundle a new
+   web-types file at `polySymbols.webTypes`. Add a `PolySymbolFramework`
    (`polySymbols.framework`) + `PolyContextProvider` (`polySymbols.context`) if you're introducing a
    new framework identity (see [PolyContext](references/poly-context.md)).
 7. Use `PolySymbolWithPattern`/the pattern DSL when the language/framework layers a microsyntax on
@@ -161,6 +164,7 @@ Load only when needed:
 - [Query model](references/query-model.md) — query executor, scopes, contributors, configurators, declarations, references, completion, search/rename/nav hookups.
 - [Patterns](references/patterns.md) — the pattern DSL, `PolySymbolMatch`/name segments, `ReferencingPolySymbol`, the Vue directive worked example.
 - [Case studies](references/case-studies.md) — GDScript, JS/TS/HTML/CSS, Vue, Angular, in depth.
+- [Static web symbols](references/static-web-symbols.md): the Kotlin DSL for the fixed vocabulary of a plugin, in place of a bundled web-types file.
 - [Web Types](references/web-types.md) — static JSON symbol definitions.
 - [PolyContext](references/poly-context.md): feature gating and environment detection with `PolyContext`, `PolyContextProvider`, context rules and `.ws-context`. Read it for an "is feature X relevant here" check, also outside web frameworks.
 - [Testing](references/testing.md) — writing tests for a PolySymbols integration: the `PolySymbolsTestCase` hierarchy, the `PolySymbolsTestUtil.kt` cheat sheet, feature-by-feature recipes.

@@ -6,6 +6,11 @@ IDE-agnostic (schema published on GitHub / JSON Schema Store).
 
 ## When to use Web Types vs. a hand-written `PolySymbolScope`
 
+**A plugin does not bundle a new web-types file.** For the fixed vocabulary of a plugin, use the
+Kotlin DSL of [static-web-symbols.md](static-web-symbols.md). The platform parses each bundled
+web-types file in each project. WEB-81057 tracks the removal of the bundled files. Web Types stays
+the format of a library in `node_modules` and of the project itself.
+
 Use Web Types for **static, enumerable vocabularies** — a fixed list of components/attributes/
 properties/events, or a microsyntax pattern that doesn't depend on runtime source analysis. Use a
 hand-written `PolySymbolScope`/`PolySymbolQueryScopeContributor` (see
@@ -65,11 +70,10 @@ Three mechanisms:
   library Web Types (see [case-studies.md](case-studies.md#jsts-html-css)).
 - **Local project**: the same `"web-types"` field, usable directly in the project's own
   `package.json`.
-- **IDE plugin**: register at EP `com.intellij.polySymbols.webTypes`
+- **IDE plugin** (legacy): register at EP `com.intellij.polySymbols.webTypes`
   (`source` = resource path, `enableByDefault` = whether it's active without a matching dependency).
-  Real examples: `plugins/css/backend/resources/web-types/css.web-types.json`,
-  `contrib/vuejs/vuejs-backend/resources/web-types/vue@3.5.0.web-types.json`,
-  `contrib/Angular/.../web-types/angular-base@0.0.0.web-types.json`.
+  Do not add a new registration. Use [static-web-symbols.md](static-web-symbols.md). Remaining
+  example: `contrib/vuejs/vuejs-backend/resources/web-types/vue@3.5.0.web-types.json`.
 
 Loading pipeline: `WebTypesDefinitionsEP`
 (`community/platform/polySymbols/web/src/com/intellij/polySymbols/webTypes/impl/WebTypesDefinitionsEP.kt`)
@@ -95,7 +99,7 @@ framework's PolySymbols integration defines behavior for that kind.
 
 ### Framework-specific kinds
 
-- **Angular** — set `"framework": "angular"`. `js/ng-custom-events` contributes pattern-based
+- **Angular** — set `"framework": "angular"`. The plugin defines its own symbols in Kotlin. `js/ng-custom-events` contributes pattern-based
   custom event symbols with modifiers (event-binding syntax like `(click.prevent.stop)`) — see the
   worked example and the important caveat about which modifiers are Angular's own vs. test-fixture
   demonstration in [patterns.md](patterns.md).
@@ -107,5 +111,6 @@ framework's PolySymbols integration defines behavior for that kind.
 
 ## Related
 
+- [static-web-symbols.md](static-web-symbols.md): the Kotlin replacement of a bundled web-types file.
 - [poly-context.md](poly-context.md): `contexts-config` inside a Web Types file gates when its symbols are active.
 - Official docs: [Web Types](https://plugins.jetbrains.com/docs/intellij/polysymbols-web-types.html).
