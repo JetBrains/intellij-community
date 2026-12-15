@@ -13,6 +13,7 @@ import com.intellij.platform.workspace.jps.entities.LibraryId
 import com.intellij.platform.workspace.jps.entities.LibraryTableId
 import com.intellij.platform.workspace.jps.entities.ModuleDependency
 import com.intellij.platform.workspace.jps.entities.ModuleId
+import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.junit5Tests.unit.alsoWin.pyproject.div
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PY_PROJECT_MODEL_OWNS_MODULES_KEY
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PY_PROJECT_MODEL_WRITES_MODULE_DEPENDENCIES_KEY
@@ -63,6 +64,21 @@ internal class PyProjectTomlKeptModuleTest {
     assertThat(module.dependencies).describedAs("The dependencies of the user stay").contains(library)
     assertThat(f.writtenModuleDeps("user-module")).containsExactly(BYSTANDER_JAVA)
     assertThat(f.sourceRootNames("user-module")).describedAs("The model adds the implicit source root").contains("user-module" / "src")
+  }
+
+  @Test
+  fun `a member of a workspace in a kept module names the module of the user as its workspace root`(): Unit = timeoutRunBlocking(30.seconds) {
+    val dir = f.addNonPyprojectModule("user-root", "ws")
+    val members = edtWriteAction { dir.convertDirToUvWorkspace("ws-toml") }
+
+    f.reloadProject()
+
+    val storage = f.project.workspaceModel.currentSnapshot
+    for (member in members) {
+      val workspaceRoot = storage.resolve(ModuleId(member))!!.pyProjectTomlEntity!!.participatedTools[ToolId("uv")]
+      assertThat(workspaceRoot).describedAs("The workspace root of $member").isEqualTo(ModuleId("user-root"))
+      assertThat(storage.resolve(workspaceRoot!!)).describedAs("The workspace root of $member resolves").isNotNull
+    }
   }
 
   @Test

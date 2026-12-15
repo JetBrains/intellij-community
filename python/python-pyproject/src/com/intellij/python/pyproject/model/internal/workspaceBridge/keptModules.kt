@@ -18,6 +18,8 @@ import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
+import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pyproject.model.spi.ProjectName
 import org.jetbrains.annotations.ApiStatus
 
 /** The registry key that tells whether the `pyproject.toml` model owns its modules, see [modelOwnsModules]. */
@@ -80,14 +82,21 @@ internal fun applyKeepingModules(entries: Set<PyProjectTomlBasedEntryImpl>, proj
     if (module != null) matched[entry] = module
   }
 
-  // An entry names its dependencies by the names that the model gives the entries. A kept module has the name of the user.
+  // An entry names its dependencies and workspace roots by the names that the model gives the entries. A kept module has
+  // the name of the user.
   val moduleNameOfEntry = entries.associate { entry -> entry.name.name to (matched[entry]?.name ?: entry.name.name) }
-  fun dependenciesOf(entry: PyProjectTomlBasedEntryImpl): List<String> =
-    entry.dependencies.map { moduleNameOfEntry[it.name] ?: it.name }
+  fun moduleNameOf(name: ProjectName): String = moduleNameOfEntry[name.name] ?: name.name
+  fun dependenciesOf(entry: PyProjectTomlBasedEntryImpl): List<String> = entry.dependencies.map(::moduleNameOf)
+  fun participatedToolsOf(entry: PyProjectTomlBasedEntryImpl): Map<ToolId, ModuleId?> =
+    entry.workspaceRoots.mapValues { (_, workspaceRoot) -> workspaceRoot?.let { ModuleId(moduleNameOf(it)) } }
 
   for (module in tomlModules - matched.values.toSet()) detach(module, storage)
-  for ((entry, module) in matched) keep(entry, module, dependenciesOf(entry), storage, urlManager)
-  for (entry in entries - matched.keys) addUserModule(entry, dependenciesOf(entry), project, storage, urlManager)
+  for ((entry, module) in matched) {
+    keep(entry, module, dependenciesOf(entry), participatedToolsOf(entry), storage, urlManager)
+  }
+  for (entry in entries - matched.keys) {
+    addUserModule(entry, dependenciesOf(entry), participatedToolsOf(entry), project, storage, urlManager)
+  }
 }
 
 /** Removes the [PyProjectTomlWorkspaceEntity] of every module and the roots that the model added, for a model that is off. */
@@ -99,6 +108,7 @@ private fun keep(
   entry: PyProjectTomlBasedEntryImpl,
   module: ModuleEntity,
   entryDependencies: List<String>,
+  participatedTools: Map<ToolId, ModuleId?>,
   storage: MutableEntityStorage,
   urlManager: VirtualFileUrlManager,
 ) {
@@ -122,7 +132,6 @@ private fun keep(
     }
   }
 
-  val participatedTools = buildParticipatedToolsMap(entry)
   val tomlDir = entry.tomlFile.parent.toVirtualFileUrl(urlManager)
   // The record keeps what the user removed, or the next rebuild would add it again.
   val addedSourceRoots = keptRoots + newRoots + rootsRemovedByUser
@@ -153,6 +162,7 @@ private fun keep(
 private fun addUserModule(
   entry: PyProjectTomlBasedEntryImpl,
   dependencies: List<String>,
+  participatedTools: Map<ToolId, ModuleId?>,
   project: Project,
   storage: MutableEntityStorage,
   urlManager: VirtualFileUrlManager,
@@ -167,7 +177,7 @@ private fun addUserModule(
       this.sourceRoots = sourceRoots.map { pyProjectSourceRoot(it, entitySource) }
     })
     pyProjectTomlEntity = PyProjectTomlWorkspaceEntity(
-      participatedTools = buildParticipatedToolsMap(entry),
+      participatedTools = participatedTools,
       dirWithToml = entry.tomlFile.parent.toVirtualFileUrl(urlManager),
       dependencies = dependencies,
       sourceRoots = sourceRoots,
