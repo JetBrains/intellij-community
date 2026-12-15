@@ -58,7 +58,6 @@ import com.jetbrains.python.sdk.configuration.CONDA_TOOL_ID
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
 import com.jetbrains.python.sdk.configuration.PySdkConfigurationCollector
 import com.jetbrains.python.sdk.configuration.PySdkConfigurationCollector.CondaEnvResult
 import com.jetbrains.python.sdk.configuration.findEnvOrNull
@@ -89,8 +88,6 @@ internal class PyEnvironmentYmlSdkConfiguration : PyProjectSdkConfigurationExten
     prepareSdkCreator(
       { checkManageableEnv(pyProject) }
     ) { envExists -> { createAndAddSdk(pyProject, envExists) } }
-
-  override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
 
   private suspend fun checkManageableEnv(pyProject: PyProject): EnvCheckerResult =
     withBackgroundProgress(pyProject.project, PySdkBundle.message("python.sdk.validating.environment")) {

@@ -26,7 +26,6 @@ import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.PIPENV_TOOL_ID
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
 import com.jetbrains.python.sdk.configuration.PySdkConfigurationCollector
 import com.jetbrains.python.sdk.configuration.PySdkConfigurationCollector.PipEnvResult
 import com.jetbrains.python.sdk.configuration.findEnvOrNull
@@ -65,8 +64,6 @@ internal class PyPipfileSdkConfiguration : PyProjectSdkConfigurationExtension {
     prepareSdkCreator(
       { checkManageableEnv(pyProject) }
     ) { { createAndAddSdk(pyProject) } }
-
-  override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
 
   /**
    * The pipenv environment that the entry names. For [PIPENV_DEFAULT_ENV_REF], pipenv chooses the place, as for a new

@@ -21,7 +21,6 @@ import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
 import com.jetbrains.python.sdk.configuration.PySdkConfigurationCollector
 import com.jetbrains.python.sdk.configuration.PySdkConfigurationCollector.VirtualEnvResult
 import com.jetbrains.python.sdk.configuration.prepareSdkCreator
@@ -36,8 +35,6 @@ internal class PyRequirementsTxtOrSetupPySdkConfiguration : PyProjectSdkConfigur
     prepareSdkCreator(
       { checkManageableEnv(pyProject) },
     ) { { createAndAddSdk(pyProject) } }
-
-  override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
 
   private suspend fun checkManageableEnv(pyProject: PyProject): EnvCheckerResult {
     val configFile = readAction { getRequirementsTxtOrSetupPy(pyProject) } ?: return EnvCheckerResult.CannotConfigure

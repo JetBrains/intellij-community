@@ -184,15 +184,6 @@ interface PyProjectSdkConfigurationExtension {
    */
   @CheckReturnValue
   suspend fun prepareSdkCreatorFor(pyProject: PyProject, key: PythonInterpreterKey): CreateInterpreterInfo? = null
-
-  /**
-   * Returns this extension as a [PyProjectTomlConfigurationExtension] when a tool supports configuring with
-   * pyproject.toml, or null otherwise.
-   *
-   * Callers that need to skip pyproject.toml validation should do it using
-   * [PyProjectTomlConfigurationExtension.createSdkWithoutPyProjectTomlChecks].
-   */
-  fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension?
 }
 
 

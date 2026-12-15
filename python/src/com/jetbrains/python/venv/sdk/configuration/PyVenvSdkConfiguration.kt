@@ -24,7 +24,6 @@ import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.EnvExists
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
 import com.jetbrains.python.sdk.configuration.VENV_TOOL_ID
 import com.jetbrains.python.sdk.configuration.findEnvOrNull
 import com.jetbrains.python.sdk.configuration.prepareSdkCreator
@@ -43,8 +42,6 @@ internal class PyVenvSdkConfiguration : PyProjectSdkConfigurationExtension {
     prepareSdkCreator(
       { checkManageableEnv(pyProject, venvs) }
     ) { envExists -> { setupVenv(pyProject, venvs, envExists) } }
-
-  override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
 
   /**
    * A virtual environment that the entry places at its home, see [nativeHomeOf]. An environment that no tool manages has

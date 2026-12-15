@@ -36,11 +36,10 @@ import com.jetbrains.python.project.eelDescriptor
 import com.jetbrains.python.project.getEel
 import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.add.v2.PathHolder
-import com.jetbrains.python.sdk.configuration.CheckToml
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.EnvExists
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
+import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import com.jetbrains.python.sdk.configuration.findEnvOrNull
 import com.jetbrains.python.sdk.configuration.prepareSdkCreator
 import com.jetbrains.python.sdk.createSdk
@@ -63,7 +62,7 @@ import org.jetbrains.annotations.Nls
 import java.nio.file.Path
 import kotlin.io.path.pathString
 
-internal class PyPoetrySdkConfiguration : PyProjectTomlConfigurationExtension {
+internal class PyPoetrySdkConfiguration : PyProjectSdkConfigurationExtension {
 
   companion object {
     private val LOGGER = Logger.getInstance(PyPoetrySdkConfiguration::class.java)
@@ -75,15 +74,8 @@ internal class PyPoetrySdkConfiguration : PyProjectTomlConfigurationExtension {
 
   override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? =
     prepareSdkCreator(
-      { checkManageableEnv(pyProject, true) },
+      { checkManageableEnv(pyProject) },
     ) { envExists -> { createPoetry(pyProject, envExists) } }
-
-  override suspend fun createSdkWithoutPyProjectTomlChecks(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? =
-    prepareSdkCreator(
-      { checkManageableEnv(pyProject, false) },
-    ) { envExists -> { createPoetry(pyProject, envExists) } }
-
-  override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension = this
 
   /**
    * The poetry environment that the entry names: the in-project `.venv`, or the cache environment of one Python version,
@@ -119,19 +111,14 @@ internal class PyPoetrySdkConfiguration : PyProjectTomlConfigurationExtension {
     return prepareSdkCreator({ EnvCheckerResult.EnvNotFound(intentionName) }) { { createPoetry(pyProject, envExists = false, target) } }
   }
 
-  private suspend fun checkManageableEnv(
-    pyProject: PyProject, checkToml: CheckToml,
-  ): EnvCheckerResult = reportRawProgress {
+  private suspend fun checkManageableEnv(pyProject: PyProject): EnvCheckerResult = reportRawProgress {
     it.text(PySdkBundle.message("python.sdk.validating.environment"))
     val poetryLockExists = findPoetryLock(pyProject) != null
     val pyProjectToml = withContext(Dispatchers.IO) { PyProjectToml.findPyProjectTomlFile(pyProject) }
 
-    val isPoetryProject = if (checkToml) {
-      withContext(Dispatchers.IO) {
-        pyProjectToml?.let { toml -> getPyProjectTomlForPoetry(toml.virtualFile) } != null || poetryLockExists
-      }
+    val isPoetryProject = withContext(Dispatchers.IO) {
+      pyProjectToml?.let { toml -> getPyProjectTomlForPoetry(toml.virtualFile) } != null || poetryLockExists
     }
-    else true
 
     val canManage = isPoetryProject && pyProject.getEel().toFileSystem().resolveExecutable(PoetryPyTool.getInstance()) != null
     val intentionName = PyPoetryBundle.message("sdk.set.up.poetry.environment")
@@ -144,12 +131,8 @@ internal class PyPoetrySdkConfiguration : PyProjectTomlConfigurationExtension {
       val envPath = findPoetryEnvHome(basePath).getOr { return@reportRawProgress envNotFound }
       envPath?.resolvePythonBinary()?.findEnvOrNull(intentionName) ?: envNotFound
     }
-    /**
-     * We're confident that it's a poetry project in two cases:
-     * - File poetry.lock exists
-     * - We checked pyproject.toml and there's a specific mention of poetry tool
-     */
-    else if (poetryLockExists || (isPoetryProject && checkToml)) {
+    // A poetry.lock or a `tool.poetry` table says that the project is a poetry project.
+    else if (isPoetryProject) {
       // poetry was just installed; drop the detection cache so the next lookup finds it (don't persist).
       val pathPersister: (Path) -> Unit = { _ ->
         PyExecutableCache.getInstance().invalidate(pyProject.eelDescriptor, PoetryPyTool.getInstance())

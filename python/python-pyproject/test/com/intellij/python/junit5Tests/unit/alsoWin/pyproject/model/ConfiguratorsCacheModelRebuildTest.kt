@@ -17,7 +17,6 @@ import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
 import com.jetbrains.python.sdk.configuration.prepareSdkCreator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,8 +61,6 @@ internal class ConfiguratorsCacheModelRebuildTest {
       val answer = if ("[tool.hatch." in toml) DECLARES_HATCH else DECLARES_NO_TOOL
       return prepareSdkCreator({ EnvCheckerResult.EnvNotFound(answer) }) { { Result.localizedError("never created") } }
     }
-
-    override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
   }
 
   @Test

@@ -19,7 +19,6 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
 import com.jetbrains.python.tools.sdkTools.PythonMockSdk
 import com.jetbrains.python.sdk.inspections.PyInterpreterNotificationProvider
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
@@ -126,7 +125,6 @@ class PyInterpreterInspectionTest {
     override val toolId: ToolId = ToolId("pyproject-toml-only-test-tool")
     override val potentialDependencyFiles: Set<String> = setOf(PY_PROJECT_TOML)
     override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? = null
-    override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
   }
 
   private fun createFileInModule(fileName: String, content: String): VirtualFile {

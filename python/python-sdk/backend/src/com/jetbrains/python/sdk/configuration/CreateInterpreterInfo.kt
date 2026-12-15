@@ -19,7 +19,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 
-typealias CheckToml = Boolean
 typealias EnvExists = Boolean
 
 fun interface InterpreterCreator {

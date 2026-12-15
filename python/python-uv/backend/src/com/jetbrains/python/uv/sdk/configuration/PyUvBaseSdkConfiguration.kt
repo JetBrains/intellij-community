@@ -8,7 +8,6 @@ import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
 import com.jetbrains.python.sdk.configuration.prepareSdkCreator
 
 internal class PyUvBaseSdkConfiguration : PyProjectSdkConfigurationExtension {
@@ -23,6 +22,4 @@ internal class PyUvBaseSdkConfiguration : PyProjectSdkConfigurationExtension {
     prepareSdkCreator(
       { checkManageableUvEnvBase(pyProject, venvs) }
     ) { envExists -> { createUvSdk(pyProject, venvs, envExists) } }
-
-  override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
 }

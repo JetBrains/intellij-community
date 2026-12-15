@@ -39,17 +39,16 @@ import com.jetbrains.python.project.eelDescriptor
 import com.jetbrains.python.project.getEel
 import com.jetbrains.python.project.project
 import com.jetbrains.python.sdk.add.v2.toFileSystem
-import com.jetbrains.python.sdk.configuration.CheckToml
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.EnvExists
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
+import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import com.jetbrains.python.sdk.configuration.prepareSdkCreator
 import com.jetbrains.python.util.runWithModalBlockingOrInBackground
 import org.apache.tuweni.toml.TomlTable
 import kotlin.io.path.exists
 
-internal class PyHatchSdkConfiguration : PyProjectTomlConfigurationExtension {
+internal class PyHatchSdkConfiguration : PyProjectSdkConfigurationExtension {
   companion object {
     private val LOGGER = Logger.getInstance(PyHatchSdkConfiguration::class.java)
   }
@@ -60,15 +59,8 @@ internal class PyHatchSdkConfiguration : PyProjectTomlConfigurationExtension {
 
   override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? =
     prepareSdkCreator(
-      { checkManageableEnv(pyProject, true) },
+      { checkManageableEnv(pyProject) },
     ) { envExists -> { createSdk(pyProject, envExists) } }
-
-  override suspend fun createSdkWithoutPyProjectTomlChecks(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? =
-    prepareSdkCreator(
-      { checkManageableEnv(pyProject, false) },
-    ) { envExists -> { createSdk(pyProject, envExists) } }
-
-  override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension = this
 
   /** The hatch environment that the entry names by its name, see `HatchSdkFlavor.toolEnvRefOf`. */
   override suspend fun prepareSdkCreatorFor(pyProject: PyProject, key: PythonInterpreterKey): CreateInterpreterInfo? {
@@ -83,9 +75,7 @@ internal class PyHatchSdkConfiguration : PyProjectTomlConfigurationExtension {
     ) { { createSdk(pyProject, envExists = false, envName = envName) } }
   }
 
-  private suspend fun checkManageableEnv(
-    pyProject: PyProject, checkToml: CheckToml,
-  ): EnvCheckerResult = reportRawProgress {
+  private suspend fun checkManageableEnv(pyProject: PyProject): EnvCheckerResult = reportRawProgress {
     it.text(PyHatchBundle.message("sdk.set.up.hatch.project.analysis"))
     val fileSystem = pyProject.getEel().toFileSystem()
     if (fileSystem.resolveExecutable(HatchPyTool.getInstance()) == null) {
@@ -93,7 +83,7 @@ internal class PyHatchSdkConfiguration : PyProjectTomlConfigurationExtension {
       else EnvCheckerResult.CannotConfigure
     }
     val hatchService = pyProject.baseDir.getHatchService(fileSystem).getOr { return EnvCheckerResult.CannotConfigure }
-    val canManage = if (checkToml) pyProject.declaresHatchProject() else true
+    val canManage = pyProject.declaresHatchProject()
     val intentionName = PyHatchBundle.message("sdk.set.up.hatch.environment")
     val envNotFound = EnvCheckerResult.EnvNotFound(intentionName)
 

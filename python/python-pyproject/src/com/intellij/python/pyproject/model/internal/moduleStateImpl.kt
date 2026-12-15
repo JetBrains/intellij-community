@@ -37,7 +37,7 @@ internal suspend fun PyProject.getModuleSdkStateImpl(
   // The legacy flow names the interpreter by the SDK of the module.
   val interpreter = residesOnModule.readStoredInterpreter()
   if (interpreter != null) return ModuleSdkState.HasSdk(interpreter)
-  return ModuleSdkState.NoSdk(suggestConfigInstruction(configuratorsByTool, fresh))
+  return ModuleSdkState.NoSdk(suggestConfigInstruction(fresh))
 }
 
 /**
@@ -60,10 +60,7 @@ private suspend fun PyProject.unavailableInstruction(
   return SdkForModuleConfigInstruction.CreateSdkInfoWrapper(this, info)
 }
 
-private suspend fun PyProject.suggestConfigInstruction(
-  configuratorsByTool: Map<ToolId, PyProjectSdkConfigurationExtension>,
-  fresh: Boolean,
-): SdkForModuleConfigInstruction? =
+private suspend fun PyProject.suggestConfigInstruction(fresh: Boolean): SdkForModuleConfigInstruction? =
   when (val suggestedSdk = residesOnModule.suggestSdk()) {
     is SuggestedSdk.PyProjectIndependent, null -> {
       // Both halves come from one probe, cached unless the caller asked for a live answer: asking the configurators
@@ -73,27 +70,13 @@ private suspend fun PyProject.suggestConfigInstruction(
         PyProjectConfigurators(venvs, PyProjectSdkConfigurationExtension.findAllSorted(this, venvs))
       }
       else PyProjectSdkConfigurationExtension.findAllSortedCached(this)
-      val venvs = configurators.venvs
       val bestProposalFromTools = configurators.options.firstOrNull()
       when (bestProposalFromTools?.createSdkInfo) {
         is CreateInterpreterInfo.ExistingEnv -> bestProposalFromTools
-        is CreateInterpreterInfo.WillCreateEnv, is CreateInterpreterInfo.WillInstallTool, null -> {
-          suggestedSdk?.let { suggestedSdk ->
-            val answeredByTool = configurators.options.associateBy { it.toolId }
-            configuratorsByTool
-              // First, find suggested tool that is also proposed by the fact of its venv existence
-              .filter { it.key in suggestedSdk.preferTools }
-              .firstNotNullOfOrNull { (toolId, extension) ->
-                // The probe above already asked this configurator, and its other entry point differs only by the
-                // pyproject.toml precondition that answer implies. Reuse it instead of running the tool twice.
-                answeredByTool[toolId]
-                ?: extension.asPyProjectTomlSdkConfigurationExtension()?.createSdkWithoutPyProjectTomlChecks(this, venvs)?.let {
-                  CreateSdkInfoWithTool(it, toolId)
-                }
-              }
-          } ?: bestProposalFromTools
-          // No tools or not pyproject.toml at all? Use EP as a fallback
-        }
+        // Each configurator answers by its own evidence. Among those answers, a tool that the toml names comes first.
+        is CreateInterpreterInfo.WillCreateEnv, is CreateInterpreterInfo.WillInstallTool, null ->
+          suggestedSdk?.let { suggestedSdk -> configurators.options.firstOrNull { it.toolId in suggestedSdk.preferTools } }
+          ?: bestProposalFromTools
       }?.let { SdkForModuleConfigInstruction.CreateSdkInfoWrapper(this, it) }
     }
     is SuggestedSdk.SameAs -> {

@@ -7,7 +7,6 @@ import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
-import com.jetbrains.python.sdk.configuration.PyProjectTomlConfigurationExtension
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -35,8 +34,6 @@ internal class PyRelevantNonPythonFilesTest {
       override val potentialDependencyFiles: Set<String> = setOf(LATE_DEPENDENCY_FILE)
 
       override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? = null
-
-      override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
     }
     PyProjectSdkConfigurationExtension.EP_NAME.point.registerExtension(lateConfigurator, testDisposable)
 
