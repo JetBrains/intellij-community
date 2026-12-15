@@ -7,7 +7,6 @@ import com.intellij.concurrency.Job;
 import com.intellij.concurrency.JobLauncher;
 import com.intellij.concurrency.JobLauncherImpl;
 import com.intellij.mock.MockVirtualFile;
-import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
@@ -15,7 +14,7 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.PathManagerEx;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.project.Project;
+import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.io.FileAttributes;
@@ -52,7 +51,7 @@ import com.intellij.testFramework.Timings;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.common.BazelTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
-import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ExceptionUtil;
@@ -93,9 +92,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
-import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
-import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
-import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -110,10 +106,6 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @TestApplication
 public class VirtualFilePointerTest {
   private static final Logger LOG = Logger.getInstance(VirtualFilePointerTest.class);
-
-  @SuppressWarnings("deprecation")
-  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
-  private static final TestFixture<Module> moduleFixture = moduleFixture(projectFixture);
 
   @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
 
@@ -137,6 +129,15 @@ public class VirtualFilePointerTest {
     myVirtualFilePointerManager = null;
     assertEquals(numberOfListenersBefore, nListeners);
     assertEquals(pointersBefore, pointersAfter);
+  }
+
+  /// Opens a new project with one module for one test, as the JUnit 4 `ProjectRule` did on the first access.
+  /// [testRootDisposable] closes the project and deletes its directory.
+  private static Module openProjectWithModule(Disposable testRootDisposable) throws IOException {
+    var projectDir = Files.createTempDirectory("VirtualFilePointerTest_project");
+    Disposer.register(testRootDisposable, () -> FileUtil.delete(projectDir.toFile()));
+    var project = PlatformTestUtil.loadAndOpenProject(projectDir, testRootDisposable);
+    return WriteAction.computeAndWait(() -> ModuleManager.getInstance(project).newModule(projectDir.resolve("module.iml"), ""));
   }
 
   private static Path getTestJar() {
@@ -944,11 +945,11 @@ public class VirtualFilePointerTest {
   }
 
   @Test
-  public void testSeveralDirectoriesWithCommonPrefix() throws IOException {
+  public void testSeveralDirectoriesWithCommonPrefix(@TestDisposable Disposable testRootDisposable) throws IOException {
     var vDir = getVirtualTempRoot();
     assertNotNull(vDir);
 
-    PsiTestUtil.addContentRoot(moduleFixture.get(), vDir);
+    PsiTestUtil.addContentRoot(openProjectWithModule(testRootDisposable), vDir);
 
     vDir.getChildren();
     vDir.refresh(false, true);
