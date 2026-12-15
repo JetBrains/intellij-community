@@ -28,7 +28,6 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.findOrCreateFile
 import com.intellij.openapi.vfs.isFile
-import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.openapi.vfs.transformer.TextPresentationTransformers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -122,7 +121,7 @@ class FileToolset : McpToolset {
     val fileEditorManager = FileEditorManagerEx.getInstanceExAsync(project)
     val openFiles = fileEditorManager.openFiles
     val filePaths = openFiles.mapNotNull { projectDir.relativizeIfPossible(it) }
-    val activeFilePath = fileEditorManager.selectedEditor?.file?.toNioPathOrNull()?.let { projectDir.relativizeIfPossible(it) }
+    val activeFilePath = fileEditorManager.selectedEditor?.file?.let { projectDir.relativizeIfPossible(it) }
     return OpenFilesInfo(activeFilePath = activeFilePath, openFiles = filePaths)
   }
 
