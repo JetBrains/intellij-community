@@ -57,8 +57,17 @@ abstract class AbstractPyreflyLspClientDescriptor(
 
   override val usesExcludedRoots: Boolean = true
 
+  /**
+   * Whether the server needs the interpreter of [pyProject] to start.
+   *
+   * A server that runs the `pyrefly` of the environment needs it. A server with a binary of its own starts without
+   * it. That server gets no `pythonPath`, and Pyrefly then finds an interpreter by its own rules.
+   */
+  protected open val requiresInterpreter: Boolean get() = true
+
   override fun createInitializationOptions(): Map<String, Any>? {
-    val pythonPath = startedPythonPathOf(pyProject) ?: return null
+    val pythonPath = startedPythonPathOf(pyProject)
+    if (pythonPath == null && requiresInterpreter) return null
     // The platform builds these options on its connect pool thread, which holds no lock, so the
     // excludes are read here. The `workspace/configuration` replies only reuse them, because they
     // run on the LSP listener thread, see [projectExcludes].
@@ -67,7 +76,7 @@ abstract class AbstractPyreflyLspClientDescriptor(
       refreshModuleRoots()
     }
     return buildMap {
-      put("pythonPath", pythonPath)
+      pythonPath?.let { put("pythonPath", it) }
       put("pyrefly", buildPyreflyClientSettings())
       put("analysis", buildPyreflyAnalysisSettings())
     }
@@ -136,11 +145,13 @@ abstract class AbstractPyreflyLspClientDescriptor(
   }
 
   override fun startServerProcess(): BaseProcessHandler<*> {
-    // Pyrefly always runs against the module interpreter (discovery mode is no longer selectable).
-    val interpreter = currentInterpreterOf(pyProject) ?: error("Cannot find the Python interpreter of module " + pyProject.name)
-    // The Pyrefly tool runs against any native, non-read-only interpreter, including in multi-module projects (PY-89705).
-    if (!isServedInterpreter(interpreter)) {
-      error("Pyrefly is available only for native, non read-only interpreters. Current: $interpreter")
+    if (requiresInterpreter) {
+      // The Pyrefly of the environment always runs against the module interpreter (discovery mode is no longer selectable).
+      val interpreter = currentInterpreterOf(pyProject) ?: error("Cannot find the Python interpreter of module " + pyProject.name)
+      // The Pyrefly tool runs against any native, non-read-only interpreter, including in multi-module projects (PY-89705).
+      if (!isServedInterpreter(interpreter)) {
+        error("Pyrefly is available only for native, non read-only interpreters. Current: $interpreter")
+      }
     }
 
     val handler = super.startServerProcess()
