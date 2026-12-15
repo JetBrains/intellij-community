@@ -26,7 +26,9 @@ object AllureHelper {
     XML("application/xml", ".xml"),
     PDF("application/pdf", ".pdf"),
     SQL("text/x-sql", ".sql"),
-    CSV("text/csv", ".csv");
+    CSV("text/csv", ".csv"),
+    MP4("video/mp4", ".mp4"),
+    WEBM("video/webm", ".webm");
 
     companion object {
       fun getMimeTypeByExtension(file: Path): MimeType {

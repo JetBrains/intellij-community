@@ -45,9 +45,8 @@ abstract class IDEScreenRecorder(protected val recordingDir: Path, protected val
         return NoopScreenRecorder(recordingDir, recordingFilePrefix)
       }
       return when {
-        StartupUiUtil.isWayland -> NoopScreenRecorder(recordingDir, recordingFilePrefix).also {
-          logOutput("Screen recording is disabled because on Wayland it triggers system dialog about granting permissions each time, and it can't be disabled.")
-        }
+        // `java.awt.Robot` and `ffmpeg` show a system dialog on Wayland. The screencast service of GNOME Shell shows none.
+        StartupUiUtil.isWayland -> GnomeShellScreenRecorder(recordingDir, recordingFilePrefix)
         OS.CURRENT == OS.Linux -> FFMpegScreenRecorder(recordingDir,
                                                        recordingFilePrefix,
                                                        options.environmentVariables["DISPLAY"] ?: System.getenv("DISPLAY") ?: ":$DEFAULT_DISPLAY_ID",

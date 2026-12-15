@@ -70,6 +70,7 @@ jvm_library(
         "//platform/testFramework/teamCity",
         "//platform/eel-nioFs",
         "//platform/projectModel-api:projectModel",
+        "@lib//:dbus-java",
     ],
 )
 ### auto-generated section `build intellij.tools.ide.starter` end
