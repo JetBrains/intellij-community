@@ -34,6 +34,7 @@ com.intellij.openapi.roots.PackageIndex
 com.intellij.pom.java.InternalPersistentJavaLanguageLevelReaderService
 com.intellij.psi.JavaModuleGraphHelper
 com.intellij.codeInsight.editorActions.JavaTypingSupport
+com.intellij.javascript.advancedSettings.JSAdvancedSettingsService
 com.intellij.lang.ecmascript6.resolve.JSFileReferenceCacheSupport
 com.intellij.lang.javascript.FileBasedIndexSupport
 com.intellij.lang.javascript.JSMinifiedFileUtilSupport
