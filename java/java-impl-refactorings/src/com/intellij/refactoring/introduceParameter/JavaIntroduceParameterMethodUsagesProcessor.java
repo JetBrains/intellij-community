@@ -146,7 +146,16 @@ public final class JavaIntroduceParameterMethodUsagesProcessor implements Introd
                                                             PsiCall callExpression,
                                                             PsiMethod method) {
     final Project project = method.getProject();
-    final PsiSubstitutor psiSubstitutor = callExpression.resolveMethodGenerics().getSubstitutor();
+    final JavaResolveResult result = callExpression.resolveMethodGenerics();
+    PsiSubstitutor psiSubstitutor = result.getSubstitutor();
+    if (method.hasTypeParameters() && result.getElement() instanceof PsiMethod resolved && resolved != method &&
+        resolved.getTypeParameters().length == method.getTypeParameters().length) {
+      // The call resolves to an overrider or to the copy of the method: its type parameters stand for the ones of the method by position.
+      psiSubstitutor = PsiSubstitutor.EMPTY;
+      for (int i = 0; i < resolved.getTypeParameters().length; i++) {
+        psiSubstitutor = psiSubstitutor.put(method.getTypeParameters()[i], result.getSubstitutor().substitute(resolved.getTypeParameters()[i]));
+      }
+    }
     RefactoringUtil.replaceMovedMemberTypeParameters(initializer, PsiUtil.typeParametersIterable(method), psiSubstitutor,
                                                      JavaPsiFacade.getElementFactory(project));
   }

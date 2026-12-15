@@ -75,7 +75,7 @@ public class IntroduceParameterTest {
 
     final PsiFile myFile = myFixture.getFile();
     final ElementToWorkOn[] elementToWorkOn = new ElementToWorkOn[1];
-    ElementToWorkOn.processElementToWorkOn(editor, myFile, "INtr param", HelpID.INTRODUCE_PARAMETER, myFixture.getProject(),
+    ElementToWorkOn.processElementToWorkOn(editor, myFile, "INtr param", HelpID.INTRODUCE_PARAMETER,
                                            new ElementToWorkOn.ElementsProcessor<>() {
                                              @Override
                                              public boolean accept(ElementToWorkOn el) {

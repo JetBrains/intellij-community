@@ -70,7 +70,7 @@ public class IntroduceConstantHandler extends BaseExpressionToFieldHandler imple
   public void invoke(final @NotNull Project project, final Editor editor, PsiFile file, DataContext dataContext) {
     if (!CommonRefactoringUtil.checkReadOnlyStatus(project, file)) return;
 
-    ElementToWorkOn.processElementToWorkOn(editor, file, getRefactoringNameText(), getHelpID(), project,
+    ElementToWorkOn.processElementToWorkOn(editor, file, getRefactoringNameText(), getHelpID(),
                                            getElementProcessor(project, editor));
   }
 

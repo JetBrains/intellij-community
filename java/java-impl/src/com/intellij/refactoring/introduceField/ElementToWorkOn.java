@@ -1,13 +1,16 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.introduceField;
 
-import com.intellij.codeInsight.CodeInsightUtil;
+import com.intellij.codeInsight.CodeInsightFrontbackUtil;
 import com.intellij.codeInsight.TargetElementUtil;
 import com.intellij.codeInsight.unwrap.ScopeHighlighter;
 import com.intellij.java.refactoring.JavaRefactoringBundle;
 import com.intellij.modcommand.ModPsiUpdater;
+import com.intellij.openapi.editor.Caret;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.RangeMarker;
+import com.intellij.openapi.editor.ex.util.EditorUtil;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.NlsContexts;
@@ -32,11 +35,13 @@ import com.intellij.refactoring.IntroduceVariableUtil;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
 import com.intellij.util.CommonJavaRefactoringUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Iterator;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public final class ElementToWorkOn {
   public static final Key<PsiElement> PARENT = Key.create("PARENT");
@@ -78,13 +83,13 @@ public final class ElementToWorkOn {
 
   public static ElementToWorkOn adjustElements(PsiExpression expr, PsiElement anchorElement) {
     PsiLocalVariable localVariable = null;
-    if (anchorElement instanceof PsiLocalVariable) {
-      localVariable = (PsiLocalVariable)anchorElement;
+    if (anchorElement instanceof PsiLocalVariable variable) {
+      localVariable = variable;
     }
-    else if (expr instanceof PsiReferenceExpression) {
-      PsiElement ref = ((PsiReferenceExpression)expr).resolve();
-      if (ref instanceof PsiLocalVariable) {
-        localVariable = (PsiLocalVariable)ref;
+    else if (expr instanceof PsiReferenceExpression expression) {
+      PsiElement ref = expression.resolve();
+      if (ref instanceof PsiLocalVariable variable) {
+        localVariable = variable;
       }
     }
     else if (expr instanceof PsiArrayInitializerExpression && expr.getParent() instanceof PsiNewExpression) {
@@ -109,109 +114,226 @@ public final class ElementToWorkOn {
                                             final PsiFile file,
                                             final @NlsContexts.DialogTitle String refactoringName,
                                             final String helpId,
-                                            final Project project,
                                             final ElementsProcessor<? super ElementToWorkOn> processor) {
-    PsiLocalVariable localVar = null;
+    if (editor.getSelectionModel().hasSelection()) {
+      processor.pass(findSelectedInEditor(editor, file, refactoringName, helpId));
+      return;
+    }
+    Caret caret = editor.getCaretModel().getCurrentCaret();
+    TextRange lineRange = EditorUtil.calcSurroundingTextRange(editor, caret.getVisualPosition(), caret.getVisualPosition());
+    PsiElement targetElement = TargetElementUtil.findTargetElement(editor, TargetElementUtil.ELEMENT_NAME_ACCEPTED |
+                                                                           TargetElementUtil.REFERENCED_ELEMENT_ACCEPTED |
+                                                                           TargetElementUtil.LOOKUP_ITEM_ACCEPTED);
+    int offset = caret.getOffset();
+    PsiLocalVariable localVar = targetElement instanceof PsiLocalVariable variable ? variable : null;
     PsiExpression expr = null;
-
-    if (!editor.getSelectionModel().hasSelection()) {
-      PsiElement element = TargetElementUtil.findTargetElement(editor, TargetElementUtil
-                                                                         .ELEMENT_NAME_ACCEPTED | TargetElementUtil
-                                                                         .REFERENCED_ELEMENT_ACCEPTED | TargetElementUtil
-                                                                         .LOOKUP_ITEM_ACCEPTED);
-      if (element instanceof PsiLocalVariable) {
-        localVar = (PsiLocalVariable)element;
-        PsiElement elementAt = file.findElementAt(editor.getCaretModel().getOffset());
-        if (elementAt instanceof PsiIdentifier && elementAt.getParent() instanceof PsiReferenceExpression) {
-          expr = (PsiExpression)elementAt.getParent();
-        }
-        else {
-          final PsiReference reference = TargetElementUtil.findReference(editor);
-          if (reference != null) {
-            final PsiElement refElement = reference.getElement();
-            if (refElement instanceof PsiReferenceExpression) {
-              expr = (PsiReferenceExpression)refElement;
-            }
-          }
-        }
+    if (localVar != null) {
+      PsiElement elementAt = file.findElementAt(offset);
+      if (elementAt instanceof PsiIdentifier && elementAt.getParent() instanceof PsiReferenceExpression) {
+        expr = (PsiExpression)elementAt.getParent();
       }
       else {
-        final PsiLocalVariable variable =
-          PsiTreeUtil.getParentOfType(file.findElementAt(editor.getCaretModel().getOffset()), PsiLocalVariable.class);
-
-        final int offset = editor.getCaretModel().getOffset();
-        final PsiElement[] statementsInRange = IntroduceVariableUtil.findStatementsAtOffset(editor, file, offset);
-
-        if (statementsInRange.length == 1 && IntroduceVariableUtil.selectLineAtCaret(offset, statementsInRange)) {
-          editor.getSelectionModel().selectLineAtCaret();
-          final ElementToWorkOn elementToWorkOn = getElementToWorkOn(editor, file, refactoringName, helpId, project, null, null);
-          if (elementToWorkOn == null ||
-              elementToWorkOn.getLocalVariable() == null && elementToWorkOn.getExpression() == null ||
-              !processor.accept(elementToWorkOn)) {
-            editor.getSelectionModel().removeSelection();
-          }
-        }
-
-        if (!editor.getSelectionModel().hasSelection()) {
-          final List<PsiExpression> expressions = CommonJavaRefactoringUtil.collectExpressions(file, editor, offset);
-          for (Iterator<PsiExpression> iterator = expressions.iterator(); iterator.hasNext(); ) {
-            PsiExpression expression = iterator.next();
-            if (!processor.accept(new ElementToWorkOn(null, expression))) {
-              iterator.remove();
-            }
-          }
-
-          if (expressions.isEmpty()) {
-            editor.getSelectionModel().selectLineAtCaret();
-          }
-          else if (!IntroduceVariableUtil.isChooserNeeded(expressions)) {
-            expr = expressions.get(0);
-          }
-          else {
-            final int selection = IntroduceVariableUtil.preferredSelection(statementsInRange, expressions);
-            IntroduceTargetChooser.showChooser(editor, expressions, new Pass<>() {
-               @Override
-               public void pass(final PsiExpression selectedValue) {
-                 PsiLocalVariable var = null; //replace var if selected expression == var initializer
-                 if (variable != null && variable.getInitializer() == selectedValue) {
-                   var = variable;
-                 }
-                 processor.pass(getElementToWorkOn(editor, file, refactoringName, helpId, project, var, selectedValue));
-               }
-            }, new PsiExpressionTrimRenderer.RenderFunction(), RefactoringBundle.message("introduce.target.chooser.expressions.title"), selection, ScopeHighlighter.NATURAL_RANGER);
-            return;
-          }
+        final PsiReference reference = TargetElementUtil.findReference(editor);
+        if (reference != null && reference.getElement() instanceof PsiReferenceExpression expression) {
+          expr = expression;
         }
       }
     }
-
-
-    processor.pass(getElementToWorkOn(editor, file, refactoringName, helpId, project, localVar, expr));
+    switch (findCaretTarget(file, offset, lineRange, localVar, expr, processor::accept, error -> CommonRefactoringUtil.showErrorHint(
+      file.getProject(), editor, RefactoringBundle.getCannotRefactorMessage(error), refactoringName, helpId))) {
+      case CaretTarget.Found found -> {
+        ElementToWorkOn element = found.element();
+        processor.pass(element == null ? null : checkInEditor(editor, element, refactoringName, helpId));
+      }
+      case CaretTarget.Line ignored -> {
+        editor.getSelectionModel().selectLineAtCaret();
+        processor.pass(findSelectedInEditor(editor, file, refactoringName, helpId));
+      }
+      case CaretTarget.Expressions expressions -> IntroduceTargetChooser.showChooser(editor, expressions.expressions(), new Pass<>() {
+        @Override
+        public void pass(final PsiExpression selectedValue) {
+          PsiLocalVariable variable = expressions.variable();
+          //replace var if selected expression == var initializer
+          PsiLocalVariable var = variable != null && variable.getInitializer() == selectedValue ? variable : null;
+          processor.pass(checkInEditor(editor, new ElementToWorkOn(var, selectedValue), refactoringName, helpId));
+        }
+      }, new PsiExpressionTrimRenderer.RenderFunction(), RefactoringBundle.message("introduce.target.chooser.expressions.title"),
+                                                                                      expressions.preferredIndex(), ScopeHighlighter.NATURAL_RANGER);
+    }
   }
 
-  private static ElementToWorkOn getElementToWorkOn(final Editor editor, final PsiFile file,
-                                                    final @NlsContexts.DialogTitle String refactoringName,
-                                                    final String helpId,
-                                                    final Project project, PsiLocalVariable localVar, PsiExpression expr) {
-    int startOffset = 0;
-    int endOffset = 0;
-    if (localVar == null && expr == null) {
-      startOffset = editor.getSelectionModel().getSelectionStart();
-      endOffset = editor.getSelectionModel().getSelectionEnd();
-      expr = CodeInsightUtil.findExpressionInRange(file, startOffset, endOffset);
-      if (expr == null) {
-        PsiIdentifier ident = CodeInsightUtil.findElementInRange(file, startOffset, endOffset, PsiIdentifier.class);
-        if (ident != null) {
-          localVar = PsiTreeUtil.getParentOfType(ident, PsiLocalVariable.class);
-        }
+  /**
+   * What the caret selects when nothing is selected, as {@link #processElementToWorkOn} takes it from an editor: the element at the caret,
+   * the line of the caret, or the expressions around the caret to choose from.
+   */
+  @ApiStatus.Internal
+  public sealed interface CaretTarget {
+    /**
+     * The local variable of the name or of the reference at the caret, with the reference; or the only expression around the caret.
+     * For example, the caret before {@code 42} in {@code System.out.println(42);} gives {@code 42}, the only expression that Introduce
+     * Parameter accepts there ({@code LspJavaIntroduceParameterRequestTest#caretSingleExpression}).
+     *
+     * @param element null if the expression cannot be refactored
+     */
+    record Found(@Nullable ElementToWorkOn element) implements CaretTarget {
+    }
+
+    /**
+     * The line of the caret, which is taken as the selection. For example, the caret before the indent of {@code s.trim();}, the only
+     * statement of its line, gives the line, so Introduce Parameter takes {@code s.trim()} ({@code LspJavaIntroduceParameterRequestTest#caretLine}).
+     */
+    record Line(@NotNull TextRange range) implements CaretTarget {
+    }
+
+    /**
+     * The expressions around the caret, innermost first, of which the user chooses one. For example, the caret before {@code 1} in
+     * {@code System.out.println(a + 1);} gives {@code 1} and {@code a + 1} for Introduce Parameter
+     * ({@code LspJavaIntroduceParameterRequestTest#caretChooser}).
+     *
+     * @param preferredIndex the index of the expression that the chooser selects first, see {@link IntroduceVariableUtil#preferredSelection}
+     * @param variable       the local variable at the caret, which is replaced too if the chosen expression is its initializer
+     */
+    record Expressions(@NotNull List<PsiExpression> expressions, int preferredIndex, @Nullable PsiLocalVariable variable)
+      implements CaretTarget {
+    }
+  }
+
+  /**
+   * What the caret at {@code offset} of {@code file} selects, for a caller without an editor, such as LSP: no lookup item, no error is
+   * shown. The local variable at the caret is the variable of the name identifier there, or the one that the reference there resolves to,
+   * as {@link TargetElementUtil} finds it in Java; the leaf is taken at the offset that {@link TargetElementUtil#adjustOffset} gives, so the
+   * caret right after a name takes that name.
+   * <p>
+   * For example, the caret before {@code 1} in {@code System.out.println(a + 1);} gives the expressions {@code 1} and {@code a + 1}
+   * ({@code LspJavaIntroduceParameterRequestTest#caretChooser}); the caret in the name of {@code int value = 1;} gives the local variable
+   * {@code value} ({@code LspJavaIntroduceParameterRequestTest#caretOnLocalDeclaration}).
+   */
+  @ApiStatus.Internal
+  public static @NotNull CaretTarget findCaretTarget(@NotNull PsiFile file, int offset, @NotNull Predicate<? super ElementToWorkOn> accept) {
+    Document document = file.getFileDocument();
+    int line = document.getLineNumber(offset);
+    TextRange lineRange = TextRange.create(document.getLineStartOffset(line),
+                                           Math.min(document.getLineEndOffset(line) + 1, document.getTextLength()));
+    PsiLocalVariable localVar = null;
+    PsiExpression expr = null;
+    PsiElement leaf = file.findElementAt(TargetElementUtil.adjustOffset(file, document, offset));
+    if (leaf instanceof PsiIdentifier) {
+      if (leaf.getParent() instanceof PsiLocalVariable variable && leaf.equals(variable.getNameIdentifier())) {
+        localVar = variable;
       }
-      else if (expr instanceof PsiArrayInitializerExpression && expr.getParent() instanceof PsiNewExpression) {
-        expr = (PsiExpression)expr.getParent();
+      else if (leaf.getParent() instanceof PsiReferenceExpression reference && reference.resolve() instanceof PsiLocalVariable variable) {
+        localVar = variable;
+        expr = reference;
       }
+    }
+    CaretTarget target = findCaretTarget(file, offset, lineRange, localVar, expr, accept, null);
+    return target instanceof CaretTarget.Found(ElementToWorkOn element) && element != null && findError(element) != null
+           ? new CaretTarget.Found(null)
+           : target;
+  }
+
+  /**
+   * What the caret selects, for {@link #processElementToWorkOn} and LSP: the local variable at the caret with its reference if there is
+   * one, else the line or the expressions around the caret. The element of {@link CaretTarget.Found} is not checked: it is never null and
+   * may be an expression that cannot be refactored, see {@link #findError}.
+   *
+   * @param lineRange   the line of the caret, as the editor selects it
+   * @param localVar    the local variable of the name or of the reference at the caret
+   * @param expr        the reference to {@code localVar} at the caret
+   * @param showLineError shows the error of an expression of the line that cannot be refactored, before the expressions around the caret
+   *                      are taken; null shows nothing
+   */
+  private static @NotNull CaretTarget findCaretTarget(@NotNull PsiFile file,
+                                                      int offset,
+                                                      @NotNull TextRange lineRange,
+                                                      @Nullable PsiLocalVariable localVar,
+                                                      @Nullable PsiExpression expr,
+                                                      @NotNull Predicate<? super ElementToWorkOn> accept,
+                                                      @Nullable Consumer<@NlsContexts.DialogMessage String> showLineError) {
+    Document document = file.getFileDocument();
+    if (localVar != null) {
+      return new CaretTarget.Found(new ElementToWorkOn(localVar, expr));
+    }
+    final PsiLocalVariable variable = PsiTreeUtil.getParentOfType(file.findElementAt(offset), PsiLocalVariable.class);
+    final PsiElement[] statementsInRange = IntroduceVariableUtil.findStatementsAtOffset(document, file, offset);
+
+    if (statementsInRange.length == 1 && IntroduceVariableUtil.selectLineAtCaret(offset, statementsInRange)) {
+      final ElementToWorkOn elementToWorkOn = findElementInRange(file, lineRange);
+      String error = findError(elementToWorkOn);
+      if (error != null && showLineError != null) {
+        showLineError.accept(error);
+      }
+      if (error == null &&
+          (elementToWorkOn.getLocalVariable() != null || elementToWorkOn.getExpression() != null) &&
+          accept.test(elementToWorkOn)) {
+        return new CaretTarget.Line(lineRange);
+      }
+    }
+
+    final List<PsiExpression> expressions = CommonJavaRefactoringUtil.collectExpressions(file, document, offset, false);
+    expressions.removeIf(expression -> !accept.test(new ElementToWorkOn(null, expression)));
+    if (expressions.isEmpty()) {
+      return new CaretTarget.Line(lineRange);
+    }
+    if (!IntroduceVariableUtil.isChooserNeeded(expressions)) {
+      return new CaretTarget.Found(new ElementToWorkOn(null, expressions.getFirst()));
+    }
+    return new CaretTarget.Expressions(expressions, IntroduceVariableUtil.preferredSelection(statementsInRange, expressions), variable);
+  }
+
+  /** @return the element of the selection of {@code editor}; null, with the error shown, if it is an expression that cannot be refactored */
+  private static @Nullable ElementToWorkOn findSelectedInEditor(@NotNull Editor editor,
+                                                                @NotNull PsiFile file,
+                                                                @NlsContexts.DialogTitle String refactoringName,
+                                                                @Nullable String helpId) {
+    TextRange selection = TextRange.create(editor.getSelectionModel().getSelectionStart(), editor.getSelectionModel().getSelectionEnd());
+    return checkInEditor(editor, findElementInRange(file, selection), refactoringName, helpId);
+  }
+
+  /** @return {@code element}; null, with the error shown in {@code editor}, if it is an expression that cannot be refactored */
+  private static @Nullable ElementToWorkOn checkInEditor(@NotNull Editor editor,
+                                                         @NotNull ElementToWorkOn element,
+                                                         @NlsContexts.DialogTitle String refactoringName,
+                                                         @Nullable String helpId) {
+    String error = findError(element);
+    if (error == null) return element;
+    CommonRefactoringUtil.showErrorHint(element.getExpression().getProject(), editor, RefactoringBundle.getCannotRefactorMessage(error),
+                                        refactoringName, helpId);
+    return null;
+  }
+
+  /** @return why the expression of {@code element} cannot be refactored; null if it can or if the element is a local variable */
+  private static @Nullable @NlsContexts.DialogMessage String findError(@NotNull ElementToWorkOn element) {
+    PsiExpression expression = element.getExpression();
+    return element.getLocalVariable() == null && expression != null ? IntroduceVariableUtil.getErrorMessage(expression) : null;
+  }
+
+  /**
+   * @return the expression or the local variable of the selection {@code range} of {@code file}, as the introduce refactorings take the
+   * selection of an editor; null if the selection is an expression that cannot be refactored
+   */
+  @ApiStatus.Internal
+  public static @Nullable ElementToWorkOn findSelectedElement(@NotNull PsiFile file, @NotNull TextRange range) {
+    ElementToWorkOn element = findElementInRange(file, range);
+    return findError(element) == null ? element : null;
+  }
+
+  /** @return the expression or the local variable of the selection {@code range} of {@code file}; neither if the selection holds none */
+  private static @NotNull ElementToWorkOn findElementInRange(@NotNull PsiFile file, @NotNull TextRange range) {
+    PsiLocalVariable localVar = null;
+    PsiExpression expr = CodeInsightFrontbackUtil.findExpressionInRange(file, range.getStartOffset(), range.getEndOffset());
+    if (expr == null) {
+      PsiIdentifier ident = CodeInsightFrontbackUtil.findElementInRange(file, range.getStartOffset(), range.getEndOffset(), PsiIdentifier.class);
+      if (ident != null) {
+        localVar = PsiTreeUtil.getParentOfType(ident, PsiLocalVariable.class);
+      }
+    }
+    else if (expr instanceof PsiArrayInitializerExpression && expr.getParent() instanceof PsiNewExpression) {
+      expr = (PsiExpression)expr.getParent();
     }
 
     if (expr == null && localVar == null) {
-      PsiElement[] statements = CodeInsightUtil.findStatementsInRange(file, startOffset, endOffset);
+      PsiElement[] statements = CodeInsightFrontbackUtil.findStatementsInRange(file, range.getStartOffset(), range.getEndOffset());
       if (statements.length == 1 && statements[0] instanceof PsiExpressionStatement) {
         expr = ((PsiExpressionStatement)statements[0]).getExpression();
       }
@@ -223,16 +345,9 @@ public final class ElementToWorkOn {
       }
     }
     if (localVar == null && expr == null) {
-      expr = IntroduceVariableUtil.getSelectedExpression(project, file, startOffset, endOffset);
+      expr = IntroduceVariableUtil.getSelectedExpression(file.getProject(), file, range.getStartOffset(), range.getEndOffset());
     }
 
-    if (localVar == null && expr != null) {
-      final String errorMessage = IntroduceVariableUtil.getErrorMessage(expr);
-      if (errorMessage != null) {
-        CommonRefactoringUtil.showErrorHint(project, editor, RefactoringBundle.getCannotRefactorMessage(errorMessage), refactoringName, helpId);
-        return null;
-      }
-    }
     return new ElementToWorkOn(localVar, expr);
   }
 

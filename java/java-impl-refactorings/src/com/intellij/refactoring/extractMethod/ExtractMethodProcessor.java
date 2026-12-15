@@ -2033,8 +2033,9 @@ public class ExtractMethodProcessor implements MatchProvider {
           return processor.execute(defaultTargetClass);
         }
         final PsiClass[] psiClasses = classes.keySet().toArray(PsiClass.EMPTY_ARRAY);
-        if (myEditor == null) {
-          return processor.execute(psiClasses[0]);
+        PsiClass targetClass = findTargetClassWithoutPopup(psiClasses);
+        if (targetClass != null) {
+          return processor.execute(targetClass);
         }
         final PsiClass preselection = AnonymousTargetClassPreselectionUtil.getPreselection(classes.keySet(), psiClasses[0]);
         new PsiTargetNavigator<>(psiClasses).selection(preselection).createPopup(myProject, RefactoringBundle.message("choose.destination.class"), processor)
@@ -2177,7 +2178,15 @@ public class ExtractMethodProcessor implements MatchProvider {
     }
   }
 
-  private void showMultipleExitPointsMessage() {
+  /**
+   * @param targetClasses the classes that the elements can be extracted to, which the popup "Choose destination class" shows
+   * @return the class that the method goes to without the popup; null shows the popup, which needs an editor
+   */
+  protected @Nullable PsiClass findTargetClassWithoutPopup(PsiClass @NotNull [] targetClasses) {
+    return myEditor == null ? targetClasses[0] : null;
+  }
+
+  protected void showMultipleExitPointsMessage() throws PrepareFailedException {
     if (myShowErrorDialogs) {
       HighlightManager highlightManager = HighlightManager.getInstance(myProject);
       PsiStatement[] exitStatementsArray = myExitStatements.toArray(PsiStatement.EMPTY_ARRAY);

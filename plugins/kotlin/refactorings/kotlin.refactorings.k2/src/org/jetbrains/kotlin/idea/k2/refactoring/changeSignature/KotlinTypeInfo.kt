@@ -56,6 +56,14 @@ data class KotlinTypeInfo(var text: String?, val context: KtElement) {
     constructor(ktType: KaType, context: KtElement): this(analyze(context) { errorIgnoringRenderer.renderToString(ktType) }, context)
 }
 
+/**
+ * The type info of [ktType], rendered in this session: in a non-physical copy, a nested `analyze` opens another session, where [ktType]
+ * is inaccessible.
+ */
+context(_: KaSession)
+internal fun createTypeInfo(ktType: KaType, context: KtElement): KotlinTypeInfo =
+    KotlinTypeInfo(errorIgnoringRenderer.renderToString(ktType), context)
+
 @KaExperimentalApi
 private val errorIgnoringRenderer: KaRenderer = KaRenderer.withQualifiedNames.copy {
     push(KaPiece.ErrorType) { errorType ->

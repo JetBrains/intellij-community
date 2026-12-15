@@ -67,7 +67,7 @@ public class IntroduceFieldHandler extends BaseExpressionToFieldHandler implemen
     if (!CommonRefactoringUtil.checkReadOnlyStatus(project, file)) return;
     PsiDocumentManager.getInstance(project).commitAllDocuments();
 
-    ElementToWorkOn.processElementToWorkOn(editor, file, IntroduceFieldHelper.getRefactoringNameText(), HelpID.INTRODUCE_FIELD, project,
+    ElementToWorkOn.processElementToWorkOn(editor, file, IntroduceFieldHelper.getRefactoringNameText(), HelpID.INTRODUCE_FIELD,
                                            getElementProcessor(project, editor));
   }
 

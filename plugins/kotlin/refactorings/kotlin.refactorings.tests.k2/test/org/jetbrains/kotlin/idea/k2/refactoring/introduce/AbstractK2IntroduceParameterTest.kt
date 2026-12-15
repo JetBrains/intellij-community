@@ -3,6 +3,9 @@ package org.jetbrains.kotlin.idea.k2.refactoring.introduce
 
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.projectRoots.Sdk
+import com.intellij.psi.PsiExpression
+import com.intellij.psi.PsiLocalVariable
+import com.intellij.refactoring.introduceParameter.IntroduceParameterProcessor
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
@@ -48,7 +51,12 @@ abstract class AbstractK2IntroduceParameterTest {
     }
 
     protected fun doIntroduceJavaParameterTest(path: String) {
-        doIntroduceJavaParameterTest(fixture, path, DESCRIPTOR.sdk)
+        doIntroduceJavaParameterTest(fixture, path, DESCRIPTOR.sdk, ::introduceJavaParameter)
+    }
+
+    /** Runs the refactoring that [processor] is built for. A twin test runs it on another engine, which needs [expression] and [localVariable]. */
+    protected open fun introduceJavaParameter(processor: IntroduceParameterProcessor, expression: PsiExpression?, localVariable: PsiLocalVariable?) {
+        processor.run()
     }
 
     @AfterEach

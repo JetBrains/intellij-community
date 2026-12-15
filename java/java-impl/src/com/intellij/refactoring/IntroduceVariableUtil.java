@@ -82,6 +82,7 @@ import com.siyeh.ig.psiutils.CommentTracker;
 import com.siyeh.ig.psiutils.ExpressionUtils;
 import com.siyeh.ig.psiutils.VariableAccessUtils;
 import com.siyeh.ipp.psiutils.ErrorUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -209,7 +210,8 @@ public final class IntroduceVariableUtil {
     return findStatementsAtOffset(document, file, offset);
   }
 
-  private static PsiElement[] findStatementsAtOffset(@NotNull Document document, @NotNull PsiFile file, int offset) {
+  @ApiStatus.Internal
+  public static PsiElement[] findStatementsAtOffset(@NotNull Document document, @NotNull PsiFile file, int offset) {
     final int lineNumber = document.getLineNumber(offset);
     final int lineStart = document.getLineStartOffset(lineNumber);
     final int lineEnd = document.getLineEndOffset(lineNumber);
@@ -499,13 +501,29 @@ public final class IntroduceVariableUtil {
     return null;
   }
 
-  private static PsiElement createReplacement(@NonNls String refText,
-                                              Project project,
-                                              String prefix,
-                                              String suffix,
-                                              PsiElement parent,
-                                              TextRange textRange,
-                                              int[] refIdx) {
+  /**
+   * Builds the code that replaces {@code parent}: its text before {@code textRange}, {@code prefix}, {@code refText}, {@code suffix} and
+   * its text after {@code textRange}. The text of {@code parent} before or after the range is dropped if it is blank or only quotes and
+   * the prefix or the suffix there is null.
+   * <p>
+   * For example, for the selected statements of {@code static void foo() { System.out.println(""); System.out.println(""); }}
+   * ({@code IntroduceFunctionalParameterTest#testSampleRunnable}), the parent and the range are the body of {@code foo}, the prefix is
+   * the text of the body before the statements and the suffix is {@code .run();} with the text after them, so {@code anObject} gives the
+   * body {@code { anObject.run(); }}.
+   *
+   * @param refText   the text that replaces the range, such as the name of the new variable or parameter
+   * @param parent    the code that holds {@code textRange}; null gives an expression of {@code refText} alone
+   * @param textRange the range of the file of {@code parent} that {@code refText} replaces
+   * @param refIdx    gets the offset of {@code refText} in the result, if {@code parent} is not null
+   * @return a statement, a code block or an expression, as {@code parent} is
+   */
+  public static @NotNull PsiElement createReplacement(@NonNls @NotNull String refText,
+                                                      @NotNull Project project,
+                                                      @Nullable String prefix,
+                                                      @Nullable String suffix,
+                                                      @Nullable PsiElement parent,
+                                                      @NotNull TextRange textRange,
+                                                      int @NotNull [] refIdx) {
     String text = refText;
     if (parent != null) {
       final String allText = parent.getContainingFile().getText();
@@ -604,10 +622,18 @@ public final class IntroduceVariableUtil {
     return new CommentTracker().replaceAndRestoreComments(typeElement, varTypeElement);
   }
 
+  /**
+   * @return the expression that {@link #replace} replaces for {@code expression}: the {@code new} expression of an array initializer, else
+   * the outermost parentheses around it. For example, {@code {1, 2}} of {@code new int[]{1, 2}} gives the {@code new} expression.
+   */
+  public static @NotNull PsiExpression findReplacedExpression(@NotNull PsiExpression expression) {
+    return expression instanceof PsiArrayInitializerExpression && expression.getParent() instanceof PsiNewExpression newExpression
+           ? newExpression
+           : CommonJavaRefactoringUtil.outermostParenthesizedExpression(expression);
+  }
+
   public static PsiElement replace(PsiExpression expr1, PsiExpression ref, Project project) {
-    final PsiExpression expr2 = expr1 instanceof PsiArrayInitializerExpression && expr1.getParent() instanceof PsiNewExpression
-                                ? (PsiNewExpression)expr1.getParent()
-                                : CommonJavaRefactoringUtil.outermostParenthesizedExpression(expr1);
+    final PsiExpression expr2 = findReplacedExpression(expr1);
     if (expr2.isPhysical() || expr1.getUserData(ElementToWorkOn.REPLACE_NON_PHYSICAL) != null
         || IntentionPreviewUtils.isPreviewElement(expr2)) {
       PsiElement replaced = expr2.replace(ref);

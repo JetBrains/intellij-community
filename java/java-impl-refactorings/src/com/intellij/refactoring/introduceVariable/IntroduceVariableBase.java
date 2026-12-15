@@ -162,6 +162,11 @@ public abstract class IntroduceVariableBase extends IntroduceHandlerBase {
       return myChain;
     }
 
+    /** @return the element whose occurrences are replaced, see {@link #allOccurrencesInside}; null if the choice has no scope */
+    public @Nullable PsiElement getScope() {
+      return null;
+    }
+
     public PsiExpression[] filter(ExpressionOccurrenceManager manager) {
       return switch (myChoice) {
         case NO -> new PsiExpression[]{manager.getMainOccurence()};
@@ -182,8 +187,13 @@ public abstract class IntroduceVariableBase extends IntroduceHandlerBase {
       return formatDescription(0);
     }
 
-    private static @NotNull JavaReplaceChoice allOccurrencesInside(PsiElement parent, int sameKeywordCount, String finalKeyword) {
+    public static @NotNull JavaReplaceChoice allOccurrencesInside(PsiElement parent, int sameKeywordCount, String finalKeyword) {
       return new JavaReplaceChoice(ReplaceChoice.ALL, null, false) {
+        @Override
+        public PsiElement getScope() {
+          return parent;
+        }
+
         @Override
         public PsiExpression[] filter(ExpressionOccurrenceManager manager) {
           return StreamEx.of(manager.getOccurrences())

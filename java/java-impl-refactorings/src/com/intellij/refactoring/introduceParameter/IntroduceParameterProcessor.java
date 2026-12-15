@@ -44,6 +44,7 @@ import com.intellij.psi.PsiSuperExpression;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiVariable;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.search.searches.MethodReferencesSearch;
 import com.intellij.psi.search.searches.OverridingMethodsSearch;
 import com.intellij.psi.util.JavaPsiRecordUtil;
@@ -95,11 +96,12 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
   private final boolean myDeclareFinal;
   private final boolean myGenerateDelegate;
   private final boolean myReplaceWithLambda;
-  private PsiType myForcedType;
+  private final PsiType myForcedType;
   private final IntList myParametersToRemove;
   private final PsiManager myManager;
   private JavaExpressionWrapper myInitializerWrapper;
   private boolean myHasConflicts;
+  private @Nullable SearchScope mySearchScope;
 
   /**
    * if expressionToSearch is null, search for localVariable
@@ -134,7 +136,7 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
     myDeclareFinal = declareFinal;
     myGenerateDelegate = generateDelegate;
     myReplaceWithLambda = replaceWithLambda;
-    myForcedType = forcedType;
+    myForcedType = getInitializerType(forcedType, parameterInitializer, localVariable);
     myManager = PsiManager.getInstance(project);
 
     myParametersToRemove = parametersToRemove;
@@ -167,6 +169,7 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
 
   public void setParameterInitializer(PsiExpression parameterInitializer) {
     myParameterInitializer = parameterInitializer;
+    myInitializerWrapper = new JavaExpressionWrapper(parameterInitializer);
   }
 
   @Override
@@ -179,10 +182,6 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
     return myForcedType;
   }
 
-  private void setForcedType(PsiType forcedType) {
-    myForcedType = forcedType;
-  }
-
   @Override
   public int getReplaceFieldsWithGetters() {
     return myReplaceFieldsWithGetters;
@@ -192,18 +191,30 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
     myReplaceFieldsWithGetters = replaceFieldsWithGetters;
   }
 
+  /**
+   * Narrows {@link #findUsages}: the calls are searched in {@code searchScope} instead of the project, the overriding methods in it within the
+   * use scope of the method.
+   */
+  void setSearchScope(@NotNull SearchScope searchScope) {
+    mySearchScope = searchScope;
+  }
+
   @Override
   protected UsageInfo @NotNull [] findUsages() {
     ArrayList<UsageInfo> result = new ArrayList<>();
 
     PsiMethod[] overridingMethods =
-      OverridingMethodsSearch.search(myMethodToSearchFor).toArray(PsiMethod.EMPTY_ARRAY);
+      (mySearchScope == null
+       ? OverridingMethodsSearch.search(myMethodToSearchFor)
+       : OverridingMethodsSearch.search(myMethodToSearchFor, myMethodToSearchFor.getUseScope().intersectWith(mySearchScope), true))
+        .toArray(PsiMethod.EMPTY_ARRAY);
     for (PsiMethod overridingMethod : overridingMethods) {
       result.add(new UsageInfo(overridingMethod));
     }
     if (!myGenerateDelegate) {
       PsiReference[] refs =
-        MethodReferencesSearch.search(myMethodToSearchFor, GlobalSearchScope.projectScope(myProject), true).toArray(PsiReference.EMPTY_ARRAY);
+        MethodReferencesSearch.search(myMethodToSearchFor, mySearchScope == null ? GlobalSearchScope.projectScope(myProject) : mySearchScope, true)
+          .toArray(PsiReference.EMPTY_ARRAY);
 
 
       for (PsiReference ref1 : refs) {
@@ -267,6 +278,12 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
   @Override
   protected boolean preprocessUsages(@NotNull Ref<UsageInfo[]> refUsages) {
     UsageInfo[] usagesIn = refUsages.get();
+    MultiMap<PsiElement, @Nls String> conflicts = findConflicts(usagesIn);
+    myHasConflicts = !conflicts.isEmpty();
+    return showConflicts(conflicts, usagesIn);
+  }
+
+  @NotNull MultiMap<PsiElement, @Nls String> findConflicts(UsageInfo @NotNull [] usagesIn) {
     MultiMap<PsiElement, @Nls String> conflicts = new MultiMap<>();
 
     AnySameNameVariables anySameNameVariables = new AnySameNameVariables();
@@ -312,11 +329,10 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
     }
 
     for (IntroduceParameterMethodUsagesProcessor processor : IntroduceParameterMethodUsagesProcessor.EP_NAME.getExtensions()) {
-      processor.findConflicts(this, refUsages.get(), conflicts);
+      processor.findConflicts(this, usagesIn, conflicts);
     }
 
-    myHasConflicts = !conflicts.isEmpty();
-    return showConflicts(conflicts, usagesIn);
+    return conflicts;
   }
 
   private void detectAccessibilityConflicts(final UsageInfo[] usageArray, MultiMap<PsiElement, String> conflicts) {
@@ -424,31 +440,14 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
   protected void performRefactoring(UsageInfo @NotNull [] usages) {
     try {
       PsiElementFactory factory = JavaPsiFacade.getElementFactory(myManager.getProject());
-      PsiType initializerType = getInitializerType(myForcedType, myParameterInitializer, myLocalVariable);
-      setForcedType(initializerType);
+      PsiType initializerType = myForcedType;
 
 
 
-      // Converting myParameterInitializer
-      if (myParameterInitializer == null) {
-        LOG.assertTrue(myLocalVariable != null);
-        myParameterInitializer = factory.createExpressionFromText(myLocalVariable.getName(), myLocalVariable);
-      }
-      else if (myParameterInitializer instanceof PsiArrayInitializerExpression){
-        final PsiExpression newExprArrayInitializer =
-          CommonJavaRefactoringUtil.createNewExpressionFromArrayInitializer((PsiArrayInitializerExpression)myParameterInitializer, initializerType);
-        myParameterInitializer = (PsiExpression)myParameterInitializer.replace(newExprArrayInitializer);
-      } else {
-        if (myReplaceWithLambda) {
-          PsiExpression lambda = AnonymousCanBeLambdaInspection.replaceAnonymousWithLambda(myParameterInitializer, initializerType);
-          if (lambda != null) {
-            if (lambda instanceof PsiLambdaExpression) {
-              lambda = LambdaCanBeMethodReferenceInspection.replaceLambdaWithMethodReference((PsiLambdaExpression)lambda);
-            }
-            myParameterInitializer = lambda;
-          }
-        }
-      }
+      myParameterInitializer = myParameterInitializer instanceof PsiArrayInitializerExpression arrayInitializer
+                               ? (PsiExpression)arrayInitializer.replace(
+                                 CommonJavaRefactoringUtil.createNewExpressionFromArrayInitializer(arrayInitializer, initializerType))
+                               : convertInitializer(myParameterInitializer, myLocalVariable, initializerType, myReplaceWithLambda);
 
       myInitializerWrapper = new JavaExpressionWrapper(myParameterInitializer);
 
@@ -489,8 +488,9 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
       for (UsageInfo usage : usages) {
         if (usage instanceof ChangedMethodCallInfo) {
           PsiElement element = usage.getElement();
+          if (element == null) continue;
 
-          processChangedMethodCall(element);
+          processChangedMethodCall(element, myMethodToSearchFor);
         }
         else if (usage instanceof InternalUsageInfo) {
           PsiElement element = usage.getElement();
@@ -524,6 +524,30 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
     }
   }
 
+  /**
+   * @return the initializer of the parameter, without a write: the result is detached, or {@code initializer} itself if nothing converts it.
+   * For example, the array initializer {@code {parameter}} of {@code String[] params = {parameter};} becomes {@code new String[]{parameter}},
+   * which resolves where the initializer stands (performRefactoring writes the {@code new} expression into the file instead);
+   * with {@code replaceWithLambda}, {@code new Runnable() { public void run() {} }} becomes {@code () -> {}}; without {@code initializer},
+   * it is the reference to {@code localVariable}.
+   */
+  static @NotNull PsiExpression convertInitializer(@Nullable PsiExpression initializer, @Nullable PsiLocalVariable localVariable,
+                                                   @NotNull PsiType type, boolean replaceWithLambda) {
+    if (initializer == null) {
+      LOG.assertTrue(localVariable != null);
+      return JavaPsiFacade.getElementFactory(localVariable.getProject()).createExpressionFromText(localVariable.getName(), localVariable);
+    }
+    if (initializer instanceof PsiArrayInitializerExpression arrayInitializer) {
+      return JavaPsiFacade.getElementFactory(arrayInitializer.getProject())
+        .createExpressionFromText("new " + type.getCanonicalText() + arrayInitializer.getText(), arrayInitializer);
+    }
+    PsiExpression lambda = replaceWithLambda ? AnonymousCanBeLambdaInspection.replaceAnonymousWithLambda(initializer, type) : null;
+    if (lambda instanceof PsiLambdaExpression lambdaExpression) {
+      return LambdaCanBeMethodReferenceInspection.replaceLambdaWithMethodReference(lambdaExpression);
+    }
+    return lambda != null ? lambda : initializer;
+  }
+
   protected boolean isReplaceDuplicates() {
     return true;
   }
@@ -534,7 +558,7 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
                                           new AnalysisScope(myMethodToReplaceIn.getContainingFile()), true);
   }
 
-  private PsiMethod generateDelegate(final PsiMethod methodToReplaceIn) throws IncorrectOperationException {
+  PsiMethod generateDelegate(final PsiMethod methodToReplaceIn) throws IncorrectOperationException {
     final PsiMethod delegate = createDelegate(methodToReplaceIn, myParameterInitializer.getText(), myParametersToRemove);
     return (PsiMethod)methodToReplaceIn.getContainingClass().addBefore(delegate, methodToReplaceIn);
   }
@@ -600,7 +624,8 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
     return initializerType;
   }
 
-  private void processChangedMethodCall(PsiElement element) throws IncorrectOperationException {
+  /** @param changedMethod the method to search for, or a method that overrides it, with the changed signature */
+  void processChangedMethodCall(PsiElement element, PsiMethod changedMethod) throws IncorrectOperationException {
     if (element.getParent() instanceof PsiMethodCallExpression methodCall) {
       if (myMethodToReplaceIn == myMethodToSearchFor && PsiTreeUtil.isAncestor(methodCall, myParameterInitializer, false)) return;
 
@@ -611,8 +636,8 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
 
       boolean first = false;
       PsiElement anchor = null;
-      if (myMethodToSearchFor.isVarArgs()) {
-        final int oldParamCount = myMethodToSearchFor.getParameterList().getParametersCount() - 1;
+      if (changedMethod.isVarArgs()) {
+        final int oldParamCount = changedMethod.getParameterList().getParametersCount() - 1;
         if (exprs.length >= oldParamCount) {
           if (oldParamCount > 1) {
             anchor = exprs[oldParamCount - 2];
@@ -680,6 +705,26 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
       anchorParameter = length > 1 ? parameters[length-2] : null;
     }
     return anchorParameter;
+  }
+
+  public PsiExpression getExpressionToSearch() {
+    return myExpressionToSearch;
+  }
+
+  public PsiLocalVariable getLocalVariable() {
+    return myLocalVariable;
+  }
+
+  public boolean isRemoveLocalVariable() {
+    return myRemoveLocalVariable;
+  }
+
+  public IntroduceVariableBase.JavaReplaceChoice getReplaceOccurrencesChoice() {
+    return myReplaceOccurrencesChoice;
+  }
+
+  public boolean isReplaceWithLambda() {
+    return myReplaceWithLambda;
   }
 
   @Override

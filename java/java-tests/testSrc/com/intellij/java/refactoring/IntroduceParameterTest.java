@@ -6,6 +6,7 @@ import com.intellij.codeInspection.AnonymousCanBeLambdaInspection;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiLocalVariable;
@@ -15,6 +16,7 @@ import com.intellij.psi.PsiTypes;
 import com.intellij.refactoring.BaseRefactoringProcessor;
 import com.intellij.refactoring.HelpID;
 import com.intellij.refactoring.IntroduceParameterRefactoring;
+import com.intellij.refactoring.JavaRefactoringSettings;
 import com.intellij.refactoring.introduceField.ElementToWorkOn;
 import com.intellij.refactoring.introduceParameter.IntroduceParameterHandler;
 import com.intellij.refactoring.introduceParameter.IntroduceParameterProcessor;
@@ -49,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 @TestApplication
 public class IntroduceParameterTest {
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(lightJavaTestDescriptor(LanguageLevel.JDK_1_8));
-  private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture =
+  protected final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture =
     lightJavaCodeInsightFixture(projectFixture, "/java/java-tests/testData");
 
   @Test
@@ -312,6 +314,20 @@ public class IntroduceParameterTest {
     doTestThroughHandler();
   }
 
+  /** The handler in a unit test declares the parameter final only if it must be, whatever the remembered setting is. */
+  @Test
+  public void testHandlerIgnoresRememberedFinal() {
+    JavaRefactoringSettings settings = JavaRefactoringSettings.getInstance();
+    Boolean createFinals = settings.INTRODUCE_PARAMETER_CREATE_FINALS;
+    settings.INTRODUCE_PARAMETER_CREATE_FINALS = true;
+    try {
+      doTestThroughHandler();
+    }
+    finally {
+      settings.INTRODUCE_PARAMETER_CREATE_FINALS = createFinals;
+    }
+  }
+
   @Test
   public void testGenerateDelegate() {
     doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, false, false, false, true);
@@ -421,6 +437,17 @@ public class IntroduceParameterTest {
     doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_ALL, true, false, true, false);
   }
 
+  /** The caller gets the selected part of the polyadic expression with its own arguments for the parameters of the method. */
+  @Test
+  public void testPartOfPolyadicWithParameters() {
+    doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, false, false, false, false);
+  }
+
+  @Test
+  public void testRemovedVarargInRecursiveCall() {
+    doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, true, false, false, false);
+  }
+
   @Test
   public void testSimplifiedResultedType() {
     doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_ALL, true, false, true, false);
@@ -439,6 +466,30 @@ public class IntroduceParameterTest {
   @Test
   public void testWrapVarargsParameter() {
     doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_ALL, true, false, true, false);
+  }
+
+  @Test
+  public void testCallerInAnotherFile() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.copyFileToProject("/refactoring/introduceParameter/before" + myFixture.getTestName(false) + "Caller.java", "Caller.java");
+    doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, false, false, false, false);
+    myFixture.checkResultByFile("Caller.java", "/refactoring/introduceParameter/after" + myFixture.getTestName(false) + "Caller.java", false);
+  }
+
+  @Test
+  public void testReplaceOnlySelectedOccurrence() {
+    doTest(IntroduceVariableBase.JavaReplaceChoice.NO, IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, false, false, false, false, null, false, null);
+  }
+
+  @Test
+  public void testCollapseToLambdaOption() {
+    doTest(IntroduceVariableBase.JavaReplaceChoice.ALL, IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_INACCESSIBLE, false, false, false, false, null, true, null);
+  }
+
+  @Test
+  public void testForcedType() {
+    doTest(IntroduceVariableBase.JavaReplaceChoice.ALL, IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, false, false, false, false, null, false,
+           "java.util.List<java.lang.String>");
   }
 
   /** The parameter goes into the super method, and the body of another overrider of it uses the parameters: the refactoring keeps them. */
@@ -466,6 +517,12 @@ public class IntroduceParameterTest {
   @Test
   public void testOverriderWithOwnTypeParameterInSuperMethod() {
     doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, false, true, false, false);
+  }
+
+  /** A call that resolves to the overrider of a generic method gets the type argument of the call in the initializer. */
+  @Test
+  public void testGenericMethodCalledThroughOverride() {
+    doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, false, false, false, false);
   }
 
   private void doTestThroughHandler() {
@@ -549,6 +606,19 @@ public class IntroduceParameterTest {
                       boolean declareFinal,
                       boolean generateDelegate,
                       String conflict) {
+    doTest(IntroduceVariableBase.JavaReplaceChoice.ALL, replaceFieldsWithGetters, removeUnusedParameters, searchForSuper, declareFinal,
+           generateDelegate, conflict, false, null);
+  }
+
+  private void doTest(IntroduceVariableBase.JavaReplaceChoice replaceChoice,
+                      int replaceFieldsWithGetters,
+                      boolean removeUnusedParameters,
+                      boolean searchForSuper,
+                      boolean declareFinal,
+                      boolean generateDelegate,
+                      String conflict,
+                      boolean replaceWithLambda,
+                      String forcedTypeText) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.runInCommand(() -> {
       boolean enabled = true;
@@ -556,7 +626,8 @@ public class IntroduceParameterTest {
         myFixture.configureByFile("/refactoring/introduceParameter/before" + myFixture.getTestName(false) + ".java");
         enabled = myFixture.getEditor().getSettings().isVariableInplaceRenameEnabled();
         myFixture.getEditor().getSettings().setVariableInplaceRenameEnabled(false);
-        perform(IntroduceVariableBase.JavaReplaceChoice.ALL, replaceFieldsWithGetters, "anObject", searchForSuper, declareFinal, removeUnusedParameters, generateDelegate);
+        perform(replaceChoice, replaceFieldsWithGetters, "anObject", searchForSuper, declareFinal, removeUnusedParameters, generateDelegate, 0, false,
+                replaceWithLambda, forcedTypeText);
         myFixture.checkResultByFile("/refactoring/introduceParameter/after" + myFixture.getTestName(false) + ".java");
         if (conflict != null) {
           fail("Conflict expected");
@@ -573,16 +644,27 @@ public class IntroduceParameterTest {
     });
   }
 
+  /**
+   * Runs the refactoring that {@code processor} is built for. A twin runs it on another engine.
+   *
+   * @param replaceDuplicates what the processor gives in {@code isReplaceDuplicates}, which another engine cannot call
+   */
+  protected void run(IntroduceParameterProcessor processor, boolean replaceDuplicates) {
+    processor.run();
+  }
+
   private boolean perform(IntroduceVariableBase.JavaReplaceChoice replaceAllOccurrences,
                           int replaceFieldsWithGetters,
                           @NonNls String parameterName,
                           boolean searchForSuper,
                           boolean declareFinal,
                           boolean removeUnusedParameters,
-                          boolean generateDelegate) {
+                          boolean generateDelegate,
+                          int enclosingLevel,
+                          boolean replaceDuplicates) {
     return perform(
       replaceAllOccurrences, replaceFieldsWithGetters, parameterName, searchForSuper, declareFinal,
-      removeUnusedParameters, generateDelegate, 0, false
+      removeUnusedParameters, generateDelegate, enclosingLevel, replaceDuplicates, false, null
     );
   }
 
@@ -594,10 +676,12 @@ public class IntroduceParameterTest {
                           boolean removeUnusedParameters,
                           boolean generateDelegate,
                           int enclosingLevel,
-                          final boolean replaceDuplicates) {
+                          final boolean replaceDuplicates,
+                          boolean replaceWithLambda,
+                          String forcedTypeText) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     final ElementToWorkOn[] elementToWorkOn = new ElementToWorkOn[1];
-    ElementToWorkOn.processElementToWorkOn(myFixture.getEditor(), myFixture.getFile(), "INtr param", HelpID.INTRODUCE_PARAMETER, myFixture.getProject(),
+    ElementToWorkOn.processElementToWorkOn(myFixture.getEditor(), myFixture.getFile(), "INtr param", HelpID.INTRODUCE_PARAMETER,
                                            new ElementToWorkOn.ElementsProcessor<>() {
                                              @Override
                                              public boolean accept(ElementToWorkOn el) {
@@ -643,9 +727,12 @@ public class IntroduceParameterTest {
     }
     IntArrayList parametersToRemove = removeUnusedParameters ? new IntArrayList(Util.findParametersToRemove(method, methodToSearchFor, initializer, occurrences))
                                                              : new IntArrayList();
+    PsiType forcedType = forcedTypeText == null
+                         ? null
+                         : JavaPsiFacade.getElementFactory(myFixture.getProject()).createTypeFromText(forcedTypeText, method);
     IntroduceParameterProcessor processor = new IntroduceParameterProcessor(
       myFixture.getProject(), method, methodToSearchFor, initializer, expr, localVar, true, parameterName, replaceAllOccurrences,
-      replaceFieldsWithGetters, declareFinal, generateDelegate, false, null, parametersToRemove
+      replaceFieldsWithGetters, declareFinal, generateDelegate, replaceWithLambda, forcedType, parametersToRemove
     ) {
       @Override
       protected boolean isReplaceDuplicates() {
@@ -653,13 +740,13 @@ public class IntroduceParameterTest {
       }
     };
     PsiType initializerType = initializer.getType();
-    if (initializerType != null && initializerType != PsiTypes.nullType()) {
+    if (!replaceWithLambda && initializerType != null && initializerType != PsiTypes.nullType()) {
       PsiExpression lambda = AnonymousCanBeLambdaInspection.replaceAnonymousWithLambda(initializer, initializerType);
       if (lambda != null) {
         processor.setParameterInitializer(lambda);
       }
     }
-    processor.run();
+    run(processor, replaceDuplicates);
 
     myFixture.getEditor().getSelectionModel().removeSelection();
     return true;
@@ -691,11 +778,14 @@ public class IntroduceParameterTest {
     IntArrayList parametersToRemove = removeUnusedParameters ? new IntArrayList(Util.findParametersToRemove(method, methodToSearchFor, parameterInitializer, null))
                                                               : new IntArrayList();
 
-    new IntroduceParameterProcessor(
+    IntroduceVariableBase.JavaReplaceChoice replaceChoice =
+      replaceAllOccurrences ? IntroduceVariableBase.JavaReplaceChoice.ALL : IntroduceVariableBase.JavaReplaceChoice.NO;
+    IntroduceParameterProcessor processor = new IntroduceParameterProcessor(
       myFixture.getProject(), method, methodToSearchFor, parameterInitializer, null, localVariable, removeLocalVariable,
-      localVariable.getName(), replaceAllOccurrences ? IntroduceVariableBase.JavaReplaceChoice.ALL : IntroduceVariableBase.JavaReplaceChoice.NO, IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_INACCESSIBLE,
+      localVariable.getName(), replaceChoice, IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_INACCESSIBLE,
       declareFinal, false, false, null, parametersToRemove
-    ).run();
+    );
+    run(processor, true);
     PlatformTestUtil.dispatchAllEventsInIdeEventQueue(); // let all the invokeLater to pass through
   }
 }

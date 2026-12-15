@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayDeque;
 
 /** The checks and the conversions that the Java move on the ModPlan engine shares. */
-final class ModPlanJavaMoveUtil {
+public final class ModPlanJavaMoveUtil {
   private ModPlanJavaMoveUtil() {
   }
 

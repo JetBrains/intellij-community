@@ -16,8 +16,10 @@ import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiExpression
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiJavaFile
+import com.intellij.psi.PsiLocalVariable
 import com.intellij.psi.codeStyle.JavaCodeStyleManager
 import com.intellij.psi.codeStyle.VariableKind
 import com.intellij.refactoring.BaseRefactoringProcessor
@@ -197,8 +199,15 @@ fun doIntroduceTypeAliasTest(
  * Introduces a parameter for the selection in the Java main file [path], as `IntroduceParameterTest` does,
  * and compares the result with the expected files. The `// APPLY_TO_SUPER` directive selects the deepest Kotlin super method.
  * See [doExtractionTest] for the files of the test.
+ *
+ * @param introduce runs the refactoring that the processor is built for; a twin test gives it to another engine, with the expression and the local variable the processor is built for
  */
-fun doIntroduceJavaParameterTest(fixture: JavaCodeInsightTestFixture, path: String, sdk: Sdk?) {
+fun doIntroduceJavaParameterTest(
+    fixture: JavaCodeInsightTestFixture,
+    path: String,
+    sdk: Sdk?,
+    introduce: (IntroduceParameterProcessor, PsiExpression?, PsiLocalVariable?) -> Unit = { processor, _, _ -> processor.run() },
+) {
     // Copied from com.intellij.refactoring.IntroduceParameterTest.perform()
     doExtractionTest(fixture, path, sdk, checkAdditionalAfterdata = true) { file ->
         file as PsiJavaFile
@@ -213,7 +222,6 @@ fun doIntroduceJavaParameterTest(fixture: JavaCodeInsightTestFixture, path: Stri
                 file,
                 "Introduce parameter",
                 null,
-                project,
                 object : ElementToWorkOn.ElementsProcessor<ElementToWorkOn> {
                     override fun accept(e: ElementToWorkOn): Boolean {
                         return true
@@ -255,7 +263,7 @@ fun doIntroduceJavaParameterTest(fixture: JavaCodeInsightTestFixture, path: Stri
                 initializer
             )
 
-            IntroduceParameterProcessor(
+            val processor = IntroduceParameterProcessor(
                 project,
                 method,
                 methodToSearchFor,
@@ -271,7 +279,8 @@ fun doIntroduceJavaParameterTest(fixture: JavaCodeInsightTestFixture, path: Stri
                 false,
                 null,
                 parametersToRemove
-            ).run()
+            )
+            introduce(processor, expr, localVar)
 
             editor.selectionModel.removeSelection()
         }

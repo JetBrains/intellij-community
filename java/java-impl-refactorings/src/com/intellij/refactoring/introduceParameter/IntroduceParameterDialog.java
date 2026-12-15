@@ -110,13 +110,13 @@ public class IntroduceParameterDialog extends RefactoringDialog {
     super.dispose();
   }
 
-  private boolean isDeclareFinal() {
+  boolean isDeclareFinal() {
     return myCbDeclareFinal != null && myCbDeclareFinal.isSelected();
   }
 
 
 
-  private @NotNull String getParameterName() {
+  @NotNull String getParameterName() {
     return myParameterNameField.getEnteredName().trim();
   }
 
@@ -125,7 +125,7 @@ public class IntroduceParameterDialog extends RefactoringDialog {
     return myParameterNameField.getFocusableComponent();
   }
 
-  private PsiType getSelectedType() {
+  PsiType getSelectedType() {
     return myTypeSelector.getSelectedType();
   }
 
@@ -279,7 +279,7 @@ public class IntroduceParameterDialog extends RefactoringDialog {
       myProject, myMethodToReplaceIn, myMethodToSearchFor,
       parameterInitializer, myExpression,
       myLocalVar, isDeleteLocalVariable,
-      getParameterName(), myPanel.isReplaceAllOccurences() ? myReplaceChoice : IntroduceVariableBase.JavaReplaceChoice.NO,
+      getParameterName(), getReplaceChoice(),
       myPanel.getReplaceFieldsWithGetters(), isDeclareFinal(), myPanel.isGenerateDelegate(),
       myCbCollapseToLambda.isVisible() && myCbCollapseToLambda.isSelected(), selectedType, myPanel.getParametersToRemove());
     invokeRefactoring(processor);
@@ -301,6 +301,14 @@ public class IntroduceParameterDialog extends RefactoringDialog {
     if (!PsiNameHelper.getInstance(myProject).isIdentifier(name)) {
       throw new ConfigurationException(RefactoringBundle.message("refactoring.introduce.parameter.invalid.name", name));
     }
+  }
+
+  IntroduceParameterSettingsUI getSettingsUI() {
+    return myPanel;
+  }
+
+  public @NotNull IntroduceVariableBase.JavaReplaceChoice getReplaceChoice() {
+    return myPanel.isReplaceAllOccurences() ? myReplaceChoice : IntroduceVariableBase.JavaReplaceChoice.NO;
   }
 
   public void setReplaceAllOccurrences(IntroduceVariableBase.JavaReplaceChoice replaceChoice) {

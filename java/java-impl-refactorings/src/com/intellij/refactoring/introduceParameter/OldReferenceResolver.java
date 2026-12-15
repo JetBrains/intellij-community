@@ -125,7 +125,7 @@ public class OldReferenceResolver {
     if (oldExpr instanceof PsiReferenceExpression oldRef) {
       final JavaResolveResult adv = oldRef.advancedResolve(false);
       final PsiElement scope = getClassContainingResolve(adv);
-      final PsiElement clss = PsiTreeUtil.getParentOfType(oldExpr, PsiClass.class, PsiFunctionalExpression.class);
+      final PsiElement clss = PsiTreeUtil.getContextOfType(oldExpr, PsiClass.class, PsiFunctionalExpression.class);
       if (clss != null && scope != null ) {
 
         final PsiElement subj = adv.getElement();

@@ -322,30 +322,31 @@ public final class InplaceIntroduceParameterPopup extends AbstractJavaInplaceInt
 
   @Override
   protected void performIntroduce() {
-    boolean isDeleteLocalVariable = false;
-
-    PsiExpression parameterInitializer = myExpr;
-    if (getLocalVariable() != null) {
-      if (myPanel.isUseInitializer()) {
-        parameterInitializer = getLocalVariable().getInitializer();
-      }
-      isDeleteLocalVariable = myPanel.isDeleteLocalVariable();
-    }
-
     IntroduceParameterUsagesCollector.settingsOnPerform.log(myProject, IntroduceParameterUsagesCollector.delegate.with(isGenerateDelegate()));
 
     final IntList parametersToRemove = myPanel.getParametersToRemove();
-    final IntroduceParameterProcessor processor =
-      new IntroduceParameterProcessor(myProject, myMethod,
-                                      myMethodToSearchFor, parameterInitializer, myExpr,
-                                      (PsiLocalVariable)getLocalVariable(), isDeleteLocalVariable, getInputName(),
-                                      myReplaceChoice,
-                                      myPanel.getReplaceFieldsWithGetters(), myMustBeFinal || myPanel.isGenerateFinal(),
-                                      false /* delegate is already generated when needed */,
-                                      false,
-                                      getType(),
-                                      parametersToRemove);
-    processor.run();
+    if (!ModPlanIntroduceParameterFlow.introduce(this)) {
+      boolean isDeleteLocalVariable = false;
+
+      PsiExpression parameterInitializer = myExpr;
+      if (getLocalVariable() != null) {
+        if (myPanel.isUseInitializer()) {
+          parameterInitializer = getLocalVariable().getInitializer();
+        }
+        isDeleteLocalVariable = myPanel.isDeleteLocalVariable();
+      }
+      final IntroduceParameterProcessor processor =
+        new IntroduceParameterProcessor(myProject, myMethod,
+                                        myMethodToSearchFor, parameterInitializer, myExpr,
+                                        (PsiLocalVariable)getLocalVariable(), isDeleteLocalVariable, getInputName(),
+                                        myReplaceChoice,
+                                        myPanel.getReplaceFieldsWithGetters(), isDeclareFinal(),
+                                        false /* delegate is already generated when needed */,
+                                        false,
+                                        getType(),
+                                        parametersToRemove);
+      processor.run();
+    }
     normalizeParameterIdxAccordingToRemovedParams(parametersToRemove);
     final PsiParameter parameter = getParameter();
     if (parameter != null) {
@@ -357,17 +358,27 @@ public final class InplaceIntroduceParameterPopup extends AbstractJavaInplaceInt
     return myPanel.isGenerateDelegate();
   }
 
+  /** @return whether the parameter is declared final: it must be, or the user checked it */
+  boolean isDeclareFinal() {
+    return myMustBeFinal || myPanel.isGenerateFinal();
+  }
+
+  /** @return the panel of the popup with the options that the user chose */
+  @NotNull InplaceIntroduceParameterUI getPanel() {
+    return myPanel;
+  }
+
   public @NotNull IntroduceVariableBase.JavaReplaceChoice getReplaceChoice() {
     return myReplaceChoice;
   }
 
-  private static TextAttributes getTextAttributesForAdd(Editor editor) {
+  static TextAttributes getTextAttributesForAdd(Editor editor) {
     final TextAttributes textAttributes = new TextAttributes();
     textAttributes.setBackgroundColor(editor.getColorsScheme().getColor(EditorColors.ADDED_LINES_COLOR));
     return textAttributes;
   }
 
-  private static TextAttributes getTestAttributesForRemoval() {
+  static TextAttributes getTestAttributesForRemoval() {
     final TextAttributes textAttributes = new TextAttributes();
     textAttributes.setEffectType(EffectType.STRIKEOUT);
     textAttributes.setEffectColor(JBColor.BLACK);

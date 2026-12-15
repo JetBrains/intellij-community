@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2InplaceIntro
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroduceConstantTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroduceFunctionTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroduceFunctionWithExtractFunctionModifierTest
+import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroduceJavaParameterOnModPlanTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroduceParameterTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroducePropertyTest
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.AbstractK2IntroduceTypeAliasTest
@@ -210,6 +211,10 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("introduceParameter", pattern = Patterns.KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doIntroduceParameterTest")
             model("introduceJavaParameter", pattern = Patterns.JAVA, testMethodName = "doIntroduceJavaParameterTest")
             model("introduceLambdaParameter", pattern = Patterns.KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doIntroduceFunctionalParameterTest")
+        }
+
+        testClass<AbstractK2IntroduceJavaParameterOnModPlanTest>(junit5 = Junit5Suite()) {
+            model("introduceJavaParameter", pattern = Patterns.JAVA, testMethodName = "doIntroduceJavaParameterTest")
         }
 
         testClass<AbstractK2IntroducePropertyTest>(junit5 = Junit5Suite()) {

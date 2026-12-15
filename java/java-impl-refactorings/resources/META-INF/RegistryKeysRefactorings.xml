@@ -3,5 +3,7 @@
   <extensions defaultExtensionNs="com.intellij">
     <registryKey defaultValue="false" description="Suggested refactoring from call-site in Java"
                  key="ide.java.refactoring.suggested.call.site"/>
+    <registryKey defaultValue="false" restartRequired="false" key="refactoring.introduceParameter.modPlan"
+                 description="Run the Introduce Parameter of the dialog on the ModPlan engine, where the engine supports the method"/>
   </extensions>
 </idea-plugin>

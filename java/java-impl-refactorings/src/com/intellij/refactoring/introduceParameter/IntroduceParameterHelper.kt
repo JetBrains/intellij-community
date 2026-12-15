@@ -29,6 +29,14 @@ fun createDelegatePresentation(
   templateState: TemplateState,
   title: @NlsContexts.Button String,
   selectionListener: Consumer<Boolean>,
+): InlayPresentation = createDelegatePresentation(templateState, title, false, selectionListener)
+
+/** @param isSelected whether the button starts selected, as when the template is drawn again with the delegate */
+internal fun createDelegatePresentation(
+  templateState: TemplateState,
+  title: @NlsContexts.Button String,
+  isSelected: Boolean,
+  selectionListener: Consumer<Boolean>,
 ): InlayPresentation {
   val editor = templateState.editor
   val factory = PresentationFactory(editor)
@@ -43,7 +51,7 @@ fun createDelegatePresentation(
 
   val biStatePresentation = BiStatePresentation({ withBackground(colorsScheme.getColor(INLINE_REFACTORING_SETTINGS_DEFAULT)) },
                                                 { withBackground(colorsScheme.getAttributes(INLINE_PARAMETER_HINT_CURRENT).backgroundColor) },
-                                                true)
+                                                !isSelected)
 
   fun onSelect() {
     biStatePresentation.flipState()

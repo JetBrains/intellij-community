@@ -13,6 +13,7 @@ import com.intellij.modcommand.ModMoveFile
 import com.intellij.modcommand.ModNavigate
 import com.intellij.modcommand.ModNothing
 import com.intellij.modcommand.ModPsiUpdater
+import com.intellij.modcommand.ModStartRename
 import com.intellij.modcommand.ModUpdateFileText
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.RangeMarker
@@ -85,7 +86,15 @@ sealed interface ModPlan {
     val execution: ModPlanExecution,
     val usages: List<SmartPsiFileRange>,
     val writeEvents: Supplier<ModPlanRefactoring.WriteEvent>,
-  ) : ModPlan
+  ) : ModPlan {
+    /**
+     * @return this plan whose execution ends with [rename] instead of its navigation, such as the inplace rename of a name that the plan
+     * gave a start value; the range of [rename] is in the text after the writes
+     */
+    fun withRename(rename: ModStartRename): AcceptedPlan =
+      AcceptedPlan(conflicts, ModPlanExecution(execution.project, execution.commandName, execution.refactoringId, execution.writes, rename,
+                                               execution.trashDeletedFiles), usages, writeEvents)
+  }
 
   companion object {
     /**
@@ -413,7 +422,8 @@ sealed interface ModPlan {
  * @property project the project of the writes, see [ModPlanExecutor]
  * @property refactoringId the id of the refactoring events
  * @property writes the writes, in the order of the edits, see [ModPlan.createPlan]
- * @property navigation the file to open after the writes, see [ModPlanEdit.Navigate]; it is not one of the [writes]
+ * @property navigation the file to open after the writes, see [ModPlanEdit.Navigate], or the rename to start, see
+ * [ModPlan.AcceptedPlan.withRename]; it is not one of the [writes]
  * @property trashDeletedFiles whether the deleted files go to the trash, see [ModPlan.createPlan]
  */
 class ModPlanExecution internal constructor(
@@ -421,7 +431,7 @@ class ModPlanExecution internal constructor(
   val commandName: @NlsContexts.Command String,
   internal val refactoringId: @NonNls String,
   internal val writes: List<ModCommand>,
-  internal val navigation: ModNavigate?,
+  internal val navigation: ModCommand?,
   internal val trashDeletedFiles: Boolean,
 ) {
   /** Every existing file that the execution writes, in the order of the writes; a created file is not one of them. */

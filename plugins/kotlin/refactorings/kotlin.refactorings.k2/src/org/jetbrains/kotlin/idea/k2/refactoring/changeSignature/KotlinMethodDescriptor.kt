@@ -79,7 +79,7 @@ class KotlinMethodDescriptor(c: KtNamedDeclaration) : KotlinModifiableMethodDesc
 
                 KotlinParameterInfo(
                     originalIndex = 0,
-                    originalType = KotlinTypeInfo(ktType, callable),
+                    originalType = createTypeInfo(ktType, callable),
                     name = receiverName,
                     valOrVar = KotlinValVar.None,
                     defaultValueForCall = null,
@@ -102,7 +102,7 @@ class KotlinMethodDescriptor(c: KtNamedDeclaration) : KotlinModifiableMethodDesc
                 callable.modifierList?.contextParameterList?.contextParameters?.forEach { p ->
                     val parameterInfo = KotlinParameterInfo(
                         originalIndex = oldParamIndex++,
-                        originalType = KotlinTypeInfo(p.returnType, callable),
+                        originalType = createTypeInfo(p.returnType, callable),
                         name = p.name ?: "",
                         valOrVar = KotlinValVar.None,
                         isContextParameter = true,
@@ -123,7 +123,7 @@ class KotlinMethodDescriptor(c: KtNamedDeclaration) : KotlinModifiableMethodDesc
                     ?.valueParameters?.forEach { p ->
                         val parameterInfo = KotlinParameterInfo(
                             originalIndex = oldParamIndex++,
-                            originalType = KotlinTypeInfo(p.returnType, callable),
+                            originalType = createTypeInfo(p.returnType, callable),
                             name = p.name ?: "",
                             valOrVar = p.valOrVarKeyword.toValVar(),
                             defaultValueForCall = p.defaultValue,

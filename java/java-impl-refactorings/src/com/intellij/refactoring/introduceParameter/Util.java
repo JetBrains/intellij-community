@@ -8,6 +8,7 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
+import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiField;
@@ -23,6 +24,7 @@ import com.intellij.psi.util.PsiUtil;
 import com.intellij.refactoring.introduceField.ElementToWorkOn;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.util.ArrayUtil;
+import com.intellij.util.containers.ContainerUtil;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -101,6 +103,42 @@ public final class Util {
                                                @NotNull PsiMethod methodToSearchFor,
                                                final @NotNull PsiExpression expr,
                                                final PsiExpression @Nullable [] occurences) {
+    return findParametersToRemove(method, methodToSearchFor, expr, occurences, true);
+  }
+
+  /**
+   * @return whether the parameter must be final: an occurrence or the place of {@code expression} is in a local class or a lambda of
+   * {@code method}, as the handler checks. For example, {@code s} of {@code final String s = ""; new Runnable() { public void run() { System.out.println(s); } }.run();}
+   * is read in the anonymous class, so the parameter is {@code final String anObject}.
+   */
+  static boolean isFinalRequired(@NotNull PsiMethod method, @Nullable PsiExpression expression, PsiExpression @NotNull [] occurrences) {
+    PsiElement parent = expression == null ? null : expression.getUserData(ElementToWorkOn.PARENT);
+    if (parent != null && PsiTreeUtil.getParentOfType(parent, PsiClass.class, PsiMethod.class) != method) return true;
+    return ContainerUtil.exists(occurrences, occurrence ->
+      occurrence.isPhysical() && PsiTreeUtil.getParentOfType(occurrence, PsiClass.class, PsiMethod.class) != method);
+  }
+
+  /**
+   * @return the parameters that the dialog removes at the start: those that only {@code expression} uses, or the initializer of
+   * {@code localVariable} without an expression; empty if there is neither. For example, for {@code p+1} in
+   * {@code void subject(int p) { System.out.println(p+1); }} it is {@code p}, index 0.
+   */
+  static @NotNull IntList findParametersToRemove(@NotNull PsiMethod method, @NotNull PsiMethod methodToSearchFor,
+                                                 @Nullable PsiExpression expression,
+                                                 @Nullable PsiLocalVariable localVariable, PsiExpression @NotNull [] occurrences,
+                                                 boolean showProgress) {
+    PsiExpression usingExpression = expression != null ? expression : localVariable != null ? localVariable.getInitializer() : null;
+    return usingExpression == null
+           ? new IntArrayList()
+           : findParametersToRemove(method, methodToSearchFor, usingExpression, occurrences, showProgress);
+  }
+
+  /** @param showProgress false for a caller in a background read action: the search in the overriding methods shows no modal progress */
+  static @NotNull IntList findParametersToRemove(@NotNull PsiMethod method,
+                                                 @NotNull PsiMethod methodToSearchFor,
+                                                 final @NotNull PsiExpression expr,
+                                                 final PsiExpression @Nullable [] occurences,
+                                                 boolean showProgress) {
     final PsiParameter[] parameters = method.getParameterList().getParameters();
     if (parameters.length == 0) {
       return new IntArrayList();
@@ -130,12 +168,18 @@ public final class Util {
       return new IntArrayList();
     }
 
-    if (!ProgressManager.getInstance().runProcessWithProgressSynchronously(() -> {
+    Runnable removeUsedInOverriders = () -> {
       OverridingMethodsSearch.search(methodToSearchFor).forEach(psiMethod -> {
         ReadAction.run(() -> removeUsed(psiMethod, expr, occurences, suspects));
         return !suspects.isEmpty();
       });
-    }, JavaBundle.message("progress.title.search.for.overriding.methods"), true, method.getProject())) {
+    };
+    if (!showProgress) {
+      removeUsedInOverriders.run();
+    }
+    else if (!ProgressManager.getInstance().runProcessWithProgressSynchronously(removeUsedInOverriders,
+                                                                                JavaBundle.message("progress.title.search.for.overriding.methods"),
+                                                                                true, method.getProject())) {
       return new IntArrayList();
     }
 

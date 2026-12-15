@@ -68,7 +68,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -252,27 +251,8 @@ public class MethodDuplicatesHandler implements RefactoringActionHandler, Contex
 
           final PsiMember member = entry.getKey();
           final List<Match> matchList = hasDuplicates(psiFile, member);
-          for (Iterator<Match> iterator = matchList.iterator(); iterator.hasNext(); ) {
-            Match match = iterator.next();
-            if (!matchFilter.test(match)) {
-              iterator.remove();
-              continue;
-            }
-            final PsiElement matchStart = match.getMatchStart();
-            final PsiElement matchEnd = match.getMatchEnd();
-            for (PsiMember psiMember : members) {
-              if (PsiTreeUtil.isAncestor(psiMember, matchStart, false) ||
-                  PsiTreeUtil.isAncestor(psiMember, matchEnd, false)) {
-                iterator.remove();
-                break;
-              }
-            }
-
-            if (member instanceof PsiMethod method && method.findDeepestSuperMethods().length > 0 &&
-                MethodDuplicatesMatchProvider.isEssentialStaticContextAbsent(match, method)) {
-              iterator.remove();
-            }
-          }
+          matchList.removeIf(match -> !matchFilter.test(match));
+          removeUnreplaceableMatches(matchList, member, members);
           if (!matchList.isEmpty()) {
             duplicates.computeIfAbsent(member, _ -> new ArrayList<>()).addAll(matchList);
           }
@@ -280,6 +260,46 @@ public class MethodDuplicatesHandler implements RefactoringActionHandler, Contex
       }
     });
     return EntryStream.of(duplicates).mapToValue(MatchProvider::create).toMap();
+  }
+
+  /** Removes the matches inside {@code members}, and those of a method with super methods that need a static context. */
+  private static void removeUnreplaceableMatches(@NotNull List<Match> matches, @NotNull PsiMember member,
+                                                 @NotNull Collection<? extends PsiMember> members) {
+    matches.removeIf(match -> ContainerUtil.exists(members, psiMember -> PsiTreeUtil.isAncestor(psiMember, match.getMatchStart(), false) ||
+                                                                       PsiTreeUtil.isAncestor(psiMember, match.getMatchEnd(), false)) ||
+                              member instanceof PsiMethod method && method.findDeepestSuperMethods().length > 0 &&
+                              MethodDuplicatesMatchProvider.isEssentialStaticContextAbsent(match, method));
+  }
+
+  /**
+   * The duplicates of {@code method} in its file that {@link #invokeOnScope} replaces, without those inside {@code method} and those that
+   * need a change of the signature (a changed return type or parameter), which only the multi-file change signature can write.
+   * <p>
+   * For example, for {@code foo} in
+   * <pre>{@code
+   * { System.out.println("abc"); }
+   * void foo(final String anObject) { System.out.println(anObject); }
+   * }</pre>
+   * it returns the match {@code System.out.println("abc")} of the initializer; {@link #replaceDuplicates} then writes {@code foo("abc");}.
+   */
+  @ApiStatus.Internal
+  public static @NotNull List<Match> findDuplicatesInFile(@NotNull PsiMethod method) {
+    List<Match> matches = new ArrayList<>(hasDuplicates(method.getContainingFile(), method));
+    removeUnreplaceableMatches(matches, method, Set.of(method));
+    matches.removeIf(match -> match.getChangedReturnType(method) != null || !match.changedParams.isEmpty());
+    return matches;
+  }
+
+  /**
+   * Replaces {@code matches} with calls of {@code method}, as {@link #replaceDuplicate} does without its prompts: the method may become
+   * static or more visible.
+   */
+  @ApiStatus.Internal
+  public static void replaceDuplicates(@NotNull PsiMethod method, @NotNull List<Match> matches) {
+    MethodDuplicatesMatchProvider provider = new MethodDuplicatesMatchProvider(method, matches);
+    for (Match match : matches) {
+      provider.processMatch(match);
+    }
   }
 
   /**
