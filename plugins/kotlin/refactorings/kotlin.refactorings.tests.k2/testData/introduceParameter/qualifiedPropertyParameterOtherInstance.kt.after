@@ -1,0 +1,11 @@
+lateinit var other: A
+
+// TARGET:
+// WITH_DEFAULT_VALUE: false
+class A(val a: Int, val i: Int) {
+    fun f() = i
+}
+
+fun test() {
+    A(5, other.a + 5)
+}

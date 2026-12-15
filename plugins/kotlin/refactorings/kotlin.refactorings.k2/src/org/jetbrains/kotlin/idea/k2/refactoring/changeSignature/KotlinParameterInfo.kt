@@ -4,11 +4,13 @@ package org.jetbrains.kotlin.idea.k2.refactoring.changeSignature
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReference
+import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.expressions.expectedType
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
+import org.jetbrains.kotlin.analysis.api.resolution.KaExplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaImplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulSymbol
 import org.jetbrains.kotlin.analysis.api.resolution.simple
@@ -19,6 +21,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaReceiverParameterSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
@@ -46,6 +49,7 @@ import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtThisExpression
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
@@ -268,7 +272,9 @@ class KotlinParameterInfo(
                     return null
                 }
 
-                if (target is KaPropertySymbol && declarationSymbol is KaConstructorSymbol) {
+                if (target is KaPropertySymbol && declarationSymbol is KaConstructorSymbol &&
+                    isOwnPropertyAccess(expression, declarationSymbol.containingDeclaration)
+                ) {
                     val parameterIndex = declarationSymbol.valueParameters.indexOfFirst { it.primaryConstructorProperty == target }
                     if (parameterIndex >= 0) {
                         return parameterIndex
@@ -295,6 +301,21 @@ class KotlinParameterInfo(
             }
 
             return null
+        }
+
+        /**
+         * Whether the property access [expression] has the `this` of [classSymbol] as its dispatch receiver, implicit or explicit, labeled or
+         * not. For example, `a`, `this.a` and `this@A.a` in `class A(val a: Int)` do, `other.a` and `a` in `with(other) { a }` do not.
+         */
+        context(_: KaSession)
+        private fun isOwnPropertyAccess(expression: KtSimpleNameExpression, classSymbol: KaSymbol?): Boolean {
+            return when (val dispatchReceiver = expression.resolveSuccessfulExpressionCall()?.simple?.dispatchReceiver) {
+                is KaImplicitReceiverValue -> dispatchReceiver.symbol == classSymbol
+                is KaExplicitReceiverValue -> {
+                    (KtPsiUtil.safeDeparenthesize(dispatchReceiver.expression) as? KtThisExpression)?.resolveSuccessfulSymbol() == classSymbol
+                }
+                else -> false
+            }
         }
     }
 }

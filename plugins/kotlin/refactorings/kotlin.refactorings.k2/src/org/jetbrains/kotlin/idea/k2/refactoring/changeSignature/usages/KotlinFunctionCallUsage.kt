@@ -674,6 +674,11 @@ internal class KotlinFunctionCallUsage(
                 expressionToReplace = parent
             }
 
+            val thisQualified = expressionToReplace.getQualifiedExpressionForSelector()?.takeIf { it.receiverExpression is KtThisExpression }
+            if (!addReceiver && thisQualified != null) {
+                expressionToReplace = thisQualified
+            }
+
             if (addReceiver && expressionToReplace !is KtThisExpression) {
                 val callExpression = expressionToReplace.getParentOfTypeAndBranch<KtCallExpression>(true) { calleeExpression }
                 when {

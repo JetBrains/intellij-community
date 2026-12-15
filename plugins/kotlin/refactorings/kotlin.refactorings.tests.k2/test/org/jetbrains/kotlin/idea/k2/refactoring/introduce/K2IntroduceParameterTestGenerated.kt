@@ -470,6 +470,30 @@ abstract class K2IntroduceParameterTestGenerated {
             }
 
             @Test
+            @TestMetadata("qualifiedPropertyParameterLabeledThis.kt")
+            fun testQualifiedPropertyParameterLabeledThis() {
+                runTest("testData/introduceParameter/qualifiedPropertyParameterLabeledThis.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("qualifiedPropertyParameterOtherInstance.kt")
+            fun testQualifiedPropertyParameterOtherInstance() {
+                runTest("testData/introduceParameter/qualifiedPropertyParameterOtherInstance.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("qualifiedPropertyParameterOtherReceiver.kt")
+            fun testQualifiedPropertyParameterOtherReceiver() {
+                runTest("testData/introduceParameter/qualifiedPropertyParameterOtherReceiver.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("qualifiedPropertyParameterThis.kt")
+            fun testQualifiedPropertyParameterThis() {
+                runTest("testData/introduceParameter/qualifiedPropertyParameterThis.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
             @TestMetadata("quotedName.kt")
             fun testQuotedName() {
                 runTest("testData/introduceParameter/quotedName.kt", ::doIntroduceParameterTest)
