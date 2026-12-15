@@ -1,14 +1,19 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.merge
 
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.vcs.log.impl.HashImpl
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.file
 import git4idea.test.git
 import git4idea.test.gitSingleRepoContextFixture
 import git4idea.test.prepareConflict
+import git4idea.test.prepareRemoteRepo
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @TestApplication
 internal class GitMergeDialogCustomizerTest {
@@ -54,6 +59,117 @@ internal class GitMergeDialogCustomizerTest {
     assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/master")
   }
 
+  // IJPL-263670: `git pull` records the merged branch without its remote, for example "Merge branch 'master' of <url>".
+  // The upstream branch must then win over a local branch at the same commit.
+  @Test
+  fun `test pulled upstream branch name wins over a local branch at the same commit`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("pull --no-rebase", true) // conflicts on 'master'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/master")
+  }
+
+  // IJPL-263670: `git pull origin other` records 'other' without its remote. The remote branch must win over a local
+  // branch of the same name and over the upstream branch at the same commit.
+  @Test
+  fun `test pulled remote branch name wins over a local branch of the same name`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("branch other copy")
+    git("push origin other") // 'other', 'origin/other' and 'origin/master' point at the incoming commit
+    git("pull --no-rebase origin other", true) // conflicts on 'master'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/other")
+  }
+
+  // IJPL-263670: two remotes have the pulled branch at the same commit. The URL that git records must choose the remote.
+  // Each URL holds a space, which git writes as it is.
+  @ParameterizedTest
+  @ValueSource(strings = ["first", "second"])
+  fun `test pulled branch name comes from the remote with the recorded URL`(remote: String): Unit = with(context) {
+    prepareIncomingConflict()
+    prepareRemoteRepo(repo, testNioRoot.resolve("first remote.git"), "first")
+    prepareRemoteRepo(repo, testNioRoot.resolve("second remote.git"), "second")
+    git("push first copy:other")
+    git("push second copy:other") // 'first/other' and 'second/other' point at the incoming commit
+    git("pull --no-rebase $remote other", true) // conflicts on 'master'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("$remote/other")
+  }
+
+  // IJPL-263670: `git pull origin tag v1` records the tag with the URL in MERGE_MSG. A branch at the same commit must not
+  // replace it.
+  @Test
+  fun `test pulled tag name wins over a branch at the same commit`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("tag -a v1 -m v1 copy")
+    git("push origin v1")
+    git("pull --no-rebase origin tag v1", true) // conflicts on 'master'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("v1")
+  }
+
+  // IJPL-263670: `git merge v1` records the tag. A branch at the same commit must not replace it.
+  @Test
+  fun `test merged tag name wins over a branch at the same commit`(): Unit = with(context) {
+    repo.prepareConflict(initialBranch = "master", featureBranch = "feature", conflictingFile = "c.txt")
+    git("tag v1 master")
+    git("merge v1", true) // conflicts on 'feature'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("v1")
+  }
+
+  // IJPL-263670: the description must not call a merged tag a branch.
+  @Test
+  fun `test merge description shows a merged tag without the word branch`(): Unit = with(context) {
+    repo.prepareConflict(initialBranch = "master", featureBranch = "feature", conflictingFile = "c.txt")
+    git("tag v1 master")
+    git("merge v1", true) // conflicts on 'feature'
+    repo.update()
+
+    val description = GitDefaultMergeDialogCustomizer(project).getMultipleFileMergeDescription(listOf(repo.root))
+    assertThat(StringUtil.stripHtml(description, false)).isEqualTo("Merging v1 into branch feature")
+  }
+
+  // IJPL-263670: git records the ref name as the user writes it, for example 'refs/remotes/origin/master'.
+  @Test
+  fun `test merged full ref name wins over a local branch at the same commit`(): Unit = with(context) {
+    repo.prepareConflict(initialBranch = "master", featureBranch = "feature", conflictingFile = "c.txt")
+    git("remote add origin http://example.git")
+    git("update-ref refs/remotes/origin/master master")
+    git("branch -m master main") // only 'main' shares the commit with 'origin/master'
+    git("merge refs/remotes/origin/master", true) // conflicts on 'feature'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/master")
+  }
+
+  // IJPL-263670: `git merge <hash>` records the commit, which names no ref. The single branch at that commit must name it.
+  @Test
+  fun `test merged commit shows the single branch at that commit`(): Unit = with(context) {
+    val mergedHash = repo.prepareConflict(initialBranch = "master", featureBranch = "feature", conflictingFile = "c.txt")
+    git("merge ${mergedHash.take(10)}", true) // conflicts on 'feature'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("master")
+  }
+
+  // IJPL-263670: `git merge <hash>` records the commit, which names no ref. With two branches at that commit, the label
+  // must show the hash.
+  @Test
+  fun `test merged commit shows its hash when several branches point at it`(): Unit = with(context) {
+    val mergedHash = repo.prepareConflict(initialBranch = "master", featureBranch = "feature", conflictingFile = "c.txt")
+    git("branch other master") // 'master' and 'other' point at the merged commit
+    git("merge ${mergedHash.take(10)}", true) // conflicts on 'feature'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo(HashImpl.build(mergedHash).toShortString())
+  }
+
   // IJPL-253755: the rebase onto branch must never be read from MERGE_MSG. During a rebase git writes the replayed
   // commit message to MERGE_MSG, so a branch quoted there is unrelated to the onto branch. This guards
   // resolveRebaseOntoBranch against gaining the MERGE_MSG tie-breaker that the merge path uses.
@@ -77,5 +193,19 @@ internal class GitMergeDialogCustomizerTest {
     val ontoLabel = getSingleMergeBranchName(listOf(repo))
     assertThat(ontoLabel).isNotNull()
     assertThat(ontoLabel).isNotEqualTo("release")
+  }
+
+  // The IJPL-263670 steps: 'master' tracks 'origin/master', each of them has a commit that changes c.txt,
+  // and the local branch 'copy' points at the incoming commit.
+  private fun GitSingleRepoContext.prepareIncomingConflict() {
+    val file = file("c.txt")
+    file.create("initial\n").addCommit("initial")
+    prepareRemoteRepo(repo)
+    git("push --set-upstream origin master")
+    file.append("incoming\n").addCommit("incoming")
+    git("push origin master")
+    git("branch copy")
+    git("reset --hard HEAD~1")
+    file.append("local\n").addCommit("local")
   }
 }
