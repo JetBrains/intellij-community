@@ -276,6 +276,7 @@ private class MarkdownInjectedLanguageBlockBuilder(settings: CodeStyleSettings) 
     val host = injectionHost.psi
     val injectedFiles = InjectedLanguageManager.getInstance(host.project).getInjectedPsiFiles(host).orEmpty()
     if (injectedFiles.any { PsiTreeUtil.hasErrorElements(it.first) }) return false
+    if (injectedFiles.distinctBy { it.first }.size > 1) return false
     return super.addInjectedBlocks(result, injectionHost, wrap, alignment, indent)
   }
 
