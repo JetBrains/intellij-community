@@ -338,12 +338,14 @@ class EelLocalExecApiTest {
       "nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin",
       "ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash",
       "# commented_ubuntu:x:1001:1001:Ubuntu:/home/ubuntu:/bin/bash",
+      "jetbrains:x:1002:100::/home/jetbrains:",
     )
 
     getShellFromPasswdRecords(records, 0) shouldBe "/bin/bash"
     getShellFromPasswdRecords(records, 1) shouldBe "/usr/sbin/nologin"
     getShellFromPasswdRecords(records, 1000) shouldBe "/bin/bash"
     getShellFromPasswdRecords(records, 1001) shouldBe null
+    getShellFromPasswdRecords(records, 1002) shouldBe null
     getShellFromPasswdRecords(records, 12345) shouldBe null
   }
 

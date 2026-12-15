@@ -713,7 +713,8 @@ fun getShellFromPasswdRecords(records: Iterable<String>, uid: Int): String? {
     if (!split.hasNext() || split.next() != uid) return@mapper null
     split.skip(3)
     if (!split.hasNext()) return@mapper null
-    split.next()
+    // An empty shell field means `/bin/sh`, see passwd(5). The caller falls back to it.
+    split.next().takeIf { it.isNotEmpty() }
   }
 }
 
