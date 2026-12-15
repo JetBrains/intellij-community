@@ -2,9 +2,12 @@
 package com.intellij.polySymbols.web.staticSymbols
 
 import com.intellij.AbstractBundle
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.polySymbols.context.PolyContextPackage
 import com.intellij.polySymbols.framework.FrameworkId
 import com.intellij.polySymbols.utils.PolySymbolTypeSupport
+import org.jetbrains.annotations.Nls
+import java.util.MissingResourceException
 import javax.swing.Icon
 
 /**
@@ -33,6 +36,20 @@ class StaticWebSymbolLibrary(
    */
   val typeSupport: () -> PolySymbolTypeSupport? = { null },
 ) {
+
+  /**
+   * Gives the text of the [key] from the [bundle] as it is.
+   * The text skips the mnemonic processing of a bundle message, which removes a `&` character, also in a code sample.
+   * A missing key logs an error and gives `!key!`, as a bundle message does.
+   */
+  internal fun text(key: String): @Nls String =
+    try {
+      bundle.getResourceBundle().getString(key)
+    }
+    catch (e: MissingResourceException) {
+      thisLogger().error("The bundle of the static web symbol library $name has no key $key", e)
+      "!$key!"
+    }
 
   override fun toString(): String =
     name

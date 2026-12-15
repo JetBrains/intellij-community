@@ -110,11 +110,22 @@ class StaticWebSymbolBuilder internal constructor(
   private var exclusiveFor: PolySymbolKind? = null
   private var pattern: PolySymbolPattern? = null
   private var properties: MutableMap<PolySymbolProperty<*>, Any>? = null
+  private var descriptionSections: MutableList<StaticWebSymbolDescriptionSection>? = null
   private val nestedSymbols: MutableMap<PolySymbolKind, MutableList<PolySymbol>> = LinkedHashMap()
 
   /** Sets the key of the description in the bundle of the library. */
   fun description(key: String) {
     descriptionKey = key
+  }
+
+  /**
+   * Adds a description section, such as "equivalent to".
+   * The [titleKey] and the [contentsKey] are the keys of the texts in the bundle of the library.
+   * A section without the [contentsKey] shows only its title.
+   */
+  fun descriptionSection(titleKey: String, contentsKey: String? = null) {
+    (descriptionSections ?: ArrayList<StaticWebSymbolDescriptionSection>(2).also { descriptionSections = it })
+      .add(StaticWebSymbolDescriptionSection(titleKey, contentsKey))
   }
 
   fun docUrl(url: String) {
@@ -149,6 +160,11 @@ class StaticWebSymbolBuilder internal constructor(
   /** Tells the reference provider of the platform to skip the PSI references to the symbol. */
   fun ignoreReferences() {
     flags = flags or StaticWebSymbolFlags.IGNORE_REFERENCES
+  }
+
+  /** Removes the documentation of the symbol, as `ij-no-doc` of a web-types file does. */
+  fun noDocumentation() {
+    flags = flags or StaticWebSymbolFlags.NO_DOCUMENTATION
   }
 
   /**
@@ -208,12 +224,13 @@ class StaticWebSymbolBuilder internal constructor(
       else -> nestedSymbols.mapValues { it.value.toList() }
     }
     val properties = properties?.let { if (it.size == 1) mapOf(it.entries.first().toPair()) else it.toMap() } ?: emptyMap()
+    val sections = descriptionSections?.toList() ?: emptyList()
     val pattern = pattern
     return if (pattern != null)
       StaticWebSymbolWithPattern(kind, name, library, descriptionKey, docUrl, priority, flags, attributeValue, type,
-                                 textAttributesKey, properties, nested, exclusiveFor, pattern)
+                                 textAttributesKey, properties, nested, exclusiveFor, sections, pattern)
     else
       StaticWebSymbol(kind, name, library, descriptionKey, docUrl, priority, flags, attributeValue, type,
-                      textAttributesKey, properties, nested, exclusiveFor)
+                      textAttributesKey, properties, nested, exclusiveFor, sections)
   }
 }

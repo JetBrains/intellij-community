@@ -50,13 +50,19 @@ abstract class StaticWebSymbolBase protected constructor(
   override fun createPointer(): Pointer<out StaticWebSymbolBase> =
     Pointer.hardPointer(this)
 
-  override fun getDocumentationTarget(location: PsiElement?): DocumentationTarget =
+  /** The description sections of the symbol, such as "equivalent to". The bundle of the [library] gives their texts. */
+  internal open val descriptionSections: List<StaticWebSymbolDescriptionSection>
+    get() = emptyList()
+
+  override fun getDocumentationTarget(location: PsiElement?): DocumentationTarget? =
     PolySymbolDocumentationTarget.create(this, location) { symbol, location ->
       val library = symbol.library
-      description(symbol.descriptionKey?.let { key ->
-        val project = location?.project ?: DefaultProjectFactory.getInstance().defaultProject
-        DocMarkdownToHtmlConverter.convert(project, library.bundle.getMessage(key))
-      })
+      val project = location?.project ?: DefaultProjectFactory.getInstance().defaultProject
+      description(symbol.descriptionKey?.let { DocMarkdownToHtmlConverter.convert(project, library.text(it)) })
+      for (section in symbol.descriptionSections) {
+        val contents = section.contentsKey?.let { DocMarkdownToHtmlConverter.convert(project, library.text(it)) }
+        descriptionSection(library.text(section.titleKey), contents ?: "")
+      }
       docUrl(symbol.docUrl)
       val version = library.versionPackage?.let { pkg -> location?.let { PolyContext.getPackageVersion(pkg, it) } }
       library(library.name + (version?.takeIf { it.isInstalled }?.let { "@" + it.rawVersion } ?: ""))
@@ -65,6 +71,9 @@ abstract class StaticWebSymbolBase protected constructor(
   override fun toString(): String =
     "$kind/$name"
 }
+
+/** A description section of a static web symbol, with the keys of its title and of its contents in the bundle of the library. */
+internal class StaticWebSymbolDescriptionSection(val titleKey: String, val contentsKey: String?)
 
 /**
  * The framework of a symbol. It is equal to `HtmlFrameworkSymbolsSupport.HtmlFrameworkIdProperty`, which this module cannot see.

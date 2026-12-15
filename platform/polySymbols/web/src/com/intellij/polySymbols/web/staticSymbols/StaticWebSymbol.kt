@@ -3,6 +3,7 @@ package com.intellij.polySymbols.web.staticSymbols
 
 import com.intellij.model.Pointer
 import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.polySymbols.PolySymbol
 import com.intellij.polySymbols.PolySymbol.DocHidePatternProperty
 import com.intellij.polySymbols.PolySymbol.HideFromCompletionProperty
@@ -27,7 +28,10 @@ import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.DOC_HIDE_
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.EXTENSION
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.HIDE_FROM_COMPLETION
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.IGNORE_REFERENCES
+import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.NO_DOCUMENTATION
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.VIRTUAL
+import com.intellij.polySymbols.webTypes.WebTypesSymbol
+import com.intellij.psi.PsiElement
 
 /**
  * A static web symbol of a common kind, such as an HTML element, an HTML attribute or a CSS pseudo-element.
@@ -50,6 +54,7 @@ open class StaticWebSymbol internal constructor(
   private val properties: Map<PolySymbolProperty<*>, Any>,
   private val nestedSymbols: Map<PolySymbolKind, List<PolySymbol>>,
   private val exclusiveFor: PolySymbolKind?,
+  override val descriptionSections: List<StaticWebSymbolDescriptionSection>,
 ) : StaticWebSymbolBase(library, descriptionKey, docUrl), PolySymbolScope {
 
   final override val modifiers: Set<PolySymbolModifier>
@@ -70,6 +75,7 @@ open class StaticWebSymbol internal constructor(
       TextAttributesKeyProperty -> textAttributesKey?.let { TextAttributesKey.find(it) }
       CssArgumentProperty -> if (kind == CSS_PSEUDO_ELEMENTS) false else null
       IGNORE_REFERENCES_PROPERTY -> flag(IGNORE_REFERENCES)
+      WebTypesSymbol.PROP_NO_DOC -> flag(NO_DOCUMENTATION)
       else -> {
         properties[property]?.let { return property.tryCast(it) }
         val type = type
@@ -94,6 +100,9 @@ open class StaticWebSymbol internal constructor(
   final override fun isExclusiveFor(kind: PolySymbolKind): Boolean =
     kind == exclusiveFor
 
+  override fun getDocumentationTarget(location: PsiElement?): DocumentationTarget? =
+    if (flags and NO_DOCUMENTATION != 0) null else super.getDocumentationTarget(location)
+
   override fun createPointer(): Pointer<out StaticWebSymbol> =
     Pointer.hardPointer(this)
 
@@ -107,6 +116,7 @@ internal object StaticWebSymbolFlags {
   const val HIDE_FROM_COMPLETION: Int = 1 shl 3
   const val DOC_HIDE_PATTERN: Int = 1 shl 4
   const val IGNORE_REFERENCES: Int = 1 shl 5
+  const val NO_DOCUMENTATION: Int = 1 shl 6
 }
 
 private val VIRTUAL_MODIFIERS: Set<PolySymbolModifier> = setOf(PolySymbolModifier.VIRTUAL)
@@ -131,9 +141,10 @@ internal class StaticWebSymbolWithPattern(
   properties: Map<PolySymbolProperty<*>, Any>,
   nestedSymbols: Map<PolySymbolKind, List<PolySymbol>>,
   exclusiveFor: PolySymbolKind?,
+  descriptionSections: List<StaticWebSymbolDescriptionSection>,
   override val pattern: PolySymbolPattern,
 ) : StaticWebSymbol(kind, name, library, descriptionKey, docUrl, priority, flags, attributeValue, type, textAttributesKey,
-                    properties, nestedSymbols, exclusiveFor), PolySymbolWithPattern {
+                    properties, nestedSymbols, exclusiveFor, descriptionSections), PolySymbolWithPattern {
 
   override fun createPointer(): Pointer<StaticWebSymbolWithPattern> =
     Pointer.hardPointer(this)

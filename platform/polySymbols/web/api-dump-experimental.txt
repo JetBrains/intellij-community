@@ -100,6 +100,7 @@
 - createPointer():com.intellij.model.Pointer
 - get(com.intellij.polySymbols.PolySymbolProperty):java.lang.Object
 - f:getApiStatus():com.intellij.polySymbols.PolySymbolApiStatus
+- getDocumentationTarget(com.intellij.psi.PsiElement):com.intellij.platform.backend.documentation.DocumentationTarget
 - f:getExtension():Z
 - f:getKind():com.intellij.polySymbols.PolySymbolKind
 - f:getModifiers():java.util.Set
@@ -124,12 +125,15 @@
 - bs:attributeValue$default(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolBuilder,com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Kind,com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Type,java.lang.Boolean,java.lang.String,I,java.lang.Object):V
 - f:deprecated():V
 - f:description(java.lang.String):V
+- f:descriptionSection(java.lang.String,java.lang.String):V
+- bs:descriptionSection$default(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolBuilder,java.lang.String,java.lang.String,I,java.lang.Object):V
 - f:docHidePattern():V
 - f:docUrl(java.lang.String):V
 - f:exclusiveFor(com.intellij.polySymbols.PolySymbolKind):V
 - f:extension():V
 - f:hideFromCompletion():V
 - f:ignoreReferences():V
+- f:noDocumentation():V
 - f:pattern(kotlin.jvm.functions.Function1):V
 - f:priority(com.intellij.polySymbols.PolySymbol$Priority):V
 - f:property(com.intellij.polySymbols.PolySymbolProperty,java.lang.Object):V
