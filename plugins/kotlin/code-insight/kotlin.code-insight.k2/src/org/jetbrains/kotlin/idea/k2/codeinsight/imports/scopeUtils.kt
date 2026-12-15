@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.analysis.api.scopes.KaScope
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassLikeSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.containingDeclaration
 import org.jetbrains.kotlin.analysis.api.symbols.findPackage
 import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
 import org.jetbrains.kotlin.analysis.api.types.KaType
@@ -101,7 +102,7 @@ internal fun isAccessibleAsMemberCallableDeclaration(
     symbol: KaCallableSymbol,
     contextPosition: KtElement,
 ): Boolean {
-    if (containingDeclarationPatched(symbol) !is KaClassLikeSymbol) return false
+    if (symbol.containingDeclaration !is KaClassLikeSymbol) return false
 
     if (symbol !is KaNamedSymbol) return false
 
@@ -112,7 +113,7 @@ internal fun isAccessibleAsMemberCallableDeclaration(
 
 context(_: KaSession)
 internal fun isAccessibleAsMemberClassifier(symbol: KaSymbol, element: KtElement): Boolean {
-    if (symbol !is KaClassLikeSymbol || containingDeclarationPatched(symbol) !is KaClassLikeSymbol) return false
+    if (symbol !is KaClassLikeSymbol || symbol.containingDeclaration !is KaClassLikeSymbol) return false
 
     val name = symbol.name ?: return false
 

@@ -145,7 +145,7 @@ private fun isAccessibleAsMemberCallable(
     symbol: KaSymbol,
     element: KtElement,
 ): Boolean {
-    if (symbol !is KaCallableSymbol || containingDeclarationPatched(symbol) !is KaClassLikeSymbol) return false
+    if (symbol !is KaCallableSymbol || symbol.containingDeclaration !is KaClassLikeSymbol) return false
 
     if (symbol.isCompanion || isEnumStaticMember(symbol)) {
         return isAccessibleAsMemberCallableDeclaration(symbol, element)
