@@ -176,6 +176,18 @@ public final class SuperMethodWarningUtil {
   public static void checkSuperMethod(@NotNull PsiMethod method,
                                       @NotNull PsiElementProcessor<? super PsiMethod> processor,
                                       @NotNull Editor editor) {
+    checkSuperMethod(method, method.findDeepestSuperMethods(), processor, editor);
+  }
+
+  /**
+   * Asks in a popup whether to refactor the deepest super method or only {@code method}, and gives the answer to {@code processor}.
+   * The caller computes {@code superMethods} with {@link PsiMethod#findDeepestSuperMethods()}, for example in a background read action.
+   */
+  @ApiStatus.Internal
+  public static void checkSuperMethod(@NotNull PsiMethod method,
+                                      PsiMethod @NotNull [] superMethods,
+                                      @NotNull PsiElementProcessor<? super PsiMethod> processor,
+                                      @NotNull Editor editor) {
     ThreadingAssertions.assertEventDispatchThread();
     PsiClass aClass = method.getContainingClass();
     if (aClass == null) {
@@ -183,7 +195,6 @@ public final class SuperMethodWarningUtil {
       return;
     }
 
-    PsiMethod[] superMethods = method.findDeepestSuperMethods();
     if (superMethods.length == 0) {
       processor.execute(method);
       return;

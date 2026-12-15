@@ -7,12 +7,12 @@ import com.intellij.codeInsight.completion.JavaCompletionUtil;
 import com.intellij.codeInsight.navigation.PsiTargetNavigator;
 import com.intellij.ide.util.PsiElementRenderingInfo;
 import com.intellij.ide.util.PsiMethodRenderingInfo;
+import com.intellij.ide.util.SuperMethodWarningUtil;
 import com.intellij.java.refactoring.JavaRefactoringBundle;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.application.WriteIntentReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Editor;
@@ -22,15 +22,11 @@ import com.intellij.openapi.editor.SelectionModel;
 import com.intellij.openapi.editor.colors.EditorColors;
 import com.intellij.openapi.editor.markup.HighlighterLayer;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
-import com.intellij.openapi.editor.markup.MarkupModel;
 import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.ui.popup.JBPopup;
-import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.ui.popup.JBPopupListener;
 import com.intellij.openapi.ui.popup.LightweightWindowEvent;
 import com.intellij.openapi.util.NlsContexts;
-import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.platform.backend.presentation.TargetPresentation;
@@ -85,8 +81,6 @@ import com.intellij.refactoring.util.RefactoringUtil;
 import com.intellij.refactoring.util.VariableData;
 import com.intellij.refactoring.util.occurrences.ExpressionOccurrenceManager;
 import com.intellij.testFramework.LightVirtualFile;
-import com.intellij.ui.ScrollPaneFactory;
-import com.intellij.ui.components.JBList;
 import com.intellij.ui.list.TargetPopup;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.util.ArrayUtil;
@@ -95,7 +89,6 @@ import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.PairConsumer;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.containers.ContainerUtil;
-import com.intellij.util.ui.JBUI;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import org.jetbrains.annotations.NonNls;
@@ -103,18 +96,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import javax.swing.JCheckBox;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
-import java.awt.BorderLayout;
-import java.awt.event.ActionListener;
-import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -122,7 +107,6 @@ import java.util.function.Consumer;
 
 public class IntroduceParameterHandler extends IntroduceHandlerBase {
   private static final Logger LOG = Logger.getInstance(IntroduceParameterHandler.class);
-  private JBPopup myEnclosingMethodsPopup;
   private InplaceIntroduceParameterPopup myInplaceIntroduceParameterPopup;
 
   @Override
@@ -239,100 +223,87 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
     return true;
   }
 
-  private void chooseMethodToIntroduceParameter(Editor editor,
-                                                @NotNull List<? extends PsiMethod> validEnclosingMethods,
-                                                @NotNull PairConsumer<? super PsiMethod, ? super PsiMethod> consumer) {
-    final boolean unitTestMode = ApplicationManager.getApplication().isUnitTestMode();
-    if (validEnclosingMethods.size() == 1 || unitTestMode) {
+  private static void chooseMethodToIntroduceParameter(@NotNull Editor editor,
+                                                       @NotNull List<? extends PsiMethod> validEnclosingMethods,
+                                                       @NotNull PairConsumer<? super PsiMethod, ? super PsiMethod> consumer) {
+    if (ApplicationManager.getApplication().isUnitTestMode()) {
       final PsiMethod methodToIntroduceParameterTo = validEnclosingMethods.getFirst();
-      if (methodToIntroduceParameterTo.findDeepestSuperMethod() == null || unitTestMode) {
-        consumer.consume(methodToIntroduceParameterTo, methodToIntroduceParameterTo);
-        return;
-      }
+      consumer.consume(methodToIntroduceParameterTo, methodToIntroduceParameterTo);
+      return;
     }
-
     ReadAction.nonBlocking(() -> ContainerUtil.map(validEnclosingMethods, MethodRow::create))
       .expireWhen(() -> editor.isDisposed() || !ContainerUtil.and(validEnclosingMethods, PsiElement::isValid))
-      .finishOnUiThread(ModalityState.defaultModalityState(), rows -> showEnclosingMethodsPopup(editor, rows, consumer))
+      .finishOnUiThread(ModalityState.defaultModalityState(), rows -> {
+        if (rows.size() == 1) {
+          chooseMethodToSearchFor(editor, rows.getFirst(), consumer);
+        }
+        else {
+          showEnclosingMethodsPopup(editor, rows, consumer);
+        }
+      })
       .submit(AppExecutorUtil.getAppExecutorService());
   }
 
-  private void showEnclosingMethodsPopup(@NotNull Editor editor,
-                                         @NotNull List<MethodRow> rows,
-                                         @NotNull PairConsumer<? super PsiMethod, ? super PsiMethod> consumer) {
-    final JPanel panel = new JPanel(new BorderLayout());
-    final JCheckBox superMethod = new JCheckBox(JavaRefactoringBundle.message("introduce.parameter.super.method.checkbox"), true);
-    panel.add(superMethod, BorderLayout.SOUTH);
-    final JBList<MethodRow> list = new JBList<>(rows);
-    list.setVisibleRowCount(5);
-    list.setCellRenderer(TargetPopup.createTargetPresentationRenderer(MethodRow::presentation));
-    list.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    list.setSelectedIndex(0);
-    list.setBorder(JBUI.Borders.empty(0, 5));
+  private static void showEnclosingMethodsPopup(@NotNull Editor editor,
+                                                @NotNull List<MethodRow> rows,
+                                                @NotNull PairConsumer<? super PsiMethod, ? super PsiMethod> consumer) {
     final List<RangeHighlighter> highlighters = new ArrayList<>();
-    list.addListSelectionListener(_ -> {
-      final MethodRow selectedRow = list.getSelectedValue();
-      if (selectedRow == null) return;
-      dropHighlighters(highlighters);
-      updateView(selectedRow, editor, highlighters, superMethod);
-    });
-    updateView(rows.getFirst(), editor, highlighters, superMethod);
-    final JScrollPane scrollPane = ScrollPaneFactory.createScrollPane(list);
-    scrollPane.setBorder(null);
-    panel.add(scrollPane, BorderLayout.CENTER);
-
-    final List<Pair<ActionListener, KeyStroke>> keyboardActions = Collections.singletonList(Pair.create(_ -> {
-      final MethodRow selectedRow = list.getSelectedValue();
-      if (myEnclosingMethodsPopup != null && myEnclosingMethodsPopup.isVisible()) {
-        myEnclosingMethodsPopup.cancel();
-      }
-
-      WriteIntentReadAction.run(() -> {
-        final PsiMethod methodToSearchIn = selectedRow.method();
-        final PsiMethod methodToSearchFor =
-          superMethod.isEnabled() && superMethod.isSelected() ? selectedRow.deepestSuperMethod() : methodToSearchIn;
-        consumer.consume(methodToSearchIn, methodToSearchFor);
-      });
-    }, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)));
-    myEnclosingMethodsPopup = JBPopupFactory.getInstance().createComponentPopupBuilder(panel, list)
+    highlightName(rows.getFirst(), editor, highlighters);
+    TargetPopup.buildTargetPopup(rows, MethodRow::presentation, row -> chooseMethodToSearchFor(editor, row, consumer))
+      .setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
+      .setSelectedValue(rows.getFirst(), true)
       .setTitle(RefactoringBundle.message("refactoring.introduce.parameter.popup.title"))
       .setMovable(false)
       .setResizable(false)
       .setRequestFocus(true)
-      .setKeyboardActions(keyboardActions).addListener(new JBPopupListener() {
+      .setItemSelectedCallback(row -> {
+        dropHighlighters(highlighters);
+        if (row != null) highlightName(row, editor, highlighters);
+      })
+      .addListener(new JBPopupListener() {
         @Override
         public void onClosed(@NotNull LightweightWindowEvent event) {
           dropHighlighters(highlighters);
         }
-      }).createPopup();
-    myEnclosingMethodsPopup.showInBestPositionFor(editor);
+      })
+      .createPopup()
+      .showInBestPositionFor(editor);
   }
 
-  private static void updateView(MethodRow selectedRow,
-                                 Editor editor,
-                                 List<? super RangeHighlighter> highlighters,
-                                 JCheckBox superMethod) {
-    final MarkupModel markupModel = editor.getMarkupModel();
-    final PsiIdentifier nameIdentifier = selectedRow.method().getNameIdentifier();
-    if (nameIdentifier != null) {
-      final TextRange textRange = nameIdentifier.getTextRange();
-      final RangeHighlighter rangeHighlighter = markupModel.addRangeHighlighter(
-        EditorColors.SEARCH_RESULT_ATTRIBUTES, textRange.getStartOffset(), textRange.getEndOffset(), HighlighterLayer.SELECTION - 1,
-        HighlighterTargetArea.EXACT_RANGE);
-      highlighters.add(rangeHighlighter);
-    }
-    superMethod.setEnabled(selectedRow.deepestSuperMethod() != null);
+  private static void chooseMethodToSearchFor(@NotNull Editor editor,
+                                              @NotNull MethodRow row,
+                                              @NotNull PairConsumer<? super PsiMethod, ? super PsiMethod> consumer) {
+    final PsiMethod methodToSearchIn = row.method();
+    SuperMethodWarningUtil.checkSuperMethod(methodToSearchIn, row.deepestSuperMethods(), methodToSearchFor -> {
+      consumer.consume(methodToSearchIn, methodToSearchFor);
+      return true;
+    }, editor);
+  }
+
+  private static void highlightName(@NotNull MethodRow row, @NotNull Editor editor, @NotNull List<? super RangeHighlighter> highlighters) {
+    final TextRange nameRange = row.nameRange();
+    if (nameRange == null) return;
+    highlighters.add(editor.getMarkupModel().addRangeHighlighter(
+      EditorColors.SEARCH_RESULT_ATTRIBUTES, nameRange.getStartOffset(), nameRange.getEndOffset(), HighlighterLayer.SELECTION - 1,
+      HighlighterTargetArea.EXACT_RANGE));
   }
 
   /**
    * An enclosing method in the popup.
-   * A background read action computes the deepest super method and the presentation, so the popup reads no PSI to paint a row.
+   * A background read action computes the name range, the deepest super methods and the presentation.
    */
-  private record MethodRow(@NotNull PsiMethod method, @Nullable PsiMethod deepestSuperMethod, @NotNull TargetPresentation presentation) {
+  private record MethodRow(@NotNull PsiMethod method,
+                           @Nullable TextRange nameRange,
+                           PsiMethod @NotNull [] deepestSuperMethods,
+                           @NotNull TargetPresentation presentation) {
     private static final PsiMethodRenderingInfo RENDERING_INFO = new PsiMethodRenderingInfo(true);
 
     private static @NotNull MethodRow create(@NotNull PsiMethod method) {
-      return new MethodRow(method, method.findDeepestSuperMethod(), PsiElementRenderingInfo.targetPresentation(method, RENDERING_INFO));
+      final PsiIdentifier nameIdentifier = method.getNameIdentifier();
+      return new MethodRow(method,
+                           nameIdentifier == null ? null : nameIdentifier.getTextRange(),
+                           method.findDeepestSuperMethods(),
+                           PsiElementRenderingInfo.targetPresentation(method, RENDERING_INFO));
     }
   }
 
