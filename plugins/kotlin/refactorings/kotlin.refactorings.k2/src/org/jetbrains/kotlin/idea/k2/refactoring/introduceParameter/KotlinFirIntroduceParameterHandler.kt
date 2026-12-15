@@ -111,6 +111,7 @@ import org.jetbrains.kotlin.idea.util.withoutFunctionTypeParameterNames
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
@@ -122,9 +123,11 @@ import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtPsiUtil
+import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateEntryWithExpression
 import org.jetbrains.kotlin.psi.KtThisExpression
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
+import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getElementTextWithContext
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
@@ -274,6 +277,11 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
             }
             require(expressionType != null)
             suggestedNames = nameSuggester.invoke(useSiteSession, expressionType)
+
+            if (usesLocalDeclarationOfNestedFunction(physicalExpression, targetParent)) {
+                message = KotlinBundle.message("cannot.refactor.no.container")
+                return@analyzeInModalWindow null
+            }
 
             val parametersUsages = findInternalUsagesOfParametersAndReceiver(targetParent)
 
@@ -488,6 +496,21 @@ open class KotlinFirIntroduceParameterHandler(private val helper: KotlinIntroduc
 
     override fun invoke(project: Project, elements: Array<out PsiElement>, dataContext: DataContext?) {
         throw AssertionError("$INTRODUCE_PARAMETER can only be invoked from editor")
+    }
+}
+
+/**
+ * Whether [expression] uses a parameter or a local declaration in [targetParent] that is not one of [targetParent] itself: a call of
+ * [targetParent] has no such declaration in scope. For example, `o` in `class A(val a: Int) { fun f(o: A) = o.a + 1 }` and `t` in
+ * `class A(val a: Int) { init { val t = 1; use(t + a) } }` for the target `A`.
+ */
+internal fun usesLocalDeclarationOfNestedFunction(expression: KtExpression, targetParent: KtNamedDeclaration): Boolean {
+    return expression.collectDescendantsOfType<KtSimpleNameExpression>().any { name ->
+        val declaration = name.mainReference.resolve() as? KtDeclaration ?: return@any false
+        val isLocal = if (declaration is KtParameter) !declaration.hasValOrVar() else KtPsiUtil.isLocal(declaration)
+        val function = declaration.parentOfType<KtFunction>()
+        isLocal && (function == null || function != targetParent && function != (targetParent as? KtClass)?.primaryConstructor) &&
+                PsiTreeUtil.isAncestor(targetParent, declaration, true) && !PsiTreeUtil.isAncestor(expression, declaration, false)
     }
 }
 

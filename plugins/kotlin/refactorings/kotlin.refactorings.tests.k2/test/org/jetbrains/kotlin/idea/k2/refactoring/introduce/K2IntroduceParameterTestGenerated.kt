@@ -218,6 +218,12 @@ abstract class K2IntroduceParameterTestGenerated {
             }
 
             @Test
+            @TestMetadata("classCatchParameter.kt")
+            fun testClassCatchParameter() {
+                runTest("testData/introduceParameter/classCatchParameter.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
             @TestMetadata("classInAnonymousInitializer.kt")
             fun testClassInAnonymousInitializer() {
                 runTest("testData/introduceParameter/classInAnonymousInitializer.kt", ::doIntroduceParameterTest)
@@ -227,6 +233,12 @@ abstract class K2IntroduceParameterTestGenerated {
             @TestMetadata("classInPropertyInitializer.kt")
             fun testClassInPropertyInitializer() {
                 runTest("testData/introduceParameter/classInPropertyInitializer.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classInitBlockLocal.kt")
+            fun testClassInitBlockLocal() {
+                runTest("testData/introduceParameter/classInitBlockLocal.kt", ::doIntroduceParameterTest)
             }
 
             @Test
@@ -287,6 +299,12 @@ abstract class K2IntroduceParameterTestGenerated {
             @TestMetadata("classUsedParameter.kt")
             fun testClassUsedParameter() {
                 runTest("testData/introduceParameter/classUsedParameter.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classWithoutConstructorInitBlockLocal.kt")
+            fun testClassWithoutConstructorInitBlockLocal() {
+                runTest("testData/introduceParameter/classWithoutConstructorInitBlockLocal.kt", ::doIntroduceParameterTest)
             }
 
             @Test
@@ -467,6 +485,12 @@ abstract class K2IntroduceParameterTestGenerated {
             @TestMetadata("propertyAccessor.kt")
             fun testPropertyAccessor() {
                 runTest("testData/introduceParameter/propertyAccessor.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("qualifiedPropertyParameter.kt")
+            fun testQualifiedPropertyParameter() {
+                runTest("testData/introduceParameter/qualifiedPropertyParameter.kt", ::doIntroduceParameterTest)
             }
 
             @Test
