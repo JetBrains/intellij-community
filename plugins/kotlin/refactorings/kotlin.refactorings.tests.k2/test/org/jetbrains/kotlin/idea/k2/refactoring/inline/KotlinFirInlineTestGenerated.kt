@@ -2599,6 +2599,12 @@ abstract class KotlinFirInlineTestGenerated {
             }
 
             @Test
+            @TestMetadata("letCall.kt")
+            fun testLetCall() {
+                runTest("testData/inline/namedFunction/returnAtEnd/letCall.kt")
+            }
+
+            @Test
             @TestMetadata("MultipleStatements.kt")
             fun testMultipleStatements() {
                 runTest("testData/inline/namedFunction/returnAtEnd/MultipleStatements.kt")

@@ -21,6 +21,7 @@ fun buildCodeToInline(
     bodyOrInitializer: KtExpression,
     isBlockBody: Boolean,
     builder: AbstractCodeToInlineBuilder,
+    preserveReturn: Boolean = false,
 ): CodeToInline? {
     val expressionMapper: (KtExpression) -> Pair<KtExpression?, List<KtExpression>>? = if (isBlockBody) {
         fun(bodyOrInitializer: KtExpression): Pair<KtExpression?, List<KtExpression>>? {
@@ -34,7 +35,8 @@ fun buildCodeToInline(
                 return null
             }
 
-            return lastReturn?.returnedExpression to statements.dropLast(returnStatements.size)
+            val mainExpression = if (preserveReturn) lastReturn else lastReturn?.returnedExpression
+            return mainExpression to statements.dropLast(returnStatements.size)
         }
     } else {
         { it to emptyList() }

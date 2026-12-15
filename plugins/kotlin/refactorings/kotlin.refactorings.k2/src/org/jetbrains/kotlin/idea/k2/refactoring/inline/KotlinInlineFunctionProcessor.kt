@@ -53,6 +53,7 @@ fun createUsageReplacementStrategyForFunction(
 fun createCodeToInlineForFunction(
     function: KtNamedFunction,
     fallbackToSuperCall: Boolean = false,
+    preserveReturn: Boolean = false,
 ): CodeToInline? = buildCodeToInline(
     function,
     function.bodyExpression!!,
@@ -61,4 +62,5 @@ fun createCodeToInlineForFunction(
         original = function,
         fallbackToSuperCall = fallbackToSuperCall,
     ),
+    preserveReturn = preserveReturn,
 )
