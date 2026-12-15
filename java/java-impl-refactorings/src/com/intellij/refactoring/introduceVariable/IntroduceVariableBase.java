@@ -713,7 +713,8 @@ public abstract class IntroduceVariableBase extends IntroduceHandlerBase {
    * @param selectedOccurrences the occurrences {@code choice} replaces, {@link JavaReplaceChoice#filter}
    * @param declaredTypeFqn     the qualified name of the type to declare the variable with, {@code null} to keep the
    *                            type of the expression. The name still comes from the type of the expression. An
-   *                            explicit type is always written out.
+   *                            explicit type is always written out. A chain choice ignores it, as the variable becomes
+   *                            the parameter of a lambda.
    */
   static @NotNull IntroduceVariableSettings headlessSettings(@NotNull Context context,
                                                              @NotNull JavaReplaceChoice choice,
@@ -722,7 +723,7 @@ public abstract class IntroduceVariableBase extends IntroduceHandlerBase {
                                                              @Nullable String declaredTypeFqn) {
     PsiExpression expression = context.expression();
     PsiType inferredType = context.originalType();
-    PsiType type = declaredTypeFqn == null
+    PsiType type = declaredTypeFqn == null || choice.isChain()
                    ? inferredType
                    : PsiType.getTypeByName(declaredTypeFqn, expression.getProject(), expression.getResolveScope());
     boolean replaceAll = choice.isAll();

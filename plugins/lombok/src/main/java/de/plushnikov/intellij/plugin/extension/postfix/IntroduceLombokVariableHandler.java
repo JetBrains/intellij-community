@@ -39,7 +39,7 @@ public class IntroduceLombokVariableHandler extends IntroduceVariableHandler {
         anyAssignmentLHS, validator, anchor, replaceChoice);
     }
 
-    return getIntroduceVariableSettings(project, variableSettings);
+    return replaceChoice != null && replaceChoice.isChain() ? variableSettings : getIntroduceVariableSettings(project, variableSettings);
   }
 
   private IntroduceVariableSettings getIntroduceVariableSettings(Project project, IntroduceVariableSettings variableSettings) {
