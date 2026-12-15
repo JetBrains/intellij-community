@@ -23,6 +23,10 @@ import org.jetbrains.annotations.NotNull;
 import java.io.File;
 import java.util.List;
 
+/**
+ * @deprecated Use {@link ImportFromSourcesFixtureKt#importFromSourcesFixture} in a JUnit 6 test.
+ */
+@Deprecated
 public abstract class ImportFromSourcesTestCase extends HeavyPlatformTestCase {
   private ProjectFromSourcesBuilderImpl myBuilder;
   private File myRootDir;
