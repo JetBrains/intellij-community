@@ -1,0 +1,12 @@
+// PROBLEM: Data class can be converted to value class
+// FIX: Convert to value class
+// CHOSEN_OPTION: Generate 'componentN' function
+// COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
+// COMPILER_ARGUMENTS: -Xname-based-destructuring=only-syntax
+// KTIJ-41583: an explicit call in the class needs the private 'component2'
+
+value class Session(val user: String, private val token: String) {
+    fun secret(): String = component2()
+    operator fun component1(): String = user
+    private operator fun component2(): String = token
+}

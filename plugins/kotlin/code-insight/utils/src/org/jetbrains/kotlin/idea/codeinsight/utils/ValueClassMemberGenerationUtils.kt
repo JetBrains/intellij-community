@@ -11,7 +11,8 @@ import org.jetbrains.kotlin.psi.psiUtil.visibilityModifierType
 object ValueClassMemberGenerationUtils {
 
     /**
-     * @property visibilityModifier the explicit non-public visibility of the property, which its `componentN` function gets.
+     * @property visibilityModifier the visibility of the `componentN` function of a non-public property.
+     * A protected property gets `private`, because a value class is final.
      */
     data class Parameter(
         val name: String,
@@ -40,7 +41,11 @@ object ValueClassMemberGenerationUtils {
         return parameters.withIndex().map { (index, parameter) ->
             val name = parameter.nameIdentifier?.text ?: return null
             val typeText = parameter.typeReference?.text ?: return null
-            val visibilityModifier = parameter.visibilityModifierType()?.takeIf { it != KtTokens.PUBLIC_KEYWORD }?.value
+            val visibilityModifier = when (val modifier = parameter.visibilityModifierType()) {
+                null, KtTokens.PUBLIC_KEYWORD -> null
+                KtTokens.PROTECTED_KEYWORD -> KtTokens.PRIVATE_KEYWORD.value
+                else -> modifier.value
+            }
             Parameter(name, typeText, needsOverride(index), visibilityModifier)
         }
     }

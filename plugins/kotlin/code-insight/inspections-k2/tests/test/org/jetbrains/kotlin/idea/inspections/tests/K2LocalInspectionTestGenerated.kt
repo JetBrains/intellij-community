@@ -20019,6 +20019,30 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("componentsPrivatePropertyDestructuredInClass.kt")
+            fun testComponentsPrivatePropertyDestructuredInClass() {
+                runTest("testData/inspectionsLocal/convertToValueClass/componentsPrivatePropertyDestructuredInClass.kt")
+            }
+
+            @Test
+            @TestMetadata("componentsPrivatePropertyExplicitCall.kt")
+            fun testComponentsPrivatePropertyExplicitCall() {
+                runTest("testData/inspectionsLocal/convertToValueClass/componentsPrivatePropertyExplicitCall.kt")
+            }
+
+            @Test
+            @TestMetadata("componentsPrivatePropertyOtherClassDestructured.kt")
+            fun testComponentsPrivatePropertyOtherClassDestructured() {
+                runTest("testData/inspectionsLocal/convertToValueClass/componentsPrivatePropertyOtherClassDestructured.kt")
+            }
+
+            @Test
+            @TestMetadata("componentsProtectedPropertyDestructuredInClass.kt")
+            fun testComponentsProtectedPropertyDestructuredInClass() {
+                runTest("testData/inspectionsLocal/convertToValueClass/componentsProtectedPropertyDestructuredInClass.kt")
+            }
+
+            @Test
             @TestMetadata("computedBodyProperty.kt")
             fun testComputedBodyProperty() {
                 runTest("testData/inspectionsLocal/convertToValueClass/computedBodyProperty.kt")
