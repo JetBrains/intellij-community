@@ -103,3 +103,11 @@ class StaticWebSymbolsResolver private constructor(
 fun GroupPatternBuilder.items(vararg kinds: PolySymbolKind) {
   symbolsResolver(StaticWebSymbolsResolver.of(*kinds))
 }
+
+/**
+ * Resolves the symbols of the [references] in this group, as the `items` of a web-types pattern do.
+ * A reference can exclude the virtual symbols or give the name conversion rules of its kind.
+ */
+fun GroupPatternBuilder.items(vararg references: StaticWebSymbolsResolver.Reference) {
+  symbolsResolver(StaticWebSymbolsResolver.of(*references))
+}

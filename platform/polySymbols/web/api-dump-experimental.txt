@@ -183,6 +183,7 @@
 - f:getNameConversionRules():java.util.List
 *f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolverKt
 - sf:items(com.intellij.polySymbols.patterns.GroupPatternBuilder,com.intellij.polySymbols.PolySymbolKind[]):V
+- sf:items(com.intellij.polySymbols.patterns.GroupPatternBuilder,com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolver$Reference[]):V
 *:com.intellij.polySymbols.webTypes.WebTypesSymbol
 - com.intellij.polySymbols.query.PolySymbolScope
 - com.intellij.polySymbols.search.PsiLinkedPolySymbol
