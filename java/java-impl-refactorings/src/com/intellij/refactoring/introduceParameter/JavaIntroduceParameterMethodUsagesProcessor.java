@@ -27,6 +27,8 @@ import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiParameterList;
 import com.intellij.psi.PsiStatement;
 import com.intellij.psi.PsiSubstitutor;
+import com.intellij.psi.PsiType;
+import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.codeStyle.CodeStyleManager;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.impl.ExpressionConverter;
@@ -225,7 +227,7 @@ public final class JavaIntroduceParameterMethodUsagesProcessor implements Introd
     final PsiClass containingClass = method.getContainingClass();
     final PsiSubstitutor substitutor = superClass != null && containingClass != null ? TypeConversionUtil.getSuperClassSubstitutor(superClass, containingClass, PsiSubstitutor.EMPTY)
                                                                                      : PsiSubstitutor.EMPTY;
-    PsiParameter parameter = factory.createParameter(data.getParameterName(), substitutor.substitute(data.getForcedType()));
+    PsiParameter parameter = factory.createParameter(data.getParameterName(), substitutor.substitute(findTypeInSuperClass(data, superClass)));
     PsiUtil.setModifierProperty(parameter, PsiModifier.FINAL, data.isDeclareFinal());
 
     final PsiParameterList parameterList = method.getParameterList();
@@ -255,6 +257,28 @@ public final class JavaIntroduceParameterMethodUsagesProcessor implements Introd
     fieldConflictsResolver.fix();
 
     return false;
+  }
+
+  /**
+   * @return the type of the new parameter in the type parameters of {@code superClass}, the class of the method to search for: the type of
+   * an expression of an overrider is written in the type parameters of the overrider. For example, {@code ArrayList<U>} of
+   * {@code class B<U> extends A<U>} is {@code ArrayList<T>} of {@code class A<T>}, which each overrider of {@code A} substitutes again.
+   */
+  private static PsiType findTypeInSuperClass(IntroduceParameterData data, @Nullable PsiClass superClass) {
+    PsiType type = data.getForcedType();
+    PsiClass replaceInClass = data.getMethodToReplaceIn().getContainingClass();
+    if (superClass == null || replaceInClass == null || superClass.getManager().areElementsEquivalent(superClass, replaceInClass)) {
+      return type;
+    }
+    PsiSubstitutor superToReplaceIn = TypeConversionUtil.getSuperClassSubstitutor(superClass, replaceInClass, PsiSubstitutor.EMPTY);
+    PsiElementFactory factory = JavaPsiFacade.getElementFactory(data.getProject());
+    PsiSubstitutor replaceInToSuper = PsiSubstitutor.EMPTY;
+    for (PsiTypeParameter typeParameter : PsiUtil.typeParametersIterable(superClass)) {
+      if (PsiUtil.resolveClassInClassTypeOnly(superToReplaceIn.substitute(typeParameter)) instanceof PsiTypeParameter replaceInParameter) {
+        replaceInToSuper = replaceInToSuper.put(replaceInParameter, factory.createType(typeParameter));
+      }
+    }
+    return replaceInToSuper.substitute(type);
   }
 
   public static @Nullable PsiParameter getAnchorParameter(PsiMethod methodToReplaceIn) {
