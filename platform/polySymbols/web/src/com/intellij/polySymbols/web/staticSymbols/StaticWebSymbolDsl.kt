@@ -2,6 +2,7 @@
 package com.intellij.polySymbols.web.staticSymbols
 
 import com.intellij.polySymbols.PolySymbol
+import com.intellij.polySymbols.PolySymbolApiStatus
 import com.intellij.polySymbols.PolySymbolKind
 import com.intellij.polySymbols.PolySymbolProperty
 import com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue
@@ -103,6 +104,9 @@ class StaticWebSymbolBuilder internal constructor(
   private var descriptionKey: String? = null
   private var docUrl: String? = null
   private var priority: PolySymbol.Priority? = null
+  private var deprecated: Boolean = false
+  private var since: String? = null
+  private var defaultValue: String? = null
   private var flags: Int = 0
   private var attributeValue: PolySymbolHtmlAttributeValue? = null
   private var type: PolySymbolTypeSupport.TypeReference? = null
@@ -146,7 +150,22 @@ class StaticWebSymbolBuilder internal constructor(
   }
 
   fun deprecated() {
-    flags = flags or StaticWebSymbolFlags.DEPRECATED
+    deprecated = true
+  }
+
+  /** Sets the version of the library that added the symbol. A [deprecated] symbol ignores it, as a web-types file does. */
+  fun since(version: String) {
+    since = version
+  }
+
+  /** Adds the [com.intellij.polySymbols.PolySymbolModifier.REQUIRED] modifier, as `required` of a web-types file does. */
+  fun required() {
+    flags = flags or StaticWebSymbolFlags.REQUIRED
+  }
+
+  /** Sets the default value in the documentation, as `default` of a web-types file does. */
+  fun defaultValue(value: String) {
+    defaultValue = value
   }
 
   fun hideFromCompletion() {
@@ -225,12 +244,17 @@ class StaticWebSymbolBuilder internal constructor(
     }
     val properties = properties?.let { if (it.size == 1) mapOf(it.entries.first().toPair()) else it.toMap() } ?: emptyMap()
     val sections = descriptionSections?.toList() ?: emptyList()
+    val apiStatus = when {
+      deprecated -> PolySymbolApiStatus.Deprecated
+      since != null -> PolySymbolApiStatus.Stable(since)
+      else -> PolySymbolApiStatus.Stable
+    }
     val pattern = pattern
     return if (pattern != null)
-      StaticWebSymbolWithPattern(kind, name, library, descriptionKey, docUrl, priority, flags, attributeValue, type,
-                                 textAttributesKey, properties, nested, exclusiveFor, sections, pattern)
+      StaticWebSymbolWithPattern(kind, name, library, descriptionKey, docUrl, sections, defaultValue, priority, apiStatus, flags,
+                                 attributeValue, type, textAttributesKey, properties, nested, exclusiveFor, pattern)
     else
-      StaticWebSymbol(kind, name, library, descriptionKey, docUrl, priority, flags, attributeValue, type,
-                      textAttributesKey, properties, nested, exclusiveFor, sections)
+      StaticWebSymbol(kind, name, library, descriptionKey, docUrl, sections, defaultValue, priority, apiStatus, flags,
+                      attributeValue, type, textAttributesKey, properties, nested, exclusiveFor)
   }
 }

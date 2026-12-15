@@ -23,12 +23,12 @@ import com.intellij.polySymbols.query.PolySymbolScope
 import com.intellij.polySymbols.query.PolySymbolWithPattern
 import com.intellij.polySymbols.utils.PolySymbolTypeSupport
 import com.intellij.polySymbols.utils.PolySymbolTypeSupport.TypeSupportProperty
-import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.DEPRECATED
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.DOC_HIDE_PATTERN
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.EXTENSION
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.HIDE_FROM_COMPLETION
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.IGNORE_REFERENCES
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.NO_DOCUMENTATION
+import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.REQUIRED
 import com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolFlags.VIRTUAL
 import com.intellij.polySymbols.webTypes.WebTypesSymbol
 import com.intellij.psi.PsiElement
@@ -46,7 +46,10 @@ open class StaticWebSymbol internal constructor(
   library: StaticWebSymbolLibrary,
   descriptionKey: String?,
   docUrl: String?,
+  override val descriptionSections: List<StaticWebSymbolDescriptionSection>,
+  override val defaultValue: String?,
   final override val priority: PolySymbol.Priority?,
+  final override val apiStatus: PolySymbolApiStatus,
   private val flags: Int,
   private val attributeValue: PolySymbolHtmlAttributeValue?,
   private val type: PolySymbolTypeSupport.TypeReference?,
@@ -54,14 +57,15 @@ open class StaticWebSymbol internal constructor(
   private val properties: Map<PolySymbolProperty<*>, Any>,
   private val nestedSymbols: Map<PolySymbolKind, List<PolySymbol>>,
   private val exclusiveFor: PolySymbolKind?,
-  override val descriptionSections: List<StaticWebSymbolDescriptionSection>,
 ) : StaticWebSymbolBase(library, descriptionKey, docUrl), PolySymbolScope {
 
   final override val modifiers: Set<PolySymbolModifier>
-    get() = if (flags and VIRTUAL != 0) VIRTUAL_MODIFIERS else emptySet()
-
-  final override val apiStatus: PolySymbolApiStatus
-    get() = if (flags and DEPRECATED != 0) PolySymbolApiStatus.Deprecated else PolySymbolApiStatus.Stable
+    get() = when (flags and (VIRTUAL or REQUIRED)) {
+      0 -> emptySet()
+      VIRTUAL -> VIRTUAL_MODIFIERS
+      REQUIRED -> REQUIRED_MODIFIERS
+      else -> VIRTUAL_REQUIRED_MODIFIERS
+    }
 
   final override val extension: Boolean
     get() = flags and EXTENSION != 0
@@ -112,7 +116,7 @@ open class StaticWebSymbol internal constructor(
 internal object StaticWebSymbolFlags {
   const val VIRTUAL: Int = 1
   const val EXTENSION: Int = 1 shl 1
-  const val DEPRECATED: Int = 1 shl 2
+  const val REQUIRED: Int = 1 shl 2
   const val HIDE_FROM_COMPLETION: Int = 1 shl 3
   const val DOC_HIDE_PATTERN: Int = 1 shl 4
   const val IGNORE_REFERENCES: Int = 1 shl 5
@@ -120,6 +124,8 @@ internal object StaticWebSymbolFlags {
 }
 
 private val VIRTUAL_MODIFIERS: Set<PolySymbolModifier> = setOf(PolySymbolModifier.VIRTUAL)
+private val REQUIRED_MODIFIERS: Set<PolySymbolModifier> = setOf(PolySymbolModifier.REQUIRED)
+private val VIRTUAL_REQUIRED_MODIFIERS: Set<PolySymbolModifier> = setOf(PolySymbolModifier.VIRTUAL, PolySymbolModifier.REQUIRED)
 
 /** Tells the reference provider of the platform to skip the PSI references to the symbol, as `ij-no-psi-refs` of a web-types file. */
 private val IGNORE_REFERENCES_PROPERTY: PolySymbolProperty<Boolean> = PolySymbolProperty["ij-no-psi-refs"]
@@ -133,7 +139,10 @@ internal class StaticWebSymbolWithPattern(
   library: StaticWebSymbolLibrary,
   descriptionKey: String?,
   docUrl: String?,
+  descriptionSections: List<StaticWebSymbolDescriptionSection>,
+  defaultValue: String?,
   priority: PolySymbol.Priority?,
+  apiStatus: PolySymbolApiStatus,
   flags: Int,
   attributeValue: PolySymbolHtmlAttributeValue?,
   type: PolySymbolTypeSupport.TypeReference?,
@@ -141,10 +150,9 @@ internal class StaticWebSymbolWithPattern(
   properties: Map<PolySymbolProperty<*>, Any>,
   nestedSymbols: Map<PolySymbolKind, List<PolySymbol>>,
   exclusiveFor: PolySymbolKind?,
-  descriptionSections: List<StaticWebSymbolDescriptionSection>,
   override val pattern: PolySymbolPattern,
-) : StaticWebSymbol(kind, name, library, descriptionKey, docUrl, priority, flags, attributeValue, type, textAttributesKey,
-                    properties, nestedSymbols, exclusiveFor, descriptionSections), PolySymbolWithPattern {
+) : StaticWebSymbol(kind, name, library, descriptionKey, docUrl, descriptionSections, defaultValue, priority, apiStatus, flags,
+                    attributeValue, type, textAttributesKey, properties, nestedSymbols, exclusiveFor), PolySymbolWithPattern {
 
   override fun createPointer(): Pointer<StaticWebSymbolWithPattern> =
     Pointer.hardPointer(this)

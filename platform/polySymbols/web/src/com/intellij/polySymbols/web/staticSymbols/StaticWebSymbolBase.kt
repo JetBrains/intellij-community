@@ -54,6 +54,10 @@ abstract class StaticWebSymbolBase protected constructor(
   internal open val descriptionSections: List<StaticWebSymbolDescriptionSection>
     get() = emptyList()
 
+  /** The default value of the symbol in the documentation, such as the value that an absent attribute has. */
+  internal open val defaultValue: String?
+    get() = null
+
   override fun getDocumentationTarget(location: PsiElement?): DocumentationTarget? =
     PolySymbolDocumentationTarget.create(this, location) { symbol, location ->
       val library = symbol.library
@@ -63,6 +67,7 @@ abstract class StaticWebSymbolBase protected constructor(
         val contents = section.contentsKey?.let { DocMarkdownToHtmlConverter.convert(project, library.text(it)) }
         descriptionSection(library.text(section.titleKey), contents ?: "")
       }
+      defaultValue(symbol.defaultValue)
       docUrl(symbol.docUrl)
       val version = library.versionPackage?.let { pkg -> location?.let { PolyContext.getPackageVersion(pkg, it) } }
       library(library.name + (version?.takeIf { it.isInstalled }?.let { "@" + it.rawVersion } ?: ""))

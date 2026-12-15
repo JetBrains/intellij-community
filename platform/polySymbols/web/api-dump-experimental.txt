@@ -123,6 +123,7 @@
 - com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolHolderBuilder
 - f:attributeValue(com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Kind,com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Type,java.lang.Boolean,java.lang.String):V
 - bs:attributeValue$default(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolBuilder,com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Kind,com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Type,java.lang.Boolean,java.lang.String,I,java.lang.Object):V
+- f:defaultValue(java.lang.String):V
 - f:deprecated():V
 - f:description(java.lang.String):V
 - f:descriptionSection(java.lang.String,java.lang.String):V
@@ -138,6 +139,8 @@
 - f:priority(com.intellij.polySymbols.PolySymbol$Priority):V
 - f:property(com.intellij.polySymbols.PolySymbolProperty,java.lang.Object):V
 - f:regexPattern(java.lang.String):V
+- f:required():V
+- f:since(java.lang.String):V
 - f:textAttributesKey(java.lang.String):V
 - f:type(java.lang.String,java.lang.String):V
 - bs:type$default(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolBuilder,java.lang.String,java.lang.String,I,java.lang.Object):V
