@@ -12,13 +12,17 @@ import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.psi.PsiFile
 import com.intellij.refactoring.actions.RenameElementAction
+import com.intellij.refactoring.rename.inplace.InplaceRefactoring
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.CompletionAutoPopupTester
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.eclipse.lsp4j.CompletionItem
+import org.eclipse.lsp4j.CompletionOptions
 import org.eclipse.lsp4j.DeleteFile
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.PrepareRenameDefaultBehavior
@@ -37,6 +41,7 @@ import org.eclipse.lsp4j.jsonrpc.messages.Either3
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
@@ -240,6 +245,59 @@ internal class LspRenameTest {
   }
 
   @Nested
+  inner class CompletionDuringRename {
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = object : LspCustomization() {
+        override val renameCustomizer = object : LspRenameSupport() {
+          override fun shouldRunRename(psiFile: PsiFile): Boolean = true
+        }
+      },
+      configureServerCapabilities = {
+        renameProvider = Either.forLeft(true)
+        completionProvider = CompletionOptions()
+      },
+    )
+
+    @Test
+    fun `Enter renames a parameter when the server offers completion variants`() = timeoutRunBlocking {
+      TemplateManagerImpl.setTemplateTesting(project)
+
+      val virtualFile = codeInsightFixture.configureByText("parameter.txt", "fun f(<caret>percent: Double) {}").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      val completionRequested = serverSession.expectRequest(serverSession.COMPLETION, {
+        it.textDocument.uri == fileUri && it.position == Position(0, 7)
+      }) {
+        Either.forLeft(listOf(CompletionItem("rate: Rate")))
+      }
+      val renameRequested = serverSession.expectRequest(serverSession.RENAME, {
+        it.textDocument.uri == fileUri && it.newName == "rate"
+      }) {
+        WorkspaceEdit(mapOf(fileUri to listOf(TextEdit(Range(Position(0, 6), Position(0, 13)), "rate"))))
+      }
+
+      try {
+        triggerRename()
+        val autoPopupTester = CompletionAutoPopupTester(codeInsightFixture)
+        autoPopupTester.runWithAutoPopupEnabled {
+          autoPopupTester.typeWithPauses("rate")
+        }
+
+        withContext(Dispatchers.EDT) {
+          codeInsightFixture.type('\n')
+          codeInsightFixture.checkResult("fun f(rate: Double) {}")
+        }
+        renameRequested.await()
+      }
+      finally {
+        completionRequested.cancel()
+        codeInsightFixture.performEditorAction(IdeActions.ACTION_EDITOR_ESCAPE)
+      }
+    }
+  }
+
+  @Nested
   inner class PerformRename {
     private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
       lspCustomization = object : LspCustomization() {
@@ -297,6 +355,8 @@ internal class LspRenameTest {
 
       serverSession.awaitExpected()
       assertEquals("hello world", codeInsightFixture.editor.document.text)
+      codeInsightFixture.performEditorAction(IdeActions.ACTION_UNDO)
+      assertNull(codeInsightFixture.editor.getUserData(InplaceRefactoring.INPLACE_RENAMER))
     }
 
     @Test
@@ -318,6 +378,7 @@ internal class LspRenameTest {
 
       serverSession.awaitExpected()
       assertEquals("hello world", codeInsightFixture.editor.document.text)
+      assertNull(codeInsightFixture.editor.getUserData(InplaceRefactoring.INPLACE_RENAMER))
     }
 
     @Test

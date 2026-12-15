@@ -18,6 +18,7 @@ import com.intellij.openapi.command.impl.StartMarkAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
@@ -35,6 +36,8 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.rename.RenameHandler
+import com.intellij.refactoring.rename.inplace.ImaginaryInplaceRefactoring
+import com.intellij.refactoring.rename.inplace.InplaceRefactoring
 import com.intellij.util.DocumentUtil
 import org.eclipse.lsp4j.PrepareRenameParams
 import org.eclipse.lsp4j.RenameParams
@@ -228,6 +231,12 @@ private fun startInlineRename(
     }
 
     val templateState = TemplateManager.getInstance(project).runTemplate(editor, template)
+    if (!templateState.isFinished) {
+      editor.putUserData(InplaceRefactoring.INPLACE_RENAMER, ImaginaryInplaceRefactoring)
+      Disposer.register(templateState) {
+        editor.putUserData(InplaceRefactoring.INPLACE_RENAMER, null)
+      }
+    }
 
     templateState.addTemplateStateListener(TemplateResultListener { result ->
       try {

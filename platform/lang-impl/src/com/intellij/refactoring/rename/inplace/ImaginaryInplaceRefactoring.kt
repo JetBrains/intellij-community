@@ -23,13 +23,15 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.refactoring.RefactoringActionHandler
 import com.intellij.refactoring.rename.inplace.ImaginaryInplaceRefactoring.startsOnTheSameElements
 import com.intellij.util.ObjectUtils
+import org.jetbrains.annotations.ApiStatus
 import javax.swing.JComponent
 
 /**
  * This object exists for the only sake of returning non-null value from [InplaceRefactoring.getActiveInplaceRenamer].
  * Methods (except [startsOnTheSameElements]) throw an exception to avoid calling them unintentionally.
  */
-internal object ImaginaryInplaceRefactoring : InplaceRefactoring(
+@ApiStatus.Internal
+object ImaginaryInplaceRefactoring : InplaceRefactoring(
   ObjectUtils.sentinel("imaginary editor", Editor::class.java),
   null,
   ObjectUtils.sentinel("imaginary project", Project::class.java)
