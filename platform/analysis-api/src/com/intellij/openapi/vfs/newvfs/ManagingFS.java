@@ -6,7 +6,6 @@ import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.TestOnly;
 
 import java.io.IOException;
 import java.util.function.Function;
@@ -51,10 +50,9 @@ public abstract class ManagingFS implements FileSystemInterface {
   public abstract int getStructureModificationCount();
 
   /**
-   * @return a number that's incremented every time modification count for some file is advanced, @see {@link #getModificationCount(VirtualFile)}.
-   * This number has persisted between IDE sessions and so it'll always increase.
+   * @return a number that's incremented every time something changes in the VFS: file hierarchy, names, flags, attributes, contents.
+   * The number never decreases during the IDE session, so it serves as the modification counter of the whole VFS
    */
-  @TestOnly
   public abstract int getFilesystemModificationCount();
 
   /**

@@ -60,6 +60,7 @@ a:com.intellij.openapi.vfs.newvfs.persistent.PersistentFS
 - a:getCreationTimestamp():J
 - a:getCurrentContentId(com.intellij.openapi.vfs.VirtualFile):I
 - a:getFileAttributes(I):I
+- a:getFilesystemModificationCount():I
 - a:getLastRecordedLength(com.intellij.openapi.vfs.VirtualFile):J
 - a:getModificationCount(com.intellij.openapi.vfs.VirtualFile):I
 - a:getName(I):java.lang.String

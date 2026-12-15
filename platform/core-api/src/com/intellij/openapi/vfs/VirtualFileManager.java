@@ -297,7 +297,7 @@ public abstract class VirtualFileManager implements ModificationTracker {
 
   /**
    * @return a number that's incremented every time something changes in the VFS, i.e., file hierarchy, names, flags, attributes, contents.
-   * This only counts modifications done in the current IDE session.
+   * The number never decreases during the IDE session. Do not compare the values from different IDE sessions.
    * @see #getStructureModificationCount()
    */
   @Override

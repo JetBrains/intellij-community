@@ -723,7 +723,6 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
     structureModificationCount.incrementAndGet();
   }
 
-  @TestOnly
   @Override
   public int getFilesystemModificationCount() {
     return vfsPeer.getPersistentModCount();

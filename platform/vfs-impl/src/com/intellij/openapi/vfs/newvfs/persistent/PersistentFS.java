@@ -61,6 +61,11 @@ public abstract class PersistentFS extends ManagingFS {
   @Override
   public abstract int getModificationCount(@NotNull VirtualFile fileOrDirectory);
 
+  /// @return a number that's incremented every time [#getModificationCount(VirtualFile)] of some file is advanced.
+  /// The number persists between IDE sessions, so it always increases.
+  @Override
+  public abstract int getFilesystemModificationCount();
+
   /// @return a timestamp of VFS creation. It should be treated as 'version tag' for VFS: i.e. persistent structures that are tightly
   /// tied to VFS (e.g. to VFS-assigned file ids) may use this version tag to know that VFS was re-created, and they should adjust
   /// accordingly -- usually by reset and rebuild themselves.
