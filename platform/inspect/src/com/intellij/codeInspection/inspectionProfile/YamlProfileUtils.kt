@@ -46,7 +46,14 @@ internal object YamlProfileUtils {
       val sourceTool = baseProfile.getToolsOrNull(targetTool.shortName, null) ?: return@forEach
       copyFrom(sourceTool, targetTool)
       val groupTool = sourceTool.defaultState.tool.tool as? DynamicGroupTool
-      groupTool?.children?.forEach { childTool -> profile.addTool(null, childTool, null) }
+      groupTool?.children?.forEach { childTool ->
+        profile.addTool(null, childTool, null)
+        val sourceChildTool = baseProfile.getToolsOrNull(childTool.shortName, null)
+        val targetChildTool = profile.getToolsOrNull(childTool.shortName, null)
+        if (sourceChildTool != null && targetChildTool != null) {
+          copyFrom(sourceChildTool, targetChildTool)
+        }
+      }
     }
     return profile
   }

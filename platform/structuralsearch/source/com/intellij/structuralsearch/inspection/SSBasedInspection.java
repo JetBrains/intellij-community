@@ -16,6 +16,7 @@ import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.codeInspection.ex.DynamicGroupTool;
 import com.intellij.codeInspection.ex.GlobalInspectionContextBase;
 import com.intellij.codeInspection.ex.InspectionProfileImpl;
+import com.intellij.codeInspection.ex.InspectionProfileWrapper;
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper;
 import com.intellij.codeInspection.ex.ToolsImpl;
 import com.intellij.dupLocator.iterators.CountingNodeIterator;
@@ -194,8 +195,7 @@ public class SSBasedInspection extends LocalInspectionTool implements DynamicGro
     if (fileType instanceof PlainTextLikeFileType) return PsiElementVisitor.EMPTY_VISITOR;
 
     final Project project = holder.getProject();
-    final InspectionProfileImpl profile =
-      (mySessionProfile != null && !isOnTheFly) ? mySessionProfile : InspectionProfileManager.getInstance(project).getCurrentProfile();
+    final InspectionProfileImpl profile = getEffectiveProfile(file, project, isOnTheFly);
     final List<Configuration> configurations = new SmartList<>();
     for (Configuration configuration : myConfigurations) {
       if (configuration.getFileType() != fileType && !configuration.getMatchOptions().isSearchInjectedCode()) continue;
@@ -211,6 +211,22 @@ public class SSBasedInspection extends LocalInspectionTool implements DynamicGro
     final Map<Configuration, Matcher> compiledPatterns = checkOutCompiledPatterns(configurations, project, holder, duplicates);
     session.putUserData(COMPILED_PATTERNS, compiledPatterns);
     return new SSBasedVisitor(compiledPatterns);
+  }
+
+  private @NotNull InspectionProfileImpl getEffectiveProfile(@NotNull PsiFile file, @NotNull Project project, boolean isOnTheFly) {
+    if (mySessionProfile != null && !isOnTheFly) {
+      return mySessionProfile;
+    }
+    InspectionProfileImpl projectProfile = InspectionProfileManager.getInstance(project).getCurrentProfile();
+    Function<? super InspectionProfile, ? extends InspectionProfileWrapper> customizer =
+      InspectionProfileWrapper.getCustomInspectionProfileWrapper(file);
+    if (customizer != null) {
+      InspectionProfile customProfile = customizer.apply(projectProfile).getInspectionProfile();
+      if (customProfile instanceof InspectionProfileImpl impl) {
+        return impl;
+      }
+    }
+    return projectProfile;
   }
 
   public static void register(@NotNull Configuration configuration) {
