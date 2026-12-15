@@ -23,6 +23,7 @@ import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Segment;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.AbstractFileViewProvider;
 import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.InjectedLanguagePlaces;
 import com.intellij.psi.LanguageInjector;
@@ -36,6 +37,7 @@ import com.intellij.psi.impl.DocumentCommitKind;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.source.resolve.FileContextUtil;
 import com.intellij.util.ArrayUtil;
+import com.intellij.util.concurrency.annotations.RequiresWriteLock;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.Processor;
 import com.intellij.util.SmartList;
@@ -107,10 +109,30 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
   }
 
   /**
+   * Clears the injected windows at the end of a commit of {@code commitKind} of a document with {@code viewProviders}.
+   * For each cached PSI file of {@code viewProviders}, it clears the invalid windows, and the replaced windows that no other reader can use.
+   * Under write access, it also clears each replaced window of {@code project} that a {@link ReplacedInjectedWindowCleanup} waits for.
+   * Call {@link #disposeInvalidEditors} after it.
+   */
+  public static void clearInjectionsAtCommit(@NotNull Project project,
+                                             @NotNull List<? extends FileViewProvider> viewProviders,
+                                             @NotNull DocumentCommitKind commitKind) {
+    for (FileViewProvider viewProvider : viewProviders) {
+      for (PsiFile file : ((AbstractFileViewProvider)viewProvider).getCachedPsiFiles()) {
+        clearInvalidInjections(file, commitKind);
+      }
+    }
+    // can be false for non-physical PSI
+    if (ApplicationManager.getApplication().isWriteAccessAllowed()) {
+      clearReplacedInjections(project);
+    }
+  }
+
+  /**
    * Clears the invalid injected windows of {@code hostFile} at the end of a commit of {@code commitKind}.
    * Clears the replaced windows too, when no other reader can use them.
    */
-  public static void clearInvalidInjections(@NotNull PsiFile hostFile, @NotNull DocumentCommitKind commitKind) {
+  private static void clearInvalidInjections(@NotNull PsiFile hostFile, @NotNull DocumentCommitKind commitKind) {
     List<DocumentWindow> invalid = ContainerUtil.findAll(InjectedLanguageUtilBase.getCachedInjectedDocumentsIfAny(hostFile), doc -> !doc.isValid());
     for (DocumentWindow window : invalid) {
       InjectedLanguageUtilBase.clearCaches(hostFile.getProject(), window);
@@ -120,8 +142,24 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
     boolean noOtherReader = ApplicationManager.getApplication().isWriteAccessAllowed() ||
                             !commitKind.isLightweight() && !hostFile.getViewProvider().isEventSystemEnabled();
     if (!noOtherReader) return;
-    for (DocumentWindow window : InjectedLanguageUtilBase.takeReplacedInjectedDocuments(hostFile)) {
+    List<DocumentWindow> replaced = InjectedLanguageUtilBase.takeReplacedInjectedDocuments(hostFile);
+    for (DocumentWindow window : replaced) {
       InjectedLanguageUtilBase.clearCaches(hostFile.getProject(), window);
+    }
+    ReplacedInjectedWindowCleanup cleanup = hostFile.getProject().getServiceIfCreated(ReplacedInjectedWindowCleanup.class);
+    if (cleanup != null) {
+      cleanup.forget(replaced);
+    }
+  }
+
+  /**
+   * Clears each replaced injected window of {@code project} that a {@link ReplacedInjectedWindowCleanup} waits for.
+   */
+  @RequiresWriteLock
+  private static void clearReplacedInjections(@NotNull Project project) {
+    ReplacedInjectedWindowCleanup cleanup = project.getServiceIfCreated(ReplacedInjectedWindowCleanup.class);
+    if (cleanup != null) {
+      cleanup.clearPending();
     }
   }
 

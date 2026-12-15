@@ -470,10 +470,10 @@ public class InjectedLanguageUtilBase {
   private static final Key<Boolean> REPLACED_INJECTED_FILE_KEY = Key.create("REPLACED_INJECTED_FILE_KEY");
 
   /**
-   * Keeps {@code documentWindow}, which a new overlapping injection replaced, valid until the next
-   * {@link InjectedLanguageManagerImpl#clearInvalidInjections} of {@code hostPsiFile}.
-   * The host file keeps the window weakly, so the window stays only while other objects use it.
-   * A lightweight commit does not clear a replaced window, because another reader can still use it.
+   * Keeps {@code documentWindow}, which a new overlapping injection replaced, valid until a clear under write access,
+   * or until the next commit of {@code hostPsiFile} that no other reader can see ({@link InjectedLanguageManagerImpl#clearInjectionsAtCommit}).
+   * Schedules a {@link ReplacedInjectedWindowCleanup}, so a host with no commit does not keep the window.
+   * The host file and the cleanup keep the window weakly, so the window stays only while other objects use it.
    * Marks {@code injectedFile}, the file of the window, so that {@link #isReplacedInjectedFile} returns {@code true}.
    * Call under {@link InjectedLanguageManagerImpl#ourInjectionPsiLock}.
    */
@@ -484,6 +484,11 @@ public class InjectedLanguageUtilBase {
       replaced = ((UserDataHolderEx)hostPsiFile).putUserDataIfAbsent(REPLACED_DOCS_KEY, createWeakIdentitySet());
     }
     replaced.add(documentWindow);
+    // a mock project of a parser test has no cleanup
+    ReplacedInjectedWindowCleanup cleanup = hostPsiFile.getProject().getService(ReplacedInjectedWindowCleanup.class);
+    if (cleanup != null) {
+      cleanup.schedule(documentWindow);
+    }
   }
 
   /**
@@ -551,7 +556,10 @@ public class InjectedLanguageUtilBase {
     }
   }
 
-  private static @NotNull Set<DocumentWindow> createWeakIdentitySet() {
+  /**
+   * Creates a concurrent set of windows that compares them by identity and keeps them weakly.
+   */
+  static @NotNull Set<DocumentWindow> createWeakIdentitySet() {
     return Collections.newSetFromMap(ConcurrentCollectionFactory.createConcurrentWeakIdentityMap());
   }
 

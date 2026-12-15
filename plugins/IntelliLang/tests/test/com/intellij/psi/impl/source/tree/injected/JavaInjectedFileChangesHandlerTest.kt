@@ -15,6 +15,7 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.command.undo.UndoManager
+import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.event.CaretListener
@@ -36,6 +37,7 @@ import com.intellij.psi.impl.ResolveScopeManager
 import com.intellij.psi.injection.Injectable
 import com.intellij.psi.util.parentOfType
 import com.intellij.testFramework.LeakHunter
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.assertNothingLogged
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
@@ -48,6 +50,7 @@ import org.intellij.plugins.intelliLang.StoringFixPresenter
 import org.intellij.plugins.intelliLang.inject.InjectLanguageAction
 import org.intellij.plugins.intelliLang.inject.UnInjectLanguageAction
 import org.jetbrains.uast.expressions.UStringConcatenationsFacade
+import java.util.concurrent.TimeUnit
 
 class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
@@ -1193,6 +1196,41 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
       assertTrue("the old injected file must not stay valid next to the new one", currentInjectedFile === oldInjectedFile || !oldInjectedFile.isValid)
       assertTrue("the editor window of the old window must be disposed", currentInjectedFile === oldInjectedFile || !oldEditorWindow.isValid)
+    }
+  }
+
+  fun `test cleanup clears replaced injected file of unchanged host`() {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
+      val hostFile = configureByText("classA.java", AFFIX_HOST_TEXT)
+      val hostEditor = editor
+      hostEditor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
+      val oldInjectedFile = findInjectedFileAtCaret(hostFile)
+      val oldViewProvider = oldInjectedFile.viewProvider
+      val oldEditorWindow = InjectedLanguageUtil.getInjectedEditorForInjectedFile(hostEditor, oldInjectedFile) as EditorWindow
+      // the listener is registered on the host editor, so it keeps the editor window reachable until the editor window is disposed
+      oldEditorWindow.caretModel.addCaretListener(object : CaretListener {})
+
+      runReadActionBlocking {
+        // a change of outside state, such as an IntelliLang setting, replaces the injection, and the host gets no commit
+        injector.prefix = "/* header */\n"
+        val host = hostFile.findElementAt(hostEditor.caretModel.offset)!!.parentOfType<PsiLiteralExpression>()!!
+        val injectedManager = InjectedLanguageManager.getInstance(project) as InjectedLanguageManagerImpl
+        assertNotSame(oldInjectedFile, injectedManager.injectInPlaceForTest(hostFile, host)!!.single())
+        assertTrue(oldInjectedFile.isValid)
+      }
+
+      project.service<ReplacedInjectedWindowCleanup>().wakeUp()
+      val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+      while (oldInjectedFile.isValid && System.nanoTime() < deadline) {
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+        Thread.sleep(10)
+      }
+      assertFalse(oldInjectedFile.isValid)
+
+      assertFalse(oldEditorWindow.isValid)
+      LeakHunter.checkLeak(hostEditor, oldViewProvider.javaClass) { it === oldViewProvider }
     }
   }
 
