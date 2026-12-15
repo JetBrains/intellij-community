@@ -3590,14 +3590,27 @@ private fun renderPartition(products: List<ProductComponentPlan>, half: DistHalf
   append("# several products state alike is named after the field and the first of them. Products with equal plans\n")
   append("# share one private `_PLAN_<first product>` struct. The readers take a product's struct by its key, so a\n")
   append("# shared value reads like an inline one.\n")
+  val librariesBase = thirdPartyLibrariesBase(products.mapNotNull { product -> product.thirdPartyLibraries?.let { product.platformPrefix to it.declarations } })
+  if (librariesBase.isNotEmpty()) {
+    append("#\n")
+    append("# `${THIRD_PARTY_LIBRARIES_BASE}` holds the library declarations that all products with shared declarations\n")
+    append("# state. Such a product states that list and its own declarations. The readers sort the list.\n")
+  }
   val sharedFields = sharePlanFieldBodies(products)
   for ((field, name) in sharedFields) {
     append(name).append(" = ").append(field.body).append("\n\n")
   }
+  if (librariesBase.isNotEmpty()) {
+    append(THIRD_PARTY_LIBRARIES_BASE).append(" = [\n")
+    for (label in librariesBase) {
+      append("    \"").append(label).append("\",\n")
+    }
+    append("]\n\n")
+  }
   // The body of every product at the top-level indent, and the products that render each body.
   val bodyOwners = LinkedHashMap<String, MutableList<ProductComponentPlan>>()
   for (product in products) {
-    bodyOwners.computeIfAbsent(renderPlanFields(product, indent = "    ", sharedFields)) { ArrayList() }.add(product)
+    bodyOwners.computeIfAbsent(renderPlanFields(product, indent = "    ", sharedFields, librariesBase)) { ArrayList() }.add(product)
   }
   val sharedBodyNames = HashMap<String, String>()
   for ((body, owners) in bodyOwners) {
@@ -3630,7 +3643,7 @@ private fun renderPartition(products: List<ProductComponentPlan>, half: DistHalf
     append("    \"").append(product.platformPrefix).append("\": ")
     val sharedName = sharedBodyNames.get(product.platformPrefix)
     if (sharedName == null) {
-      append("struct(\n").append(renderPlanFields(product, indent = "        ", sharedFields)).append("    ),\n")
+      append("struct(\n").append(renderPlanFields(product, indent = "        ", sharedFields, librariesBase)).append("    ),\n")
     }
     else {
       append(sharedName).append(",\n")
@@ -3891,8 +3904,73 @@ private fun sharePlanFieldBodies(products: List<ProductComponentPlan>): Map<Plan
   return shared
 }
 
-/** The fields of one product plan with [indent] before every field, a shared value written as its name. */
-private fun renderPlanFields(product: ProductComponentPlan, indent: String, sharedFields: Map<PlanFieldBody, String>): String = buildString {
+/** The private name of the library declarations that [thirdPartyLibrariesBase] selects. */
+private const val THIRD_PARTY_LIBRARIES_BASE = "_THIRD_PARTY_LIBRARIES_BASE"
+
+/**
+ * The library declarations that the plan file states once, sorted, or an empty list.
+ *
+ * [declarations] are the declarations of each installer product. A product shares declarations when at least one of its
+ * labels is also a label of another product. The base is the labels that all sharing products state. Fewer than two
+ * sharing products give no base. A product without a shared label keeps its list inline, see [renderThirdPartyLibraries].
+ */
+internal fun thirdPartyLibrariesBase(declarations: List<Pair<String, List<String>>>): List<String> {
+  val counts = HashMap<String, Int>()
+  for ((_, labels) in declarations) {
+    for (label in labels.toSet()) {
+      counts.merge(label, 1, Int::plus)
+    }
+  }
+  val sharing = declarations.filter { (_, labels) -> labels.any { counts.getValue(it) > 1 } }
+  if (sharing.size < 2) {
+    return emptyList()
+  }
+  val base = TreeSet(sharing.first().second)
+  for ((_, labels) in sharing.drop(1)) {
+    base.retainAll(labels.toSet())
+  }
+  return base.toList()
+}
+
+/**
+ * The `third_party_libraries` field of [declarations] with [indent] before it. When [declarations] contain each label
+ * of a non-empty [base], the field is `_THIRD_PARTY_LIBRARIES_BASE` plus the other labels, in the order of [declarations].
+ */
+internal fun renderThirdPartyLibraries(declarations: List<String>, base: List<String>, indent: String): String = buildString {
+  fun appendList(labels: List<String>) {
+    append("[\n")
+    for (label in labels) {
+      append(indent).append("    \"").append(label).append("\",\n")
+    }
+    append(indent).append("]")
+  }
+
+  append(indent).append("third_party_libraries = ")
+  if (base.isNotEmpty() && declarations.containsAll(base)) {
+    append(THIRD_PARTY_LIBRARIES_BASE)
+    val baseSet = base.toHashSet()
+    val own = declarations.filterNot(baseSet::contains)
+    if (own.isNotEmpty()) {
+      append(" + ")
+      appendList(own)
+    }
+  }
+  else {
+    appendList(declarations)
+  }
+  append(",\n")
+}
+
+/**
+ * The fields of one product plan with [indent] before every field, a shared value written as its name. [librariesBase]
+ * is the result of [thirdPartyLibrariesBase].
+ */
+private fun renderPlanFields(
+  product: ProductComponentPlan,
+  indent: String,
+  sharedFields: Map<PlanFieldBody, String>,
+  librariesBase: List<String>,
+): String = buildString {
   val bodies = planFieldBodies(product).associateBy { it.field }
   fun appendField(field: String) {
     val body = bodies.get(field) ?: return
@@ -3914,11 +3992,7 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
   }
   // The product files action writes the license files from the table beside the launch model and these declarations.
   product.thirdPartyLibraries?.let { table ->
-    append(indent).append("third_party_libraries = [\n")
-    for (label in table.declarations) {
-      append(indent).append("    \"").append(label).append("\",\n")
-    }
-    append(indent).append("],\n")
+    append(renderThirdPartyLibraries(declarations = table.declarations, base = librariesBase, indent = indent))
     // Only a product that bundles a source with license entries states them.
     if (table.licenseEntries.isNotEmpty()) {
       append(indent).append("third_party_license_entries = [\n")

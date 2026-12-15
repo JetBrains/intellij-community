@@ -776,7 +776,8 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
                 runtime_module_repository = installer,
                 third_party_libraries = "%s/dist-launch:%s.third-party-libraries.json" % (tables.build_package, tables.case_safe_names.get(product, product)) if installer else None,
-                library_declarations = plan.third_party_libraries if installer else [],
+                # The plan states a shared base list plus the own declarations of the product, so the list is sorted here.
+                library_declarations = sorted(plan.third_party_libraries) if installer else [],
                 license_entries = getattr(plan, "third_party_license_entries", []) if installer else [],
                 third_party_libraries_html = files + "/third-party-libraries.html" if installer else None,
                 third_party_libraries_json = files + "/third-party-libraries.json" if installer else None,
