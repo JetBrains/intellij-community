@@ -62,11 +62,12 @@ public final class PySetFunctionToLiteralInspection extends PyInspection {
     if (argument instanceof PyStringLiteralExpression) {
       return PyElement.EMPTY_ARRAY;
     }
-    if ((argument instanceof PySequenceExpression || (argument instanceof PyParenthesizedExpression &&
-                                                      ((PyParenthesizedExpression)argument).getContainedExpression() instanceof PyTupleExpression))) {
+    if ((argument instanceof PySequenceExpression ||
+         (argument instanceof PyParenthesizedExpression parenthesizedExpression &&
+          parenthesizedExpression.getContainedExpression() instanceof PyTupleExpression))) {
 
-      if (argument instanceof PySequenceExpression) {
-        return ((PySequenceExpression)argument).getElements();
+      if (argument instanceof PySequenceExpression sequenceExpression) {
+        return sequenceExpression.getElements();
       }
       PyExpression tuple = ((PyParenthesizedExpression)argument).getContainedExpression();
       if (tuple instanceof PyTupleExpression) {
