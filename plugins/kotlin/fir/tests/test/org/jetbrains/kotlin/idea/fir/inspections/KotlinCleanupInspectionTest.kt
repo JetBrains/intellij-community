@@ -97,6 +97,19 @@ class KotlinCleanupInspectionTest {
             }
         }
 
+    @Test
+    fun testImplicitInlineValueClassReplaceJvmInline(): Unit =
+        withCustomLanguageAndApiVersion(myFixture.project, myFixture.module, LanguageVersion.KOTLIN_2_5, apiVersion = null) {
+            myFixture.enableInspections(ImplicitInlineValueClassMigrationInspection().apply { replaceJvmInline = true })
+            timeoutRunBlocking(timeout = 1.minutes) {
+                doTest(
+                    "implicitInlineValueClassReplaceJvmInline",
+                    "implicitInlineValueClassReplaceJvmInline.kt.after",
+                    "implicitInlineValueClassReplaceJvmInline.kt",
+                )
+            }
+        }
+
     companion object {
         private val descriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
         private val projectFixture = kotlinProjectFixture(descriptor)

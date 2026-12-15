@@ -27,6 +27,7 @@ import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.descriptors.Visibilities
+import org.jetbrains.kotlin.idea.codeinsight.utils.ValueClassMemberGenerationUtils.isFullValueClass
 import org.jetbrains.kotlin.idea.codeinsight.utils.containsStarProjections
 import org.jetbrains.kotlin.idea.codeinsight.utils.isEnum
 import org.jetbrains.kotlin.idea.codeinsight.utils.isInheritable
@@ -147,7 +148,7 @@ object K2CreateClassFromUsageBuilder {
         val superTypeList = PsiTreeUtil.getParentOfType(element, KtSuperTypeList::class.java, false, KtTypeArgumentList::class.java) ?: return false
 
         val ktClass = superTypeList.findParentOfType<KtClass>(strict = false) ?: return false
-        return ktClass.isAnnotation() || ktClass.isEnum() || ktClass.isInline()
+        return ktClass.isAnnotation() || ktClass.isEnum() || ktClass.isInline() || ktClass.isValue() && !ktClass.isFullValueClass()
     }
 
     internal class ParamListRenderResult(val renderedParamList: String, val candidateList: List<CreateKotlinCallableAction.ParamCandidate>, val primaryConstructorVisibilityModifier: String?)

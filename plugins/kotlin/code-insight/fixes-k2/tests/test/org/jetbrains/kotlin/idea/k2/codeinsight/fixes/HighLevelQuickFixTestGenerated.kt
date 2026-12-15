@@ -5307,6 +5307,18 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("createSuperClassFromSuperTypeEntryForInlineValueClass.kt")
+            fun testCreateSuperClassFromSuperTypeEntryForInlineValueClass() {
+                runTest("../../../idea/tests/testData/quickfix/createFromUsage/createClass/delegationSpecifier/createSuperClassFromSuperTypeEntryForInlineValueClass.kt")
+            }
+
+            @Test
+            @TestMetadata("createSuperClassFromSuperTypeEntryForJvmInlineValueClass.kt")
+            fun testCreateSuperClassFromSuperTypeEntryForJvmInlineValueClass() {
+                runTest("../../../idea/tests/testData/quickfix/createFromUsage/createClass/delegationSpecifier/createSuperClassFromSuperTypeEntryForJvmInlineValueClass.kt")
+            }
+
+            @Test
             @TestMetadata("createSuperclassInsideSubclass.kt")
             fun testCreateSuperclassInsideSubclass() {
                 runTest("../../../idea/tests/testData/quickfix/createFromUsage/createClass/delegationSpecifier/createSuperclassInsideSubclass.kt")
