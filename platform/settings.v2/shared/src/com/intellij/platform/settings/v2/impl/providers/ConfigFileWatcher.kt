@@ -8,7 +8,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
@@ -18,16 +18,16 @@ import kotlinx.coroutines.withContext
 import java.nio.file.Path
 
 /**
- * Invokes [onChange] whenever a VFS event affects the file at [path], for the lifetime of [disposable]. The file can
- * be missing when the watch starts. The watch then reports the file when it appears, also together with a new
- * directory that holds it (ADR 0152).
+ * Invokes [onChange] on a background thread whenever a VFS event affects the file at [path], for the lifetime of
+ * [disposable]. The file can be missing when the watch starts. The watch then reports the file when it appears, also
+ * together with a new directory that holds it (ADR 0152).
  */
 internal suspend fun watchConfigFile(disposable: Disposable, path: Path, onChange: () -> Unit) {
   withContext(Dispatchers.IO) { JsonConfigFile.refreshInVfs(path) }
   val target = ConfigFileMatcher(path)
   ApplicationManager.getApplication().messageBus.connect(disposable).subscribe(
-    VirtualFileManager.VFS_CHANGES,
-    object : BulkFileListener {
+    VirtualFileManager.VFS_CHANGES_BG,
+    object : BulkFileListenerBackgroundable {
       override fun after(events: List<VFileEvent>) {
         if (events.any { target.matches(it) }) onChange()
       }
