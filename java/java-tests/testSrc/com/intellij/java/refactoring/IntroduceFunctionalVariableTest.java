@@ -12,6 +12,7 @@ import com.intellij.refactoring.extractMethod.InputVariables;
 import com.intellij.refactoring.introduceParameter.IntroduceParameterHandler;
 import com.intellij.refactoring.introduceVariable.IntroduceFunctionalVariableHandler;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
+import com.intellij.refactoring.util.VariableData;
 import com.intellij.testFramework.MapDataContext;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
@@ -19,6 +20,10 @@ import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.junit.jupiter.api.Test;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.function.BiConsumer;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
@@ -78,6 +83,17 @@ public class IntroduceFunctionalVariableTest {
   }
 
   @Test
+  public void testRenamedAndReorderedParameters() {
+    doTest((processor, inputVariables) -> {
+      List<VariableData> variables = inputVariables.getInputVariables();
+      Collections.swap(variables, 0, 1);
+      processor.setDataFromInputVariables();
+      Collections.swap(variables, 0, 1);
+      processor.changeParamName(1, "first");
+    });
+  }
+
+  @Test
   public void testIgnoreMethodObjectSuggestion() {
     try {
       doTest();
@@ -128,6 +144,14 @@ public class IntroduceFunctionalVariableTest {
   }
 
   private void doTest(int... disableParams) {
+    doTest((processor, ignored) -> {
+      for (int i : disableParams) {
+        processor.doNotPassParameter(i);
+      }
+    });
+  }
+
+  private void doTest(BiConsumer<ExtractMethodProcessor, InputVariables> changeAnswers) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.runInCommand(() -> {
       boolean enabled = true;
@@ -140,9 +164,7 @@ public class IntroduceFunctionalVariableTest {
           protected void setupProcessorWithoutDialog(ExtractMethodProcessor processor, InputVariables inputVariables) {
             inputVariables.setPassFields(true);
             super.setupProcessorWithoutDialog(processor, inputVariables);
-            for (int i : disableParams) {
-              processor.doNotPassParameter(i);
-            }
+            changeAnswers.accept(processor, inputVariables);
           }
         }.invoke(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile(), new MapDataContext());
         myFixture.checkResultByFile("/refactoring/introduceFunctionalVariable/after" + myFixture.getTestName(false) + ".java");

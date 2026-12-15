@@ -5,5 +5,7 @@
                  key="ide.java.refactoring.suggested.call.site"/>
     <registryKey defaultValue="false" restartRequired="false" key="refactoring.introduceParameter.modPlan"
                  description="Run the Introduce Parameter of the dialog on the ModPlan engine, where the engine supports the method"/>
+    <registryKey defaultValue="false" restartRequired="false" key="refactoring.introduceFunctionalVariable.modCommand"
+                 description="Run Introduce Functional Variable as a ModCommand once the extract method dialog has been answered"/>
   </extensions>
 </idea-plugin>
