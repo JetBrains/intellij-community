@@ -8,15 +8,14 @@ import com.intellij.codeInspection.ProblemDescriptor;
 import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.java.JavaBundle;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandQuickFix;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcommand.PsiUpdateModCommandQuickFix;
-import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.fileEditor.FileEditorManager;
-import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.UserDataHolder;
-import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.JavaElementVisitor;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
@@ -41,8 +40,7 @@ import com.intellij.psi.controlFlow.ControlFlowUtil;
 import com.intellij.psi.controlFlow.LocalsControlFlowPolicy;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
-import com.intellij.refactoring.JavaRefactoringActionHandlerFactory;
-import com.intellij.refactoring.introduceVariable.JavaIntroduceVariableHandlerBase;
+import com.intellij.refactoring.introduceVariable.JavaIntroduceVariableModCommandService;
 import com.intellij.util.CommonJavaRefactoringUtil;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.containers.ContainerUtil;
@@ -293,7 +291,7 @@ public final class DuplicateExpressionsInspection extends LocalInspectionTool {
       number("complexityThreshold", JavaBundle.message("inspection.duplicate.expressions.complexity.threshold"), 1, 1000));
   }
 
-  private static final class IntroduceVariableFix implements LocalQuickFix {
+  private static final class IntroduceVariableFix extends ModCommandQuickFix {
     private final String myExpressionText;
 
     private IntroduceVariableFix(@NotNull PsiExpression expression) {myExpressionText = expression.getText();}
@@ -309,22 +307,15 @@ public final class DuplicateExpressionsInspection extends LocalInspectionTool {
     }
 
     @Override
-    public boolean startInWriteAction() {
+    public boolean availableInBatchMode() {
       return false;
     }
 
     @Override
-    public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
-      PsiElement element = descriptor.getPsiElement();
-      if (element instanceof PsiExpression) {
-        VirtualFile virtualFile = element.getContainingFile().getVirtualFile();
-        Editor editor = FileEditorManager.getInstance(project).openTextEditor(new OpenFileDescriptor(project, virtualFile), true);
-        if (editor != null) {
-          JavaIntroduceVariableHandlerBase handler =
-            (JavaIntroduceVariableHandlerBase)JavaRefactoringActionHandlerFactory.getInstance().createIntroduceVariableHandler();
-          handler.invoke(project, editor, (PsiExpression)element);
-        }
-      }
+    public @NotNull ModCommand perform(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
+      JavaIntroduceVariableModCommandService service = JavaIntroduceVariableModCommandService.getInstance();
+      if (service == null || !(descriptor.getPsiElement() instanceof PsiExpression expression)) return ModCommand.nop();
+      return service.introduceVariableCommand(ActionContext.from(descriptor), expression, getFamilyName());
     }
   }
 
