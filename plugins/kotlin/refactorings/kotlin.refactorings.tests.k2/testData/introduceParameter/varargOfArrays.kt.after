@@ -1,0 +1,8 @@
+// WITH_DEFAULT_VALUE: false
+fun foo(i: Int): Int {
+    return i * 2
+}
+
+fun test() {
+    foo(arrayOf<IntArray>(intArrayOf(1), intArrayOf(2, 3)).size + 1)
+}

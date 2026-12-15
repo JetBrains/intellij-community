@@ -2,6 +2,7 @@
 
 package org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.usages
 
+import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNamedElement
@@ -15,11 +16,16 @@ import com.intellij.refactoring.changeSignature.CallerUsageInfo
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.components.KaScopeKind
+import org.jetbrains.kotlin.analysis.api.components.compositeScope
+import org.jetbrains.kotlin.analysis.api.components.scopeContext
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
+import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
+import org.jetbrains.kotlin.analysis.api.rendering.renderToString
 import org.jetbrains.kotlin.analysis.api.resolution.KaExplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaImplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaSmartCastedReceiverValue
@@ -35,10 +41,14 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaAnonymousObjectSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassifierSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaReceiverParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
+import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.classId
+import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
 import org.jetbrains.kotlin.asJava.toLightMethods
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.defaultValue
+import org.jetbrains.kotlin.idea.base.analysis.api.utils.shortenReferences
 import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.psi.appendValueArgument
 import org.jetbrains.kotlin.idea.base.psi.deleteValueArgument
@@ -60,7 +70,9 @@ import org.jetbrains.kotlin.idea.refactoring.replaceListPsiAndKeepDelimiters
 import org.jetbrains.kotlin.idea.refactoring.updateSimpleName
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.idea.search.KotlinSearchUsagesSupport
+import org.jetbrains.kotlin.idea.util.withQualifiedNames
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallElement
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -85,6 +97,7 @@ import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.KtSuperTypeListEntry
 import org.jetbrains.kotlin.psi.KtThisExpression
+import org.jetbrains.kotlin.psi.KtTypeArgumentList
 import org.jetbrains.kotlin.psi.KtUnaryExpression
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.createExpressionByPattern
@@ -110,10 +123,16 @@ internal class KotlinFunctionCallUsage(
      *
      * @property indexToExpMap one argument for each parameter, the receiver at [Int.MAX_VALUE]
      * @property varargIndexToExpressions all arguments of each vararg parameter, an empty list for a vararg parameter without arguments
+     * @property varargIndexToArrayFunction the function that makes the array of each vararg parameter of its arguments, such as
+     * `intArrayOf` for `vararg a: Int` and `arrayOf<String>` for `vararg a: String`
+     * @property localNamesAtCall the names of the local declarations visible at the call, if the implicit dispatch receiver of a member
+     * extension is the innermost implicit receiver there; else null
      */
     private data class CallArguments(
         val indexToExpMap: Map<Int, SmartPsiElementPointer<KtExpression>>,
         val varargIndexToExpressions: Map<Int, List<SmartPsiElementPointer<KtExpression>>>,
+        val varargIndexToArrayFunction: Map<Int, String>,
+        val localNamesAtCall: Set<String>?,
     )
 
     @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)
@@ -136,6 +155,11 @@ internal class KotlinFunctionCallUsage(
 
                 val oldIdxMap: Map<KaValueParameterSymbol, Int> =
                     functionCall.signature.valueParameters.mapIndexed { idx, s -> s.symbol to (idx + receiverOffset) }.toMap()
+                val varargIndexToArrayFunction = functionCall.signature.valueParameters.withIndex()
+                    .filter { (_, signature) -> signature.symbol.isVararg }
+                    .associate { (idx, signature) ->
+                        (idx + receiverOffset) to findArrayFunction(signature.symbol.returnType, signature.returnType)
+                    }
                 functionCall.valueArgumentMapping.forEach { [expr, variableSymbol] ->
                     val oldIndex = oldIdxMap[variableSymbol.symbol]!!
                     map[oldIndex] = expr.createSmartPointer()
@@ -152,8 +176,22 @@ internal class KotlinFunctionCallUsage(
                         }
                     }
                 }
+                var localNamesAtCall: Set<String>? = null
                 if (functionCall.extensionReceiver != null) {
-                    (functionCall.dispatchReceiver as? KaExplicitReceiverValue)?.expression?.let { map[DISPATCH_RECEIVER_INDEX] = it.createSmartPointer() }
+                    val dispatchReceiver = functionCall.dispatchReceiver
+                    if (dispatchReceiver is KaImplicitReceiverValue) {
+                        val scopeContext = element.containingKtFile.scopeContext(element)
+                        if (scopeContext.implicitReceivers.firstOrNull()?.ownerSymbol == dispatchReceiver.symbol) {
+                            localNamesAtCall = scopeContext.compositeScope { it is KaScopeKind.LocalScope }.getPossibleCallableNames()
+                                .mapTo(mutableSetOf()) { it.asString() }
+                        }
+                    }
+                    val dispatchReceiverExpression = when (dispatchReceiver) {
+                        is KaImplicitReceiverValue -> (dispatchReceiver.symbol as? KaClassifierSymbol)?.takeIf { it !is KaAnonymousObjectSymbol }
+                            ?.let { KtPsiFactory.contextual(callee).createExpression("this@" + it.name!!.asString()) }
+                        else -> null
+                    }
+                    dispatchReceiverExpression?.let { map[DISPATCH_RECEIVER_INDEX] = it.createSmartPointer() }
                 }
                 val receiver = ((functionCall.extensionReceiver
                     ?: functionCall.dispatchReceiver) as? KaExplicitReceiverValue)?.expression
@@ -171,7 +209,7 @@ internal class KotlinFunctionCallUsage(
                     }
                     map[Int.MAX_VALUE] = KtPsiFactory.contextual(callee).createExpression(thisText).createSmartPointer()
                 }
-                return@allowAnalysisOnEdt CallArguments(map, varargIndexToExpressions)
+                return@allowAnalysisOnEdt CallArguments(map, varargIndexToExpressions, varargIndexToArrayFunction, localNamesAtCall)
             }
         }
     }
@@ -522,6 +560,7 @@ internal class KotlinFunctionCallUsage(
             }) {
             newCallExpression.moveFunctionLiteralOutsideParentheses()
         }
+        shortenVarargArrayTypes(newElement)
 
         return newElement
     }
@@ -590,16 +629,8 @@ internal class KotlinFunctionCallUsage(
             }
         }
 
-        val replacements = ArrayList<Pair<KtExpression, KtExpression>>()
-        loop@ for ([ref, paramIdx] in referenceMap.entries) {
-            if (paramIdx == DISPATCH_RECEIVER_INDEX) {
-                val thisExpression = nameCounterpartMap[ref.element]?.parent as? KtThisExpression ?: continue
-                replacements += findDispatchReceiverReplacement(thisExpression, psiFactory)
-                continue
-            }
-            val addReceiver: Boolean = paramIdx == Int.MAX_VALUE
-            var argumentExpression = callArguments?.indexToExpMap?.get(paramIdx)?.element ?: continue
-
+        fun separateVariableIfNeeded(argumentExpression: KtExpression): KtExpression {
+            var result = argumentExpression
             if (argumentExpression.isPhysical &&  //don't create variable for default value expression
                 needSeparateVariable(argumentExpression)
                 && PsiTreeUtil.getNonStrictParentOfType(
@@ -609,7 +640,6 @@ internal class KotlinFunctionCallUsage(
                     KtParameter::class.java
                 ) == null
             ) {
-
                 allowAnalysisFromWriteAction {
                     allowAnalysisOnEdt {
                         K2IntroduceVariableHandler.collectCandidateTargetContainersAndDoRefactoring(
@@ -617,11 +647,25 @@ internal class KotlinFunctionCallUsage(
                             isVar = false,
                             occurrencesToReplace = listOf(argumentExpression),
                             onNonInteractiveFinish = {
-                                argumentExpression = psiFactory.createExpression(it.name!!)
+                                result = psiFactory.createExpression(it.name!!)
                             })
                     }
                 }
             }
+            return result
+        }
+
+        val varargArrays = mutableMapOf<Int, KtExpression?>()
+        val replacements = ArrayList<Pair<KtExpression, KtExpression>>()
+        loop@ for ([ref, paramIdx] in referenceMap.entries) {
+            if (paramIdx == DISPATCH_RECEIVER_INDEX) {
+                val thisExpression = nameCounterpartMap[ref.element]?.parent as? KtThisExpression ?: continue
+                replacements += findDispatchReceiverReplacement(thisExpression, psiFactory)
+                continue
+            }
+            val addReceiver: Boolean = paramIdx == Int.MAX_VALUE
+            val argumentExpression = varargArrays.getOrPut(paramIdx) { createVarargArray(paramIdx, psiFactory, ::separateVariableIfNeeded) }
+                ?: separateVariableIfNeeded(callArguments?.indexToExpMap?.get(paramIdx)?.element ?: continue)
 
             var expressionToReplace: KtExpression = nameCounterpartMap[ref.element] ?: continue
             val parent = expressionToReplace.parent
@@ -661,16 +705,74 @@ internal class KotlinFunctionCallUsage(
 
     /**
      * The replacement of [thisExpression], `this@A` of the value of a member extension `fun B.foo()` of `class A`, by the dispatch receiver of
-     * this call: its explicit dispatch receiver, else nothing, as the call has the same implicit receiver. For example, the value
-     * `this@A.a + a` and the call `A(1).foo()` in the class `A` give `a + a1.a`.
+     * this call: its explicit dispatch receiver, `this@C` for the implicit one of a class `C`, else nothing, as the call has the same implicit
+     * receiver. `this@C` is dropped too where it is the innermost implicit receiver and no local declaration has the name of the member.
+     * For example, the value `this@A.a + a` and the call `A(1).foo()` in a function of the class `A` give `a + a1.a`, in `fun B.bar()` of `A`
+     * or next to a local `val a` they give `this@A.a + a1.a`, and the call `A(2).foo()` in `with(A(1)) { }` gives `a + a1.a`.
      */
     private fun findDispatchReceiverReplacement(thisExpression: KtThisExpression, psiFactory: KtPsiFactory): Pair<KtExpression, KtExpression> {
         val dispatchReceiver = callArguments?.indexToExpMap?.get(DISPATCH_RECEIVER_INDEX)?.element
-        if (dispatchReceiver != null) return thisExpression to dispatchReceiver
         val qualified = (thisExpression.parent as? KtDotQualifiedExpression)?.takeIf { it.receiverExpression == thisExpression }
-        val selector = qualified?.selectorExpression ?: return thisExpression to psiFactory.createThisExpression()
+        val selector = qualified?.selectorExpression
+        val localNamesAtCall = callArguments?.localNamesAtCall
+        val memberName = (selector as? KtNameReferenceExpression)?.getReferencedName()
+            ?: ((selector as? KtCallExpression)?.calleeExpression as? KtNameReferenceExpression)?.getReferencedName()
+        val isDispatchReceiverImplied = localNamesAtCall != null && (memberName == null || memberName !in localNamesAtCall)
+        if (dispatchReceiver != null && !isDispatchReceiverImplied) return thisExpression to dispatchReceiver
+        if (selector == null) return thisExpression to psiFactory.createThisExpression()
         return qualified to selector
     }
+
+    /**
+     * The array of the arguments of the vararg parameter [parameterIndex], which a reference to the parameter stands for; null if the
+     * parameter is not a vararg one. Each argument goes through [separateVariableIfNeeded] first. For example, `foo(1, 2)` and `foo(*a)` of
+     * `fun foo(vararg a: Int)` give `intArrayOf(1, 2)` and `intArrayOf(*a)`, and `foo()` gives `intArrayOf()`.
+     */
+    private fun createVarargArray(
+        parameterIndex: Int,
+        psiFactory: KtPsiFactory,
+        separateVariableIfNeeded: (KtExpression) -> KtExpression,
+    ): KtExpression? {
+        val arguments = callArguments?.varargIndexToExpressions?.get(parameterIndex) ?: return null
+        val arrayFunction = callArguments.varargIndexToArrayFunction[parameterIndex] ?: return null
+        val argumentTexts = arguments.mapNotNull { pointer ->
+            val expression = pointer.element ?: return@mapNotNull null
+            val spread = if ((expression.parent as? KtValueArgument)?.isSpread == true) { "*" } else { "" }
+            spread + separateVariableIfNeeded(expression).text
+        }
+        val array = psiFactory.createExpression(argumentTexts.joinToString(", ", "$arrayFunction(", ")"))
+        (array as? KtCallExpression)?.typeArgumentList?.putCopyableUserData(VARARG_ARRAY_TYPE_KEY, true)
+        return array
+    }
+
+    /**
+     * Shortens the fully qualified types of the vararg arrays that [createVarargArray] put into [call], importing them where needed:
+     * `arrayOf<b.Item>(a)` becomes `arrayOf<Item>(a)` with `import b.Item`. Other qualified names of the call stay.
+     */
+    private fun shortenVarargArrayTypes(call: KtElement) {
+        val typeArgumentLists = call.collectDescendantsOfType<KtTypeArgumentList> { it.getCopyableUserData(VARARG_ARRAY_TYPE_KEY) == true }
+        for (typeArgumentList in typeArgumentLists) {
+            typeArgumentList.putCopyableUserData(VARARG_ARRAY_TYPE_KEY, null)
+            shortenReferences(typeArgumentList)
+        }
+    }
+}
+
+private val VARARG_ARRAY_TYPE_KEY: Key<Boolean> = Key.create("VARARG_ARRAY_TYPE")
+
+/**
+ * The function that makes the array of a vararg parameter of the declared element type [declaredType] and the element type [elementType]
+ * at the call: `intArrayOf` for `vararg a: Int`, `arrayOf<T>` for another type, such as `arrayOf<IntArray>` for `vararg rows: IntArray`
+ * and `arrayOf<Int>` for `vararg a: T` called as `foo(1, 2)`. The type is fully qualified, as the call may not import it;
+ * [shortenVarargArrayTypes] shortens it after the array is in the call.
+ */
+context(_: KaSession)
+private fun findArrayFunction(declaredType: KaType, elementType: KaType): String {
+    val classId = declaredType.classId
+    if (!declaredType.isMarkedNullable && (classId in StandardClassIds.primitiveTypes || classId in StandardClassIds.unsignedTypes)) {
+        return classId!!.shortClassName.asString().lowercase() + "ArrayOf"
+    }
+    return "arrayOf<${KaRenderer.withQualifiedNames.renderToString(elementType)}>"
 }
 
 @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)

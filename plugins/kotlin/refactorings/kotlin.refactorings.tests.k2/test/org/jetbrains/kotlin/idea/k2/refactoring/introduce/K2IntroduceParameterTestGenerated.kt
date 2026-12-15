@@ -542,6 +542,24 @@ abstract class K2IntroduceParameterTestGenerated {
             }
 
             @Test
+            @TestMetadata("substituteDispatchReceiverInOtherExtension.kt")
+            fun testSubstituteDispatchReceiverInOtherExtension() {
+                runTest("testData/introduceParameter/substituteDispatchReceiverInOtherExtension.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("substituteDispatchReceiverShadowedByLocal.kt")
+            fun testSubstituteDispatchReceiverShadowedByLocal() {
+                runTest("testData/introduceParameter/substituteDispatchReceiverShadowedByLocal.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("substituteDispatchReceiverTwice.kt")
+            fun testSubstituteDispatchReceiverTwice() {
+                runTest("testData/introduceParameter/substituteDispatchReceiverTwice.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
             @TestMetadata("substituteDoubleReceiver.kt")
             fun testSubstituteDoubleReceiver() {
                 runTest("testData/introduceParameter/substituteDoubleReceiver.kt", ::doIntroduceParameterTest)
@@ -647,6 +665,36 @@ abstract class K2IntroduceParameterTestGenerated {
             @TestMetadata("valueAtCallSiteMultipleUsages.kt")
             fun testValueAtCallSiteMultipleUsages() {
                 runTest("testData/introduceParameter/valueAtCallSiteMultipleUsages.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("varargOfArrays.kt")
+            fun testVarargOfArrays() {
+                runTest("testData/introduceParameter/varargOfArrays.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("varargOfGenericType.kt")
+            fun testVarargOfGenericType() {
+                runTest("testData/introduceParameter/varargOfGenericType.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("varargOfNotImportedType.kt")
+            fun testVarargOfNotImportedType() {
+                runTest("testData/introduceParameter/varargOfNotImportedType.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("varargUsedInValue.kt")
+            fun testVarargUsedInValue() {
+                runTest("testData/introduceParameter/varargUsedInValue.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("varargUsedTwiceWithSideEffects.kt")
+            fun testVarargUsedTwiceWithSideEffects() {
+                runTest("testData/introduceParameter/varargUsedTwiceWithSideEffects.kt", ::doIntroduceParameterTest)
             }
 
             @Test

@@ -4,9 +4,7 @@ fun foo(i: Int): Int {
 }
 
 fun test() {
-    foo(a.size + 1)
-    foo(a.size + 1)
-    foo(a.size + 1)
+    foo(intArrayOf().size + 1)
+    foo(intArrayOf(1).size + 1)
+    foo(intArrayOf(1, 2).size + 1)
 }
-
-// IGNORE_K2
