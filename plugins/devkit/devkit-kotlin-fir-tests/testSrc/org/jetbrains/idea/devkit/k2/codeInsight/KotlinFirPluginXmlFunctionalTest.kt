@@ -11,32 +11,24 @@ import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.testFramework.IdeaTestUtil
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
-import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.testFramework.javaModuleCodeInsightFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.components.JBList
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.PathUtil
 import com.intellij.util.xmlb.annotations.XCollection
-import org.jetbrains.annotations.NonNls
 import org.jetbrains.idea.devkit.inspections.PluginXmlDomInspection
 import org.jetbrains.idea.devkit.inspections.UnresolvedPluginConfigReferenceInspection
 import org.jetbrains.kotlin.idea.artifacts.TestKotlinArtifacts
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class KotlinFirPluginXmlFunctionalTest : JavaCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinFirPluginXmlFunctionalTest {
 
-  override fun runInDispatchThread(): Boolean = false
-
-  override fun setUp() = runInEdtAndWait {
-    super.setUp()
-    myFixture.enableInspections(PluginXmlDomInspection::class.java)
-  }
-
-  override fun getBasePath(): @NonNls String? {
-    return PluginPathManager.getPluginHomePathRelative("devkit") + "/devkit-kotlin-fir-tests/testData/codeInsight"
-  }
-
-  override fun tuneFixture(moduleBuilder: JavaModuleFixtureBuilder<*>) {
+  private val myFixture by javaModuleCodeInsightFixture(
+    PathManager.getHomePath() + PluginPathManager.getPluginHomePathRelative("devkit") + "/devkit-kotlin-fir-tests/testData/codeInsight"
+  ) { moduleBuilder ->
     //include kotlin in the same library as java annotations
     //otherwise annotation targets are not converted, see `buildEnumCall` at `org/jetbrains/kotlin/fir/java/javaAnnotationsMapping.kt:144`
     //because kotlin builtins are not found in library session
@@ -58,13 +50,19 @@ class KotlinFirPluginXmlFunctionalTest : JavaCodeInsightFixtureTestCase() {
     moduleBuilder.addLibrary("platform-extensions", PathUtil.getJarPathForClass(BaseExtensionPointName::class.java))
   }
 
+  @BeforeEach
+  fun setUp() {
+    myFixture.enableInspections(PluginXmlDomInspection::class.java)
+  }
+
+  @Test
   fun testCustomAttribute() {
     myFixture.testHighlightingAllFiles(true, false, false, "MyBean.kt", "plugin.xml")
   }
 
+  @Test
   fun testRegistryKeyIdHighlighting() {
-    runInEdtAndWait {
-      myFixture.addFileToProject("Registry.kt", """
+    myFixture.addFileToProject("Registry.kt", """
 package com.intellij.openapi.util.registry
 
 class Registry {
@@ -81,20 +79,19 @@ class Registry {
   }
 }
 """)
-      myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection())
-    }
+    myFixture.enableInspections(UnresolvedPluginConfigReferenceInspection())
 
     myFixture.testHighlighting(true, false, false, "RegistryKeyId.kt", "registryKeyId.xml")
   }
 
+  @Test
   fun testKotlinClassInPackageWithoutDirectory() {
-    runInEdtAndWait {
-      myFixture.addFileToProject("MyService.kt", """
+    myFixture.addFileToProject("MyService.kt", """
 package acme.corp.tools
 
 interface MyService
 """)
-      myFixture.configureByText("plugin.xml", """
+    myFixture.configureByText("plugin.xml", """
 <idea-plugin>
   <id>com.intellij.myPlugin</id>
   <vendor>JetBrains</vendor>
@@ -105,7 +102,6 @@ interface MyService
   </extensionPoints>
 </idea-plugin>
 """)
-    }
     myFixture.checkHighlighting(false, false, false)
   }
 }

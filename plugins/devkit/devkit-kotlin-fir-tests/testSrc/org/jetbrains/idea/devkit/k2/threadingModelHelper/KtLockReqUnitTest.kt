@@ -1,27 +1,36 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.k2.threadingModelHelper
 
-import com.intellij.openapi.application.PluginPathManager
-import com.intellij.openapi.progress.runBlockingMaybeCancellable
+import com.intellij.openapi.application.readAction
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.TestDataPath
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import kotlinx.coroutines.runBlocking
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.idea.devkit.threadingModelHelper.AnalysisConfig
 import org.jetbrains.idea.devkit.threadingModelHelper.AnalysisResult
 import org.jetbrains.idea.devkit.threadingModelHelper.ConstraintType
 import org.jetbrains.idea.devkit.threadingModelHelper.LockReqAnalyzerParallelBFS
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.EnumSet
 
-@TestDataPath($$"$CONTENT_ROOT/testData/threadingModelHelper/")
-class KtLockReqUnitTest : BasePlatformTestCase() {
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/devkit/devkit-kotlin-fir-tests/testData/threadingModelHelper/")
+@TestApplication
+class KtLockReqUnitTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+  private val project get() = myFixture.project
 
   private val analyzerBFS: LockReqAnalyzerParallelBFS = LockReqAnalyzerParallelBFS()
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     myFixture.addFileToProject("com/intellij/util/concurrency/annotations/RequiresReadLock.java", """
         package com.intellij.util.concurrency.annotations;
         public @interface RequiresReadLock {}
@@ -60,8 +69,6 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
       """.trimIndent())
   }
 
-  override fun getBasePath() = PluginPathManager.getPluginHomePathRelative("devkit") + "/devkit-kotlin-fir-tests/testData/threadingModelHelper/"
-
   private fun formatResult(result: AnalysisResult): List<String> {
     val actualPaths = result.paths.map { path ->
       val chain = path.methodChain.joinToString(" -> ") { "${it.containingClassName}.${it.methodName}" }
@@ -74,25 +81,30 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
   private fun doKotlinTest(relativeFileName: String): AnalysisResult {
     myFixture.configureByFile(relativeFileName)
     val className = relativeFileName.removeSuffix(".kt")
-    val psiClass = JavaPsiFacade.getInstance(project).findClass(className, GlobalSearchScope.projectScope(project))
-    val method = SmartPointerManager.createPointer(psiClass?.methods?.firstOrNull { m -> m.name == TEST_METHOD_NAME }!!)
-    val config = AnalysisConfig.Companion.forProject(project, EnumSet.allOf(ConstraintType::class.java))
-    return runBlockingMaybeCancellable {
-        analyzerBFS.analyzeMethod(method, config)
+    return timeoutRunBlocking {
+      val method = readAction {
+        val psiClass = JavaPsiFacade.getInstance(project).findClass(className, GlobalSearchScope.projectScope(project))
+        SmartPointerManager.createPointer(psiClass?.methods?.firstOrNull { m -> m.name == TEST_METHOD_NAME }!!)
+      }
+      val config = AnalysisConfig.Companion.forProject(project, EnumSet.allOf(ConstraintType::class.java))
+      analyzerBFS.analyzeMethod(method, config)
     }
   }
 
+  @Test
   fun testNoLockRequirementsKt() {
     val result = doKotlinTest("NoLockRequirements.kt")
     assertTrue(formatResult(result).isEmpty())
   }
 
+  @Test
   fun testAssertionInNestedBlockKt() {
     val result = doKotlinTest("AssertionInNestedBlock.kt")
     val expected = listOf("AssertionInNestedBlock.testMethod => READ.ASSERTION")
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testAnnotationInChainKt() {
     val result = doKotlinTest("AnnotationInChain.kt")
     val expected = listOf(
@@ -101,6 +113,7 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testLambdaWithMethodReferenceKt() {
     val result = doKotlinTest("LambdaWithMethodReference.kt")
     val expected = listOf(
@@ -109,6 +122,7 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testTopLevelAndExtensionKt() {
     val result = doKotlinTest("TopLevelAndExtension.kt")
     val expected = listOf(
@@ -118,6 +132,7 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testBothAnnotationAndAssertionKt() {
     val result = doKotlinTest("BothAnnotationAndAssertion.kt")
     val expected = listOf(
@@ -127,6 +142,7 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testCyclicRecursiveCallsKt() {
     val result = doKotlinTest("CyclicRecursiveCalls.kt")
     val expected = listOf(
@@ -135,6 +151,7 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testDifferentClassesMethodsKt() {
     val result = doKotlinTest("DifferentClassesMethods.kt")
     val expected = listOf(
@@ -144,6 +161,7 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testMultipleAssertionsInMethodKt() {
     val result = doKotlinTest("MultipleAssertionsInMethod.kt")
     val expected = listOf(
@@ -152,6 +170,7 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testSubtypingPolymorphismKt() {
     val result = doKotlinTest("SubtypingPolymorphism.kt")
     val expected = listOf(
@@ -162,6 +181,7 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testSuspendAndPropertyKt() {
     val result = doKotlinTest("SuspendAndProperty.kt")
     val expected = listOf(
@@ -171,6 +191,7 @@ class KtLockReqUnitTest : BasePlatformTestCase() {
     assertEquals(expected.sorted(), formatResult(result).sorted())
   }
 
+  @Test
   fun testCompanionDefaultArgsKt() {
     val result = doKotlinTest("CompanionDefaultArgs.kt")
     val expected = listOf(

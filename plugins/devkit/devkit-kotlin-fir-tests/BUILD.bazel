@@ -65,6 +65,7 @@ jvm_library(
         "//plugins/kotlin/base/testFramework",
         "//libraries/jetbrains/annotations",
         "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
         "//platform/core-ui",
         "//platform/core-impl",
         "//plugins/kotlin/test-framework",
