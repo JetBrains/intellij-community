@@ -32,8 +32,7 @@
 
   <extensions defaultExtensionNs="com.intellij">
     <platform.rpc.backend.remoteApiProvider implementation="com.intellij.terminal.backend.rpc.TerminalRemoteApiProvider"
-                                            apiInterfaces="org.jetbrains.plugins.terminal.settings.impl.TerminalProjectOptionsRemoteApi,
-                                                           org.jetbrains.plugins.terminal.settings.impl.TerminalTabsStorageRemoteApi,
+                                            apiInterfaces="org.jetbrains.plugins.terminal.settings.impl.TerminalTabsStorageRemoteApi,
                                                            org.jetbrains.plugins.terminal.hyperlinks.rpc.TerminalHyperlinksRemoteApi,
                                                            org.jetbrains.plugins.terminal.hyperlinks.rpc.TerminalHyperlinksSessionRemoteApi,
                                                            org.jetbrains.plugins.terminal.startup.TerminalExecOptionsCustomizationRemoteApi,

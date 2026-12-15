@@ -45,7 +45,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.future
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.settings.TerminalLocalOptions
-import org.jetbrains.plugins.terminal.settings.impl.TerminalProjectOptionsMigration
 import org.jetbrains.plugins.terminal.startup.TerminalWorkingDirectoryCustomizer
 import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
@@ -76,13 +75,6 @@ class TerminalProjectOptionsProvider(
     state.startingDirectory = newState.startingDirectory
     state.shellPath = newState.shellPath
     state.envDataOptions = newState.envDataOptions
-
-    val backendState = TerminalProjectOptionsMigration.getInstance(project).getBackendStateOnce()
-    if (backendState != null) {
-      state.startingDirectory = backendState.startingDirectory
-      state.shellPath = backendState.shellPath
-      state.envDataOptions = backendState.envDataOptions
-    }
   }
 
   override fun noStateLoaded() {
