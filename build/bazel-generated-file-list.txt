@@ -1051,6 +1051,7 @@ platform/platform-tests/eel-helper intellij.platform.eelHelper
 platform/platform-tests/eelLocalApi intellij.platform.tests.eelLocalApi
 platform/platform-tests/jcef intellij.platform.tests.jcef
 platform/platform-tests/lowLevelPerformance intellij.platform.tests.lowLevelPerformance
+platform/platform-tests/standaloneUi intellij.platform.tests.standaloneUi
 platform/platform-tests/testFramework intellij.platform.editor.testFramework
 platform/platform-tests/wsl intellij.platform.tests.wsl
 platform/platform-tests/wslPyEnv intellij.platform.tests.wslPyEnv
