@@ -43,7 +43,6 @@ import com.intellij.psi.util.PsiUtil;
 import com.siyeh.InspectionGadgetsBundle;
 import com.siyeh.ig.BaseInspection;
 import com.siyeh.ig.BaseInspectionVisitor;
-import com.siyeh.ig.InspectionGadgetsFix;
 import com.siyeh.ig.fixes.IntroduceConstantFix;
 import com.siyeh.ig.fixes.SuppressForTestsScopeFix;
 import com.siyeh.ig.psiutils.ClassUtils;
@@ -71,7 +70,7 @@ public final class MagicNumberInspection extends BaseInspection {
     final PsiElement context = (PsiElement)infos[0];
     final LocalQuickFix fix = SuppressForTestsScopeFix.build(this, context);
     if (fix == null) {
-      return new InspectionGadgetsFix[] {new IntroduceConstantFix()};
+      return new LocalQuickFix[] {new IntroduceConstantFix()};
     }
     return new LocalQuickFix[] {new IntroduceConstantFix(), fix};
   }

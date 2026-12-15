@@ -15,12 +15,12 @@
  */
 package com.siyeh.ig.memory;
 
+import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.psi.PsiArrayInitializerExpression;
 import com.intellij.psi.PsiNewExpression;
 import com.siyeh.InspectionGadgetsBundle;
 import com.siyeh.ig.BaseInspection;
 import com.siyeh.ig.BaseInspectionVisitor;
-import com.siyeh.ig.InspectionGadgetsFix;
 import com.siyeh.ig.fixes.IntroduceConstantFix;
 import com.siyeh.ig.psiutils.ConstructionUtils;
 import com.siyeh.ig.psiutils.ExpressionUtils;
@@ -30,7 +30,7 @@ import org.jetbrains.annotations.NotNull;
 public final class ZeroLengthArrayInitializationInspection extends BaseInspection {
 
   @Override
-  protected InspectionGadgetsFix buildFix(Object... infos) {
+  protected LocalQuickFix buildFix(Object... infos) {
     return new IntroduceConstantFix();
   }
 
