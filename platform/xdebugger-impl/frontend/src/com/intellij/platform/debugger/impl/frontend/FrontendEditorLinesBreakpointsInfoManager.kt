@@ -15,6 +15,7 @@ import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.editor.event.EditorFactoryEvent
 import com.intellij.openapi.editor.event.EditorFactoryListener
+import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.platform.debugger.impl.frontend.FrontendViewportDataCache.ViewportInfo
@@ -59,14 +60,6 @@ internal class FrontendEditorLinesBreakpointsInfoManager(private val project: Pr
         }
         putNewLinesInfoMap(editor)
       }
-
-      override fun editorReleased(event: EditorFactoryEvent) {
-        val editor = event.editor
-        if (editor.project != project) {
-          return
-        }
-        editorsMap.remove(editor)?.dispose()
-      }
     }, cs.asDisposable())
 
     cs.launch {
@@ -74,14 +67,6 @@ internal class FrontendEditorLinesBreakpointsInfoManager(private val project: Pr
         for (editor in EditorFactory.getInstance().allEditors) {
           if (editor.project == project) {
             putNewLinesInfoMap(editor)
-          }
-        }
-      }
-      // dispose editors that were disposed during map initialization to prevent races with the listener
-      readAction {
-        for (editor in editorsMap.keys) {
-          if (editor.isDisposed) {
-            editorsMap.remove(editor)?.dispose()
           }
         }
       }
@@ -93,11 +78,16 @@ internal class FrontendEditorLinesBreakpointsInfoManager(private val project: Pr
     val oldMap = editorsMap.putIfAbsent(editor, newMap)
     if (oldMap != null) {
       newMap.dispose()
+      return oldMap
     }
-    return oldMap ?: newMap
+    EditorUtil.disposeWithEditor(editor) {
+      editorsMap.remove(editor)?.dispose()
+    }
+    return newMap
   }
 
   suspend fun getBreakpointsInfoForLine(editor: Editor, line: Int): EditorLineBreakpointsInfo {
+    if (editor.isDisposed) return EditorLineBreakpointsInfo.EMPTY
     val editorMap = editorsMap[editor] ?: putNewLinesInfoMap(editor)
     return editorMap.getBreakpointsInfoForLine(line)
   }
