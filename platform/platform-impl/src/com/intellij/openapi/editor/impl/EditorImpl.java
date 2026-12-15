@@ -854,7 +854,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
         }
         if (oldSnapshot.isFontFamiliesEnabled() != newSnapshot.isFontFamiliesEnabled()) {
           ApplicationManager.getApplication().invokeLater(
-            () -> reinitSettings(true, true, true),
+            () -> reinitSettings(true, true),
             ModalityState.stateForComponent(myEditorComponent),
             _ -> isDisposed()
           );
@@ -1444,7 +1444,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   @Override
   public void reinitSettings() {
-    reinitSettings(true, true);
+    reinitSettings(true);
   }
 
   @ApiStatus.Internal
@@ -1471,22 +1471,22 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
    */
   @RequiresEdt
   void reinitSettingsAfterColorsSchemeChange() {
-    reinitSettings(true, true, true);
+    reinitSettings(true, true);
   }
 
   @RequiresEdt
-  void reinitSettings(boolean updateGutterSize, boolean reinitSettings) {
-    reinitSettings(updateGutterSize, reinitSettings, false);
+  void reinitSettings(boolean reinitSettings) {
+    reinitSettings(reinitSettings, false);
   }
 
   @RequiresEdt
   void reinitSettingsAfterFontChange(boolean reinitSettings) {
-    myView.runWithCachedSizeDuringInlayBatch(() -> reinitSettings(true, reinitSettings, false, true));
+    myView.runWithCachedSizeDuringInlayBatch(() -> reinitSettings(reinitSettings, false, true));
   }
 
   @RequiresEdt
-  private void reinitSettings(boolean updateGutterSize, boolean reinitSettings, boolean highlightingChanged) {
-    reinitSettings(updateGutterSize, reinitSettings, highlightingChanged, false);
+  private void reinitSettings(boolean reinitSettings, boolean highlightingChanged) {
+    reinitSettings(reinitSettings, highlightingChanged, false);
   }
 
   /**
@@ -1496,7 +1496,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
    * @param fontOnly true when only font settings change
    */
   @RequiresEdt
-  private void reinitSettings(boolean updateGutterSize, boolean reinitSettings, boolean highlightingChanged, boolean fontOnly) {
+  private void reinitSettings(boolean reinitSettings, boolean highlightingChanged, boolean fontOnly) {
     myLineMetrics.invalidate();
     myScheme.updateGlobalScheme();
     // before the soft wraps, so that their recalculation reads the text attributes of the current scheme
@@ -1525,7 +1525,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
       validateSize();
     }
 
-    myGutterComponent.reinitSettings(updateGutterSize);
+    myGutterComponent.reinitSettings(true);
     myGutterComponent.revalidate();
 
     myEditorComponent.repaint();
@@ -1983,7 +1983,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     myPropertyChangeSupport.firePropertyChange(PROP_HIGHLIGHTER, oldHighlighter, highlighter);
 
     if (myPanel != null) {
-      WriteIntentReadAction.run(() -> reinitSettings(true, true, true));
+      WriteIntentReadAction.run(() -> reinitSettings(true, true));
     }
   }
 
@@ -4105,7 +4105,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     else if (myCharacterGrid == null) {
       myCharacterGrid = new CharacterGridImpl(this);
     }
-    reinitSettings(true, false, true);
+    reinitSettings(false, true);
   }
 
   /**
@@ -4127,7 +4127,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     else {
       myScheme = new EditorColorSchemeDelegate(this, scheme);
     }
-    reinitSettings(true, true, true);
+    reinitSettings(true, true);
   }
 
   @Override

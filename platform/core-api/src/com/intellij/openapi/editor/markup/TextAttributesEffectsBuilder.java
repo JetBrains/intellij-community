@@ -87,6 +87,7 @@ public final class TextAttributesEffectsBuilder {
   /**
    * Applies effects from {@code attributes} if effect slots are not used.
    */
+  @SuppressWarnings("UnusedReturnValue") // a public builder: a caller outside this repository can chain the calls
   public @NotNull TextAttributesEffectsBuilder slipUnder(@NotNull TextAttributes attributes) {
     slipUnder(attributes.getEffectType(), attributes.getEffectColor());
     attributes.forEachAdditionalEffect(this::slipUnder);
@@ -104,6 +105,7 @@ public final class TextAttributesEffectsBuilder {
   /**
    * Applies effect with {@code effectType} and {@code effectColor} to the current state if effect slot is not used.
    */
+  @SuppressWarnings("UnusedReturnValue") // a public builder: a caller outside this repository can chain the calls
   public @NotNull TextAttributesEffectsBuilder slipUnder(@Nullable EffectType effectType, @Nullable Color effectColor) {
     return mutateBuilder(effectType, effectColor, myEffectsMap::putIfAbsent);
   }

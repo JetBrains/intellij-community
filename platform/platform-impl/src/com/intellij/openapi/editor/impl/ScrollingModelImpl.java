@@ -77,6 +77,7 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
 
   private final ChangeListener viewportChangeListener = new MyChangeListener();
   private boolean listenersInstalled; // initListeners() has run, so dispose() has listeners to remove
+  private final Disposable documentListenerDisposable = Disposer.newDisposable(); // removes the document listener in dispose()
 
   ScrollingModelImpl(EditorImpl editor) {
     this(new DefaultEditorSupplier(editor));
@@ -89,7 +90,7 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
 
   void initListeners() {
     supplier.getScrollPane().getViewport().addChangeListener(viewportChangeListener);
-    supplier.getEditor().getElfDocument().addDocumentListener(documentListener);
+    supplier.getEditor().getElfDocument().addDocumentListener(documentListener, documentListenerDisposable);
     listenersInstalled = true;
   }
 
@@ -287,7 +288,7 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
 
   private static int getOffset(JScrollBar scrollBar) {
     return scrollBar == null ? 0 :
-           scrollBar instanceof Interpolable ? ((Interpolable)scrollBar).getTargetValue() : scrollBar.getValue();
+           scrollBar instanceof Interpolable interpolable ? interpolable.getTargetValue() : scrollBar.getValue();
   }
 
   @Override
@@ -327,19 +328,7 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
 
     cancelAnimatedScrolling(false);
 
-    Editor editor = supplier.getEditor();
-    boolean useAnimation;
-    //System.out.println("myCurrentCommandStart - myLastCommandFinish = " + (myCurrentCommandStart - myLastCommandFinish));
-    if (!editor.getSettings().isAnimatedScrolling() || animationDisabled || RemoteDesktopService.isRemoteSession()) {
-      useAnimation = false;
-    }
-    else if (!CommandProcessor.getInstance().isCommandInProgress()) {
-      useAnimation = editor.getComponent().isShowing();
-    }
-    else {
-      VisibleEditorsTracker editorTracker = VisibleEditorsTracker.getInstance();
-      useAnimation = editorTracker.wasEditorVisibleOnCommandStart(editor);
-    }
+    boolean useAnimation = canAnimateScroll(supplier.getEditor());
 
     cancelAnimatedScrolling(false);
 
@@ -367,6 +356,17 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
       _scrollHorizontally(hOffset);
       _scrollVertically(vOffset);
     }
+  }
+
+  private boolean canAnimateScroll(Editor editor) {
+    if (!editor.getSettings().isAnimatedScrolling() || animationDisabled || RemoteDesktopService.isRemoteSession()) {
+      return false;
+    }
+    if (!CommandProcessor.getInstance().isCommandInProgress()) {
+      return editor.getComponent().isShowing();
+    }
+    VisibleEditorsTracker editorTracker = VisibleEditorsTracker.getInstance();
+    return editorTracker.wasEditorVisibleOnCommandStart(editor);
   }
 
   @Override
@@ -402,7 +402,7 @@ public final class ScrollingModelImpl implements ScrollingModelEx {
     if (!listenersInstalled) {
       return;
     }
-    supplier.getEditor().getElfDocument().removeDocumentListener(documentListener);
+    Disposer.dispose(documentListenerDisposable);
     supplier.getScrollPane().getViewport().removeChangeListener(viewportChangeListener);
   }
 

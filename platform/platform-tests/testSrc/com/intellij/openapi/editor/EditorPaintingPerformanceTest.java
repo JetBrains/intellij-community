@@ -45,6 +45,7 @@ import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.Cod
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 
+@SuppressWarnings("deprecation") // Benchmark.start() finds its test method on the stack, so the test methods must run on the EDT
 @RunInEdt
 @PerformanceUnitTest
 @StressTestApplication

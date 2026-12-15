@@ -172,7 +172,7 @@ internal class EditorSizeManagerTest {
     val lastLineStart = document.getLineStartOffset(4)
     editorImpl.view.invalidateRange(document.documentText, lastLineStart, lastLineStart + 1, true)
     val applianceManager = softWrapModel.applianceManager
-    (applianceManager.widthProvider as EditorTestUtil.TestWidthProvider).setVisibleAreaWidth(SOFT_WRAP_WIDTH_FOR_8_CHARS)
+    (applianceManager.widthProvider as EditorTestUtil.TestWidthProvider).visibleAreaWidth = SOFT_WRAP_WIDTH_FOR_8_CHARS
     applianceManager.updateAvailableArea()
 
     editorImpl.view.runWithCachedSizeDuringInlayBatch {

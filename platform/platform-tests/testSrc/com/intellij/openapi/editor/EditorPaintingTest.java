@@ -9,7 +9,6 @@ import com.intellij.codeInsight.daemon.impl.indentGuide.IndentGuideRenderer;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lexer.Lexer;
 import com.intellij.openapi.actionSystem.IdeActions;
-import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.colors.CodeInsightColors;
@@ -286,7 +285,7 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
         }
 
         @Override
-        public TextAttributesKey @NotNull [] getTokenHighlights(IElementType tokenType) {
+        public TextAttributesKey @NotNull [] getTokenHighlights(@NotNull IElementType tokenType) {
           return tokenType == CustomHighlighterTokenType.L_PARENTH || tokenType == CustomHighlighterTokenType.R_PARENTH
                  ? new TextAttributesKey[]{braceKey}
                  : TextAttributesKey.EMPTY_ARRAY;
@@ -1223,13 +1222,13 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   /**
-   * Gives the color at {@code x} in the middle of visual line 0, with a guarded block from {@code start} to {@code end}
+   * Gives the color at {@code x} in the middle of visual line 0, with a guarded block from offset 1 to {@code end}
    * over the soft wrap after "ab ".
    */
-  private int colorPastSoftWrap(int start, int end, int x) throws IOException {
+  private int colorPastSoftWrap(int end, int x) throws IOException {
     myFixture.initText("ab cdefghij");
     configureSoftWraps(8);
-    myFixture.getEditor().getDocument().createGuardedBlock(start, end);
+    myFixture.getEditor().getDocument().createGuardedBlock(1, end);
     BufferedImage image = paintEditor(false, null, null);
     return image.getRGB(x, myFixture.getEditor().visualLineToYRange(0)[0] + 7);
   }
@@ -1241,7 +1240,7 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   @Test
   public void testGuardedBlockAcrossSoftWrapHugging() {
     runWithLook(false, true, () -> {
-      int color = colorPastSoftWrap(1, 5, 35);
+      int color = colorPastSoftWrap(5, 35);
       assertEquals(guardRgb(), color, "the stub at the soft wrap");
     });
   }
@@ -1249,7 +1248,7 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   @Test
   public void testGuardedBlockAcrossSoftWrapFilling() {
     runWithLook(false, false, () -> {
-      int color = colorPastSoftWrap(1, 5, 45);
+      int color = colorPastSoftWrap(5, 45);
       assertEquals(guardRgb(), color, "the fill after the soft wrap");
     });
   }
@@ -1257,7 +1256,7 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   @Test
   public void testGuardedBlockEndingAtSoftWrapHasNoStub() {
     runWithLook(false, true, () -> {
-      int color = colorPastSoftWrap(1, 3, 35);
+      int color = colorPastSoftWrap(3, 35);
       assertNotEquals(guardRgb(), color, "the stub at the soft wrap");
     });
   }
@@ -2099,7 +2098,7 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
         }
       });
       ((EditorEx)myFixture.getEditor()).registerLineExtensionPainter(
-        line -> Collections.singleton(new LineExtensionInfo("ABC", new TextAttributes(Color.black, null, null, null, Font.PLAIN)))
+        _ -> Collections.singleton(new LineExtensionInfo("ABC", new TextAttributes(Color.black, null, null, null, Font.PLAIN)))
       );
       paintEditor(false, null, null); // first paint triggers size update due to line extensions
       checkResult();
@@ -2610,9 +2609,8 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
   }
 
   private void runIndentsPass() {
-    IndentGuidePass indentsPass = EdtTestUtil.runInEdtAndGet(
-      () -> ActionUtil.underModalProgress(myFixture.getProject(), "",
-                                          () -> new IndentGuidePass(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile())));
+    IndentGuidePass indentsPass =
+      ReadAction.computeBlocking(() -> new IndentGuidePass(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile()));
     ReadAction.runBlocking(() -> indentsPass.doCollectInformation(new EmptyProgressIndicator()));
     EdtTestUtil.runInEdtAndWait(() -> indentsPass.doApplyInformationToEditor());
   }
@@ -2671,12 +2669,12 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
     private int paintCount;
 
     @Override
-    public int calcWidthInPixels(Inlay inlay) {
+    public int calcWidthInPixels(@NotNull Inlay inlay) {
       return 10;
     }
 
     @Override
-    public void paint(Inlay inlay, Graphics g, Rectangle targetRegion, TextAttributes textAttributes) {
+    public void paint(@NotNull Inlay inlay, Graphics g, Rectangle targetRegion, @NotNull TextAttributes textAttributes) {
       paintCount++;
       g.setColor(Color.red);
       g.fillRect(targetRegion.x, targetRegion.y, targetRegion.width, targetRegion.height);

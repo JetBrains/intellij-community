@@ -130,6 +130,7 @@ public final class EditorPainter implements TextDrawingCallback {
   @ApiStatus.Internal
   public static final String EDITOR_TAB_PAINTING = "editor.tab.painting";
 
+  @SuppressWarnings("unused") // public API in api-dump.txt: a plugin outside this repository can call it
   public static int getIndentGuideShift(@NotNull Editor editor) {
     return - Session.getTabGap(Session.getWhiteSpaceScale(editor)) / 2;
   }

@@ -115,7 +115,7 @@ class SettingsImpl internal constructor(
       editorRefreshDepth--
       if (editorRefreshDepth == 0 && editorRefreshPending) {
         editorRefreshPending = false
-        editor?.reinitSettings(true, false)
+        editor?.reinitSettings(false)
       }
     }
   }
@@ -688,7 +688,7 @@ class SettingsImpl internal constructor(
         editorRefreshPending = true
       }
       else {
-        editor.reinitSettings(true, false)
+        editor.reinitSettings(false)
       }
     }
     for (event in events) {

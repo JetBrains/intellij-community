@@ -337,7 +337,7 @@ public class ImmediatePainterTest extends ImmediatePainterTestCase {
       }
 
       @Override
-      public TextAttributesKey @NotNull [] getTokenHighlights(IElementType tokenType) {
+      public TextAttributesKey @NotNull [] getTokenHighlights(@NotNull IElementType tokenType) {
         return new TextAttributesKey[]{SYNTAX_BACKGROUND};
       }
     };
@@ -458,13 +458,4 @@ public class ImmediatePainterTest extends ImmediatePainterTestCase {
       assertBufferedLikeDirect(document.getLineEndOffset(line), 'x', scale);
     }
   }
-
-  // TODO Can IDEA really disable syntax highlighting?
-  //public void testDisabledSyntaxHighlighting() throws Exception {
-  //  init("1", TestFileType.JS);
-  //  HighlightingSettingsPerFile settings = (HighlightingSettingsPerFile)HighlightingLevelManager.getInstance(myFixture.getProject());
-  //  settings.setHighlightingSettingForRoot(myFixture.getFile(), FileHighlightingSetting.NONE);
-  //  assertTypedCorrectly(1, '+');
-  //}
-
 }
