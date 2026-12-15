@@ -1247,6 +1247,38 @@ class JavaInjectedFileChangesHandlerTest {
     }
   }
 
+  @Test
+  fun `test dropped injection cache keeps no stale injected file`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
+      val hostFile = configureByText("classA.java", AFFIX_HOST_TEXT)
+      val hostEditor = editor
+      hostEditor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
+      val oldInjectedFile = findInjectedFileAtCaret(hostFile)
+      val oldDocumentWindow = InjectedLanguageUtil.getDocumentWindow(oldInjectedFile)!!
+      val oldEditorWindow = InjectedLanguageUtil.getInjectedEditorForInjectedFile(hostEditor, oldInjectedFile) as EditorWindow
+      // the listener is registered on the host editor, so it keeps the editor window reachable until the editor window is disposed
+      oldEditorWindow.caretModel.addCaretListener(object : CaretListener {})
+
+      // Inspect Code and a change of the highlighting level drop the injection cache of an open file
+      InjectedLanguageManager.getInstance(project).dropFileCaches(hostFile)
+      type("2")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+      if (oldInjectedFile.isValid) {
+        assertEquals(oldDocumentWindow.text, oldInjectedFile.text, "a valid injected file must match its window after the commit")
+      }
+
+      val currentInjectedFile = findInjectedFileAtCaret(hostFile)
+      type("3")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+      assertTrue(currentInjectedFile === oldInjectedFile || !oldInjectedFile.isValid, "the old injected file must not stay valid next to the new one")
+      assertTrue(currentInjectedFile === oldInjectedFile || !oldEditorWindow.isValid, "the editor window of the old window must be disposed")
+    }
+  }
+
   private fun checkInjectionReplacedOnAffixChange(changeAffix: (AffixJsonInjector) -> Unit) {
     with(myFixture) {
       val injector = AffixJsonInjector()

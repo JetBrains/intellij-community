@@ -418,7 +418,7 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
 
   @Override
   public void dropFileCaches(@NotNull PsiFile file) {
-    InjectedLanguageUtilBase.clearCachedInjectedFragmentsForFile(file);
+    InjectedLanguageUtilBase.detachCachedInjectedDocuments(file);
   }
 
   @Override
