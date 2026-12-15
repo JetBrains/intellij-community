@@ -81,7 +81,7 @@ internal class FileLayerService(private val project: Project, private val scope:
 
   init {
     // The listener is bound to this project service, so it goes away when the project closes.
-    VirtualFileManager.getInstance().addAsyncFileListener(ConfigFileListener(), this)
+    VirtualFileManager.getInstance().addAsyncFileListenerBackgroundable(ConfigFileListener(), this)
   }
 
   override fun availableLocalities(context: SettingsContext): Set<LayerLocality> =
