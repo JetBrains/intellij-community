@@ -1,12 +1,15 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
+load("@community//build:tests-options.bzl", "MULTI_ROUTING_FILE_SYSTEM_JVM_FLAGS", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
 jps_test(
     name = "tests_test",
     timeout = "moderate",
-    tags = ["community-aggregator"],
+    jvm_flags = MULTI_ROUTING_FILE_SYSTEM_JVM_FLAGS,
+    tags = [
+        "pycharm-junit5-tests",
+    ],
     runtime_deps = [":tests_test_lib"],
 )
 ### skip generation section `test intellij.python.requirements.tests`

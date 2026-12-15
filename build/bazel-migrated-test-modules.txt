@@ -575,3 +575,14 @@ intellij.javaee.appServers.jboss.tests.maven
 intellij.javaee.tests.maven
 intellij.packageChecker.tests.maven
 intellij.pycharm.community.build.tests.sdks
+intellij.pycharm.community.ide.impl.tests
+intellij.pycharm.pro.customizationJupyter.tests
+intellij.python.community.execService.tests.junit5
+intellij.python.community.execService.tests.win
+intellij.python.community.junit5Tests.framework.junit5Win
+intellij.python.community.services.internal.impl.tests.junit5Win
+intellij.python.docker.tests.junit5
+intellij.python.junit5Tests
+intellij.python.junit5Tests.junit5Win
+intellij.python.pixi.tests
+intellij.python.pyproject.tests.junit5
