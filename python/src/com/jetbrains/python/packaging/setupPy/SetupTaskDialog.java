@@ -37,7 +37,7 @@ public class SetupTaskDialog extends DialogWrapper {
   private final JTextField myCommandLineField;
   private final LabeledComponent<JTextField> myCommandLinePanel;
 
-  protected SetupTaskDialog(Project project, String taskName, List<SetupTask.Option> options) {
+  public SetupTaskDialog(Project project, String taskName, List<SetupTask.Option> options) {
     super(project, true);
     myMainPanel = new JPanel(new GridBagLayout());
 

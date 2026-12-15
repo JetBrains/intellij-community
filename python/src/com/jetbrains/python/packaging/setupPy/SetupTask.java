@@ -14,7 +14,7 @@ public class SetupTask implements ChooseByNameItem {
   private @NlsSafe String description;
   private final List<Option> options = new ArrayList<>();
 
-  SetupTask(@NotNull @NlsSafe String name) {
+  public SetupTask(@NotNull @NlsSafe String name) {
     this.name = name;
     description = name;
   }
