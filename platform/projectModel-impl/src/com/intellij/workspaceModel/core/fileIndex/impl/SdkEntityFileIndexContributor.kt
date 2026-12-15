@@ -1,23 +1,37 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.core.fileIndex.impl
 
-
-import com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity
 import com.intellij.platform.workspace.jps.entities.SdkEntity
 import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.platform.workspace.jps.entities.SdkRootTypeId
+import com.intellij.platform.workspace.jps.entities.effectiveProjectSdk
 import com.intellij.platform.workspace.storage.EntityStorage
+import com.intellij.platform.workspace.storage.VersionedStorageChange
+import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
+import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.workspaceModel.core.fileIndex.DependencyDescription
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndexContributor
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileKind
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetRegistrar
-import com.intellij.workspaceModel.ide.WsmSingletonEntityUtils
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
-fun EntityStorage.isProjectSdk(entity: SdkEntity): Boolean {
-  val setting = WsmSingletonEntityUtils.getSingleEntity(this, ProjectSettingsEntity::class.java)
-  return setting?.projectSdk == entity.symbolicId
+fun EntityStorage.isProjectSdk(entity: SdkEntity): Boolean = effectiveProjectSdk == entity.symbolicId
+
+/** An [ImportedProjectSdkEntity] that an explicit project SDK overrides does not use its SDK. */
+@ApiStatus.Internal
+@OptIn(EntityStorageInstrumentationApi::class)
+fun EntityStorage.isSdkUsed(id: SdkId): Boolean {
+  return effectiveProjectSdk == id || instrumentation.hasReferrersExcept(id, ImportedProjectSdkEntity::class.java)
+}
+
+/** The imported SDK keeps a reference even when a user selects a different SDK. */
+internal fun VersionedStorageChange.forEachChangedImportedSdk(process: (SdkId) -> Unit) {
+  val before = storageBefore.entities(ImportedProjectSdkEntity::class.java).firstOrNull()?.sdk
+  val after = storageAfter.entities(ImportedProjectSdkEntity::class.java).firstOrNull()?.sdk
+  if (before != null && storageBefore.isSdkUsed(before) != storageAfter.isSdkUsed(before)) process(before)
+  if (after != null && after != before && storageBefore.isSdkUsed(after) != storageAfter.isSdkUsed(after)) process(after)
 }
 
 class SdkEntityFileIndexContributor : WorkspaceFileIndexContributor<SdkEntity> {
@@ -26,7 +40,7 @@ class SdkEntityFileIndexContributor : WorkspaceFileIndexContributor<SdkEntity> {
     get() = SdkEntity::class.java
 
   override fun registerFileSets(entity: SdkEntity, registrar: WorkspaceFileSetRegistrar, storage: EntityStorage) {
-    if (!storage.isProjectSdk(entity) && !storage.hasReferrers(entity.symbolicId)) {
+    if (!storage.isSdkUsed(entity.symbolicId)) {
       return
     }
     val compiledRootsData = SdkRootFileSetData(entity.symbolicId)

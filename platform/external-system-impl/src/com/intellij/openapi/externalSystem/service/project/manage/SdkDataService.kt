@@ -36,12 +36,8 @@ internal class ProjectSdkDataService : AbstractProjectDataService<ProjectSdkData
   private fun importProjectSdk(project: Project, sdkData: ProjectSdkData) {
     val sdkName = sdkData.sdkName ?: return
     val projectJdkTable = ProjectJdkTable.getInstance(project)
-    val sdk = projectJdkTable.findJdk(sdkName)
-    val projectRootManager = ProjectRootManager.getInstance(project)
-    val projectSdk = projectRootManager.projectSdk
-    if (projectSdk == null) {
-      projectRootManager.projectSdk = sdk
-    }
+    val sdk = projectJdkTable.findJdk(sdkName) ?: return
+    setImportedProjectSdk(project, sdk)
   }
 }
 

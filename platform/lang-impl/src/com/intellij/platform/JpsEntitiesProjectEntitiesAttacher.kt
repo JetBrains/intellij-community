@@ -3,6 +3,7 @@ package com.intellij.platform
 
 import com.intellij.platform.workspace.jps.JpsFileEntitySource
 import com.intellij.platform.workspace.jps.JpsGlobalFileEntitySource
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity
 import com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.MutableEntityStorage
@@ -14,6 +15,7 @@ class JpsEntitiesProjectEntitiesAttacher : ProjectEntitiesAttacher {
   override fun extractEntitiesToAttach(currentSnapshot: EntityStorage, attachingProjectStorage: EntityStorage): MutableEntityStorage {
     return MutableEntityStorage.create().also { newStorage ->
       newStorage.replaceBySource({ it is JpsFileEntitySource && it !is JpsGlobalFileEntitySource }, attachingProjectStorage)
+      newStorage.entities(ImportedProjectSdkEntity::class.java).toList().forEach { newStorage.removeEntity(it) }
 
       // ProjectSettingsEntity is a singleton, do not duplicate it
       if (currentSnapshot.entities(ProjectSettingsEntity::class.java).toList().isNotEmpty()) {

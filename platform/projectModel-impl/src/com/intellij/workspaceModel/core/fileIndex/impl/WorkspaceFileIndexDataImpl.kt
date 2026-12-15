@@ -21,6 +21,7 @@ import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
 import com.intellij.platform.backend.workspace.storeAndGet
 import com.intellij.platform.backend.workspace.virtualFile
 import com.intellij.platform.diagnostic.telemetry.helpers.Nanoseconds
+import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.platform.workspace.storage.EntityChange
 import com.intellij.platform.workspace.storage.EntityPointer
 import com.intellij.platform.workspace.storage.EntityStorage
@@ -510,6 +511,12 @@ internal class WorkspaceFileIndexDataImpl(
       when (it) {
         is ReferenceChange.Added -> processAddedSymbolicEntityId(it.symbolicEntityId)
         is ReferenceChange.Removed -> processRemovedSymbolicEntityId(it.symbolicEntityId)
+      }
+    }
+    if (dependencyDescription.referenceSymbolicEntityIdClass == SdkId::class.java) {
+      event.forEachChangedImportedSdk { id ->
+        id.resolve(event.storageBefore)?.let(removedEntities::add)
+        id.resolve(event.storageAfter)?.let(addedEntities::add)
       }
     }
   }

@@ -23,8 +23,12 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.pointers.VirtualFilePointerListener
 import com.intellij.platform.backend.workspace.workspaceModel
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity
 import com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity
 import com.intellij.platform.workspace.jps.entities.SdkId
+import com.intellij.platform.workspace.jps.entities.effectiveProjectSdk
+import com.intellij.platform.workspace.jps.entities.modifyImportedProjectSdkEntity
+import com.intellij.platform.workspace.jps.entities.modifyProjectSettingsEntity
 import com.intellij.serviceContainer.AlreadyDisposedException
 import com.intellij.util.EventDispatcher
 import com.intellij.util.SmartList
@@ -58,15 +62,17 @@ open class ProjectRootManagerImpl(
     rootCache = getOrderRootsCache(project)
     project.getMessageBus().simpleConnect().subscribe(ProjectJdkTable.JDK_TABLE_TOPIC, object : ProjectJdkTable.Listener {
       override fun jdkNameChanged(jdk: Sdk, previousName: String) {
-        val currentName = projectSdkName
-        if (previousName == currentName) {
-          val sdkId = SdkId(jdk.getName(), jdk.getSdkType().getName())
-          // if already had jdk name and that name was the name of the jdk just changed
-          project.workspaceModel.updateProjectModel("jdkNameChanged: $sdkId") { mutableStorage ->
-            WsmProjectSettingsEntityUtils.addOrModifyProjectSettingsEntity(project, mutableStorage) { entity ->
-              entity.projectSdk = sdkId
-            }
-          }
+        // The lookup of the project SDK falls back to the name alone, so the stored SDK type can differ from the type of the SDK.
+        val snapshot = project.workspaceModel.currentSnapshot
+        val settings = WsmSingletonEntityUtils.getSingleEntity(snapshot, ProjectSettingsEntity::class.java)
+          ?.takeIf { it.projectSdk?.name == previousName }
+        val imported = WsmSingletonEntityUtils.getSingleEntity(snapshot, ImportedProjectSdkEntity::class.java)
+          ?.takeIf { it.sdk.name == previousName }
+        if (settings == null && imported == null) return
+        val newId = SdkId(jdk.name, jdk.sdkType.name)
+        project.workspaceModel.updateProjectModel("jdkNameChanged: $newId") { storage ->
+          if (settings != null) storage.modifyProjectSettingsEntity(settings) { projectSdk = newId }
+          if (imported != null) storage.modifyImportedProjectSdkEntity(imported) { sdk = newId }
         }
       }
     })
@@ -297,14 +303,12 @@ open class ProjectRootManagerImpl(
 
   @ApiStatus.Internal
   override fun getProjectSdkName(): String? {
-    val settings = WsmSingletonEntityUtils.getSingleEntity(project.workspaceModel.currentSnapshot, ProjectSettingsEntity::class.java)
-    return settings?.projectSdk?.name
+    return project.workspaceModel.currentSnapshot.effectiveProjectSdk?.name
   }
 
   @ApiStatus.Internal
   override fun getProjectSdkTypeName(): String? {
-    val settings = WsmSingletonEntityUtils.getSingleEntity(project.workspaceModel.currentSnapshot, ProjectSettingsEntity::class.java)
-    return settings?.projectSdk?.type
+    return project.workspaceModel.currentSnapshot.effectiveProjectSdk?.type
   }
 
   @ApiStatus.Internal

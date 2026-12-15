@@ -8,7 +8,9 @@ import com.intellij.platform.workspace.jps.serialization.SerializationContext
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.jps.model.serialization.JpsProjectConfigurationLoading.EXTERNAL_PROJECT_SDK_PATH
 import java.nio.file.Path
 
 object JpsProjectEntitiesLoader {
@@ -114,6 +116,7 @@ object JpsProjectEntitiesLoader {
     val projectSettingsUrl = configLocation.ideaFolder.append("misc.xml")
     val projectSettingsStorageFile = JpsProjectFileEntitySource.ExactFile(projectSettingsUrl, configLocation)
     entityTypeSerializers += ProjectSettingsSerializer(projectSettingsUrl, projectSettingsStorageFile)
+    entityTypeSerializers += ImportedProjectSdkSerializer(createImportedProjectSdkSource(externalStorageRoot, configLocation))
 
     return JpsProjectSerializers.createSerializers(
       entityTypeSerializers = entityTypeSerializers,
@@ -128,6 +131,13 @@ object JpsProjectEntitiesLoader {
       enableExternalStorage = externalStorageEnabled
     )
   }
+
+  @ApiStatus.Internal
+  fun createImportedProjectSdkSource(
+    externalStorageRoot: VirtualFileUrl,
+    configLocation: JpsProjectConfigLocation.DirectoryBased,
+  ): JpsProjectFileEntitySource.ExactFile =
+    JpsProjectFileEntitySource.ExactFile(externalStorageRoot.append(EXTERNAL_PROJECT_SDK_PATH), configLocation)
 
   private fun isExternalStorageEnabled(reader: JpsFileContentReader, ideaFolderPath: String, externalStorageRoot: VirtualFileUrl): Boolean {
     val component = reader.loadComponent("$ideaFolderPath/misc.xml", "ExternalStorageConfigurationManager") ?:

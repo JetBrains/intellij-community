@@ -2,11 +2,14 @@
 package com.intellij.openapi.externalSystem.service.project
 
 import com.intellij.compiler.CompilerConfiguration
+import com.intellij.configurationStore.StoreReloadManager
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.externalSystem.ExternalSystemManager
 import com.intellij.openapi.externalSystem.model.ProjectKeys
+import com.intellij.openapi.externalSystem.model.ProjectSystemId
 import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceType
 import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceType.EXCLUDED
 import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceType.SOURCE
@@ -14,12 +17,14 @@ import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceTyp
 import com.intellij.openapi.externalSystem.model.project.LibraryLevel
 import com.intellij.openapi.externalSystem.model.project.LibraryPathType
 import com.intellij.openapi.externalSystem.model.project.ModuleNameDeduplicationStrategy
-import com.intellij.openapi.externalSystem.model.ProjectSystemId
+import com.intellij.openapi.externalSystem.model.project.ProjectSdkData
+import com.intellij.openapi.externalSystem.service.project.manage.ExternalProjectsManagerImpl
 import com.intellij.openapi.externalSystem.test.javaModule
 import com.intellij.openapi.externalSystem.test.javaProject
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.module.LanguageLevelUtil
 import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.project.getExternalConfigurationDir
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.impl.SdkConfigurationUtil
@@ -32,22 +37,31 @@ import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleRootModel
 import com.intellij.openapi.roots.ModuleSourceOrderEntry
 import com.intellij.openapi.roots.OrderRootType
+import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.SourceFolder
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
+import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestUtil.TEST_EXTERNAL_SYSTEM_ID
 import com.intellij.platform.externalSystem.testFramework.Module
 import com.intellij.platform.externalSystem.testFramework.TestExternalSystemManager
 import com.intellij.platform.externalSystem.testFramework.applyProjectModel
 import com.intellij.platform.externalSystem.testFramework.createProjectSubDirectory
+import com.intellij.platform.externalSystem.testFramework.importData
 import com.intellij.platform.externalSystem.testFramework.toDataNode
 import com.intellij.platform.testFramework.assertion.moduleAssertion.ContentRootAssertions
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity
 import com.intellij.pom.java.LanguageLevel
+import com.intellij.project.stateStore
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IdeaTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -65,6 +79,7 @@ import org.junit.jupiter.api.fail
 import java.io.File
 import java.io.IOException
 import kotlin.io.path.Path
+import kotlin.io.path.readText
 
 @TestApplication
 class ExternalSystemProjectTest {
@@ -520,6 +535,73 @@ class ExternalSystemProjectTest {
       }
     )
     ContentRootAssertions.assertContentRoots(project, "module")
+  }
+
+  @Test
+  fun `reimport updates the external SDK and preserves the user selection`() {
+    ExternalProjectsManagerImpl.getInstance(project).setStoreExternally(true)
+    val table = ProjectJdkTable.getInstance(project)
+    val manager = ProjectRootManager.getInstance(project)
+    fun addJdk(name: String) = table.createSdk(name, JavaSdk.getInstance()).also {
+      runWriteActionAndWait { table.addJdk(it, testRootDisposable) }
+    }
+    val imported = addJdk("imported")
+    val explicit = addJdk("explicit")
+    val updated = addJdk("updated")
+    fun importSdk(name: String) {
+      val node = project { module("module") }.toDataNode()
+      node.createChild(ProjectSdkData.KEY, ProjectSdkData(name))
+      importData(node, project)
+      timeoutRunBlocking { project.stateStore.save() }
+    }
+
+    val misc = Path(projectPath, ".idea", "misc.xml")
+    val external = project.getExternalConfigurationDir().resolve("project/sdk.xml")
+    importSdk(imported.name)
+    assertEquals(imported, manager.projectSdk)
+    assertThat(misc.readText()).doesNotContain("project-jdk-name")
+    assertThat(external.readText()).contains(imported.name)
+
+    runWriteActionAndWait { manager.projectSdk = explicit }
+    importSdk(updated.name)
+    assertEquals(explicit, manager.projectSdk)
+    assertThat(misc.readText()).contains(explicit.name).doesNotContain(updated.name)
+    assertThat(external.readText()).contains(updated.name)
+    runWriteActionAndWait { manager.projectSdk = null }
+    assertEquals(updated, manager.projectSdk)
+
+    ExternalProjectsManagerImpl.getInstance(project).setStoreExternally(false)
+    timeoutRunBlocking { project.stateStore.save() }
+    assertEquals(updated, manager.projectSdk)
+    assertThat(misc.readText()).contains(updated.name)
+    assertThat(external).doesNotExist()
+  }
+
+  @Test
+  fun `the imported SDK moves to the project when the storage flag goes off on disk`() {
+    ExternalProjectsManagerImpl.getInstance(project).setStoreExternally(true)
+    val table = ProjectJdkTable.getInstance(project)
+    val sdk = table.createSdk("imported", JavaSdk.getInstance())
+    runWriteActionAndWait { table.addJdk(sdk, testRootDisposable) }
+    val node = project { module("module") }.toDataNode()
+    node.createChild(ProjectSdkData.KEY, ProjectSdkData(sdk.name))
+    importData(node, project)
+    val misc = Path(projectPath, ".idea", "misc.xml")
+    timeoutRunBlocking {
+      project.stateStore.save()
+      assertThat(misc.readText()).contains("ExternalStorageConfigurationManager").doesNotContain("project-jdk-name")
+
+      edtWriteAction {
+        VfsUtil.saveText(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(misc)!!, "<project version=\"4\" />")
+      }
+      StoreReloadManager.getInstance(project).reloadChangedStorageFiles()
+      waitUntil("the imported SDK is still in the external storage") {
+        project.workspaceModel.currentSnapshot.entities(ImportedProjectSdkEntity::class.java).none()
+      }
+      project.stateStore.save()
+    }
+    assertEquals(sdk, ProjectRootManager.getInstance(project).projectSdk)
+    assertThat(misc.readText()).contains("project-jdk-name=\"imported\"")
   }
 
   @Test

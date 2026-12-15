@@ -3,6 +3,8 @@ package com.intellij.platform.workspace.storage.tests
 
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.impl.assertConsistency
+import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
+import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.testEntities.entities.ComposedIdSoftRefEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ComposedLinkEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.Container
@@ -32,6 +34,23 @@ import kotlin.test.assertTrue
  * Symbolic id via strong reference
  */
 class SoftLinksTest {
+  @Test
+  @OptIn(EntityStorageInstrumentationApi::class)
+  fun `has referrers except the entities of a class`() {
+    val id = NameId("MyId")
+    val builder = createEmptyBuilder()
+    assertFalse(builder.instrumentation.hasReferrersExcept(id, WithSoftLinkEntity::class.java))
+
+    builder.addEntity(WithSoftLinkEntity(id, MySource))
+    assertFalse(builder.instrumentation.hasReferrersExcept(id, WithSoftLinkEntity::class.java))
+    assertTrue(builder.instrumentation.hasReferrersExcept(id, WithListSoftLinksEntity::class.java))
+
+    builder.addEntity(WithListSoftLinksEntity("another", listOf(id), MySource))
+    val snapshot = builder.toSnapshot()
+    assertTrue(builder.instrumentation.hasReferrersExcept(id, WithSoftLinkEntity::class.java))
+    assertTrue(snapshot.instrumentation.hasReferrersExcept(id, WithSoftLinkEntity::class.java))
+  }
+
   @Test
   fun `test add diff with soft links`() {
     val id = "MyId"

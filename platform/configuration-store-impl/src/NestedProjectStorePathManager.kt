@@ -288,7 +288,7 @@ internal fun doGetJpsBridgeAwareStorageSpec(filePath: String, project: Project):
               it.getOrCreateStorageSpec(fileName, StateAnnotation(componentName, inProjectStorage))
             }?.let { return it }
           }
-          if (fileName == "modules.xml") {
+          if (fileName == "modules.xml" || fileName == "sdk.xml") {
             StreamProviderFactory.EP_NAME.computeSafeIfAny(project) {
               it.getOrCreateStorageSpec(fileName)
             }?.let { return it }

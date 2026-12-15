@@ -10,7 +10,7 @@ import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndexContributor
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileKind
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetRegistrar
 import com.intellij.workspaceModel.core.fileIndex.impl.SdkFileSetData
-import com.intellij.workspaceModel.core.fileIndex.impl.isProjectSdk
+import com.intellij.workspaceModel.core.fileIndex.impl.isSdkUsed
 
 /**
  * Registers external annotation roots from SDKs in the [WorkspaceFileIndex][com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndex]
@@ -27,7 +27,7 @@ class ExternalAnnotationsSdkRootFileIndexContributor : WorkspaceFileIndexContrib
     get() = SdkEntity::class.java
 
   override fun registerFileSets(entity: SdkEntity, registrar: WorkspaceFileSetRegistrar, storage: EntityStorage) {
-    if (!storage.isProjectSdk(entity) && !storage.hasReferrers(entity.symbolicId)) return
+    if (!storage.isSdkUsed(entity.symbolicId)) return
     for (root in entity.roots) {
       if (root.type.name == AnnotationOrderRootType.SDK_ROOT_NAME) {
         registrar.registerFileSet(root.url, WorkspaceFileKind.EXTERNAL, entity, SdkAnnotationsFileSetData(entity.symbolicId))

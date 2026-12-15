@@ -14,6 +14,7 @@ import org.jetbrains.annotations.ApiStatus
  * [@Parent][com.intellij.platform.workspace.storage.annotations.Parent] reference to this one.
  */
 interface ProjectSettingsEntity : WorkspaceEntity, SingletonWorkspaceEntity {
+  /** The explicit SDK. Use [effectiveProjectSdk] to include the SDK from the build system. */
   val projectSdk: SdkId?
 
   //region generated code

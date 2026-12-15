@@ -35,6 +35,8 @@ import java.util.Set;
  */
 @ApiStatus.Internal
 public final class JpsProjectConfigurationLoading {
+  public static final String EXTERNAL_PROJECT_SDK_PATH = "project/sdk.xml";
+
   private JpsProjectConfigurationLoading() {
   }
 
@@ -134,6 +136,20 @@ public final class JpsProjectConfigurationLoading {
         }
       }
     }
+  }
+
+  static @Nullable Pair<String, String> readProjectSdkTypeAndName(@Nullable Element rootElement,
+                                                                 @NotNull JpsComponentLoader loader,
+                                                                 @Nullable Path externalConfigurationDirectory) {
+    Pair<String, String> explicitSdk = readProjectSdkTypeAndName(rootElement);
+    if (explicitSdk != null || externalConfigurationDirectory == null) return explicitSdk;
+
+    Element storage = JDomSerializationUtil.findComponent(rootElement, "ExternalStorageConfigurationManager");
+    if (storage == null) {
+      storage = loader.loadComponent(externalConfigurationDirectory.resolve(".idea/misc.xml"), "ExternalStorageConfigurationManager");
+    }
+    if (storage == null || !"true".equals(storage.getAttributeValue("enabled"))) return null;
+    return readProjectSdkTypeAndName(loader.loadRootElement(externalConfigurationDirectory.resolve(EXTERNAL_PROJECT_SDK_PATH)));
   }
 
   public static @Nullable Pair<String, String> readProjectSdkTypeAndName(@Nullable Element rootElement) {

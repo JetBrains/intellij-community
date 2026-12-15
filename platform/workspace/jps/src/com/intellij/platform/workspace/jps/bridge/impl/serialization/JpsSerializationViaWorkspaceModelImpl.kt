@@ -12,8 +12,8 @@ import com.intellij.platform.workspace.jps.bridge.impl.JpsProjectAdditionalData
 import com.intellij.platform.workspace.jps.bridge.impl.JpsProjectBridge
 import com.intellij.platform.workspace.jps.bridge.impl.library.sdk.JpsSdkLibraryBridge
 import com.intellij.platform.workspace.jps.bridge.impl.module.JpsModuleBridge
-import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.platform.workspace.jps.entities.customImlData
+import com.intellij.platform.workspace.jps.entities.effectiveProjectSdk
 import com.intellij.platform.workspace.jps.entities.exModuleOptions
 import com.intellij.platform.workspace.jps.serialization.impl.ApplicationLevelUrlRelativizer
 import com.intellij.platform.workspace.jps.serialization.impl.ErrorReporter
@@ -49,7 +49,6 @@ import org.jetbrains.jps.model.serialization.JpsProjectConfigurationLoading.load
 import org.jetbrains.jps.model.serialization.JpsProjectConfigurationLoading.loadRunConfigurationsFromDirectory
 import org.jetbrains.jps.model.serialization.JpsProjectConfigurationLoading.loadRunConfigurationsFromIpr
 import org.jetbrains.jps.model.serialization.JpsProjectConfigurationLoading.readNamesOfUnloadedModules
-import org.jetbrains.jps.model.serialization.JpsProjectConfigurationLoading.readProjectSdkTypeAndName
 import org.jetbrains.jps.model.serialization.JpsProjectConfigurationLoading.setupSerializationExtension
 import org.jetbrains.jps.model.serialization.SerializationConstants
 import org.jetbrains.jps.model.serialization.impl.JpsModuleSerializationDataExtensionImpl
@@ -101,7 +100,7 @@ internal class JpsSerializationViaWorkspaceModelImpl : JpsSerializationViaWorksp
       loadFromCacheFile(workspaceStorageCachePath, virtualFileUrlManager, urlRelativizer)
     }
     val projectStorage = storageFromCache ?: loadProjectStorage(virtualFileUrlManager, errorReporter, configLocation, contentReader, loadUnloadedModules)
-    val additionalData = loadAdditionalData(configLocation, contentReader.projectComponentLoader)
+    val additionalData = loadAdditionalData(configLocation, projectStorage)
 
     val model = JpsModelBridge(projectStorage, globalStorage, additionalData)
     loadOtherProjectComponents(model.project, contentReader.projectComponentLoader, configLocation, externalConfigurationDirectory)
@@ -122,24 +121,13 @@ internal class JpsSerializationViaWorkspaceModelImpl : JpsSerializationViaWorksp
     return storage
   }
 
-  private fun loadAdditionalData(
-    configLocation: JpsProjectConfigLocation,
-    componentLoader: JpsComponentLoader,
-  ): JpsProjectAdditionalData {
+  private fun loadAdditionalData(configLocation: JpsProjectConfigLocation, projectStorage: EntityStorage): JpsProjectAdditionalData {
     val projectName = when (configLocation) {
       is JpsProjectConfigLocation.DirectoryBased -> getDirectoryBaseProjectName(configLocation.projectDir.toPath(),
                                                                                 configLocation.ideaFolder.toPath())
       is JpsProjectConfigLocation.FileBased -> FileUtil.getNameWithoutExtension(configLocation.iprFile.fileName)
     }
-    val projectRootComponentFileElement = when (configLocation) {
-      is JpsProjectConfigLocation.DirectoryBased -> componentLoader.loadRootElement(configLocation.ideaFolder.toPath().resolve("misc.xml"))
-      is JpsProjectConfigLocation.FileBased -> componentLoader.loadRootElement(configLocation.iprFile.toPath())
-    }
-    val projectSdkId = readProjectSdkTypeAndName(projectRootComponentFileElement)?.let {
-      SdkId(name = it.second, type = it.first)
-    }
-    val additionalData = JpsProjectAdditionalData(projectName, projectSdkId)
-    return additionalData
+    return JpsProjectAdditionalData(projectName, projectStorage.effectiveProjectSdk)
   }
 
   private fun createErrorReporter() = object : ErrorReporter {

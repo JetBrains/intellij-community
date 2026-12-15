@@ -18,13 +18,13 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.externalSystem.autolink.ExternalSystemUnlinkedProjectAware
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemRunConfigurationViewManager
+import com.intellij.openapi.externalSystem.service.project.manage.setImportedProjectSdk
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
-import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.ui.configuration.SdkLookup
 import com.intellij.openapi.util.Disposer
 import com.intellij.pom.java.LanguageLevel
@@ -145,7 +145,7 @@ class MavenCommandLineInspectionProjectConfigurator : CommandLineInspectionProje
     if (sdk != null) {
       invokeAndWaitIfNeeded {
         runWriteAction {
-          ProjectRootManager.getInstance(project).projectSdk = sdk
+          setImportedProjectSdk(project, sdk)
         }
       }
     }

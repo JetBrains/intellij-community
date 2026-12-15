@@ -13,7 +13,7 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.KeyWithDefaultValue
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.rpc.topics.broadcast
-import com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity
+import com.intellij.platform.workspace.jps.entities.isProjectSdkChanged
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.plugins.terminal.TerminalEnvironmentChanged
@@ -41,12 +41,7 @@ internal class JavaTerminalSettingsReloadNotifier(
         if (project.getUserData(SHOULD_DISPLAY_NOTIFICATION) != true) return@collect
         if (!JavaTerminalSettings.instance.overrideJavaHome) return@collect
 
-        val changes = event.getChanges(ProjectSettingsEntity::class.java)
-        if (changes.isEmpty()) return@collect
-
-        val oldEntity = changes.first().oldEntity
-        val newEntity = changes.first().newEntity
-        if (oldEntity?.projectSdk?.presentableName == newEntity?.projectSdk?.presentableName) return@collect
+        if (!event.isProjectSdkChanged()) return@collect
 
         notifyTopic()
       }

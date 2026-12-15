@@ -226,7 +226,8 @@ public final class JpsProjectLoader {
   }
 
   private @Nullable JpsSdkType<?> loadProjectRoot(@Nullable Element root) {
-    Pair<String, String> sdkTypeIdAndName = JpsProjectConfigurationLoading.readProjectSdkTypeAndName(root);
+    Pair<String, String> sdkTypeIdAndName =
+      JpsProjectConfigurationLoading.readProjectSdkTypeAndName(root, myComponentLoader, externalConfigurationDirectory);
     if (sdkTypeIdAndName != null) {
       JpsSdkType<?> sdkType = JpsSdkTableSerializer.getSdkType(sdkTypeIdAndName.first);
       JpsSdkTableSerializer.setSdkReference(project.getSdkReferencesTable(), sdkTypeIdAndName.second, sdkType);

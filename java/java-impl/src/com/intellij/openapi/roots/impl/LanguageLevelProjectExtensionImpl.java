@@ -13,7 +13,7 @@ import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.platform.backend.workspace.WorkspaceModel;
 import com.intellij.platform.backend.workspace.WorkspaceModelChangeListener;
 import com.intellij.platform.backend.workspace.WorkspaceModelTopics;
-import com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity;
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkKt;
 import com.intellij.platform.workspace.storage.VersionedStorageChange;
 import com.intellij.pom.java.JavaRelease;
 import com.intellij.pom.java.LanguageLevel;
@@ -46,7 +46,7 @@ public final class LanguageLevelProjectExtensionImpl extends LanguageLevelProjec
     myProject.getMessageBus().simpleConnect().subscribe(WorkspaceModelTopics.CHANGED, new WorkspaceModelChangeListener() {
       @Override
       public void changed(@NotNull VersionedStorageChange event) {
-        if (!event.getChanges(ProjectSettingsEntity.class).isEmpty()) {
+        if (ImportedProjectSdkKt.isProjectSdkChanged(event)) {
           projectSdkChanged(ProjectRootManager.getInstance(myProject).getProjectSdk());
         }
       }

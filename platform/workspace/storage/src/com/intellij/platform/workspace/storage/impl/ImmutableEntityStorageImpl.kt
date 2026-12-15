@@ -1076,6 +1076,11 @@ public sealed class AbstractEntityStorage : EntityStorageInstrumentation {
     return indexes.softLinks.getIdsByEntry(id).isNotEmpty()
   }
 
+  override fun <E : WorkspaceEntityWithSymbolicId> hasReferrersExcept(id: SymbolicEntityId<E>, excludedClass: Class<out WorkspaceEntity>): Boolean {
+    val excludedClassId = excludedClass.toClassId()
+    return indexes.softLinks.getIdsByEntry(id).any { it.clazz != excludedClassId }
+  }
+
   override fun <E : WorkspaceEntityWithSymbolicId> resolve(id: SymbolicEntityId<E>): E? {
     val entityIds = indexes.symbolicIdIndex.getIdsByEntry(id) ?: return null
     @Suppress("UNCHECKED_CAST")

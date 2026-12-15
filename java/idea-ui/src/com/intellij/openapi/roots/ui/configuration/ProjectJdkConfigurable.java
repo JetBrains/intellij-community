@@ -135,7 +135,9 @@ public class ProjectJdkConfigurable implements UnnamedConfigurable {
 
   @Override
   public void apply() {
-    ProjectRootManager.getInstance(myProject).setProjectSdk(getSelectedProjectJdk());
+    if (isModified()) {
+      ProjectRootManager.getInstance(myProject).setProjectSdk(getSelectedProjectJdk());
+    }
   }
 
   @Override

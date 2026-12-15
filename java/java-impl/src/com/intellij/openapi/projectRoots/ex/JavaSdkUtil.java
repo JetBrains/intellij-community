@@ -19,6 +19,7 @@ import com.intellij.util.PathUtil;
 import com.intellij.util.PathsList;
 import com.intellij.util.ReflectionUtil;
 import com.intellij.util.SystemProperties;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -94,7 +95,11 @@ public final class JavaSdkUtil {
   public static void applyJdkToProject(@NotNull Project project, @NotNull Sdk jdk) {
     ProjectRootManagerEx rootManager = ProjectRootManagerEx.getInstanceEx(project);
     rootManager.setProjectSdk(jdk);
+    applyLanguageLevelForJdk(project, jdk);
+  }
 
+  @ApiStatus.Internal
+  public static void applyLanguageLevelForJdk(@NotNull Project project, @NotNull Sdk jdk) {
     JavaSdkVersion version = JavaSdk.getInstance().getVersion(jdk);
     if (version != null) {
       LanguageLevel maxLevel = version.getMaxLanguageLevel();

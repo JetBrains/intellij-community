@@ -15,8 +15,12 @@ import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.backend.workspace.workspaceModel
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity
+import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.RegistryKey
@@ -24,6 +28,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -85,6 +90,27 @@ internal class AlternativeJreSdkRootsTest {
     addJdk(jdkName, marker.parent, disposable)
 
     waitUntil("the roots of the alternative JRE are not in the file index") { isInLibrary(marker) }
+  }
+
+  @Test
+  @RegistryKey(key = INDEX_ALTERNATIVE_JRE_KEY, value = "true")
+  fun `an overridden imported project SDK is a library while a configuration uses it`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
+    val marker = createMarkerFile()
+    val imported = addJdk("imported project SDK", marker.parent, disposable)
+    val explicitRoot = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDirFixture.get().resolve("explicit").createDirectories())!!
+    val explicit = addJdk("explicit project SDK", explicitRoot, disposable)
+    synchronizer.scheduleSync().join()
+    project.workspaceModel.update("Import project SDK") {
+      it.addEntity(ImportedProjectSdkEntity(SdkId(imported.name, imported.sdkType.name), NonPersistentEntitySource))
+    }
+    edtWriteAction { ProjectRootManager.getInstance(project).projectSdk = explicit }
+    assertFalse(isInLibrary(marker), "the explicit SDK overrides the imported SDK")
+
+    val settings = addConfigurationWithAlternativeJre(imported.name)
+    waitUntil("the roots of the alternative JRE are not in the file index") { isInLibrary(marker) }
+
+    RunManager.getInstance(project).removeConfiguration(settings)
+    waitUntil("the roots of the alternative JRE are still in the file index") { !isInLibrary(marker) }
   }
 
   @Test

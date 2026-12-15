@@ -4,6 +4,8 @@ package com.intellij.platform.workspace.jps.serialization.impl
 import com.intellij.java.workspace.entities.JavaProjectSettingsEntity
 import com.intellij.platform.diagnostic.telemetry.helpers.MillisecondsMeasurer
 import com.intellij.platform.workspace.jps.JpsFileEntitySource
+import com.intellij.platform.workspace.jps.JpsProjectFileEntitySource
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity
 import com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity
 import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.platform.workspace.storage.EntityStorage
@@ -66,11 +68,7 @@ class ProjectSettingsSerializer(
       val languageLevelStr = projectRootManager.getAttribute(ATTR_LANGUAGE_LEVEL)?.value
       javaProjectSettingsEntityBuilder.languageLevelId = languageLevelStr
       javaProjectSettingsEntityBuilder.languageLevelDefault = projectRootManager.getAttribute(ATTR_LANGUAGE_LEVEL_DEFAULT)?.value?.toBoolean()
-      val sdkNameStr = projectRootManager.getAttribute(ATTR_PROJECT_JDK_NAME)?.value
-      val sdkTypeStr = projectRootManager.getAttribute(ATTR_PROJECT_JDK_TYPE)?.value
-      if (sdkNameStr != null && sdkTypeStr != null) {
-        projectSettingsEntityBuilder.projectSdk = SdkId(sdkNameStr, sdkTypeStr)
-      }
+      projectSettingsEntityBuilder.projectSdk = projectRootManager.readSdk()
 
       val pathElement: Element? = projectRootManager.getChild(TAG_OUTPUT)
       pathElement?.getAttributeValue(ATTR_URL)?.also { outputPath ->
@@ -116,15 +114,7 @@ class ProjectSettingsSerializer(
       }
     }
 
-    val projectSdk = projectSettingsEntity.projectSdk
-    if (projectSdk != null) {
-      componentTag.setAttribute(ATTR_PROJECT_JDK_NAME, projectSdk.name)
-      componentTag.setAttribute(ATTR_PROJECT_JDK_TYPE, projectSdk.type)
-    }
-    else {
-      componentTag.removeAttribute(ATTR_PROJECT_JDK_NAME)
-      componentTag.removeAttribute(ATTR_PROJECT_JDK_TYPE)
-    }
+    projectSettingsEntity.projectSdk?.let { componentTag.writeSdk(it) }
 
     javaProjectSettingsEntity?.compilerOutput?.also { compilerOutput ->
       val compilerOutputTag = Element(TAG_OUTPUT)
@@ -137,5 +127,58 @@ class ProjectSettingsSerializer(
   companion object {
     private val loadEntitiesTimeMs = MillisecondsMeasurer()
     private val saveEntitiesTimeMs = MillisecondsMeasurer()
+  }
+}
+
+private fun Element.readSdk(): SdkId? {
+  val name = getAttributeValue(ATTR_PROJECT_JDK_NAME) ?: return null
+  val type = getAttributeValue(ATTR_PROJECT_JDK_TYPE) ?: "JavaSDK"
+  return SdkId(name, type)
+}
+
+private fun Element.writeSdk(sdk: SdkId) {
+  setAttribute(ATTR_PROJECT_JDK_NAME, sdk.name)
+  setAttribute(ATTR_PROJECT_JDK_TYPE, sdk.type)
+}
+
+internal class ImportedProjectSdkSerializer(
+  override val internalEntitySource: JpsProjectFileEntitySource.ExactFile,
+) : JpsFileEntityTypeSerializer<ImportedProjectSdkEntity> {
+  override val fileUrl: VirtualFileUrl get() = internalEntitySource.file
+  override val isExternalStorage: Boolean = true
+  override val mainEntityClass: Class<ImportedProjectSdkEntity> = ImportedProjectSdkEntity::class.java
+
+  override fun loadEntities(
+    reader: JpsFileContentReader,
+    errorReporter: ErrorReporter,
+    virtualFileManager: VirtualFileUrlManager,
+  ): LoadingResult<Map<Class<out WorkspaceEntity>, Collection<WorkspaceEntity.Builder<out WorkspaceEntity>>>> {
+    val sdk = runCatchingXmlIssues { reader.loadComponent(fileUrl.url, TAG_PROJECT_ROOT_MANAGER)?.readSdk() }
+      .getOrElse { return LoadingResult(emptyMap(), it) } ?: return LoadingResult(emptyMap())
+    return LoadingResult(mapOf(mainEntityClass to listOf(ImportedProjectSdkEntity(sdk, internalEntitySource))))
+  }
+
+  override fun checkAndAddToBuilder(
+    builder: MutableEntityStorage,
+    orphanage: MutableEntityStorage,
+    newEntities: Map<Class<out WorkspaceEntity>, Collection<WorkspaceEntity.Builder<out WorkspaceEntity>>>,
+  ) {
+    newEntities[mainEntityClass]?.singleOrNull()?.let { builder.addEntity(it) }
+  }
+
+  override fun saveEntities(
+    mainEntities: Collection<ImportedProjectSdkEntity>,
+    entities: Map<Class<out WorkspaceEntity>, List<WorkspaceEntity>>,
+    storage: EntityStorage,
+    writer: JpsFileContentWriter,
+  ) {
+    val component = mainEntities.singleOrNull()?.let {
+      JDomSerializationUtil.createComponentElement(TAG_PROJECT_ROOT_MANAGER).apply { writeSdk(it.sdk) }
+    }
+    writer.saveComponent(fileUrl.url, TAG_PROJECT_ROOT_MANAGER, component)
+  }
+
+  override fun deleteObsoleteFile(fileUrl: String, writer: JpsFileContentWriter) {
+    writer.saveComponent(fileUrl, TAG_PROJECT_ROOT_MANAGER, null)
   }
 }

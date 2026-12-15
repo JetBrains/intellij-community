@@ -9,10 +9,12 @@ import com.intellij.openapi.components.State
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.jps.JpsImportedEntitySource
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.project.ProjectStoreOwner
 import com.intellij.project.stateStore
 import com.intellij.util.xmlb.annotations.Property
+import com.intellij.workspaceModel.ide.WsmProjectSettingsEntityUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -64,6 +66,14 @@ internal class ExternalStorageConfigurationManagerImpl(private val project: Proj
   private fun updateEntitySource(workspaceModel: WorkspaceModel) {
     val value = state.enabled
     workspaceModel.updateProjectModel("Change entity sources to externally imported") { updater ->
+      if (!value) {
+        updater.entities(ImportedProjectSdkEntity::class.java).singleOrNull()?.let { imported ->
+          WsmProjectSettingsEntityUtils.addOrModifyProjectSettingsEntity(project, updater) {
+            if (it.projectSdk == null) it.projectSdk = imported.sdk
+          }
+          updater.removeEntity(imported)
+        }
+      }
       val entitiesMap = updater.entitiesBySource { it is JpsImportedEntitySource && it.storedExternally != value }
       for (entity in entitiesMap) {
         val source = entity.entitySource

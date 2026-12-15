@@ -7,6 +7,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity;
 import com.intellij.platform.workspace.jps.entities.DependenciesKt;
 import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity;
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity;
 import com.intellij.platform.workspace.jps.entities.LibraryEntity;
 import com.intellij.platform.workspace.jps.entities.LibraryPropertiesEntity;
 import com.intellij.platform.workspace.jps.entities.ModuleEntity;
@@ -131,7 +132,7 @@ public final class CustomEntitiesCausingReindexTracker {
     else if (entity instanceof SdkEntity sdkEntity) {
       return hasDependencyOn(sdkEntity, project);
     }
-    else if (entity instanceof ProjectSettingsEntity) {
+    else if (entity instanceof ProjectSettingsEntity || entity instanceof ImportedProjectSdkEntity) {
       return true; // don't care if there are references from modules or not: project sdk is always indexed
     }
     return isEntityToRescan(entity);

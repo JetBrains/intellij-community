@@ -15,12 +15,16 @@ import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.IN_SOURCE
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.NOT_IN_PROJECT
 import com.intellij.openapi.roots.impl.ProjectFileIndexScopes.assertScope
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.testFramework.assertion.collectionAssertion.CollectionAssertions.assertEmpty
 import com.intellij.platform.testFramework.assertion.collectionAssertion.CollectionAssertions.assertEqualsUnordered
+import com.intellij.platform.workspace.jps.entities.ImportedProjectSdkEntity
+import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.rules.ProjectModelExtension
 import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -130,6 +134,53 @@ class SdkInProjectFileIndexTest {
       true
     }
     doTestSdkAddingAndRemoving(sdk)
+  }
+
+  @Test
+  fun `an overridden imported SDK contributes roots only when a module uses it`() {
+    val imported = projectModel.addSdk("imported") { it.addRoot(sdkRoot, OrderRootType.CLASSES) }
+    val explicit = projectModel.addSdk("explicit")
+    val project = projectModel.project
+    runWriteActionAndWait {
+      project.workspaceModel.updateProjectModel("Import project SDK") {
+        it.addEntity(ImportedProjectSdkEntity(SdkId(imported.name, imported.sdkType.name), NonPersistentEntitySource))
+      }
+    }
+    assertEquals(imported, ProjectRootManager.getInstance(project).projectSdk)
+    fileIndex.assertScope(sdkRoot, IN_LIBRARY)
+    setProjectSdk(explicit)
+    fileIndex.assertScope(sdkRoot, NOT_IN_PROJECT)
+    ModuleRootModificationUtil.setModuleSdk(module, imported)
+    fileIndex.assertScope(sdkRoot, IN_LIBRARY)
+    ModuleRootModificationUtil.setSdkInherited(module)
+    fileIndex.assertScope(sdkRoot, NOT_IN_PROJECT)
+    projectModel.modifySdk(imported) { it.name = "renamed" }
+    assertEquals(explicit, ProjectRootManager.getInstance(project).projectSdk)
+    clearProjectSdk()
+    assertEquals(imported, ProjectRootManager.getInstance(project).projectSdk)
+    fileIndex.assertScope(sdkRoot, IN_LIBRARY)
+  }
+
+  @Test
+  fun `a rename updates a project SDK reference that stores another SDK type`() {
+    val explicit = projectModel.addSdk("explicit")
+    val imported = projectModel.addSdk("imported")
+    val project = projectModel.project
+    val manager = ProjectRootManager.getInstance(project)
+    runWriteActionAndWait {
+      manager.setProjectSdkName(explicit.name, "JavaSDK")
+      project.workspaceModel.updateProjectModel("Import project SDK") {
+        it.addEntity(ImportedProjectSdkEntity(SdkId(imported.name, "JavaSDK"), NonPersistentEntitySource))
+      }
+    }
+    assertEquals(explicit, manager.projectSdk)
+
+    projectModel.modifySdk(explicit) { it.name = "renamed explicit" }
+    projectModel.modifySdk(imported) { it.name = "renamed imported" }
+
+    assertEquals(explicit, manager.projectSdk)
+    clearProjectSdk()
+    assertEquals(imported, manager.projectSdk)
   }
 
   @Test
