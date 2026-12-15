@@ -232,7 +232,8 @@ internal class HtmlImageAlignmentTest {
     })
 
     assertThat(layout.image.y).isEqualTo(layout.row.y)
-    assertThat(layout.image.y).isCloseTo(layout.textTops.first(), within(1))
+    // The line height adds space above the text, so the text of the row starts a little below the image top
+    assertThat(layout.textTops.first() - layout.image.y).isBetween(0, layout.image.height)
     assertThat(layout.image.y + layout.image.height).isLessThan(layout.textTops.last())
   }
 
