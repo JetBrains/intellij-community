@@ -16,8 +16,9 @@ import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.InspectionTestUtil
 import com.intellij.testFramework.common.BazelTestUtil
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.runInEdtAndWait
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
@@ -291,7 +292,7 @@ fun lightJavaInspectionFixtureByTestName(
 
 // LightJavaInspectionTestCase.setUp checks that the mock JDK 1.7 has the classes that many tests use.
 private suspend fun checkMockJdk17(fixture: LightJavaCodeInsightTestFixture) {
-  val mockJdk17 = LightJavaCodeInsightFixtureTestCase.JAVA_1_7 as LightJavaCodeInsightFixtureTestCase.ProjectDescriptor
+  val mockJdk17 = JavaLightProjectDescriptors.JAVA_1_7 as JavaLightProjectDescriptor
   readAction {
     if (mockJdk17.sdkName == ModuleRootManager.getInstance(fixture.module).sdk?.name) {
       val scope = GlobalSearchScope.allScope(fixture.project)

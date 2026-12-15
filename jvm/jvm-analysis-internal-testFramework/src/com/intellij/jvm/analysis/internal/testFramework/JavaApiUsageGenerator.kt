@@ -33,7 +33,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.parentOfType
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -87,7 +87,7 @@ class JavaApiUsageGenerator {
      */
     private const val API_DIR = "REPLACE_ME"
 
-    private val projectFixture = lightJavaProjectFixture(object : LightJavaCodeInsightFixtureTestCase.ProjectDescriptor(LANGUAGE_LEVEL) {
+    private val projectFixture = lightJavaProjectFixture(object : JavaLightProjectDescriptor(LANGUAGE_LEVEL) {
       override fun getSdk(): Sdk {
         val sdk = SdkTableImplementationDelegate.getInstance().createSdk("java-gen", JavaSdk.getInstance(), JDK_HOME)
         JavaSdk.getInstance().setupSdkPaths(sdk)

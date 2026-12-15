@@ -13,7 +13,7 @@ import com.intellij.openapi.roots.ContentEntry
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.awaitPendingNavigation
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.MavenDependencyUtil
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
@@ -91,7 +91,7 @@ class LogFinderHyperlinkFixture internal constructor(base: JvmCodeInsightFixture
  * Creates the project of a [LogFinderHyperlinkFixture] test class. It has the SLF4J API, as [LogFinderHyperlinkTestBase] has.
  */
 @TestOnly
-fun logFinderHyperlinkProjectFixture(): TestFixture<LightJavaProject> = lightJavaProjectFixture(object : ProjectDescriptor(LanguageLevel.HIGHEST) {
+fun logFinderHyperlinkProjectFixture(): TestFixture<LightJavaProject> = lightJavaProjectFixture(object : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
   override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
     super.configureModule(module, model, contentEntry)
     MavenDependencyUtil.addFromMaven(model, "$SLF4J_MAVEN:2.0.12")

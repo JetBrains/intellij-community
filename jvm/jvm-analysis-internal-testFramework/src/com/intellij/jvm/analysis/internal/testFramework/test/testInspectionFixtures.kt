@@ -23,7 +23,7 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ContentEntry
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.pom.java.LanguageLevel
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import java.util.Date
 
 @Suppress("LightProjectDescriptorEqualsHashCode")
-private class TestLibrariesDescriptor(private val addLibraries: ModifiableRootModel.() -> Unit) : ProjectDescriptor(LanguageLevel.HIGHEST) {
+private class TestLibrariesDescriptor(private val addLibraries: ModifiableRootModel.() -> Unit) : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
   override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
     super.configureModule(module, model, contentEntry)
     model.addLibraries()

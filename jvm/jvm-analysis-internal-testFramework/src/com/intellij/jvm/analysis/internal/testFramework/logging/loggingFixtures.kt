@@ -30,7 +30,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager
 import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
@@ -225,7 +225,7 @@ class LoggingArgumentSymbolReferenceProviderFixture internal constructor(
  */
 @TestOnly
 fun loggingArgumentSymbolReferenceProviderProjectFixture(): TestFixture<LightJavaProject> =
-  lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_LATEST_WITH_LATEST_JDK)
+  lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST_WITH_LATEST_JDK)
 
 /**
  * Creates a [LoggingArgumentSymbolReferenceProviderFixture] for one test.

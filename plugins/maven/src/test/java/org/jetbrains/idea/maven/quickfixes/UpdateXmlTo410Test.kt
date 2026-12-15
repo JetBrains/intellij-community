@@ -6,7 +6,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.writeCommandAction
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.psi.xml.XmlFile
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -24,7 +24,7 @@ import org.mockito.internal.progress.ThreadSafeMockingProgress
 @TestApplication
 class UpdateXmlsTo410Test {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.ProjectDescriptor(LanguageLevel.HIGHEST))
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptor(LanguageLevel.HIGHEST))
   }
 
   private val fixture by lightJavaCodeInsightFixture(projectFixture)

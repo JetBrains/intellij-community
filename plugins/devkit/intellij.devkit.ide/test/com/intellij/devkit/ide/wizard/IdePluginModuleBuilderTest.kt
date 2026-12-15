@@ -3,7 +3,7 @@ package com.intellij.devkit.ide.wizard
 
 import com.intellij.devkit.ide.wizard.IdePluginModuleBuilder.PluginType
 import com.intellij.ide.starters.local.StarterModuleBuilder.Companion.setupTestModule
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.JAVA_21
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors.JAVA_21
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication

@@ -18,7 +18,7 @@ import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.PsiReference
 import com.intellij.psi.ResolveResult
 import com.intellij.testFramework.LightProjectDescriptor
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
@@ -150,7 +150,7 @@ fun PsiReference.lookupStringVariants(): List<String> {
  */
 @TestOnly
 fun jvmProjectFixture(): TestFixture<LightJavaProject> =
-  lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.ProjectDescriptor(LanguageLevel.HIGHEST))
+  lightJavaProjectFixture(JavaLightProjectDescriptor(LanguageLevel.HIGHEST))
 
 /**
  * Creates a [JvmCodeInsightFixture] for one test in the project of [projectFixture]. Declare it as an instance field.

@@ -18,7 +18,7 @@ package com.intellij.refactoring;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.refactoring.typeMigration.rules.LongAdderConversionRule;
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -34,7 +34,7 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaP
  */
 @TestApplication
 public class TypeMigrationByLongAdderTest {
-  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_1_6);
+  private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_1_6);
   private final TestFixture<LightMultiFileFixture> multiFile =
     lightMultiFileFixture(projectFixture, TypeMigrationTestUtil.getTestDataPath() + "/refactoring/typeMigrationByLongAdder/");
 

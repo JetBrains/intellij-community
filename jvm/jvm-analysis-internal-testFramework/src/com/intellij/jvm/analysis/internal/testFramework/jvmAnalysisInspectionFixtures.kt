@@ -38,7 +38,7 @@ import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase.ProjectDescriptor
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.LightJavaProject
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.fixture.TestFixture
@@ -82,7 +82,7 @@ open class JvmSdkInspectionFixture<T : InspectionProfileEntry>(
 @TestOnly
 @JvmOverloads
 fun jvmSdkProjectFixture(sdkLevel: LanguageLevel = LanguageLevel.HIGHEST): TestFixture<LightJavaProject> =
-  lightJavaProjectFixture(ProjectDescriptor(sdkLevel))
+  lightJavaProjectFixture(JavaLightProjectDescriptor(sdkLevel))
 
 /**
  * Creates the fixture of a [JavaApiUsageInspection] test. It replaces [JavaApiUsageInspectionTestBase].
@@ -197,7 +197,7 @@ fun dependencyInspectionFixture(
   }
 }
 
-private class AnnotationsLibraryDescriptor(private val annotationClass: Class<*>) : ProjectDescriptor(LanguageLevel.HIGHEST) {
+private class AnnotationsLibraryDescriptor(private val annotationClass: Class<*>) : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
   override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
     super.configureModule(module, model, contentEntry)
     val jar = Path.of(PathUtil.getJarPathForClass(annotationClass))
@@ -232,11 +232,11 @@ fun missingDeprecatedAnnotationOnScheduledForRemovalApiInspectionFixture(
 
 /**
  * Creates the project of a JVM test class with the language level [LanguageLevel.HIGHEST] and the JetBrains annotations,
- * as `ProjectDescriptor(LanguageLevel.HIGHEST, true)` gives it.
+ * as `JavaLightProjectDescriptor(LanguageLevel.HIGHEST, true)` gives it.
  */
 @TestOnly
 fun jvmAnnotationsProjectFixture(): TestFixture<LightJavaProject> =
-  lightJavaProjectFixture(ProjectDescriptor(LanguageLevel.HIGHEST, true))
+  lightJavaProjectFixture(JavaLightProjectDescriptor(LanguageLevel.HIGHEST, true))
 
 /**
  * Creates the fixture of a [MustAlreadyBeRemovedApiInspection] test. It replaces [MustAlreadyBeRemovedApiInspectionTestBase].
@@ -250,7 +250,7 @@ fun mustAlreadyBeRemovedApiInspectionFixture(
 ): TestFixture<JvmInspectionFixture<MustAlreadyBeRemovedApiInspection>> =
   jvmInspectionFixture(projectFixture, testDataPath) { MustAlreadyBeRemovedApiInspection() }
 
-private class ApiLibraryDescriptor(private val annotationClass: Class<*>, private val libraryPath: String) : ProjectDescriptor(LanguageLevel.HIGHEST) {
+private class ApiLibraryDescriptor(private val annotationClass: Class<*>, private val libraryPath: String) : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
   override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
     super.configureModule(module, model, contentEntry)
     PsiTestUtil.addProjectLibrary(model, "annotations", listOf(PathUtil.getJarPathForClass(annotationClass)))
