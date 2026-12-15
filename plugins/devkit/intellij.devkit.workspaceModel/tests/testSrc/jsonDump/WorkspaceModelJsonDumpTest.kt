@@ -72,7 +72,8 @@ class WorkspaceModelJsonDumpTest {
       project.waitForSmartMode()
       rootFixture.get()
 
-      val wsmJson = project.service<WorkspaceModelJsonDumpService>().getWorkspaceEntitiesAsJsonArray().single() as JsonObject
+      val dump = project.service<WorkspaceModelJsonDumpService>().getWorkspaceEntitiesAsJsonString()
+      val wsmJson = json.parseToJsonElement(dump).jsonArray.single().jsonObject
       assertTrue(wsmJson.containsKey("rootEntityName"))
       assertEquals(ModuleEntity::class.simpleName, wsmJson["rootEntityName"]?.jsonPrimitive?.content)
       assertTrue(wsmJson.containsKey("entities"))

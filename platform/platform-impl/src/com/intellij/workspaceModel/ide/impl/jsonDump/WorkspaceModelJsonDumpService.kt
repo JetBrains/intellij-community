@@ -79,10 +79,12 @@ class WorkspaceModelJsonDumpService(private val project: Project, private val co
     }
   }
 
+  suspend fun getWorkspaceEntitiesAsJsonString(snapshot: EntityStorage? = null): String =
+    json.encodeToString(getWorkspaceEntitiesAsJsonArray(snapshot))
+
   fun dumpWorkspaceEntitiesToClipboardAsJson() {
     coroutineScope.launch(Dispatchers.Default) {
-      val jsonEntities = getWorkspaceEntitiesAsJsonArray()
-      val serializedEntitiesString = json.encodeToString(jsonEntities)
+      val serializedEntitiesString = getWorkspaceEntitiesAsJsonString()
       edtWriteAction {
         ensureActive()
         CopyPasteManager.getInstance().setContents(StringSelection(serializedEntitiesString))
@@ -92,9 +94,7 @@ class WorkspaceModelJsonDumpService(private val project: Project, private val co
 
   fun dumpWorkspaceEntitiesToLogAsJson() {
     coroutineScope.launch(Dispatchers.Default) {
-      val jsonEntities = getWorkspaceEntitiesAsJsonArray()
-      val serializedEntitiesString = json.encodeToString(jsonEntities)
-      LOG.info(serializedEntitiesString)
+      LOG.info(getWorkspaceEntitiesAsJsonString())
     }
   }
 
@@ -110,8 +110,7 @@ class WorkspaceModelJsonDumpService(private val project: Project, private val co
         Notifications.Bus.notify(Notification(groupAndTitle, groupAndTitle, content, NotificationType.INFORMATION))
         return@launch
       }
-      val jsonEntities = getWorkspaceEntitiesAsJsonArray(snapshot)
-      val serializedEntitiesString = json.encodeToString(jsonEntities)
+      val serializedEntitiesString = getWorkspaceEntitiesAsJsonString(snapshot)
       val wsmDumpFile = edtWriteAction {
         logDirectory2.findChild(fileName)?.delete(this)
         val wsmDumpFile = logDirectory2.createChildData(this, fileName)
