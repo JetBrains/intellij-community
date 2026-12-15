@@ -139,8 +139,7 @@ class DisabledPluginsState internal constructor() : PluginEnabler.Headless {
     }
 
     @JvmName("setEnabledStateForIds")
-    @ApiStatus.Internal
-    fun setEnabledState(pluginIds: Set<PluginId>, enabled: Boolean): Boolean {
+    internal fun setEnabledState(pluginIds: Set<PluginId>, enabled: Boolean): Boolean {
       val actuallyChanged = synchronized(DisabledPluginsState::class.java) {
         val disabled = getDisabledIds().toMutableSet()
         val changed = if (enabled) disabled.removeAll(pluginIds) else disabled.addAll(pluginIds)

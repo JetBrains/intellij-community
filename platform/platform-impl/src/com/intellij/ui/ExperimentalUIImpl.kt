@@ -124,13 +124,6 @@ internal class ExperimentalUIImpl : ExperimentalUI() {
     }
   }
 
-  fun appStarted() {
-    if (isNewUI()) {
-      cleanUpClassicUIFromDisabled?.run()
-      cleanUpClassicUIFromDisabled = null
-    }
-  }
-
   fun appClosing() {
     if (shouldUnsetNewUiSwitchKey) {
       PropertiesComponent.getInstance().unsetValue(NEW_UI_SWITCH)
@@ -153,11 +146,6 @@ internal class ExperimentalUIImpl : ExperimentalUI() {
  * because it would create another instance of ExperimentalUiImpl
  */
 private class ExperimentalUiAppLifecycleListener : AppLifecycleListener {
-
-  override fun appStarted() {
-    (ExperimentalUI.getInstance() as? ExperimentalUIImpl)?.appStarted()
-  }
-
   override fun appClosing() {
     (ExperimentalUI.getInstance() as? ExperimentalUIImpl)?.appClosing()
   }

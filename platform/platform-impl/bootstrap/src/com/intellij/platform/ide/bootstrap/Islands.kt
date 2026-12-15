@@ -12,12 +12,18 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.extensions.PluginId
-import com.intellij.ui.ExperimentalUI
+import com.intellij.openapi.util.registry.EarlyAccessRegistryManager
 import com.intellij.ui.JBColor
 import com.intellij.util.PlatformUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
+
+/**
+ * The early access registry key is `true` when the Classic UI to Islands migration moved the user to the Islands theme.
+ * Such a user keeps the theme that the migration applied.
+ */
+private const val SWITCHED_FROM_CLASSIC_TO_ISLANDS = "switched.from.classic.to.islands"
 
 @ApiStatus.Internal
 suspend fun applyIslandsTheme(afterImportSettings: Boolean) {
@@ -27,7 +33,7 @@ suspend fun applyIslandsTheme(afterImportSettings: Boolean) {
   }
 
   if (System.getProperty("platform.experiment.ab.manual.option", "") == "control.option"
-      || ExperimentalUI.switchedFromClassicToIslands == true) {
+      || EarlyAccessRegistryManager.getBoolean(SWITCHED_FROM_CLASSIC_TO_ISLANDS)) {
     return
   }
 

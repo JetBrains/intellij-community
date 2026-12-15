@@ -411,7 +411,6 @@ fun startApplication(
         }.getOrLogException(log)
       }
 
-      ClassicUiToIslandsMigration.migrateSchemeAndUiSettingsIfNeeded()
       applyIslandsTheme(afterImportSettings = false)
 
       if (OS.CURRENT == OS.Linux && InitialConfigImportState.isFirstSession()) {

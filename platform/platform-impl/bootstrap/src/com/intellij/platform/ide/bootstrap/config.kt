@@ -45,10 +45,6 @@ internal suspend fun importConfigIfNeeded(
     scope.launch {
       logDeferred.await().info("Will skip the config import to directory \"$configDir\" (exists = $configDirExists). Current entries: ${entries}.")
     }
-    if (ClassicUiToIslandsMigration.isEnabledFeature && !isHeadless) {
-      // Possible minor update
-      ClassicUiToIslandsMigration.enableNewUiWithIslands(logDeferred)
-    }
     return null
   }
 
@@ -80,12 +76,7 @@ internal suspend fun importConfigIfNeeded(
 
   val isNewUser = InitialConfigImportState.isNewUser()
 
-  if (ClassicUiToIslandsMigration.isEnabledFeature) {
-    ClassicUiToIslandsMigration.enableNewUiWithIslands(logDeferred)
-  }
-  else {
-    enableNewUi(logDeferred, isNewUser)
-  }
+  enableNewUi(logDeferred, isNewUser)
 
   if (isNewUser && InitialConfigImportState.isStartupWizardEnabled()) {
     log.info("entering the initial app wizard flow")
