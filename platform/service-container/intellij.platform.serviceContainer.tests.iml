@@ -20,6 +20,7 @@
     <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.serviceContainer.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.serviceContainer" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.util.classLoader" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.platform.serviceContainer" />
 </module>

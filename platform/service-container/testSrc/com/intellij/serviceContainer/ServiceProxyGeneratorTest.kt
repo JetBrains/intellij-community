@@ -1,11 +1,16 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.serviceContainer
 
+import com.intellij.util.lang.ClassPath.ClassDataConsumer
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class ServiceProxyGeneratorTest {
   interface MyService {
@@ -255,5 +260,48 @@ class ServiceProxyGeneratorTest {
     val impl = IntService()
     val proxy = ServiceProxyGenerator.createInstance(NumberServiceInterface::class.java, impl)
     assertEquals(42, proxy.baseMethod())
+  }
+
+  @Test
+  fun testConcurrentCreationDefinesProxyClassOnce() {
+    val threadCount = 2
+    val loader = ProxyLookupBarrierClassLoader(MyService::class.java.classLoader, threadCount)
+    val executor = Executors.newFixedThreadPool(threadCount)
+    try {
+      val futures = (1..threadCount).map {
+        executor.submit<MyService> { ServiceProxyGenerator.createInstance(MyService::class.java, loader, MyServiceImpl()) }
+      }
+      val proxies = futures.map { it.get(30, TimeUnit.SECONDS) }
+
+      assertEquals(1, proxies.map { it.javaClass }.toSet().size)
+      assertTrue(proxies.all { it.hello("World") == "Hello, World" })
+    }
+    finally {
+      executor.shutdownNow()
+    }
+  }
+
+  /**
+   * Holds each lookup of a proxy class until [parties] lookups miss it.
+   * So the threads pass the first lookup together.
+   */
+  private class ProxyLookupBarrierClassLoader(parent: ClassLoader, parties: Int) : ClassLoader(parent), ClassDataConsumer {
+    private val misses = CountDownLatch(parties)
+
+    override fun loadClass(name: String, resolve: Boolean): Class<*> {
+      if (!name.contains("\$Proxy")) {
+        return super.loadClass(name, resolve)
+      }
+      findLoadedClass(name)?.let { return it }
+      misses.countDown()
+      misses.await(10, TimeUnit.SECONDS)
+      throw ClassNotFoundException(name)
+    }
+
+    override fun isByteBufferSupported(name: String?): Boolean = false
+
+    override fun consumeClassData(name: String, data: ByteArray): Class<*> = defineClass(name, data, 0, data.size)
+
+    override fun consumeClassData(name: String, data: ByteBuffer): Class<*> = defineClass(name, data, null)
   }
 }

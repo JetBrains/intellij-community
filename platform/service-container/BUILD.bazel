@@ -91,6 +91,7 @@ jvm_library(
         "//platform/instanceContainer",
         "//libraries/junit6",
         "//platform/service-container/testFramework",
+        "//platform/util-class-loader:util-classLoader",
     ],
 )
 ### auto-generated section `build intellij.platform.serviceContainer.tests` end

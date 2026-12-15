@@ -4,6 +4,7 @@ package com.intellij.serviceContainer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.util.io.toByteArray
 import com.intellij.util.lang.ClassPath.ClassDataConsumer
+import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.org.objectweb.asm.ClassWriter
 import org.jetbrains.org.objectweb.asm.Label
 import org.jetbrains.org.objectweb.asm.MethodVisitor
@@ -58,6 +59,8 @@ private const val FIELD_NAME_ORIGINAL_DELEGATE = "originalDelegate"
  * @see com.intellij.serviceContainer.isProxiedOpenService
  */
 internal object ServiceProxyGenerator {
+  private val defineLock = Any()
+
   fun <T> createInstance(
     superClass: Class<T>,
     delegate: Any,
@@ -86,7 +89,8 @@ internal object ServiceProxyGenerator {
     }
   }
 
-  private fun <T, CL> createInstance(
+  @VisibleForTesting
+  internal fun <T, CL> createInstance(
     superClass: Class<T>,
     loader: CL,
     delegate: Any,
@@ -107,7 +111,12 @@ internal object ServiceProxyGenerator {
     if (proxyClass != null) return proxyClass
 
     val bytes = generateProxyBytes(proxyClassName, superClass)
-    return loader.consumeClassData(proxyClassName, bytes)
+
+    // guards against "LinkageError: attempted duplicate class definition"
+    synchronized(defineLock) {
+      return loadProxyClass(loader, proxyClassName)
+             ?: loader.consumeClassData(proxyClassName, bytes)
+    }
   }
 
   private fun loadProxyClass(loader: ClassLoader, proxyClassName: String): Class<*>? {
