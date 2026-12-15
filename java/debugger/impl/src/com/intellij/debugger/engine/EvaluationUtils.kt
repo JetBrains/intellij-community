@@ -75,6 +75,14 @@ private suspend fun <R> tryToBreakOnAnyMethodAndEvaluate(
   val programSuspendedActionStarted = CompletableDeferred<Unit>()
   val actionResult = CompletableDeferred<R>()
 
+  // We prefer to stop at a predictable location (i.e., SuspendHelper)
+  // to prevent any deadlocks by inconsistent state of VirtualThread/Coroutine
+  // See IDEA-370914.
+  val suspendHelperMethod = process
+    .takeIf { AsyncStacksUtils.isSuspendHelperEnabled() }
+    ?.findLoadedClass(null, "com.intellij.rt.debugger.agent.SuspendHelper", null)
+    ?.let { DebuggerUtils.findMethod(it, "suspendHelperLoopBody", "()V") }
+
   // Create a request which suspends all the threads and gets the suspendContext.
   val requestor = object : FilteredRequestor {
     override fun processLocatableEvent(action: SuspendContextCommandImpl, event: LocatableEvent?): Boolean {
@@ -94,16 +102,10 @@ private suspend fun <R> tryToBreakOnAnyMethodAndEvaluate(
       return onPause
     }
 
+    override fun shouldIgnoreThreadFiltering(): Boolean = suspendHelperMethod != null
+
     override fun getSuspendPolicy(): String = DebuggerSettings.SUSPEND_ALL
   }
-
-  // We prefer to stop at a predictable location (i.e., SuspendHelper)
-  // to prevent any deadlocks by inconsistent state of VirtualThread/Coroutine
-  // See IDEA-370914.
-  val suspendHelperMethod = process
-    .takeIf { AsyncStacksUtils.isSuspendHelperEnabled() }
-    ?.findLoadedClass(null, "com.intellij.rt.debugger.agent.SuspendHelper", null)
-    ?.let { DebuggerUtils.findMethod(it, "suspendHelperLoopBody", "()V") }
 
   val request =
     if (suspendHelperMethod != null) process.requestsManager.createBreakpointRequest(requestor, suspendHelperMethod.locationOfCodeIndex(0))
