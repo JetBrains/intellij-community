@@ -604,6 +604,9 @@ public final class SoftWrapModelImpl extends InlayModel.SimpleAdapter
   public void setSoftWrapPainter(SoftWrapPainter painter) {
     myPainter = painter;
     mySoftWrappingRecalculationManager.setSoftWrapPainter(painter);
+    if (myUseSoftWraps) {
+      getApplianceManager().recalculateAll("set soft-wrap painter");
+    }
     reinitSettings();
   }
 

@@ -508,7 +508,7 @@ public final class SoftWrapApplianceManager implements Dumpable {
   @ApiStatus.Experimental
   public void setSoftWrapPainter(SoftWrapPainter painter) {
     myPainter = painter;
-    recalculateAll("set soft-wrap painter");
+    reset();
   }
 
   @ApiStatus.Internal
