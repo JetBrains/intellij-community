@@ -675,7 +675,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
           oldFile.textMatches(newInjectedPsi)) {
         if (oldFile.getFileType() != newInjectedPsi.getFileType() || oldFile.getLanguage() != newInjectedPsi.getLanguage()) {
           injected.remove(i);
-          Disposer.dispose(oldDocument);
+          InjectedLanguageUtilBase.addReplacedInjectedDocument(hostPsiFile, oldDocument, oldFile);
           continue;
         }
         oldFile.putUserData(FileContextUtil.INJECTED_IN_ELEMENT, newInjectedPsi.getUserData(FileContextUtil.INJECTED_IN_ELEMENT));
