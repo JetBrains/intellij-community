@@ -140,6 +140,13 @@ override it.
 - A folded ADR has no file in `adr/`. A link or a mention of an ADR that is not in `adr/` points to a folded ADR.
   Search `adr/` for `### <ID>,` to find the merged ADR. The old text is in the git history of `adr/`.
 - One decision per ADR. An ADR links the spec that holds the resulting behavior.
+- An ADR here records a decision about settings v2 only. A decision about a module that settings v2 does not depend
+  on, such as Settings Sync, is forbidden here, also when settings v2 is the reason for it. It goes to the records of
+  that module. When that module has no records, never start them yourself. Suggest to the user to introduce them
+  for the module or for its subsystem, by reference to the rules of this file.
+- A decision about a module that settings v2 depends on is strongly discouraged here. That module keeps its own
+  records. Record here only the part that is about settings v2, and link the other record.
+- A review of an ADR checks both rules. The same rules apply to a spec.
 - KDoc may cite a decision as `ADR <ID>` when the code follows from it.
 - In `adr/` and `spec/`, every mention of an ADR or a spec is a relative link, not plain text. This applies to
   each mention, not only to the first one.
