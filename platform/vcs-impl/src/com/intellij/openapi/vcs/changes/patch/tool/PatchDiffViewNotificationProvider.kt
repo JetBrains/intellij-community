@@ -2,6 +2,7 @@
 package com.intellij.openapi.vcs.changes.patch.tool
 
 import com.intellij.ide.util.PropertiesComponent
+import com.intellij.idea.AppMode
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.TextEditor
@@ -13,6 +14,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.EditorNotificationProvider
 import com.intellij.ui.EditorNotifications
+import org.jetbrains.annotations.VisibleForTesting
 import java.util.function.Function
 import javax.swing.JComponent
 
@@ -20,9 +22,16 @@ import javax.swing.JComponent
  * Shows a notification in the text editor of a patch file that suggests the diff view of [DiffPatchFileEditorProvider].
  * The notification is not shown when the diff view is not available for the file.
  * The close button hides it for the file until the IDE restarts. "Don't show again" hides it for all files.
+ * In split mode, the frontend shows the notification, and the remote dev host shows none.
  */
 internal class PatchDiffViewNotificationProvider : EditorNotificationProvider, DumbAware {
   override fun collectNotificationData(project: Project, file: VirtualFile): Function<in FileEditor, out JComponent?>? {
+    return collectNotificationData(project, file, AppMode.isRemoteDevHost())
+  }
+
+  @VisibleForTesting
+  fun collectNotificationData(project: Project, file: VirtualFile, isRemoteDevHost: Boolean): Function<in FileEditor, out JComponent?>? {
+    if (isRemoteDevHost) return null
     if (PropertiesComponent.getInstance().getBoolean(DISMISSED_PROPERTY)) return null
     if (file.getUserData(HIDDEN_KEY) == true) return null
     if (!isPatchDiffViewAvailable(file)) return null
