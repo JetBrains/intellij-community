@@ -1,1 +1,1 @@
-my_set = <warning descr="Function call can be replaced with set literal">set([1<caret>,2,3])</warning>
+my_set = <weak_warning descr="Function call can be replaced with set literal">set([1<caret>,2,3])</weak_warning>
