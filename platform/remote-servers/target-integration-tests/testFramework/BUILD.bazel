@@ -17,7 +17,8 @@ jvm_library(
     deps = [
         # do not sort,
         "//libraries/assertj-core",
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//libraries/junit6-params",
         "//libraries/kotlinx/coroutines/core",
         "@lib//:kotlin-stdlib",
         "//platform/core-api:core",
@@ -27,6 +28,7 @@ jvm_library(
         "//platform/lang-api:lang",
         "//platform/projectModel-api:projectModel",
         "//platform/testFramework",
+        "//platform/testFramework/junit5",
         "//java/execution/impl",
         "//java/debugger/openapi:java-debugger",
         "//java/debugger/impl",

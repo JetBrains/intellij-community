@@ -1,11 +1,13 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.tests.targets.java
 
+import com.intellij.execution.ExecutionTestOptions
 import com.intellij.execution.PsiLocation
 import com.intellij.execution.ShortenCommandLine
 import com.intellij.execution.application.ApplicationConfiguration
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.junit.JUnitConfiguration
+import com.intellij.execution.process.ProcessEvent
 import com.intellij.execution.process.ProcessOutputType
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
@@ -16,7 +18,8 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.editor.EditorFactory
-import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.roots.ModuleRootManager
+import com.intellij.openapi.util.Key
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -26,31 +29,78 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.jetbrains.annotations.TestOnly
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.EnumSource
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.time.Duration.Companion.minutes
 
 /**
  * Create a subclass to briefly test a compatibility of some Run Target with Java run configurations.
+ *
+ * Each test runs once for each [ExecutionMode]. Put `@TestApplication` on the subclass.
+ * The main module of the test is on the `targetApp` test app. See [javaTargetTestFixture].
+ * A subclass that changes the project setup overrides [createExecutionOptions].
  */
-abstract class JavaTargetTestBase(executionMode: ExecutionMode) : CommonJavaTargetTestBase(executionMode) {
+@TestOnly
+@ParameterizedClass(name = "{0}")
+@EnumSource(ExecutionMode::class)
+abstract class JavaTargetTestBase(protected val executionMode: ExecutionMode) {
+  /** A [com.intellij.execution.target.ContributedConfigurationBase.displayName] or null for the local target. */
+  abstract val targetName: String?
+
   /** One test checks that the being launched on the target, a test application can read the file at this path. */
   abstract val targetFilePath: String
 
   /** Expected contents of [targetFilePath]. */
   abstract val targetFileContent: String
 
-  override fun getTestAppPath(): String {
-    if (BazelTestUtil.isUnderBazelTest) {
-      return BazelTestUtil.getFileFromBazelRuntime("@community//platform/remote-servers/target-integration-tests:targetApp").toString()
-    }
-    return "${PlatformTestUtil.getCommunityPath()}/platform/remote-servers/target-integration-tests/targetApp"
+  @TempDir
+  protected lateinit var tempDir: Path
+
+  private val javaTargetFixture = javaTargetTestFixture(TARGET_APP_PATH, executionMode, { module ->
+    initializeSampleModule(module, ModuleRootManager.getInstance(module).contentRoots.single())
+  }, createExecutionOptions())
+
+  /**
+   * Gives the options of the execution fixture inside. The base class calls it in its constructor,
+   * so an override reads the state of the subclass only in the option callbacks.
+   */
+  protected open fun createExecutionOptions(): ExecutionTestOptions = ExecutionTestOptions()
+
+  protected val javaTarget: JavaTargetTestFixture
+    get() = javaTargetFixture.get()
+
+  protected val project get() = javaTarget.project
+
+  protected val module get() = javaTarget.module
+
+  protected val testAppPath: String get() = javaTarget.testAppPath
+
+  protected fun getExecutor() = javaTarget.executor
+
+  protected fun getTestClass(className: String) = javaTarget.getTestClass(className)
+
+  private fun processOutputReader(demandZeroExitCode: Boolean = true, filter: (ProcessEvent, Key<*>) -> Boolean) =
+    javaTarget.processOutputReader(demandZeroExitCode, filter)
+
+  private fun doTestJUnitRunConfiguration(runConfiguration: JUnitConfiguration, expectedTestsResultExported: String) {
+    javaTarget.doTestJUnitRunConfiguration(runConfiguration, expectedTestsResultExported)
   }
 
-  override fun setUpModule() {
-    super.setUpModule()
-
-    val contentRoot = StandardFileSystems.local().findFileByPath(testAppPath)
-    initializeSampleModule(module, contentRoot!!)
+  companion object {
+    /** The directory of the `targetApp` test app. */
+    @JvmStatic
+    val TARGET_APP_PATH: String
+      get() {
+        if (BazelTestUtil.isUnderBazelTest) {
+          return BazelTestUtil.getFileFromBazelRuntime("@community//platform/remote-servers/target-integration-tests:targetApp").toString()
+        }
+        return "${PlatformTestUtil.getCommunityPath()}/platform/remote-servers/target-integration-tests/targetApp"
+      }
   }
 
   @Test
@@ -72,7 +122,7 @@ abstract class JavaTargetTestBase(executionMode: ExecutionMode) : CommonJavaTarg
   }
 
   private suspend fun doTestCanReadFileAtTarget(shortenCommandLine: ShortenCommandLine) {
-    val cwd = tempDir.createDir()
+    val cwd = Files.createTempDirectory(tempDir, "cwd")
     val executor = DefaultRunExecutor.getRunExecutorInstance()
     val executionEnvironment: ExecutionEnvironment = withContext(Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement()) {
       ExecutionEnvironmentBuilder(project, executor)
@@ -107,7 +157,7 @@ abstract class JavaTargetTestBase(executionMode: ExecutionMode) : CommonJavaTarg
 
   @Test
   fun `test java application`(): Unit = runBlocking {
-    val cwd = tempDir.createDir()
+    val cwd = Files.createTempDirectory(tempDir, "cwd")
     val executionEnvironment: ExecutionEnvironment = withContext(Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement()) {
       ExecutionEnvironmentBuilder(project, getExecutor()).runProfile(
         ApplicationConfiguration("CatRunConfiguration", project).also { conf ->
@@ -122,7 +172,7 @@ abstract class JavaTargetTestBase(executionMode: ExecutionMode) : CommonJavaTarg
     }
 
     if (executionMode == ExecutionMode.DEBUG) {
-      createBreakpoints(runReadAction {
+      javaTarget.debugger.createBreakpoints(runReadAction {
         getTestClass("Cat").containingFile
       })
     }
@@ -209,7 +259,7 @@ abstract class JavaTargetTestBase(executionMode: ExecutionMode) : CommonJavaTarg
   }
 
   @Test
-  fun `test junit tests - run single test`() = timeoutRunBlocking(timeout = 1.minutes) {
+  fun `test junit tests - run single test`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     val alsoTestClass = getTestClass("AlsoTest")
 
     val runConfiguration = readAction {
@@ -322,7 +372,7 @@ abstract class JavaTargetTestBase(executionMode: ExecutionMode) : CommonJavaTarg
   }
 
   @Test
-  fun `test junit tests - run test method`() = timeoutRunBlocking(timeout = 1.minutes) {
+  fun `test junit tests - run test method`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     val runConfiguration = readAction {
       createJUnitConfiguration(JUnitConfiguration.TEST_METHOD).also { conf ->
         conf.persistentData.setTestMethod(PsiLocation.fromPsiElement(getTestClass("AlsoTest").findMethodsByName("testShouldFail", false)[0]))

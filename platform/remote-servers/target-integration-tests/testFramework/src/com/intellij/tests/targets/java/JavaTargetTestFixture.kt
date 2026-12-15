@@ -1,13 +1,17 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.tests.targets.java
 
 import com.intellij.debugger.DebuggerManager
-import com.intellij.debugger.ExecutionWithDebuggerToolsTestCase
+import com.intellij.debugger.DebuggerTestFixture
+import com.intellij.debugger.DebuggerTestOptions
+import com.intellij.debugger.debuggerTestFixture
 import com.intellij.debugger.engine.DebugProcess
 import com.intellij.debugger.engine.DebugProcessEvents
 import com.intellij.debugger.impl.DebuggerSession
 import com.intellij.debugger.impl.OutputChecker
 import com.intellij.execution.ExecutionManager
+import com.intellij.execution.ExecutionTestOptions
+import com.intellij.execution.Executor
 import com.intellij.execution.RunConfigurationExtension
 import com.intellij.execution.configurations.JavaParameters
 import com.intellij.execution.configurations.RunConfigurationBase
@@ -27,6 +31,7 @@ import com.intellij.execution.testframework.export.TestResultsXmlFormatter
 import com.intellij.execution.testframework.sm.runner.ui.SMTRunnerConsoleView
 import com.intellij.execution.ui.RunContentDescriptor
 import com.intellij.java.execution.TestFrameworkIntegrationUtil
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
@@ -34,6 +39,7 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.JDOMUtil
@@ -43,6 +49,8 @@ import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.TestModeFlags
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -54,9 +62,12 @@ import kotlinx.coroutines.withTimeout
 import org.jdom.Content
 import org.jdom.Element
 import org.jdom.Text
+import org.jetbrains.annotations.TestOnly
 import org.jetbrains.jps.model.library.JpsMavenRepositoryLibraryDescriptor
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import java.io.StringWriter
+import java.util.function.Consumer
 import java.util.function.Predicate
 import javax.xml.transform.OutputKeys
 import javax.xml.transform.TransformerFactory
@@ -66,63 +77,111 @@ import javax.xml.transform.stream.StreamResult
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-@RunWith(org.junit.runners.Parameterized::class)
-abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMode) : ExecutionWithDebuggerToolsTestCase() {
-  /** A [com.intellij.execution.target.ContributedConfigurationBase.displayName] or null for the local target. */
-  abstract val targetName: String?
+/** The executor of a run target test: the run or the debug executor. */
+@TestOnly
+enum class ExecutionMode { RUN, DEBUG }
 
-  override fun initOutputChecker(): OutputChecker = OutputChecker({ testAppPath }, { appOutputPath })
+/**
+ * Creates the fixture of a test of a run target with Java run configurations.
+ *
+ * Declare it as an instance field, because each test needs its own project.
+ * The fixture creates a [debuggerTestFixture] on [testAppPath]. It does not log the debugger commands and does not check the output.
+ * [setUpModule] runs in the module setup of [ExecutionTestOptions.setUpModule], before the compile of the test app.
+ * Then the fixture enables the run targets until the end of the test, and forces the compilation before each run in the project.
+ *
+ * @param executionMode the executor of [JavaTargetTestFixture.executor] and of [JavaTargetTestFixture.doTestJUnitRunConfiguration].
+ */
+@TestOnly
+fun javaTargetTestFixture(
+  testAppPath: String,
+  executionMode: ExecutionMode,
+  setUpModule: Consumer<Module>,
+  executionOptions: ExecutionTestOptions = ExecutionTestOptions(),
+): TestFixture<JavaTargetTestFixture> = testFixture("javaTargetTestFixture") {
+  val options = DebuggerTestOptions()
+    .withLogAllCommands(false)
+    .withExecution(executionOptions.withSetUpModule(setUpModule))
+  val debugger = debuggerTestFixture(testAppPath, { app, output -> OutputChecker({ app }, { output }) }, options).init()
 
-  private var defaultForceCompilationInTests: Boolean? = null
+  RunTargetsEnabled.forceEnable(debugger.disposable)
+  val executionManager = ExecutionManager.getInstance(debugger.project) as? ExecutionManagerImpl
+  val defaultForceCompilationInTests = executionManager?.forceCompilationInTests
+  executionManager?.forceCompilationInTests = true
 
-  enum class ExecutionMode { RUN, DEBUG }
-
-  companion object {
-    @JvmStatic
-    @org.junit.runners.Parameterized.Parameters(name = "{0}")
-    fun data(): Collection<ExecutionMode> {
-      return ExecutionMode.values().toList()
+  initialized(JavaTargetTestFixture(debugger, executionMode)) {
+    if (executionManager != null && defaultForceCompilationInTests != null) {
+      executionManager.forceCompilationInTests = defaultForceCompilationInTests
     }
   }
+}
 
-  protected fun getExecutor() = when (executionMode) {
-    ExecutionMode.RUN -> DefaultRunExecutor.getRunExecutorInstance()
-    ExecutionMode.DEBUG -> DefaultDebugExecutor.getDebugExecutorInstance()
+/**
+ * Initializes the module within the given directory. The module content root
+ * directory is expected to have the typical structure with `src` and `tests`
+ * child directories.
+ *
+ * JUnit is added to the module as a Maven dependency.
+ *
+ * @param module the module
+ * @param contentRoot the content entry of the module with `src` and `tests`
+ *                    folders in it
+ */
+@TestOnly
+fun initializeSampleModule(module: Module, contentRoot: VirtualFile) {
+  val libraryDescriptors = listOf(
+    JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.3.0"),
+    JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-engine", "5.3.0"),
+    JpsMavenRepositoryLibraryDescriptor("org.junit.platform", "junit-platform-engine", "1.7.0"),
+    JpsMavenRepositoryLibraryDescriptor("org.junit.platform", "junit-platform-launcher", "1.7.0"),
+  )
+  libraryDescriptors.forEach { libraryDescriptor ->
+    TestFrameworkIntegrationUtil.addMavenLibs(module, libraryDescriptor)
   }
 
-  public override fun setUp() {
-    super.setUp()
-
-    RunTargetsEnabled.forceEnable(testRootDisposable)
-
-    (ExecutionManager.getInstance(project) as? ExecutionManagerImpl)?.let {
-      defaultForceCompilationInTests = it.forceCompilationInTests
-      it.forceCompilationInTests = true
-    }
+  ModuleRootModificationUtil.updateModel(module) { model: ModifiableRootModel ->
+    val contentEntry = model.addContentEntry(contentRoot)
+    contentEntry.addSourceFolder(contentRoot.url + "/src", false)
+    contentEntry.addSourceFolder(contentRoot.url + "/tests", true)
   }
+}
 
-  override fun logAllCommands(): Boolean = false
+/** The state and the helpers of a test that [javaTargetTestFixture] creates. */
+@TestOnly
+class JavaTargetTestFixture internal constructor(
+  /** The debugger fixture of the test. It gives the breakpoints, the compile and the test app. */
+  val debugger: DebuggerTestFixture,
+  /** The executor of the test. */
+  val executionMode: ExecutionMode,
+) {
+  /** The project of the test. A new project for each test. */
+  val project: Project
+    get() = debugger.project
 
-  public override fun tearDown() {
-    try {
-      defaultForceCompilationInTests?.let {
-        (ExecutionManager.getInstance(project) as? ExecutionManagerImpl)?.forceCompilationInTests = it
-      }
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
-  }
+  /** The main module of the test. */
+  val module: Module
+    get() = debugger.module
 
-  protected fun getTestClass(className: String) = ReadAction.compute<PsiClass, Throwable> {
+  /** The test root disposable. */
+  val disposable: Disposable
+    get() = debugger.disposable
+
+  /** The directory of the test app. */
+  val testAppPath: String
+    get() = debugger.execution.testAppPath
+
+  /** The executor of [executionMode]. */
+  val executor: Executor
+    get() = when (executionMode) {
+      ExecutionMode.RUN -> DefaultRunExecutor.getRunExecutorInstance()
+      ExecutionMode.DEBUG -> DefaultDebugExecutor.getDebugExecutorInstance()
+    }
+
+  fun getTestClass(className: String): PsiClass = ReadAction.compute<PsiClass, Throwable> {
     JavaPsiFacade.getInstance(project).findClass(className, GlobalSearchScope.allScope(project))
   }
 
-  protected suspend fun ProcessHandler.collectOutput(demandZeroExitCode: Boolean = true,
-                                                     handler: (event: ProcessEvent, outputType: Key<*>) -> Boolean): String =
+  private suspend fun ProcessHandler.collectOutput(demandZeroExitCode: Boolean = true,
+                                                   handler: (event: ProcessEvent, outputType: Key<*>) -> Boolean): String =
     suspendCancellableCoroutine { continuation ->
       val wholeOutput = StringBuilder()
       val stdout = StringBuilder()
@@ -150,12 +209,12 @@ abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMo
       })
     }
 
-  protected fun doTestJUnitRunConfiguration(runConfiguration: JUnitConfiguration,
-                                            expectedTestsResultExported: String) {
+  fun doTestJUnitRunConfiguration(runConfiguration: JUnitConfiguration,
+                                  expectedTestsResultExported: String) {
     runWithConnectInUnitTestMode {
       runBlocking {
         val executionEnvironment: ExecutionEnvironment = withContext(Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement()) {
-          ExecutionEnvironmentBuilder(project, getExecutor()).runProfile(runConfiguration).build()
+          ExecutionEnvironmentBuilder(project, executor).runProfile(runConfiguration).build()
         }
 
         val textDeferred = processOutputReader(demandZeroExitCode = false) { _, _ ->
@@ -163,10 +222,10 @@ abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMo
         }
 
         if (executionMode == ExecutionMode.DEBUG) {
-          createBreakpoints(runReadAction {
+          debugger.createBreakpoints(runReadAction {
             getTestClass("SomeTest").containingFile
           })
-          createBreakpoints(runReadAction {
+          debugger.createBreakpoints(runReadAction {
             getTestClass("AlsoTest").containingFile
           })
         }
@@ -216,7 +275,7 @@ abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMo
         handler.setResult(StreamResult(writer))
         TestResultsXmlFormatter.execute(resultsViewer.root, runConfiguration, resultsViewer.properties, handler)
         val testrun = JDOMUtil.load(writer.toString())
-        assertNotNull(writer.toString(), testrun)
+        assertNotNull(testrun, writer.toString())
         testrun.removeAttribute("footerText")
         testrun.removeAttribute("duration")
         testrun.getChild("root")?.removeChildren("output")
@@ -247,7 +306,7 @@ abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMo
             JDOMUtil.write(element)
           }
         }
-        assertEquals(output, expectedText, JDOMUtil.write(testrun))
+        assertEquals(expectedText, JDOMUtil.write(testrun), output)
       }
     }
   }
@@ -259,7 +318,7 @@ abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMo
     // let's mask that; AppMainV2 won't be used in production, only when running from sources
     testNode.getChildren("output").forEach {
       val content = it.getContent(0)
-      assertEquals(writer.toString(), Content.CType.Text, content.cType)
+      assertEquals(Content.CType.Text, content.cType, writer.toString())
       val contentText = content.value
       it.setContent(Text(contentText.substring(0, contentText.length.coerceAtMost(600))))
     }
@@ -271,8 +330,8 @@ abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMo
     }
   }
 
-  protected fun processOutputReader(demandZeroExitCode: Boolean = true,
-                                    filter: (ProcessEvent, Key<*>) -> Boolean): CompletableDeferred<String> {
+  fun processOutputReader(demandZeroExitCode: Boolean = true,
+                          filter: (ProcessEvent, Key<*>) -> Boolean): CompletableDeferred<String> {
     val textDeferred = CompletableDeferred<String>()
     RunConfigurationExtension.EP_NAME.point.registerExtension(
       object : RunConfigurationExtension() {
@@ -296,7 +355,7 @@ abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMo
         }
       },
       LoadingOrder.ANY,
-      testRootDisposable
+      disposable
     )
     return textDeferred
   }
@@ -311,34 +370,5 @@ abstract class CommonJavaTargetTestBase(protected val executionMode: ExecutionMo
 
   private fun runWithConnectInUnitTestMode(block: () -> Unit) {
     TestModeFlags.runWithFlag(SearchForTestsTask.CONNECT_IN_UNIT_TEST_MODE_PROPERTY_KEY, true, block)
-  }
-
-  /**
-   * Initializes the module within the given directory. The module content root
-   * directory is expected to have the typical structure with `src` and `tests`
-   * child directories.
-   *
-   * JUnit is added to the module as a Maven dependency.
-   *
-   * @param module the module
-   * @param contentRoot the content entry of the module with `src` and `tests`
-   *                    folders in it
-   */
-  protected fun initializeSampleModule(module: Module, contentRoot: VirtualFile) {
-    val libraryDescriptors = listOf(
-      JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-api", "5.3.0"),
-      JpsMavenRepositoryLibraryDescriptor("org.junit.jupiter", "junit-jupiter-engine", "5.3.0"),
-      JpsMavenRepositoryLibraryDescriptor("org.junit.platform", "junit-platform-engine", "1.7.0"),
-      JpsMavenRepositoryLibraryDescriptor("org.junit.platform", "junit-platform-launcher", "1.7.0"),
-    )
-    libraryDescriptors.forEach { libraryDescriptor ->
-      TestFrameworkIntegrationUtil.addMavenLibs(module, libraryDescriptor)
-    }
-
-    ModuleRootModificationUtil.updateModel(module) { model: ModifiableRootModel ->
-      val contentEntry = model.addContentEntry(contentRoot)
-      contentEntry.addSourceFolder(contentRoot.url + "/src", false)
-      contentEntry.addSourceFolder(contentRoot.url + "/tests", true)
-    }
   }
 }

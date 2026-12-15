@@ -1,48 +1,56 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.tests.targets.java
 
 import com.intellij.execution.junit.JUnitConfiguration
 import com.intellij.execution.testframework.TestSearchScope
-import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.module.JavaModuleType
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.CompilerProjectExtension
-import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.BazelTestUtil
-import org.junit.Test
+import org.jetbrains.annotations.TestOnly
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.EnumSource
+import java.nio.file.Path
 
-abstract class JavaTargetMultiModuleTestBase(executionMode: ExecutionMode) : CommonJavaTargetTestBase(executionMode) {
-  override fun getTestAppPath(): String {
-    if (BazelTestUtil.isUnderBazelTest) {
-      return BazelTestUtil.getFileFromBazelRuntime(
-        "@community//platform/remote-servers/target-integration-tests:multiModuleTargetApp",
-      ).toString()
-    }
-    return "${PlatformTestUtil.getCommunityPath()}/platform/remote-servers/target-integration-tests/multiModuleTargetApp"
+/**
+ * Create a subclass to test a run target with a JUnit run configuration on two modules.
+ *
+ * Each test runs once for each [ExecutionMode]. Put `@TestApplication` on the subclass.
+ * The test app is `multiModuleTargetApp`: the main module and the module `secondModule` in its subdirectory.
+ */
+@TestOnly
+@ParameterizedClass(name = "{0}")
+@EnumSource(ExecutionMode::class)
+abstract class JavaTargetMultiModuleTestBase(protected val executionMode: ExecutionMode) {
+  /** A [com.intellij.execution.target.ContributedConfigurationBase.displayName] or null for the local target. */
+  abstract val targetName: String?
+
+  private val javaTargetFixture = javaTargetTestFixture(MULTI_MODULE_TARGET_APP_PATH, executionMode, ::setUpModules)
+
+  protected val javaTarget: JavaTargetTestFixture
+    get() = javaTargetFixture.get()
+
+  protected val project get() = javaTarget.project
+
+  protected val testAppPath: String get() = javaTarget.testAppPath
+
+  private fun doTestJUnitRunConfiguration(runConfiguration: JUnitConfiguration, expectedTestsResultExported: String) {
+    javaTarget.doTestJUnitRunConfiguration(runConfiguration, expectedTestsResultExported)
   }
 
-  override fun setUpModule() {
-    super.setUpModule()
-
-    val secondModule = createModule("secondModule")
-
-    ApplicationManager.getApplication().runWriteAction(Runnable {
-      IdeaTestUtil.setModuleLanguageLevel(secondModule, LanguageLevel.JDK_1_8)
-    })
-
-    val contentRoot = StandardFileSystems.local().findFileByPath(testAppPath)!!
-    initializeSampleModule(module, contentRoot)
-    initializeSampleModule(secondModule, contentRoot.findChild("secondModule")!!)
-  }
-
-  override fun setUp() {
-    super.setUp()
-
+  @BeforeEach
+  fun compileProjectWhenOutputIsLost() {
     // Recompile the test project to restore `com.intellij.openapi.roots.impl.CompilerProjectExtensionImpl.myCompilerOutput` otherwise the
     // classes of `secondModule` is out of scope
     if (CompilerProjectExtension.getInstance(project)?.compilerOutput == null) {
-      compileProject()
+      javaTarget.debugger.execution.compileProject()
     }
   }
 
@@ -88,5 +96,32 @@ abstract class JavaTargetMultiModuleTestBase(executionMode: ExecutionMode) : Com
     conf.persistentData.scope = TestSearchScope.WHOLE_PROJECT
     conf.persistentData.TEST_OBJECT = testObject
     conf.persistentData.workingDirectory = testAppPath
+  }
+
+  companion object {
+    /** The directory of the `multiModuleTargetApp` test app. */
+    @JvmStatic
+    val MULTI_MODULE_TARGET_APP_PATH: String
+      get() {
+        if (BazelTestUtil.isUnderBazelTest) {
+          return BazelTestUtil.getFileFromBazelRuntime(
+            "@community//platform/remote-servers/target-integration-tests:multiModuleTargetApp",
+          ).toString()
+        }
+        return "${PlatformTestUtil.getCommunityPath()}/platform/remote-servers/target-integration-tests/multiModuleTargetApp"
+      }
+
+    /** Creates `secondModule` and adds the sample module roots to both modules. It runs in the module setup write action. */
+    private fun setUpModules(module: Module) {
+      val project = module.project
+      val secondModule = ModuleManager.getInstance(project)
+        .newModule(Path.of(project.basePath!!).resolve("secondModule.iml"), JavaModuleType.getModuleType().id)
+
+      IdeaTestUtil.setModuleLanguageLevel(secondModule, LanguageLevel.JDK_1_8)
+
+      val contentRoot = ModuleRootManager.getInstance(module).contentRoots.single()
+      initializeSampleModule(module, contentRoot)
+      initializeSampleModule(secondModule, contentRoot.findChild("secondModule")!!)
+    }
   }
 }
