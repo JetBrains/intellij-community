@@ -1,0 +1,3 @@
+class K : J(2, 42)
+
+fun test() = J(3, 42)

@@ -697,15 +697,39 @@ abstract class K2IntroduceParameterTestGenerated {
         }
 
         @Test
+        @TestMetadata("javaConstructorSuperCall.java")
+        fun testJavaConstructorSuperCall() {
+            runTest("testData/introduceJavaParameter/javaConstructorSuperCall.java", ::doIntroduceJavaParameterTest)
+        }
+
+        @Test
         @TestMetadata("javaMethod.java")
         fun testJavaMethod() {
             runTest("testData/introduceJavaParameter/javaMethod.java", ::doIntroduceJavaParameterTest)
         }
 
         @Test
+        @TestMetadata("javaMethodField.java")
+        fun testJavaMethodField() {
+            runTest("testData/introduceJavaParameter/javaMethodField.java", ::doIntroduceJavaParameterTest)
+        }
+
+        @Test
+        @TestMetadata("javaMethodLiteral.java")
+        fun testJavaMethodLiteral() {
+            runTest("testData/introduceJavaParameter/javaMethodLiteral.java", ::doIntroduceJavaParameterTest)
+        }
+
+        @Test
         @TestMetadata("javaMethodOverridingKotlinFunctionWithUsages.java")
         fun testJavaMethodOverridingKotlinFunctionWithUsages() {
             runTest("testData/introduceJavaParameter/javaMethodOverridingKotlinFunctionWithUsages.java", ::doIntroduceJavaParameterTest)
+        }
+
+        @Test
+        @TestMetadata("javaMethodThis.java")
+        fun testJavaMethodThis() {
+            runTest("testData/introduceJavaParameter/javaMethodThis.java", ::doIntroduceJavaParameterTest)
         }
     }
 

@@ -1,0 +1,13 @@
+class J {
+    int x;
+
+    J(int a, int i) {
+        x = a + i;
+    }
+}
+
+class Test {
+    void test() {
+        new J(1, 42);
+    }
+}

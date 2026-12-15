@@ -1,10 +1,22 @@
-// Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package org.jetbrains.kotlin.idea.k2.refactoring.introduceParameter
 
+import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiExpression
+import com.intellij.psi.PsiField
+import com.intellij.psi.PsiLocalVariable
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.PsiNewExpression
+import com.intellij.psi.PsiParameter
+import com.intellij.psi.PsiReferenceExpression
+import com.intellij.psi.PsiSuperExpression
+import com.intellij.psi.PsiThisExpression
+import com.intellij.psi.SyntaxTraverser
+import com.intellij.psi.search.LocalSearchScope
+import com.intellij.psi.search.searches.ReferencesSearch
+import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.changeSignature.JavaChangeInfoImpl
 import com.intellij.refactoring.changeSignature.ParameterInfoImpl
 import com.intellij.refactoring.introduceParameter.IntroduceParameterData
@@ -29,6 +41,7 @@ import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.fromJavaChangeIn
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.usages.KotlinConstructorDelegationCallUsage
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.usages.KotlinFunctionCallUsage
 import org.jetbrains.kotlin.idea.refactoring.changeSignature.KotlinValVar
+import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.idea.searching.inheritors.findAllOverridings
 import org.jetbrains.kotlin.idea.util.renderToStringIfPresent
 import org.jetbrains.kotlin.idea.util.withQualifiedDenotableSubtypes
@@ -38,6 +51,8 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtReferenceExpression
+import org.jetbrains.kotlin.psi.KtSimpleNameExpression
+import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypeAndBranch
 
 class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsagesProcessor {
@@ -45,7 +60,94 @@ class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsa
         it.getParentOfTypeAndBranch<KtCallElement>(true) { calleeExpression } != null
     } ?: false
 
-    override fun findConflicts(data: IntroduceParameterData, usages: Array<UsageInfo>, conflicts: MultiMap<PsiElement, String>) {}
+    /**
+     * Finds what the legacy change of the signature leaves broken in Kotlin, with a conflict on each such element:
+     * - a Kotlin call when [convertInitializer] cannot make a Kotlin value of the Java initializer: `J().foo(1)` would get `x + 1` of the
+     *   field `x`;
+     * ```java
+     * class J {
+     *     int x;
+     *     int foo(int a) {
+     *         return a * (<selection>x + 1</selection>);
+     *     }
+     * }
+     * ```
+     * - a Kotlin function of the usages, or a Kotlin overrider of it, whose body uses a parameter that the refactoring removes. For example,
+     *   `override fun foo(a: Int, b: Int, c: Int) = a + b + c` of the Java method `foo` whose parameters `a` and `b` become the new parameter
+     *   `new A(a + b)`.
+     */
+    @OptIn(KaAllowAnalysisOnEdt::class) // the legacy processor asks in preprocessUsages, on the EDT
+    override fun findConflicts(data: IntroduceParameterData, usages: Array<UsageInfo>, conflicts: MultiMap<PsiElement, String>) {
+        allowAnalysisOnEdt {
+            val message = RefactoringBundle.message("is.not.supported.in.the.current.context", RefactoringBundle.message("introduce.parameter.title"))
+            if (convertInitializer(data) == null) {
+                usages.filter { isMethodUsage(it) }.mapNotNull { it.element }.forEach {
+                    conflicts.putValue(it, message)
+                }
+            }
+            findFunctionsUsingRemovedParameter(data, usages).forEach { conflicts.putValue(it, message) }
+        }
+    }
+
+    /**
+     * The Kotlin value of a Java initializer: its [text] and, by the offset in it, the index of each parameter of the Java method that it uses.
+     */
+    private class KotlinInitializer(val text: String, val offsetToParameterIndex: Map<Int, Int>)
+
+    /**
+     * The Kotlin value of the Java initializer of [data]: its text without the `new` of constructor calls, with the parameters of the method,
+     * which each Kotlin call replaces by its arguments. Null if that text is not a Kotlin expression, creates an array, an anonymous class or
+     * an object of a qualified `outer.new Inner()`, or uses a local variable of the method, `this`, `super` or an unqualified Java field or
+     * method, static imports included.
+     */
+    private fun convertInitializer(data: IntroduceParameterData): KotlinInitializer? {
+        val initializer = data.parameterInitializer.expression as? PsiExpression ?: return null
+        val parameterList = data.methodToReplaceIn.parameterList
+        val removedRanges = mutableListOf<TextRange>()
+        val javaOffsetToParameterIndex = mutableMapOf<Int, Int>()
+        for (element in SyntaxTraverser.psiTraverser(initializer)) {
+            when (element) {
+                is PsiThisExpression, is PsiSuperExpression -> return null
+                is PsiNewExpression -> {
+                    val classReference = element.classReference
+                    if (classReference == null || element.qualifier != null || element.anonymousClass != null ||
+                        element.arrayDimensions.isNotEmpty() || element.arrayInitializer != null
+                    ) {
+                        return null
+                    }
+                    removedRanges += TextRange(element.textRange.startOffset, classReference.textRange.startOffset)
+                }
+                is PsiReferenceExpression if element.qualifierExpression == null -> when (val target = element.resolve()) {
+                    is PsiParameter -> {
+                        val index = parameterList.getParameterIndex(target).takeIf { it >= 0 } ?: return null
+                        javaOffsetToParameterIndex[element.textRange.startOffset] = index
+                    }
+                    is PsiLocalVariable, is PsiField, is PsiMethod -> return null
+                }
+            }
+        }
+        val start = initializer.textRange.startOffset
+        val text = StringBuilder(initializer.text)
+        for (range in removedRanges.sortedByDescending { it.startOffset }) {
+            text.delete(range.startOffset - start, range.endOffset - start)
+        }
+        if (KtPsiFactory(data.project).createExpressionIfPossible(text.toString()) == null) return null
+        val offsetToParameterIndex = javaOffsetToParameterIndex.mapKeys { [offset, _] ->
+            offset - start - removedRanges.filter { it.endOffset <= offset }.sumOf { it.length }
+        }
+        return KotlinInitializer(text.toString(), offsetToParameterIndex)
+    }
+
+    private fun findFunctionsUsingRemovedParameter(data: IntroduceParameterData, usages: Array<out UsageInfo>): List<KtFunction> {
+        val removedIndices = data.parameterListToRemove
+        if (removedIndices.isEmpty()) return emptyList()
+        return usages.mapNotNull { it.element as? KtFunction }.filter { function ->
+            removedIndices.any { index ->
+                val parameter = function.valueParameters.getOrNull(index)
+                parameter != null && ReferencesSearch.search(parameter, LocalSearchScope(function)).findFirst() != null
+            }
+        }
+    }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class) // called under potemkin progress
     override fun processChangeMethodSignature(data: IntroduceParameterData, usage: UsageInfo, usages: Array<out UsageInfo>): Boolean {
@@ -105,6 +207,15 @@ class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsa
         val psiMethod = data.methodToReplaceIn
         val changeInfo = createChangeInfoFromJava(psiMethod, data, usage) ?: return true
         val callElement = refElement.getParentOfTypeAndBranch<KtCallElement>(true) { calleeExpression } ?: return true
+        convertInitializer(data)?.let { initializer ->
+            val parameter = changeInfo.newParameters.last()
+            val value = KtPsiFactory(data.project).createExpression(initializer.text)
+            parameter.defaultValueForCall = value
+            for ([offset, index] in initializer.offsetToParameterIndex) {
+                val reference = value.findElementAt(offset)?.getNonStrictParentOfType<KtSimpleNameExpression>() ?: continue
+                parameter.defaultValueParameterReferences[reference.mainReference] = index
+            }
+        }
         val delegateUsage = if (callElement is KtConstructorDelegationCall) {
             KotlinConstructorDelegationCallUsage(callElement, psiMethod)
         } else {

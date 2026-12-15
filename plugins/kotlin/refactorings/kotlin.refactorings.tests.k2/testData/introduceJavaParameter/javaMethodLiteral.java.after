@@ -1,0 +1,11 @@
+class J {
+    int foo(int a, int i) {
+        return a + i;
+    }
+}
+
+class Test {
+    void test() {
+        new J().foo(1, 42);
+    }
+}
