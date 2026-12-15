@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.project.impl
 
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.project.BaseProjectDirectories
 import com.intellij.openapi.project.BaseProjectDirectoriesDiff
@@ -58,25 +59,27 @@ open class BaseProjectDirectoriesImpl(val project: Project, scope: CoroutineScop
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   private suspend fun updateTreeAndFireChanges(change: VersionedStorageChange) {
-    val oldPossibleRoots = hashSetOf<VirtualFile>()
-    val newPossibleRoots = hashSetOf<VirtualFile>()
-    processChange(change, oldPossibleRoots, newPossibleRoots)
-    if (newPossibleRoots.isEmpty() && oldPossibleRoots.isEmpty()) return
+    // A VFS rename or move changes the entity URLs before the VFS applies the event, in the same write action.
+    // The read action starts after that write action, so each URL resolves to the file at its new path.
+    val (removedDirectories, addedDirectories) = readAction {
+      val oldPossibleRoots = hashSetOf<VirtualFile>()
+      val newPossibleRoots = hashSetOf<VirtualFile>()
+      processChange(change, oldPossibleRoots, newPossibleRoots)
+      oldPossibleRoots.filterNot { dir ->
+        change.storageAfter.getVirtualFileUrlIndex()
+          .findEntitiesByVirtualFile(dir, project.workspaceModel.getVirtualFileUrlManager())
+          .any { baseDirectoryOf(it) == dir }
+      } to newPossibleRoots
+    }
+    if (removedDirectories.isEmpty() && addedDirectories.isEmpty()) return
 
     val oldRoots: Set<VirtualFile>
     val newRoots: Set<VirtualFile>
 
     synchronized(lock) {
       oldRoots = virtualFilesTree.getRoots()
-      oldPossibleRoots.forEach { dir ->
-        val stillARoot = change.storageAfter.getVirtualFileUrlIndex()
-          .findEntitiesByVirtualFile(dir, project.workspaceModel.getVirtualFileUrlManager())
-          .any { baseDirectoryOf(it) == dir }
-        if (!stillARoot) {
-          virtualFilesTree.remove(dir)
-        }
-      }
-      newPossibleRoots.forEach { virtualFilesTree.add(it) }
+      removedDirectories.forEach { virtualFilesTree.remove(it) }
+      addedDirectories.forEach { virtualFilesTree.add(it) }
       newRoots = virtualFilesTree.getRoots()
       baseDirectoriesSet = newRoots
     }
