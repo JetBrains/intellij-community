@@ -25,6 +25,10 @@ import com.intellij.xml.XmlElementDescriptor;
 import com.intellij.xml.impl.schema.AnyXmlElementDescriptor;
 import org.jetbrains.idea.maven.dom.model.MavenDomConfiguration;
 
+/**
+ * Accepts any tag inside a plugin {@code <configuration>} when the plugin has no known parameters.
+ * {@code MavenSchemaElementDescriptorProvider} gives the schema descriptor of the other tags.
+ */
 public final class MavenDomElementDescriptorProvider implements XmlElementDescriptorProvider {
   @Override
   public XmlElementDescriptor getDescriptor(XmlTag tag) {
@@ -40,6 +44,6 @@ public final class MavenDomElementDescriptorProvider implements XmlElementDescri
         }
       }
     }
-    return MavenDomElementDescriptorHolder.getInstance(tag.getProject()).getDescriptor(tag);
+    return null;
   }
 }

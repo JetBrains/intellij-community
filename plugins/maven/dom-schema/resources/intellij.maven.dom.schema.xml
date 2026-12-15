@@ -9,4 +9,8 @@
     <module name="intellij.xml.psi.impl"/>
   </dependencies>
   <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <standardResourceProvider implementation="com.intellij.maven.dom.schema.MavenSchemaProvider"/>
+    <xml.elementDescriptorProvider id="mavenSchema" implementation="com.intellij.maven.dom.schema.MavenSchemaElementDescriptorProvider"/>
+  </extensions>
 </idea-plugin>
