@@ -6,10 +6,12 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtConstructor
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtNullableType
+import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProjectionKind
 import org.jetbrains.kotlin.psi.KtProperty
@@ -22,17 +24,24 @@ import org.jetbrains.kotlin.psi.KtUserType
 object KotlinPsiDeclarationRenderer {
   fun render(declaration: KtDeclaration): String? =
     when (declaration) {
-      is KtClass ->
+      is KtClassOrObject ->
         buildString {
-          if (declaration.isAnnotation()) {
-            append("annotation ")
-          }
-          if (declaration.isInterface()) {
-            append("interface")
-          }
-          else {
-            append("class")
-          }
+            if (declaration.isAnnotation()) {
+                append("annotation ")
+            }
+            when (declaration) {
+                is KtObjectDeclaration -> {
+                    append("object ")
+                }
+
+                is KtClass if declaration.isInterface() -> {
+                    append("interface")
+                }
+
+                else -> {
+                    append("class")
+                }
+            }
 
           append(" ")
           append(declaration.name)
