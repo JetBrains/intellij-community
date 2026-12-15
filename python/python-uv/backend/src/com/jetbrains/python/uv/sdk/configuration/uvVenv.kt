@@ -83,9 +83,9 @@ private class UvEnvTarget(val pyProject: PyProject, val existing: PythonBinary?)
  * Where the uv environment for [pyProject] belongs: the root of the uv workspace it takes part in, or [pyProject]
  * itself.
  *
- * The workspace is asked about with [UV_TOOL_ID], never with the configurator's own tool id. uv declares one
- * workspace, and `uvBase` is a second entry point into the same tool rather than a second tool. Asked with `uvBase`
- * the question never matched, so a workspace member built its environment in its own directory: `uv venv` obeyed that
+ * The workspace is asked about with the uv tool, which both uv configurators share. uv declares one workspace, and
+ * `uvBase` is a second entry point into the same tool rather than a second tool. When it was asked with the old
+ * `uvBase` id, the question never matched, so a workspace member built its environment in its own directory: `uv venv` obeyed that
  * directory, `uv sync` then hoisted to the workspace root, and one workspace ended with two environments (PY-92193).
  *
  * [venvs] holds the environments of [pyProject]'s own directory, which is the wrong directory for a member. So a
@@ -96,7 +96,7 @@ private class UvEnvTarget(val pyProject: PyProject, val existing: PythonBinary?)
  * [getSdkAssociatedPyProject].
  */
 private suspend fun uvEnvTarget(pyProject: PyProject, venvs: List<PythonBinary>): UvEnvTarget? {
-  val workspaceProject = pyProject.getSdkAssociatedPyProject(UV_TOOL_ID) ?: return null
+  val workspaceProject = pyProject.getSdkAssociatedPyProject(UvPyTool.getInstance()) ?: return null
   val found = if (workspaceProject == pyProject) venvs else workspaceProject.findPythonVirtualEnvironments()
   return UvEnvTarget(workspaceProject, found.firstOrNull { it.isUvEnv() })
 }

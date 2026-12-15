@@ -1,12 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.venv.sdk.configuration
 
+import com.intellij.python.pytools.backend.PipPyTool
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.PIP_MANAGER
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.jetbrains.python.sdk.configuration.nativeHomeOf
 import com.intellij.openapi.vfs.refreshAndFindVirtualFile
 import com.intellij.platform.ide.progress.withBackgroundProgress
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.venv.createVenvAdditionalData
 import com.jetbrains.python.PyBundle
@@ -24,7 +25,6 @@ import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.EnvExists
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
-import com.jetbrains.python.sdk.configuration.VENV_TOOL_ID
 import com.jetbrains.python.sdk.configuration.findEnvOrNull
 import com.jetbrains.python.sdk.configuration.prepareSdkCreator
 import com.jetbrains.python.sdk.createSdk
@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 import kotlin.io.path.name
 
 internal class PyVenvSdkConfiguration : PyProjectSdkConfigurationExtension {
-  override val toolId: ToolId = VENV_TOOL_ID
+  override val tool: PyTool get() = PipPyTool.getInstance()
   override val potentialDependencyFiles: Set<String> = setOf(PythonSdkAdditionalData.REQUIREMENT_TXT_DEFAULT.fileName.toString(), SETUP_DOT_PY)
 
   override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? =

@@ -60,7 +60,7 @@ internal abstract class MonorepoWithUnsupportedToolsTest(project: Project) {
           assertThat(suggested.parentModule)
             .describedAs("'%s' is a member of the workspace that 'uv' declares", memberName)
             .isEqualTo(uv)
-          assertThat(suggested.accordingTo.id).isEqualTo("uv")
+          assertThat(suggested.accordingTo.value).isEqualTo("uv")
         }
         is SuggestedSdk.PyProjectIndependent, null ->
           error("'$memberName' must be a uv workspace member, got $suggested")

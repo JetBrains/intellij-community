@@ -169,8 +169,9 @@ private class UseProvidedInterpreterFix(
   override fun createActionLink(module: Module, project: Project, psiFile: PsiFile, executor: BusyGuardExecutor): ActionLink {
     return ActionLink(myCreateSdkInfo.createSdkInfo.intentionName) {
       executor.execute {
-        PyProjectTomlCollector.sdkCreatedFromNotification(myCreateSdkInfo.toolId)
-        val lifetime = suppressTipAndInspectionsFor(myModule, myCreateSdkInfo.toolId.id)
+        val tool = myCreateSdkInfo.configurator.tool.fusId
+        PyProjectTomlCollector.sdkCreatedFromNotification(tool)
+        val lifetime = suppressTipAndInspectionsFor(myModule, tool.value)
         withBackgroundProgress(project, myCreateSdkInfo.createSdkInfo.intentionName, false) {
           lifetime.use { setSdkUsingCreateSdkInfo(myModule, myCreateSdkInfo) }
         }
@@ -251,7 +252,7 @@ private fun InterpreterConfigurationError<CreateSdkNotFilesResult>.toQuickFix(mo
       when (val r = r.reason) {
         is CreateSdkNotFilesResult.NoFiles -> {
           logger.trace { "$this: Ask user as it is a heavy operation" }
-          UseProvidedInterpreterFix(module, CreateSdkInfoWithTool(r.createInfo.createSdkInfo, r.createInfo.toolId))
+          UseProvidedInterpreterFix(module, CreateSdkInfoWithTool(r.createInfo.createSdkInfo, r.createInfo.configurator))
         }
         // TODO: We've tried to configure SDK automatically, but faced an error, what should we do?
         is CreateSdkNotFilesResult.SdkCreationError -> null
@@ -264,7 +265,7 @@ private fun InterpreterConfigurationError<CreateSdkNotFilesResult>.toQuickFix(mo
 
 private suspend fun setSdkUsingCreateSdkInfo(module: Module, createSdkInfoWithTool: CreateSdkInfoWithTool) {
   withContext(Dispatchers.Default) {
-    logger.debug("Configuring sdk using ${createSdkInfoWithTool.toolId}")
+    logger.debug("Configuring sdk using ${createSdkInfoWithTool.configurator}")
 
     val sdk = when (val createSdkInfo = createSdkInfoWithTool.createSdkInfo) {
       is CreateInterpreterInfo.WillInstallTool ->
@@ -279,7 +280,7 @@ private suspend fun setSdkUsingCreateSdkInfo(module: Module, createSdkInfoWithTo
 
     // Before the waiter releases its callers, so they read the new interpreter from the snapshot.
     // The tool root sets it first, so it registers the interpreter it owns, and the module then uses that one.
-    val set = module.asPyProjectCandidate()?.getToolRootPyProject(createSdkInfoWithTool.toolId)?.setPythonInterpreter(sdk)?.getOr {
+    val set = module.asPyProjectCandidate()?.getToolRootPyProject(createSdkInfoWithTool.configurator.tool)?.setPythonInterpreter(sdk)?.getOr {
       ErrorSink().emit(it.error, module.project)
       return@withContext
     } ?: sdk
@@ -287,6 +288,6 @@ private suspend fun setSdkUsingCreateSdkInfo(module: Module, createSdkInfoWithTo
       ErrorSink().emit(it.error, module.project)
       return@withContext
     }
-    logger.debug("Successfully configured sdk using ${createSdkInfoWithTool.toolId}")
+    logger.debug("Successfully configured sdk using ${createSdkInfoWithTool.configurator}")
   }
 }

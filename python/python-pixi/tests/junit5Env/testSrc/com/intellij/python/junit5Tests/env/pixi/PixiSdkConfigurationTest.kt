@@ -8,7 +8,6 @@ import com.intellij.python.community.execService.ExecService
 import com.intellij.python.community.execService.execGetStdout
 import com.intellij.python.junit5Tests.framework.LeakedProcessReporterExtension
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
-import com.intellij.python.pixi.backend.PIXI_TOOL_ID
 import com.intellij.python.pixi.backend.PixiPyTool
 import com.intellij.python.pixi.backend.project.PixiPyProjectManager
 import com.intellij.python.pixi.backend.sdk.PixiSdkConfiguration
@@ -179,7 +178,7 @@ internal class PixiSdkConfigurationTest {
         val registry = PythonInterpreterRegistry.getInstance(projectFixture.get())
         try {
           val options = PyProjectSdkConfigurationExtension.findAllSorted(child, emptyList())
-          assertThat(options.map { it.toolId }).containsExactly(PIXI_TOOL_ID)
+          assertThat(options.map { it.configurator.tool }).containsExactly(PixiPyTool.getInstance())
           assertThat(options.single().createSdkInfo).isInstanceOf(CreateInterpreterInfo.ExistingEnv::class.java)
           assertThat(child.baseDir.resolve(".pixi/envs/default")).doesNotExist()
           assertThat(registry.interpreters(child)).isEmpty()
@@ -196,7 +195,7 @@ internal class PixiSdkConfigurationTest {
           assertThat(child.baseDir.resolve(".pixi")).doesNotExist()
 
           val existing = PyProjectSdkConfigurationExtension.findAllSorted(child, emptyList())
-          assertThat(existing.map { it.toolId }).containsExactly(PIXI_TOOL_ID)
+          assertThat(existing.map { it.configurator.tool }).containsExactly(PixiPyTool.getInstance())
           assertThat(existing.single().createSdkInfo).isInstanceOf(CreateInterpreterInfo.ExistingEnv::class.java)
           assertThat(registry.interpreters(child)).isEmpty()
           assertThat(registry.interpreters(parent)).containsExactly(interpreter)

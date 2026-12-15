@@ -10,6 +10,7 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.backend.PyTool
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.project
@@ -50,10 +51,10 @@ interface PyProjectSdkConfigurationExtension {
     private val CONCURRENCY_LIMIT = Semaphore(permits = 5)
 
     /**
-     * Tool IDs of all the registered configurators.
+     * The registered configurators, in the order of the extension point.
      */
-    val toolIds: List<ToolId>
-      get() = EP_NAME.extensionsIfPointIsRegistered.map { it.toolId }
+    val configurators: List<PyProjectSdkConfigurationExtension>
+      get() = EP_NAME.extensionsIfPointIsRegistered
 
     /**
      * Dependency files that are supported by all the registered configurators.
@@ -63,11 +64,6 @@ interface PyProjectSdkConfigurationExtension {
         result += configurator.potentialDependencyFiles
         result
       }
-
-    /**
-     * EPs associated by tool id
-     */
-    fun createMap(): Map<ToolId, PyProjectSdkConfigurationExtension> = EP_NAME.extensionList.associateBy { it.toolId }
 
     /**
      * The configurators for [pyProject] as [PySdkConfiguratorsCache] last found them, probing only when it has no recent
@@ -109,7 +105,7 @@ interface PyProjectSdkConfigurationExtension {
     suspend fun findAllSorted(pyProject: PyProject, venvs: List<PythonBinary>): List<CreateSdkInfoWithTool> {
       val offered = EP_NAME.extensionsIfPointIsRegistered
         .concurrentMapNotNull { e ->
-          e.checkEnvironmentAndPrepareSdkCreator(pyProject, venvs)?.let { e to CreateSdkInfoWithTool(it, e.toolId) }
+          e.checkEnvironmentAndPrepareSdkCreator(pyProject, venvs)?.let { e to CreateSdkInfoWithTool(it, e) }
         }
       // A configurator that owns this project's setup leaves no room for the others — see [isExclusiveFor]. Only one
       // that actually offered something can claim it, so a tool that is missing from the machine blanks no list.
@@ -130,7 +126,11 @@ interface PyProjectSdkConfigurationExtension {
     }
   }
 
-  val toolId: ToolId
+  /**
+   * The tool that manages the environments that this configurator makes. Two configurators can share one tool, so the
+   * tool does not identify a configurator.
+   */
+  val tool: PyTool
   val potentialDependencyFiles: Set<String>
 
   /**
@@ -179,8 +179,9 @@ interface PyProjectSdkConfigurationExtension {
    * Prepares a creator that makes the environment of [key] again, for a project whose interpreter library entry names
    * [key] while its environment is gone. [pyProject] is the owner of [key], see [PythonInterpreterKey.ownerDir], so the
    * interpreter that the creator makes has the key that the entry names. Only the manager of the ref of [key] knows what
-   * the ref means, so a configurator answers only for its own manager, and `null` otherwise. It is asked only when the
-   * tool of the manager is installed. Like [checkEnvironmentAndPrepareSdkCreator], it creates nothing itself.
+   * the ref means, so a configurator answers only for its own manager, and `null` otherwise. On a machine without the
+   * tool of the manager, it answers the offer to install the tool, see [suggestToolInstallationFor]. Like
+   * [checkEnvironmentAndPrepareSdkCreator], it creates nothing itself.
    */
   @CheckReturnValue
   suspend fun prepareSdkCreatorFor(pyProject: PyProject, key: PythonInterpreterKey): CreateInterpreterInfo? = null
@@ -203,9 +204,9 @@ suspend fun nativeHomeOf(key: PythonInterpreterKey): Path? {
 }
 
 /**
- * [createSdkInfo] with [toolId] that created it
+ * [createSdkInfo] with the [configurator] that gave it.
  */
-data class CreateSdkInfoWithToolBase<T>(val createSdkInfo: T, val toolId: ToolId)
+data class CreateSdkInfoWithToolBase<T>(val createSdkInfo: T, val configurator: PyProjectSdkConfigurationExtension)
 typealias CreateSdkInfoWithTool = CreateSdkInfoWithToolBase<CreateInterpreterInfo>
 
 

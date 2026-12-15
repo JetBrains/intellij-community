@@ -147,6 +147,7 @@ import com.jetbrains.python.sdk.updateInterpreterFacts
 import com.jetbrains.python.sdk.withSdkConfigurationLock
 import fleet.rpc.remoteApiDescriptor
 import org.jetbrains.annotations.Nls
+import org.jetbrains.annotations.NonNls
 import java.nio.file.Path
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
@@ -669,10 +670,10 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     // a project that already had an interpreter the whole "Shortcuts" section (PY-91871).
     if (workspace.root.interpreter != null) return emptyList()
     // Every setup option the IDE can offer for this module (the same set the "no interpreter configured" inspection
-    // ranks), sorted best-first. A single tool can have several configurators with distinct tool ids but the same
-    // suggestion (e.g. uv's "uv" and "uvBase" both offer "Set up uv environment"), so collapse by the visible label and
-    // keep the first (best-sorted) — its tool id drives selection. Each row runs that option
-    // (EvoRowAction.Autoconfigure(toolId) → autoconfigureInterpreter).
+    // ranks), sorted best-first. A single tool can have several configurators with the same suggestion (e.g. uv's "uv"
+    // and "uvBase" both offer "Set up uv environment"), so collapse by the visible label and keep the first
+    // (best-sorted) — its configurator drives selection. Each row runs that option
+    // (EvoRowAction.Autoconfigure(configurator) → autoconfigureInterpreter).
     // The cached probe: the widget re-reads this whenever the project model ticks, and each configurator answers by
     // running its tool — one project open used to mean several `poetry check --lock` runs.
     return setupOptionsOf(workspace, fresh = false).distinctBy { it.createSdkInfo.intentionName }
@@ -682,7 +683,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
           // Rank by position, best-first (as the old Autoconfigure node did): only the top option gets a full star.
           icon = AUTOCONFIG_RATING_ICONS.getOrElse(index) { AllIcons.Ide.Rating1 }.rpcId(),
           kind = EvoLeafKind.SELECT_ENV,
-          action = EvoRowAction.Autoconfigure(option.toolId.id),
+          action = EvoRowAction.Autoconfigure(option.configuratorId),
         )
       }
   }
@@ -787,7 +788,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
                                                                                                     pyProjectKey))
     val workspace = target.workspace
     val fileSystem = eelFileSystem(workspace)
-    if (ref is EvoRowAction.Autoconfigure) return autoconfigureInterpreter(workspace, fileSystem, ref.toolId)
+    if (ref is EvoRowAction.Autoconfigure) return autoconfigureInterpreter(workspace, fileSystem, ref.configurator)
     // The whole create-or-select + apply runs under the SDK-configuration lock, which serializes concurrent
     // configuration and (via withBackgroundProgress) shows a visible task; the widget spinners on the same lock
     // (see isSdkConfigurationInProgress). The tool creators' own withProgressText steps attach to that progress.
@@ -1046,13 +1047,13 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     setOnWorkspace(pythonInterpreter)
 
   /**
-   * Runs the setup option [toolId] (a "Shortcuts" row) for the module — the same work the "no interpreter configured"
+   * Runs the setup option of the configurator [configuratorId] (a "Shortcuts" row) for the module — the same work the "no interpreter configured"
    * inspection's fix does. The option is re-resolved (its `sdkCreator` can't cross RPC): an existing/creatable env is
    * created and applied; a not-yet-installed tool is installed first (then the env is created in the same click if it
    * became available). Runs under the SDK-configuration lock (so the widget spinner shows and the resulting
    * `rootsChanged` refreshes it); the lock is held once here, so the tool creators must not take it themselves.
    */
-  private suspend fun autoconfigureInterpreter(workspace: EvoWorkspace, fileSystem: EelFileSystem, toolId: String): EvoSelectResultDto {
+  private suspend fun autoconfigureInterpreter(workspace: EvoWorkspace, fileSystem: EelFileSystem, configuratorId: String): EvoSelectResultDto {
     // The module [listShortcuts] built the row from, so the row runs where it was offered.
     val module = workspace.module
     return withSdkConfigurationLock(workspace.project) {
@@ -1060,11 +1061,11 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
       // like a click that failed — the row is gone and no environment was made for it.
       // The stored entry, because the snapshot may not hold one that another writer set under this lock a moment ago.
       module.readStoredInterpreter()?.let {
-        LOG.info("Evo: '$toolId' for '${module.name}' did nothing, because '${it.ref}' was configured meanwhile")
+        LOG.info("Evo: '$configuratorId' for '${module.name}' did nothing, because '${it.ref}' was configured meanwhile")
         return@withSdkConfigurationLock EvoSelectResultDto.Ok
       }
-      val option = setupOptionsOf(workspace, fresh = true).firstOrNull { it.toolId.id == toolId }
-                   ?: return@withSdkConfigurationLock optionGoneError(toolId, module)
+      val option = setupOptionsOf(workspace, fresh = true).firstOrNull { it.configuratorId == configuratorId }
+                   ?: return@withSdkConfigurationLock optionGoneError(configuratorId, module)
       when (val info = option.createSdkInfo) {
         is CreateInterpreterInfo.ExistingEnv, is CreateInterpreterInfo.WillCreateEnv -> {
           workspace.applyAutoconfigOption(option).getOr { return@withSdkConfigurationLock it.error.toSelectError(workspace.project) }
@@ -1073,16 +1074,16 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
         is CreateInterpreterInfo.WillInstallTool -> {
           // The option's tool isn't installed: install it (like the inspection's install fix), then re-resolve and,
           // if the option became creatable, create & apply the env in the same click.
-          val tool = PyTool.findByPackageName(info.toolToInstall) ?: return@withSdkConfigurationLock optionGoneError(toolId, module)
+          val tool = PyTool.findByPackageName(info.toolToInstall) ?: return@withSdkConfigurationLock optionGoneError(configuratorId, module)
           val installed = tool.performToolInstallation(fileSystem.eelDescriptor.toEelApi())
             .getOr { return@withSdkConfigurationLock it.error.toSelectError(workspace.project) }
           info.pathPersister(installed)
           // The tool exists now, so every cached answer that was computed without it is wrong — drop this project's,
           // the way `pathPersister` just dropped the executable-detection one.
           PyProjectSdkConfigurationExtension.invalidateCached(workspace.pyProject)
-          // An unavailable entry has one option, whose tool id can differ from the id of the installation row.
+          // An unavailable entry has one option, whose configurator can differ from the one of the installation row.
           val options = setupOptionsOf(workspace, fresh = true)
-          (options.firstOrNull { it.toolId.id == toolId } ?: options.singleOrNull()?.takeIf { workspace.root.entryKey != null })?.let {
+          (options.firstOrNull { it.configuratorId == configuratorId } ?: options.singleOrNull()?.takeIf { workspace.root.entryKey != null })?.let {
             workspace.applyAutoconfigOption(it)
               .getOr { failure -> return@withSdkConfigurationLock failure.error.toSelectError(workspace.project) }
           }
@@ -1096,11 +1097,11 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
    * The failure for a "Shortcuts" row whose option the re-resolve no longer finds.
    *
    * The row was built from a cached probe, so the project can have changed under it. Nothing ran, so there is no tool
-   * output to show and no [ErrorSink] to report to. The log line names the tool, which the one-line widget error
-   * cannot.
+   * output to show and no [ErrorSink] to report to. The log line names the configurator, which the one-line widget
+   * error cannot.
    */
-  private fun optionGoneError(toolId: String, module: Module): EvoSelectResultDto.Error {
-    LOG.warn("Evo: '$toolId' no longer offers to set up '${module.name}'")
+  private fun optionGoneError(configuratorId: String, module: Module): EvoSelectResultDto.Error {
+    LOG.warn("Evo: '$configuratorId' no longer offers to set up '${module.name}'")
     return EvoSelectResultDto.Error(PySdkBundle.message("evolution.error.select.failed"))
   }
 
@@ -1125,7 +1126,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     // A tool root outside the widget's own workspace (a differently-scoped tool) still gets the SDK, as before. The
     // widget's workspace is tool-agnostic, so a tool that declares another root is not covered by [EvoWorkspace].
     val applied = applySdk(sdk).getOr { return it }
-    pyProject.getToolRootPyProject(option.toolId)?.setPythonInterpreter(applied, waitForSnapshot = false)?.getOr { return it }
+    pyProject.getToolRootPyProject(option.configurator.tool)?.setPythonInterpreter(applied, waitForSnapshot = false)?.getOr { return it }
     // Same continuity argument as in doSelectInterpreter: a "Shortcuts" row configures an interpreter too, and the
     // `python.sdk.configuration` events these options already emit describe the env creation, not the SDK that landed.
     PythonNewInterpreterAddedCollector.logPythonNewInterpreterAdded(applied, isPreviouslyConfigured = false)
@@ -1478,3 +1479,6 @@ private val EvoTarget.toolsEnabled: Boolean
 /** Owns the project-level parent scope for the widget's per-tree root coroutines, so they are never unparented. */
 @Service(Service.Level.PROJECT)
 private class EvoWidgetTraceScope(val scope: CoroutineScope)
+
+/** The id that a "Shortcuts" row names its option by, see [EvoRowAction.Autoconfigure.configurator]. */
+private val CreateSdkInfoWithTool.configuratorId: @NonNls String get() = configurator.javaClass.name

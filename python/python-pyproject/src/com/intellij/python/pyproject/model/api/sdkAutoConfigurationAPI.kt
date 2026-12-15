@@ -3,7 +3,7 @@ package com.intellij.python.pyproject.model.api
 import com.intellij.openapi.module.Module
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.jetbrains.python.project.PyProject
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.common.FusId
 import com.intellij.python.pyproject.model.internal.SdkSetupCallBack
 import com.intellij.python.pyproject.model.internal.autoConfigureSdk
 import com.jetbrains.python.errorProcessing.PyError
@@ -14,7 +14,7 @@ import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithToolBase
 
 /**
  *
- * An instruction to configure SDK for [pyProject] using [toolId].
+ * An instruction to configure SDK for [pyProject] using [tool].
  * [autoConfigureSdk] follows this instruction, but do not call it, use:
  * * [autoConfigureSdkCompletely]
  * * [autoConfigureSdkExistingOnly]
@@ -23,7 +23,8 @@ import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithToolBase
  * None of them creates an interpreter for an untrusted project: they return [InterpreterConfigurationResult.NotConfigured].
  */
 sealed class SdkForModuleConfigInstruction(val pyProject: PyProject) {
-  abstract val toolId: ToolId
+  /** The tool that manages the interpreter that this instruction configures. */
+  abstract val tool: FusId
 
   /** The module the SDK is written to. The project model stores an SDK per module. */
   internal val module: Module get() = pyProject.residesOnModule
@@ -33,13 +34,13 @@ sealed class SdkForModuleConfigInstruction(val pyProject: PyProject) {
    */
   class CreateSdkInfoWrapper internal constructor(pyProject: PyProject, val createSdkInfoWithTool: CreateSdkInfoWithTool) :
     SdkForModuleConfigInstruction(pyProject) {
-    override val toolId: ToolId = createSdkInfoWithTool.toolId
+    override val tool: FusId get() = createSdkInfoWithTool.configurator.tool.fusId
   }
 
   /**
    * Should use the same interpreter as [parent]
    */
-  class SameAs internal constructor(pyProject: PyProject, val parent: PyProject, override val toolId: ToolId) :
+  class SameAs internal constructor(pyProject: PyProject, val parent: PyProject, override val tool: FusId) :
     SdkForModuleConfigInstruction(pyProject) {
     init {
       check(parent != pyProject) { "$parent can't be parent of itself" }
@@ -56,7 +57,7 @@ suspend fun SdkForModuleConfigInstruction.autoConfigureSdkDoNotCreateFiles(): In
     when (val r = infoWithCreator.createSdkInfo) {
       is CreateInterpreterInfo.ExistingEnv -> SdkSetupCallBack.Accepted { CreateSdkNotFilesResult.SdkCreationError(it) }
       is CreateInterpreterInfo.WillCreateEnv -> {
-        val willCreateEnv = CreateSdkInfoWithToolBase(r, infoWithCreator.toolId)
+        val willCreateEnv = CreateSdkInfoWithToolBase(r, infoWithCreator.configurator)
         SdkSetupCallBack.Denied(CreateSdkNotFilesResult.NoFiles(willCreateEnv))
       }
     }

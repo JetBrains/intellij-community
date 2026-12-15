@@ -3,7 +3,7 @@ package com.jetbrains.python.sdk.add.v2
 
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.module.Module
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.backend.PyTool
 import com.jetbrains.python.errorProcessing.ErrorSink
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
@@ -12,7 +12,8 @@ import javax.swing.Icon
 /** Describes an environment manager in the Add Interpreter user interface. */
 @ApiStatus.Internal
 interface PythonEnvironmentManager {
-  val toolId: ToolId
+  /** The tool of this manager. Its `fusId` names a manager that is no [PythonSupportedEnvironmentManagers] constant. */
+  val tool: PyTool
   val displayName: @Nls String
   val icon: Icon
   val order: Int
@@ -56,8 +57,8 @@ internal class PythonAddInterpreterProviders(
   private val providers: List<PythonAddInterpreterProvider> = PythonAddInterpreterProvider.EP_NAME.extensionList,
 ) {
   init {
-    val duplicate = providers.groupingBy { it.manager.toolId }.eachCount().entries.firstOrNull { it.value > 1 }?.key
-    require(duplicate == null) { "Duplicate Add Interpreter provider ID: ${duplicate?.id}" }
+    val duplicate = providers.groupingBy { it.manager.tool.fusId }.eachCount().entries.firstOrNull { it.value > 1 }?.key
+    require(duplicate == null) { "Duplicate Add Interpreter provider ID: ${duplicate?.value}" }
   }
 
   fun providersFor(

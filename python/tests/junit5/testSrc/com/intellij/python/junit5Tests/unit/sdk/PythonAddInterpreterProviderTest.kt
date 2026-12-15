@@ -3,7 +3,8 @@ package com.intellij.python.junit5Tests.unit.sdk
 
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.observable.properties.PropertyGraph
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.backend.PyTool
+import com.jetbrains.python.packaging.PyPackageName
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.ui.EmptyIcon
 import com.jetbrains.python.allure.Layers
@@ -50,7 +51,7 @@ internal class PythonAddInterpreterProviderTest {
     val previous = keys.associateWith(properties::getValue)
     try {
       navigator.saveLastState()
-      if (storedToolId) properties.setValue(PythonNewEnvironmentDialogNavigator.FAV_MANAGER, manager.toolId.id)
+      if (storedToolId) properties.setValue(PythonNewEnvironmentDialogNavigator.FAV_MANAGER, manager.tool.fusId.value)
       navigator.newEnvManager.set(PythonSupportedEnvironmentManagers.CONDA)
       navigator.existingEnvManager.set(PythonSupportedEnvironmentManagers.CONDA)
 
@@ -76,7 +77,9 @@ internal class PythonAddInterpreterProviderTest {
 
   private fun provider(id: String, order: Int) = object : PythonAddInterpreterProvider {
     override val manager = object : PythonEnvironmentManager {
-      override val toolId = ToolId(id)
+      override val tool: PyTool = object : PyTool {
+        override val packageName: PyPackageName = PyPackageName.from(id)
+      }
       override val displayName = id
       override val icon = EmptyIcon.ICON_16
       override val order = order

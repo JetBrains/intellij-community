@@ -12,7 +12,6 @@ import com.intellij.python.pytools.common.FusId
 import com.intellij.python.sdk.backend.PIP_MANAGER
 import com.intellij.python.uv.backend.PyUvBundle
 import com.intellij.python.uv.backend.UvPyTool
-import com.intellij.python.uv.common.UV_TOOL_ID
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKeyAppLevel
 import com.intellij.testFramework.junit5.TestApplication
@@ -49,5 +48,5 @@ internal class UvEnvCreatorForEntryTest {
   }
 
   private suspend fun intentionOf(manager: FusId, envRef: String): String? =
-    recreateIntentionOf(UV_TOOL_ID, pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
+    recreateIntentionOf(UvPyTool.getInstance(), pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
 }

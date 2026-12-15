@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.uv
 
-import com.intellij.python.uv.common.UV_TOOL_ID
+import com.intellij.python.uv.backend.UvPyTool
 import com.intellij.util.FileName
 import com.jetbrains.python.impl.getSdkAssociatedPyProject
 import com.jetbrains.python.project.PyProject
@@ -17,4 +17,4 @@ val UV_LOCK: FileName = FileName("uv.lock")
  * and not from its own directory, which holds no lock. Read from the member alone, the lock of a synchronized
  * workspace looked absent, and the uv configurator then declined every member of it (PY-92193).
  */
-suspend fun findUvLock(pyProject: PyProject): Path? = pyProject.getSdkAssociatedPyProject(UV_TOOL_ID)?.resolveFile(UV_LOCK)
+suspend fun findUvLock(pyProject: PyProject): Path? = pyProject.getSdkAssociatedPyProject(UvPyTool.getInstance())?.resolveFile(UV_LOCK)

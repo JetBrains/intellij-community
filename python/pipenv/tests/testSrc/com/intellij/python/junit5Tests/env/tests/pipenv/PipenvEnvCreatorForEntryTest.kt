@@ -16,7 +16,6 @@ import com.intellij.testFramework.junit5.RegistryKeyAppLevel
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
-import com.jetbrains.python.sdk.configuration.PIPENV_TOOL_ID
 import com.jetbrains.python.sdk.pipenv.PIPENV_DEFAULT_ENV_REF
 import kotlin.io.path.pathString
 import org.assertj.core.api.Assertions.assertThat
@@ -65,5 +64,5 @@ internal class PipenvEnvCreatorForEntryTest {
   }
 
   private suspend fun intentionOf(manager: FusId, envRef: String): String? =
-    recreateIntentionOf(PIPENV_TOOL_ID, pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
+    recreateIntentionOf(PipEnvPyTool.getInstance(), pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
 }

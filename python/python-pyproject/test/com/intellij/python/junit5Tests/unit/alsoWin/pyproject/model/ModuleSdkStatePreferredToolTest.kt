@@ -4,7 +4,8 @@ package com.intellij.python.junit5Tests.unit.alsoWin.pyproject.model
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.project.modules
 import com.intellij.openapi.util.Disposer
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.backend.PyTool
+import com.jetbrains.python.packaging.PyPackageName
 import com.intellij.python.junit5Tests.framework.PyDefaultTestApplication
 import com.intellij.python.pyproject.model.api.ModuleSdkState
 import com.intellij.python.pyproject.model.api.SdkForModuleConfigInstruction
@@ -48,11 +49,16 @@ internal abstract class ModuleSdkStatePreferredToolTest {
    * Answers with an environment to create, named [intentionName]. Not an `ExistingEnv`: an existing environment comes
    * first whatever the toml names, so the test would pass for the wrong reason.
    */
-  private class AnsweringConfigurator(override val toolId: ToolId, private val intentionName: String) : PyProjectSdkConfigurationExtension {
+  private class AnsweringConfigurator(override val tool: PyTool, private val intentionName: String) : PyProjectSdkConfigurationExtension {
     override val potentialDependencyFiles: Set<String> = emptySet()
 
     override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? =
       prepareSdkCreator({ EnvCheckerResult.EnvNotFound(intentionName) }) { { Result.localizedError("never created") } }
+  }
+
+  /** A tool whose `fusId` is [name]. Only the `fusId` matters here. */
+  private fun fakeTool(name: String): PyTool = object : PyTool {
+    override val packageName: PyPackageName = PyPackageName.from(name)
   }
 
   @Test
@@ -78,8 +84,8 @@ internal abstract class ModuleSdkStatePreferredToolTest {
         fail("the toml declares a tool, so the module must be pyproject-managed, got $suggested")
     }
 
-    val other = AnsweringConfigurator(ToolId("other"), OTHER_TOOL)
-    val declared = AnsweringConfigurator(declaredTool, DECLARED_TOOL)
+    val other = AnsweringConfigurator(fakeTool("other"), OTHER_TOOL)
+    val declared = AnsweringConfigurator(fakeTool(declaredTool.value), DECLARED_TOOL)
     val disposable = Disposer.newDisposable()
     try {
       // The other tool comes first on the point, so only the toml can put the declared tool first.
@@ -97,7 +103,7 @@ internal abstract class ModuleSdkStatePreferredToolTest {
             fail("the configurators answered, so the instruction should wrap an answer, got $instruction")
         }
       }
-      assertThat(answer.toolId).isEqualTo(declaredTool)
+      assertThat(answer.configurator).isSameAs(declared)
       assertThat(answer.createSdkInfo.intentionName).isEqualTo(DECLARED_TOOL)
     }
     finally {

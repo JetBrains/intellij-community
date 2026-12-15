@@ -1,10 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.uv.sdk.configuration
 
+import com.jetbrains.python.sdk.configuration.suggestToolInstallationFor
+import com.intellij.python.pytools.backend.PyTool
 import com.jetbrains.python.sdk.configuration.nativeHomeOf
 import com.intellij.python.sdk.backend.resolveHomeEnvRef
 import com.intellij.python.sdk.backend.PythonInterpreterKey
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.PyProjectToml
 import com.intellij.python.pyproject.safeGet
@@ -13,7 +14,6 @@ import kotlinx.coroutines.withContext
 import org.apache.tuweni.toml.TomlTable
 import com.intellij.python.pytools.backend.PyExecutableCache
 import com.intellij.python.uv.backend.UvPyTool
-import com.intellij.python.uv.common.UV_TOOL_ID
 import com.intellij.python.uv.backend.PyUvBundle
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.project.PyProject
@@ -27,7 +27,7 @@ import com.jetbrains.python.uv.findUvLock
 import java.nio.file.Path
 
 internal class PyUvSdkConfiguration : PyProjectSdkConfigurationExtension {
-  override val toolId: ToolId = UV_TOOL_ID
+  override val tool: PyTool get() = UvPyTool.getInstance()
   override val potentialDependencyFiles: Set<String> = setOf(PY_PROJECT_TOML)
 
   override suspend fun isExclusiveFor(pyProject: PyProject): Boolean = uvOwnsSetupOf(pyProject)
@@ -81,6 +81,8 @@ internal class PyUvSdkConfiguration : PyProjectSdkConfigurationExtension {
   /** A uv environment that the entry places at its home, see [resolveHomeEnvRef]. A home that is there gives nothing. */
   override suspend fun prepareSdkCreatorFor(pyProject: PyProject, key: PythonInterpreterKey): CreateInterpreterInfo? {
     if (key.ref.manager != UvPyTool.getInstance().fusId) return null
+    // A machine without the tool gets the offer to install it.
+    suggestToolInstallationFor(pyProject, key.ref)?.let { return it }
     val home = nativeHomeOf(key) ?: return null
     return prepareSdkCreator(
       { EnvCheckerResult.EnvNotFound(PyUvBundle.message("sdk.recreate.uv.environment", home.fileName)) }

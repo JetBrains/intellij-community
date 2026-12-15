@@ -254,7 +254,7 @@ internal class PythonAddCustomInterpreter<P : PathHolder>(
     }
 
     val tool = (newInterpreterCreators.keys + existingInterpreterSelectors.keys)
-      .singleOrNull { it.toolId == createSdkInfoWithTool.toolId } ?: return
+      .singleOrNull { it.tool == createSdkInfoWithTool.configurator.tool } ?: return
     if (tool in configurators) {
       manager.set(tool)
     }

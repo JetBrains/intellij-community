@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.conda.sdk.configuration
 
+import com.jetbrains.python.sdk.configuration.suggestToolInstallationFor
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.openapi.vfs.findPsiFile
 import com.intellij.openapi.application.readAction
@@ -22,7 +24,6 @@ import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.ide.progress.withBackgroundProgress
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.community.execService.BinOnEel
 import com.intellij.python.community.impl.conda.CondaPyTool
 import com.intellij.python.community.impl.conda.environmentYml.CondaEnvironmentYmlSdkUtils
@@ -54,7 +55,6 @@ import com.jetbrains.python.sdk.add.v2.toFileSystem
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.jetbrains.python.sdk.conda.createCondaSdkAlongWithNewEnv
 import com.jetbrains.python.sdk.conda.createCondaSdkFromExistingEnvironment
-import com.jetbrains.python.sdk.configuration.CONDA_TOOL_ID
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
@@ -80,7 +80,7 @@ import kotlin.io.path.pathString
  */
 internal class PyEnvironmentYmlSdkConfiguration : PyProjectSdkConfigurationExtension {
 
-  override val toolId: ToolId = CONDA_TOOL_ID
+  override val tool: PyTool get() = CondaPyTool.getInstance()
 
   override val potentialDependencyFiles: Set<String> = CondaEnvironmentYmlSdkUtils.envFileNames
 
@@ -143,6 +143,8 @@ internal class PyEnvironmentYmlSdkConfiguration : PyProjectSdkConfigurationExten
    */
   override suspend fun prepareSdkCreatorFor(pyProject: PyProject, key: PythonInterpreterKey): CreateInterpreterInfo? {
     if (key.ref.manager != CondaPyTool.getInstance().fusId) return null
+    // A machine without the tool gets the offer to install it.
+    suggestToolInstallationFor(pyProject, key.ref)?.let { return it }
     when (key.ref.mode) {
       PyInterpreterRef.Mode.Native -> Unit
       is PyInterpreterRef.Mode.Target -> return null

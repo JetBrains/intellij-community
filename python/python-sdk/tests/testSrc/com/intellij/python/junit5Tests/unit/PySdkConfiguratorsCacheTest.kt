@@ -1,13 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit
 
+import com.jetbrains.python.packaging.PyPackageName
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -66,7 +67,9 @@ internal class PySdkConfiguratorsCacheTest {
 
   private val countingConfigurator by extensionPointFixture(PyProjectSdkConfigurationExtension.EP_NAME) {
     object : PyProjectSdkConfigurationExtension {
-      override val toolId: ToolId = ToolId("counting-test-tool")
+      override val tool: PyTool = object : PyTool {
+        override val packageName: PyPackageName = PyPackageName.from("counting-test-tool")
+      }
       override val potentialDependencyFiles: Set<String> = emptySet()
 
       override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo {

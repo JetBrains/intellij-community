@@ -1,6 +1,5 @@
 package com.intellij.python.pyproject.model.api
 
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.internal.getModuleSdkStateImpl
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -49,8 +48,6 @@ suspend fun <T : Any> PyProject.configureSdkIfNeeded(onNoSdk: suspend SdkForModu
  * Suspends until the project model is fully loaded before checking, so it is safe to call during startup without
  * risking a false positive from a stale SDK table.
  *
- * For multiple calls, pull [configuratorsByTool] up not to create it each time.
- *
  * ```kotlin
  * when(val r = pyProject.getModuleSdkState()) {
  *  is ModuleSdkState.HasSdk -> r.interpreter....
@@ -60,14 +57,15 @@ suspend fun <T : Any> PyProject.configureSdkIfNeeded(onNoSdk: suspend SdkForModu
  * If you only want to configure an interpreter if it doesn't exist, see [configureSdkIfNeeded]
  */
 suspend fun PyProject.getModuleSdkState(
-  configuratorsByTool: Map<ToolId, PyProjectSdkConfigurationExtension> = PyProjectSdkConfigurationExtension.createMap(),
+  /** The configurators that may make a gone environment of an unavailable interpreter again. */
+  configurators: List<PyProjectSdkConfigurationExtension> = PyProjectSdkConfigurationExtension.configurators,
   /**
    * Re-probe the configurators instead of reusing the shared cache. Only for a caller whose answer must be true at this
    * instant — one running under the SDK-configuration lock, where a sibling module may have been configured a moment
    * ago. Everything else wants the default: the probe runs the project's tools.
    */
   fresh: Boolean = false,
-): ModuleSdkState = getModuleSdkStateImpl(configuratorsByTool, fresh)
+): ModuleSdkState = getModuleSdkStateImpl(configurators, fresh)
 
 /**
  * Result for [getModuleSdkState]: an interpreter, an interpreter that is unavailable, or a suggestion to configure one

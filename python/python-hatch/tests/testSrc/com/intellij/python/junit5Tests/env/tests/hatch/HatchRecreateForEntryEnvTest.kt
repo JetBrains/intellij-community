@@ -15,7 +15,6 @@ import com.jetbrains.python.allure.Layers
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.python.hatch.HatchPyTool
-import com.intellij.python.hatch.impl.HATCH_TOOL_ID
 import com.intellij.python.junit5Tests.framework.entryKeyOf
 import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase
 import com.intellij.python.junit5Tests.framework.env.PythonBinaryPath
@@ -59,7 +58,7 @@ internal class HatchRecreateForEntryEnvTest {
       writeToml("test")
       val key = entryKeyOf(pyProject, HatchPyTool.getInstance().fusId, "test")
 
-      val interpreter = recreateEnvironmentFor(HATCH_TOOL_ID, pyProject, key)
+      val interpreter = recreateEnvironmentFor(HatchPyTool.getInstance(), pyProject, key)
       try {
         assertNamedByEntry(interpreter, key)
         assertThat(pyProject.baseDir.resolve(".hatch").resolve("test")).isDirectory()
@@ -84,7 +83,7 @@ internal class HatchRecreateForEntryEnvTest {
       pyProject.residesOnModule.writeInterpreterEntryForTests(key, "Python 3.14.0", listOf(originalDir.resolve("src").toString()))
 
       val offer = recreateOfferOf(pyProject.getModuleSdkState(fresh = true))
-      assertThat(offer.toolId).isEqualTo(HATCH_TOOL_ID)
+      assertThat(offer.configurator.tool).isEqualTo(HatchPyTool.getInstance())
       val creator = offer.createSdkInfo
       check(creator is CreateInterpreterInfo.WillCreateEnv) { "A gone environment is made, so the offer writes files, got $creator" }
       assertThat(pyProject.baseDir.resolve(".hatch").resolve("default"))

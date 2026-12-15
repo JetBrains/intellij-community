@@ -16,7 +16,6 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.sdk.configuration.CONDA_TOOL_ID
 import kotlin.io.path.pathString
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -63,5 +62,5 @@ internal class CondaEnvCreatorForEntryTest {
   }
 
   private suspend fun intentionOf(manager: FusId, envRef: String): String? =
-    recreateIntentionOf(CONDA_TOOL_ID, pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
+    recreateIntentionOf(CondaPyTool.getInstance(), pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
 }

@@ -6,7 +6,6 @@ import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.allure.Layers
 import com.intellij.python.hatch.HatchPyTool
 import com.intellij.python.hatch.PyHatchBundle
-import com.intellij.python.hatch.impl.HATCH_TOOL_ID
 import com.intellij.python.junit5Tests.framework.entryKeyOf
 import com.intellij.python.junit5Tests.framework.pyModuleFixture
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
@@ -43,5 +42,5 @@ internal class HatchEnvCreatorForEntryTest {
   }
 
   private suspend fun intentionOf(manager: FusId, envRef: String): String? =
-    recreateIntentionOf(HATCH_TOOL_ID, pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
+    recreateIntentionOf(HatchPyTool.getInstance(), pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
 }

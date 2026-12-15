@@ -55,7 +55,7 @@ internal class CondaEnvironmentYmlProjectSdkConfigurationTest {
     val createSdkInfo = PyProjectSdkConfigurationExtension.findAllSorted(pyProjectFixture.get()).first()
 
     assertNotNull(createSdkInfo, "Expected conda SDK configuration extension to be found")
-    assertEquals(createSdkInfo.toolId.id, "Conda", "Expected to use Conda tool for sdk configuration")
+    assertEquals(createSdkInfo.configurator.tool.fusId.value, "conda", "Expected to use Conda tool for sdk configuration")
   }
 
   @Test
@@ -91,6 +91,6 @@ internal class CondaEnvironmentYmlProjectSdkConfigurationTest {
     val createSdkInfo = PyProjectSdkConfigurationExtension.findAllSorted(pyProjectFixture.get()).first()
 
     assertNotNull(createSdkInfo, "Expected conda SDK configuration extension to be found after deleting .venv")
-    assertEquals(createSdkInfo.toolId.id, "Conda", "Expected to use Conda tool for sdk configuration after deleting .venv")
+    assertEquals(createSdkInfo.configurator.tool.fusId.value, "conda", "Expected to use Conda tool for sdk configuration after deleting .venv")
   }
 }

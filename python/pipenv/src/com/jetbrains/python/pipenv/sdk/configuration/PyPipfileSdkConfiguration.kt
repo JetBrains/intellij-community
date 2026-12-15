@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.pipenv.sdk.configuration
 
+import com.jetbrains.python.sdk.configuration.suggestToolInstallationFor
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.resolvePythonHome
 import com.intellij.python.community.execService.EnvVarVal
 import kotlin.io.path.exists
@@ -12,7 +14,6 @@ import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.platform.ide.progress.withBackgroundProgress
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.community.execService.ZeroCodeStdoutParserTransformer
 import com.intellij.python.community.impl.pipenv.PipEnvBundle
 import com.jetbrains.python.PythonBinary
@@ -24,7 +25,6 @@ import com.jetbrains.python.project.resolveFile
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.EnvCheckerResult
-import com.jetbrains.python.sdk.configuration.PIPENV_TOOL_ID
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import com.jetbrains.python.sdk.configuration.PySdkConfigurationCollector
 import com.jetbrains.python.sdk.configuration.PySdkConfigurationCollector.PipEnvResult
@@ -56,7 +56,7 @@ private val LOGGER = Logger.getInstance(PyPipfileSdkConfiguration::class.java)
 
 internal class PyPipfileSdkConfiguration : PyProjectSdkConfigurationExtension {
 
-  override val toolId: ToolId = PIPENV_TOOL_ID
+  override val tool: PyTool get() = PipEnvPyTool.getInstance()
 
   override val potentialDependencyFiles: Set<String> = setOf(PIP_FILE)
 
@@ -73,6 +73,8 @@ internal class PyPipfileSdkConfiguration : PyProjectSdkConfigurationExtension {
    */
   override suspend fun prepareSdkCreatorFor(pyProject: PyProject, key: PythonInterpreterKey): CreateInterpreterInfo? {
     if (key.ref.manager != PipEnvPyTool.getInstance().fusId) return null
+    // A machine without the tool gets the offer to install it.
+    suggestToolInstallationFor(pyProject, key.ref)?.let { return it }
     when (key.ref.mode) {
       PyInterpreterRef.Mode.Native -> Unit
       is PyInterpreterRef.Mode.Target -> return null

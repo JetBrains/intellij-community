@@ -17,7 +17,6 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.PythonBinary
-import com.jetbrains.python.sdk.configuration.PIPENV_TOOL_ID
 import com.jetbrains.python.sdk.add.v2.toFileSystem
 import com.jetbrains.python.sdk.pipenv.runPipEnv
 import kotlin.io.path.writeText
@@ -43,7 +42,7 @@ internal class PipenvRecreateForEntryEnvTest {
     withContext(Dispatchers.IO) { baseDir.resolve("Pipfile").writeText("[packages]\n") }
     val key = entryKeyOf(pyProject, PipEnvPyTool.getInstance().fusId, ".venv")
 
-    val interpreter = recreateEnvironmentFor(PIPENV_TOOL_ID, pyProject, key)
+    val interpreter = recreateEnvironmentFor(PipEnvPyTool.getInstance(), pyProject, key)
     try {
       assertNamedByEntry(interpreter, key)
       assertThat(baseDir.resolve(".venv")).isDirectory()

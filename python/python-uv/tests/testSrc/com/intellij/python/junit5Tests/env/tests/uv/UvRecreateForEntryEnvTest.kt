@@ -13,7 +13,6 @@ import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.junit5Tests.framework.recreateEnvironmentFor
 import com.intellij.python.sdk.backend.removeTestInterpreterFromOpenProjects
 import com.intellij.python.uv.backend.UvPyTool
-import com.intellij.python.uv.common.UV_TOOL_ID
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
@@ -35,7 +34,7 @@ internal class UvRecreateForEntryEnvTest {
   fun `a gone uv environment is made again in the folder of the entry`(): Unit = timeoutRunBlocking(5.minutes) {
     val key = entryKeyOf(pyProject, UvPyTool.getInstance().fusId, ".my_custom_venv_folder")
 
-    val interpreter = recreateEnvironmentFor(UV_TOOL_ID, pyProject, key)
+    val interpreter = recreateEnvironmentFor(UvPyTool.getInstance(), pyProject, key)
     try {
       assertNamedByEntry(interpreter, key)
       assertThat(pyProject.baseDir.resolve(".my_custom_venv_folder")).isDirectory()

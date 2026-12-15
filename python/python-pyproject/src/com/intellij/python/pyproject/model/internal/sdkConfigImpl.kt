@@ -115,7 +115,7 @@ private suspend fun <T : Any> SdkForModuleConfigInstruction.autoConfigureSdkImpl
       when (val r = this.createSdkInfoWithTool.createSdkInfo) {
         is CreateInterpreterInfoWithInterpreterCreator -> {
           // SDK needs to be created
-          when (val sdkSetup = controller.onSdkSetupRequired(CreateSdkInfoWithToolBase(r, toolId))) {
+          when (val sdkSetup = controller.onSdkSetupRequired(CreateSdkInfoWithToolBase(r, createSdkInfoWithTool.configurator))) {
             // The files of an untrusted project can put any binary in the place of its environment, and the setup runs it.
             is SdkSetupCallBack.Accepted if !TrustedProjects.isProjectTrusted(module.project) -> {
               logger.info("Project ${module.project.name} is not trusted, so ${pyProject.baseDir} gets no interpreter automatically")
@@ -132,7 +132,7 @@ private suspend fun <T : Any> SdkForModuleConfigInstruction.autoConfigureSdkImpl
                   when (val set = pyProject.setPythonInterpreter(createSdk.result, waitForSnapshot = false)) {
                     is Result.Failure -> ConfigOutcome.Failed(InterpreterConfigurationResult.NotConfigured(sdkSetup.sdkResultMapper(set.error)))
                     is Result.Success -> {
-                      PyProjectTomlCollector.sdkCreatedAutomatically(toolId)
+                      PyProjectTomlCollector.sdkCreatedAutomatically(tool)
                       ConfigOutcome.Configured(createSdk.result)
                     }
                   }

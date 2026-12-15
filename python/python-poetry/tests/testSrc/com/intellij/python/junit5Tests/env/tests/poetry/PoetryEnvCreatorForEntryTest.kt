@@ -6,7 +6,6 @@ import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.allure.Layers
 import com.intellij.python.community.impl.poetry.backend.PoetryPyTool
 import com.intellij.python.community.impl.poetry.backend.PyPoetryBundle
-import com.intellij.python.community.impl.poetry.common.POETRY_TOOL_ID
 import com.intellij.python.junit5Tests.framework.entryKeyOf
 import com.intellij.python.junit5Tests.framework.pyModuleFixture
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
@@ -107,5 +106,5 @@ internal class PoetryEnvCreatorForEntryTest {
   }
 
   private suspend fun intentionOf(manager: FusId, envRef: String): String? =
-    recreateIntentionOf(POETRY_TOOL_ID, pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
+    recreateIntentionOf(PoetryPyTool.getInstance(), pyProject.get(), entryKeyOf(pyProject.get(), manager, envRef))
 }

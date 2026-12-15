@@ -17,17 +17,19 @@ import com.intellij.openapi.ui.validation.DialogValidationRequestor
 import com.intellij.openapi.ui.validation.WHEN_PROPERTY_CHANGED
 import com.intellij.openapi.ui.validation.and
 import com.intellij.openapi.wm.IdeFocusManager
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.community.impl.conda.common.icons.PythonCommunityImplCondaCommonIcons
 import com.intellij.python.community.impl.pipenv.common.icons.PythonCommunityImplPipenvCommonIcons
-import com.intellij.python.community.impl.poetry.common.POETRY_TOOL_ID
 import com.intellij.python.community.impl.poetry.common.icons.PythonCommunityImplPoetryCommonIcons
 import com.intellij.python.hatch.common.icons.PythonHatchCommonIcons
-import com.intellij.python.hatch.impl.HATCH_TOOL_ID
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.python.uv.common.UV_TOOL_ID
 import com.intellij.python.uv.common.icons.PythonUvCommonIcons
+import com.intellij.python.community.impl.conda.CondaPyTool
+import com.intellij.python.community.impl.pipenv.PipEnvPyTool
+import com.intellij.python.community.impl.poetry.backend.PoetryPyTool
+import com.intellij.python.hatch.HatchPyTool
 import com.intellij.python.pytools.backend.PipPyTool
+import com.intellij.python.pytools.backend.PyTool
+import com.intellij.python.uv.backend.UvPyTool
 import com.intellij.python.venv.common.icons.PythonVenvCommonIcons
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.Panel
@@ -40,9 +42,6 @@ import com.jetbrains.python.newProject.collector.InterpreterStatisticsInfo
 import com.jetbrains.python.parser.icons.PythonParserIcons
 import com.jetbrains.python.sdk.LOGGER
 import com.jetbrains.python.sdk.ModuleOrProject
-import com.jetbrains.python.sdk.configuration.CONDA_TOOL_ID
-import com.jetbrains.python.sdk.configuration.PIPENV_TOOL_ID
-import com.jetbrains.python.sdk.configuration.VENV_TOOL_ID
 import com.jetbrains.python.sdk.createSdkGuessingTypeByPath
 import com.jetbrains.python.sdk.findInstalledPython
 import com.jetbrains.python.statistics.InterpreterCreationMode
@@ -149,19 +148,23 @@ abstract class PythonExistingEnvironmentConfigurator<P : PathHolder>(model: Pyth
 
 
 enum class PythonSupportedEnvironmentManagers(
-  override val toolId: ToolId,
+  private val toolOf: () -> PyTool,
   val nameKey: String,
   override val icon: Icon,
   override val sshAutoUploadRequired: Boolean,
   private val isFileSystemSupported: (FileSystem<*>) -> Boolean = { it.isLocal },
 ) : PythonEnvironmentManager {
-  VIRTUALENV(VENV_TOOL_ID, "sdk.create.custom.virtualenv", PythonVenvCommonIcons.VirtualEnv, sshAutoUploadRequired = false, { true }),
-  CONDA(CONDA_TOOL_ID, "sdk.create.custom.conda", PythonCommunityImplCondaCommonIcons.Anaconda, sshAutoUploadRequired = false, { true }),
-  POETRY(POETRY_TOOL_ID, "sdk.create.custom.poetry", PythonCommunityImplPoetryCommonIcons.Poetry, sshAutoUploadRequired = true, { true }),
-  PIPENV(PIPENV_TOOL_ID, "sdk.create.custom.pipenv", PythonCommunityImplPipenvCommonIcons.Pipenv, sshAutoUploadRequired = true, { true }),
-  UV(UV_TOOL_ID, "sdk.create.custom.uv", PythonUvCommonIcons.UV, sshAutoUploadRequired = true, { true }),
-  HATCH(HATCH_TOOL_ID, "sdk.create.custom.hatch", PythonHatchCommonIcons.Logo, sshAutoUploadRequired = true, { true }),
-  PYTHON(VENV_TOOL_ID, "sdk.create.custom.python", PythonParserIcons.PythonFile, sshAutoUploadRequired = false, { true });
+  VIRTUALENV({ PipPyTool.getInstance() }, "sdk.create.custom.virtualenv", PythonVenvCommonIcons.VirtualEnv, sshAutoUploadRequired = false, { true }),
+  CONDA({ CondaPyTool.getInstance() }, "sdk.create.custom.conda", PythonCommunityImplCondaCommonIcons.Anaconda, sshAutoUploadRequired = false, { true }),
+  POETRY({ PoetryPyTool.getInstance() }, "sdk.create.custom.poetry", PythonCommunityImplPoetryCommonIcons.Poetry, sshAutoUploadRequired = true, { true }),
+  PIPENV({ PipEnvPyTool.getInstance() }, "sdk.create.custom.pipenv", PythonCommunityImplPipenvCommonIcons.Pipenv, sshAutoUploadRequired = true, { true }),
+  UV({ UvPyTool.getInstance() }, "sdk.create.custom.uv", PythonUvCommonIcons.UV, sshAutoUploadRequired = true, { true }),
+  HATCH({ HatchPyTool.getInstance() }, "sdk.create.custom.hatch", PythonHatchCommonIcons.Logo, sshAutoUploadRequired = true, { true }),
+  PYTHON({ PipPyTool.getInstance() }, "sdk.create.custom.python", PythonParserIcons.PythonFile, sshAutoUploadRequired = false, { true });
+
+  // A getter, because the tools are services and an enum constant is made before the services are there.
+  override val tool: PyTool
+    get() = toolOf()
 
   override val displayName: String
     get() = message(nameKey)

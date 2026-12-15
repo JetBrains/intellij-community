@@ -17,7 +17,6 @@ import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.conda.savePythonCondaPath
-import com.jetbrains.python.sdk.configuration.CONDA_TOOL_ID
 import com.jetbrains.python.sdk.flavors.conda.PyCondaEnv
 import java.nio.file.Path
 import kotlin.io.path.pathString
@@ -54,7 +53,7 @@ internal class CondaRecreateForEntryEnvTest {
     val prefix = baseDir.resolve(".conda-env")
     val key = entryKeyOf(pyProject, CondaPyTool.getInstance().fusId, prefix.pathString)
 
-    val interpreter = recreateEnvironmentFor(CONDA_TOOL_ID, pyProject, key)
+    val interpreter = recreateEnvironmentFor(CondaPyTool.getInstance(), pyProject, key)
     try {
       assertNamedByEntry(interpreter, key)
       assertThat(prefix).isDirectory()

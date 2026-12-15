@@ -11,7 +11,7 @@ import com.intellij.openapi.vfs.findPsiFile
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.ProjectScope
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.common.FusId
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.PY_PROJECT_TOML_BUILD_SYSTEM
 import com.intellij.python.pyproject.PY_PROJECT_TOML_DEPENDENCY_GROUPS
@@ -19,7 +19,6 @@ import com.intellij.python.pyproject.PY_PROJECT_TOML_TOOL_PREFIX
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.jetbrains.python.packaging.PyPackageName
 import com.intellij.python.requirements.parser.PyRequirementParser
-import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import org.jetbrains.annotations.ApiStatus
 import org.toml.lang.psi.TomlArray
 import org.toml.lang.psi.TomlKeyValue
@@ -62,9 +61,8 @@ internal val TRACKED_DEPENDENCY_GROUPS = listOf(
 )
 internal const val DEPENDENCY_GROUP_OTHER = "other"
 
-private val GROUP = EventLogGroup("python.toml.stats", 8)
+private val GROUP = EventLogGroup("python.toml.stats", 9)
 private val PACKAGE_NAME_FIELD = EventFields.StringValidatedByDictionary("name", "python_packages.ndjson")
-private val TOOL_ID_FIELD = EventFields.String("toolId", PyProjectSdkConfigurationExtension.toolIds.map { it.id })
 private val CHECKBOX_VALUE = EventFields.Boolean("checked")
 
 internal val PYTHON_PYPROJECT_TOOLS = GROUP.registerEvent("python.pyproject.tools", PACKAGE_NAME_FIELD)
@@ -105,9 +103,9 @@ internal val PYTHON_WORKSPACE_SETUP_PREVIEW_ENABLE_CLICKED =
   GROUP.registerVarargEvent("python.workspace.setup.preview.enable.clicked")
 
 internal val PYTHON_SDK_SETUP_AUTOMATICALLY: VarargEventId =
-  GROUP.registerVarargEvent("python.sdk.setup.automatically", TOOL_ID_FIELD)
+  GROUP.registerVarargEvent("python.sdk.setup.automatically", PACKAGE_NAME_FIELD)
 internal val PYTHON_SDK_SETUP_FROM_NOTIFICATION: VarargEventId =
-  GROUP.registerVarargEvent("python.sdk.setup.from.notification", TOOL_ID_FIELD)
+  GROUP.registerVarargEvent("python.sdk.setup.from.notification", PACKAGE_NAME_FIELD)
 
 internal class PythonTomlStatsUsagesCollector : ProjectUsagesCollector() {
   override fun getGroup(): EventLogGroup = GROUP
@@ -248,15 +246,15 @@ object PyProjectTomlCollector {
     )
   }
 
-  fun sdkCreatedAutomatically(toolId: ToolId) {
+  fun sdkCreatedAutomatically(tool: FusId) {
     PYTHON_SDK_SETUP_AUTOMATICALLY.log(
-      TOOL_ID_FIELD.with(toolId.id)
+      PACKAGE_NAME_FIELD.with(tool.value)
     )
   }
 
-  fun sdkCreatedFromNotification(toolId: ToolId) {
+  fun sdkCreatedFromNotification(tool: FusId) {
     PYTHON_SDK_SETUP_FROM_NOTIFICATION.log(
-      TOOL_ID_FIELD.with(toolId.id)
+      PACKAGE_NAME_FIELD.with(tool.value)
     )
   }
 }

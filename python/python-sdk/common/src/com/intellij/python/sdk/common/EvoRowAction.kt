@@ -47,10 +47,11 @@ sealed interface EvoRowAction {
 
   /**
    * Configure the module's interpreter using one of the IDE's setup options (the "Shortcuts" rows — the same options
-   * the "no interpreter configured" inspection ranks), identified by [toolId] (a `PyProjectSdkConfigurationExtension`
-   * tool id). The backend re-resolves that option for the module and applies it: it creates the env (or, when the
+   * the "no interpreter configured" inspection ranks), identified by [configurator], the class name of the
+   * `PyProjectSdkConfigurationExtension` that gives the option. Two configurators can share one tool, so the tool does
+   * not identify the option. The backend re-resolves that option for the module and applies it: it creates the env (or, when the
    * option's tool isn't installed yet, installs the tool and then creates the env) under the SDK-configuration lock.
    */
   @Serializable
-  data class Autoconfigure(val toolId: @NonNls String) : EvoRowAction
+  data class Autoconfigure(val configurator: @NonNls String) : EvoRowAction
 }

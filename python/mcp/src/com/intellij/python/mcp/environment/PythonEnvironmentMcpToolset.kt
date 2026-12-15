@@ -99,7 +99,7 @@ class PythonEnvironmentMcpToolset : McpToolset {
           is CreateInterpreterInfo.ExistingEnv ->
             "PyCharm can attach the existing virtual environment detected for this module — $CONFIGURE_PYTHON_INTERPRETER_SUFFIX"
           is CreateInterpreterInfo.WillCreateEnv ->
-            "PyCharm can create a new ${r.toolId.id} environment — $CONFIGURE_PYTHON_INTERPRETER_SUFFIX"
+            "PyCharm can create a new ${r.tool.value} environment — $CONFIGURE_PYTHON_INTERPRETER_SUFFIX"
           is CreateInterpreterInfo.WillInstallTool ->
             "PyCharm expects this project to use ${createSdkInfo.toolToInstall}, but ${createSdkInfo.toolToInstall} is not installed."
         }

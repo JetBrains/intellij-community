@@ -13,7 +13,6 @@ import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.allure.Layers
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.python.community.impl.poetry.backend.PoetryPyTool
-import com.intellij.python.community.impl.poetry.common.POETRY_TOOL_ID
 import com.intellij.python.junit5Tests.framework.entryKeyOf
 import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase
 import com.intellij.python.junit5Tests.framework.env.PythonBinaryPath
@@ -55,7 +54,7 @@ internal class PoetryRecreateForEntryEnvTest {
     writeToml()
     val key = entryKeyOf(pyProject, PoetryPyTool.getInstance().fusId, "in-project")
 
-    val interpreter = recreateEnvironmentFor(POETRY_TOOL_ID, pyProject, key)
+    val interpreter = recreateEnvironmentFor(PoetryPyTool.getInstance(), pyProject, key)
     try {
       assertNamedByEntry(interpreter, key)
       assertThat(pyProject.baseDir.resolve(".venv")).isDirectory()
@@ -90,7 +89,7 @@ internal class PoetryRecreateForEntryEnvTest {
     pyProject.residesOnModule.writeInterpreterEntryForTests(key, "Python $version.0", listOf(originalEnv.toString()))
 
     val offer = recreateOfferOf(pyProject.getModuleSdkState(fresh = true))
-    assertThat(offer.toolId).isEqualTo(POETRY_TOOL_ID)
+    assertThat(offer.configurator.tool).isEqualTo(PoetryPyTool.getInstance())
     val creator = offer.createSdkInfo
     check(creator is CreateInterpreterInfo.WillCreateEnv) { "A gone environment is made, so the offer writes files, got $creator" }
     assertThat(envsDir).describedAs("the offer makes nothing until the user takes it").doesNotExist()

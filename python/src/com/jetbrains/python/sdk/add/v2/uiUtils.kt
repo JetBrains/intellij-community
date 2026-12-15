@@ -120,7 +120,7 @@ class PythonNewEnvironmentDialogNavigator {
       val method = selectionMethod.get()
       val manager = if (method == CREATE_NEW) newEnvManager.get() else existingEnvManager.get()
       properties.setValue(FAV_METHOD, method.toString())
-      properties.setValue(FAV_MANAGER, if (manager is PythonSupportedEnvironmentManagers) manager.name else manager.toolId.id)
+      properties.setValue(FAV_MANAGER, if (manager is PythonSupportedEnvironmentManagers) manager.name else manager.tool.fusId.value)
     }
     else {
       // restore defaults
@@ -173,7 +173,7 @@ class PythonNewEnvironmentDialogNavigator {
     val managerString = properties.getValue(FAV_MANAGER) ?: return null
     val managers = environmentManagers()
     return managers.firstOrNull { it is PythonSupportedEnvironmentManagers && it.name == managerString }
-           ?: managers.firstOrNull { it.toolId.id == managerString }
+           ?: managers.firstOrNull { it.tool.fusId.value == managerString }
   }
 
   private inline fun <reified T : Enum<T>> String.toEnumOrNull(): T? {

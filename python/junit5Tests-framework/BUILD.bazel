@@ -92,6 +92,7 @@ jvm_library(
         "//python/testFramework",
         "//python/common",
         "//python/python-pytools/common",
+        "//python/python-pytools/backend",
         "//platform/testFramework/junit5/eel",
         "//platform/lang-impl",
         "//platform/foldings",

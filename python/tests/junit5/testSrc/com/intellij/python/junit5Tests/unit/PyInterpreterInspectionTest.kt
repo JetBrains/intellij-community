@@ -1,12 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit
 
+import com.jetbrains.python.packaging.PyPackageName
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.junit5Tests.framework.rootSourceRootFixture
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.guessModuleDir
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.sdk.backend.setPythonSdkForTests
@@ -122,7 +123,9 @@ class PyInterpreterInspectionTest {
 
   /** Claims pyproject.toml and offers no environment, so it runs no tool. */
   private object PyProjectTomlOnlyConfigurator : PyProjectSdkConfigurationExtension {
-    override val toolId: ToolId = ToolId("pyproject-toml-only-test-tool")
+    override val tool: PyTool = object : PyTool {
+      override val packageName: PyPackageName = PyPackageName.from("pyproject-toml-only-test-tool")
+    }
     override val potentialDependencyFiles: Set<String> = setOf(PY_PROJECT_TOML)
     override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo? = null
   }

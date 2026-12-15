@@ -11,11 +11,9 @@ import com.intellij.openapi.ui.validation.DialogValidationRequestor
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.community.execService.ZeroCodeStdoutTransformer
 import com.intellij.python.pixi.backend.PixiPyTool
 import com.intellij.python.pixi.backend.PyPixiBackendBundle
-import com.intellij.python.pixi.backend.PIXI_TOOL_ID
 import com.intellij.python.pixi.backend.sdk.createPixiSdkData
 import com.intellij.python.pixi.backend.evolution.createPixiNamedEnvironment
 import com.intellij.python.pixi.backend.evolution.pixiReservedEnvironmentNames
@@ -91,7 +89,7 @@ internal class PixiAddInterpreterProvider : PythonAddInterpreterProvider {
 }
 
 private object PixiEnvironmentManager : PythonEnvironmentManager {
-  override val toolId: ToolId = PIXI_TOOL_ID
+  override val tool: PyTool get() = PixiPyTool.getInstance()
   override val displayName: String = PyPixiBackendBundle.message("python.pixi.add.manager.name")
   override val icon: Icon = AllIcons.Nodes.Package
   override val order: Int = 6
