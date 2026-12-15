@@ -88,7 +88,8 @@ object PatchHighlighterColors {
 
   /**
    * Returns the key of a [PatchTokenTypes] token type.
-   * Returns null for [PatchTokenTypes.TEXT], [PatchTokenTypes.CONTEXT_LINE], white space and an unknown type.
+   * Returns null for a hunk line, [PatchTokenTypes.TEXT], white space and an unknown type.
+   * A hunk line gets its background from a renderer or from [keyOf] of a [HunkLineKind].
    */
   fun keyOf(tokenType: IElementType): TextAttributesKey? = when (tokenType) {
     PatchTokenTypes.COMMAND -> COMMAND
@@ -97,9 +98,6 @@ object PatchHighlighterColors {
     PatchTokenTypes.HUNK_HEADER -> HUNK_HEADER
     PatchTokenTypes.FIELD_NAME -> FIELD_NAME
     PatchTokenTypes.NO_NEWLINE_MARKER -> NO_NEWLINE_MARKER
-    PatchTokenTypes.ADDED_LINE -> ADDED_LINE
-    PatchTokenTypes.REMOVED_LINE -> REMOVED_LINE
-    PatchTokenTypes.CHANGED_LINE -> CHANGED_LINE
     else -> null
   }
 

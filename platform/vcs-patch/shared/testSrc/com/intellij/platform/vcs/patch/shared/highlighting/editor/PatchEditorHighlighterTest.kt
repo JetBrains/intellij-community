@@ -300,12 +300,12 @@ class PatchEditorHighlighterTest {
   }
 
   @Test
-  fun fenceColoringLeavesContextLinesPlain() {
+  fun fenceColoringGivesNoLineKeys() {
     val text = javaPatch(" class A {", "-int b;", "+int c;") + "\n"
     val pieces = pieces(fenceHighlighter().apply { setText(text) }, text)
     assertThat(keysAt(pieces, text, "class")).containsExactly(KEYWORD)
-    assertThat(keysAt(pieces, text, "int c")).containsExactly(added, KEYWORD)
-    assertThat(pieces.flatMap { it.keys }).doesNotContain(context)
+    assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
+    assertThat(pieces.flatMap { it.keys }).doesNotContainAnyElementsOf(listOf(added, removed, changed, context))
   }
 
   /** An edit in the fence coloring gives the pieces of a new highlighter. */

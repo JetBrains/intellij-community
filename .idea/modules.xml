@@ -2285,6 +2285,7 @@
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-log/impl/shared/intellij.platform.vcs.log.impl.shared.iml" filepath="$PROJECT_DIR$/platform/vcs-log/impl/shared/intellij.platform.vcs.log.impl.shared.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-log/impl/testFramework/intellij.platform.vcs.log.impl.testFramework.iml" filepath="$PROJECT_DIR$/platform/vcs-log/impl/testFramework/intellij.platform.vcs.log.impl.testFramework.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-log/impl/intellij.platform.vcs.log.impl.tests.iml" filepath="$PROJECT_DIR$/platform/vcs-log/impl/intellij.platform.vcs.log.impl.tests.iml" />
+      <module fileurl="file://$PROJECT_DIR$/platform/vcs-patch/backend/intellij.platform.vcs.patch.backend.iml" filepath="$PROJECT_DIR$/platform/vcs-patch/backend/intellij.platform.vcs.patch.backend.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-patch/frontend/intellij.platform.vcs.patch.frontend.iml" filepath="$PROJECT_DIR$/platform/vcs-patch/frontend/intellij.platform.vcs.patch.frontend.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-patch/lang/intellij.platform.vcs.patch.lang.iml" filepath="$PROJECT_DIR$/platform/vcs-patch/lang/intellij.platform.vcs.patch.lang.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-patch/lang/intellij.platform.vcs.patch.lang.tests.iml" filepath="$PROJECT_DIR$/platform/vcs-patch/lang/intellij.platform.vcs.patch.lang.tests.iml" />

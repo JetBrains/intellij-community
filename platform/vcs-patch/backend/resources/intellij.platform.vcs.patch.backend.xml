@@ -1,0 +1,18 @@
+<idea-plugin>
+  <dependencies>
+    <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+    <module name="intellij.platform.analysis"/>
+    <module name="intellij.platform.analysis.impl"/>
+    <module name="intellij.platform.backend"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.core.impl"/>
+    <module name="intellij.platform.editor.ex"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.platform.vcs.patch.lang"/>
+    <module name="intellij.platform.vcs.patch.shared"/>
+    <!-- endregion -->
+  </dependencies>
+  <extensions defaultExtensionNs="com.intellij">
+    <highlightingPassFactory implementation="com.intellij.platform.vcs.patch.backend.PatchFenceFramePassFactory"/>
+  </extensions>
+</idea-plugin>

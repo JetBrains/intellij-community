@@ -28,8 +28,8 @@ private const val INNER_STATE = 1
  *
  * A token of the patch structure keeps its [PatchTokenTypes] type.
  * A token with other keys, such as a language token in a hunk line, gets a [PatchStyledTokenType] of its keys.
- * The tokens over a hunk line have the background key of the line by [PatchColoring.FENCE]. A context line has none.
- * The first line break after a line also gets the background key.
+ * The tokens carry no line background. In a fence, [com.intellij.platform.vcs.patch.shared.highlighting.fence.PatchFenceFrameRenderer]
+ * paints the line backgrounds.
  *
  * [start] gives the text from the start offset to the end offset to the highlighter, and reads its segments.
  * The walk needs the file name of a hunk from an earlier line, so the lexer starts again only where the walker state is initial.

@@ -14,12 +14,14 @@ enum class PatchColoring {
 
   /**
    * The host, such as a Markdown fence, paints its own background under the patch.
-   * A context line gets no background, so it keeps the background of the host.
+   * No hunk line gets a background. [com.intellij.platform.vcs.patch.shared.highlighting.fence.PatchFenceFrameRenderer] paints them.
    */
   FENCE;
 
   /** Returns the background key of a hunk line kind, or null for no background. */
   internal fun backgroundKeyOf(kind: HunkLineKind): TextAttributesKey? {
-    val key = PatchHighlighterColors.keyOf(kind)
-    return if (this == FENCE && key == PatchHighlighterColors.CONTEXT_LINE) null else key
+    return when (this) {
+      EDITOR -> PatchHighlighterColors.keyOf(kind)
+      FENCE -> null
+    }
   }}

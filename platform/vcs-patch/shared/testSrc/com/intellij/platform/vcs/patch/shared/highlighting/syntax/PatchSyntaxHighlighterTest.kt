@@ -24,13 +24,13 @@ class PatchSyntaxHighlighterTest {
   private val javaPatch = "--- a/A.java\n+++ b/A.java\n@@ -1,2 +1,2 @@\n class A {\n-int b;\n+int c;\n"
 
   @Test
-  fun hunkCodeTakesLanguageKeysOverLineBackground() {
+  fun hunkCodeTakesLanguageKeysWithoutLineBackground() {
     val tokens = keyedTokens(javaPatch)
     assertEquals(listOf(KEYWORD), keysAt(tokens, javaPatch, "class"))
-    assertEquals(listOf(removed, KEYWORD), keysAt(tokens, javaPatch, "int b"))
-    assertEquals(listOf(added, KEYWORD), keysAt(tokens, javaPatch, "int c"))
-    assertEquals(listOf(removed), keysAt(tokens, javaPatch, "-int b"))
-    assertEquals(listOf(added), keysAt(tokens, javaPatch, "\n", javaPatch.indexOf("int c;") + 6))
+    assertEquals(listOf(KEYWORD), keysAt(tokens, javaPatch, "int b"))
+    assertEquals(listOf(KEYWORD), keysAt(tokens, javaPatch, "int c"))
+    assertEquals(emptyList<String>(), keysAt(tokens, javaPatch, "-int b"))
+    assertEquals(emptyList<String>(), keysAt(tokens, javaPatch, "\n", javaPatch.indexOf("int c;") + 6))
     assertEquals(listOf(PatchHighlighterColors.HUNK_HEADER.externalName), keysAt(tokens, javaPatch, "@@"))
   }
 
@@ -65,7 +65,7 @@ class PatchSyntaxHighlighterTest {
         lexer.advance()
       }
     }
-    assertEquals(listOf(added, KEYWORD), keysAt(tokens, javaPatch, "int c"))
+    assertEquals(listOf(KEYWORD), keysAt(tokens, javaPatch, "int c"))
   }
 
   @Test
@@ -94,8 +94,8 @@ class PatchSyntaxHighlighterTest {
         lexer.advance()
       }
     }
-    assertEquals(listOf(added, KEYWORD), keysAt(tokens, edited, "int e"))
-    assertEquals(listOf(removed, KEYWORD), keysAt(tokens, edited, "int a"))
+    assertEquals(listOf(KEYWORD), keysAt(tokens, edited, "int e"))
+    assertEquals(listOf(KEYWORD), keysAt(tokens, edited, "int a"))
   }
 
   @Test
@@ -131,9 +131,9 @@ class PatchSyntaxHighlighterTest {
       PatchTokenTypes.FIELD_NAME to listOf(PatchHighlighterColors.FIELD_NAME),
       PatchTokenTypes.FILE_PATH to listOf(PatchHighlighterColors.FILE_PATH),
       PatchTokenTypes.NO_NEWLINE_MARKER to listOf(PatchHighlighterColors.NO_NEWLINE_MARKER),
-      PatchTokenTypes.ADDED_LINE to listOf(PatchHighlighterColors.ADDED_LINE),
-      PatchTokenTypes.REMOVED_LINE to listOf(PatchHighlighterColors.REMOVED_LINE),
-      PatchTokenTypes.CHANGED_LINE to listOf(PatchHighlighterColors.CHANGED_LINE),
+      PatchTokenTypes.ADDED_LINE to emptyList(),
+      PatchTokenTypes.REMOVED_LINE to emptyList(),
+      PatchTokenTypes.CHANGED_LINE to emptyList(),
       PatchTokenTypes.CONTEXT_LINE to emptyList(),
       PatchTokenTypes.TEXT to emptyList(),
       TokenType.WHITE_SPACE to emptyList(),

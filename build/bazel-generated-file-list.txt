@@ -1288,6 +1288,7 @@ platform/vcs-log/impl intellij.platform.vcs.log.impl intellij.platform.vcs.log.i
 platform/vcs-log/impl/bookmarks intellij.platform.vcs.log.impl.bookmarks
 platform/vcs-log/impl/shared intellij.platform.vcs.log.impl.shared
 platform/vcs-log/impl/testFramework intellij.platform.vcs.log.impl.testFramework
+platform/vcs-patch/backend intellij.platform.vcs.patch.backend
 platform/vcs-patch/frontend intellij.platform.vcs.patch.frontend
 platform/vcs-patch/lang intellij.platform.vcs.patch.lang intellij.platform.vcs.patch.lang.tests
 platform/vcs-patch/shared intellij.platform.vcs.patch.shared intellij.platform.vcs.patch.shared.tests

@@ -20,7 +20,7 @@ import java.awt.geom.RoundRectangle2D
 
 /**
  * A visual line of a hunk frame: its hunk line kind and its y range.
- * The [kind] is null in a fence, because the frame of a fence paints no line backgrounds.
+ * The [kind] is null for a line without a row background, such as a context line of a fence.
  */
 internal class FrameRow(val kind: HunkLineKind?, val top: Int, var bottom: Int)
 
