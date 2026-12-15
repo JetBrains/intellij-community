@@ -22,6 +22,8 @@ import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiJavaModule;
 import com.intellij.psi.PsiRequiresStatement;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import kotlin.KotlinVersion;
 import kotlin.jvm.functions.Function0;
 import org.jetbrains.annotations.NotNull;
@@ -40,7 +42,7 @@ import org.jetbrains.kotlin.idea.base.psi.JavaPsiUtils;
 import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion;
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinCommonCompilerArgumentsHolder;
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinPluginLayout;
-import org.jetbrains.kotlin.idea.configuration.AbstractConfigureKotlinTest;
+import org.jetbrains.kotlin.idea.configuration.ConfigureKotlinTestFixture;
 import org.jetbrains.kotlin.idea.facet.FacetUtilsKt;
 import org.jetbrains.kotlin.idea.facet.KotlinFacet;
 import org.jetbrains.kotlin.idea.macros.KotlinBundledUsageDetector;
@@ -48,36 +50,43 @@ import org.jetbrains.kotlin.platform.TargetPlatform;
 import org.jetbrains.kotlin.platform.js.JsPlatforms;
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms;
 import org.jetbrains.kotlin.utils.PathUtil;
-import org.junit.internal.runners.JUnit38ClassRunner;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.StreamSupport;
 
 import static com.intellij.testFramework.EdtTestUtilKt.runInEdtAndGet;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.kotlin.idea.configuration.ConfigureKotlinTestFixtureKt.configureKotlinTestFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.jetbrains.kotlin.idea.configuration.AddRequiresDirectiveFacilityKt.KOTLIN_STDLIB_MODULE_NAME;
 
-@RunWith(JUnit38ClassRunner.class)
-public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
+@TestApplication
+public class ConfigureKotlinTest {
+    private final TestFixture<ConfigureKotlinTestFixture> configureKotlin = configureKotlinTestFixture(false);
+
+    @Test
     public void testNewLibrary() {
-        doTestSingleJvmModule();
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        fixture.doTestSingleJvmModule();
 
         String kotlinVersion = KotlinPluginLayout.getStandaloneCompilerVersion().getArtifactVersion();
 
-        ModuleRootManager.getInstance(getModule()).orderEntries().forEachLibrary(library -> {
-            assertSameElements(
-                    Arrays.stream(library.getRootProvider().getFiles(OrderRootType.CLASSES)).map(VirtualFile::getName).toArray(),
+        ModuleRootManager.getInstance(fixture.getModule()).orderEntries().forEachLibrary(library -> {
+            assertThat(Arrays.stream(library.getRootProvider().getFiles(OrderRootType.CLASSES)).map(VirtualFile::getName).toArray()).containsExactlyInAnyOrder(
                     PathUtil.KOTLIN_JAVA_STDLIB_NAME + "-" + kotlinVersion + ".jar",
                     PathUtil.KOTLIN_JAVA_RUNTIME_JDK7_NAME + "-" + kotlinVersion + ".jar",
                     PathUtil.KOTLIN_JAVA_RUNTIME_JDK8_NAME + "-" + kotlinVersion + ".jar",
                     "annotations-13.0.jar"
             );
 
-            assertSameElements(
-                    Arrays.stream(library.getRootProvider().getFiles(OrderRootType.SOURCES)).map(VirtualFile::getName).toArray(),
+            assertThat(Arrays.stream(library.getRootProvider().getFiles(OrderRootType.SOURCES)).map(VirtualFile::getName).toArray()).containsExactlyInAnyOrder(
                     PathUtil.KOTLIN_JAVA_STDLIB_NAME + "-" + kotlinVersion + "-sources.jar",
                     PathUtil.KOTLIN_JAVA_RUNTIME_JDK7_NAME + "-" + kotlinVersion + "-sources.jar",
                     PathUtil.KOTLIN_JAVA_RUNTIME_JDK8_NAME + "-" + kotlinVersion + "-sources.jar",
@@ -88,35 +97,47 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
         });
     }
 
+    @Test
     public void testLibraryWithoutPaths() {
-        doTestSingleJvmModule();
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        fixture.doTestSingleJvmModule();
     }
 
+    @Test
     public void testStdlibDoesntHaveCompileScope() {
-        doTestSingleJvmModule();
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        fixture.doTestSingleJvmModule();
     }
 
+    @Test
     public void testTwoModules() {
-        Module[] modules = getModules();
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        Module[] modules = fixture.getModules();
         for (Module module : modules) {
-            assertNotConfigured(module, getJvmConfigurator());
-            configure(module, getJvmConfigurator());
-            assertConfigured(module, getJvmConfigurator());
+            fixture.assertNotConfigured(module, fixture.getJvmConfigurator());
+            fixture.configure(module, fixture.getJvmConfigurator());
+            fixture.assertConfigured(module, fixture.getJvmConfigurator());
         }
     }
 
+    @Test
     public void testKotlinBundledUsedInLibraryClasses() {
-        assertTrue(KotlinBundledUsageDetector.isKotlinBundledPotentiallyUsedInLibraries(myProject));
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        assertTrue(KotlinBundledUsageDetector.isKotlinBundledPotentiallyUsedInLibraries(fixture.getProject()));
     }
 
+    @Test
     public void testKotlinBundledUsedInModuleLibraryClasses() {
-        assertTrue(KotlinBundledUsageDetector.isKotlinBundledPotentiallyUsedInLibraries(myProject));
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        assertTrue(KotlinBundledUsageDetector.isKotlinBundledPotentiallyUsedInLibraries(fixture.getProject()));
     }
 
+    @Test
     public void testKotlinBundledUsedInUnusedLibraryClasses() {
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
         // it is true because [org.jetbrains.kotlin.idea.macros.KotlinBundledUsageDetector.ModelChangeListener] triggers once per project
         // we must have [org.jetbrains.kotlin.idea.macros.KotlinBundledUsageDetector.MyStartupActivity] to process reopened projects
-        assertTrue(KotlinBundledUsageDetector.isKotlinBundledPotentiallyUsedInLibraries(myProject));
+        assertTrue(KotlinBundledUsageDetector.isKotlinBundledPotentiallyUsedInLibraries(fixture.getProject()));
     }
 
     // The JS configurator does not work with the new klib format because it requires target platforms to be set correctly
@@ -129,56 +150,70 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
     //    doTestSingleJsModule();
     //}
 
+    @Test
     public void testProjectWithoutFacetWithRuntime106WithoutLanguageLevel() {
-        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(getModule()).getLanguageVersion());
-        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(myProject).getLanguageVersion());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getModule()).getLanguageVersion());
+        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getProject()).getLanguageVersion());
 
-        KotlinCommonCompilerArgumentsHolder.Companion.getInstance(myProject).update(settings -> {
+        KotlinCommonCompilerArgumentsHolder.Companion.getInstance(fixture.getProject()).update(settings -> {
             settings.setLanguageVersion(LanguageVersion.KOTLIN_1_6.getVersionString());
             return null;
         });
 
         // Emulate project root change, as after changing Kotlin language settings in the preferences
         WriteAction.runAndWait(() -> {
-            ProjectRootManagerEx.getInstanceEx(myProject).makeRootsChange(EmptyRunnable.INSTANCE, RootsChangeRescanningInfo.NO_RESCAN_NEEDED);
+            ProjectRootManagerEx.getInstanceEx(fixture.getProject()).makeRootsChange(EmptyRunnable.INSTANCE, RootsChangeRescanningInfo.NO_RESCAN_NEEDED);
         });
 
-        assertEquals(LanguageVersion.KOTLIN_1_6, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(getModule()).getLanguageVersion());
-        assertEquals(LanguageVersion.KOTLIN_1_6, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(myProject).getLanguageVersion());
+        assertEquals(LanguageVersion.KOTLIN_1_6, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getModule()).getLanguageVersion());
+        assertEquals(LanguageVersion.KOTLIN_1_6, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getProject()).getLanguageVersion());
     }
 
+    @Test
     public void testProjectWithoutFacetWithRuntime11WithoutLanguageLevel() {
-        assertEquals(LanguageVersion.KOTLIN_1_1, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(getModule()).getLanguageVersion());
-        assertEquals(LanguageVersion.KOTLIN_1_1, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(myProject).getLanguageVersion());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        assertEquals(LanguageVersion.KOTLIN_1_1, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getModule()).getLanguageVersion());
+        assertEquals(LanguageVersion.KOTLIN_1_1, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getProject()).getLanguageVersion());
     }
 
+    @Test
     public void testProjectWithoutFacetWithRuntime11WithLanguageLevel10() {
-        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(getModule()).getLanguageVersion());
-        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(myProject).getLanguageVersion());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getModule()).getLanguageVersion());
+        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getProject()).getLanguageVersion());
     }
 
+    @Test
     public void testProjectWithFacetWithRuntime11WithLanguageLevel10() {
-        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(getModule()).getLanguageVersion());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        assertEquals(LanguageVersion.KOTLIN_1_0, LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getModule()).getLanguageVersion());
         assertEquals(
                 KotlinPluginLayout.getStandaloneCompilerVersion().getLanguageVersion(),
-                LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(myProject).getLanguageVersion()
+                LanguageVersionSettingsProviderUtils.getLanguageVersionSettings(fixture.getProject()).getLanguageVersion()
         );
     }
 
+    @Test
     public void testJsLibraryVersion11() {
-        Library jsRuntime = getFirstLibrary(myProject);
-        IdeKotlinVersion version = KotlinJavaScriptStdlibDetectorFacility.INSTANCE.getStdlibVersion(myProject, jsRuntime);
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        Library jsRuntime = getFirstLibrary(fixture.getProject());
+        IdeKotlinVersion version = KotlinJavaScriptStdlibDetectorFacility.INSTANCE.getStdlibVersion(fixture.getProject(), jsRuntime);
         assertEquals(new KotlinVersion(1, 1, 0), version.getKotlinVersion());
     }
 
+    @Test
     public void testJsLibraryVersion106() {
-        Library jsRuntime = getFirstLibrary(myProject);
-        IdeKotlinVersion version = KotlinJavaScriptStdlibDetectorFacility.INSTANCE.getStdlibVersion(myProject, jsRuntime);
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        Library jsRuntime = getFirstLibrary(fixture.getProject());
+        IdeKotlinVersion version = KotlinJavaScriptStdlibDetectorFacility.INSTANCE.getStdlibVersion(fixture.getProject(), jsRuntime);
         assertEquals(new KotlinVersion(1, 0, 6), version.getKotlinVersion());
     }
 
+    @Test
     public void testJvmProjectWithV1FacetConfig() {
-        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(myProject).getInitializedSettings(getModule());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(fixture.getProject()).getInitializedSettings(fixture.getModule());
         K2JVMCompilerArguments arguments = (K2JVMCompilerArguments) settings.getCompilerArguments();
         assertFalse(settings.getUseProjectSettings());
         assertEquals(LanguageVersion.KOTLIN_1_1, settings.getLanguageLevel());
@@ -191,8 +226,10 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
                      settings.getCompilerSettings().getAdditionalArguments());
     }
 
+    @Test
     public void testJsProjectWithV1FacetConfig() {
-        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(myProject).getInitializedSettings(getModule());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(fixture.getProject()).getInitializedSettings(fixture.getModule());
         K2JSCompilerArguments arguments = (K2JSCompilerArguments) settings.getCompilerArguments();
         assertFalse(settings.getUseProjectSettings());
         assertEquals(LanguageVersion.KOTLIN_1_1, settings.getLanguageLevel());
@@ -204,8 +241,10 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
         assertEquals("-version -meta-info", settings.getCompilerSettings().getAdditionalArguments());
     }
 
+    @Test
     public void testJvmProjectWithV2FacetConfig() {
-        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(myProject).getInitializedSettings(getModule());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(fixture.getProject()).getInitializedSettings(fixture.getModule());
         K2JVMCompilerArguments arguments = (K2JVMCompilerArguments) settings.getCompilerArguments();
         assertFalse(settings.getUseProjectSettings());
         assertEquals(LanguageVersion.KOTLIN_1_1, settings.getLanguageLevel());
@@ -218,8 +257,10 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
                      settings.getCompilerSettings().getAdditionalArguments());
     }
 
+    @Test
     public void testJsProjectWithV2FacetConfig() {
-        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(myProject).getInitializedSettings(getModule());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(fixture.getProject()).getInitializedSettings(fixture.getModule());
         K2JSCompilerArguments arguments = (K2JSCompilerArguments) settings.getCompilerArguments();
         assertFalse(settings.getUseProjectSettings());
         assertEquals(LanguageVersion.KOTLIN_1_1, settings.getLanguageLevel());
@@ -231,8 +272,10 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
         assertEquals("-version -meta-info", settings.getCompilerSettings().getAdditionalArguments());
     }
 
+    @Test
     public void testJvmProjectWithV3FacetConfig() {
-        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(myProject).getInitializedSettings(getModule());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(fixture.getProject()).getInitializedSettings(fixture.getModule());
         K2JVMCompilerArguments arguments = (K2JVMCompilerArguments) settings.getCompilerArguments();
         assertFalse(settings.getUseProjectSettings());
         assertEquals(LanguageVersion.KOTLIN_1_1, settings.getLanguageLevel());
@@ -245,8 +288,10 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
                      settings.getCompilerSettings().getAdditionalArguments());
     }
 
+    @Test
     public void testJvmProjectWithV4FacetConfig() {
-        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(myProject).getInitializedSettings(getModule());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(fixture.getProject()).getInitializedSettings(fixture.getModule());
         K2JVMCompilerArguments arguments = (K2JVMCompilerArguments) settings.getCompilerArguments();
         assertFalse(settings.getUseProjectSettings());
         assertEquals(LanguageVersion.KOTLIN_1_4, settings.getLanguageLevel());
@@ -258,13 +303,17 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
         assertEquals("-version -Xallow-kotlin-package -Xskip-metadata-version-check", settings.getCompilerSettings().getAdditionalArguments());
     }
 
+    @Test
     public void testJvmProjectWithJvmTarget11() {
-        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(myProject).getInitializedSettings(getModule());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        IKotlinFacetSettings settings = KotlinFacetSettingsProvider.Companion.getInstance(fixture.getProject()).getInitializedSettings(fixture.getModule());
         assertEquals(JvmPlatforms.INSTANCE.jvmPlatformByTargetVersion(JvmTarget.JVM_11), settings.getTargetPlatform());
     }
 
+    @Test
     public void testImplementsDependency() {
-        ModuleManager moduleManager = ModuleManager.getInstance(myProject);
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        ModuleManager moduleManager = ModuleManager.getInstance(fixture.getProject());
 
         Module module1 = moduleManager.findModuleByName("module1");
         assert module1 != null;
@@ -277,22 +326,28 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
                      KotlinFacet.Companion.get(module2).getConfiguration().getSettings().getImplementedModuleNames());
     }
 
+    @Test
     public void testJava9WithModuleInfo() {
         configureFacetAndCheckJvm(JvmTarget.JVM_9);
     }
 
+    @Test
     public void testJava9WithModuleInfoWithStdlibAlready() {
         checkAddStdlibModule();
     }
 
+    @Test
     public void testProjectWithFreeArgs() {
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
         assertEquals(singletonList("true"),
-                     KotlinCommonCompilerArgumentsHolder.Companion.getInstance(myProject).getSettings().getFreeArgs());
+                     KotlinCommonCompilerArgumentsHolder.Companion.getInstance(fixture.getProject()).getSettings().getFreeArgs());
     }
 
+    @Test
     public void testProjectWithInternalArgs() {
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
         List<ManualLanguageFeatureSetting> internalArguments =
-                KotlinCommonCompilerArgumentsHolder.Companion.getInstance(myProject).getSettings().getInternalArguments();
+                KotlinCommonCompilerArgumentsHolder.Companion.getInstance(fixture.getProject()).getSettings().getInternalArguments();
         assertEquals(
                 0,
                 internalArguments.size()
@@ -300,30 +355,31 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
     }
 
     private void checkAddStdlibModule() {
-        doTestSingleJvmModule();
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        fixture.doTestSingleJvmModule();
 
-        Module module = getModule();
-        Sdk moduleSdk = ModuleRootManager.getInstance(getModule()).getSdk();
-        assertNotNull("Module SDK is not defined", moduleSdk);
+        Module module = fixture.getModule();
+        Sdk moduleSdk = ModuleRootManager.getInstance(fixture.getModule()).getSdk();
+        assertNotNull(moduleSdk, "Module SDK is not defined");
 
-        PsiJavaModule javaModule = runInEdtAndGet(() -> JavaIndicesUtils.findModuleInfoFile(myProject, module.getModuleScope()));
+        PsiJavaModule javaModule = runInEdtAndGet(() -> JavaIndicesUtils.findModuleInfoFile(fixture.getProject(), module.getModuleScope()));
         assertNotNull(javaModule);
 
         PsiRequiresStatement stdlibDirective = JavaPsiUtils.findRequireDirective(javaModule, KOTLIN_STDLIB_MODULE_NAME);
-        assertNotNull("Require directive for " + KOTLIN_STDLIB_MODULE_NAME + " is expected",
-                      stdlibDirective);
+        assertNotNull(stdlibDirective, "Require directive for " + KOTLIN_STDLIB_MODULE_NAME + " is expected");
 
         long numberOfStdlib = StreamSupport.stream(javaModule.getRequires().spliterator(), false)
                 .filter((statement) -> KOTLIN_STDLIB_MODULE_NAME.equals(statement.getModuleName()))
                 .count();
 
-        assertEquals("Only one standard library directive is expected", 1, numberOfStdlib);
+        assertEquals(1, numberOfStdlib, "Only one standard library directive is expected");
     }
 
     private void configureFacetAndCheckJvm(JvmTarget jvmTarget) {
-      IdeModifiableModelsProvider modelsProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(getProject());
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+      IdeModifiableModelsProvider modelsProvider = ProjectDataManager.getInstance().createModifiableModelsProvider(fixture.getProject());
         try {
-            KotlinFacet facet = FacetUtilsKt.getOrCreateFacet(getModule(), modelsProvider, false, null, false);
+            KotlinFacet facet = FacetUtilsKt.getOrCreateFacet(fixture.getModule(), modelsProvider, false, null, false);
             TargetPlatform platform = JvmPlatforms.INSTANCE.jvmPlatformByTargetVersion(jvmTarget);
             FacetUtilsKt.configureFacet(facet, IdeKotlinVersion.get("1.4.0"), platform, modelsProvider);
             assertEquals(platform, facet.getConfiguration().getSettings().getTargetPlatform());
@@ -340,16 +396,20 @@ public class ConfigureKotlinTest extends AbstractConfigureKotlinTest {
         }
     }
 
+    @Test
     public void testJvm8InProjectJvm6InModule() {
         configureFacetAndCheckJvm(JvmTarget.JVM_1_6);
     }
 
+    @Test
     public void testJvm6InProjectJvm8InModule() {
         configureFacetAndCheckJvm(JvmTarget.JVM_1_8);
     }
 
+    @Test
     public void testProjectWithoutFacetWithJvmTarget18() {
-        assertEquals(JvmPlatforms.INSTANCE.getJvm8(), TargetPlatformDetectorUtils.getPlatform(getModule()));
+        ConfigureKotlinTestFixture fixture = configureKotlin.get();
+        assertEquals(JvmPlatforms.INSTANCE.getJvm8(), TargetPlatformDetectorUtils.getPlatform(fixture.getModule()));
     }
 
     private static Library getFirstLibrary(@NotNull Project project) {

@@ -10,8 +10,14 @@ import com.intellij.openapi.components.PathMacroManager
 import com.intellij.openapi.project.RootsChangeRescanningInfo
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.platform.ide.progress.runWithModalProgressBlocking
-import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.config.ApiVersion
 import org.jetbrains.kotlin.config.KotlinFacetSettingsProvider
 import org.jetbrains.kotlin.config.LanguageVersion
@@ -23,30 +29,41 @@ import org.jetbrains.kotlin.idea.compiler.configuration.Kotlin2JsCompilerArgumen
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinCommonCompilerArgumentsHolder
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinJpsPluginSettings
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinPluginLayout
-import org.jetbrains.kotlin.idea.configuration.AbstractConfigureKotlinInTempDirTest
+import org.jetbrains.kotlin.idea.configuration.configureKotlinTestFixture
 import org.jetbrains.kotlin.idea.configuration.getCanBeConfiguredModules
 import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.macros.KotlinBundledUsageDetector
 import org.jetbrains.kotlin.idea.macros.KotlinBundledUsageDetectorListener
 import org.jetbrains.kotlin.idea.notification.catchNotificationText
-import org.junit.Assert
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
-@RunWith(JUnit38ClassRunner::class)
-class ConfigureKotlinInTempDirTest : AbstractConfigureKotlinInTempDirTest() {
+@TestApplication
+class ConfigureKotlinInTempDirTest {
+    private val fixture by configureKotlinTestFixture(copyToTempDir = true)
+
+    @TestDisposable
+    lateinit var disposable: Disposable
+
+    private val project get() = fixture.project
+
+    private val module get() = fixture.module
+
     private fun checkKotlincPresence(present: Boolean = true, jpsVersionOnly: Boolean = false) {
         val file = File(project.basePath, ".idea/kotlinc.xml")
         assertEquals(present, file.exists())
         if (!present) return
 
         val children = JDOMUtil.load(file).children
-        assertNotEmpty(children)
+        assertThat(children).isNotEmpty()
 
         val jpsSettingsElement = children.singleOrNull {
             it.getAttributeValue("name") == KotlinJpsPluginSettings::class.java.simpleName
@@ -55,15 +72,9 @@ class ConfigureKotlinInTempDirTest : AbstractConfigureKotlinInTempDirTest() {
         val childrenNames = children.joinToString(prefix = "[", postfix = "]") { it.getAttributeValue("name") }
         if (jpsVersionOnly) {
             assertNotNull(jpsSettingsElement)
-            assertTrue(
-                /* message = */ "kotlinc.xml contains not only jps settings: $childrenNames",
-                /* condition = */ children.size == 1,
-            )
+            assertTrue(children.size == 1, "kotlinc.xml contains not only jps settings: $childrenNames")
         } else {
-            assertTrue(
-                /* message = */ "non-jps settings is not found: $childrenNames",
-                /* condition = */ jpsSettingsElement == null || children.size > 1,
-            )
+            assertTrue(jpsSettingsElement == null || children.size > 1, "non-jps settings is not found: $childrenNames")
         }
     }
 
@@ -82,21 +93,21 @@ class ConfigureKotlinInTempDirTest : AbstractConfigureKotlinInTempDirTest() {
 
     private fun moduleFileContent() = String(module.moduleFile!!.contentsToByteArray(), StandardCharsets.UTF_8)
 
+    @Test
     fun testNoKotlincExistsNoSettingsRuntime10() {
-        Assert.assertEquals(LanguageVersion.KOTLIN_1_0, module.languageVersionSettings.languageVersion)
-        Assert.assertEquals(LanguageVersion.KOTLIN_1_0, myProject.languageVersionSettings.languageVersion)
-        runInEdtAndGet {
-            runWithModalProgressBlocking(project, "") {
-                saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = myProject)
-            }
+        assertEquals(LanguageVersion.KOTLIN_1_0, module.languageVersionSettings.languageVersion)
+        assertEquals(LanguageVersion.KOTLIN_1_0, project.languageVersionSettings.languageVersion)
+        timeoutRunBlocking {
+            saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = project)
         }
         checkBundledJpsVersionPresence()
     }
 
+    @Test
     fun testKotlinBundledAdded() {
         assertFalse(KotlinBundledUsageDetector.isKotlinBundledPotentiallyUsedInLibraries(project))
 
-        val connection = project.messageBus.connect(testRootDisposable)
+        val connection = project.messageBus.connect(disposable)
 
         val kotlinBundledDetected = CompletableFuture<Unit>()
         connection.subscribe(KotlinBundledUsageDetector.TOPIC, object : KotlinBundledUsageDetectorListener {
@@ -121,21 +132,20 @@ class ConfigureKotlinInTempDirTest : AbstractConfigureKotlinInTempDirTest() {
         assertTrue(KotlinBundledUsageDetector.isKotlinBundledPotentiallyUsedInLibraries(project))
     }
 
+    @Test
     fun testMigrationNotificationWithStdlib() {
         val notificationText =
-            catchNotificationText(project, groupId = "Kotlin Migration", testRootDisposable, waitForNotificationLonger = true) {
+            catchNotificationText(project, groupId = "Kotlin Migration", disposable, waitForNotificationLonger = true) {
                 val languageVersionSettingsBefore = module.languageVersionSettings
-                Assert.assertEquals(LanguageVersion.KOTLIN_2_2, languageVersionSettingsBefore.languageVersion)
-                Assert.assertEquals(ApiVersion.KOTLIN_2_2, languageVersionSettingsBefore.apiVersion)
+                assertEquals(LanguageVersion.KOTLIN_2_2, languageVersionSettingsBefore.languageVersion)
+                assertEquals(ApiVersion.KOTLIN_2_2, languageVersionSettingsBefore.apiVersion)
 
-                val projectLanguageVersionSettingsBefore = myProject.languageVersionSettings
-                Assert.assertEquals(LanguageVersion.KOTLIN_2_2, projectLanguageVersionSettingsBefore.languageVersion)
-                Assert.assertEquals(ApiVersion.KOTLIN_2_2, projectLanguageVersionSettingsBefore.apiVersion)
+                val projectLanguageVersionSettingsBefore = project.languageVersionSettings
+                assertEquals(LanguageVersion.KOTLIN_2_2, projectLanguageVersionSettingsBefore.languageVersion)
+                assertEquals(ApiVersion.KOTLIN_2_2, projectLanguageVersionSettingsBefore.apiVersion)
 
-                runInEdtAndGet {
-                    runWithModalProgressBlocking(project, "") {
-                        saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = myProject)
-                    }
+                timeoutRunBlocking {
+                    saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = project)
                 }
                 checkKotlincPresence(true)
 
@@ -145,16 +155,16 @@ class ConfigureKotlinInTempDirTest : AbstractConfigureKotlinInTempDirTest() {
 
                 // Emulate project root change, as after changing Kotlin language settings in the preferences
                 runWriteActionAndWait {
-                    myProject.invalidateProjectRoots(RootsChangeRescanningInfo.NO_RESCAN_NEEDED)
+                    project.invalidateProjectRoots(RootsChangeRescanningInfo.NO_RESCAN_NEEDED)
                 }
 
                 val languageVersionSettingsAfter = module.languageVersionSettings
-                Assert.assertEquals(LanguageVersion.KOTLIN_2_3, languageVersionSettingsAfter.languageVersion)
-                Assert.assertEquals(ApiVersion.KOTLIN_2_2, languageVersionSettingsAfter.apiVersion)
+                assertEquals(LanguageVersion.KOTLIN_2_3, languageVersionSettingsAfter.languageVersion)
+                assertEquals(ApiVersion.KOTLIN_2_2, languageVersionSettingsAfter.apiVersion)
 
-                val projectLanguageVersionSettingsAfter = myProject.languageVersionSettings
-                Assert.assertEquals(LanguageVersion.KOTLIN_2_3, projectLanguageVersionSettingsAfter.languageVersion)
-                Assert.assertEquals(ApiVersion.KOTLIN_2_2, projectLanguageVersionSettingsAfter.apiVersion)
+                val projectLanguageVersionSettingsAfter = project.languageVersionSettings
+                assertEquals(LanguageVersion.KOTLIN_2_3, projectLanguageVersionSettingsAfter.languageVersion)
+                assertEquals(ApiVersion.KOTLIN_2_2, projectLanguageVersionSettingsAfter.apiVersion)
             }
 
         assertEquals(
@@ -163,17 +173,19 @@ class ConfigureKotlinInTempDirTest : AbstractConfigureKotlinInTempDirTest() {
         )
     }
 
+    @Test
     fun testTwoModulesWithNonDefaultPath_doNotCopyInDefault() {
-        doTestConfigureModulesWithNonDefaultSetup(jvmConfigurator)
-        assertEmpty(getCanBeConfiguredModules(myProject, jsConfigurator))
+        fixture.doTestConfigureModulesWithNonDefaultSetup(fixture.jvmConfigurator)
+        assertThat(getCanBeConfiguredModules(project, fixture.jsConfigurator)).isEmpty()
     }
 
     // The JS configurator does not work with the new klib format because it requires target platforms to be set correctly
     //fun testTwoModulesWithJSNonDefaultPath_doNotCopyInDefault() {
-    //    doTestConfigureModulesWithNonDefaultSetup(jsConfigurator)
-    //    assertEmpty(getCanBeConfiguredModules(myProject, jvmConfigurator))
+    //    fixture.doTestConfigureModulesWithNonDefaultSetup(fixture.jsConfigurator)
+    //    assertThat(getCanBeConfiguredModules(project, fixture.jvmConfigurator)).isEmpty()
     //}
 
+    @Test
     fun testModuleFacetChange() {
         val kotlinFacet = KotlinFacet.get(module)!!
         val languageVersionSettings = module.languageVersionSettings
@@ -188,129 +200,139 @@ class ConfigureKotlinInTempDirTest : AbstractConfigureKotlinInTempDirTest() {
         assertFalse(languageVersionSettings == module.languageVersionSettings)
     }
 
+    @Test
     fun testSimple() {
-        assertNotConfigured(module, jvmConfigurator)
-        jvmConfigurator.configure(myProject, emptyList())
-        waitConfiguredAndIndexed()
-        assertProperlyConfigured(module, jvmConfigurator)
+        fixture.assertNotConfigured(module, fixture.jvmConfigurator)
+        fixture.jvmConfigurator.configure(project, emptyList())
+        fixture.waitConfiguredAndIndexed()
+        fixture.assertProperlyConfigured(module, fixture.jvmConfigurator)
     }
 
+    @Test
     fun testNoKotlincExistsNoSettingsLatestRuntime() {
         val expectedLanguageVersion = KotlinPluginLayout.standaloneCompilerVersion.languageVersion
-        Assert.assertEquals(expectedLanguageVersion, module.languageVersionSettings.languageVersion)
-        Assert.assertEquals(expectedLanguageVersion, myProject.languageVersionSettings.languageVersion)
-        runInEdtAndGet {
-            runWithModalProgressBlocking(project, "") {
-                saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = myProject)
-            }
+        assertEquals(expectedLanguageVersion, module.languageVersionSettings.languageVersion)
+        assertEquals(expectedLanguageVersion, project.languageVersionSettings.languageVersion)
+        timeoutRunBlocking {
+            saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = project)
         }
         checkBundledJpsVersionPresence()
     }
 
+    @Test
     fun testKotlincExistsNoSettingsLatestRuntimeNoVersionAutoAdvance() {
         val expectedLanguageVersion = KotlinPluginLayout.standaloneCompilerVersion.languageVersion
-        Assert.assertEquals(expectedLanguageVersion, module.languageVersionSettings.languageVersion)
-        Assert.assertEquals(expectedLanguageVersion, myProject.languageVersionSettings.languageVersion)
-        runInEdtAndGet {
-            KotlinCommonCompilerArgumentsHolder.getInstance(project).update {
-                autoAdvanceLanguageVersion = false
-                autoAdvanceApiVersion = false
+        assertEquals(expectedLanguageVersion, module.languageVersionSettings.languageVersion)
+        assertEquals(expectedLanguageVersion, project.languageVersionSettings.languageVersion)
+        timeoutRunBlocking {
+            withContext(Dispatchers.EDT) {
+                KotlinCommonCompilerArgumentsHolder.getInstance(project).update {
+                    autoAdvanceLanguageVersion = false
+                    autoAdvanceApiVersion = false
+                }
             }
-            runWithModalProgressBlocking(project, "") {
-                saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = myProject)
-            }
+            saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = project)
         }
         checkKotlincPresence()
     }
 
+    @Test
     fun testDropKotlincOnVersionAutoAdvance() {
-        Assert.assertEquals(LanguageVersion.KOTLIN_1_4, module.languageVersionSettings.languageVersion)
-        runInEdtAndGet {
-            KotlinCommonCompilerArgumentsHolder.getInstance(project).update {
-                autoAdvanceLanguageVersion = true
-                autoAdvanceApiVersion = true
+        assertEquals(LanguageVersion.KOTLIN_1_4, module.languageVersionSettings.languageVersion)
+        timeoutRunBlocking {
+            withContext(Dispatchers.EDT) {
+                KotlinCommonCompilerArgumentsHolder.getInstance(project).update {
+                    autoAdvanceLanguageVersion = true
+                    autoAdvanceApiVersion = true
+                }
             }
-            runWithModalProgressBlocking(project, "") {
-                saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = myProject)
-            }
+            saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = project)
         }
         checkBundledJpsVersionPresence()
     }
 
+    @Test
     fun testProject107InconsistentVersionInConfig() {
-        val settings = KotlinFacetSettingsProvider.getInstance(myProject)?.getInitializedSettings(module)
+        val settings = KotlinFacetSettingsProvider.getInstance(project)?.getInitializedSettings(module)
             ?: error("Facet settings are not found")
 
-        Assert.assertEquals(false, settings.useProjectSettings)
-        Assert.assertEquals(LanguageVersion.KOTLIN_1_0, settings.languageLevel!!)
-        Assert.assertEquals(LanguageVersion.KOTLIN_1_0, settings.apiLevel!!)
+        assertEquals(false, settings.useProjectSettings)
+        assertEquals(LanguageVersion.KOTLIN_1_0, settings.languageLevel!!)
+        assertEquals(LanguageVersion.KOTLIN_1_0, settings.apiLevel!!)
     }
 
+    @Test
     fun testFacetWithProjectSettings() {
-        val settings = KotlinFacetSettingsProvider.getInstance(myProject)?.getInitializedSettings(module)
+        val settings = KotlinFacetSettingsProvider.getInstance(project)?.getInitializedSettings(module)
             ?: error("Facet settings are not found")
 
-        Assert.assertEquals(true, settings.useProjectSettings)
-        Assert.assertEquals(LanguageVersion.KOTLIN_1_1, settings.languageLevel!!)
-        Assert.assertEquals(LanguageVersion.KOTLIN_1_1, settings.apiLevel!!)
-        Assert.assertEquals(
+        assertEquals(true, settings.useProjectSettings)
+        assertEquals(LanguageVersion.KOTLIN_1_1, settings.languageLevel!!)
+        assertEquals(LanguageVersion.KOTLIN_1_1, settings.apiLevel!!)
+        assertEquals(
             "-version -Xallow-kotlin-package -Xskip-metadata-version-check",
             settings.compilerSettings!!.additionalArguments
         )
     }
 
+    @Test
     fun testLoadAndSaveProjectWithV2FacetConfig() {
         val moduleFileContentBefore = moduleFileContent()
-        runInEdtAndGet {
-            runWithModalProgressBlocking(project, "") {
-                saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = myProject)
-            }
+        timeoutRunBlocking {
+            saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = project)
         }
         val moduleFileContentAfter = moduleFileContent()
-        Assert.assertEquals(moduleFileContentBefore, moduleFileContentAfter)
+        assertEquals(moduleFileContentBefore, moduleFileContentAfter)
     }
 
-    fun testLoadAndSaveOldNativePlatformOldNativeFacet() = doTestLoadAndSaveProjectWithFacetConfig(
+    @Test
+    fun testLoadAndSaveOldNativePlatformOldNativeFacet(): Unit = doTestLoadAndSaveProjectWithFacetConfig(
         "platform=\"Native \"",
         "platform=\"Native (general) \" allPlatforms=\"Native []/Native [general]\""
     )
 
-    fun testLoadAndSaveOldNativePlatformNewNativeFacet() = doTestLoadAndSaveProjectWithFacetConfig(
+    @Test
+    fun testLoadAndSaveOldNativePlatformNewNativeFacet(): Unit = doTestLoadAndSaveProjectWithFacetConfig(
         "platform=\"Native \" allPlatforms=\"Native []\"",
         "platform=\"Native (general) \" allPlatforms=\"Native []/Native [general]\""
     )
 
     //TODO(auskov): test parsing common target platform with multiple versions of java, add parsing common platforms
-    fun testLoadAndSaveProjectWithV2OldPlatformFacetConfig() = doTestLoadAndSaveProjectWithFacetConfig(
+    @Test
+    fun testLoadAndSaveProjectWithV2OldPlatformFacetConfig(): Unit = doTestLoadAndSaveProjectWithFacetConfig(
         "platform=\"JVM 1.8\"",
         "platform=\"JVM 1.8\" allPlatforms=\"JVM [1.8]\""
     )
 
-    fun testLoadAndSaveProjectHMPPFacetConfig() = doTestLoadAndSaveProjectWithFacetConfig(
+    @Test
+    fun testLoadAndSaveProjectHMPPFacetConfig(): Unit = doTestLoadAndSaveProjectWithFacetConfig(
         "platform=\"Common (experimental) \" allPlatforms=\"JS []/JVM [1.6]/Native []\"",
         "platform=\"Common (experimental) \" allPlatforms=\"JS []/JVM [1.6]/Native []/Native [general]\""
     )
 
+    @Test
     fun testApiVersionWithoutLanguageVersion() {
-        KotlinCommonCompilerArgumentsHolder.getInstance(myProject)
-        val settings = myProject.languageVersionSettings
-        Assert.assertEquals(ApiVersion.KOTLIN_1_1, settings.apiVersion)
+        KotlinCommonCompilerArgumentsHolder.getInstance(project)
+        val settings = project.languageVersionSettings
+        assertEquals(ApiVersion.KOTLIN_1_1, settings.apiVersion)
     }
 
+    @Test
     fun testUnparsableJpsVersion() {
         val kotlinBundled = PathMacroManager.getInstance(project).expandPathNonNull($$"$KOTLIN_BUNDLED$")
-        Assert.assertEquals(KotlinPluginLayout.kotlincPath.toRealPath(), Path.of(kotlinBundled).toRealPath())
+        assertEquals(KotlinPluginLayout.kotlincPath.toRealPath(), Path.of(kotlinBundled).toRealPath())
     }
 
+    @Test
     fun testNoKotlincExistsNoSettingsLatestRuntimeNullizeEmptyStrings() {
-        runInEdtAndGet {
-            Kotlin2JsCompilerArgumentsHolder.getInstance(project).update {
-                sourceMapPrefix = ""
-                sourceMapEmbedSources = ""
+        timeoutRunBlocking {
+            withContext(Dispatchers.EDT) {
+                Kotlin2JsCompilerArgumentsHolder.getInstance(project).update {
+                    sourceMapPrefix = ""
+                    sourceMapEmbedSources = ""
+                }
             }
-            runWithModalProgressBlocking(project, "") {
-                saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = myProject)
-            }
+            saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = project)
         }
         checkBundledJpsVersionPresence()
     }
@@ -318,15 +340,15 @@ class ConfigureKotlinInTempDirTest : AbstractConfigureKotlinInTempDirTest() {
     private fun doTestLoadAndSaveProjectWithFacetConfig(valueBefore: String, valueAfter: String) {
         val facetManager = FacetManager.getInstance(module)
         val moduleFileContentBefore = moduleFileContent()
-        runInEdtAndGet {
-            Assert.assertTrue(moduleFileContentBefore.contains(valueBefore))
-            facetManager.allFacets.forEach { facetManager.facetConfigurationChanged(it) }
-            runWithModalProgressBlocking(project, "") {
-                saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = myProject)
+        assertTrue(moduleFileContentBefore.contains(valueBefore))
+        timeoutRunBlocking {
+            withContext(Dispatchers.EDT) {
+                facetManager.allFacets.forEach { facetManager.facetConfigurationChanged(it) }
             }
+            saveProjectsAndApp(forceSavingAllSettings = true, onlyProject = project)
         }
         val moduleFileContentAfter = moduleFileContent()
-        Assert.assertEquals(moduleFileContentBefore.replace(valueBefore, valueAfter), moduleFileContentAfter)
+        assertEquals(moduleFileContentBefore.replace(valueBefore, valueAfter), moduleFileContentAfter)
     }
 
 }
