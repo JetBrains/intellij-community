@@ -37,7 +37,7 @@ import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent;
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
 import com.intellij.util.SmartList;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
-import com.intellij.util.concurrency.annotations.RequiresEdt;
+import com.intellij.util.concurrency.annotations.RequiresWriteLock;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.SmartHashSet;
 import com.intellij.vcsUtil.VcsUtil;
@@ -277,7 +277,7 @@ public abstract class VcsVFSListener implements Disposable {
       }
     }
 
-    @RequiresEdt
+    @RequiresWriteLock
     private void processBeforeDeletedFile(@NotNull VFileDeleteEvent event) {
       processBeforeDeletedFile(event.getFile());
     }
@@ -303,7 +303,7 @@ public abstract class VcsVFSListener implements Disposable {
       }
     }
 
-    @RequiresEdt
+    @RequiresWriteLock
     private void processMovedFile(@NotNull VirtualFile file, @NotNull String newParentPath, @NotNull String newName) {
       FileStatus status = myChangeListManager.getStatus(file);
       LOG.debug("Checking moved file ", file, "; status=", status);
@@ -334,7 +334,7 @@ public abstract class VcsVFSListener implements Disposable {
       });
     }
 
-    @RequiresEdt
+    @RequiresWriteLock
     private void processBeforeFileMovement(@NotNull VFileMoveEvent event) {
       VirtualFile file = event.getFile();
       if (isUnderMyVcs(event.getNewParent())) {
@@ -347,7 +347,7 @@ public abstract class VcsVFSListener implements Disposable {
       }
     }
 
-    @RequiresEdt
+    @RequiresWriteLock
     private void processBeforePropertyChange(@NotNull VFilePropertyChangeEvent event) {
       if (event.isRename()) {
         LOG.debug("before file rename ", event);
@@ -360,7 +360,7 @@ public abstract class VcsVFSListener implements Disposable {
       }
     }
 
-    @RequiresEdt
+    @RequiresWriteLock
     private void addFileToMove(@NotNull VirtualFile file, @NotNull String newParentPath, @NotNull String newName) {
       if (file.isDirectory() && !file.is(VFileProperty.SYMLINK)) {
         @SuppressWarnings("UnsafeVfsRecursion") VirtualFile[] children = file.getChildren();
@@ -377,7 +377,7 @@ public abstract class VcsVFSListener implements Disposable {
       }
     }
 
-    @RequiresEdt
+    @RequiresWriteLock
     private void processBeforeEvents(@NotNull List<? extends VFileEvent> events) {
       for (VFileEvent event : events) {
         if (isEventIgnored(event)) continue;
@@ -435,7 +435,7 @@ public abstract class VcsVFSListener implements Disposable {
   }
 
   protected void installListeners() {
-    VirtualFileManager.getInstance().addAsyncFileListener(new MyAsyncVfsListener(), this);
+    VirtualFileManager.getInstance().addAsyncFileListenerBackgroundable(new MyAsyncVfsListener(), this);
     myProject.getMessageBus().connect(coroutineScope).subscribe(CommandListener.TOPIC, new MyCommandAdapter());
 
     myProjectConfigurationFilesProcessor.install();
@@ -668,11 +668,11 @@ public abstract class VcsVFSListener implements Disposable {
    *
    * @see #processBeforeContentsChange()
    */
-  @RequiresEdt
+  @RequiresWriteLock
   protected void beforeContentsChange(@NotNull List<VFileContentChangeEvent> events) {
   }
 
-  @RequiresEdt
+  @RequiresWriteLock
   protected void processMovedFile(@NotNull VirtualFile file, @NotNull String newParentPath, @NotNull String newName) {
   }
 
@@ -790,7 +790,9 @@ public abstract class VcsVFSListener implements Disposable {
 
         @Override
         public void afterVfsChange() {
-          myEventsToProcess.addAll(afterEvents);
+          synchronized (myEventsToProcess) {
+            myEventsToProcess.addAll(afterEvents);
+          }
         }
       };
     }
@@ -806,8 +808,12 @@ public abstract class VcsVFSListener implements Disposable {
        * Create file events cannot be filtered in afterVfsChange since VcsFileListenerContextHelper populated after actual file creation in PathsVerifier.CheckAdded.check
        * So this commandFinished is the only way to get in sync with VcsFileListenerContextHelper to check if additions need to be filtered.
        */
-      List<VFileEvent> afterEvents = ContainerUtil.filter(myEventsToProcess, e -> !(e instanceof VFileCreateEvent) || allowedAddition(e));
-      myEventsToProcess.clear();
+      List<VFileEvent> eventsToProcess;
+      synchronized (myEventsToProcess) {
+        eventsToProcess = new ArrayList<>(myEventsToProcess);
+        myEventsToProcess.clear();
+      }
+      List<VFileEvent> afterEvents = ContainerUtil.filter(eventsToProcess, e -> !(e instanceof VFileCreateEvent) || allowedAddition(e));
 
       if (afterEvents.isEmpty() && !myProcessor.isAnythingToProcess()) return;
 
