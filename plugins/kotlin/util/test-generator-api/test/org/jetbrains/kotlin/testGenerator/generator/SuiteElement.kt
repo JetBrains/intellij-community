@@ -261,7 +261,7 @@ class SuiteElement private constructor(
                 if (junit5.constructorParams.isNotEmpty()) {
                     append("(").append(junit5.constructorParams).append(")")
                 }
-                append(" : ").append(suite.abstractTestClass.simpleName).append("(").append(junit5.superConstructorArgs).append(")")
+                append(" : ").append(suite.abstractTestClass.simpleName).append("(").append(model.superConstructorArgs ?: junit5.superConstructorArgs).append(")")
             }
         }
 

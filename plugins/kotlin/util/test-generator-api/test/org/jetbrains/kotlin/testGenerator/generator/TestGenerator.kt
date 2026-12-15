@@ -82,6 +82,9 @@ object TestGenerator {
         check(models.map { it.testClassName }.let { it.size == it.toSet().size }) {
             "JUnit 5 test generation requires unique model class names for ${suite.defaultGeneratedClassFqName}"
         }
+        check(models.all { it.setUpStatements.isEmpty() }) {
+            "JUnit 5 test generation does not support setUpStatements; use superConstructorArgs for ${suite.defaultGeneratedClassFqName}"
+        }
         val packageName = suite.generatedClassPackage
         val className = suite.generatedClassShortName(platform)
 

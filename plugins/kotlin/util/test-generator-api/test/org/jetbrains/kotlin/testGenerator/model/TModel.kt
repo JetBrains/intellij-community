@@ -29,6 +29,8 @@ data class TModel(
     val methodAnnotations: List<TAnnotation>,
     val methodAnnotationsByTestDataPath: Map<String, List<TAnnotation>>,
     val setUpStatements: List<String>,
+    /** Arguments of the abstract base constructor for this model in a JUnit 5 suite. `null` keeps [Junit5Suite.superConstructorArgs]. */
+    val superConstructorArgs: String? = null,
 )
 
 fun ModelMatcher.withPrecondition(precondition: (String) -> Boolean): ModelMatcher {
@@ -88,7 +90,8 @@ fun MutableTSuite.model(
     runWithClass: Class<*> = JUnit3RunnerWithInners::class.java,
     methodAnnotations: List<TAnnotation> = emptyList(),
     methodAnnotationsByTestDataPath: Map<String, List<TAnnotation>> = emptyMap(),
-    setUpStatements: List<String> = emptyList()
+    setUpStatements: List<String> = emptyList(),
+    superConstructorArgs: String? = null,
 ) {
     methodAnnotations.forEach { imports += it.className }
     methodAnnotationsByTestDataPath.values.flatten().forEach { imports += it.className }
@@ -110,6 +113,7 @@ fun MutableTSuite.model(
         methodAnnotations = methodAnnotations,
         methodAnnotationsByTestDataPath = methodAnnotationsByTestDataPath,
         setUpStatements = setUpStatements,
+        superConstructorArgs = superConstructorArgs,
     )
 }
 

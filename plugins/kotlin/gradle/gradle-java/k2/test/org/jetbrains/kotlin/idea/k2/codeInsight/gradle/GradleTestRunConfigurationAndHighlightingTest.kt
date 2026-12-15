@@ -82,7 +82,7 @@ class GradleTestRunConfigurationAndHighlightingTest23(gradleVersion: String) {
         )
     }
 
-    private inner class LineMarkerTagAnalyzer(rootDisposable: Disposable) : GradleDaemonAnalyzerTestCase(
+    private inner class LineMarkerTagAnalyzer(rootDisposable: Disposable) : GradleDaemonAnalyzer(
         testLineMarkers = true,
         checkWarnings = true,
         checkInfos = false,

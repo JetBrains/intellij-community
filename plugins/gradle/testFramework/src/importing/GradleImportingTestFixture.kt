@@ -571,6 +571,14 @@ class GradleImportingTestFixture internal constructor(
    * A [GradleImportingFixtureOptions.requireJdkHome] hook calls it for the JDK of the JUnit 4 base, as an override called `super`.
    */
   fun requireDefaultJdkHome(): String {
+    return requireDefaultJdkHome(javaVersionRestriction)
+  }
+
+  /**
+   * The JDK choice of [requireDefaultJdkHome] with [javaVersionRestriction] in place of the restriction of the test method.
+   * It replaces the JUnit 4 `GradleImportingTestCase.requireJdkHome(currentGradleVersion, javaVersionRestriction)`.
+   */
+  fun requireDefaultJdkHome(javaVersionRestriction: JavaVersionRestriction): String {
     return requireJdkHome(testDisposable, project.getEelDescriptor(), currentGradleVersion, javaVersionRestriction)
   }
 

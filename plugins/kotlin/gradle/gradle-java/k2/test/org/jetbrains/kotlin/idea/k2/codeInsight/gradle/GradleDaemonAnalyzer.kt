@@ -2,8 +2,8 @@
 
 package org.jetbrains.kotlin.idea.k2.codeInsight.gradle
 
+import com.intellij.codeHighlighting.Pass
 import com.intellij.codeInsight.EditorInfo
-import com.intellij.codeInsight.daemon.DaemonAnalyzerTestCase
 import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerEx
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType
@@ -18,56 +18,83 @@ import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileFilter
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
+import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.testFramework.ExpectedHighlightingData
+import com.intellij.testFramework.FileTreeAccessFilter
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.runInEdtAndWait
-import junit.framework.TestCase
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.TagsTestDataUtil
 import org.jetbrains.kotlin.idea.test.TagsTestDataUtil.TagInfo
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.io.File
 
-abstract class GradleDaemonAnalyzerTestCase(
+/**
+ * Checks the highlighting and the line markers of an editor against the markup in its test data file.
+ * It does the highlighting check of `DaemonAnalyzerTestCase` on a project that another fixture opens.
+ * The expected text holds the line markers and the highlighting together, and [sanitizer] cleans the actual text before the compare.
+ */
+abstract class GradleDaemonAnalyzer(
     val testLineMarkers: Boolean,
     val checkWarnings: Boolean,
     val checkInfos: Boolean,
     private val rootDisposable: Disposable,
     private val sanitizer: (String) -> String = { it }
-) : DaemonAnalyzerTestCase() {
-    override fun doTestLineMarkers() = testLineMarkers
+) {
+    private val virtualFileFilter = FileTreeAccessFilter()
 
     fun checkHighlighting(project: Project, editor: Editor) {
-        myProject = project
-        try {
-            runInEdtAndWait {
-                // This will prepare ExpectedHighlightingData, clear current editor from testing tags, and then
-                // call doCheckResult, which we override
-                checkHighlighting(editor, checkWarnings, checkInfos)
+        runInEdtAndWait {
+            val psiFile = checkNotNull(PsiDocumentManager.getInstance(project).getPsiFile(editor.document)) {
+                "No PSI file for the document of $editor"
             }
-        } finally {
-            myProject = null
+            val data = ExpectedHighlightingData(editor.document, checkWarnings, false, checkInfos)
+            data.init()
+            PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+            // The highlighting fails when it loads the tree of a Java file, as in DaemonAnalyzerTestCase
+            PsiManagerEx.getInstanceEx(project).setAssertOnFileLoadingFilter(virtualFileFilter, rootDisposable)
+            try {
+                val infos = doHighlighting(project, psiFile, editor)
+                val text = editor.document.text
+                performGenericHighlightingAndLineMarkersChecks(project, psiFile, infos, text)
+                performAdditionalChecksAfterHighlighting(editor)
+            } finally {
+                PsiManagerEx.getInstanceEx(project).setAssertOnFileLoadingFilter(VirtualFileFilter.NONE, rootDisposable)
+            }
         }
     }
 
-    // We have to override doCheckResult because one from DaemonAnalyzerTestCase has few flaws:
+    private fun doHighlighting(project: Project, psiFile: PsiFile, editor: Editor): List<HighlightInfo> {
+        PsiDocumentManager.getInstance(project).commitAllDocuments()
+        val toIgnore = if (testLineMarkers) intArrayOf() else intArrayOf(Pass.LINE_MARKERS, Pass.SLOW_LINE_MARKERS)
+        val infos = CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, toIgnore, false, true)
+        val document = checkNotNull(PsiDocumentManager.getInstance(project).getDocument(psiFile))
+        DaemonCodeAnalyzerEx.getInstanceEx(project).fileStatusMap.assertAllDirtyScopesAreNull(document)
+        return infos
+    }
+
+    // The check of DaemonAnalyzerTestCase has a few flaws:
     // - overlapping line markers lead to crash in 193 (fixed in later versions)
     // - it checks line markers and rest of highlighting *separately*, which means that we can't put both in
     //   expected test data
     // - no API to sanitize error descriptions (in particular, we have to remove endlines in diagnostic messages,
     //   otherwise parser in testdata goes completely insane)
-    override fun doCheckResult(data: ExpectedHighlightingData, infos: Collection<HighlightInfo>, text: String) {
-        performGenericHighlightingAndLineMarkersChecks(infos, text)
-        performAdditionalChecksAfterHighlighting(editor)
-    }
-
-    private fun performGenericHighlightingAndLineMarkersChecks(infos: Collection<HighlightInfo>, text: String) {
+    private fun performGenericHighlightingAndLineMarkersChecks(
+        project: Project,
+        psiFile: PsiFile,
+        infos: Collection<HighlightInfo>,
+        text: String,
+    ) {
         val lineMarkersTags: List<TagInfo<*>> = if (testLineMarkers) {
+            val document = checkNotNull(PsiDocumentManager.getInstance(project).getDocument(psiFile))
             TagsTestDataUtil.toLineMarkerTagPoints(
-                getDisplayedLineMarkers(getDocument(file), project),
+                getDisplayedLineMarkers(document, project),
                 /* withDescription = */ true
             )
         } else {
@@ -83,21 +110,19 @@ abstract class GradleDaemonAnalyzerTestCase(
         val allTags = lineMarkersTags + highlightsTags
         val actualTextWithTags = TagsTestDataUtil.insertTagsInText(allTags, text) { renderAdditionalAttributeForTag(it) }
 
-        val physicalFileWithExpectedTestData = file.testDataFileByUserData
+        val physicalFileWithExpectedTestData = psiFile.testDataFileByUserData
         KotlinTestUtils.assertEqualsToFile(physicalFileWithExpectedTestData, actualTextWithTags, sanitizer)
     }
 
     protected open fun performAdditionalChecksAfterHighlighting(editor: Editor) {}
 
     protected open fun renderAdditionalAttributeForTag(tag: TagInfo<*>): String? = null
-
-    override fun getTestRootDisposable() = rootDisposable
 }
 
 fun checkFiles(
     files: List<VirtualFile>,
     project: Project,
-    analyzer: GradleDaemonAnalyzerTestCase
+    analyzer: GradleDaemonAnalyzer
 ) {
     var atLeastOneFile = false
 
@@ -124,7 +149,7 @@ fun checkFiles(
         }
     }
 
-    Assert.assertTrue(atLeastOneFile)
+    assertTrue(atLeastOneFile)
 }
 
 @ApiStatus.Internal
@@ -139,7 +164,7 @@ private fun createEditor(file: VirtualFile, project: Project): Editor {
     val editor = instance.openTextEditor(OpenFileDescriptor(project, file, 0), false)
     (editor as EditorImpl).setCaretActive()
     PsiDocumentManager.getInstance(project).commitAllDocuments()
-    DaemonCodeAnalyzerEx.getInstanceEx(project).restart("GradleDaemonAnalyzerTestCaseKt.createEditor");
+    DaemonCodeAnalyzerEx.getInstanceEx(project).restart("GradleDaemonAnalyzerKt.createEditor");
     return editor
 }
 
@@ -177,9 +202,9 @@ internal fun configureEditorByExistingFile(
 internal val VirtualFile.testDataFileByUserData: File
     get() {
         val physicalFileWithExpectedTestData = File(this.getUserData(VfsTestUtil.TEST_DATA_FILE_PATH)!!)
-        TestCase.assertTrue(
-            "Can't find file with expected test data by absolute path ${physicalFileWithExpectedTestData.absolutePath}",
-            physicalFileWithExpectedTestData.exists()
+        assertTrue(
+            physicalFileWithExpectedTestData.exists(),
+            "Can't find file with expected test data by absolute path ${physicalFileWithExpectedTestData.absolutePath}"
         )
         return physicalFileWithExpectedTestData
     }

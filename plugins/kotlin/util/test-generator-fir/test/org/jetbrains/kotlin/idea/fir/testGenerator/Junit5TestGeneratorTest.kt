@@ -111,10 +111,38 @@ class Junit5TestGeneratorTest {
         assertEquals(generate(junit5, activeModels), code)
     }
 
+    @Test
+    fun passesModelConstructorArgsToTheBase() {
+        val code = generate(Junit5Suite(useTestApplication = false), listOf("gradle8", "gradle7")) { path ->
+            "\"${path.removePrefix("gradle")}\""
+        }
+
+        assertTrue(code.contains("class Gradle8 : Object(\"8\")"))
+        assertTrue(code.contains("class Gradle7 : Object(\"7\")"))
+    }
+
+    @Test
+    fun rejectsSetUpStatements() {
+        val error = assertThrows(IllegalStateException::class.java) {
+            val workspace = workspace {
+                testGroup("module", kotlinRoot = directory) {
+                    File(testDataRoot, "warning.kt").apply { parentFile.mkdirs() }.writeText("fun test() = Unit")
+                    testClass<Any>(generatedClassName = "generated.WarningTest", junit5 = Junit5Suite()) {
+                        model("", isRecursive = false, setUpStatements = listOf("setUp();"))
+                    }
+                }
+            }
+            TestGenerator.write(workspace)
+        }
+
+        assertTrue(error.message.orEmpty().contains("does not support setUpStatements"))
+    }
+
     private fun generate(
         junit5: Junit5Suite,
         models: List<String> = listOf(""),
-        ignoredModels: Set<String> = emptySet()
+        ignoredModels: Set<String> = emptySet(),
+        superConstructorArgs: (String) -> String? = { null },
     ): String {
         val workspace = workspace {
             testGroup("module", kotlinRoot = directory) {
@@ -124,7 +152,7 @@ class Junit5TestGeneratorTest {
                 }
                 testClass<Any>(generatedClassName = "generated.WarningTest", junit5 = junit5) {
                     for (path in models) {
-                        model(path, isRecursive = false, isIgnored = path in ignoredModels)
+                        model(path, isRecursive = false, isIgnored = path in ignoredModels, superConstructorArgs = superConstructorArgs(path))
                     }
                 }
             }
