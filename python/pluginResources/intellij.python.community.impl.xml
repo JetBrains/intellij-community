@@ -261,6 +261,8 @@
     <sdkType implementation="com.jetbrains.python.sdk.PythonSdkType"/>
     <applicationService serviceInterface="com.jetbrains.python.run.PyCommonOptionsFormFactory"
                         serviceImplementation="com.jetbrains.python.run.PyCommonOptionsFormFactoryImpl"/>
+    <applicationService serviceInterface="com.jetbrains.python.run.PyCommonFragmentsBuilder"
+                        serviceImplementation="com.jetbrains.python.run.configuration.PyCommonFragmentsBuilderImpl"/>
     <completion.contributor language="Python" id="pythonConsoleCompletionBlocking" order="first"
                             implementationClass="com.jetbrains.python.console.completion.PythonConsoleCompletionBlockingContributor"/>
     <completion.contributor language="Python" id="pyDebuggerRuntimeCompletion" order="first, after pythonConsoleCompletionBlocking"

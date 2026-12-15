@@ -26,14 +26,6 @@ f:com.jetbrains.python.extensions.TargetWithVariantExtKt
 - bs:asPsiElement$default(com.jetbrains.python.run.targetBasedConfiguration.TargetWithVariant,com.jetbrains.python.run.AbstractPythonRunConfiguration,com.intellij.openapi.vfs.VirtualFile,I,java.lang.Object):com.intellij.psi.PsiElement
 - sf:targetAsPsiElement(com.jetbrains.python.run.targetBasedConfiguration.PyRunTargetVariant,java.lang.String,com.jetbrains.python.run.AbstractPythonRunConfiguration,com.intellij.openapi.vfs.VirtualFile):com.intellij.psi.PsiElement
 - bs:targetAsPsiElement$default(com.jetbrains.python.run.targetBasedConfiguration.PyRunTargetVariant,java.lang.String,com.jetbrains.python.run.AbstractPythonRunConfiguration,com.intellij.openapi.vfs.VirtualFile,I,java.lang.Object):com.intellij.psi.PsiElement
-f:com.jetbrains.python.run.configuration.PySdkComboBox
-- javax.swing.JPanel
-- com.jetbrains.python.run.configuration.PyInterpreterModeNotifier
-- addInterpreterModeListener(java.util.function.Consumer):V
-- f:apply(com.jetbrains.python.run.AbstractPythonRunConfigurationParams):V
-- isRemoteSelected():Z
-- f:moduleChanged():V
-- f:reset(com.jetbrains.python.run.AbstractPythonRunConfigurationParams):V
 a:com.jetbrains.python.testing.AbstractPythonLegacyTestRunConfiguration
 - com.jetbrains.python.testing.AbstractPythonTestRunConfiguration
 - com.intellij.execution.configurations.RefactoringListenerProvider
