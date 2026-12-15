@@ -59,7 +59,6 @@ open class RemDevDriverRunner : DriverRunner {
              collectNativeThreads,
              pauseOnIndicators = pauseOnIndicators,
              configure = configure)
-    val joinLink = backendRun.driver.remoteDevDirectLink()
 
     // should be run before the actual frontend start as otherwise we miss IdeLaunchEvent
     val frontendDriverWithLogging =
@@ -69,7 +68,9 @@ open class RemDevDriverRunner : DriverRunner {
                                                        backendRun.driver.beforeCall?.invoke(this)
                                                      }))
 
+    val joinLink: String
     val (frontendStartResult, frontendProcess, frontendRunContext) = try {
+      joinLink = backendRun.driver.remoteDevDirectLink()
       IDEFrontendHandler(context.frontendIDEContext,
                          remoteDevDriverOptions.frontendOptions,
                          remoteDevDriverOptions.debugPort)
@@ -80,7 +81,7 @@ open class RemDevDriverRunner : DriverRunner {
 
     }
     catch (t: Throwable) {
-      catchAll("Kill backend as frontend failed to start") { backendRun.forceKill() }
+      catchAll("Kill backend as join link or frontend start failed") { backendRun.forceKill() }
       throw t
     }
 
