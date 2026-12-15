@@ -49,8 +49,8 @@ class PolyContextPackageVersionTest(testInfo: TestInfo) {
 
   private val testName = testInfo.testMethod.get().name.replace(' ', '-')
 
-  private val managerId = PolyContextPackageManagerId.create("test-pm-$testName") { rawVersion, isInstalled ->
-    TestVersion(rawVersion, isInstalled)
+  private val managerId = PolyContextPackageManagerId.create("test-pm-$testName") { rawVersion, isInstalled, isDirectDependency ->
+    TestVersion(rawVersion, isInstalled, isDirectDependency)
   }
   private val pkg = managerId.pkg("pkg")
   private val manager = TestPackageManager(managerId)
@@ -280,6 +280,7 @@ class PolyContextPackageVersionTest(testInfo: TestInfo) {
   private data class TestVersion(
     override val rawVersion: String,
     override val isInstalled: Boolean,
+    override val isDirectDependency: Boolean = true,
   ) : PolyContextPackageVersion
 
   private class TestPackageManager(override val id: PolyContextPackageManagerId<TestVersion>) : PolyContextPackageManager<TestVersion> {

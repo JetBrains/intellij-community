@@ -3,6 +3,7 @@ package com.intellij.polySymbols.context.impl
 
 import com.intellij.polySymbols.PolyContextKind
 import com.intellij.polySymbols.PolyContextName
+import com.intellij.polySymbols.context.PolyContextPackageVersion
 
 /**
  * The PolyContext data of a file that the backend sends to the split-mode frontend.
@@ -19,4 +20,8 @@ internal data class PolyContextSyncedData(
 internal data class SyncedPackageVersion(
   val rawVersion: String,
   val isInstalled: Boolean,
+  val isDirectDependency: Boolean,
 )
+
+internal fun PolyContextPackageVersion.toSyncedPackageVersion(): SyncedPackageVersion =
+  SyncedPackageVersion(rawVersion, isInstalled, isDirectDependency)

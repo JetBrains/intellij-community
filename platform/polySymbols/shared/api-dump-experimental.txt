@@ -516,18 +516,19 @@
 - f:empty():com.intellij.polySymbols.context.PolyContextPackageManager$Result
 *f:com.intellij.polySymbols.context.PolyContextPackageManagerId
 - *sf:Companion:com.intellij.polySymbols.context.PolyContextPackageManagerId$Companion
-- <init>(java.lang.String,java.lang.Class,kotlin.jvm.functions.Function2):V
-- *sf:create(java.lang.String,java.lang.Class,kotlin.jvm.functions.Function2):com.intellij.polySymbols.context.PolyContextPackageManagerId
-- f:createVersion(java.lang.String,Z):com.intellij.polySymbols.context.PolyContextPackageVersion
+- <init>(java.lang.String,java.lang.Class,kotlin.jvm.functions.Function3):V
+- *sf:create(java.lang.String,java.lang.Class,kotlin.jvm.functions.Function3):com.intellij.polySymbols.context.PolyContextPackageManagerId
+- f:createVersion(java.lang.String,Z,Z):com.intellij.polySymbols.context.PolyContextPackageVersion
 - equals(java.lang.Object):Z
 - f:getId():java.lang.String
 - f:getVersionClass():java.lang.Class
 - hashCode():I
 - f:pkg(java.lang.String):com.intellij.polySymbols.context.PolyContextPackage
 *f:com.intellij.polySymbols.context.PolyContextPackageManagerId$Companion
-- f:create(java.lang.String,java.lang.Class,kotlin.jvm.functions.Function2):com.intellij.polySymbols.context.PolyContextPackageManagerId
+- f:create(java.lang.String,java.lang.Class,kotlin.jvm.functions.Function3):com.intellij.polySymbols.context.PolyContextPackageManagerId
 *:com.intellij.polySymbols.context.PolyContextPackageVersion
 - a:getRawVersion():java.lang.String
+- a:isDirectDependency():Z
 - a:isInstalled():Z
 *:com.intellij.polySymbols.context.PolyContextProvider
 - isEnabled(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.psi.util.CachedValueProvider$Result

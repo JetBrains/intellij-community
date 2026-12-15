@@ -119,7 +119,7 @@ internal fun buildSyncedPackageVersions(location: PsiElement): Map<String, Synce
     PolyContextPackageRegistry.getInstance(locationInfo.project).getAll()
       .mapNotNull { registration ->
         withPackageChangeCheck(registration, PolyContextPackageManager.find(registration.packageManager)?.id, locationInfo)
-          ?.let { Pair(registration.key, SyncedPackageVersion(it.rawVersion, it.isInstalled)) }
+          ?.let { Pair(registration.key, it.toSyncedPackageVersion()) }
       }
       .toMap()
   }
@@ -152,7 +152,7 @@ private fun <V : PolyContextPackageVersion> findPackageVersion(pkg: PolyContextP
   // The backend checked the registration. A package that only the backend registers still has its version here.
   locationInfo.synced?.let { synced ->
     return synced.packages[PolyContextPackageRegistry.packageKey(pkg.manager.id, pkg.name)]
-      ?.let { pkg.manager.createVersion(it.rawVersion, it.isInstalled) }
+      ?.let { pkg.manager.createVersion(it.rawVersion, it.isInstalled, it.isDirectDependency) }
   }
   val registration = PolyContextPackageRegistry.getInstance(locationInfo.project).find(pkg.manager.id, pkg.name)
   if (registration == null) {
@@ -187,7 +187,7 @@ private fun findPackageVersionInDirOrFile(
     ?.let {
       return when {
         it == PolyContext.VALUE_NONE -> null
-        managerId != null -> managerId.createVersion(it, true)
+        managerId != null -> managerId.createVersion(it, true, true)
         else -> OverriddenPackageVersion(it)
       }
     }
@@ -196,6 +196,7 @@ private fun findPackageVersionInDirOrFile(
 
 private data class OverriddenPackageVersion(override val rawVersion: String) : PolyContextPackageVersion {
   override val isInstalled: Boolean get() = true
+  override val isDirectDependency: Boolean get() = true
 }
 
 private fun findPackages(project: Project, dir: VirtualFile, managerId: String): CachedValueProvider.Result<Map<String, FoundPackage<*>>> {
@@ -541,7 +542,7 @@ private val ABSENT_PACKAGE = Any()
 
 /**
  * Finds the version and compares it with the previous version at the same location.
- * The comparison uses the raw version and the install state, because a version is a function of these two values.
+ * The comparison uses the raw version, the install state and the dependency kind, because a version is a function of these three values.
  */
 private fun withPackageChangeCheck(
   registration: PolyContextPackageRegistry.Registration,
@@ -549,7 +550,7 @@ private fun withPackageChangeCheck(
   locationInfo: LocationInfo,
 ): PolyContextPackageVersion? {
   val currentState = findPackageVersionInDirOrFile(registration, managerId, locationInfo)
-  val currentKey: Any = currentState?.let { SyncedPackageVersion(it.rawVersion, it.isInstalled) } ?: ABSENT_PACKAGE
+  val currentKey: Any = currentState?.toSyncedPackageVersion() ?: ABSENT_PACKAGE
 
   val contextFile = locationInfo.file ?: locationInfo.dir ?: return currentState
   val prevState = locationInfo.contextInfo.updatePackageVersion(contextFile, registration.key, currentKey)

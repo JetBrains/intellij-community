@@ -25,10 +25,10 @@ import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 
 /**
- * The wire form of [PolyContextSyncedData]: the context, and the raw version and the install state of each package.
+ * The wire form of [PolyContextSyncedData]: the context, and the raw version, the install state and the dependency kind of each package.
  * The wire form uses only types with built-in serializers, so the module needs no serialization plugin.
  */
-internal typealias PolyContextSyncedWireData = Pair<Map<PolyContextKind, PolyContextName>, Map<String, Pair<String, Boolean>>>
+internal typealias PolyContextSyncedWireData = Pair<Map<PolyContextKind, PolyContextName>, Map<String, Triple<String, Boolean, Boolean>>>
 
 /**
  * Sends the [PolyContext] and the package versions of a file from the backend to the frontend in split mode.
@@ -93,7 +93,7 @@ internal class PolyContextCustomDataSynchronizer
 }
 
 private fun PolyContextSyncedData.toWireData(): PolyContextSyncedWireData =
-  Pair(context, packages.mapValues { (_, version) -> Pair(version.rawVersion, version.isInstalled) })
+  Pair(context, packages.mapValues { (_, version) -> Triple(version.rawVersion, version.isInstalled, version.isDirectDependency) })
 
 private fun PolyContextSyncedWireData.toSyncedData(): PolyContextSyncedData =
-  PolyContextSyncedData(first, second.mapValues { (_, version) -> SyncedPackageVersion(version.first, version.second) })
+  PolyContextSyncedData(first, second.mapValues { (_, version) -> SyncedPackageVersion(version.first, version.second, version.third) })

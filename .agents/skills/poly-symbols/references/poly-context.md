@@ -151,8 +151,11 @@ Each package manager defines its own version type, because a gem version is not 
 | `RUBY_GEMS` (`ruby-gems`) | `GemPackageVersion` | `intellij.ruby.backend` |
 | `SYMFONY_BUNDLES` (`symfony-bundles`) | `SymfonyBundleVersion` | `intellij.symfony` |
 
-A version has `rawVersion` and `isInstalled`. If a node package is declared but not installed,
-`rawVersion` is the declared range, and `NodePackageVersion.semVer` is its lower bound.
+A version has `rawVersion`, `isInstalled` and `isDirectDependency`. If a node package is declared
+but not installed, `rawVersion` is the declared range, and `NodePackageVersion.semVer` is its lower
+bound. `isDirectDependency` is `false` for a package that the project does not declare, such as a
+hoisted node package that only `node_modules` holds. Check it when a transitive package must not
+turn a feature on.
 
 To add a package manager, implement `PolyContextPackageManager` and register it at EP
 `com.intellij.polySymbols.packageManager`. `findPackages()` gives the proximity and the version of

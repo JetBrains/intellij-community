@@ -83,13 +83,13 @@ class PolyContextSyncedContextTest(testInfo: TestInfo) {
   @Test
   fun `the package version from the backend gives the version`(): Unit = timeoutRunBlocking {
     PolyContextPackage.register(project, pkg, disposableFixture.get())
-    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.2.3", true)))
-    assertEquals(TestVersion("1.2.3", true), getVersion())
+    consume(emptyMap(), mapOf(pkg.toString() to Triple("1.2.3", true, false)))
+    assertEquals(TestVersion("1.2.3", true, false), getVersion())
   }
 
   @Test
   fun `the package version from the backend needs no registration on the frontend`(): Unit = timeoutRunBlocking {
-    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.2.3", true)))
+    consume(emptyMap(), mapOf(pkg.toString() to Triple("1.2.3", true, true)))
     assertEquals(TestVersion("1.2.3", true), getVersion())
   }
 
@@ -105,20 +105,20 @@ class PolyContextSyncedContextTest(testInfo: TestInfo) {
   @Test
   fun `the backend sends the versions of the registered packages`(): Unit = timeoutRunBlocking {
     PolyContextPackage.register(project, pkg, disposableFixture.get())
-    registerManager(TestVersion("^2.0.0", false))
+    registerManager(TestVersion("^2.0.0", false, false))
     val value = VirtualFileCustomDataProvider.EP_NAME.extensionList
       .single { it.id == "polyContext" }
       .getValues(project, virtualFile)
       .first()
-    assertEquals(Pair(emptyMap<String, String>(), mapOf(pkg.toString() to Pair("^2.0.0", false))), value)
+    assertEquals(Pair(emptyMap<String, String>(), mapOf(pkg.toString() to Triple("^2.0.0", false, false))), value)
   }
 
   @Test
   fun `a version change of a package with rescanOnChange reparses the parsed file`(): Unit = timeoutRunBlocking {
     PolyContextPackage.register(project, pkg, disposableFixture.get(), rescanOnChange = true)
-    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.0.0", true)))
+    consume(emptyMap(), mapOf(pkg.toString() to Triple("1.0.0", true, true)))
     val fileBefore = readAction { findPsiFile() }
-    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.1.0", true)))
+    consume(emptyMap(), mapOf(pkg.toString() to Triple("1.1.0", true, true)))
     readAction {
       assertFalse(fileBefore.isValid)
     }
@@ -127,13 +127,13 @@ class PolyContextSyncedContextTest(testInfo: TestInfo) {
   @Test
   fun `a version change of another package publishes the change and keeps the parsed file`(): Unit = timeoutRunBlocking {
     PolyContextPackage.register(project, pkg, disposableFixture.get())
-    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.0.0", true)))
+    consume(emptyMap(), mapOf(pkg.toString() to Triple("1.0.0", true, true)))
     val fileBefore = readAction { findPsiFile() }
     var changes = 0
     project.messageBus.connect(disposableFixture.get()).subscribe(PolyContextChangeListener.TOPIC, PolyContextChangeListener {
       changes++
     })
-    consume(emptyMap(), mapOf(pkg.toString() to Pair("1.1.0", true)))
+    consume(emptyMap(), mapOf(pkg.toString() to Triple("1.1.0", true, true)))
     readAction {
       assertTrue(fileBefore.isValid)
     }
@@ -141,11 +141,11 @@ class PolyContextSyncedContextTest(testInfo: TestInfo) {
     assertTrue(changes >= 1, "changes: $changes")
   }
 
-  private val pkg = PolyContextPackageManagerId.create("test-pm-$kind") { rawVersion, isInstalled ->
-    TestVersion(rawVersion, isInstalled)
+  private val pkg = PolyContextPackageManagerId.create("test-pm-$kind") { rawVersion, isInstalled, isDirectDependency ->
+    TestVersion(rawVersion, isInstalled, isDirectDependency)
   }.pkg("pkg")
 
-  private suspend fun consume(context: Map<String, String>, packages: Map<String, Pair<String, Boolean>> = emptyMap()) {
+  private suspend fun consume(context: Map<String, String>, packages: Map<String, Triple<String, Boolean, Boolean>> = emptyMap()) {
     VirtualFileCustomDataConsumer.EP_NAME.extensionList
       .single { it.id == "polyContext" }
       .consumeValueAny(project, virtualFile, Pair(context, packages))
@@ -166,6 +166,7 @@ class PolyContextSyncedContextTest(testInfo: TestInfo) {
   private data class TestVersion(
     override val rawVersion: String,
     override val isInstalled: Boolean,
+    override val isDirectDependency: Boolean = true,
   ) : PolyContextPackageVersion
 
   private suspend fun getContext(): String? =
