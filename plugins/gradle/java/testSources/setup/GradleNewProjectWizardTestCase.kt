@@ -28,9 +28,12 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.ui.UIBundle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
 import org.jetbrains.plugins.gradle.properties.GradleDaemonJvmPropertiesFile
 import org.jetbrains.plugins.gradle.testFramework.GradleTestCase
+import org.jetbrains.plugins.gradle.testFramework.projectInfo.GradleProjectInfo
 import org.jetbrains.plugins.gradle.testFramework.util.ExternalSystemExecutionTracer
+import org.jetbrains.plugins.gradle.util.GradleUtil
 import org.jetbrains.plugins.gradle.util.toJvmCriteria
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assumptions
@@ -39,7 +42,10 @@ import java.nio.file.Path
 
 @RegistryKey("ide.activity.tracking.enable.debug", "true")
 @SystemProperty("intellij.progress.task.ignoreHeadless", "true")
-abstract class GradleNewProjectWizardTestCase : GradleTestCase() {
+abstract class GradleNewProjectWizardTestCase : GradleTestCase(
+  // NPW generates projects for the recommended Gradle version and imports projects without a wrapper with it
+  gradleVersion = GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea()
+) {
 
   private lateinit var executionOutputTracker: ExternalSystemExecutionTracer
 
@@ -149,6 +155,19 @@ abstract class GradleNewProjectWizardTestCase : GradleTestCase() {
     val externalProjectPath = Path.of(project.basePath!!)
     val properties = GradleDaemonJvmPropertiesFile.getProperties(externalProjectPath)
     Assertions.assertEquals(jvmCriteria, properties.criteria)
+  }
+
+  override fun assertProjectState(project: Project, vararg projectsInfo: GradleProjectInfo) {
+    super.assertProjectState(project, *projectsInfo)
+    for (projectInfo in projectsInfo) {
+      assertGradleWrapperVersion(projectInfo.projectRelativePath)
+    }
+  }
+
+  private fun assertGradleWrapperVersion(relativePath: String) {
+    val wrapperConfiguration = GradleUtil.getWrapperConfiguration(testPath.resolve(relativePath))
+    Assertions.assertNotNull(wrapperConfiguration, "Gradle wrapper is expected in $relativePath")
+    Assertions.assertEquals(GradleUtil.getWrapperDistributionUri(gradleVersion), wrapperConfiguration!!.distribution)
   }
 
   fun assertNoCompilationErrors() {
