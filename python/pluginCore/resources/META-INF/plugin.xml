@@ -27,11 +27,11 @@ The Python plug-in provides smart editing for Python scripts. The feature set of
     <plugin id="org.toml.lang.basic"/>
     <module name="intellij.platform.lang"/>
     <module name="intellij.platform.rpc"/>
-    <module name="intellij.python.technology"/>
     <!-- endregion -->
   </dependencies>
 
   <content namespace="jetbrains">
+    <module name="intellij.python.technology" loading="optional"/>
     <!--<module name="intellij.grid.charts.impl"/>-->
 
     <!-- Frontend-safe modules: keep loading="required" -->

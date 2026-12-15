@@ -4,6 +4,9 @@
     "variant": "{platform}",
     "assets": [
         {
+            "module": "intellij.python.technology"
+        },
+        {
             "module": "intellij.python.community.common"
         },
         {

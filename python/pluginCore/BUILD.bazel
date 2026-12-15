@@ -9,6 +9,7 @@ load(":downloads_test.bzl", "downloads_test_suite")
 ### auto-generated section `dev intellij.python.community.plugin` start
 dist_plugin(
     content_modules = {
+        "intellij.python.technology": "//python/basic-plugin/technology",
         "intellij.python.community.common": "//python/common",
         "intellij.python.processOutput.common": "//python/python-process-output/common",
         "intellij.python.processOutput.frontend": "//python/python-process-output/frontend",
@@ -194,6 +195,7 @@ dist_complex_plugin(
     directory_name = "python-ce",
     execution_version = 2,
     independent_artifacts = [
+        "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
         "//python/python-process-output/common:common_content_module_jar",
         "//python/python-process-output/frontend:frontend_content_module_jar",
@@ -368,6 +370,7 @@ dist_complex_plugin(
     directory_name = "python-ce",
     execution_version = 2,
     independent_artifacts = [
+        "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
         "//python/python-process-output/common:common_content_module_jar",
         "//python/python-process-output/frontend:frontend_content_module_jar",
@@ -559,6 +562,7 @@ dist_complex_plugin(
     },
     execution_version = 2,
     independent_artifacts = [
+        "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
         "//python/python-process-output/common:common_content_module_jar",
         "//python/python-process-output/frontend:frontend_content_module_jar",
@@ -750,6 +754,7 @@ dist_complex_plugin(
     },
     execution_version = 2,
     independent_artifacts = [
+        "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
         "//python/python-process-output/common:common_content_module_jar",
         "//python/python-process-output/frontend:frontend_content_module_jar",
@@ -941,6 +946,7 @@ dist_complex_plugin(
     },
     execution_version = 2,
     independent_artifacts = [
+        "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
         "//python/python-process-output/common:common_content_module_jar",
         "//python/python-process-output/frontend:frontend_content_module_jar",
@@ -1132,6 +1138,7 @@ dist_complex_plugin(
     },
     execution_version = 2,
     independent_artifacts = [
+        "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
         "//python/python-process-output/common:common_content_module_jar",
         "//python/python-process-output/frontend:frontend_content_module_jar",
@@ -1332,7 +1339,6 @@ jvm_library(
         "//plugins/toml/basic-plugin",
         "//platform/lang-api:lang",
         "//python/basic-plugin",
-        "//python/basic-plugin/technology",
         "//platform/kernel/rpc",
     ],
 )
