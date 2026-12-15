@@ -28,9 +28,10 @@ import kotlin.math.min
  *
  * The preferred width is the width of the widest line between forced breaks, as in the Swing calculation. Swing asks
  * each child for its break weight over the complete child, and a text child then runs a break iterator over all its
- * text. Only a forced break matters here, and a forced break does not depend on the length. So the paragraph asks each
- * child for its break weight at a zero length, and a text child answers without the break iterator. The minimum width
- * in a cell does not use the break iterator either.
+ * text. Only a forced break matters here, and a forced break of text does not depend on the length. So the paragraph
+ * asks a text child for its break weight at a zero length, and the text child answers without the break iterator. The
+ * paragraph asks each other child at an unlimited length, as Swing does. The minimum width in a cell does not use the
+ * break iterator either.
  *
  * The rows align by the alignment of the paragraph, for example by its CSS `text-align`, as in a Swing paragraph.
  */
@@ -114,7 +115,8 @@ open class WordWrapParagraphView(element: Element) : ParagraphViewEx(element) {
     return max(widest, word)
   }
 
-  private fun View.isForcedBreak(): Boolean = getBreakWeight(X_AXIS, 0f, 0f) >= ForcedBreakWeight
+  private fun View.isForcedBreak(): Boolean =
+    getBreakWeight(X_AXIS, 0f, if (this is GlyphView) 0f else Int.MAX_VALUE.toFloat()) >= ForcedBreakWeight
 
   companion object {
     /**

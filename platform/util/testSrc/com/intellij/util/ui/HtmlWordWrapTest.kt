@@ -10,10 +10,16 @@ import com.intellij.ui.components.JBHtmlPaneStyleConfiguration
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.awt.Graphics
+import java.awt.Rectangle
+import java.awt.Shape
+import javax.swing.text.Element
 import javax.swing.text.ParagraphView
+import javax.swing.text.Position
 import javax.swing.text.StyleConstants
 import javax.swing.text.View
 import javax.swing.text.html.HTML
+import javax.swing.text.html.ImageView
 
 /** The [ExtendableHTMLViewFactory.Extensions.WORD_WRAP] extension in a [JBHtmlPane]. */
 @TestApplication
@@ -99,10 +105,18 @@ internal class HtmlWordWrapTest {
     assertThat(table.getMinimumSpan(View.X_AXIS)).isLessThanOrEqualTo(PANE_WIDTH.toFloat())
   }
 
-  private fun layOut(body: String): JBHtmlPane =
+  @Test
+  fun `a view whose forced break depends on the length stays in the row of its table cell`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UI) {
+      val pane = layOut("<table><tr><td>before <img src=\"image.png\"> after</td></tr></table>", LengthDependentImages)
+
+      assertThat(pane.cellParagraphs().single().viewCount).describedAs("the rows of the cell").isEqualTo(1)
+    }
+
+  private fun layOut(body: String, vararg extensions: ExtendableHTMLViewFactory.Extension): JBHtmlPane =
     JBHtmlPane(
       JBHtmlPaneStyleConfiguration.builder().build(),
-      JBHtmlPaneConfiguration.builder().extensions(ExtendableHTMLViewFactory.Extensions.WORD_WRAP).build(),
+      JBHtmlPaneConfiguration.builder().extensions(*extensions, ExtendableHTMLViewFactory.Extensions.WORD_WRAP).build(),
     ).apply {
       text = "<html><body>$body</body></html>"
       setSize(PANE_WIDTH, Int.MAX_VALUE / 2)
@@ -135,6 +149,32 @@ internal class HtmlWordWrapTest {
   }
 
   private fun View.tag(): Any? = element.attributes.getAttribute(StyleConstants.NameAttribute)
+
+  /** Replaces each image with a [LengthDependentBreakView]. */
+  private object LengthDependentImages : ExtendableHTMLViewFactory.Extension {
+    override fun invoke(element: Element, view: View): View? = if (view is ImageView) LengthDependentBreakView(element) else null
+  }
+
+  /** An inline view of a fixed size that forces a break when it is wider than the length, as a view that scales down. */
+  private class LengthDependentBreakView(element: Element) : View(element) {
+    override fun getPreferredSpan(axis: Int): Float = 16f
+
+    override fun getBreakWeight(axis: Int, pos: Float, len: Float): Int = when {
+      axis != X_AXIS -> BadBreakWeight
+      getPreferredSpan(X_AXIS) > len -> ForcedBreakWeight
+      else -> GoodBreakWeight
+    }
+
+    override fun paint(g: Graphics, allocation: Shape) = Unit
+
+    override fun modelToView(pos: Int, a: Shape, b: Position.Bias?): Shape =
+      a.bounds.let { Rectangle(if (pos == endOffset) it.x + it.width else it.x, it.y, 0, it.height) }
+
+    override fun viewToModel(x: Float, y: Float, a: Shape, biasReturn: Array<Position.Bias>): Int {
+      biasReturn[0] = Position.Bias.Forward
+      return startOffset
+    }
+  }
 
   private companion object {
     /** The width of the pane, 42 em of a 13 px font. */

@@ -79,21 +79,35 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
   override fun getPreferredSpan(axis: Int): Float =
     when (val state = loader.state) {
       ImageLoader.State.NotLoaded -> notLoadedIcon.getSpan(axis)
-      is ImageLoader.State.Loading -> state.dimension?.getSpan(axis) ?: loadingIcon.getSpan(axis)
+      ImageLoader.State.Loading -> loadingIcon.getSpan(axis)
       is ImageLoader.State.Loaded -> state.dimension.getSpan(axis)
     }.toFloat()
 
+  /**
+   * An image can always shrink
+   */
+  override fun getMinimumSpan(axis: Int): Float = 0f
+
+  /**
+   * A loaded image forces a break when it is wider than [len] or above the height limit.
+   * Then [breakView] scales the image down or moves it to the next row.
+   * Otherwise, the image is a potential break spot.
+   */
   override fun getBreakWeight(axis: Int, pos: Float, len: Float): Int {
     if (axis != X_AXIS) return BadBreakWeight
     val size = when (val state = loader.state) {
       is ImageLoader.State.Loaded -> state.dimension
-      ImageLoader.State.NotLoaded, is ImageLoader.State.Loading -> return BadBreakWeight
+      ImageLoader.State.Loading -> null // breakView doesn't break the unloaded image
+      ImageLoader.State.NotLoaded -> null
     }
+    if (size == null) return BadBreakWeight
 
-    val availableWidth = findFlowView()?.getFlowSpan(0)?.toFloat() ?: len
-
-    return if (size.width > availableWidth || size.height.toFloat() > JBUI.scale(MAX_IMAGE_HEIGHT)) ForcedBreakWeight
-    else BadBreakWeight
+    return if (size.width > len || size.height > JBUI.scale(MAX_IMAGE_HEIGHT)) {
+      ForcedBreakWeight // always break when the image doesn't fit
+    }
+    else {
+      GoodBreakWeight
+    }
   }
 
   override fun breakView(axis: Int, offset: Int, pos: Float, len: Float): View? {
@@ -105,7 +119,7 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
       val maxHeight = JBUI.scale(MAX_IMAGE_HEIGHT).toFloat()
       // Each row is at least as wide as the narrowest row, so a smaller length means that other views come before the image.
       val rowWidth = findFlowView()?.let { flow -> (0 until flow.viewCount).minOfOrNull { flow.getFlowSpan(it) } }?.toFloat() ?: len
-      if (len < rowWidth && imageWidth * min(rowWidth / imageWidth, maxHeight / imageHeight) > len) {
+      if (len < rowWidth && imageWidth * min(rowWidth / imageWidth, maxHeight / imageHeight).coerceAtMost(1f) > len) {
         // FlowView ends the row before the image, and the image starts the next row.
         return null
       }
@@ -139,7 +153,7 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
     currentLoader.loadImage()
     when (val state = currentLoader.state) {
       ImageLoader.State.NotLoaded -> notLoadedIcon.paintIcon(null, g, rect.x, rect.y)
-      is ImageLoader.State.Loading -> loadingIcon.paintIcon(null, g, rect.x, rect.y)
+      ImageLoader.State.Loading -> loadingIcon.paintIcon(null, g, rect.x, rect.y)
       is ImageLoader.State.Loaded -> {
         StartupUiUtil.drawImage(g, state.image, rect, null)
         lastPaintedRectangle = Rectangle(rect)
@@ -247,7 +261,6 @@ private class ImageLoader(
 ) : ImageObserver {
 
   private var loadingJob: Job? = null
-  private val dimension = Dimension(-1, -1)
 
   var state: State by observable(State.NotLoaded) { _, old, new ->
     onStateChange(old, new)
@@ -299,7 +312,7 @@ private class ImageLoader(
   @OptIn(DelicateCoroutinesApi::class)
   private fun requestImageAsync(loader: AsyncHtmlImageLoader, baseUrl: URL?, src: String): Job =
     GlobalScope.launch(Dispatchers.UI + CoroutineName("HTML image requestor")) {
-      state = State.Loading()
+      state = State.Loading
       val image = try {
         loader.load(baseUrl, src)!!
       }
@@ -317,21 +330,13 @@ private class ImageLoader(
 
   override fun imageUpdate(img: Image, flags: Int, x: Int, y: Int, width: Int, height: Int): Boolean =
     invokeAndWaitIfNeeded {
-      if (loadingJob?.isCancelled != false) false else doUpdate(img, flags, width, height)
+      if (loadingJob?.isCancelled != false) false else doUpdate(img, flags)
     }
 
-  private fun doUpdate(img: Image, flags: Int, width: Int, height: Int): Boolean {
+  private fun doUpdate(img: Image, flags: Int): Boolean {
     if (flags and (ImageObserver.ABORT or ImageObserver.ERROR) != 0) {
       state = State.NotLoaded
       return false
-    }
-
-    if (flags and ImageObserver.WIDTH != 0) {
-      dimension.width = width
-    }
-
-    if (flags and ImageObserver.HEIGHT != 0) {
-      dimension.height = height
     }
 
     if (flags and (ImageObserver.FRAMEBITS or ImageObserver.ALLBITS or ImageObserver.SOMEBITS) != 0) {
@@ -339,7 +344,7 @@ private class ImageLoader(
       state = State.Loaded(img, dim)
     }
     else if (state !is State.Loaded) {
-      state = State.Loading(dimension.takeIf { it.width >= 0 && it.height >= 0 }?.let { getUserSize(img, it.width, it.height) })
+      state = State.Loading
     }
 
     return flags and ImageObserver.ALLBITS == 0
@@ -349,16 +354,14 @@ private class ImageLoader(
     loadingJob?.cancel()
   }
 
-  private fun getImageSize(image: Image): Dimension = getUserSize(image, ImageUtil.getUserWidth(image), ImageUtil.getUserHeight(image))
-
-  private fun getUserSize(image: Image, width: Int, height: Int): Dimension {
+  private fun getImageSize(image: Image): Dimension {
     val scale = image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null) as? Double ?: 1.0
-    return Dimension((width / scale).roundToInt(), (height / scale).roundToInt())
+    return Dimension((ImageUtil.getUserWidth(image) / scale).roundToInt(), (ImageUtil.getUserHeight(image) / scale).roundToInt())
   }
 
   sealed interface State {
     object NotLoaded : State
-    class Loading(val dimension: Dimension? = null) : State
+    object Loading : State
     class Loaded(val image: Image, val dimension: Dimension) : State
   }
 }

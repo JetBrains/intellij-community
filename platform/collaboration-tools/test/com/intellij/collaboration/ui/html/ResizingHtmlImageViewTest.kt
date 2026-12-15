@@ -1,10 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui.html
 
+import com.intellij.collaboration.ui.HtmlEditorPaneUtil
 import com.intellij.collaboration.ui.SimpleHtmlPane
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.UI
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.util.ui.HTMLEditorKitBuilder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,6 +69,23 @@ internal class ResizingHtmlImageViewTest {
 
     assertThat(afterText.image.size).isEqualTo(first.image.size)
     assertThat(afterText.image.y).isGreaterThan(afterText.textTops.first())
+  }
+
+  @Test
+  fun `wide image fits the paragraph after the pane becomes narrower`(): Unit = timeoutRunBlocking {
+    val layout = renderImage(Dimension(1600, 200), paneWidth = 2000, afterFirstLayout = { it.size = Dimension(300, 1000) })
+
+    assertThat(layout.image.width).isBetween(1, 300)
+    assertThat(layout.image.width).isBetween(layout.image.height * 8 - 8, layout.image.height * 8 + 8)
+  }
+
+  @Test
+  fun `wide image fits the paragraph after the pane without word wrap becomes narrower`(): Unit = timeoutRunBlocking {
+    val layout = renderImage(Dimension(1600, 200), paneWidth = 2000, afterFirstLayout = { it.size = Dimension(300, 1000) },
+                             createPane = ::createPaneWithoutWordWrap)
+
+    assertThat(layout.image.width).isBetween(1, 300)
+    assertThat(layout.image.width).isBetween(layout.image.height * 8 - 8, layout.image.height * 8 + 8)
   }
 
   @Test
@@ -174,23 +194,21 @@ internal class ResizingHtmlImageViewTest {
   }
 
   @Test
-  fun `loading image reserves its size in image coordinates`(): Unit = timeoutRunBlocking {
-    for (scale in listOf(1.0, 1.5, 2.0)) {
-      // The producer sends no pixels, so the image stays in the loading state.
-      val producer = object : ImageProducer {
-        override fun addConsumer(ic: ImageConsumer) {}
-        override fun isConsumer(ic: ImageConsumer): Boolean = false
-        override fun removeConsumer(ic: ImageConsumer) {}
-        override fun requestTopDownLeftRightResend(ic: ImageConsumer) {}
-        override fun startProduction(ic: ImageConsumer) {
-          ic.setProperties(Hashtable<String, Any>().apply { put("JBImageToolkit.scale", scale) })
-          ic.setDimensions((17 * scale).roundToInt(), (13 * scale).roundToInt())
-        }
+  fun `loading image with a known size takes the size of the loading icon`(): Unit = timeoutRunBlocking {
+    // The producer sends no pixels, so the image stays in the loading state.
+    val producer = object : ImageProducer {
+      override fun addConsumer(ic: ImageConsumer) {}
+      override fun isConsumer(ic: ImageConsumer): Boolean = false
+      override fun removeConsumer(ic: ImageConsumer) {}
+      override fun requestTopDownLeftRightResend(ic: ImageConsumer) {}
+      override fun startProduction(ic: ImageConsumer) {
+        ic.setDimensions(1600, 200)
       }
-      val layout = renderImage(Dimension(17, 13), image = Toolkit.getDefaultToolkit().createImage(producer))
-
-      assertThat(layout.image.size).describedAs("scale %s", scale).isEqualTo(Dimension(17, 13))
     }
+    val layout = renderImage(Dimension(1600, 200), image = Toolkit.getDefaultToolkit().createImage(producer))
+
+    val loadingIcon = AllIcons.Process.Step_passive
+    assertThat(layout.image.size).isEqualTo(Dimension(loadingIcon.iconWidth, loadingIcon.iconHeight))
   }
 
   @Test
@@ -239,17 +257,15 @@ internal class ResizingHtmlImageViewTest {
     imageSize: Dimension, paneWidth: Int = 400, attributes: String = "", image: Image? = null,
     afterFirstLayout: ((JEditorPane) -> Unit)? = null,
     body: (String) -> String = { "<p>before $it after</p>" },
+    createPane: (AsyncHtmlImageLoader) -> JEditorPane = ::createSimpleHtmlPane,
   ): Layout {
     val requested = CompletableDeferred<Unit>()
+    val imageLoader = AsyncHtmlImageLoader { _, _ ->
+      requested.complete(Unit)
+      image ?: BufferedImage(imageSize.width, imageSize.height, BufferedImage.TYPE_INT_ARGB)
+    }
     val pane = withContext(Dispatchers.UI) {
-      SimpleHtmlPane(
-        additionalStyleSheet = StyleSheet().apply { addRule("img.badge { vertical-align: middle; }") },
-        addBrowserListener = false,
-        customImageLoader = AsyncHtmlImageLoader { _, _ ->
-          requested.complete(Unit)
-          image ?: BufferedImage(imageSize.width, imageSize.height, BufferedImage.TYPE_INT_ARGB)
-        },
-      ).apply {
+      createPane(imageLoader).apply {
         text = "<html><body>${body("<img src='https://example.invalid/image.png' $attributes>")}</body></html>"
         size = Dimension(paneWidth, 1000)
         render()
@@ -287,6 +303,19 @@ internal class ResizingHtmlImageViewTest {
       Layout(pane, checkNotNull(imageBounds), imageRowTop, baselines, textTops)
     }
   }
+
+  private fun createSimpleHtmlPane(imageLoader: AsyncHtmlImageLoader): JEditorPane =
+    SimpleHtmlPane(
+      additionalStyleSheet = StyleSheet().apply { addRule("img.badge { vertical-align: middle; }") },
+      addBrowserListener = false,
+      customImageLoader = imageLoader,
+    )
+
+  private fun createPaneWithoutWordWrap(imageLoader: AsyncHtmlImageLoader): JEditorPane =
+    JEditorPane().apply {
+      editorKit = HTMLEditorKitBuilder().withViewFactoryExtensions(HtmlEditorPaneUtil.IMAGES_EXTENSION).build()
+      document.putProperty(AsyncHtmlImageLoader.KEY, imageLoader)
+    }
 
   private fun JEditorPane.render() {
     val graphics = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB).createGraphics()
