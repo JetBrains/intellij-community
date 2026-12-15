@@ -89,7 +89,7 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
    * Inner, so it reads the model's own [project] rather than holding a second reference to it, and so only the model
    * can build one. A snapshot answers for one project and for no other, and that now follows from the type.
    */
-  inner class Snapshot(
+  inner class Snapshot internal constructor(
     /**
      * Every workspace of this generation, in project-model order: a tool workspace once, whatever the number of its
      * members, and a standalone project as a workspace of one.
@@ -108,6 +108,8 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
      * does not hold. A change of one of them in the registry starts a recompute.
      */
     val interpreterKeys: Set<PythonInterpreterKey>,
+    /** The read of the host that this snapshot is computed from. */
+    internal val source: HostRead,
   ) {
     /**
      * Every `PyProject` of this generation, one workspace after another and each workspace's root first.
@@ -211,10 +213,6 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
         .collect {
           val snapshot = computeSnapshot(graph.first())
           state.value = snapshot
-          // The writes come after the publish, and from this coroutine. A write from inside the pass waits for the write
-          // lock, and a caller under a modal progress that waits for this snapshot holds that lock. Each write reports
-          // itself, so the next pass reads the result. A failed write is logged, and the model follows the next change.
-          logger.runAndLogException { writeDerivedEntities(snapshot) }
           // An inspection can have read the previous snapshot. Run it again on the new one. A project without Python
           // projects has nothing that reads it. A daemon that does not exist yet has run nothing, and creating it here
           // can register it on a project that is already closed.
@@ -222,6 +220,14 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
             logger.runAndLogException { project.serviceIfCreated<DaemonCodeAnalyzer>()?.restart("Python project structure changed") }
           }
         }
+    }
+
+    scope.launch {
+      // The writes come after the publish, and from a coroutine of their own, so a slow write does not hold the next
+      // snapshot. A write from inside the computation waits for the write lock, and a caller under a modal progress that
+      // waits for a snapshot holds that lock. Each write reports itself, so the next computation reads the result.
+      // A failed write is logged, and the model follows the next change.
+      snapshotFlow().collect { logger.runAndLogException { writeDerivedEntities(it) } }
     }
 
     scope.launch {
@@ -345,7 +351,7 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
 
     // One workspace per group, built where its first member appears, so the order follows the host.
     val workspaces = graph.projects.map { it.key }.distinctBy(::workspaceKeyOf).map(::workspaceOf)
-    return Snapshot(workspaces, projectsByKey.values.firstOrNull { it.pyProject.isMain }, interpreterKeys)
+    return Snapshot(workspaces, projectsByKey.values.firstOrNull { it.pyProject.isMain }, interpreterKeys, read)
   }
 
   /**

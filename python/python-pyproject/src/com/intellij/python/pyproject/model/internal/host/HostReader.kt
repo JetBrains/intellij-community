@@ -11,6 +11,9 @@ internal interface HostReader {
   /** Reads the host version and the graph from one state of the host. */
   fun read(): HostRead
 
+  /** The current version of the host, without a read of the graph. */
+  fun version(): HostVersion
+
   /** An event for each change of the host that can change [read]. It only triggers a read: a read gets the version itself. */
   val changes: Flow<Unit>
 }

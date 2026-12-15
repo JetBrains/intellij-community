@@ -94,6 +94,9 @@ internal class PyProjectGraphService @VisibleForTesting constructor(
     return graphState.value
   }
 
+  /** [awaitGraph] for the current version of the host: the graph of every write that ended before the call. */
+  suspend fun awaitCurrentGraph(): HostRead? = awaitGraph(reader.version())
+
   companion object {
     fun getInstance(project: Project): PyProjectGraphService = project.service()
   }

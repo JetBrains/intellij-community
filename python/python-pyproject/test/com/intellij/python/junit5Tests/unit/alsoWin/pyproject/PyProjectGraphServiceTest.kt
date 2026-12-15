@@ -157,6 +157,8 @@ internal class PyProjectGraphServiceTest {
 
     override fun read(): HostRead = HostRead(HostVersion(version.get()), graph.get(), modules = emptyMap())
 
+    override fun version(): HostVersion = HostVersion(version.get())
+
     override val changes: Flow<Unit> get() = events
   }
 }

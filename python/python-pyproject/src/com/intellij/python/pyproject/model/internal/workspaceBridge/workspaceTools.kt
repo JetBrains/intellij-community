@@ -51,9 +51,6 @@ import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.model.internal.PY_PROJECT_SYSTEM_ID
 import com.intellij.python.pyproject.model.internal.PyProjectTomlBundle
-import com.intellij.python.pyproject.model.internal.modulesWithOtherTools
-import com.intellij.python.pyproject.model.internal.notifyModelRebuilt
-import com.intellij.python.pyproject.model.internal.toolsByModule
 import com.intellij.python.pyproject.model.internal.discovery.DiscoveredPyProject
 import com.intellij.python.pyproject.model.internal.discovery.nextUnusedName
 import com.intellij.python.pyproject.model.spi.ProjectName
@@ -145,7 +142,6 @@ internal suspend fun cleanupPyProjectBasedModulesImpl(project: Project) {
   changeWorkspaceMutex.withLock {
     // Probe .exists() on IO before the non-suspend `workspaceModel.update` callback (PY-93016).
     val existingUrls = probeExistingUrlsForPyProjectModules(project)
-    val toolsBefore = toolsByModule(project)
 
     project.workspaceModel.update(PyProjectTomlBundle.message("action.PyProjectTomlSyncAction.description")) { projectStorage ->
       if (!modelOwnsModules()) {
@@ -209,8 +205,6 @@ internal suspend fun cleanupPyProjectBasedModulesImpl(project: Project) {
       for (module in toDelete) projectStorage.removeEntity(module)
     }
     saveSettings(project)
-    // Trigger SDK auto-configuration on survivors (uv pins interpreter on sub-module).
-    notifyModelRebuilt(project, modulesWithOtherTools(project, toolsBefore))
   }
 }
 

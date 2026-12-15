@@ -69,6 +69,8 @@ internal class ModuleHostReader(private val project: Project) : HostReader {
     return HostRead(HostVersion(pointer.version), PyProjectGraph(nodes), modules)
   }
 
+  override fun version(): HostVersion = HostVersion((project.workspaceModel as WorkspaceModelInternal).entityStorage.version)
+
   override val changes: Flow<Unit>
     get() = merge(
       project.workspaceModel.eventLog.filter { it.affectsPyProjects() }.map { },

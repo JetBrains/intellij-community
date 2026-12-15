@@ -8,6 +8,7 @@ import com.intellij.python.pyproject.model.internal.getPyProjectTomlFileImpl
 import com.intellij.python.pyproject.model.internal.isPyProjectTomlBasedImpl
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PyProjectTomlDependencyTracker
 import com.intellij.python.pyproject.model.internal.host.ModuleWriter
+import com.intellij.python.pyproject.model.internal.writeAndNotifyModelRebuilt
 import com.intellij.python.pyproject.model.internal.workspaceBridge.getPythonDependenciesImpl
 import com.jetbrains.python.project.PyProject
 import org.jetbrains.annotations.ApiStatus
@@ -34,9 +35,11 @@ suspend fun Module.getPyProjectTomlFile(): VirtualFile? = getPyProjectTomlFileIm
  *
  * Call when the user turns off auto-configuration from `pyproject.toml` so the workspace reverts
  * to the user's manual module structure without losing per-folder settings.
+ *
+ * Then it tells the listeners that the model is rebuilt, so the SDK configurator configures the remaining modules.
  */
 suspend fun cleanupPyProjectBasedModules(project: Project) {
-  ModuleWriter(project).cleanup()
+  writeAndNotifyModelRebuilt(project) { ModuleWriter(project).cleanup() }
 }
 
 /**

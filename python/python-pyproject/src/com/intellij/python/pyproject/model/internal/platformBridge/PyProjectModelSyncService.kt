@@ -25,9 +25,8 @@ import com.intellij.python.pyproject.model.internal.discovery.HostInputReader
 import com.intellij.python.pyproject.model.internal.discovery.PyProjectDiscovery
 import com.intellij.python.pyproject.model.internal.host.HostWriter
 import com.intellij.python.pyproject.model.internal.host.ModuleWriter
-import com.intellij.python.pyproject.model.internal.modulesWithOtherTools
 import com.intellij.python.pyproject.model.internal.notifyModelRebuilt
-import com.intellij.python.pyproject.model.internal.toolsByModule
+import com.intellij.python.pyproject.model.internal.writeAndNotifyModelRebuilt
 import com.intellij.python.pyproject.model.spi.PyProjectStructureOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -215,11 +214,12 @@ internal class PyProjectModelSyncService(private val project: Project, private v
     log.debug { "Build $build discovered ${projects.size} pyproject.toml projects in $discoveryTime" }
     log.debug { "Projects found: ${projects.joinToString(", ") { it.root.toString() }}" }
 
-    val toolsBefore = toolsByModule(project)
-    val applyTime = measureTime { hostWriter.write(projects) }
-    log.debug { "Build $build applied the model of ${projects.size} pyproject.toml projects in $applyTime" }
     // Even though we have no entities, we still "rebuilt" the model, time to configure SDK
-    notifyModelRebuilt(project, modulesWithOtherTools(project, toolsBefore))
+    writeAndNotifyModelRebuilt(project) {
+      val (written, applyTime) = measureTimedValue { hostWriter.write(projects) }
+      log.debug { "Build $build applied the model of ${projects.size} pyproject.toml projects in $applyTime" }
+      written
+    }
   }
 
   /**
