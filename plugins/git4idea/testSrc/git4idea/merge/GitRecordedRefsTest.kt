@@ -69,6 +69,36 @@ internal class GitRecordedRefsTest {
   }
 
   @Test
+  fun `test FETCH_HEAD gives the refs for the next merge only`() {
+    val fetchHead = "1a2b3c4d\t\tbranch 'main' of https://example.com/repo\n" +
+                    "5e6f7a8b\tnot-for-merge\tbranch 'other' of https://example.com/repo"
+    assertThat(parseFetchHeadRefs(fetchHead)).containsExactly(FetchedBranch("main", "https://example.com/repo"))
+  }
+
+  // git writes the URL "." for a pull from a local upstream branch.
+  @Test
+  fun `test FETCH_HEAD of a local upstream branch gives the local branch`() {
+    assertThat(parseFetchHeadRefs("1a2b3c4d\t\tbranch 'master' of .")).containsExactly(Branch("master"))
+  }
+
+  @Test
+  fun `test FETCH_HEAD of a tag gives the tag`() {
+    assertThat(parseFetchHeadRefs("1a2b3c4d\t\ttag 'v1' of https://example.com/repo")).containsExactly(Tag("v1"))
+  }
+
+  // git writes no kind for a fetched commit or another ref.
+  @Test
+  fun `test FETCH_HEAD of a commit gives no ref`() {
+    assertThat(parseFetchHeadRefs("1a2b3c4d\t\t'1a2b3c4d' of https://example.com/repo")).isEmpty()
+  }
+
+  // git writes only the URL for the HEAD of a remote.
+  @Test
+  fun `test FETCH_HEAD of a remote HEAD gives no ref`() {
+    assertThat(parseFetchHeadRefs("1a2b3c4d\t\thttps://example.com/repo")).isEmpty()
+  }
+
+  @Test
   fun `test fetch URL has no user info, trailing slashes and git suffix`() {
     assertThat(getFetchUrl("https://user:secret@example.com/org/repo.git")).isEqualTo("https://example.com/org/repo")
     assertThat(getFetchUrl("ssh://git@example.com/org/repo.git/")).isEqualTo("ssh://example.com/org/repo")

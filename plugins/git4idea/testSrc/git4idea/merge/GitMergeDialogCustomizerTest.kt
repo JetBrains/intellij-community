@@ -99,17 +99,167 @@ internal class GitMergeDialogCustomizerTest {
     assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("$remote/other")
   }
 
-  // IJPL-263670: `git pull origin tag v1` records the tag with the URL in MERGE_MSG. A branch at the same commit must not
-  // replace it.
+  // IJPL-263670: `git pull --rebase origin other` records the onto commit in the HEAD reflog, not a name. FETCH_HEAD
+  // names the fetched branch. That branch must win over the upstream branch at the same commit.
   @Test
-  fun `test pulled tag name wins over a branch at the same commit`(): Unit = with(context) {
+  fun `test rebase onto a pulled remote branch shows it over the upstream branch at the same commit`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("push origin copy:other") // 'origin/other' and 'origin/master' point at the incoming commit
+    git("pull --rebase origin other", true) // conflicts replaying 'local'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/other")
+  }
+
+  // IJPL-263670: a fetch during `git pull --rebase` replaces FETCH_HEAD, and the reflog holds only the onto commit.
+  // The upstream branch must then win over a local branch at the same commit.
+  @Test
+  fun `test rebase after a pull shows the upstream branch when a later fetch replaced FETCH_HEAD`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("pull --rebase", true) // conflicts replaying 'local'
+    git("fetch origin") // HEAD is detached, so git marks each fetched branch as not-for-merge
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/master")
+  }
+
+  // IJPL-263670: `git pull origin tag v1` records the tag with the URL, in MERGE_MSG for a merge and in FETCH_HEAD for
+  // a rebase. A branch at the same commit must not replace it.
+  @ParameterizedTest
+  @ValueSource(strings = ["--no-rebase", "--rebase"])
+  fun `test pulled tag name wins over a branch at the same commit`(pullMode: String): Unit = with(context) {
     prepareIncomingConflict()
     git("tag -a v1 -m v1 copy")
     git("push origin v1")
-    git("pull --no-rebase origin tag v1", true) // conflicts on 'master'
+    git("pull $pullMode origin tag v1", true) // conflicts on 'master'
     repo.update()
 
     assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("v1")
+  }
+
+  // IJPL-263670: Update Project with the rebase update type runs `git rebase origin/master`, and git records
+  // 'origin/master' in the HEAD reflog. A local branch at the same commit must not replace it.
+  @Test
+  fun `test rebase onto the upstream branch shows it over a local branch at the same commit`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("rebase origin/master", true) // conflicts replaying 'local'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/master")
+  }
+
+  // IJPL-263670: `git rebase origin/other` records 'origin/other' in the HEAD reflog. The Pull dialog with Rebase runs it
+  // for a branch other than the upstream. A local branch of the same commit must not replace it.
+  @Test
+  fun `test rebase onto a remote branch shows it over a local branch at the same commit`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("branch -m copy other")
+    git("push origin other") // 'other' and 'origin/other' point at the incoming commit
+    git("update-ref refs/remotes/origin/master HEAD~1") // the upstream branch points at another commit
+    git("rebase origin/other", true) // conflicts replaying 'local'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/other")
+  }
+
+  // IJPL-263670: `git rebase copy` records 'copy' in the HEAD reflog. The upstream branch at the same commit must not
+  // replace it. The grep.patternType setting must not hide the reflog entry.
+  @ParameterizedTest
+  @ValueSource(strings = ["basic", "extended"])
+  fun `test rebase onto a local branch shows it over the upstream branch at the same commit`(patternType: String): Unit = with(context) {
+    prepareIncomingConflict()
+    git("config grep.patternType $patternType")
+    git("rebase copy", true) // conflicts replaying 'local'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("copy")
+  }
+
+  // IJPL-263670: "Interactively Rebase from Here" runs `git rebase -i <hash>`, and git records the hash in the HEAD reflog.
+  // A hash names no ref, so the upstream branch at that commit must win over a local branch at the same commit.
+  @Test
+  fun `test interactive rebase onto a commit shows the upstream branch at that commit`(): Unit = with(context) {
+    prepareIncomingConflict()
+    val ontoHash = git("rev-parse copy")
+    git("config sequence.editor :") // keeps the todo list as git writes it
+    git("rebase -i $ontoHash", true) // conflicts replaying 'local'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/master")
+  }
+
+  // IJPL-263670: `git rebase -` records '@{-1}' in the HEAD reflog. The previous branch must win over the upstream branch
+  // at the same commit, and the label must not show '@{-1}'.
+  @Test
+  fun `test rebase onto the previous branch shows that branch over the upstream branch at the same commit`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("checkout copy")
+    git("checkout master")
+    git("rebase -", true) // conflicts replaying 'local'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("copy")
+  }
+
+  // IJPL-263670: `git rebase FETCH_HEAD` records 'FETCH_HEAD' in the HEAD reflog. The fetched branch must win over the upstream
+  // branch at the same commit, as for `git merge FETCH_HEAD`.
+  @Test
+  fun `test rebase onto FETCH_HEAD shows the fetched branch over the upstream branch at the same commit`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("push origin copy:other") // 'origin/other' and 'origin/master' point at the incoming commit
+    git("fetch origin other")
+    git("rebase FETCH_HEAD", true) // conflicts replaying 'local'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("origin/other")
+  }
+
+  // IJPL-263670: `git pull --rebase` from a local upstream branch records the branch in FETCH_HEAD with the URL ".".
+  // The local branch must win over a remote branch of the same name at the same commit.
+  @Test
+  fun `test rebase after a pull from a local upstream branch shows the local branch`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("push origin copy") // 'copy' and 'origin/copy' point at the incoming commit
+    git("branch --set-upstream-to=copy")
+    git("pull --rebase", true) // conflicts replaying 'local'
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("copy")
+  }
+
+  // IJPL-263670: an interactive rebase skips the first commits that need no change, so the HEAD reflog entry of the rebase
+  // start points at a commit after the onto commit. The recorded onto branch must still win over the upstream branch.
+  @Test
+  fun `test interactive rebase that skips a commit shows the onto branch over the upstream branch`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("checkout -b feature copy")
+    git("branch --set-upstream-to=origin/master") // 'copy' and 'origin/master' point at the onto commit
+    file("a.txt").create("feature\n").addCommit("feature")
+    git("checkout -b side copy")
+    file("a.txt").create("side\n").addCommit("side")
+    git("checkout feature")
+    git("merge side", true) // conflicts on a.txt
+    file("a.txt").write("merged\n")
+    git("add a.txt")
+    git("commit --no-edit")
+    git("config sequence.editor :") // keeps the todo list as git writes it
+    // git drops the merge commit, skips the first replayed commit and conflicts replaying the second one.
+    git("rebase -i copy", true)
+    repo.update()
+
+    assertThat(getSingleMergeBranchName(listOf(repo))).isEqualTo("copy")
+  }
+
+  // IJPL-263670: `git rebase v1` records 'v1' in the HEAD reflog. The description must not call the onto tag a branch.
+  @Test
+  fun `test rebase description shows an onto tag without the word branch`(): Unit = with(context) {
+    prepareIncomingConflict()
+    git("tag v1 copy")
+    git("rebase v1", true) // conflicts replaying 'local'
+    repo.update()
+
+    val description = GitDefaultMergeDialogCustomizer(project).getMultipleFileMergeDescription(listOf(repo.root))
+    assertThat(StringUtil.stripHtml(description, false)).startsWith("Rebasing branch master onto v1, revision ")
   }
 
   // IJPL-263670: `git merge v1` records the tag. A branch at the same commit must not replace it.

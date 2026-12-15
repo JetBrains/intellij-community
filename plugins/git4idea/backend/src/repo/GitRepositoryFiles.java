@@ -35,6 +35,7 @@ public final class GitRepositoryFiles {
   private static final @NonNls String CHERRY_PICK_HEAD = "CHERRY_PICK_HEAD";
   public static final @NonNls String COMMIT_EDITMSG = "COMMIT_EDITMSG";
   private static final @NonNls String CONFIG = "config";
+  private static final @NonNls String FETCH_HEAD = "FETCH_HEAD";
   private static final @NonNls String HEAD = "HEAD";
   private static final @NonNls String INDEX = "index";
   private static final @NonNls String INFO = "info";
@@ -77,6 +78,7 @@ public final class GitRepositoryFiles {
   private final @NonNls String myHeadFilePath;
   private final @NonNls String myIndexFilePath;
   private final @NonNls String myMergeHeadPath;
+  private final @NonNls String myFetchHeadPath;
   private final @NonNls String myCherryPickHeadPath;
   private final @NonNls String myRevertHeadPath;
   private final @NonNls String myOrigHeadPath;
@@ -131,6 +133,7 @@ public final class GitRepositoryFiles {
     myHeadFilePath = worktreePath + slash(HEAD);
     myIndexFilePath = worktreePath + slash(INDEX);
     myMergeHeadPath = worktreePath + slash(MERGE_HEAD);
+    myFetchHeadPath = worktreePath + slash(FETCH_HEAD);
     myCherryPickHeadPath = worktreePath + slash(CHERRY_PICK_HEAD);
     myRevertHeadPath = worktreePath + slash(REVERT_HEAD);
     mySequencerTodoPath = worktreePath + slash(SEQUENCER_TODO);
@@ -258,6 +261,11 @@ public final class GitRepositoryFiles {
 
   public @NotNull File getMergeHeadFile() {
     return file(myMergeHeadPath);
+  }
+
+  @ApiStatus.Internal
+  public @NotNull File getFetchHeadFile() {
+    return file(myFetchHeadPath);
   }
 
   public @NotNull File getCherryPickHead() {
