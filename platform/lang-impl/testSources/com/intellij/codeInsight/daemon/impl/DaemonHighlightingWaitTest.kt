@@ -1,0 +1,41 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.codeInsight.daemon.impl
+
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+@TestApplication
+internal class DaemonHighlightingWaitTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val fixture: CodeInsightTestFixture by codeInsightModuleFixture(projectFixture)
+
+  @Test
+  fun `the daemon releases the write intent lock while waiting for highlighting passes`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val file = fixture.configureByText("test.txt", "text")
+      val editor = TextEditorProvider.getInstance().getTextEditor(fixture.editor)
+      val daemon = TestDaemonCodeAnalyzerImpl(fixture.project)
+      val application = ApplicationManager.getApplication()
+      var waitedWithoutLock = false
+      assertTrue(application.isWriteIntentLockAcquired)
+      daemon.runPasses(file, fixture.editor.document, editor, intArrayOf(), false, true) {
+        waitedWithoutLock = !application.isWriteIntentLockAcquired
+      }
+      assertTrue(waitedWithoutLock)
+      assertTrue(application.isWriteIntentLockAcquired)
+    }
+  }
+}

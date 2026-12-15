@@ -42,7 +42,6 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Segment;
-import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.RefreshQueueImpl;
 import com.intellij.psi.PsiConsistencyAssertions;
@@ -85,6 +84,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 /**
  * methods for running {@link DaemonCodeAnalyzer} in tests and check its results
@@ -283,7 +283,7 @@ public final class TestDaemonCodeAnalyzerImpl {
   private void waitInOtherThread(@NotNull DaemonCodeAnalyzerImpl daemonCodeAnalyzer,
                                  int millis,
                                  boolean canChangeDocument,
-                                 @NotNull ThrowableComputable<Boolean, Throwable> runWhile) throws Throwable {
+                                 @NotNull BooleanSupplier runWhile) {
     ThreadingAssertions.assertEventDispatchThread();
     Disposable disposable = Disposer.newDisposable();
     AtomicBoolean assertOnModification = new AtomicBoolean();
@@ -305,10 +305,23 @@ public final class TestDaemonCodeAnalyzerImpl {
       });
     }
 
+    try {
+      TestOnlyThreading.releaseTheAcquiredWriteIntentLockThenExecuteActionAndTakeWriteIntentLockBack(
+        () -> doWaitInOtherThread(daemonCodeAnalyzer, millis, assertOnModification, runWhile));
+    }
+    finally {
+      Disposer.dispose(disposable);
+    }
+  }
+
+  private static void doWaitInOtherThread(@NotNull DaemonCodeAnalyzerImpl daemonCodeAnalyzer,
+                                          int millis,
+                                          @NotNull AtomicBoolean assertOnModification,
+                                          @NotNull BooleanSupplier runWhile) {
     long deadline = System.currentTimeMillis() + millis;
     try {
-      Future<?>
-        passesFuture = ApplicationManager.getApplication().executeOnPooledThread(() -> daemonCodeAnalyzer.myPassExecutorService.waitFor(System.currentTimeMillis() - deadline));
+      Future<?> passesFuture = ApplicationManager.getApplication().executeOnPooledThread(() ->
+        daemonCodeAnalyzer.myPassExecutorService.waitFor(System.currentTimeMillis() - deadline));
       do {
         assertOnModification.set(true);
         try {
@@ -319,7 +332,7 @@ public final class TestDaemonCodeAnalyzerImpl {
         finally {
           assertOnModification.set(false); //do not assert during dispatchAllEvents() because that's where all quick fixes happen
         }
-      } while (runWhile.compute() && System.currentTimeMillis() < deadline);
+      } while (runWhile.getAsBoolean() && System.currentTimeMillis() < deadline);
       // it will wait for the async spawned processes
       Future<?> externalPassFuture = ApplicationManager.getApplication().executeOnPooledThread(() -> {
         ExternalAnnotatorManager.getInstance().waitForAllExecuted(deadline-System.currentTimeMillis(), TimeUnit.MILLISECONDS);
@@ -329,8 +342,11 @@ public final class TestDaemonCodeAnalyzerImpl {
     }
     catch (InterruptedException ignored) {
     }
-    finally {
-      Disposer.dispose(disposable);
+    catch (ExecutionException e) {
+      ExceptionUtil.rethrow(e.getCause());
+    }
+    catch (TimeoutException e) {
+      throw new RuntimeException(e);
     }
   }
 
