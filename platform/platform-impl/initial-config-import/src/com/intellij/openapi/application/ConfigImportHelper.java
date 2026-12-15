@@ -49,6 +49,7 @@ import com.intellij.openapi.project.impl.shared.P3DynamicPluginSynchronizerKt;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.updateSettings.impl.PluginDownloader;
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger;
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceService;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Predicates;
@@ -1049,7 +1050,7 @@ public final class ConfigImportHelper {
 
     var brokenPluginVersions = fetchBrokenPluginsFromMarketplace(options, newConfigDir);
     var currentProduct = new CurrentProductPlugins(new HashSet<>(), new HashSet<>());
-    if (!collectPluginsToMigrate(oldPluginsDir, options, brokenPluginVersions, pluginsToMigrate, pluginsToDownload, currentProduct)) {
+    if (!collectPluginsToMigrate(oldPluginsDir, oldConfigDir, options, brokenPluginVersions, pluginsToMigrate, pluginsToDownload, currentProduct)) {
       log.info("Error loading list of plugins from the old dir, migrating the entire plugin directory");
       NioFiles.copyRecursively(oldPluginsDir, newPluginsDir);
       var copiedPluginIds = collectCopiedPlugins(oldPluginsDir, newPluginsDir, log);
@@ -1121,15 +1122,18 @@ public final class ConfigImportHelper {
 
   /// Collects plugins which should be migrated from the previous version and stores plugins which should be copied in
   /// `pluginsToMigrate` and the plugins which should be downloaded from the plugin repository in `pluginsToDownload`.
+  /// When the update-source filter is active, a plugin without a Marketplace update source in `oldConfigDir` goes to `pluginsToMigrate`.
+  ///
   /// @return `false` if failed to collect plugins or `true` otherwise
   public static boolean collectPluginsToMigrate(
     @NotNull Path oldPluginsDir,
+    @NotNull Path oldConfigDir,
     @NotNull ConfigImportOptions options,
     @Nullable Map<PluginId, Set<String>> brokenPluginVersions,
     @NotNull List<IdeaPluginDescriptor> pluginsToMigrate,
     @NotNull List<IdeaPluginDescriptor> pluginsToDownload
   ) {
-    return collectPluginsToMigrate(oldPluginsDir, options, brokenPluginVersions, pluginsToMigrate, pluginsToDownload, null);
+    return collectPluginsToMigrate(oldPluginsDir,oldConfigDir, options, brokenPluginVersions, pluginsToMigrate, pluginsToDownload, null);
   }
 
   /// The plugin aliases of the core plugin and the IDs of the bundled plugins of the current product.
@@ -1140,6 +1144,7 @@ public final class ConfigImportHelper {
   /// class loader of this process, and the bundled plugins come from the bundled plugin directory of this IDE in production.
   private static boolean collectPluginsToMigrate(
     Path oldPluginsDir,
+    @NotNull Path oldConfigDir,
     ConfigImportOptions options,
     @Nullable Map<PluginId, Set<String>> brokenPluginVersions,
     List<IdeaPluginDescriptor> pluginsToMigrate,
@@ -1212,32 +1217,75 @@ public final class ConfigImportHelper {
           nonLoadablePlugins.put(plugin.getPluginId(), plugin);
         }
       }
+      var potentiallyToDownload = new ArrayList<IdeaPluginDescriptor>();
       if (Boolean.getBoolean(UPDATE_ONLY_INCOMPATIBLE_PLUGINS_PROPERTY)) {
-        partitionNonBundled(candidatePlugins, pluginsToDownload, pluginsToMigrate, descriptor -> {
+        partitionNonBundled(candidatePlugins, potentiallyToDownload, pluginsToMigrate, descriptor -> {
           var brokenVersions = brokenPluginVersions != null ? brokenPluginVersions.get(descriptor.getPluginId()) : null;
           return brokenVersions != null && brokenVersions.contains(descriptor.getVersion());
         });
-        addNonBundled(nonLoadablePlugins.values(), pluginsToDownload);
+        addNonBundled(nonLoadablePlugins.values(), potentiallyToDownload);
       }
       else {
-        // The first partition in the branch above puts only broken plugins to pluginsToDownload.
+        // The first partition in the branch above puts only broken plugins to potentiallyToDownload.
         // Here we also put there plugins for which updates are available (or they are broken).
         // So the only difference is that here we try to download more plugins.
         var nonBundledPlugins = new ArrayList<IdeaPluginDescriptor>();
         addNonBundled(candidatePlugins, nonBundledPlugins);
         addNonBundled(nonLoadablePlugins.values(), nonBundledPlugins);
         var updates = fetchPluginUpdatesFromMarketplace(options, ContainerUtil.map2Set(nonBundledPlugins, d -> d.getPluginId()));
-        partitionNonBundled(candidatePlugins, pluginsToDownload, pluginsToMigrate, d -> {
+        partitionNonBundled(candidatePlugins, potentiallyToDownload, pluginsToMigrate, d -> {
           if (updates != null && updates.containsKey(d.getPluginId()) && !updates.get(d.getPluginId()).getVersion().equals(d.getVersion())) {
             return true;
           }
           var brokenVersions = brokenPluginVersions != null ? brokenPluginVersions.get(d.getPluginId()) : null;
           return brokenVersions != null && brokenVersions.contains(d.getVersion());
         });
-        addNonBundled(nonLoadablePlugins.values(), pluginsToDownload);
+        addNonBundled(nonLoadablePlugins.values(), potentiallyToDownload);
       }
+      skipDownloadForPluginsWithoutMarketplaceSource(oldConfigDir, potentiallyToDownload, pluginsToDownload, pluginsToMigrate, options.log);
     }
     return true;
+  }
+
+  /// Moves from `pluginsToDownload` to `pluginsToMigrate` each plugin that has no Marketplace update source in `oldConfigDir`
+  private static void skipDownloadForPluginsWithoutMarketplaceSource(
+    Path oldConfigDir,
+    List<IdeaPluginDescriptor> potentiallyToDownload,
+    List<IdeaPluginDescriptor> pluginsToDownload,
+    List<IdeaPluginDescriptor> pluginsToMigrate,
+    Logger log
+  ) {
+    if (!shouldFilterUpdatesAgainstPluginUpdateSource()) {
+      pluginsToDownload.addAll(potentiallyToDownload);
+      return;
+    }
+
+    Set<PluginId> marketplaceSourcePluginIds;
+    try {
+      marketplaceSourcePluginIds = PluginUpdateSourceConfigMerger.INSTANCE.readMarketplaceSourcePluginIds(oldConfigDir);
+    }
+    catch (IOException e) {
+      log.warn("Cannot read plugin update sources from " + oldConfigDir, e);
+      marketplaceSourcePluginIds = Set.of();
+    }
+
+    for (IdeaPluginDescriptor descriptor : potentiallyToDownload) {
+      var pluginId = descriptor.getPluginId();
+      if (marketplaceSourcePluginIds.contains(pluginId)) {
+        log.info("Plugin '" + pluginId + "' is sent to get update from Marketplace on migration");
+        pluginsToDownload.add(descriptor);
+      }
+      else {
+        log.info("Plugin '" + pluginId + "' has no Marketplace update source, migrating it without an update");
+        pluginsToMigrate.add(descriptor);
+      }
+    }
+  }
+
+  private static boolean shouldFilterUpdatesAgainstPluginUpdateSource() {
+    if (!AppMode.isMonolith()) return false;
+    // The Registry is available only in the full IDE, not early on startup
+    return ApplicationManager.getApplication() == null || PluginUpdateSourceService.isPluginUpdateFilteredAgainstPluginUpdateSource();
   }
 
   @SuppressWarnings("UnnecessaryFullyQualifiedName")

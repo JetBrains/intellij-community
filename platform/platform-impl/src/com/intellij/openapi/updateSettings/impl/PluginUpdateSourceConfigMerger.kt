@@ -143,6 +143,17 @@ object PluginUpdateSourceConfigMerger {
     return sourcesToImport
   }
 
+  /**
+   * Returns the plugins that have Marketplace as their update source in [sourceConfigDir].
+   * The function needs no services or components and can run early on IDE startup.
+   */
+  @Throws(IOException::class)
+  fun readMarketplaceSourcePluginIds(sourceConfigDir: Path): Set<PluginId> {
+    val sources =
+      ForeignStateReader.readApplicationState(PluginUpdateSourceServiceImpl::class.java, sourceConfigDir)?.sources.orEmpty()
+    return sources.filterValues { it.isMarketplaceToSerialize }.keys.mapTo(HashSet()) { PluginId.getId(it) }
+  }
+
   @TestOnly
   fun readSourcesForTest(configDir: Path): Map<PluginId, PluginUpdateSource> =
     PluginUpdateSourceServiceImpl.readSources(configDir)

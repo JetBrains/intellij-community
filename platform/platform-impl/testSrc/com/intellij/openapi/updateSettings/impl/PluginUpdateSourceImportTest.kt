@@ -111,6 +111,26 @@ internal class PluginUpdateSourceImportTest {
     assertThat(PluginUpdateSourceTestUtil.readPluginUpdateSources(destination)).containsExactlyEntriesOf(mapOf(imported to importedSource))
   }
 
+  @Test
+  fun `read the plugins that have a Marketplace entry`() {
+    val source = tempDir.resolve("source")
+    val marketplace = PluginId.getId("marketplace")
+    val nightlyMarketplace = PluginId.getId("nightly-marketplace")
+    val service = PluginUpdateSourceService.getInstance()
+
+    assertThat(PluginUpdateSourceConfigMerger.readMarketplaceSourcePluginIds(source)).isEmpty()
+
+    PluginUpdateSourceTestUtil.writePluginUpdateSources(source, mapOf(
+      marketplace to service.createMarketplacePluginUpdateSourceId(),
+      nightlyMarketplace to createNightlyAndMarketplacePluginUpdateSourceId(),
+      PluginId.getId("nightly") to createNightlyPluginUpdateSourceId(),
+      PluginId.getId("custom") to service.createCustomRepositoryPluginUpdateSourceId("https://custom.example"),
+    ))
+
+    assertThat(PluginUpdateSourceConfigMerger.readMarketplaceSourcePluginIds(source))
+      .containsExactlyInAnyOrder(marketplace, nightlyMarketplace)
+  }
+
   private fun configWithUnrelatedComponent(): Element {
     val component = Element("component").setAttribute("name", "OtherSettings")
     component.setAttribute("enabled", "true")
