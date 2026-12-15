@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 @TestApplication
 public class IntroduceFunctionalParameterTest {
   private static final TestFixture<LightJavaProject> projectFixture = lightJavaProjectFixture(lightJavaTestDescriptor(LanguageLevel.JDK_1_8));
-  private final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture =
+  protected final TestFixture<LightJavaCodeInsightTestFixture> codeInsightFixture =
     lightJavaCodeInsightFixture(projectFixture, "/java/java-tests/testData");
 
   @Test
