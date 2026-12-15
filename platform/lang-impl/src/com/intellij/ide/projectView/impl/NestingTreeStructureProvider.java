@@ -15,6 +15,7 @@ import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Couple;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.wm.impl.IdeFrameGuests;
 import com.intellij.psi.PsiFile;
 import com.intellij.util.SmartList;
 import com.intellij.util.containers.MultiMap;
@@ -98,7 +99,8 @@ public final class NestingTreeStructureProvider implements TreeStructureProvider
                                                                                final @NotNull VirtualFile parentFile) {
     LOG.assertTrue(!parentFile.isDirectory());
 
-    if (!ProjectViewState.getInstance(project).getUseFileNestingRules()) return Collections.emptyList();
+    // a frame guest has no project view tool window: the project view of its frame owner shows its files
+    if (!ProjectViewState.getInstance(IdeFrameGuests.frameOwnerOf(project)).getUseFileNestingRules()) return Collections.emptyList();
 
     final Collection<NestingRule> rules = FileNestingBuilder.getInstance().getNestingRules();
     if (rules.isEmpty()) return Collections.emptyList();

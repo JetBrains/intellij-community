@@ -32,6 +32,7 @@ import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.DataKey;
 import com.intellij.openapi.actionSystem.DataSink;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.LangDataKeys;
@@ -170,6 +171,14 @@ public class ProjectViewImpl extends ProjectView implements PersistentStateCompo
   private static final Key<String> ID_KEY = Key.create("pane-id");
   private static final Key<String> SUB_ID_KEY = Key.create("pane-sub-id");
   public static final @NonNls String ANDROID_VIEW_ID = "AndroidView";
+
+  /**
+   * The project of the Project View that an event comes from. A pane can give another project as
+   * {@link com.intellij.openapi.actionSystem.CommonDataKeys#PROJECT}, for example the project of its selected nodes, and
+   * that project has no pane of this view. An action that changes the view reads {@link #getViewProject}.
+   */
+  @ApiStatus.Internal
+  public static final DataKey<Project> VIEW_PROJECT = DataKey.create("ProjectView.viewProject");
 
   private final CopyPasteDelegator copyPasteDelegator;
 
@@ -1712,10 +1721,21 @@ public class ProjectViewImpl extends ProjectView implements PersistentStateCompo
     sink.set(LangDataKeys.IDE_VIEW, myIdeView);
     sink.set(PlatformCoreDataKeys.HELP_ID, HelpID.PROJECT_VIEWS);
     sink.set(QuickActionProvider.KEY, ProjectViewImpl.this);
+    sink.set(VIEW_PROJECT, project);
     AbstractProjectViewPane selectedPane = getCurrentProjectViewPane();
     if (selectedPane != null) {
       DataSink.uiDataSnapshot(sink, selectedPane);
     }
+  }
+
+  /**
+   * The project whose Project View {@code event} comes from, see {@link #VIEW_PROJECT}. An event from another place
+   * gives its own project.
+   */
+  @ApiStatus.Internal
+  public static @Nullable Project getViewProject(@NotNull AnActionEvent event) {
+    Project viewProject = event.getData(VIEW_PROJECT);
+    return viewProject != null ? viewProject : event.getProject();
   }
 
   @Override
@@ -2293,7 +2313,7 @@ public class ProjectViewImpl extends ProjectView implements PersistentStateCompo
     private final Function<? super ProjectViewImpl, ? extends Option> optionSupplier;
 
     private Action(@NotNull Function<? super ProjectViewImpl, ? extends Option> optionSupplier) {
-      super(event -> getOption(optionSupplier, event.getProject()));
+      super(event -> getOption(optionSupplier, getViewProject(event)));
       this.optionSupplier = optionSupplier;
     }
     
@@ -2480,7 +2500,7 @@ public class ProjectViewImpl extends ProjectView implements PersistentStateCompo
       }
 
       private static @Nullable ProjectViewImpl getProjectView(@NotNull AnActionEvent event) {
-        Project project = event.getProject();
+        Project project = getViewProject(event);
         ProjectView view = project == null || project.isDisposed() ? null : getInstance(project);
         return view instanceof ProjectViewImpl ? (ProjectViewImpl) view : null;
       }

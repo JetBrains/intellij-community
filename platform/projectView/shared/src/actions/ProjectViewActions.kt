@@ -156,7 +156,7 @@ private fun optionSupplier(
       optionSupplier(event)
     }
     else {
-      legacyActionSupplier().optionSupplier.apply(event.project)
+      legacyActionSupplier().optionSupplier.apply(ProjectViewImpl.getViewProject(event))
     }
   }
 }
