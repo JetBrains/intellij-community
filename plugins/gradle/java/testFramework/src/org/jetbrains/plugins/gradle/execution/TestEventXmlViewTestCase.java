@@ -23,6 +23,10 @@ import org.junit.Test;
 
 import java.util.Base64;
 
+/**
+ * @deprecated Use {@link TestEventXmlViewTestBase} in a JUnit 6 test.
+ */
+@Deprecated
 public abstract class TestEventXmlViewTestCase {
 
   @NotNull

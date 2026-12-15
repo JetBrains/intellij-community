@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.gradle.execution.test.runner.events.TestEventXmlView;
 import org.jetbrains.plugins.gradle.execution.test.runner.events.TestEventXmlXPathView;
 
-public class TestEventXmlXPathViewTest extends TestEventXmlViewTestCase {
+public class TestEventXmlXPathViewTest extends TestEventXmlViewTestBase {
   @NotNull
   @Override
   protected TestEventXmlView load(@NotNull final String xml) throws Exception {
