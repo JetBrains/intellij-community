@@ -57,9 +57,11 @@ a:com.intellij.openapi.vfs.newvfs.persistent.PersistentFS
 - a:clearIdCache():V
 - a:contentsToByteArray(I):B[]
 - a:contentsToByteArray(com.intellij.openapi.vfs.VirtualFile,Z):B[]
+- a:getCreationTimestamp():J
 - a:getCurrentContentId(com.intellij.openapi.vfs.VirtualFile):I
 - a:getFileAttributes(I):I
 - a:getLastRecordedLength(com.intellij.openapi.vfs.VirtualFile):J
+- a:getModificationCount(com.intellij.openapi.vfs.VirtualFile):I
 - a:getName(I):java.lang.String
 - s:isDirectory(I):Z
 - s:isHidden(I):Z

@@ -310,6 +310,11 @@ public abstract class VirtualFileManager implements ModificationTracker {
    */
   public abstract long getStructureModificationCount();
 
+  /**
+   * @return if the manager manages {@link VirtualFileWithId} -- looks up the file by its `fileId`,
+   * `null` if the file by `fileId` not found, or the manager does not manage {@link VirtualFileWithId}s (in which case no file
+   * could be found by `fileId`)
+   */
   @ApiStatus.Internal
   public VirtualFile findFileById(int id) {
     return null;

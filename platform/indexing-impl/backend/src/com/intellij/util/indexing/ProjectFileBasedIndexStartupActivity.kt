@@ -14,7 +14,7 @@ import com.intellij.openapi.roots.impl.PushedFilePropertiesUpdater
 import com.intellij.openapi.roots.impl.PushedFilePropertiesUpdaterImpl
 import com.intellij.openapi.startup.StartupActivity.RequiredForSmartMode
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.vfs.newvfs.ManagingFS
+import com.intellij.openapi.vfs.newvfs.persistent.PersistentFS
 import com.intellij.openapi.wm.ex.isIndexingActivitiesSuppressedSync
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.TaskCancellation
@@ -62,7 +62,7 @@ internal class ProjectFileBasedIndexStartupActivity : RequiredForSmartMode {
     val wasCorrupted = registeredIndexes.wasCorrupted
 
     val projectQueueFile = project.getQueueFile()
-    val vfsCreationTimestamp = ManagingFS.getInstance().getCreationTimestamp()
+    val vfsCreationTimestamp = PersistentFS.getInstance().getCreationTimestamp()
     val projectDirtyFilesQueue = readProjectDirtyFilesQueue(projectQueueFile, vfsCreationTimestamp)
 
     // Add a project to various lists in read action to make sure that
