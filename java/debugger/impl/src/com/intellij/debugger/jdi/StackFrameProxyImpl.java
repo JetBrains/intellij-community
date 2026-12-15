@@ -293,10 +293,7 @@ public class StackFrameProxyImpl extends JdiProxy implements StackFrameProxyEx {
           if (context != null) clearCaches();
           return locationAsync(context, explicitResumeCount, false);
         }
-        if (invalidLocation) {
-          return CompletableFuture.failedFuture(new EvaluateException(cause.getMessage(), cause));
-        }
-        return CompletableFuture.failedFuture(error);
+        return CompletableFuture.failedFuture(new EvaluateException(cause.getMessage(), cause));
       });
   }
 
