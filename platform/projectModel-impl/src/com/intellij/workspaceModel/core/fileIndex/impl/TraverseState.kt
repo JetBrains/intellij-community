@@ -187,7 +187,10 @@ private const val INDEXABLE_KINDS =
   WorkspaceFileKindMask.ALL and (WorkspaceFileKindMask.CONTENT_NON_INDEXABLE or WorkspaceFileKindMask.EXTERNAL_NON_INDEXABLE).inv()
 
 /** An unscoped exclusion applies also inside a file set nested below its root. */
-private fun WorkspaceExcludeFileSet.isUnscoped(): Boolean = this is WorkspaceExcludeFileSet.ByUnscopedCondition
+private fun WorkspaceExcludeFileSet.isUnscoped(): Boolean = when (this) {
+  is WorkspaceExcludeFileSet.UnscopedRoot, is WorkspaceExcludeFileSet.ByUnscopedCondition -> true
+  is WorkspaceExcludeFileSet.ByFileKind, is WorkspaceExcludeFileSet.ByPattern, is WorkspaceExcludeFileSet.ByCondition -> false
+}
 
 /** Returns the kinds which this exclusion removes for [file], as [WorkspaceFileKindMask] bits. */
 private fun WorkspaceExcludeFileSet.excludedKinds(file: VirtualFile): Int =

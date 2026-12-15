@@ -241,7 +241,7 @@ internal class TraverseStateTest {
   }
 
   @Test
-  fun `directory-only excluded root allows nested content roots`() = runBlocking {
+  fun `directory-only excluded root excludes nested content roots`() = runBlocking {
     edtWriteAction {
       projectModel.baseProjectDir.newVirtualFile("root/$EXCLUDED_DIR_NAME/nested/a.txt")
       val singleFile = projectModel.baseProjectDir.newVirtualFile("root/$EXCLUDED_DIR_NAME/single.txt")
@@ -253,8 +253,12 @@ internal class TraverseStateTest {
       WorkspaceFileIndexImpl.EP_NAME.point.registerExtension(DirectoryOnlyExcludedRootContributor(), disposable)
     }
     readAction {
-      assertTrue(stateOf(urlOf("root/$EXCLUDED_DIR_NAME/nested/a.txt"))!!.isIndexable)
-      assertTrue(stateOf(urlOf("root/$EXCLUDED_DIR_NAME/single.txt"))!!.isIndexable)
+      val nestedFile = contentRoot.findFileByRelativePath("$EXCLUDED_DIR_NAME/nested/a.txt")!!
+      assertNull(stateOf(nestedFile.url))
+      assertFalse(fileIndex.isIndexable(nestedFile))
+      val singleFile = contentRoot.findFileByRelativePath("$EXCLUDED_DIR_NAME/single.txt")!!
+      assertNull(stateOf(singleFile.url))
+      assertFalse(fileIndex.isIndexable(singleFile))
       assertTrue(stateOf(urlOf("root/src/$EXCLUDED_DIR_NAME"))!!.isIndexable)
       val rootState = TraverseState.getTraverseState(contentRoot, projectModel.project)!!
       assertStatesMatchIndex(contentRoot, rootState)
@@ -439,8 +443,8 @@ internal class TraverseStateTest {
       get() = ContentRootEntity::class.java
 
     override fun registerFileSets(entity: ContentRootEntity, registrar: WorkspaceFileSetRegistrar, storage: EntityStorage) {
-      registrar.registerExcludedRoot(entity.url.append(EXCLUDED_DIR_NAME), directoryOnly = true, entity)
-      registrar.registerExcludedRoot(entity.url.append("src/$EXCLUDED_DIR_NAME"), directoryOnly = true, entity)
+      registrar.registerUnscopedExcludedRoot(entity.url.append(EXCLUDED_DIR_NAME), directoryOnly = true, entity)
+      registrar.registerUnscopedExcludedRoot(entity.url.append("src/$EXCLUDED_DIR_NAME"), directoryOnly = true, entity)
     }
   }
 
