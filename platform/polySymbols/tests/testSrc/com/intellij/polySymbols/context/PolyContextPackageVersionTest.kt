@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.polySymbols.context
 
-import com.intellij.model.Pointer
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
@@ -12,7 +11,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ModuleRootEvent
 import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
@@ -29,7 +27,6 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
-import com.intellij.util.containers.MultiMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -265,18 +262,14 @@ class PolyContextPackageVersionTest(testInfo: TestInfo) {
   }
 
   private fun registerRule(kind: PolyContextKind, name: String, packages: List<String>) {
-    val rules = MultiMap<PolyContextKind, PolyContextKindRules>()
-    rules.putValue(kind, PolyContextKindRules.create {
-      contextName(name) {
-        enabledWhen {
-          pkgManagerDependencies(managerId, packages)
+    val provider = PolyContextRulesProvider.create {
+      contextKind(kind) {
+        contextName(name) {
+          enabledWhen {
+            pkgManagerDependencies(managerId, packages)
+          }
         }
       }
-    })
-    val provider = object : PolyContextRulesProvider {
-      override val modificationTracker: ModificationTracker = ModificationTracker.NEVER_CHANGED
-      override fun getContextRules(): MultiMap<PolyContextKind, PolyContextKindRules> = rules
-      override fun createPointer(): Pointer<out PolyContextRulesProvider> = Pointer.hardPointer(this)
     }
     PolySymbolQueryConfigurator.EP_NAME.point.registerExtension(object : PolySymbolQueryConfigurator {
       override fun getContextRulesProviders(project: Project, dir: VirtualFile): List<PolyContextRulesProvider> =

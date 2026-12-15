@@ -95,10 +95,30 @@ presence, or use an arbitrary name + `enableByDefault="true"` if it should alway
 
 ### Via code — `PolyContextRulesProvider`
 
-For rules that can't be expressed as static file-based data, implement a `PolySymbolQueryConfigurator`
-and override `getContextRulesProviders(project, dir): List<PolyContextRulesProvider>` at EP
+Implement a `PolySymbolQueryConfigurator` and override
+`getContextRulesProviders(project, dir): List<PolyContextRulesProvider>` at EP
 `com.intellij.polySymbols.queryConfigurator`. **Rule output must be stable** — a change triggers
 project rescanning and cache invalidation.
+
+For static rules, use `PolyContextRulesProvider.create`. It replaces the `contexts-config` and
+`framework-config` of a bundled Web Types file, and all projects share it:
+
+```kotlin
+private val VUE_RULES = PolyContextRulesProvider.create {
+  contextKind(KIND_FRAMEWORK) {
+    contextName("vue") {
+      enabledWhen {
+        pkgManagerDependencies("node-packages", listOf("vue"))
+        fileExtensions(listOf("vue"))
+      }
+    }
+  }
+}
+
+override fun getContextRulesProviders(project: Project, dir: VirtualFile) = listOf(VUE_RULES)
+```
+
+Keep the order of the context names of a kind: the first name wins a proximity tie.
 
 ## Package versions
 

@@ -535,9 +535,15 @@
 - isEnabled(com.intellij.psi.PsiFile):Z
 - isForbidden(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):Z
 *:com.intellij.polySymbols.context.PolyContextRulesProvider
+- *sf:Companion:com.intellij.polySymbols.context.PolyContextRulesProvider$Companion
+- *s:create(kotlin.jvm.functions.Function1):com.intellij.polySymbols.context.PolyContextRulesProvider
 - a:createPointer():com.intellij.model.Pointer
 - a:getContextRules():com.intellij.util.containers.MultiMap
 - a:getModificationTracker():com.intellij.openapi.util.ModificationTracker
+*:com.intellij.polySymbols.context.PolyContextRulesProvider$Builder
+- a:contextKind(java.lang.String,kotlin.jvm.functions.Function1):V
+*f:com.intellij.polySymbols.context.PolyContextRulesProvider$Companion
+- f:create(kotlin.jvm.functions.Function1):com.intellij.polySymbols.context.PolyContextRulesProvider
 *:com.intellij.polySymbols.context.PolyContextSourceProximityProvider
 - *sf:Companion:com.intellij.polySymbols.context.PolyContextSourceProximityProvider$Companion
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
