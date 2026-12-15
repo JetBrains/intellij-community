@@ -5,10 +5,13 @@ import com.intellij.codeInsight.CodeInsightUtil;
 import com.intellij.codeInsight.FunctionalInterfaceSuggester;
 import com.intellij.codeInsight.completion.JavaCompletionUtil;
 import com.intellij.codeInsight.navigation.PsiTargetNavigator;
+import com.intellij.ide.util.PsiElementRenderingInfo;
+import com.intellij.ide.util.PsiMethodRenderingInfo;
 import com.intellij.java.refactoring.JavaRefactoringBundle;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteIntentReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
@@ -30,6 +33,7 @@ import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
+import com.intellij.platform.backend.presentation.TargetPresentation;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.LambdaUtil;
 import com.intellij.psi.PsiClass;
@@ -73,7 +77,6 @@ import com.intellij.refactoring.extractMethod.PrepareFailedException;
 import com.intellij.refactoring.introduce.inplace.AbstractInplaceIntroducer;
 import com.intellij.refactoring.introduceField.ElementToWorkOn;
 import com.intellij.refactoring.introduceVariable.IntroduceVariableBase;
-import com.intellij.refactoring.ui.MethodCellRenderer;
 import com.intellij.refactoring.ui.NameSuggestionsGenerator;
 import com.intellij.refactoring.ui.TypeSelectorManagerImpl;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
@@ -84,11 +87,14 @@ import com.intellij.refactoring.util.occurrences.ExpressionOccurrenceManager;
 import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.ui.components.JBList;
+import com.intellij.ui.list.TargetPopup;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.CommonJavaRefactoringUtil;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.PairConsumer;
+import com.intellij.util.concurrency.AppExecutorUtil;
+import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.JBUI;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -245,36 +251,46 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
       }
     }
 
+    ReadAction.nonBlocking(() -> ContainerUtil.map(validEnclosingMethods, MethodRow::create))
+      .expireWhen(() -> editor.isDisposed() || !ContainerUtil.and(validEnclosingMethods, PsiElement::isValid))
+      .finishOnUiThread(ModalityState.defaultModalityState(), rows -> showEnclosingMethodsPopup(editor, rows, consumer))
+      .submit(AppExecutorUtil.getAppExecutorService());
+  }
+
+  private void showEnclosingMethodsPopup(@NotNull Editor editor,
+                                         @NotNull List<MethodRow> rows,
+                                         @NotNull PairConsumer<? super PsiMethod, ? super PsiMethod> consumer) {
     final JPanel panel = new JPanel(new BorderLayout());
     final JCheckBox superMethod = new JCheckBox(JavaRefactoringBundle.message("introduce.parameter.super.method.checkbox"), true);
     panel.add(superMethod, BorderLayout.SOUTH);
-    final JBList<PsiMethod> list = new JBList<>(validEnclosingMethods.toArray(PsiMethod.EMPTY_ARRAY));
+    final JBList<MethodRow> list = new JBList<>(rows);
     list.setVisibleRowCount(5);
-    list.setCellRenderer(new MethodCellRenderer());
+    list.setCellRenderer(TargetPopup.createTargetPresentationRenderer(MethodRow::presentation));
     list.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     list.setSelectedIndex(0);
     list.setBorder(JBUI.Borders.empty(0, 5));
     final List<RangeHighlighter> highlighters = new ArrayList<>();
     list.addListSelectionListener(_ -> {
-      final PsiMethod selectedMethod = list.getSelectedValue();
-      if (selectedMethod == null) return;
+      final MethodRow selectedRow = list.getSelectedValue();
+      if (selectedRow == null) return;
       dropHighlighters(highlighters);
-      updateView(selectedMethod, editor, highlighters, superMethod);
+      updateView(selectedRow, editor, highlighters, superMethod);
     });
-    updateView(validEnclosingMethods.getFirst(), editor, highlighters, superMethod);
+    updateView(rows.getFirst(), editor, highlighters, superMethod);
     final JScrollPane scrollPane = ScrollPaneFactory.createScrollPane(list);
     scrollPane.setBorder(null);
     panel.add(scrollPane, BorderLayout.CENTER);
 
     final List<Pair<ActionListener, KeyStroke>> keyboardActions = Collections.singletonList(Pair.create(_ -> {
-      final PsiMethod methodToSearchIn = list.getSelectedValue();
+      final MethodRow selectedRow = list.getSelectedValue();
       if (myEnclosingMethodsPopup != null && myEnclosingMethodsPopup.isVisible()) {
         myEnclosingMethodsPopup.cancel();
       }
 
       WriteIntentReadAction.run(() -> {
+        final PsiMethod methodToSearchIn = selectedRow.method();
         final PsiMethod methodToSearchFor =
-          superMethod.isEnabled() && superMethod.isSelected() ? methodToSearchIn.findDeepestSuperMethod() : methodToSearchIn;
+          superMethod.isEnabled() && superMethod.isSelected() ? selectedRow.deepestSuperMethod() : methodToSearchIn;
         consumer.consume(methodToSearchIn, methodToSearchFor);
       });
     }, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)));
@@ -292,12 +308,12 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
     myEnclosingMethodsPopup.showInBestPositionFor(editor);
   }
 
-  private static void updateView(PsiMethod selectedMethod,
+  private static void updateView(MethodRow selectedRow,
                                  Editor editor,
                                  List<? super RangeHighlighter> highlighters,
                                  JCheckBox superMethod) {
     final MarkupModel markupModel = editor.getMarkupModel();
-    final PsiIdentifier nameIdentifier = selectedMethod.getNameIdentifier();
+    final PsiIdentifier nameIdentifier = selectedRow.method().getNameIdentifier();
     if (nameIdentifier != null) {
       final TextRange textRange = nameIdentifier.getTextRange();
       final RangeHighlighter rangeHighlighter = markupModel.addRangeHighlighter(
@@ -305,7 +321,19 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
         HighlighterTargetArea.EXACT_RANGE);
       highlighters.add(rangeHighlighter);
     }
-    superMethod.setEnabled(selectedMethod.findDeepestSuperMethod() != null);
+    superMethod.setEnabled(selectedRow.deepestSuperMethod() != null);
+  }
+
+  /**
+   * An enclosing method in the popup.
+   * A background read action computes the deepest super method and the presentation, so the popup reads no PSI to paint a row.
+   */
+  private record MethodRow(@NotNull PsiMethod method, @Nullable PsiMethod deepestSuperMethod, @NotNull TargetPresentation presentation) {
+    private static final PsiMethodRenderingInfo RENDERING_INFO = new PsiMethodRenderingInfo(true);
+
+    private static @NotNull MethodRow create(@NotNull PsiMethod method) {
+      return new MethodRow(method, method.findDeepestSuperMethod(), PsiElementRenderingInfo.targetPresentation(method, RENDERING_INFO));
+    }
   }
 
   private static void dropHighlighters(List<? extends RangeHighlighter> highlighters) {
