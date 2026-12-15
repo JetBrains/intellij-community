@@ -30,14 +30,15 @@ class GitLabImageLoader(
         avatarUrl.startsWith("/avatar") -> "https://secure.gravatar.com$avatarUrl?s=$LOADED_GRAVATAR_SIZE&d=identicon"
         else -> apiClient.server.uri + avatarUrl
       }
-      load(null, actualUri)
+      loadAndLogFailure(actualUri) { apiClient.loadImage(it) }
     }
   }
 
-  override suspend fun load(baseUrl: URL?, src: String): Image? {
+  override suspend fun load(baseUrl: URL?, src: String): Image? = loadAndLogFailure(src) { apiClient.loadImage(it) }
+
+  private suspend fun loadAndLogFailure(src: String, load: suspend (URI) -> Image?): Image? {
     try {
-      val uri = URI.create(src)
-      return apiClient.loadImage(uri)
+      return load(URI.create(src))
     }
     catch (ce: CancellationException) {
       throw ce
