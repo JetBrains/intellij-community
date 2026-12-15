@@ -27,7 +27,7 @@ internal class IjPluginBuildSettingsTest {
     )
     assertPluginDescriptor(
       configuration = "nightly",
-      expectedVersion = "263.12345",
+      expectedVersion = "263.12345.0",
       expectedSinceBuild = "263.12345",
       expectedUntilBuild = "263.*",
     )

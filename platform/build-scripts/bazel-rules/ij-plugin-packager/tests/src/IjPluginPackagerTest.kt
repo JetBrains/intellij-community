@@ -1596,7 +1596,91 @@ internal class IjPluginPackagerTest {
       )
     }
 
-    assertEquals("--target_platform requires --plugin_version", error.message)
+    assertEquals("--target_platform requires --plugin_version or --build_number_file", error.message)
+  }
+
+  @Test
+  fun computesVersionAttributesFromBuildNumberFile(@TempDir tempDirectory: Path) {
+    createDescriptorJar(tempDirectory.resolve("input"))
+    tempDirectory.resolve("build.txt").writeText("263.12345")
+
+    IjPluginPackager.packPlugin(
+      args = listOf(
+        "output",
+        "--descriptor_module",
+        "descriptor:input/descriptor.jar",
+        "--build_number_file",
+        "build.txt",
+        "--since_build",
+        AUTO,
+        "--until_build",
+        AUTO,
+        "--ide_stability_level",
+        "nightly",
+      ),
+      baseDir = tempDirectory,
+    )
+
+    assertEquals(
+      """
+        <idea-plugin>
+          <id>my.plugin</id>
+          <version>263.12345.0</version>
+          <idea-version since-build="263.12345" until-build="263.*" />
+        </idea-plugin>
+      """.trimIndent(),
+      readZipEntry(tempDirectory.resolve("output/lib/descriptor.jar"), "META-INF/plugin.xml"),
+    )
+  }
+
+  @Test
+  fun computesVersionAttributes() {
+    assertEquals(VersionAttributes("263.12345.0", "263.12345", "263.*"), versionAttributes("263.12345"))
+    assertEquals(VersionAttributes("263.1234.56", "263.1234", "263.1234.*"), versionAttributes("263.1234.56", stabilityLevel = "EAP"))
+    assertEquals(VersionAttributes("263.12345.67", "263.12345", "263.*"), versionAttributes("263.12345.67", stabilityLevel = "release"))
+    assertEquals(VersionAttributes("263.99999999.0", "263.SNAPSHOT", "263.SNAPSHOT"), versionAttributes("263.SNAPSHOT"))
+    assertEquals(VersionAttributes("263.1234.99999999", "263.1234.SNAPSHOT", "263.1234.SNAPSHOT"), versionAttributes("263.1234.SNAPSHOT"))
+    assertEquals(VersionAttributes("1.2.3", "263.12345", "263.*"), versionAttributes("263.12345.67", pluginVersion = "1.2.3", stabilityLevel = "release"))
+    assertEquals(VersionAttributes("263.12345.67", "263.12345.67", "263.12345.67"), versionAttributes("263.12345.67", exact = true))
+    assertEquals(VersionAttributes("263.12345.67", "263.12345.67", "263.12345.67"), versionAttributes("263.12345.67", untilBuild = SINCE_BUILD))
+    assertEquals(VersionAttributes("263.12345.67", "241", "241.*"), versionAttributes("263.12345.67", sinceBuild = "241", untilBuild = "241.*"))
+    assertEquals(VersionAttributes("263.12345.67", "241", "241"), versionAttributes("263.12345.67", sinceBuild = "241", untilBuild = SINCE_BUILD))
+  }
+
+  @Test
+  fun doesNotReadBuildNumberForExplicitValues() {
+    val buildNumber = lazy<String> { error("The build number must not be read") }
+    assertEquals(
+      VersionAttributes("1.2.3", "241", "241.*"),
+      computeVersionAttributes(buildNumber, explicitPluginVersion = "1.2.3", sinceBuild = "241", untilBuild = "241.*", ideStabilityLevel = "release", exactBuildCompatibility = false),
+    )
+    assertFalse(buildNumber.isInitialized())
+  }
+
+  @Test
+  fun reportsErrorIfBuildNumberIsRequiredButNotSpecified() {
+    val error = assertThrows(IllegalArgumentException::class.java) {
+      computeVersionAttributes(null, explicitPluginVersion = "1.2.3", sinceBuild = AUTO, untilBuild = AUTO, ideStabilityLevel = null, exactBuildCompatibility = false)
+    }
+    assertEquals("--build_number_file must be specified to compute the plugin version, since-build or until-build", error.message)
+  }
+
+  private fun versionAttributes(
+    buildNumber: String,
+    pluginVersion: String? = null,
+    sinceBuild: String = AUTO,
+    untilBuild: String = AUTO,
+    stabilityLevel: String = "nightly",
+    exact: Boolean = false,
+  ): VersionAttributes {
+    return computeVersionAttributes(
+      buildNumber = lazyOf(buildNumber),
+      explicitPluginVersion = pluginVersion,
+      sinceBuild = sinceBuild,
+      untilBuild = untilBuild,
+      ideStabilityLevel = stabilityLevel,
+      exactBuildCompatibility = exact,
+    )
   }
 
   private fun packPluginForTargetPlatform(tempDirectory: Path, pluginXml: String, targetPlatform: String): String? {
@@ -1632,3 +1716,7 @@ internal class IjPluginPackagerTest {
     }.generate(inputDirectory)
   }
 }
+
+private const val AUTO = $$"$auto"
+
+private const val SINCE_BUILD = $$"$since_build"

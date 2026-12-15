@@ -51,15 +51,18 @@ import kotlin.io.path.readText
  *   reports an error if none of the JARs contains `source_path`, or an entry under it;
  * * `--packed_modules path`: enables generation of the `packed-modules.yaml` file, which names each jar in the distribution and the modules packed into it;
  * * `--file_attributes path`: enables generation of the `file-attributes.txt` file, which states each mode other than `0644`, see [FileAttributesWriter];
- * * `--plugin_version version`: updates `<version>` tag in `plugin.xml` with the provided version;
+ * * `--build_number_file path`: provides a path to a file with the build number of the IDE, see [computeVersionAttributes];
+ * * `--plugin_version version`: updates `<version>` tag in `plugin.xml` with the provided version. If not specified, the version
+ *   comes from the build number;
  * * `--since_build build`: updates `since-build` attribute in `<idea-version>` tag in `plugin.xml` with the provided value;
+ *   `$auto` computes the value from the build number;
  * * `--until_build build`: updates `until-build` attribute in `<idea-version>` tag in `plugin.xml` with the provided value;
+ *   `$auto` computes the value from the build number, `$since_build` uses the value of `since-build`;
+ * * `--ide_stability_level level`: the stability level of the IDE, for example `release`; it changes the computed `until-build`;
+ * * `--exact_build_compatibility` (takes no value): sets `until-build` to the value of `since-build`;
  * * `--target_platform os_arch`: builds the variant of a platform-specific plugin for an entry of `IJ_TARGET_PLATFORMS`, for example
  *   `linux_x64`. The version gets the `-<os>-<arch>` suffix in the Marketplace names, for example `-linux-x86_64`, and `<dependencies>` in
  *   `plugin.xml` gets the OS and architecture plugins, see [TargetPlatform];
- * * `--build_number_file path`: provides a path to a file with a build number that will be used as a value for `--plugin_version`, `--since_build` and `--until_build` if the
- *   corresponding arguments use `$build_number_from_file` placeholder. If it's used in `--plugin_version version`, `SNAPSHOT` text is replaced by a big number to follow SemVer
- *   format.
  *
  * All paths are relative to the base directory of the request.
  */
@@ -88,12 +91,19 @@ object IjPluginPackager {
     var sinceBuild: String? = null
     var untilBuild: String? = null
     var buildNumberFile: Path? = null
+    var ideStabilityLevel: String? = null
+    var exactBuildCompatibility = false
     var targetPlatform: TargetPlatform? = null
     var skipUnresolvedOptionalModules = false
     var index = 1
     while (index < args.size) {
       if (args[index] == "--skip_unresolved_optional_modules") {
         skipUnresolvedOptionalModules = true
+        index++
+        continue
+      }
+      if (args[index] == "--exact_build_compatibility") {
+        exactBuildCompatibility = true
         index++
         continue
       }
@@ -142,6 +152,10 @@ object IjPluginPackager {
           require(buildNumberFile == null) { "--build_number_file must be specified only once" }
           buildNumberFile = baseDir.resolve(args[index + 1])
         }
+        "--ide_stability_level" -> {
+          require(ideStabilityLevel == null) { "--ide_stability_level must be specified only once" }
+          ideStabilityLevel = args[index + 1]
+        }
         else -> error("Unknown option: ${args[index]}")
       }
       index += 2
@@ -151,7 +165,9 @@ object IjPluginPackager {
     val libDirectory = outputDirectory.resolve("lib")
     Files.createDirectories(libDirectory)
     val descriptorModuleArgument = requireNotNull(descriptorModule) { "--descriptor_module must be specified" }
-    require(targetPlatform == null || pluginVersion != null) { "--target_platform requires --plugin_version" }
+    require(targetPlatform == null || pluginVersion != null || buildNumberFile != null) {
+      "--target_platform requires --plugin_version or --build_number_file"
+    }
     for (moduleName in libraryEntryRenamings.keys) {
       require(moduleName == descriptorModuleArgument.name || contentModuleArguments.containsKey(moduleName)) {
         "--renamed_library_entry or --skipped_library_entry specifies an unknown module '$moduleName'"
@@ -183,24 +199,33 @@ object IjPluginPackager {
       libraryEntryRenamings = libraryEntryRenamings,
     )
 
-    val buildNumberFromFile = lazy {
-      requireNotNull(buildNumberFile) { "--build_number_file is not specified but it's used in other arguments" }
-      try {
-        buildNumberFile.readText()
-      }
-      catch (e: Exception) {
-        error("Failed to read build number from file $buildNumberFile: $e")
+    val buildNumber = buildNumberFile?.let { file ->
+      lazy {
+        try {
+          file.readText().trim()
+        }
+        catch (e: Exception) {
+          error("Failed to read build number from file $file: $e")
+        }
       }
     }
+    val versionAttributes = computeVersionAttributes(
+      buildNumber = buildNumber,
+      explicitPluginVersion = pluginVersion,
+      sinceBuild = sinceBuild,
+      untilBuild = untilBuild,
+      ideStabilityLevel = ideStabilityLevel,
+      exactBuildCompatibility = exactBuildCompatibility,
+    )
 
     val pluginDescriptorJarName = generateNameForPluginDescriptorJar(descriptorModuleArgument.name)
     val descriptorOutputJar = libDirectory.resolve(pluginDescriptorJarName)
     PluginJarPackager(descriptorOutputJar).use { packager ->
       val patchedPluginXmlContent = patchPluginDescriptor(
         originalContent = originalPluginXmlContent,
-        pluginVersion = computePluginVersion(pluginVersion, buildNumberFromFile)?.let { it + (targetPlatform?.versionSuffix ?: "") },
-        sinceBuild = substituteBuildNumber(sinceBuild, buildNumberFromFile),
-        untilBuild = substituteBuildNumber(untilBuild, buildNumberFromFile),
+        pluginVersion = versionAttributes.pluginVersion?.let { it + (targetPlatform?.versionSuffix ?: "") },
+        sinceBuild = versionAttributes.sinceBuild,
+        untilBuild = versionAttributes.untilBuild,
         contentModules = contentModules.associateBy { it.moduleElement.name },
         skippedContentModuleNames = skippedContentModuleNames,
         descriptorJar = descriptorJar,
@@ -479,26 +504,79 @@ internal class ContentModuleData(
     get() = moduleElement.loadingRule != ModuleLoadingRuleValue.EMBEDDED && moduleDescriptorRoot.getAttributeValue("package") != null && jars.size == 1
 }
 
-private const val BUILD_NUMBER_FROM_FILE_MARKER = $$"$build_number_from_file"
+internal data class VersionAttributes(
+  @JvmField val pluginVersion: String?,
+  @JvmField val sinceBuild: String?,
+  @JvmField val untilBuild: String?,
+)
 
 /**
- * Update together with `SNAPSHOT_VERSION_SEGMENT` in community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/SnapshotBuildNumber.kt
+ * Computes the `<version>` tag and the `since-build` and `until-build` attributes of `plugin.xml`.
+ * A `null` result value leaves the tag or attribute in `plugin.xml` as it is.
+ *
+ * [buildNumber] gives the build number of the IDE, for example `263.12345` or `263.SNAPSHOT`. It is `null` if the build number is not known.
+ * The function calls [buildNumber] only if a result value needs it.
+ *
+ * * The plugin version is [explicitPluginVersion], else the build number. The function replaces `SNAPSHOT` with `99999999`,
+ *   and adds `.0` to a build number with two components, so the version follows the SemVer format.
+ * * The range is exact if [exactBuildCompatibility] is `true`, or if [untilBuild] is `$since_build`.
+ * * `$auto` in [sinceBuild] gives the build number for an exact range, a build number with two components, or a build number
+ *   with `SNAPSHOT`. Else it gives the build number without its last component.
+ * * `until-build` is the `since-build` value for an exact range. Else `$auto` in [untilBuild] gives the build number if it
+ *   contains `SNAPSHOT`, `<first component>.*` if [ideStabilityLevel] is `release`, and the build number without its last
+ *   component plus `.*` for other levels.
+ *
+ * Update the plugin version rule together with `SNAPSHOT_VERSION_SEGMENT` in
+ * community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/SnapshotBuildNumber.kt.
  */
-private fun computePluginVersion(string: String?, buildNumberFromFile: Lazy<String>): String? {
-  return if (string == BUILD_NUMBER_FROM_FILE_MARKER) {
-    //transform `263.SNAPSHOT` text to `263.99999999.0` to follow SemVer format
-    var snapshotVersion = buildNumberFromFile.value.replace("SNAPSHOT", "99999999")
-    if (snapshotVersion.count { it == '.' } == 1) {
-      snapshotVersion += ".0"
-    }
-    snapshotVersion
+internal fun computeVersionAttributes(
+  buildNumber: Lazy<String>?,
+  explicitPluginVersion: String?,
+  sinceBuild: String?,
+  untilBuild: String?,
+  ideStabilityLevel: String?,
+  exactBuildCompatibility: Boolean,
+): VersionAttributes {
+  fun requireBuildNumber(): String {
+    return requireNotNull(buildNumber) { "--build_number_file must be specified to compute the plugin version, since-build or until-build" }.value
   }
-  else string
+
+  val pluginVersion = explicitPluginVersion ?: buildNumber?.let {
+    val version = it.value.replace(SNAPSHOT_COMPONENT, SNAPSHOT_VERSION_COMPONENT)
+    if (version.count { char -> char == '.' } == 1) "$version.0" else version
+  }
+  val exactRange = exactBuildCompatibility || untilBuild == SINCE_BUILD_PLACEHOLDER
+  val computedSinceBuild = if (sinceBuild == AUTO_PLACEHOLDER) {
+    val number = requireBuildNumber()
+    val components = number.split('.')
+    if (exactRange || components.size <= 2 || number.contains(SNAPSHOT_COMPONENT)) number else components.dropLast(1).joinToString(".")
+  }
+  else {
+    sinceBuild
+  }
+  val computedUntilBuild = when {
+    exactRange -> computedSinceBuild
+    untilBuild != AUTO_PLACEHOLDER -> untilBuild
+    else -> {
+      val number = requireBuildNumber()
+      val components = number.split('.')
+      when {
+        number.contains(SNAPSHOT_COMPONENT) -> number
+        ideStabilityLevel == "release" -> "${components.first()}.*"
+        else -> components.dropLast(1).joinToString(".") + ".*"
+      }
+    }
+  }
+  return VersionAttributes(pluginVersion = pluginVersion, sinceBuild = computedSinceBuild, untilBuild = computedUntilBuild)
 }
 
-private fun substituteBuildNumber(string: String?, buildNumberFromFile: Lazy<String>): String? {
-  return if (string == BUILD_NUMBER_FROM_FILE_MARKER) buildNumberFromFile.value else string
-}
+private const val AUTO_PLACEHOLDER = $$"$auto"
+
+private const val SINCE_BUILD_PLACEHOLDER = $$"$since_build"
+
+private const val SNAPSHOT_COMPONENT = "SNAPSHOT"
+
+private const val SNAPSHOT_VERSION_COMPONENT = "99999999"
 
 private val JAR_NAME_WITH_VERSION_PATTERN = Regex("(.*)-\\d+(?:\\.\\d+)*\\.jar")
 
