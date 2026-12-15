@@ -40,7 +40,9 @@ class JoinWhenEntryHandler : JoinRawLinesHandlerDelegate {
         if (element is PsiWhiteSpace && element.text.contains('\n') && element.noKtWhenEntryTillNewLine(false))
             return JoinLinesHandlerDelegate.CANNOT_JOIN
 
-        if (nextEntry.isElse || entry.hasComments() || nextEntry.hasComments() || !nextEntry.hasSameExpression(entry)) {
+        if (nextEntry.isElse || entry.hasComments() || nextEntry.hasComments() || !nextEntry.hasSameExpression(entry) ||
+            entry.guard != null || nextEntry.guard != null
+        ) {
             return joinWithSemicolon(document,
                                      prevSiblingIgnoringWhitespace ?: entry,
                                      nextSiblingIgnoringWhitespace ?: nextEntry)

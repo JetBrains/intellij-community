@@ -679,6 +679,24 @@ abstract class KotlinFirJoinLinesTestGenerated {
         }
 
         @Test
+        @TestMetadata("guardInBothEntries.kt")
+        fun testGuardInBothEntries() {
+            runTest("../../idea/tests/testData/joinLines/whenEntry/guardInBothEntries.kt")
+        }
+
+        @Test
+        @TestMetadata("guardInFirstEntry.kt")
+        fun testGuardInFirstEntry() {
+            runTest("../../idea/tests/testData/joinLines/whenEntry/guardInFirstEntry.kt")
+        }
+
+        @Test
+        @TestMetadata("guardInSecondEntry.kt")
+        fun testGuardInSecondEntry() {
+            runTest("../../idea/tests/testData/joinLines/whenEntry/guardInSecondEntry.kt")
+        }
+
+        @Test
         @TestMetadata("hasComment.kt")
         fun testHasComment() {
             runTest("../../idea/tests/testData/joinLines/whenEntry/hasComment.kt")
