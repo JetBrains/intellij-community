@@ -47,7 +47,7 @@ interface ProjectOwnLocationSuppressor {
 @Internal
 @Experimental
 fun nameOfProjectWithNoLocation(projectPath: @SystemIndependent String): @NlsSafe String? {
-  for (suppressor in ProjectOwnLocationSuppressor.EP_NAME.extensionList) {
+  for (suppressor in ProjectOwnLocationSuppressor.EP_NAME.extensionsIfPointIsRegistered) {
     try {
       suppressor.nameOfProjectWithNoLocation(projectPath)?.let { return it }
     }
