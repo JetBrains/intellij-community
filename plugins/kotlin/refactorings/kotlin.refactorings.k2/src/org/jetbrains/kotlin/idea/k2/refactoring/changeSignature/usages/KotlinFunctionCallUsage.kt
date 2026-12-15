@@ -45,6 +45,7 @@ import org.jetbrains.kotlin.idea.base.psi.deleteValueArgument
 import org.jetbrains.kotlin.idea.base.psi.imports.addImport
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
 import org.jetbrains.kotlin.idea.base.psi.replaced
+import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.DISPATCH_RECEIVER_INDEX
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeInfo
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeInfoBase
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinParameterInfo
@@ -89,6 +90,7 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
+import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypeAndBranch
 import org.jetbrains.kotlin.psi.psiUtil.getPossiblyQualifiedCallExpression
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
@@ -149,6 +151,9 @@ internal class KotlinFunctionCallUsage(
                             map[value] = (it.copy() as KtExpression).createSmartPointer()
                         }
                     }
+                }
+                if (functionCall.extensionReceiver != null) {
+                    (functionCall.dispatchReceiver as? KaExplicitReceiverValue)?.expression?.let { map[DISPATCH_RECEIVER_INDEX] = it.createSmartPointer() }
                 }
                 val receiver = ((functionCall.extensionReceiver
                     ?: functionCall.dispatchReceiver) as? KaExplicitReceiverValue)?.expression
@@ -495,7 +500,8 @@ internal class KotlinFunctionCallUsage(
             }
             if (changeInfo is KotlinChangeInfo) {
                 val declaration = changeInfo.methodDescriptor.method
-                if (declaration is KtCallableDeclaration && !declaration.isTopLevelKtOrJavaMember()) {
+                // A member of a class is called with its implicit dispatch receiver, and only a member of an object can be imported.
+                if (declaration is KtCallableDeclaration && declaration.containingClassOrObject is KtObjectDeclaration) {
                     declaration.kotlinFqName?.let {
                         newElement.containingKtFile.addImport(it)
                     }
@@ -585,7 +591,12 @@ internal class KotlinFunctionCallUsage(
         }
 
         val replacements = ArrayList<Pair<KtExpression, KtExpression>>()
-        loop@ for ((ref, paramIdx) in referenceMap.entries) {
+        loop@ for ([ref, paramIdx] in referenceMap.entries) {
+            if (paramIdx == DISPATCH_RECEIVER_INDEX) {
+                val thisExpression = nameCounterpartMap[ref.element]?.parent as? KtThisExpression ?: continue
+                replacements += findDispatchReceiverReplacement(thisExpression, psiFactory)
+                continue
+            }
             val addReceiver: Boolean = paramIdx == Int.MAX_VALUE
             var argumentExpression = callArguments?.indexToExpMap?.get(paramIdx)?.element ?: continue
 
@@ -648,6 +659,18 @@ internal class KotlinFunctionCallUsage(
         return newExpression
     }
 
+    /**
+     * The replacement of [thisExpression], `this@A` of the value of a member extension `fun B.foo()` of `class A`, by the dispatch receiver of
+     * this call: its explicit dispatch receiver, else nothing, as the call has the same implicit receiver. For example, the value
+     * `this@A.a + a` and the call `A(1).foo()` in the class `A` give `a + a1.a`.
+     */
+    private fun findDispatchReceiverReplacement(thisExpression: KtThisExpression, psiFactory: KtPsiFactory): Pair<KtExpression, KtExpression> {
+        val dispatchReceiver = callArguments?.indexToExpMap?.get(DISPATCH_RECEIVER_INDEX)?.element
+        if (dispatchReceiver != null) return thisExpression to dispatchReceiver
+        val qualified = (thisExpression.parent as? KtDotQualifiedExpression)?.takeIf { it.receiverExpression == thisExpression }
+        val selector = qualified?.selectorExpression ?: return thisExpression to psiFactory.createThisExpression()
+        return qualified to selector
+    }
 }
 
 @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)

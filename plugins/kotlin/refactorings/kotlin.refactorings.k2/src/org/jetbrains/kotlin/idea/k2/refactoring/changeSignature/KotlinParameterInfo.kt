@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulSymbol
 import org.jetbrains.kotlin.analysis.api.resolution.simple
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
@@ -112,6 +113,7 @@ class KotlinParameterInfo(
      *
      * 0, if refers to function's extension receiver in `this` expression
      * Int.MAX_VALUE, if refers to extension's/dispatch's receiver callable
+     * [DISPATCH_RECEIVER_INDEX], if refers to the dispatch receiver of a member extension in a labeled `this` expression
      */
     val defaultValueParameterReferences: MutableMap<PsiReference, Int> = mutableMapOf()
 
@@ -246,6 +248,13 @@ class KotlinParameterInfo(
             analyze(expression) {
                 val target = expression.resolveSuccessfulSymbol()
                 val declarationSymbol = callableDeclaration.symbol as? KaCallableSymbol ?: return null
+                val thisExpression = expression.parent as? KtThisExpression
+                val className = (declarationSymbol.containingDeclaration as? KaClassSymbol)?.name?.asString()
+                if (thisExpression?.instanceReference == expression && declarationSymbol.receiverParameter != null && className != null &&
+                    thisExpression.getLabelName() == className
+                ) {
+                    return DISPATCH_RECEIVER_INDEX
+                }
                 if (target is KaValueParameterSymbol) {
                     if (declarationSymbol is KaFunctionSymbol && target.containingDeclaration == declarationSymbol) {
                         return declarationSymbol.valueParameters.indexOf(target) + (if ((callableDeclaration as? KtCallableDeclaration)?.receiverTypeReference != null) 1 else 0)
@@ -289,6 +298,13 @@ class KotlinParameterInfo(
         }
     }
 }
+
+/**
+ * Marks a reference to the dispatch receiver of a member extension in [KotlinParameterInfo.defaultValueParameterReferences].
+ * For example, in `class A(val a: Int) { fun B.foo() = this@A.a }` the value `this@A.a` uses the instance of `A`. Each call
+ * replaces `this@A` with its own instance of `A`, the way a parameter is replaced with its argument.
+ */
+internal const val DISPATCH_RECEIVER_INDEX: Int = Int.MIN_VALUE
 
 fun defaultValOrVar(callableDescriptor: KtDeclaration): KotlinValVar {
     if (callableDescriptor is KtConstructor<*>) {
