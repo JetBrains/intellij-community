@@ -16,6 +16,7 @@ import com.intellij.terminal.tests.eel.util.configureLocalStartupOptions
 import com.intellij.terminal.tests.eel.util.createEelTempDirectory
 import com.intellij.terminal.tests.eel.util.toCheckedEelDirectory
 import com.intellij.terminal.tests.eel.util.withShellIntegration
+import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.setStartOptionsInTest
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.setValueInTest
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -24,7 +25,7 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import org.assertj.core.api.Assertions
 import org.jetbrains.plugins.terminal.TerminalOptionsProvider
-import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider
 import org.jetbrains.plugins.terminal.startup.MutableShellExecOptions
 import org.jetbrains.plugins.terminal.startup.ShellExecCommandImpl
 import org.jetbrains.plugins.terminal.startup.ShellExecOptions
@@ -346,7 +347,7 @@ class ShellExecOptionsCustomizerTest(private val eelHolder: EelHolder) {
   ): CustomizationResult {
     TerminalOptionsProvider.instance::shellIntegration.setValueInTest(allowShellIntegration, testDisposable)
     val shellPathWithShellIntegration = if (eelApi.descriptor.osFamily.isPosix) "zsh" else "powershell.exe"
-    TerminalProjectOptionsProvider.getInstance(project)::shellPath.setValueInTest(shellPathWithShellIntegration, testDisposable)
+    setStartOptionsInTest(project, TerminalWorkspaceOptionsProvider.getInstance(project).startingDirectory, shellPathWithShellIntegration, testDisposable)
     fileLogger().info("Running on ${workingDir.descriptor} in ${workingDir.nioDir} (${workingDir.eelDir})")
 
     val configuredOptions = configureLocalStartupOptions(project, workingDir.nioDir, eelApi.descriptor.osFamily, initialEnvironmentCallback)

@@ -10,7 +10,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.impl.wsl.WslConstants
-import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.platform.eel.EelPlatform
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.asNioPath
@@ -18,8 +17,8 @@ import com.intellij.platform.eel.provider.localEel
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelType
 import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
+import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.setStartOptionsInTest
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.common.withEnvVars
 import com.intellij.testFramework.junit5.TestDisposable
@@ -37,16 +36,13 @@ import org.jetbrains.plugins.terminal.util.TerminalEnvironment
 import org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERMINAL_EMULATOR
 import org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERM_SESSION_ID
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.createDirectories
 import kotlin.io.path.pathString
-import kotlin.reflect.KMutableProperty0
 
 @TestFor(classes = [LocalOptionsConfigurer::class])
 @TerminalTestApplicationWithEel
@@ -65,7 +61,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
   }
   @Test
   fun testZsh() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
 
     val actual = LocalOptionsConfigurer.configureStartupOptions(
       ShellStartupOptions.Builder()
@@ -86,7 +82,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testBash() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
 
     val actual = LocalOptionsConfigurer.configureStartupOptions(
       ShellStartupOptions.Builder()
@@ -107,8 +103,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testBashDefaults() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
-    setDefaultShellPath("/bin/bash")
+    setStartOptions(tempDirectory, "/bin/bash")
 
     val actual = LocalOptionsConfigurer.configureStartupOptions(
       ShellStartupOptions.Builder()
@@ -128,7 +123,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testShellTerminalProcessTypeUsesSystemEnvironment() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
 
     val probeName = "TERMINAL_MINIMAL_ENV_PROBE_${System.nanoTime()}"
     assertThat(System.getenv()).doesNotContainKey(probeName)
@@ -147,7 +142,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testNonShellTerminalProcessTypeUsesEnvironmentMap() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
 
     when (eelHolder.type) {
       EelType.Local -> {
@@ -183,7 +178,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testEnvVariableIsAddedToResultingEnv() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
 
     val actual = LocalOptionsConfigurer.configureStartupOptions(
       ShellStartupOptions.Builder()
@@ -198,7 +193,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testEnvVariableOverridesBaseEnvironment() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
 
     when (eelHolder.type) {
       EelType.Local -> {
@@ -234,7 +229,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testRemovedEnvVariableIsDroppedFromParentEnvironment() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
 
     when (eelHolder.type) {
       EelType.Local -> {
@@ -259,7 +254,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testRemovedEnvVariableKeepsExplicitAndUserDefinedValues() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
 
     val explicitName = "TERMINAL_REMOVED_EXPLICIT_ENV_PROBE_${System.nanoTime()}"
     val userDefinedName = "TERMINAL_REMOVED_USER_ENV_PROBE_${System.nanoTime()}"
@@ -289,7 +284,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testUserDefinedEnvValueIsMacroExpanded() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
     setEnvDataForTest(EnvironmentVariablesData.create(mapOf("MY_ENV_WITH_MACRO" to $$"$PROJECT_DIR$/sub"), true))
 
     val actual = LocalOptionsConfigurer.configureStartupOptions(
@@ -307,7 +302,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
   @Test
   fun testUserDefinedEnvsNotPassedForUntrustedProject() {
     val openedProject = project
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
     setEnvDataForTest(EnvironmentVariablesData.create(mapOf("MY_UNTRUSTED_ENV" to "value"), true))
     TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled {
       TrustedProjects.setProjectTrusted(openedProject, false)
@@ -328,7 +323,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testPlatformEnvVariablesCannotBeOverridden() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
 
     val actual = LocalOptionsConfigurer.configureStartupOptions(
       ShellStartupOptions.Builder()
@@ -404,9 +399,8 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
   @Test
   fun testAcceptWorkingDirectoryIfAbsoluteAndExits() {
     val defaultStartingDirectory = tempDirectory.pathString
-    setDefaultStartingDirectory(defaultStartingDirectory)
     val defaultShellCommand = listOf("/bin/default-shell")
-    setDefaultShellPath(defaultShellCommand.joinToString(separator = " "))
+    setStartOptions(tempDirectory, defaultShellCommand.joinToString(separator = " "))
     val customShellCommand = listOf("/bin/custom-shell")
     val tmpDir2 = createTmpDirectory("tmp-dir-2")
 
@@ -467,7 +461,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testContextualWorkingDirectoryOverridesConfiguredDirectory() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
     val contextualDirectory = createTmpDirectory("contextual-dir")
     maskWorkingDirectoryCustomizers(contextualDirectory)
 
@@ -478,7 +472,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testContextualWorkingDirectoryIsSkippedWhenNull() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
     maskWorkingDirectoryCustomizers(null)
 
     val actual = configureWorkingDirectory(requestedWorkingDirectory = null)
@@ -488,7 +482,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testNonExistentContextualWorkingDirectoryFallsBackToConfiguredDirectory() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
     maskWorkingDirectoryCustomizers(tempDirectory.resolve("does-not-exist"))
 
     val actual = configureWorkingDirectory(requestedWorkingDirectory = null)
@@ -498,7 +492,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testRequestedWorkingDirectoryOverridesContextualDirectory() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
     val requestedDirectory = createTmpDirectory("requested-dir")
     maskWorkingDirectoryCustomizers(createTmpDirectory("contextual-dir"))
 
@@ -509,7 +503,7 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
 
   @Test
   fun testFirstNonNullContextualWorkingDirectoryWins() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
+    setStartOptions(tempDirectory)
     val firstDirectory = createTmpDirectory("first-dir")
     maskWorkingDirectoryCustomizers(null, firstDirectory, createTmpDirectory("second-dir"))
 
@@ -519,66 +513,22 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
   }
 
   @Test
-  fun testContextualWorkingDirectoryIsNotShownInDefaultStartingDirectory() {
-    val contextualDirectory = createTmpDirectory("contextual-dir")
-    maskWorkingDirectoryCustomizers(contextualDirectory)
+  fun testShellCommandLineOfWorkspaceIsNotUsedInUntrustedProject() {
+    setStartOptions(tempDirectory, "/bin/custom-shell")
+    TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled {
+      TrustedProjects.setProjectTrusted(project, false)
+      try {
+        val actual = LocalOptionsConfigurer.configureStartupOptions(ShellStartupOptions.Builder().build(), project)
 
-    assertThat(TerminalProjectOptionsProvider.getInstance(project).defaultStartingDirectory)
-      .isNotEqualTo(contextualDirectory.pathString)
-  }
-
-  @Test
-  fun testProcessInFolderOfFrameGuestTakesEnvOfFrameGuest() {
-    val guestFolder = createTmpDirectory("guest")
-    val guest = openFrameGuest(guestFolder)
-    setEnvDataForTest(EnvironmentVariablesData.create(mapOf("OWNER_ENV" to "owner"), true))
-    setEnvDataForTest(EnvironmentVariablesData.create(mapOf("GUEST_ENV" to "guest"), true), guest)
-    val workingDirectory = guestFolder.resolve("src").createDirectories()
-
-    val actual = LocalOptionsConfigurer.configureStartupOptions(
-      ShellStartupOptions.Builder().shellCommand(listOf("some-shell")).workingDirectory(workingDirectory.pathString).build(),
-      project
-    )
-
-    assertEquals(workingDirectory.pathString, actual.workingDirectory)
-    assertEquals("guest", actual.envVariables["GUEST_ENV"])
-    assertFalse(actual.envVariables.containsKey("OWNER_ENV"))
-  }
-
-  @Test
-  fun testProcessOutsideFoldersOfFrameGuestsTakesEnvOfFrameOwner() {
-    openFrameGuest(createTmpDirectory("guest"))
-    setEnvDataForTest(EnvironmentVariablesData.create(mapOf("OWNER_ENV" to "owner"), true))
-
-    val actual = LocalOptionsConfigurer.configureStartupOptions(
-      ShellStartupOptions.Builder().shellCommand(listOf("some-shell")).workingDirectory(tempDirectory.pathString).build(),
-      project
-    )
-
-    assertEquals("owner", actual.envVariables["OWNER_ENV"])
-  }
-
-  @Test
-  fun testNewTabOfFrameOwnerStartsInStartingDirectoryOfActiveFrameGuest() {
-    setDefaultStartingDirectory(tempDirectory.pathString)
-    val guest = openFrameGuest(createTmpDirectory("guest"))
-    val guestStartingDirectory = createTmpDirectory("guest-start")
-    setValueForTest(TerminalProjectOptionsProvider.getInstance(guest)::startingDirectory, guestStartingDirectory.pathString)
-    WindowManagerEx.getInstanceEx().setActiveProject(guest)
-
-    val actual = configureWorkingDirectory(requestedWorkingDirectory = null)
-
-    assertEquals(guestStartingDirectory.pathString, actual)
-  }
-
-  /** Opens a project on [folder] as a frame guest of [project], as a member project of a workspace. */
-  private fun openFrameGuest(folder: Path): Project {
-    folder.resolve(Project.DIRECTORY_STORE_FOLDER).createDirectories()
-    val guest = PlatformTestUtil.loadAndOpenProject(folder, testRootDisposable)
-    val windowManager = WindowManagerEx.getInstanceEx()
-    windowManager.addFrameGuest(project, guest)
-    Disposer.register(testRootDisposable) { windowManager.removeFrameGuest(guest) }
-    return guest
+        when (eelHolder.type) {
+          EelType.Local -> assertEquals(convertShellPathToCommand("/bin/custom-shell", tempDirectory), actual.shellCommand)
+          EelType.Wsl, EelType.Docker, EelType.Ssh -> assertThat(actual.shellCommand).doesNotContain("/bin/custom-shell")
+        }
+      }
+      finally {
+        TrustedProjects.setProjectTrusted(project, true)
+      }
+    }
   }
 
   private fun configureWorkingDirectory(requestedWorkingDirectory: String?): String? {
@@ -625,20 +575,8 @@ internal class LocalOptionsConfigurerTest(private val eelHolder: EelHolder) {
     return Files.createTempDirectory(tempDirectory, prefix)
   }
 
-  private fun setDefaultStartingDirectory(startingDirectory: String) {
-    setValueForTest(TerminalProjectOptionsProvider.getInstance(project)::startingDirectory, startingDirectory)
-  }
-
-  private fun setDefaultShellPath(shellPath: String) {
-    setValueForTest(TerminalProjectOptionsProvider.getInstance(project)::shellPath, shellPath)
-  }
-
-  private fun <V> setValueForTest(prop: KMutableProperty0<V>, newValue: V) {
-    val prevValue = prop.get()
-    prop.set(newValue)
-    Disposer.register(testRootDisposable) {
-      prop.set(prevValue)
-    }
+  private fun setStartOptions(startingDirectory: Path?, shellCommandLine: String? = null) {
+    setStartOptionsInTest(project, startingDirectory, shellCommandLine, testRootDisposable)
   }
 
   private fun setEnvDataForTest(envData: EnvironmentVariablesData, project: Project = this.project) {

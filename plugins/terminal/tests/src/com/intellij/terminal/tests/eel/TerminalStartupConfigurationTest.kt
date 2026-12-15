@@ -28,6 +28,7 @@ import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelType
 import com.intellij.terminal.tests.eel.util.assumeWsl
 import com.intellij.terminal.tests.eel.util.withShellIntegration
+import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.setStartOptionsInTest
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.setValueInTest
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.junit5.TestDisposable
@@ -40,7 +41,6 @@ import org.jetbrains.plugins.terminal.LocalTerminalDirectRunner
 import org.jetbrains.plugins.terminal.LocalTerminalDirectRunner.LOGIN_CLI_OPTION
 import org.jetbrains.plugins.terminal.ShellStartupOptions
 import org.jetbrains.plugins.terminal.TerminalOptionsProvider
-import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector.IJ_ZSH_DIR
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector.ZDOTDIR
 import org.jetbrains.plugins.terminal.runner.LocalTerminalStartCommandBuilder.INTERACTIVE_CLI_OPTION
@@ -266,10 +266,8 @@ internal class TerminalStartupConfigurationTest(private val eelHolder: EelHolder
     val runner = object : LocalTerminalDirectRunner(project) {
       override fun isGenTwoTerminalEnabled(): Boolean = true
     }
-    val projectOptionsProvider = TerminalProjectOptionsProvider.getInstance(project)
     TerminalOptionsProvider.instance::shellIntegration.setValueInTest(initial.allowShellIntegration, testDisposable)
-    projectOptionsProvider::startingDirectory.setValueInTest(initial.workingDirectory.toString(), testDisposable)
-    projectOptionsProvider::shellPath.setValueInTest(initial.shellCommand, testDisposable)
+    setStartOptionsInTest(project, initial.workingDirectory, initial.shellCommand, testDisposable)
 
     val baseOptions = ShellStartupOptions.Builder().processType(TerminalProcessType.SHELL).build()
     val resultOptions = runner.configureStartupOptions(baseOptions)

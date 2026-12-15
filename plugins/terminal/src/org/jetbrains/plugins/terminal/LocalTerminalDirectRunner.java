@@ -23,6 +23,9 @@ import org.jetbrains.plugins.terminal.fus.TerminalUsageTriggerCollector;
 import org.jetbrains.plugins.terminal.runner.LocalOptionsConfigurer;
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector;
 import org.jetbrains.plugins.terminal.runner.LocalTerminalStartCommandBuilder;
+import org.jetbrains.plugins.terminal.runner.TerminalStartDirectoryKt;
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider;
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProviderKt;
 import org.jetbrains.plugins.terminal.shell_integration.TerminalPSReadLineUpdateUtil;
 import org.jetbrains.plugins.terminal.startup.TerminalExecOptionsCustomizationKt;
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType;
@@ -66,24 +69,17 @@ public class LocalTerminalDirectRunner extends AbstractTerminalRunner<Process> {
     ShellStartupOptions updatedOptions = LocalOptionsConfigurer.configureStartupOptions(baseOptions, myProject);
 
     if (IdeProductMode.isFrontend() && !IdeProductMode.isLight() && updatedOptions.getEelDescriptorNotNull() == LocalEelDescriptor.INSTANCE) {
-      TerminalProjectOptionsProvider optionsProvider = TerminalProjectOptionsProvider.getInstance(myProject);
       throw new IllegalStateException(("""
                                          It is prohibited to start a local process in RemDev mode. Something went wrong.
                                          Requested options: %s
                                          Configured options: %s
                                          Project EelDescriptor: %s
                                          Remote project path: %s
-                                         Starting directory: %s
-                                         Default starting directory: %s
-                                         Existent starting directory: %s
-                                         Existent default starting directory: %s
+                                         %s
                                          """).formatted(baseOptions, updatedOptions,
                                                         EelProviderUtil.getEelDescriptor(myProject),
                                                         RemoteProjectPathProviderKt.getRemoteProjectBaseNioPath(myProject),
-                                                        optionsProvider.getStartingDirectory(),
-                                                        optionsProvider.getDefaultStartingDirectory(),
-                                                        toExistentNioDirectory(optionsProvider.getStartingDirectory(), null),
-                                                        toExistentNioDirectory(optionsProvider.getDefaultStartingDirectory(), null)));
+                                                        TerminalStartDirectoryKt.describeStartDirectoryBlocking(myProject)));
     }
 
     if (updatedOptions.getProcessType() == TerminalProcessType.SHELL && enableShellIntegration()) {
@@ -254,6 +250,6 @@ public class LocalTerminalDirectRunner extends AbstractTerminalRunner<Process> {
   }
 
   private @NotNull String getShellPath() {
-    return TerminalProjectOptionsProvider.getInstance(myProject).getShellPath();
+    return TerminalWorkspaceOptionsProviderKt.getEffectiveShellCommandLineBlocking(TerminalWorkspaceOptionsProvider.getInstance(myProject));
   }
 }

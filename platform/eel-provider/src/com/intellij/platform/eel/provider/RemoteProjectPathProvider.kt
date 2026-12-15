@@ -60,8 +60,9 @@ fun Project.setRemoteProjectBaseNioPath(rawHostPath: String) {
   "com.intellij.lsp.ui.frontend.settings.LspServerConfigurable",
   "com.intellij.platform.unified.customization.IjLightMemberEelDescriptorTest",
   "org.jetbrains.plugins.terminal.LocalTerminalDirectRunner",
-  "org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider",
+  "org.jetbrains.plugins.terminal.TerminalDefaultStartingDirectoryKt",
   "org.jetbrains.plugins.terminal.runner.LocalOptionsConfigurer",
+  "org.jetbrains.plugins.terminal.runner.TerminalStartDirectoryKt",
 )
 fun Project.getRemoteProjectBaseNioPath(): Path? {
   // The local fallback uses VirtualFile.toNioPathOrNull, which goes through the VFS to get

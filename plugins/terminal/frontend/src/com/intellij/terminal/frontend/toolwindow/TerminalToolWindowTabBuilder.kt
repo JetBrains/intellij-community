@@ -22,7 +22,7 @@ interface TerminalToolWindowTabBuilder {
    * Specifies the absolute OS-dependent path to the directory where the shell process should be started.
    *
    * If not specified, the working directory configured in the Terminal settings will be used.
-   * ([org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider.startingDirectory])
+   * ([org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider.startingDirectory])
    */
   fun workingDirectory(directory: String?): TerminalToolWindowTabBuilder
 
@@ -32,7 +32,7 @@ interface TerminalToolWindowTabBuilder {
    * The list should not be empty.
    *
    * If not specified, the shell path configured in the Terminal settings will be used.
-   * ([org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider.shellPath])
+   * ([org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider.getShellCommandLine])
    */
   fun shellCommand(command: List<String>?): TerminalToolWindowTabBuilder
 

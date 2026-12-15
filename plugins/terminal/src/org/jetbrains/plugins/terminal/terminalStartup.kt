@@ -242,33 +242,29 @@ internal fun fetchDefaultEnvironmentVariablesBlocking(eelDescriptor: EelDescript
   }
 }
 
-internal fun getUserHomePathBlocking(eelDescriptor: EelDescriptor): Path {
-  return runBlockingMaybeCancellable {
-    val eelApi = eelDescriptor.toEelApi()
-    eelApi.userInfo.home.asNioPath()
-  }
+internal suspend fun getUserHomePath(eelDescriptor: EelDescriptor): Path {
+  return eelDescriptor.toEelApi().userInfo.home.asNioPath()
 }
 
-internal fun getContextualStartWorkingDirectoryBlocking(project: Project): String? {
-  return runBlockingMaybeCancellable {
-    for (customizer in TerminalWorkingDirectoryCustomizer.EP_NAME.extensionList) {
-      try {
-        val dir = customizer.getContextualStartWorkingDirectory(project)
-        if (dir != null) {
-          return@runBlockingMaybeCancellable dir.toString()
-        }
-      }
-      catch (e: Throwable) {
-        rethrowControlFlowException(e)
-        log.error(PluginException.createByClass(
-          "Exception during getting contextual start directory by ${customizer::class.java}",
-          e,
-          customizer::class.java
-        ))
+/** The contextual directory of [project]: the answer of the first `TerminalWorkingDirectoryCustomizer` that gives one. */
+internal suspend fun getContextualStartWorkingDirectory(project: Project): Path? {
+  for (customizer in TerminalWorkingDirectoryCustomizer.EP_NAME.extensionList) {
+    try {
+      val dir = customizer.getContextualStartWorkingDirectory(project)
+      if (dir != null) {
+        return dir
       }
     }
-    null
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      log.error(PluginException.createByClass(
+        "Exception during getting contextual start directory by ${customizer::class.java}",
+        e,
+        customizer::class.java
+      ))
+    }
   }
+  return null
 }
 
 private val log: Logger = logger<AbstractTerminalRunner<*>>()

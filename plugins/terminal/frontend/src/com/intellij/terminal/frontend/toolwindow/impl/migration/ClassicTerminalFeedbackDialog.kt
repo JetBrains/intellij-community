@@ -20,8 +20,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import org.jetbrains.plugins.terminal.TerminalBundle
-import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider
 import org.jetbrains.plugins.terminal.fus.TerminalShellInfoStatistics
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider
+import org.jetbrains.plugins.terminal.settings.getEffectiveShellCommandLine
 
 internal class ClassicTerminalFeedbackDialog(
   private val project: Project,
@@ -54,7 +55,7 @@ internal class ClassicTerminalFeedbackDialog(
 
   override suspend fun computeSystemInfoData(): ClassicTerminalFeedbackData = withContext(Dispatchers.IO) { // for shellPath
     ClassicTerminalFeedbackData(
-      selectedShell = TerminalShellInfoStatistics.getShellNameForStat(TerminalProjectOptionsProvider.getInstance(project).shellPath),
+      selectedShell = TerminalShellInfoStatistics.getShellNameForStat(TerminalWorkspaceOptionsProvider.getInstance(project).getEffectiveShellCommandLine()),
       systemInfo = CommonFeedbackSystemData.getCurrentData()
     )
   }

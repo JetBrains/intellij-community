@@ -4,6 +4,8 @@ package com.intellij.terminal.tests.reworked.util
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.impl.DocumentImpl
+import com.intellij.openapi.progress.runBlockingMaybeCancellable
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,10 +14,12 @@ import org.jetbrains.plugins.terminal.TerminalEngine
 import org.jetbrains.plugins.terminal.TerminalOptionsProvider
 import org.jetbrains.plugins.terminal.session.impl.StyleRange
 import org.jetbrains.plugins.terminal.session.impl.TerminalOutputModelState
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModelImpl
 import java.awt.KeyboardFocusManager
+import java.nio.file.Path
 import kotlin.reflect.KMutableProperty0
 
 @ApiStatus.Internal
@@ -67,6 +71,19 @@ object TerminalTestUtil {
     this.set(newValue)
     Disposer.register(disposable) {
       this.set(prevValue)
+    }
+  }
+
+  /** Sets the start options of the workspace of [project], and sets the previous values back when [disposable] ends. */
+  fun setStartOptionsInTest(project: Project, startingDirectory: Path?, shellCommandLine: String?, disposable: Disposable) {
+    val options = TerminalWorkspaceOptionsProvider.getInstance(project)
+    runBlockingMaybeCancellable {
+      val prevStartingDirectory = options.startingDirectory
+      val prevShellCommandLine = options.getShellCommandLine()
+      options.updateStartOptions(startingDirectory, shellCommandLine)
+      Disposer.register(disposable) {
+        runBlockingMaybeCancellable { options.updateStartOptions(prevStartingDirectory, prevShellCommandLine) }
+      }
     }
   }
 

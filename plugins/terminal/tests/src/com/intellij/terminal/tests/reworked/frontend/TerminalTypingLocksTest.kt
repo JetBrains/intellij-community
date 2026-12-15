@@ -25,8 +25,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
-import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider
+import org.jetbrains.plugins.terminal.settings.getEffectiveShellCommandLineBlocking
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
 import org.junit.jupiter.api.Test
@@ -97,7 +98,7 @@ internal class TerminalTypingLocksTest {
   }
 
   private fun withTerminalTestFixture(test: suspend (TerminalTestFixture) -> Unit) {
-    val shellPath = TerminalProjectOptionsProvider.getInstance(project).shellPath
+    val shellPath = TerminalWorkspaceOptionsProvider.getInstance(project).getEffectiveShellCommandLineBlocking()
     assumeCommandBlockShellIntegration(listOf(shellPath))
 
     timeoutRunBlocking(20.seconds, context = Dispatchers.EDT) {

@@ -24,6 +24,7 @@ import com.intellij.openapi.keymap.impl.ui.KeymapPanel
 import com.intellij.openapi.observable.properties.AtomicBooleanProperty
 import com.intellij.openapi.observable.properties.AtomicProperty
 import com.intellij.openapi.options.BoundCompositeSearchableConfigurable
+import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.options.UnnamedConfigurable
 import com.intellij.openapi.options.ex.Settings
 import com.intellij.openapi.project.Project
@@ -36,6 +37,7 @@ import com.intellij.openapi.ui.TextComponentAccessors
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
 import com.intellij.openapi.util.ClearableLazyValue
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.util.text.Strings
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -121,13 +123,13 @@ import org.jetbrains.plugins.terminal.block.ui.TerminalContrastRatio
 import org.jetbrains.plugins.terminal.runner.LocalShellIntegrationInjector
 import org.jetbrains.plugins.terminal.runner.LocalTerminalStartCommandBuilder
 import org.jetbrains.plugins.terminal.settings.TerminalApplicationTitleShowingMode
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider
 import org.jetbrains.plugins.terminal.shellDetection.TerminalShellsDetectionService
 import java.awt.Color
 import java.awt.Component
 import java.awt.event.ActionListener
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
-import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 import javax.swing.JTextField
 import javax.swing.KeyStroke
@@ -156,6 +158,7 @@ internal class TerminalOptionsConfigurable(private val project: Project) : Bound
     val optionsProvider = TerminalOptionsProvider.instance
     val projectOptionsProvider = TerminalProjectOptionsProvider.getInstance(project)
     val blockTerminalOptions = BlockTerminalOptions.getInstance()
+    val startOptionsBinding = StartOptionsBinding(project)
 
     return panel {
       lateinit var terminalEngineComboBox: ComboBox<TerminalEngine>
@@ -281,7 +284,10 @@ internal class TerminalOptionsConfigurable(private val project: Project) : Bound
       }.visibleIf(newUiPredicate())
 
       group(nonSearchableGroupTitle(message("settings.terminal.project.settings"))) {
-        workingDirectoryField(project)
+        // The default project gives no folder, and a new project starts in its own folder
+        if (!project.isDefault) {
+          workingDirectoryField(project, startOptionsBinding)
+        }
 
         row(message("settings.environment.variables")) {
           cell(EnvironmentVariablesTextFieldWithBrowseButton(project))
@@ -368,7 +374,7 @@ internal class TerminalOptionsConfigurable(private val project: Project) : Bound
       group(nonSearchableGroupTitle(message("settings.terminal.application.settings"))) {
         row(message("settings.shell.path")) {
           cell(shellPathField)
-            .setupShellField(project)
+            .setupShellField(startOptionsBinding)
             .align(AlignX.FILL)
             .component
         }
@@ -483,7 +489,11 @@ internal class TerminalOptionsConfigurable(private val project: Project) : Bound
           ).bindItem(optionsProvider::cursorShape.toNullableProperty())
         }.layout(RowLayout.INDEPENDENT)
       }
-    }
+
+      onReset { startOptionsBinding.reset() }
+      onIsModified { startOptionsBinding.isModified() }
+      onApply { startOptionsBinding.apply() }
+    }.also { startOptionsBinding.loadOnShow(it) }
   }
 
   override fun createConfigurables(): List<UnnamedConfigurable> {
@@ -568,21 +578,15 @@ internal class TerminalOptionsConfigurable(private val project: Project) : Bound
   }
 }
 
-private fun Panel.workingDirectoryField(project: Project) {
+private fun Panel.workingDirectoryField(project: Project, startOptionsBinding: StartOptionsBinding) {
   row(message("settings.start.directory")) {
-    val projectOptionsProvider = TerminalProjectOptionsProvider.getInstance(project)
-
     val component = TextFieldWithBrowseButton().also {
       it.isOpaque = false
       it.textField.isOpaque = false
     }
+    startOptionsBinding.startingDirectoryField = component.textField
 
     cell(component)
-      .setupDefaultValue({ childComponent }, projectOptionsProvider.defaultStartingDirectory)
-      .bindText(
-        getter = { projectOptionsProvider.startingDirectory ?: projectOptionsProvider.defaultStartingDirectory ?: "" },
-        setter = { projectOptionsProvider.startingDirectory = it },
-      )
       .align(AlignX.FILL)
 
     // Install browse dialog asynchronously because EEL root path calculation is an IO operation
@@ -652,61 +656,117 @@ private fun Panel.applicationTitleSettings(options: TerminalOptionsProvider) {
   }
 }
 
-private fun <T : JComponent> Cell<T>.setupDefaultValue(
-  textComponent: T.() -> JTextField,
-  defaultValue: String?,
-): Cell<T> = apply {
-  if (!defaultValue.isNullOrEmpty()) {
-    val component = this.component.textComponent()
-    val updateForeground = {
-      component.foreground = if (component.text == defaultValue) getDefaultValueColor() else getChangedValueColor()
-    }
-    component.document.addDocumentListener(object : DocumentAdapter() {
-      override fun textChanged(e: DocumentEvent) = updateForeground()
-    })
-    updateForeground()
-    if (component is JBTextField) {
-      component.emptyText.text = defaultValue
-    }
+/** Shows [defaultValue] in a gray color, and in the empty text of the field. */
+private fun JTextField.showDefaultValue(defaultValue: String?) {
+  if (defaultValue.isNullOrEmpty()) return
+  val updateForeground = {
+    foreground = if (text == defaultValue) getDefaultValueColor() else getChangedValueColor()
+  }
+  document.addDocumentListener(object : DocumentAdapter() {
+    override fun textChanged(e: DocumentEvent) = updateForeground()
+  })
+  updateForeground()
+  if (this is JBTextField) {
+    emptyText.text = defaultValue
   }
 }
 
-private fun Cell<TextFieldWithHistoryWithBrowseButton>.setupShellField(project: Project): Cell<TextFieldWithHistoryWithBrowseButton> = apply {
-  val cell = this
-  val textEditor: JTextField = this.component.childComponent.textEditor
+private fun Cell<TextFieldWithHistoryWithBrowseButton>.setupShellField(startOptionsBinding: StartOptionsBinding): Cell<TextFieldWithHistoryWithBrowseButton> = apply {
+  val textEditor: JTextField = component.childComponent.textEditor
   if (textEditor is JBTextField) {
     textEditor.emptyText.text = message("settings.shell.path.detecting.default")
   }
-  val projectOptionsProvider = TerminalProjectOptionsProvider.getInstance(project)
-  val defaultShellPathRef = AtomicReference<String>()
-  this.component.initOnShow("Terminal (default shell path detection)") {
-    val defaultShellPath: String? = withContext(Dispatchers.Default) {
-      try {
-        projectOptionsProvider.defaultShellPath().also {
-          defaultShellPathRef.set(it)
-          LOG.debug { "Detected default shell path: $it" }
-        }
+  startOptionsBinding.shellField = textEditor
+}
+
+/**
+ * Binds the Start directory field and the shell field to [TerminalWorkspaceOptionsProvider]. It reads the values in the
+ * background when the page shows, and the fields stay empty until then. It writes both values at once, because the
+ * Start directory decides where the shell command line is stored. A field that shows the default value stores `null`.
+ * Use it on the EDT.
+ */
+private class StartOptionsBinding(private val project: Project) {
+  private val options = TerminalWorkspaceOptionsProvider.getInstance(project)
+
+  /** `null` when the page shows no Start directory. */
+  var startingDirectoryField: JTextField? = null
+  lateinit var shellField: JTextField
+
+  /** The texts that the fields show for the stored values, or `null` before they come. */
+  private var stored: StoredTexts? = null
+
+  private data class StoredTexts(
+    val startingDirectory: String,
+    val defaultStartingDirectory: String,
+    val shellCommandLine: String,
+    val defaultShellCommandLine: String?,
+  )
+
+  fun loadOnShow(component: JComponent) {
+    component.initOnShow("Terminal start options") {
+      val texts = withContext(Dispatchers.Default) { loadStoredTexts() }
+      if (shellField is JBTextField) {
+        (shellField as JBTextField).emptyText.clear()
       }
-      catch (e: Exception) {
-        currentCoroutineContext().ensureActive()
-        // the coroutine is alive => the exception was thrown by `projectOptionsProvider.defaultShellPath()`
-        LOG.warn("Cannot determine default shell path", e)
-        null
-      }
+      stored = texts
+      reset()
+      startingDirectoryField?.showDefaultValue(texts.defaultStartingDirectory)
+      shellField.showDefaultValue(texts.defaultShellCommandLine)
     }
-    if (textEditor is JBTextField) {
-      textEditor.emptyText.clear()
-    }
-    if (defaultShellPath != null && textEditor.text.isEmpty()) {
-      textEditor.text = defaultShellPath
-    }
-    cell.setupDefaultValue({ childComponent.textEditor }, defaultShellPath)
   }
-  cell.bindText(getter = {
-    projectOptionsProvider.shellPathWithoutDefault ?: defaultShellPathRef.get().orEmpty()
-  }, setter = { value ->
-    projectOptionsProvider.shellPathWithoutDefault = Strings.nullize(value, defaultShellPathRef.get())
-  })
+
+  private suspend fun loadStoredTexts(): StoredTexts {
+    val defaultStartingDirectory = options.getDefaultStartingDirectory().toString()
+    val defaultShellCommandLine = try {
+      options.getDefaultShellCommandLine().also { LOG.debug { "Detected default shell path: $it" } }
+    }
+    catch (e: Exception) {
+      currentCoroutineContext().ensureActive()
+      // the coroutine is alive => the exception was thrown by `getDefaultShellCommandLine()`
+      LOG.warn("Cannot determine default shell path", e)
+      null
+    }
+    return StoredTexts(
+      startingDirectory = options.startingDirectory?.toString() ?: defaultStartingDirectory,
+      defaultStartingDirectory = defaultStartingDirectory,
+      shellCommandLine = options.getShellCommandLine() ?: defaultShellCommandLine.orEmpty(),
+      defaultShellCommandLine = defaultShellCommandLine,
+    )
+  }
+
+  fun reset() {
+    val stored = stored ?: return
+    startingDirectoryField?.text = stored.startingDirectory
+    shellField.text = stored.shellCommandLine
+  }
+
+  fun isModified(): Boolean {
+    val stored = stored ?: return false
+    val startingDirectoryField = startingDirectoryField
+    return startingDirectoryField != null && startingDirectoryField.text != stored.startingDirectory ||
+           shellField.text != stored.shellCommandLine
+  }
+
+  /** A panel-level apply runs on each Apply of the page, so it writes the start options only when a field changed. */
+  fun apply() {
+    if (!isModified()) return
+    val stored = stored ?: return
+    val startingDirectoryField = startingDirectoryField
+    val startingDirectory = if (startingDirectoryField == null) {
+      options.startingDirectory
+    }
+    else {
+      Strings.nullize(startingDirectoryField.text, stored.defaultStartingDirectory)?.let {
+        NioFiles.toPath(it) ?: throw ConfigurationException(message("settings.start.directory.invalid", it))
+      }
+    }
+    val shellCommandLine = Strings.nullize(shellField.text, stored.defaultShellCommandLine)
+    runWithModalProgressBlocking(project, "") {
+      options.updateStartOptions(startingDirectory, shellCommandLine)
+    }
+    this.stored = stored.copy(startingDirectory = startingDirectoryField?.text ?: stored.startingDirectory,
+                              shellCommandLine = shellField.text)
+  }
 }
 
 private fun newUiPredicate(): ComponentPredicate {

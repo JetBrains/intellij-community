@@ -55,6 +55,7 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/editor-ui-api:editor-ui",
         "//platform/core-impl",
+        "//platform/service-container",
         "//platform/execution-impl",
         "//platform/core-ui",
         "//platform/platform-util-io:ide-util-io",

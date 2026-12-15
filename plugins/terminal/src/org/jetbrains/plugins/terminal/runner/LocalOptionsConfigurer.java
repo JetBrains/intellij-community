@@ -5,16 +5,12 @@ package org.jetbrains.plugins.terminal.runner;
 
 import com.intellij.execution.configuration.EnvironmentVariablesData;
 import com.intellij.execution.wsl.WslPath;
-import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService;
-import com.intellij.openapi.wm.ex.ProjectFrameCapability;
-import com.intellij.openapi.wm.impl.IdeFrameGuests;
+import com.intellij.openapi.workspace.ProjectWorkspacesKt;
 import com.intellij.platform.eel.EelDescriptor;
 import com.intellij.platform.eel.EelPlatform;
 import com.intellij.platform.eel.EelPlatformKt;
-import com.intellij.platform.eel.provider.EelProviderUtil;
 import com.intellij.platform.eel.provider.RemoteProjectPathProviderKt;
 import com.intellij.terminal.ui.TerminalWidget;
 import com.intellij.util.EnvironmentRestorer;
@@ -28,6 +24,8 @@ import org.jetbrains.plugins.terminal.ShellStartupOptions;
 import org.jetbrains.plugins.terminal.ShellStartupOptionsKt;
 import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider;
 import org.jetbrains.plugins.terminal.TerminalStartupKt;
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider;
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProviderKt;
 import org.jetbrains.plugins.terminal.startup.TerminalProcessType;
 import org.jetbrains.plugins.terminal.util.TerminalEnvironment;
 
@@ -42,7 +40,6 @@ import java.util.UUID;
 import static org.jetbrains.plugins.terminal.TerminalStartupKt.buildStartupEelContext;
 import static org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERMINAL_EMULATOR;
 import static org.jetbrains.plugins.terminal.util.TerminalEnvironment.TERM_SESSION_ID;
-import static org.jetbrains.plugins.terminal.util.TerminalUtilKt.toExistentNioDirectory;
 
 @ApiStatus.Internal
 public final class LocalOptionsConfigurer {
@@ -82,9 +79,8 @@ public final class LocalOptionsConfigurer {
   }
 
   /**
-   * The project whose settings and customizers configure a process in {@code workingDirectory}: the frame guest of
-   * {@code project} whose folder holds the directory, the deepest one, or else {@code project}.
-   * The frame guests share the Terminal tool window of {@code project}, see {@link IdeFrameGuests}.
+   * The project whose settings and customizers configure a process in {@code workingDirectory}: the project of the
+   * workspace of {@code project} whose folder holds the directory, the deepest one, or else {@code project}.
    */
   public static @NotNull Project getContextProject(@NotNull Project project, @Nullable String workingDirectory) {
     Path workingDir = findValidWorkingDirectory(workingDirectory);
@@ -94,11 +90,11 @@ public final class LocalOptionsConfigurer {
   private static @NotNull Project getContextProject(@NotNull Project project, @NotNull Path workingDir) {
     Project contextProject = project;
     int contextDepth = -1;
-    for (Project guest : IdeFrameGuests.frameGuestsOf(project)) {
-      if (guest.isDisposed() || !guest.isInitialized()) continue;
-      Path folder = RemoteProjectPathProviderKt.getRemoteProjectBaseNioPath(guest);
+    for (Project workspaceProject : ProjectWorkspacesKt.getWorkspace(project).getProjects()) {
+      if (workspaceProject.isDisposed()) continue;
+      Path folder = RemoteProjectPathProviderKt.getRemoteProjectBaseNioPath(workspaceProject);
       if (folder != null && folder.getNameCount() > contextDepth && workingDir.startsWith(folder)) {
-        contextProject = guest;
+        contextProject = workspaceProject;
         contextDepth = folder.getNameCount();
       }
     }
@@ -106,48 +102,7 @@ public final class LocalOptionsConfigurer {
   }
 
   private static @NotNull Path getDefaultStartingDirectory(@NotNull Project project) {
-    // A frame owner shows the tabs of its frame guests, so a new tab starts as a tab of the active frame guest.
-    Project activeProject = IdeFrameGuests.activeProjectOf(project);
-    if (activeProject != project && !IdeFrameGuests.isFrameGuest(project)) {
-      return getDefaultStartingDirectory(activeProject);
-    }
-    ProjectFrameCapabilitiesService capabilities = ApplicationManager.getApplication().getService(ProjectFrameCapabilitiesService.class);
-    if (capabilities.has(project, ProjectFrameCapability.SUPPRESS_OWN_PROJECT_SETTINGS) || IdeFrameGuests.isHiddenGuest(project)) {
-      // The project has no folder of the user, as the host of a workspace or a hidden guest of its frame.
-      return TerminalStartupKt.getUserHomePathBlocking(EelProviderUtil.getEelDescriptor(project));
-    }
-
-    Path contextualStartingDirectory = toExistentNioDirectory(
-      TerminalStartupKt.getContextualStartWorkingDirectoryBlocking(project),
-      "Contextual directory"
-    );
-    if (contextualStartingDirectory != null) {
-      return contextualStartingDirectory;
-    }
-
-    Path configuredStartingDirectory = toExistentNioDirectory(
-      TerminalProjectOptionsProvider.getInstance(project).getStartingDirectory(),
-      "Starting directory"
-    );
-    if (configuredStartingDirectory != null) {
-      return configuredStartingDirectory;
-    }
-
-    Path defaultStartingDirectory = toExistentNioDirectory(
-      TerminalProjectOptionsProvider.getInstance(project).getDefaultStartingDirectory(),
-      "Default starting directory"
-    );
-    if (defaultStartingDirectory != null) {
-      return defaultStartingDirectory;
-    }
-
-    Path projectPath = RemoteProjectPathProviderKt.getRemoteProjectBaseNioPath(project);
-    if (projectPath != null) {
-      return projectPath;
-    }
-
-    EelDescriptor projectDescriptor = EelProviderUtil.getEelDescriptor(project);
-    return TerminalStartupKt.getUserHomePathBlocking(projectDescriptor);
+    return TerminalStartDirectoryKt.findStartDirectoryBlocking(project);
   }
 
   /**
@@ -276,6 +231,6 @@ public final class LocalOptionsConfigurer {
   }
 
   private static @NotNull String getShellPath(@NotNull Project project) {
-    return TerminalProjectOptionsProvider.getInstance(project).getShellPath();
+    return TerminalWorkspaceOptionsProviderKt.getEffectiveShellCommandLineBlocking(TerminalWorkspaceOptionsProvider.getInstance(project));
   }
 }
