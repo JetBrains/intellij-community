@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -190,6 +191,7 @@ class ProcessExecutor(
       })
     }
 
+    currentCoroutineContext().ensureActive()
     val process = processBuilder.start()
 
     val processId = process.pid()

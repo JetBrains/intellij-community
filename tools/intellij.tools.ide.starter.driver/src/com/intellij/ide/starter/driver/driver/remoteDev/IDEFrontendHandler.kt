@@ -8,6 +8,7 @@ import com.intellij.ide.starter.runner.IDECommandLine
 import com.intellij.ide.starter.runner.IDEHandle
 import com.intellij.ide.starter.runner.IDERunContext
 import com.intellij.ide.starter.runner.events.IdeLaunchEvent
+import com.intellij.ide.starter.utils.catchAll
 import com.intellij.tools.ide.performanceTesting.commands.CommandChain
 import com.intellij.tools.ide.starter.bus.EventsBus
 import com.intellij.tools.ide.util.common.logError
@@ -69,10 +70,19 @@ internal class IDEFrontendHandler(
       }
     }
 
-    return runBlocking(CoroutineName("Awaiting for Frontend Process")) {
-      withTimeout(2.minutes) {
-        Triple(result, process.await(), runContext.await())
+    try {
+      return runBlocking(CoroutineName("Awaiting for Frontend Process")) {
+        withTimeout(2.minutes) {
+          Triple(result, process.await(), runContext.await())
+        }
       }
+    }
+    catch (t: Throwable) {
+      result.cancel()
+      catchAll("Wait for the end of the frontend run") {
+        runBlocking(CoroutineName("Awaiting for Frontend Run End")) { withTimeout(1.minutes) { result.join() } }
+      }
+      throw t
     }
   }
 }
