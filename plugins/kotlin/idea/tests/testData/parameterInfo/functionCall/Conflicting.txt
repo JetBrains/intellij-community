@@ -1,1 +1,1 @@
-Text: (<highlight>a: (Int) -> Unit</highlight>), Disabled: false, Strikeout: false, Green: true
+Text: (<highlight>a: (Int) -> Unit</highlight>), Disabled: false, Strikeout: false, Green: false

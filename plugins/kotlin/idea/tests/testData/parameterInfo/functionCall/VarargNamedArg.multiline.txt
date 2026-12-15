@@ -1,2 +1,2 @@
-Text: (<highlight>[vararg y: Int]</highlight>,
-[x: Boolean]), Disabled: false, Strikeout: false, Green: true
+Text: (<mismatched><highlight>[vararg y: Int]</highlight></mismatched>,
+[x: Boolean]), Disabled: false, Strikeout: false, Green: false

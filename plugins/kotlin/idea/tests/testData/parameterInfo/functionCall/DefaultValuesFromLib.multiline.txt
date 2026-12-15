@@ -3,4 +3,4 @@ prefix: CharSequence = "",
 postfix: CharSequence = "",
 limit: Int = -1,
 truncated: CharSequence = "...",
-transform: ((Int) -> CharSequence)? = null), Disabled: false, Strikeout: false, Green: true
+transform: ((Int) -> CharSequence)? = null), Disabled: false, Strikeout: false, Green: false

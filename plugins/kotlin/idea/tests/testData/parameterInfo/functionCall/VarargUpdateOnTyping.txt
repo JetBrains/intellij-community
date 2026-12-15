@@ -1,1 +1,1 @@
-Text: (x: Boolean, <highlight>vararg y: Int</highlight>), Disabled: true, Strikeout: false, Green: true
+Text: (x: Boolean, <mismatched><highlight>vararg y: Int</highlight></mismatched>), Disabled: true, Strikeout: false, Green: false

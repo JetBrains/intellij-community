@@ -1,1 +1,1 @@
-Text: (<no parameters>), Disabled: true, Strikeout: false, Green: true
+Text: (<no parameters>), Disabled: true, Strikeout: false, Green: false

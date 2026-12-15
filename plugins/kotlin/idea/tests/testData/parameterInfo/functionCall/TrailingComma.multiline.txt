@@ -1,2 +1,2 @@
 Text: (x: Int,
-y: Boolean), Disabled: false, Strikeout: false, Green: true
+y: Boolean), Disabled: false, Strikeout: false, Green: false

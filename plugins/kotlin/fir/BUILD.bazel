@@ -109,6 +109,7 @@ jvm_library(
         "//platform/backend/workspace",
         "//platform/eel",
         "//platform/eel-provider",
+        "//plugins/kotlin/highlighting/highlighting-minimal:kotlin-highlighting-minimal",
     ],
 )
 ### auto-generated section `build kotlin.fir` end

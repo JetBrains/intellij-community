@@ -1,2 +1,2 @@
-Text: (x: String,
-<highlight>y: Int</highlight>), Disabled: true, Strikeout: false, Green: true
+Text: (<mismatched>x: String</mismatched>,
+<highlight>y: Int</highlight>), Disabled: true, Strikeout: false, Green: false

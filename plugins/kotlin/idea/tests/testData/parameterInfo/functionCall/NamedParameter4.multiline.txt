@@ -1,5 +1,4 @@
-Text: (<disabled>[b: String = "b"],
-[d: String = "d"]
-</disabled><highlight></highlight>
+Text: ([b: String = "b"],
+[d: String = "d"],
 [a: String = "a"],
-[c: String = "c"]), Disabled: false, Strikeout: false, Green: true
+[c: String = "c"]), Disabled: false, Strikeout: false, Green: false

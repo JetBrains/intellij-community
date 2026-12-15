@@ -643,6 +643,8 @@ IJ Refresher Course: [Completion by Peter Gromov](https://www.youtube.com/watch?
 
 ### Location
 - `fir/src/org/jetbrains/kotlin/idea/parameterInfo/`. The main handler is `KotlinHighLevelParameterInfoWithCallHandlerBase`.
+  It extends the platform `ParameterInfoHandlerWithColoredSyntax`.
+  `CallInfo` keeps the plain text of each parameter for the language server, and the HTML for the popup.
 - The candidates come from `collectCallCandidates` in `base/analysis-api/analysis-api-utils/.../resolveUtils.kt`.
   Completion, quick fixes, and UAST also use this function. Run their tests when you change it.
 
@@ -659,6 +661,8 @@ IJ Refresher Course: [Completion by Peter Gromov](https://www.youtube.com/watch?
 Put the test data in `idea/tests/testData/parameterInfo/<group>/`.
 - `<case>.kt` has `<caret>` inside the argument list.
 - `<case>.txt` has the expected popup, one `Text: (...)` line for each candidate.
+  `<highlight>` marks the current parameter, and `<mismatched>` marks a parameter whose argument has a wrong type.
+  `Green: true` marks the candidate that the call resolves to. The popup marks it only when there are several candidates.
 - `<case>.multiline.txt` has the same popup with one parameter on each line.
 
 Two generated classes use the same test data: `FirParameterInfoTestGenerated` and `FirMultilineParameterInfoTestGenerated`.

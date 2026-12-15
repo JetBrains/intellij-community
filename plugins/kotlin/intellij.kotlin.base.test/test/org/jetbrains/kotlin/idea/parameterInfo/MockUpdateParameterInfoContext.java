@@ -12,8 +12,13 @@ import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public class MockUpdateParameterInfoContext implements UpdateParameterInfoContext {
     private int myCurrentParameter = -1;
+    private Object myHighlightedParameter;
+    private final Set<Integer> myDisabledComponents = new HashSet<>();
     private PsiFile myFile;
     private JavaCodeInsightTestFixture myFixture;
     private CreateParameterInfoContext createParameterInfoContext;
@@ -40,11 +45,12 @@ public class MockUpdateParameterInfoContext implements UpdateParameterInfoContex
 
     @Override
     public void setHighlightedParameter(Object parameter) {
+        myHighlightedParameter = parameter;
     }
 
     @Override
     public Object getHighlightedParameter() {
-        return null;
+        return myHighlightedParameter;
     }
 
     @Override
@@ -58,11 +64,17 @@ public class MockUpdateParameterInfoContext implements UpdateParameterInfoContex
 
     @Override
     public boolean isUIComponentEnabled(int index) {
-        return false;
+        return !myDisabledComponents.contains(index);
     }
 
     @Override
     public void setUIComponentEnabled(int index, boolean b) {
+        if (b) {
+            myDisabledComponents.remove(index);
+        }
+        else {
+            myDisabledComponents.add(index);
+        }
     }
 
     @Override

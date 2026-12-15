@@ -1,1 +1,1 @@
-Text: (context(<highlight>s: String</highlight>)), Disabled: false, Strikeout: false, Green: true
+Text: (<highlight>context(s: String)</highlight>), Disabled: false, Strikeout: false, Green: false

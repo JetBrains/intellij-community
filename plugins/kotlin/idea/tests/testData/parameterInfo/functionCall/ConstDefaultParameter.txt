@@ -1,1 +1,1 @@
-Text: (<highlight>s: String = default = ""</highlight>), Disabled: false, Strikeout: false, Green: true
+Text: (<highlight>s: String = default = ""</highlight>), Disabled: false, Strikeout: false, Green: false
