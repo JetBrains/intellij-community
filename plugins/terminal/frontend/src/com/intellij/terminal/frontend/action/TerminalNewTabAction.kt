@@ -1,7 +1,7 @@
 package com.intellij.terminal.frontend.action
 
 // @spec community/plugins/terminal/openspec/specs/startup-metrics/spec.md
-// @spec community/plugins/terminal/openspec/specs/start-directory/spec.md
+// @spec community/plugins/terminal/openspec/specs/startup/spec.md
 
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread

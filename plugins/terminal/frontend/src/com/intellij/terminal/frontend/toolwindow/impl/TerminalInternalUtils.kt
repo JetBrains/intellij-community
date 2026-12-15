@@ -1,6 +1,6 @@
 package com.intellij.terminal.frontend.toolwindow.impl
 
-// @spec community/plugins/terminal/openspec/specs/start-directory/spec.md
+// @spec community/plugins/terminal/openspec/specs/startup/spec.md
 
 import com.intellij.codeWithMe.ClientId
 import com.intellij.codeWithMe.asContextElement

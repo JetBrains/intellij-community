@@ -1,34 +1,34 @@
 ---
-name: Start directory
-description: Where the process of a new terminal tab starts, for each entry point, in a project and in a JetBrains Light workspace.
+name: Startup
+description: Where and with which shell the process of a new terminal tab starts, for each entry point, in a project and in a JetBrains Light workspace.
 style: openspec-1
 targets:
   - community/plugins/terminal/src/org/jetbrains/plugins/terminal/runner/LocalOptionsConfigurer.java
-  - community/plugins/terminal/src/org/jetbrains/plugins/terminal/TerminalProjectOptionsProvider.kt
+  - community/plugins/terminal/src/org/jetbrains/plugins/terminal/runner/TerminalStartDirectory.kt
   - community/plugins/terminal/src/org/jetbrains/plugins/terminal/TerminalOptionsProvider.kt
   - community/plugins/terminal/src/org/jetbrains/plugins/terminal/startup/TerminalWorkingDirectoryCustomizer.kt
   - community/plugins/terminal/frontend/src/com/intellij/terminal/frontend/toolwindow/impl/TerminalInternalUtils.kt
   - community/plugins/terminal/frontend/src/com/intellij/terminal/frontend/action/TerminalNewTabAction.kt
   - community/plugins/terminal/frontend/src/com/intellij/terminal/frontend/action/TerminalNewPredefinedSessionAction.kt
   - community/plugins/terminal/frontend/src/com/intellij/terminal/frontend/view/impl/TerminalToolWindowSplitContentProvider.kt
-  - community/plugins/terminal/frontend/src/com/intellij/terminal/frontend/settings/TerminalOptionsConfigurable.kt
 ---
 
-# Start directory
+# Startup
 
 Status: Active
-Date: 2026-12-15
+Date: 2026-12-16
 
 ## Purpose
 
-The start directory is the working directory of the process of a new terminal tab. The entry point of the tab can
-request a directory. Without a request, the Terminal finds the default start directory. A good start directory saves
-the user a `cd` in each new tab, also in a JetBrains Light workspace with many projects. The issue is
-https://youtrack.jetbrains.com/issue/IJPL-264142.
+The process of a new terminal tab starts in a start directory with a shell command line. The entry point of the tab
+can request both. Without a request, the Terminal finds them from the start options of the workspace. A good start
+directory saves the user a `cd` in each new tab, also in a JetBrains Light workspace with many projects. The issue is
+https://youtrack.jetbrains.com/issue/IJPL-264142 and https://youtrack.jetbrains.com/issue/IJPL-263507.
 
 ## Non-goals
 
-- The shell path and the environment variables. This spec states only which project gives them.
+- The values of the start options, their storage and their trust. The [settings spec](../settings/spec.md) states them.
+- The environment variables. This spec states only which project gives them.
 - The New Terminal engine.
 
 ## Concepts
@@ -41,20 +41,12 @@ https://youtrack.jetbrains.com/issue/IJPL-264142.
 - **A pending tab** is a restored tab that the tool window did not build yet.
 - **The option** is the application option `TerminalOptionsProvider.openNewTabInCurrentDirectory`, "Open a new tab in
   the directory of the current tab". It is on by default. The Settings window shows it only for the Reworked engine.
-- **The Start directory** is the setting of Settings | Tools | Terminal, `TerminalProjectOptionsProvider.startingDirectory`.
-  An empty value means its default value. A value equal to the default value is not stored.
-- **The default value** of the Start directory is the first `TerminalWorkingDirectoryCustomizer.getDefaultStartWorkingDirectory`,
-  else the deprecated `LocalTerminalCustomizer.getDefaultFolder`, else the project folder. The welcome project gives
-  the user home. A project computes it once, in the background.
-- **The contextual directory** is the first `TerminalWorkingDirectoryCustomizer.getContextualStartWorkingDirectory`.
+- **A workspace**, **the primary project**, **the start options** and **the Start directory** come from the
+  [settings spec](../settings/spec.md#concepts). So do **the default value** and **the shell command line**.
+- **The contextual directory** of a project is the first `TerminalWorkingDirectoryCustomizer.getContextualStartWorkingDirectory`.
   Python gives the content root of the module of the file that is selected in the editor of the project. The Settings
   window does not show it.
-- **A JetBrains Light workspace** shows several member projects in one frame. Its host project owns the Terminal tool
-  window, so each tab of the tool window belongs to the host. The host has no folder of the user. The members are the
-  frame guests of the host, see `IdeFrameGuests`. The active member is `IdeFrameGuests.activeProjectOf` of the host.
-- **A hidden guest** of a frame, such as the files project of a JetBrains Light workspace, has no folder of the user.
-- **The context project** of a process gives its environment variables, its shell path and its exec options
-  customizers.
+- **The context project** of a process gives its environment variables and its exec options customizers.
 - `LocalOptionsConfigurer.configureStartupOptions` finds the start directory on the side that starts the process. A
   current directory is a NIO path of the Eel of the process. In Remote Development, it is a path on the backend.
 
@@ -156,8 +148,9 @@ A split of a tab SHALL request the current directory of that tab. For a Classic 
 
 ### Requirement: The default start directory: the first existing directory of the order wins
 
-Without a requested directory, a tab of a project SHALL start in the first existing directory of an order. The order
-is the contextual directory, the Start directory, the default value, the project folder and the user home.
+Without a requested directory, a tab SHALL start in the first existing directory of an order. The order is the
+contextual directory, the Start directory and the default value. Then it is the folder of the primary project and the
+user home.
 
 #### Scenario: A contextual directory and a Start directory
 - **WHEN** a customizer gives a contextual directory, and the user set a Start directory
@@ -174,43 +167,69 @@ is the contextual directory, the Start directory, the default value, the project
 - **THEN** the process starts in the Start directory
   [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/LocalOptionsConfigurerTest.kt (`testNonExistentContextualWorkingDirectoryFallsBackToConfiguredDirectory`)
 
-#### Scenario: The default value in the Settings window
-- **WHEN** a customizer gives a contextual directory
-- **THEN** the default value of the Start directory stays the value of the default customizers
-  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/LocalOptionsConfigurerTest.kt (`testContextualWorkingDirectoryIsNotShownInDefaultStartingDirectory`)
+#### Scenario: A configured Start directory of a workspace
+- **WHEN** the user set a Start directory, and the projects of the workspace change
+- **THEN** a tab starts in the Start directory
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`a configured Start directory wins when the projects of the workspace change`)
 
-### Requirement: The workspace: a tab of the host starts as a tab of the active member
+#### Scenario: A deleted Start directory of a workspace
+- **WHEN** the Start directory does not exist
+- **THEN** a tab starts in the folder of the primary project
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`a deleted Start directory gives the folder of the primary project`)
 
-Without a requested directory, a tab of the host SHALL use the default order of the active member.
+#### Scenario: A JetBrains Light workspace
+- **WHEN** the host is not a project of the workspace, and the user set no Start directory
+- **THEN** a tab starts in the folder of the primary project, not in the folder of the host
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`a new tab starts in the folder of the primary project, not of the host`)
 
-#### Scenario: An active member
-- **WHEN** a member is the active project of the frame, and it has a Start directory
-- **THEN** a tab of the host starts in the Start directory of the member
-  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/LocalOptionsConfigurerTest.kt (`testNewTabOfFrameOwnerStartsInStartingDirectoryOfActiveFrameGuest`)
+#### Scenario: A workspace with no project
+- **WHEN** a workspace has no project, and the user set no Start directory
+- **THEN** a tab starts in the user home
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`a new tab of a workspace with no project starts in the user home`)
 
-### Requirement: The workspace: a project with no folder of the user starts in the user home
+### Requirement: The contextual directory: the project of the selected editor gives the contextual directory
 
-Without a requested directory, a tab of a hidden guest SHALL start in the user home. A tab of a host with no active
-member SHALL start there too.
+The contextual directory SHALL come from the project of the selected editor of the workspace. Else it SHALL come from
+the primary project.
 
-#### Scenario: An empty workspace
-- **WHEN** a workspace has no member
-- **THEN** a tab of the host starts in the user home
+#### Scenario: No selected editor
+- **WHEN** no editor is selected, and the primary project gives a contextual directory
+- **THEN** a tab starts in the contextual directory of the primary project, also before a Start directory
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`the primary project gives the contextual directory without a selected editor`, `the contextual directory of the primary project wins over the Start directory`)
 
-### Requirement: The context project: the member that holds the working directory configures the process
+#### Scenario: A selected editor of another project
+- **WHEN** the selected editor belongs to the second project, and that project gives a contextual directory
+- **THEN** a tab starts in the contextual directory of the second project
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`the project of the selected editor gives the contextual directory`)
 
-The context project SHALL be the member whose folder holds the working directory, the deepest one. Without such a
-member, it SHALL be the project of the tab.
+### Requirement: The shell: a tab with no requested shell starts the shell command line of the start options
 
-#### Scenario: A directory in a member
+A tab with no requested shell SHALL start the shell command line of the start options, else the default one.
+
+#### Scenario: A shell command line of the user
+- **WHEN** the user set a shell command line, and a tab requests no shell
+- **THEN** the process starts that shell command line
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/LocalOptionsConfigurerTest.kt (`testBashDefaults`)
+
+#### Scenario: An untrusted project
+- **WHEN** the workspace stores the shell command line, and its project is not trusted
+- **THEN** the process starts the default shell command line
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/LocalOptionsConfigurerTest.kt (`testShellCommandLineOfWorkspaceIsNotUsedInUntrustedProject`)
+
+### Requirement: The context project: the project of the workspace that holds the working directory configures the process
+
+The context project SHALL be the project of the workspace whose folder holds the working directory, the deepest one.
+Without such a project, it SHALL be the project of the tab.
+
+#### Scenario: A directory in a project of the workspace
 - **WHEN** a process of the host starts in the folder of a member
 - **THEN** the process gets the environment variables of the member
-  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/LocalOptionsConfigurerTest.kt (`testProcessInFolderOfFrameGuestTakesEnvOfFrameGuest`)
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`a process in the folder of a member takes the environment variables of that member`)
 
-#### Scenario: A directory outside the members
+#### Scenario: A directory outside the projects of the workspace
 - **WHEN** a process of the host starts outside the folders of the members
 - **THEN** the process gets the environment variables of the host
-  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/LocalOptionsConfigurerTest.kt (`testProcessOutsideFoldersOfFrameGuestsTakesEnvOfFrameOwner`)
+  [@test] community/plugins/terminal/tests/src/com/intellij/terminal/tests/runner/TerminalWorkspaceStartupTest.kt (`a process outside the folders of the projects takes the environment variables of the project of the tab`)
 
 ## Open Questions / Risks
 
@@ -219,8 +238,13 @@ member, it SHALL be the project of the tab.
 - From the predefined-session dropdown, a current directory that does not exist gives the default start directory and
   the default shell. Suspected, not checked on Windows: from a WSL tab, `cmd.exe` or a shell of another WSL
   distribution gets a directory that it cannot use.
+- `Workspace.projects` lists a member after it opens. A tab that starts at the open of a workspace can take the next
+  member as the primary project.
 
 ## References
 
 - [A new tab starts in the current directory](../../changes/archive/2026-12-15-ijpl-264142-a-new-tab-starts-in-the-current-directory/design.md),
   why New Tab and the dropdown follow the selected tab.
+- [One order finds the start directory in each workspace](../../changes/archive/2026-12-15-ijpl-263507-one-order-finds-the-start-directory-in-each-workspace/design.md),
+  why a workspace finds the start directory and the context project as a usual project does.
+- The [settings spec](../settings/spec.md) states the start options that this spec reads.

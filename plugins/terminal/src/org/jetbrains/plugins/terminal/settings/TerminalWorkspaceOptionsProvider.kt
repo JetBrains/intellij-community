@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.settings
 
-// @spec community/plugins/terminal/openspec/specs/start-directory/spec.md
+// @spec community/plugins/terminal/openspec/specs/settings/spec.md
 
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.runBlockingMaybeCancellable

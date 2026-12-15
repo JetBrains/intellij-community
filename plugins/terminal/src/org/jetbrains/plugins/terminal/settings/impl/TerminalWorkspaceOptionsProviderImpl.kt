@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.terminal.settings.impl
 
-// @spec community/plugins/terminal/openspec/specs/start-directory/spec.md
+// @spec community/plugins/terminal/openspec/specs/settings/spec.md
 
 import com.intellij.execution.wsl.WslPath
 import com.intellij.ide.trustedProjects.TrustedProjects
@@ -101,7 +101,7 @@ class TerminalWorkspaceOptionsProviderImpl(private val workspace: Workspace) : T
   /**
    * A shell command line of an untrusted project must not start a process (IDEA-283824). In a workspace of one project,
    * the folder of that project holds the store. A JetBrains Light workspace keeps its store in a folder of the IDE, and
-   * its members are trusted. See decision 2026-12-15-ijpl-263507-the-workspace-keeps-the-start-options, D6.
+   * its members are trusted. See decision 2026-12-15-ijpl-263507-the-workspace-keeps-the-start-options, D4.
    */
   private fun isStoreTrusted(): Boolean = workspace.projects.all { TrustedProjects.isProjectTrusted(it) }
 }
