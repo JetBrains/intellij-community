@@ -28,7 +28,7 @@ import com.intellij.openapi.vfs.ReadonlyStatusHandler
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.platform.ide.nonModalWelcomeScreen.NonModalWelcomeScreenBundle
@@ -95,7 +95,7 @@ internal class BackendWelcomeFilesApi : WelcomeFilesApi {
       val changes = Channel<Unit>(Channel.CONFLATED)
       changes.send(Unit)
       // A language change also sends a name change event, because it reparses the file.
-      ApplicationManager.getApplication().messageBus.connect(this).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
+      ApplicationManager.getApplication().messageBus.connect(this).subscribe(VirtualFileManager.VFS_CHANGES_BG, object : BulkFileListenerBackgroundable {
         override fun after(events: List<VFileEvent>) {
           if (events.any { it is VFilePropertyChangeEvent && it.propertyName == VirtualFile.PROP_NAME && it.file == welcomeFile }) {
             changes.trySend(Unit)
