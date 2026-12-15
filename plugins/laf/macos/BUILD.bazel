@@ -1,4 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
@@ -61,10 +62,19 @@ jvm_library(
 )
 ### auto-generated section `build intellij.laf.macos` end
 
+### auto-generated section `plugin intellij.laf.macos` start
+ij_plugin(
+    name = "macos_plugin",
+    descriptor_module = ":macos",
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `plugin intellij.laf.macos` end
+
 ### auto-generated section `iml intellij.laf.macos` start
 jps_module(
     name = "intellij.laf.macos",
     descriptors = ["resources/META-INF/plugin.xml"],
+    plugin = True,
     target = "macos",
 )
 ### auto-generated section `iml intellij.laf.macos` end
