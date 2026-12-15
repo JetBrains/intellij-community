@@ -570,15 +570,18 @@ public abstract class ParameterInfoControllerBase extends UserDataHolderBase imp
     public final int currentParameterIndex;
     public final @NotNull String separator;
     public final boolean isDeprecated;
+    public final boolean isDisabled;
 
     public RawSignaturePresentationItem(@NotNull List<@NotNull RawParameterPresentationItem> parameters,
                                         int currentParameterIndex,
                                         @NotNull String separator,
-                                        boolean isDeprecated) {
+                                        boolean isDeprecated,
+                                        boolean isDisabled) {
       this.parameters = parameters;
       this.currentParameterIndex = currentParameterIndex;
       this.separator = separator;
       this.isDeprecated = isDeprecated;
+      this.isDisabled = isDisabled;
     }
 
     @ApiStatus.Internal

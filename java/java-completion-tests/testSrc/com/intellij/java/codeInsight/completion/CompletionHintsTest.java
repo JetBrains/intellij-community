@@ -469,9 +469,9 @@ public class CompletionHintsTest {
                               }""");
       waitForAllAsyncStuff();
       checkHintContents("""
-                          [<html><b>int a</b>, int b</html>]
+                          [<html><b>int a,</b> int b</html>]
                           -
-                          <html><b>int c</b>, int d, int e</html>""");
+                          <html><b>int c,</b> int d, int e</html>""");
     }, false);
   }
 

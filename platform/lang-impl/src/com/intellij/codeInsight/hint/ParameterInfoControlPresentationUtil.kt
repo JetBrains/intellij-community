@@ -102,8 +102,9 @@ internal fun renderSignaturePresentationToHtml(
     |}
     |</style>
     |""".trimMargin() +
-         buildContents(parameters, parametersPresentation, isDeprecated, currentParameter, editor, backgroundColor,
-                       disabledSignatureAlpha, context.isSingleOverload)
+         buildContents(parameters, parametersPresentation, isDeprecated, !context.isUIComponentEnabled, currentParameter, editor,
+                       backgroundColor, disabledSignatureAlpha, context.isSingleOverload)
+           .applyIf(isUnitTestMode && !context.isUIComponentEnabled) { "<disabled>$this</disabled>" }
 }
 
 @NlsSafe
@@ -111,6 +112,7 @@ private fun buildContents(
   parameters: List<String>,
   parametersPresentation: List<ParameterHtmlPresentation>,
   isDeprecated: Boolean,
+  isDisabled: Boolean,
   currentParameter: Int,
   editor: Editor,
   backgroundColor: Color,
@@ -127,14 +129,14 @@ private fun buildContents(
   var index = 0
   val fontMetrics = editor.component.getFontMetrics(boldFont)
 
-  val leadingParameterIsMismatched = parametersPresentation
+  val isDimmed = isDisabled || parametersPresentation
     .applyIf(currentParameter >= 0) { take(currentParameter) }
     .any { it.isMismatched }
 
   fun StringBuilder.appendCurrentLine(): StringBuilder {
     append(lineBuffer.toString()
              .applyIf(isDeprecated) { "<strike>$this</strike>" }
-             .applyIf(leadingParameterIsMismatched) { blendColors(this, backgroundColor, disabledSignatureAlpha) })
+             .applyIf(isDimmed) { blendColors(this, backgroundColor, disabledSignatureAlpha) })
     lineBuffer.clear()
     lineWidth = 0
     return this

@@ -427,7 +427,7 @@ public final class ParameterInfoComponent extends JPanel {
       ParameterInfoControllerBase.RawSignaturePresentationItem item = new ParameterInfoControllerBase.RawSignaturePresentationItem(
         ContainerUtil.map(parameters, p -> new ParameterInfoControllerBase.RawSignaturePresentationItem.RawParameterPresentationItem(
           p.nameAndType(), p.defaultValue(), p.isMismatched())),
-        currentParameterIndex, separator, isDeprecated
+        currentParameterIndex, separator, isDeprecated, !isUIComponentEnabled()
       );
 
       result.current = currentParameterIndex;

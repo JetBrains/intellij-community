@@ -21,6 +21,9 @@ import org.jetbrains.annotations.ApiStatus.Experimental
  * [ParameterHtmlPresentation.actualArgumentCodeRange]. If the code range is not provided, or if the default behavior is incorrect,
  * subclasses should also override [getSignatureCurrentParameter].
  *
+ * A language with its own overload resolution can override [computeSignaturesState] in place of the three methods above.
+ * It then also decides which signatures are enabled and which signature is highlighted.
+ *
  * To support iteration through parameters using TAB, subclasses should implement [ParameterInfoHandlerWithTabActionSupport] interface.
  *
  * @param ParameterOwner Class of the PsiElement, which is the supported parameter owner at the current caret position.
@@ -97,6 +100,89 @@ abstract class ParameterInfoHandlerWithColoredSyntax<ParameterOwner : PsiElement
   }
 
   /**
+   * Finds the parameter owner, when the popup opens. Override when [findParameterOwner] needs more data of the [context],
+   * such as [CreateParameterInfoContext.getParameterListStart].
+   */
+  protected open fun findParameterOwner(context: CreateParameterInfoContext): ParameterOwner? =
+    findParameterOwner(context.file ?: return null, context.offset)
+
+  /**
+   * Finds the parameter owner, when the caret moves or the document changes. Return `null` to close the popup.
+   */
+  protected open fun findParameterOwner(context: UpdateParameterInfoContext): ParameterOwner? =
+    findParameterOwner(context.file ?: return null, context.offset)
+
+  /**
+   * Runs before the popup shows for [parameterOwner].
+   */
+  protected open fun beforeShowParameterInfo(parameterOwner: ParameterOwner, context: CreateParameterInfoContext) {
+  }
+
+  /**
+   * Whether [updateParameterInfo] calls [buildSignaturePresentations] again after a change of the file.
+   * Return `false` when the presentations do not depend on the arguments, or when they are expensive to build.
+   */
+  protected open val rebuildSignaturesOnFileChange: Boolean
+    get() = true
+
+  /**
+   * Computes the state of [signatures] for the arguments of [parameterOwner].
+   *
+   * The default implementation calls [getMismatchedParameters], [getSignatureCurrentParameter] and [isSignatureFullyMatched].
+   * It enables each signature, and it highlights the only fully matched signature, if there are multiple signatures.
+   */
+  protected open fun computeSignaturesState(
+    signatures: List<SigPresentation>,
+    parameterOwner: ParameterOwner,
+    context: UpdateParameterInfoContext,
+  ): SignaturesState {
+    var fullyMatchedCount = 0
+    var fullyMatchedIndex = -1
+    val states = signatures.mapIndexed { index, signature ->
+      val mismatchedParameters = getMismatchedParameters(signature, parameterOwner)
+      if (mismatchedParameters.isEmpty() && isSignatureFullyMatched(signature, parameterOwner)) {
+        fullyMatchedCount++
+        fullyMatchedIndex = index
+      }
+      SignatureState(getSignatureCurrentParameter(signature, parameterOwner, context), mismatchedParameters)
+    }
+    val highlightedSignature = if (signatures.size > 1 && fullyMatchedCount == 1) fullyMatchedIndex else -1
+    return SignaturesState(states, highlightedSignature, states.firstOrNull()?.currentParameter ?: -1)
+  }
+
+  /**
+   * Fills [context] with a presentation in place of the colored one. Override to keep a special presentation,
+   * such as one for [ParameterInfoUIContext.isSingleParameterInfo].
+   *
+   * @param currentParameter the index of the current parameter in [signature], or -1
+   * @return `true` if the method filled the [context], `false` to show the colored presentation
+   */
+  protected open fun setupCustomPresentation(signature: SigPresentation, currentParameter: Int, context: ParameterInfoUIContext): Boolean =
+    false
+
+  /**
+   * The state of each signature for the arguments at the caret.
+   *
+   * @property signatures The state of each signature, in the order of the signatures.
+   * @property highlightedSignature The index of the signature that the call uses, or -1. The popup highlights it.
+   * @property currentParameter The current parameter index for [UpdateParameterInfoContext.setCurrentParameter].
+   */
+  class SignaturesState(val signatures: List<SignatureState>, val highlightedSignature: Int, val currentParameter: Int)
+
+  /**
+   * The state of a signature for the arguments at the caret.
+   *
+   * @property currentParameter The index of the parameter in bold, or -1.
+   * @property mismatchedParameters The parameters with a red highlight. See [getMismatchedParameters].
+   * @property enabled `false` shows the signature dimmed.
+   */
+  class SignatureState(
+    val currentParameter: Int,
+    val mismatchedParameters: Set<ParameterHtmlPresentation> = emptySet(),
+    val enabled: Boolean = true,
+  )
+
+  /**
    * A presentation of a call signature in the parameter info list.
    *
    * @property parameters A list of signature parameters with HTML presentation
@@ -135,7 +221,7 @@ abstract class ParameterInfoHandlerWithColoredSyntax<ParameterOwner : PsiElement
     }
 
   final override fun findElementForParameterInfo(context: CreateParameterInfoContext): ParameterOwner? {
-    val parameterOwner = findParameterOwner(context.file ?: return null, context.offset) ?: return null
+    val parameterOwner = findParameterOwner(context) ?: return null
 
     val listsList = buildSignaturePresentations(parameterOwner).takeIf { it.isNotEmpty() } ?: return null
     context.itemsToShow = listsList
@@ -145,51 +231,50 @@ abstract class ParameterInfoHandlerWithColoredSyntax<ParameterOwner : PsiElement
   }
 
   final override fun findElementForUpdatingParameterInfo(context: UpdateParameterInfoContext): ParameterOwner? {
-    return findParameterOwner(context.file ?: return null, context.offset)
+    return findParameterOwner(context)
   }
 
   final override fun showParameterInfo(element: ParameterOwner, context: CreateParameterInfoContext) {
+    beforeShowParameterInfo(element, context)
     context.showHint(element, element.textOffset, this)
   }
 
   final override fun updateParameterInfo(parameterOwner: ParameterOwner, context: UpdateParameterInfoContext) {
+    val items = context.objectsToView.map { it as? ParameterInfoHandlerWithColoredSyntaxData }
 
-    if ((context.objectsToView.getOrNull(0) as? ParameterInfoHandlerWithColoredSyntaxData)
-        ?.modCount != parameterOwner.containingFile.modificationStamp) {
+    if (rebuildSignaturesOnFileChange && items.getOrNull(0)?.modCount != parameterOwner.containingFile.modificationStamp) {
       val signatures = buildSignaturePresentations(parameterOwner)
 
-      context.objectsToView.forEachIndexed { index, item ->
+      items.forEachIndexed { index, item ->
         val paramList = signatures.getOrNull(index)
-        context.setUIComponentEnabled(index, paramList != null)
-        if (paramList != null) {
-          @Suppress("UNCHECKED_CAST")
-          (item as? ParameterInfoHandlerWithColoredSyntaxData)?.let {
-            it.signatureHtmlPresentation = paramList
-            it.modCount = parameterOwner.containingFile.modificationStamp
-          }
+        item?.isOutdated = paramList == null
+        if (item != null && paramList != null) {
+          item.signatureHtmlPresentation = paramList
+          item.modCount = parameterOwner.containingFile.modificationStamp
         }
       }
     }
 
-    context.objectsToView.forEach {
-      @Suppress("UNCHECKED_CAST")
-      (it as? ParameterInfoHandlerWithColoredSyntaxData)?.let {
-        it.mismatchedParameters = getMismatchedParameters(it.signatureHtmlPresentation as SigPresentation, parameterOwner)
-        it.selectedParameter = getSignatureCurrentParameter(it.signatureHtmlPresentation as SigPresentation, parameterOwner, context)
-        it.isFullyMatched = it.mismatchedParameters.isEmpty() && isSignatureFullyMatched(it.signatureHtmlPresentation as SigPresentation, parameterOwner)
-      }
+    val presentItems = items.withIndex().filter { it.value != null }
+
+    @Suppress("UNCHECKED_CAST")
+    val state = computeSignaturesState(presentItems.map { it.value!!.signatureHtmlPresentation as SigPresentation }, parameterOwner, context)
+    presentItems.forEachIndexed { stateIndex, (index, item) ->
+      val signatureState = state.signatures[stateIndex]
+      item!!.mismatchedParameters = signatureState.mismatchedParameters
+      item.selectedParameter = signatureState.currentParameter
+      context.setUIComponentEnabled(index, !item.isOutdated && signatureState.enabled)
     }
 
-    // For compatibility with tests
-    context.setCurrentParameter((context.objectsToView.firstOrNull() as? ParameterInfoHandlerWithColoredSyntaxData)?.selectedParameter
-                                ?: -1)
-    context.highlightedParameter = if (context.objectsToView.size > 1)
-      context.objectsToView.singleOrNull { (it as? ParameterInfoHandlerWithColoredSyntaxData)?.isFullyMatched == true }
-    else
-      null
+    context.setCurrentParameter(state.currentParameter)
+    context.highlightedParameter = presentItems.getOrNull(state.highlightedSignature)?.value
   }
 
   final override fun updateUI(presentation: ParameterInfoHandlerWithColoredSyntaxData, context: ParameterInfoUIContext) {
+    @Suppress("UNCHECKED_CAST")
+    if (setupCustomPresentation(presentation.signatureHtmlPresentation as SigPresentation, presentation.selectedParameter, context)) {
+      return
+    }
     context.setupSignatureHtmlPresentation(
       presentation.signatureHtmlPresentation.parameters.map {
         ParameterInfoUIContext.ParameterHtmlPresentation(it.nameAndType, it.defaultValue, presentation.mismatchedParameters.contains(it))
@@ -207,6 +292,12 @@ abstract class ParameterInfoHandlerWithColoredSyntax<ParameterOwner : PsiElement
   ) {
     internal var selectedParameter: Int = -1
     internal var mismatchedParameters: Set<ParameterHtmlPresentation> = emptySet()
-    internal var isFullyMatched: Boolean = false
+    internal var isOutdated: Boolean = false
+
+    /**
+     * The presentation of the signature, which [buildSignaturePresentations] created.
+     */
+    val signature: SignatureHtmlPresentation
+      get() = signatureHtmlPresentation
   }
 }

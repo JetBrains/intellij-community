@@ -50,12 +50,13 @@ class ParameterInfoFixture internal constructor(
   }
 
   /**
-   * Checks the text of the current hint without the style and the span tags.
+   * Checks the text of the current hint without the style and the span tags, with a plain space for each `&nbsp;`.
    */
   fun checkHintContents(hintText: String?) {
     val hint = hintFixture.currentHintText
       ?.replace(Regex("<style>[^<]*</style>\\s*"), "")
       ?.replace(Regex("</?span[^>]*>"), "")
+      ?.replace("&nbsp;", " ")
     assertEquals(hintText, hint)
   }
 

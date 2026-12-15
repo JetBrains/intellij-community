@@ -18,9 +18,13 @@ import com.intellij.codeInsight.hints.ParameterHintsPass;
 import com.intellij.codeInsight.javadoc.JavaDocInfoGenerator;
 import com.intellij.codeInsight.javadoc.JavaDocInfoGeneratorFactory;
 import com.intellij.codeInsight.javadoc.JavaDocInfoMarkdownPrinter;
+import com.intellij.ide.highlighter.JavaHighlightingColors;
 import com.intellij.injected.editor.EditorWindow;
+import com.intellij.lang.documentation.QuickDocHighlightingHelper;
 import com.intellij.lang.parameterInfo.CreateParameterInfoContext;
 import com.intellij.lang.parameterInfo.DeleteParameterInfoContext;
+import com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax;
+import com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax.ParameterInfoHandlerWithColoredSyntaxData;
 import com.intellij.lang.parameterInfo.ParameterInfoHandlerWithTabActionSupport;
 import com.intellij.lang.parameterInfo.ParameterInfoUIContext;
 import com.intellij.lang.parameterInfo.ParameterInfoUtils;
@@ -57,6 +61,7 @@ import com.intellij.psi.PsiErrorElement;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiExpressionList;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiFunctionalExpression;
 import com.intellij.psi.PsiJavaCodeReferenceElement;
 import com.intellij.psi.PsiJavaToken;
 import com.intellij.psi.PsiManager;
@@ -71,11 +76,13 @@ import com.intellij.psi.PsiQualifiedReference;
 import com.intellij.psi.PsiResolveHelper;
 import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
+import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.impl.PsiImplUtil;
 import com.intellij.psi.impl.source.resolve.CompletionParameterTypeInferencePolicy;
 import com.intellij.psi.impl.source.resolve.DefaultParameterTypeInferencePolicy;
+import com.intellij.psi.impl.source.resolve.graphInference.PsiPolyExpressionUtil;
 import com.intellij.psi.infos.CandidateInfo;
 import com.intellij.psi.infos.MethodCandidateInfo;
 import com.intellij.psi.scope.MethodProcessorSetupFailedException;
@@ -86,14 +93,17 @@ import com.intellij.psi.scope.util.PsiScopesUtil;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.MethodSignatureUtil;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.psi.util.PsiTypesUtil;
+import com.intellij.psi.util.PsiUtil;
+import com.intellij.psi.util.TypeConversionUtil;
 import com.intellij.util.DocumentUtil;
 import com.intellij.util.Range;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.text.CharArrayUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.concurrency.Promise;
 import org.jetbrains.concurrency.Promises;
 
@@ -108,7 +118,8 @@ import java.util.Set;
  * @author Maxim.Mossienko
  */
 public final class MethodParameterInfoHandler
-  implements ParameterInfoHandlerWithTabActionSupport<PsiExpressionList, Object, PsiExpression>,
+  extends ParameterInfoHandlerWithColoredSyntax<PsiExpressionList, MethodParameterInfoHandler.MethodSignaturePresentation>
+  implements ParameterInfoHandlerWithTabActionSupport<PsiExpressionList, ParameterInfoHandlerWithColoredSyntaxData, PsiExpression>,
              ReadOnlyJavaParameterInfoHandler,
              DumbAware {
   private static final Set<Class<?>> ourArgumentListAllowedParentClassesSet = ContainerUtil.newHashSet(
@@ -126,13 +137,29 @@ public final class MethodParameterInfoHandler
   );
 
   @Override
-  public @Nullable PsiExpressionList findElementForParameterInfo(final @NotNull CreateParameterInfoContext context) {
-    PsiExpressionList argumentList = findArgumentList(context.getFile(), context.getOffset(), context.getParameterListStart(), true);
+  protected @NotNull String getParameterListSeparator() {
+    return ",";
+  }
 
-    if (argumentList != null) {
-      return findMethodsForArgumentList(context, argumentList);
-    }
-    return null;
+  @Override
+  protected @Nullable PsiExpressionList findParameterOwner(@NotNull PsiFile file, int offset) {
+    return findArgumentList(file, offset, -1, true);
+  }
+
+  @Override
+  protected @Nullable PsiExpressionList findParameterOwner(@NotNull CreateParameterInfoContext context) {
+    return findArgumentList(context.getFile(), context.getOffset(), context.getParameterListStart(), true);
+  }
+
+  @Override
+  protected @NotNull List<MethodSignaturePresentation> buildSignaturePresentations(@NotNull PsiExpressionList argumentList) {
+    return getMethodsWithPresentation(argumentList, JavaDocFormat.HTML);
+  }
+
+  /// The presentations depend on the arguments only through the inferred substitutor, and they need the JavaDoc of each parameter.
+  @Override
+  protected boolean getRebuildSignaturesOnFileChange() {
+    return false;
   }
 
   private PsiExpressionList findArgumentList(final PsiFile file, int offset, int parameterStart, boolean allowOuter) {
@@ -155,55 +182,44 @@ public final class MethodParameterInfoHandler
   public @Nullable JavaParameterInfo getParameterInfo(@NotNull PsiFile file, int offset) {
     PsiExpressionList expressionList = findArgumentList(file, offset, -1, true);
     if (expressionList == null) return null;
-    CandidateWithPresentation[] candidateWithPresentationArray = getMethodsWithPresentation(expressionList, JavaDocFormat.MARKDOWN);
-    if (candidateWithPresentationArray == null) return null;
+    List<MethodSignaturePresentation> signatures = getMethodsWithPresentation(expressionList, JavaDocFormat.MARKDOWN);
+    if (signatures.isEmpty()) return null;
 
-    ReadOnlyJavaParameterUpdateInfoContext
-      updateInfoContext = new ReadOnlyJavaParameterUpdateInfoContext(file, candidateWithPresentationArray, offset);
-    updateParameterInfoInternal(expressionList, updateInfoContext);
-
+    SignaturesState state = computeSignaturesState(signatures, expressionList, new ReadOnlyJavaParameterUpdateInfoContext(file, null, offset));
+    Integer currentParameterIndex = state.getCurrentParameter() == -1 ? null : state.getCurrentParameter();
     return new JavaParameterInfo(
       ContainerUtil.map(
-        candidateWithPresentationArray, candidate -> {
+        signatures, signature -> {
           UIPresentation presentation = getUIPresentation(
-            candidate.presentation,
-            updateInfoContext.getCurrentParameterIndex() == null ? -1 : updateInfoContext.getCurrentParameterIndex(),
+            signature.methodPresentation(),
+            state.getCurrentParameter(),
             true, false, true
           );
           return new JavaSignaturePresentation(presentation.text(), presentation.parameterList(), presentation.activeParameterIndex());
         }
       ),
-      updateInfoContext.getHighlightedSignatureIndex(),
-      updateInfoContext.getCurrentParameterIndex()
+      state.getHighlightedSignature() == -1 ? null : state.getHighlightedSignature(),
+      currentParameterIndex
     );
   }
 
-  private static PsiExpressionList findMethodsForArgumentList(final CreateParameterInfoContext context,
-                                                              final @NotNull PsiExpressionList argumentList) {
-    CandidateWithPresentation[] items = getMethodsWithPresentation(argumentList, JavaDocFormat.HTML);
-    if (items == null) return null;
-    context.setItemsToShow(items);
-    return argumentList;
-  }
-
-  private static CandidateWithPresentation @Nullable [] getMethodsWithPresentation(@NotNull PsiExpressionList argumentList,
-                                                                                   @NotNull JavaDocFormat javaDocFormat) {
+  private static @NotNull List<MethodSignaturePresentation> getMethodsWithPresentation(@NotNull PsiExpressionList argumentList,
+                                                                                       @NotNull JavaDocFormat javaDocFormat) {
     CandidateInfo[] candidates = getMethods(argumentList);
     if (candidates.length == 0) {
-      return null;
+      return List.of();
     }
     PsiMethod method = argumentList.getParent() instanceof PsiCall call ? call.resolveMethod() : null;
-    return ContainerUtil
-      .map2Array(candidates, CandidateWithPresentation.class, c ->
-        new CandidateWithPresentation(c, MethodPresentation.from(
-          (PsiMethod)c.getElement(),
-          getCandidateInfoSubstitutor(c, method != null && c.getElement() == method),
-          javaDocFormat
-        )));
+    boolean overloaded = candidates.length > 1;
+    return ContainerUtil.map(candidates, c -> new MethodSignaturePresentation(c, MethodPresentation.from(
+      (PsiMethod)c.getElement(),
+      getCandidateInfoSubstitutor(c, method != null && c.getElement() == method),
+      javaDocFormat
+    ), overloaded));
   }
 
   @Override
-  public void showParameterInfo(final @NotNull PsiExpressionList element, final @NotNull CreateParameterInfoContext context) {
+  protected void beforeShowParameterInfo(@NotNull PsiExpressionList element, @NotNull CreateParameterInfoContext context) {
     int offset = element.getTextRange().getStartOffset();
     if (CodeInsightSettings.getInstance().SHOW_PARAMETER_NAME_HINTS_ON_COMPLETION) {
       ParameterInfoControllerBase controller = ParameterInfoControllerBase.findControllerAtOffset(context.getEditor(), offset);
@@ -221,11 +237,10 @@ public final class MethodParameterInfoHandler
         }
       }
     }
-    context.showHint(element, offset, this);
   }
 
   @Override
-  public PsiExpressionList findElementForUpdatingParameterInfo(final @NotNull UpdateParameterInfoContext context) {
+  protected @Nullable PsiExpressionList findParameterOwner(@NotNull UpdateParameterInfoContext context) {
     if (context.isPreservedOnHintHidden() && isOutsideOfCompletedInvocation(context)) {
       context.setPreservedOnHintHidden(false);
       return null;
@@ -236,14 +251,11 @@ public final class MethodParameterInfoHandler
       Object[] candidates = context.getObjectsToView();
       if (candidates != null && candidates.length != 0) {
         Object highlighted = context.getHighlightedParameter();
-        CandidateWithPresentation currentMethodInfo = null;
-        if (highlighted instanceof PsiMethod method) {
-          currentMethodInfo = (CandidateWithPresentation)ContainerUtil.find(candidates, c -> getMethodFromCandidate(c).equals(method));
-        } else if (highlighted instanceof CandidateWithPresentation cwp) {
-          currentMethodInfo = cwp;
-        }
-        if (currentMethodInfo == null) currentMethodInfo = (CandidateWithPresentation)candidates[0];
-        PsiMethod method = currentMethodInfo.getMethod();
+        PsiMethod method = highlighted instanceof PsiMethod highlightedMethod &&
+                           ContainerUtil.exists(candidates, c -> getMethodFromCandidate(c).equals(highlightedMethod))
+                           ? highlightedMethod
+                           : tryGetMethodFromCandidate(highlighted != null ? highlighted : candidates[0]);
+        if (method == null) method = getMethodFromCandidate(candidates[0]);
         PsiElement parent = expressionList.getParent();
 
         String originalMethodName = method.getName();
@@ -345,40 +357,45 @@ public final class MethodParameterInfoHandler
   }
 
   @Override
-  public void updateParameterInfo(final @NotNull PsiExpressionList o, final @NotNull UpdateParameterInfoContext context) {
-    DumbService.getInstance(o.getProject()).withAlternativeResolveEnabled(() -> {
-      updateParameterInfoInternal(o, context);
-    });
+  protected @NotNull SignaturesState computeSignaturesState(@NotNull List<? extends MethodSignaturePresentation> signatures,
+                                                            @NotNull PsiExpressionList argumentList,
+                                                            @NotNull UpdateParameterInfoContext context) {
+    return DumbService.getInstance(argumentList.getProject()).computeWithAlternativeResolveEnabled(
+      () -> doComputeSignaturesState(signatures, argumentList, context));
   }
 
-  private static void updateParameterInfoInternal(@NotNull PsiExpressionList o, @NotNull UpdateParameterInfoContext context) {
+  private static @NotNull SignaturesState doComputeSignaturesState(@NotNull List<? extends MethodSignaturePresentation> signatures,
+                                                                   @NotNull PsiExpressionList o,
+                                                                   @NotNull UpdateParameterInfoContext context) {
     int offset = context.getOffset();
     TextRange elRange = o.getTextRange();
     int index = offset <= elRange.getStartOffset() || offset >= elRange.getEndOffset()
                 ? -1 : ParameterInfoUtils.getCurrentParameterIndex(o.getNode(), offset, JavaTokenType.COMMA);
-    context.setCurrentParameter(index);
 
-    Object[] candidates = context.getObjectsToView();
     PsiExpression[] args = o.getExpressions();
     PsiCall call = getCall(o);
     PsiElement realResolve = call != null ? call.resolveMethod() : null;
 
     PsiMethod chosenMethod = CompletionMemory.getChosenMethod(call);
-    CandidateWithPresentation chosenInfo = null;
-    CandidateWithPresentation completeMatch = null;
+    int chosenInfo = -1;
+    int completeMatch = -1;
+    List<SignatureState> states = new ArrayList<>(signatures.size());
 
-    for (int i = 0; i < candidates.length; i++) {
-      CandidateWithPresentation candidateWithPresentation = (CandidateWithPresentation)candidates[i];
-      CandidateInfo candidate = candidateWithPresentation.candidateInfo;
-      PsiMethod method = candidateWithPresentation.getMethod();
-      if (!method.isValid()) continue;
-      if (candidate instanceof MethodCandidateInfo methodCandidateInfo && !methodCandidateInfo.getSiteSubstitutor().isValid()) continue;
+    for (int i = 0; i < signatures.size(); i++) {
+      MethodSignaturePresentation signature = signatures.get(i);
+      CandidateInfo candidate = signature.candidateInfo();
+      PsiMethod method = signature.getMethod();
+      if (!method.isValid() ||
+          candidate instanceof MethodCandidateInfo methodCandidateInfo && !methodCandidateInfo.getSiteSubstitutor().isValid()) {
+        states.add(new SignatureState(-1, Set.of(), false));
+        continue;
+      }
       PsiSubstitutor substitutor = getCandidateInfoSubstitutor(candidate, method == realResolve);
       assert substitutor != null;
 
       if (!method.isValid() || !substitutor.isValid()) {
           // this may sometimes happen e,g, when editing method call in field initializer candidates in the same file get invalidated
-        context.setUIComponentEnabled(i, false);
+        states.add(new SignatureState(-1, Set.of(), false));
         continue;
       }
 
@@ -431,38 +448,44 @@ public final class MethodParameterInfoHandler
         enabled = isAssignableParametersBeforeGivenIndex(parms, args, index, substitutor);
       }
 
-      context.setUIComponentEnabled(i, enabled);
-      if (candidates.length > 1 && enabled) {
+      Set<ParameterHtmlPresentation> mismatchedParameters = new HashSet<>();
+      for (int parmIndex : getMismatchedParameterIndices(method, parms, args, substitutor)) {
+        mismatchedParameters.add(signature.getParameters().get(parmIndex));
+      }
+      states.add(new SignatureState(getActiveParameterIndex(signature.methodPresentation(), index), mismatchedParameters, enabled));
+
+      if (signatures.size() > 1 && enabled) {
         if (PsiManager.getInstance(context.getProject()).areElementsEquivalent(chosenMethod, method)) {
-          chosenInfo = candidateWithPresentation;
+          chosenInfo = i;
         }
 
         if (realResolve == method) {
           if (parms.length == args.length && isAssignableParametersBeforeGivenIndex(parms, args, args.length, substitutor) ||
               method.isVarArgs() && parms.length - 1 <= args.length &&
               isAssignableParametersBeforeGivenIndex(parms, args, Math.min(parms.length, args.length), substitutor)) {
-            completeMatch = candidateWithPresentation;
+            completeMatch = i;
           }
         }
       }
     }
 
-    CandidateWithPresentation parameterToHighlight = chosenInfo;
-    if (completeMatch != null &&
-        (chosenInfo == null || (args.length > 0 && !(context.isPreservedOnHintHidden() &&
-                                                     completeMatch.presentation().parameters().size() <
-                                                     chosenInfo.presentation().parameters().size())))) {
+    int parameterToHighlight = chosenInfo;
+    if (completeMatch != -1 &&
+        (chosenInfo == -1 || (args.length > 0 && !(context.isPreservedOnHintHidden() &&
+                                                   signatures.get(completeMatch).methodPresentation().parameters().size() <
+                                                   signatures.get(chosenInfo).methodPresentation().parameters().size())))) {
       parameterToHighlight = completeMatch;
     }
-    context.setHighlightedParameter(parameterToHighlight);
 
-    Object highlightedCandidate = candidates.length == 1 ? candidates[0] : context.getHighlightedParameter();
-    if (highlightedCandidate != null) {
-      PsiMethod method = getMethodFromCandidate(highlightedCandidate);
+    int currentParameter = index;
+    int highlightedCandidate = signatures.size() == 1 ? 0 : parameterToHighlight;
+    if (highlightedCandidate != -1) {
+      PsiMethod method = signatures.get(highlightedCandidate).getMethod();
       if (!method.isVarArgs() && index > 0 && index >= method.getParameterList().getParametersCount()) {
-        context.setCurrentParameter(-1);
+        currentParameter = -1;
       }
     }
+    return new SignaturesState(states, parameterToHighlight, currentParameter);
   }
 
   private static void asyncHighlightHints(@NotNull Editor editor,
@@ -589,6 +612,58 @@ public final class MethodParameterInfoHandler
              .inferTypeArguments(resolveResult ? DefaultParameterTypeInferencePolicy.INSTANCE
                                                : CompletionParameterTypeInferencePolicy.INSTANCE, true)
            : candidate.getSubstitutor();
+  }
+
+  private static @NotNull Set<Integer> getMismatchedParameterIndices(@NotNull PsiMethod method,
+                                                                    PsiParameter @NotNull [] parms,
+                                                                    PsiExpression @NotNull [] args,
+                                                                    @NotNull PsiSubstitutor substitutor) {
+    if (parms.length == 0) return Set.of();
+    Set<PsiTypeParameter> typeParameters = ContainerUtil.newHashSet(method.getTypeParameters());
+    Set<Integer> result = new HashSet<>();
+    for (int j = 0; j < args.length; j++) {
+      int parmIndex = Math.min(j, parms.length - 1);
+      if (parmIndex < j && !method.isVarArgs()) break;
+      if (result.contains(parmIndex)) continue;
+      PsiParameter parm = parms[parmIndex];
+      if (!parm.isValid() || !args[j].isValid()) continue;
+      boolean onlyArgumentOfVarArgs = j == parms.length - 1 && args.length == parms.length;
+      if (!isArgumentAccepted(parm.getType(), args[j], substitutor, typeParameters, onlyArgumentOfVarArgs)) {
+        result.add(parmIndex);
+      }
+    }
+    return Set.copyOf(result);
+  }
+
+  private static boolean isArgumentAccepted(@NotNull PsiType parmType,
+                                            @NotNull PsiExpression arg,
+                                            @NotNull PsiSubstitutor substitutor,
+                                            @NotNull Set<PsiTypeParameter> typeParameters,
+                                            boolean onlyArgumentOfVarArgs) {
+    if (parmType instanceof PsiEllipsisType ellipsisType) {
+      return onlyArgumentOfVarArgs && isArgumentAccepted(substitutor.substitute(ellipsisType.toArrayType()), arg, typeParameters) ||
+             isArgumentAccepted(substitutor.substitute(ellipsisType.getComponentType()), arg, typeParameters);
+    }
+    return isArgumentAccepted(substitutor.substitute(parmType), arg, typeParameters);
+  }
+
+  private static boolean isArgumentAccepted(@Nullable PsiType parmType,
+                                            @NotNull PsiExpression arg,
+                                            @NotNull Set<PsiTypeParameter> typeParameters) {
+    // The inference did not bind a type parameter of the method, so the check can give a false mismatch.
+    if (parmType == null || PsiTypesUtil.mentionsTypeParameters(parmType, typeParameters)) return true;
+    // Without the index, a class can stay unresolved, and an unresolved class is assignable to nothing.
+    if (PsiTypesUtil.hasUnresolvedComponents(parmType)) return true;
+    if (PsiUtil.skipParenthesizedExprDown(arg) instanceof PsiFunctionalExpression functionalExpression) {
+      return functionalExpression.isAcceptable(parmType);
+    }
+    PsiType argType = arg.getType();
+    if (argType == null || PsiTypesUtil.hasUnresolvedComponents(argType)) return true;
+    if (PsiPolyExpressionUtil.isPolyExpression(arg)) {
+      // The type of a poly expression depends on the method that the call resolves to.
+      return TypeConversionUtil.erasure(parmType).isAssignableFrom(TypeConversionUtil.erasure(argType));
+    }
+    return parmType.isAssignableFrom(argType);
   }
 
   private static boolean isAssignableParametersBeforeGivenIndex(final PsiParameter[] parms,
@@ -735,6 +810,9 @@ public final class MethodParameterInfoHandler
     return results.toArray(CandidateInfo.EMPTY_ARRAY);
   }
 
+  /// Fills [context] with the presentation of [method] for a handler of another language.
+  ///
+  /// @return the plain text of the signature
   public static String updateMethodPresentation(@NotNull PsiMethod method, @Nullable PsiSubstitutor substitutor, @NotNull ParameterInfoUIContext context) {
     if (substitutor == null) {
       substitutor = PsiSubstitutor.EMPTY;
@@ -745,41 +823,81 @@ public final class MethodParameterInfoHandler
     }
 
     MethodPresentation methodPresentation = MethodPresentation.from(method, substitutor, JavaDocFormat.HTML);
-    return updateMethodPresentation(context, methodPresentation);
+    if (usesPlainPresentation(context)) {
+      return setupPlainPresentation(context, methodPresentation, context.getCurrentParameterIndex());
+    }
+    context.setupSignatureHtmlPresentation(
+      ContainerUtil.map(createHtmlParameters(methodPresentation),
+                        p -> new ParameterInfoUIContext.ParameterHtmlPresentation(p.getNameAndType(), null, false)),
+      getActiveParameterIndex(methodPresentation, context.getCurrentParameterIndex()),
+      ",",
+      methodPresentation.deprecated() && !context.isSingleOverload()
+    );
+    return getUIPresentation(methodPresentation, context.getCurrentParameterIndex(), false, false, context.isUIComponentEnabled()).text();
   }
 
-  @TestOnly
-  public static String updateMethodPresentationFromCandidate(@NotNull ParameterInfoUIContext context, @NotNull Object candidate) {
-    return updateMethodPresentation(context, ((CandidateWithPresentation)candidate).presentation());
+  @Override
+  protected boolean setupCustomPresentation(@NotNull MethodSignaturePresentation signature,
+                                            int currentParameter,
+                                            @NotNull ParameterInfoUIContext context) {
+    if (!usesPlainPresentation(context)) return false;
+    setupPlainPresentation(context, signature.methodPresentation(), currentParameter);
+    return true;
   }
 
-  private static String updateMethodPresentation(@NotNull ParameterInfoUIContext context, @NotNull MethodPresentation methodPresentation) {
-    CodeInsightSettings settings = CodeInsightSettings.getInstance();
-    UIPresentation result = getUIPresentation(methodPresentation, context.getCurrentParameterIndex(), settings.SHOW_FULL_SIGNATURES_IN_PARAMETER_INFO,
+  /// The colored presentation has no place for the javadoc of the single parameter mode and for the method header
+  /// of the full signature mode.
+  private static boolean usesPlainPresentation(@NotNull ParameterInfoUIContext context) {
+    return context.isSingleParameterInfo() || CodeInsightSettings.getInstance().SHOW_FULL_SIGNATURES_IN_PARAMETER_INFO;
+  }
+
+  private static String setupPlainPresentation(@NotNull ParameterInfoUIContext context,
+                                               @NotNull MethodPresentation methodPresentation,
+                                               int currentParameter) {
+    UIPresentation result = getUIPresentation(methodPresentation, currentParameter,
+                                              CodeInsightSettings.getInstance().SHOW_FULL_SIGNATURES_IN_PARAMETER_INFO,
                                               context.isSingleParameterInfo(), context.isUIComponentEnabled());
     if (context.isSingleParameterInfo()) {
       context.setupRawUIComponentPresentation(result.text());
       return result.text();
     }
-    else {
-      int highlightStartOffset = -1;
-      int highlightEndOffset = -1;
-      if (result.activeParameterIndex() != null) {
-        Range<@NotNull Integer> range = result.parameterList().get(result.activeParameterIndex()).getRange();
-        highlightStartOffset = range.getFrom();
-        highlightEndOffset = range.getTo();
-      }
-
-      return context.setupUIComponentPresentation(
-        result.text(),
-        highlightStartOffset,
-        highlightEndOffset,
-        !context.isUIComponentEnabled(),
-        methodPresentation.deprecated() && !context.isSingleParameterInfo() && !context.isSingleOverload(),
-        false,
-        context.getDefaultParameterColor()
-      );
+    int highlightStartOffset = -1;
+    int highlightEndOffset = -1;
+    if (result.activeParameterIndex() != null) {
+      Range<@NotNull Integer> range = result.parameterList().get(result.activeParameterIndex()).getRange();
+      highlightStartOffset = range.getFrom();
+      highlightEndOffset = range.getTo();
     }
+
+    return context.setupUIComponentPresentation(
+      result.text(),
+      highlightStartOffset,
+      highlightEndOffset,
+      !context.isUIComponentEnabled(),
+      methodPresentation.deprecated() && !context.isSingleOverload(),
+      false,
+      context.getDefaultParameterColor()
+    );
+  }
+
+  private static @NotNull List<ParameterHtmlPresentation> createHtmlParameters(@NotNull MethodPresentation methodPresentation) {
+    List<ParameterPresentation> parameters = methodPresentation.parameters();
+    if (parameters.isEmpty()) {
+      return List.of(new MethodParameterHtmlPresentation(
+        StringUtil.escapeXmlEntities(CodeInsightBundle.message("parameter.info.no.parameters"))));
+    }
+    return ContainerUtil.map(parameters, parameter -> new MethodParameterHtmlPresentation(
+      parameter.html() != null
+      ? parameter.html()
+      : StringUtil.escapeXmlEntities(parameter.modifiers() + parameter.type() + " " + parameter.name())));
+  }
+
+  /// Returns the index of the parameter that takes the argument at [argumentIndex], or -1.
+  private static int getActiveParameterIndex(@NotNull MethodPresentation methodPresentation, int argumentIndex) {
+    List<ParameterPresentation> parameters = methodPresentation.parameters();
+    if (argumentIndex < 0 || parameters.isEmpty()) return -1;
+    if (argumentIndex < parameters.size()) return argumentIndex;
+    return parameters.getLast().varArgs() ? parameters.size() - 1 : -1;
   }
 
   private static @NotNull UIPresentation getUIPresentation(@NotNull MethodPresentation methodPresentation,
@@ -842,8 +960,7 @@ public final class MethodParameterInfoHandler
             buffer.append(", ");
           }
 
-          if (isUIEnabled &&
-              (j == globalParameterIndex || j == numParams - 1 && parameterPresentation.varArgs() && globalParameterIndex >= numParams)) {
+          if (isUIEnabled && j == getActiveParameterIndex(methodPresentation, globalParameterIndex)) {
             activeParameterIndex = parameterRangeList.size();
           }
         }
@@ -871,12 +988,32 @@ public final class MethodParameterInfoHandler
   }
 
   private static void appendModifierList(@NotNull StringBuilder buffer, @Nullable PsiType type, @NotNull PsiModifierListOwner owner) {
-    if (DumbService.isDumb(owner.getProject())) return;
+    for (String name : getAnnotationNamesToShow(type, owner, false)) {
+      buffer.append('@').append(name).append(' ');
+    }
+  }
 
-    int lastSize = buffer.length();
+  private static void appendColoredModifierList(@NotNull StringBuilder buffer, @Nullable PsiType type, @NotNull PsiModifierListOwner owner) {
+    for (String name : getAnnotationNamesToShow(type, owner, true)) {
+      buffer.append(QuickDocHighlightingHelper.getStyledFragment('@' + name, JavaHighlightingColors.ANNOTATION_NAME_ATTRIBUTES))
+        .append(' ');
+    }
+  }
+
+  /// Returns the short names of the declaration annotations of [owner], which the type annotations of [type] do not show.
+  ///
+  /// @param coloredType `true` when [JavaDocInfoGenerator#generateType] shows [type]. It shows the annotations of each array dimension,
+  ///                    but it does not show a declaration annotation, which only the presentable text of the type shows.
+  private static @NotNull List<String> getAnnotationNamesToShow(@Nullable PsiType type,
+                                                                @NotNull PsiModifierListOwner owner,
+                                                                boolean coloredType) {
+    if (DumbService.isDumb(owner.getProject())) return List.of();
+
+    List<String> result = new ArrayList<>();
     Set<String> shownAnnotations = new HashSet<>();
-    if (type != null) {
-      PsiAnnotation[] annotations = type.getAnnotations();
+    for (PsiType annotatedType = type; annotatedType != null;
+         annotatedType = coloredType && annotatedType instanceof PsiArrayType arrayType ? arrayType.getComponentType() : null) {
+      PsiAnnotation[] annotations = annotatedType.getAnnotations();
       for (PsiAnnotation annotation : annotations) {
         final PsiJavaCodeReferenceElement element = annotation.getNameReferenceElement();
         if (element != null) {
@@ -897,7 +1034,7 @@ public final class MethodParameterInfoHandler
             !AnnotationUtil.isInferredAnnotation(annotation) &&
             !AnnotationUtil.isExternalAnnotation(annotation) &&
             (!JavaDocInfoGenerator.isDocumentedAnnotationType(cls) ||
-             AnnotationTargetUtil.findAnnotationTarget(cls, PsiAnnotation.TargetType.TYPE_USE) != null)) {
+             !coloredType && AnnotationTargetUtil.findAnnotationTarget(cls, PsiAnnotation.TargetType.TYPE_USE) != null)) {
           continue;
         }
 
@@ -906,17 +1043,11 @@ public final class MethodParameterInfoHandler
           continue;
         }
         if (shownAnnotations.add(referenceName) || JavaDocInfoGenerator.isRepeatableAnnotationType(resolved)) {
-          if (lastSize != buffer.length()) buffer.append(' ');
-          buffer.append('@').append(referenceName);
+          result.add(referenceName);
         }
       }
     }
-    if (lastSize != buffer.length()) buffer.append(' ');
-  }
-
-  @Override
-  public void updateUI(final @NotNull Object p, final @NotNull ParameterInfoUIContext context) {
-    updateMethodPresentation(context, ((CandidateWithPresentation)p).presentation);
+    return result;
   }
 
   @Override
@@ -994,36 +1125,100 @@ public final class MethodParameterInfoHandler
   }
 
   public static @NotNull PsiMethod getMethodFromCandidate(@NotNull Object object) {
-    return ((CandidateWithPresentation)object).getMethod();
+    return ((MethodSignaturePresentation)((ParameterInfoHandlerWithColoredSyntaxData)object).getSignature()).getMethod();
   }
 
   public static @Nullable PsiMethod tryGetMethodFromCandidate(@NotNull Object object) {
-    return object instanceof CandidateWithPresentation cwp ? cwp.getMethod() : null;
+    return object instanceof ParameterInfoHandlerWithColoredSyntaxData data &&
+           data.getSignature() instanceof MethodSignaturePresentation signature ? signature.getMethod() : null;
   }
 
 
   private record UIPresentation(@Nls @NotNull String text, @NotNull List<JavaParameterPresentation> parameterList, @Nullable Integer activeParameterIndex) {
   }
 
-  private record CandidateWithPresentation(@NotNull CandidateInfo candidateInfo, @NotNull MethodPresentation presentation) {
-    public @NotNull PsiMethod getMethod() {
-      return (PsiMethod)candidateInfo.getElement();
+  /// A candidate method of the call and its presentation.
+  @ApiStatus.Internal
+  public static final class MethodSignaturePresentation implements SignatureHtmlPresentation {
+    private final @NotNull CandidateInfo myCandidateInfo;
+    private final @NotNull MethodPresentation myMethodPresentation;
+    private final @NotNull List<ParameterHtmlPresentation> myParameters;
+    private final boolean myDeprecated;
+
+    private MethodSignaturePresentation(@NotNull CandidateInfo candidateInfo, @NotNull MethodPresentation methodPresentation,
+                                        boolean overloaded) {
+      myCandidateInfo = candidateInfo;
+      myMethodPresentation = methodPresentation;
+      myParameters = createHtmlParameters(methodPresentation);
+      myDeprecated = methodPresentation.deprecated() && overloaded;
+    }
+
+    @Override
+    public @NotNull List<ParameterHtmlPresentation> getParameters() {
+      return myParameters;
+    }
+
+    /// A single method has no strikeout, because no other overload replaces it.
+    @Override
+    public boolean getDeprecated() {
+      return myDeprecated;
+    }
+
+    @NotNull CandidateInfo candidateInfo() {
+      return myCandidateInfo;
+    }
+
+    @NotNull MethodPresentation methodPresentation() {
+      return myMethodPresentation;
+    }
+
+    @NotNull PsiMethod getMethod() {
+      return (PsiMethod)myCandidateInfo.getElement();
     }
   }
 
-  private record ParameterPresentation(@NotNull String modifiers, @NotNull String type, @NotNull String name, @Nullable String javaDoc,
-                                       boolean varArgs) {
-    static @NotNull ParameterPresentation from(@NotNull PsiParameter param, @NotNull PsiSubstitutor substitutor, @NotNull JavaDocFormat javaDocFormat) {
+  private static final class MethodParameterHtmlPresentation implements ParameterHtmlPresentation {
+    private final @NotNull String myNameAndType;
+
+    private MethodParameterHtmlPresentation(@NotNull String nameAndType) {
+      myNameAndType = nameAndType;
+    }
+
+    @Override
+    public @NotNull String getNameAndType() {
+      return myNameAndType;
+    }
+
+    @Override
+    public @Nullable String getDefaultValue() {
+      return null;
+    }
+
+    @Override
+    public @Nullable TextRange getActualArgumentCodeRange() {
+      return null;
+    }
+  }
+
+  /// @param html the colored modifiers, type and name, or `null` for [JavaDocFormat#MARKDOWN]
+  private record ParameterPresentation(@NotNull String modifiers, @NotNull String type, @NotNull String name, @Nullable String html,
+                                       @Nullable String javaDoc, boolean varArgs) {
+    static @NotNull ParameterPresentation from(@NotNull PsiParameter param,
+                                               @NotNull PsiSubstitutor substitutor,
+                                               @NotNull JavaDocFormat javaDocFormat,
+                                               @Nullable JavaDocInfoGenerator typeGenerator) {
       PsiType paramType = substitutor.substitute(param.getType());
       String type = paramType.getPresentableText(!DumbService.isDumb(param.getProject()));
       StringBuilder buffer = new StringBuilder();
       appendModifierList(buffer, paramType, param);
       String modifiers = buffer.toString();
       String name = param.getName();
+      // Without the index, the type generator cannot resolve a class, and it drops the type arguments.
+      String html = typeGenerator == null || DumbService.isDumb(param.getProject()) ? null : buildHtml(param, paramType, typeGenerator);
       String javaDoc = switch (javaDocFormat) {
         case HTML -> {
-          String html = JavaDocInfoGeneratorFactory.create(param.getProject(), param).generateMethodParameterJavaDoc(false);
-          yield html == null ? null : removeHyperlinks(html);
+          String javaDocHtml = JavaDocInfoGeneratorFactory.create(param.getProject(), param).generateMethodParameterJavaDoc(false);
+          yield javaDocHtml == null ? null : removeHyperlinks(javaDocHtml);
         }
         case MARKDOWN -> JavaDocInfoGeneratorFactory.getBuilder(param.getProject())
           .setPsiElement(param)
@@ -1031,7 +1226,16 @@ public final class MethodParameterInfoHandler
           .create()
           .generateMethodParameterJavaDoc(true);
       };
-      return new ParameterPresentation(modifiers, type, name, javaDoc, param.isVarArgs());
+      return new ParameterPresentation(modifiers, type, name, html, javaDoc, param.isVarArgs());
+    }
+
+    private static @NotNull String buildHtml(@NotNull PsiParameter param, @NotNull PsiType paramType,
+                                             @NotNull JavaDocInfoGenerator typeGenerator) {
+      StringBuilder buffer = new StringBuilder();
+      appendColoredModifierList(buffer, paramType, param);
+      typeGenerator.generateType(buffer, paramType, param, false, true);
+      buffer.append(' ').append(StringUtil.escapeXmlEntities(param.getName()));
+      return buffer.toString();
     }
   }
 
@@ -1044,8 +1248,12 @@ public final class MethodParameterInfoHandler
       StringBuilder buffer = new StringBuilder();
       appendModifierList(buffer, returnType, method);
       String modifiers = buffer.toString();
-      List<ParameterPresentation> parameters =
-        ContainerUtil.map(method.getParameterList().getParameters(), param -> ParameterPresentation.from(param, substitutor, javaDocFormat));
+      JavaDocInfoGenerator typeGenerator = switch (javaDocFormat) {
+        case HTML -> JavaDocInfoGeneratorFactory.getBuilder(method.getProject()).setDoHighlightSignatures(true).create();
+        case MARKDOWN -> null;
+      };
+      List<ParameterPresentation> parameters = ContainerUtil.map(
+        method.getParameterList().getParameters(), param -> ParameterPresentation.from(param, substitutor, javaDocFormat, typeGenerator));
       return new MethodPresentation(modifiers, type, method.getName(), method.isConstructor(), method.isDeprecated(),
                                     method.isVarArgs(), parameters);
     }

@@ -15,6 +15,7 @@ import com.intellij.java.codeInspection.DataFlowInspectionFixture;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lang.parameterInfo.CreateParameterInfoContext;
 import com.intellij.lang.parameterInfo.LanguageParameterInfo;
+import com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax.ParameterInfoHandlerWithColoredSyntaxData;
 import com.intellij.lang.parameterInfo.ParameterInfoHandler;
 import com.intellij.lang.parameterInfo.ParameterInfoUIContext;
 import com.intellij.lang.parameterInfo.ParameterInfoUIContextEx;
@@ -133,7 +134,7 @@ public class ParameterInfoTest {
                                   }
                                   """);
 
-      assertEquals("<b>Supplier&lt;Integer&gt; extractKey</b>, Function&lt;String, Integer&gt; right", myFixture.getParameterInfoAtCaret());
+      assertEquals("<b>Supplier&lt;Integer&gt; extractKey,</b> Function&lt;String, Integer&gt; right", myFixture.getParameterInfoAtCaret());
     });
   }
 
@@ -219,7 +220,7 @@ public class ParameterInfoTest {
                                              super(<caret>"a", 1);
                                          }
                                      }""");
-      assertEquals("<b>String s</b>, int... p", myFixture.getParameterInfoAtCaret());
+      assertEquals("<b>String s,</b> int... p", myFixture.getParameterInfoAtCaret());
     });
   }
 
@@ -321,45 +322,51 @@ public class ParameterInfoTest {
       Object[] itemsToShow = context.getItemsToShow();
       assertNotNull(itemsToShow);
       assertEquals(2, itemsToShow.length);
-      ParameterInfoUIContextEx parameterContext = ParameterInfoComponent.createContext(itemsToShow, myFixture.getEditor(), handler, 1);
-      parameterContext.setUIComponentEnabled(true);
-      String presentation = MethodParameterInfoHandler.updateMethodPresentationFromCandidate(parameterContext, itemsToShow[0]);
-      assertEquals("<html>Class&lt;T&gt; type, <b>boolean tags</b></html>", removeCurrentParameterColor(presentation));
+      updateParameterInfo(handler, list, itemsToShow);
+      assertEquals("Class&lt;T&gt; type, <b>boolean tags</b>", renderPresentation(handler, itemsToShow[0], list));
     });
   }
 
   @ParameterizedTest(name = "[{0}]")
   @ArgumentsSource(IndexingModeArgumentsProvider.class)
-  public void testNoParams(IndexingMode mode) { runInMode(mode, () -> doTestPresentation("<html>&lt;no parameters&gt;</html>", -1)); }
+  public void testNoParams(IndexingMode mode) { runInMode(mode, () -> doTestPresentation("&lt;no parameters&gt;")); }
   @ParameterizedTest(name = "[{0}]")
   @ArgumentsSource(IndexingModeArgumentsProvider.class)
-  public void testGenericsInsideCall(IndexingMode mode) { runInMode(mode, () -> doTestPresentation("<html>List&lt;String&gt; param</html>", -1)); }
+  public void testGenericsInsideCall(IndexingMode mode) { runInMode(mode, () -> doTestPresentation("<b>List&lt;String&gt; param</b>")); }
   @ParameterizedTest(name = "[{0}]")
   @ArgumentsSource(IndexingModeArgumentsProvider.class)
-  public void testGenericsOutsideCall(IndexingMode mode) { runInMode(mode, () -> doTestPresentation("<html>List&lt;String&gt; param</html>", -1)); }
+  public void testGenericsOutsideCall(IndexingMode mode) { runInMode(mode, () -> doTestPresentation("List&lt;String&gt; param")); }
   @ParameterizedTest(name = "[{0}]")
   @ArgumentsSource(IndexingModeArgumentsProvider.class)
-  public void testIgnoreVarargs(IndexingMode mode) { runInMode(mode, () -> doTestPresentation("<html>Class&lt;T&gt; a, <b>Class&lt;? extends CharSequence&gt;... stopAt</b></html>", 1)); }
+  public void testIgnoreVarargs(IndexingMode mode) { runInMode(mode, () -> doTestPresentation("Class&lt;T&gt; a, <b>Class&lt;? extends CharSequence&gt;... stopAt</b>")); }
 
-  private void doTestPresentation(String expectedString, int parameterIndex) {
+  private void doTestPresentation(String expectedString) {
     myFixture.configureByFile(info.getTestName(false) + ".java");
-    String presentation = parameterPresentation(parameterIndex);
-    assertEquals(expectedString, removeCurrentParameterColor(presentation));
+    assertEquals(expectedString, parameterPresentation());
   }
 
-  private String parameterPresentation(int parameterIndex) {
-    return parameterPresentation(0, parameterIndex);
+  private String parameterPresentation() {
+    return parameterPresentation(0);
   }
 
-  private String parameterPresentation(int lineIndex, int parameterIndex) {
+  /// Renders the signature at [lineIndex] for the caret position.
+  private String parameterPresentation(int lineIndex) {
     MethodParameterInfoHandler handler = new MethodParameterInfoHandler();
     CreateParameterInfoContext context = createContext();
     PsiExpressionList list = handler.findElementForParameterInfo(context);
     assertNotNull(list);
     Object[] itemsToShow = context.getItemsToShow();
     assertNotNull(itemsToShow);
-    ParameterInfoUIContextEx parameterContext = ParameterInfoComponent.createContext(itemsToShow, myFixture.getEditor(), handler, parameterIndex);
-    return MethodParameterInfoHandler.updateMethodPresentationFromCandidate(parameterContext, itemsToShow[lineIndex]);
+    updateParameterInfo(handler, list, itemsToShow);
+    return renderPresentation(handler, itemsToShow[lineIndex], list);
+  }
+
+  /// Renders [item] with the plain markup of [ParameterInfoUIContext#setupSignatureHtmlPresentation], without the colors.
+  private static String renderPresentation(MethodParameterInfoHandler handler, Object item, PsiElement owner) {
+    MockParameterInfoUIContext<PsiElement> uiContext = new MockParameterInfoUIContext<>(owner);
+    uiContext.setUIComponentEnabled(true);
+    handler.updateUI((ParameterInfoHandlerWithColoredSyntaxData)item, uiContext);
+    return uiContext.getText().replaceAll("</?span[^>]*>", "").replace("&nbsp;", " ");
   }
 
   private CreateParameterInfoContext createContext() {
@@ -403,7 +410,7 @@ public class ParameterInfoTest {
     runInMode(mode, () -> {
       myFixture.addClass("import java.lang.annotation.*;\n@Documented @Target({ElementType.PARAMETER}) @interface TA { }");
       myFixture.configureByText("a.java", "class C {\n void m(@TA String s) { }\n void t() { m(<caret>\"test\"); }\n}");
-      assertEquals(removeAnnotationsIfDumb("<html>@TA String s</html>"), parameterPresentation(-1));
+      assertEquals(removeAnnotationsIfDumb("<b>@TA String s</b>"), parameterPresentation());
     });
   }
 
@@ -413,7 +420,7 @@ public class ParameterInfoTest {
     runInMode(mode, () -> {
       myFixture.addClass("import java.lang.annotation.*;\n@Target({ElementType.PARAMETER}) @interface TA { }");
       myFixture.configureByText("a.java", "class C {\n void m(@TA String s) { }\n void t() { m(<caret>\"test\"); }\n}");
-      assertEquals("<html>String s</html>", parameterPresentation(-1));
+      assertEquals("<b>String s</b>", parameterPresentation());
     });
   }
 
@@ -423,7 +430,7 @@ public class ParameterInfoTest {
     runInMode(mode, () -> {
       myFixture.addClass("import java.lang.annotation.*;\n@Documented @Target({ElementType.PARAMETER, ElementType.TYPE_USE}) @interface TA { }");
       myFixture.configureByText("a.java", "class C {\n void m(@TA String s) { }\n void t() { m(<caret>\"test\"); }\n}");
-      assertEquals(removeAnnotationsIfDumb("<html>@TA String s</html>"), parameterPresentation(-1));
+      assertEquals(removeAnnotationsIfDumb("<b>@TA String s</b>"), parameterPresentation());
     });
   }
 
@@ -447,7 +454,7 @@ public class ParameterInfoTest {
                     withContext(String.class, withProvider(<caret>));
                 }
         }""");
-      assertEquals("<html>Consumer&lt;String&gt; consumer</html>", parameterPresentation(-1));
+      assertEquals("<b>Consumer&lt;String&gt; consumer</b>", parameterPresentation());
     });
   }
 
@@ -457,7 +464,7 @@ public class ParameterInfoTest {
     runInMode(mode, () -> {
       myFixture.addClass("import java.lang.annotation.*;\n@Target({ElementType.PARAMETER, ElementType.TYPE_USE}) @interface TA { }");
       myFixture.configureByText("a.java", "class C {\n void m(@TA String s) { }\n void t() { m(<caret>\"test\"); }\n}");
-      assertEquals(removeAnnotationsIfDumb("<html>@TA String s</html>"), parameterPresentation(-1));
+      assertEquals("<b>String s</b>", parameterPresentation());
     });
   }
 
@@ -477,9 +484,9 @@ public class ParameterInfoTest {
       myFixture.getLookup().setCurrentItem(elements[1]);
       myFixture.type('\n');
 
-      assertEquals("<html>boolean a</html>", parameterPresentation(0, -1));
-      assertEquals("<html>String a</html>", parameterPresentation(1, -1));
-      assertEquals("<html>int a</html>", parameterPresentation(2, -1));
+      assertEquals("<b>boolean a</b>", parameterPresentation(0));
+      assertEquals("<b>String a</b>", parameterPresentation(1));
+      assertEquals("<b>int a</b>", parameterPresentation(2));
 
       checkHighlighted(1);
     });
@@ -505,9 +512,9 @@ public class ParameterInfoTest {
       myFixture.type('\n');
       myFixture.checkResult("class Foo {{ new Bar(<caret>) }}");
 
-      assertEquals("<html>boolean a</html>", parameterPresentation(0, -1));
-      assertEquals("<html>String a</html>", parameterPresentation(1, -1));
-      assertEquals("<html>int a</html>", parameterPresentation(2, -1));
+      assertEquals("<b>boolean a</b>", parameterPresentation(0));
+      assertEquals("<b>String a</b>", parameterPresentation(1));
+      assertEquals("<b>int a</b>", parameterPresentation(2));
 
       checkHighlighted(0);
     });
@@ -519,7 +526,7 @@ public class ParameterInfoTest {
   public void testNoStrikeoutForSingleDeprecatedMethod(IndexingMode mode) {
     runInMode(mode, () -> {
       myFixture.configureByText(JavaFileType.INSTANCE, "class C { void m() { System.runFinalizersOnExit(true<caret>); } }");
-      assertEquals("<html>boolean b</html>", parameterPresentation(-1));
+      assertEquals("<b>boolean b</b>", parameterPresentation());
     });
   }
 
@@ -545,8 +552,8 @@ public class ParameterInfoTest {
         List<HighlightInfo> errors = myFixture.doHighlighting(HighlightSeverity.ERROR);
         assertTrue(errors.isEmpty(), () -> errors.toString());
       }
-      String presentation = EdtTestUtil.runInEdtAndGet(() -> parameterPresentation(-1));
-      assertEquals("<html>Collection&lt;? super Object&gt; c, Object... elements</html>", presentation);
+      String presentation = EdtTestUtil.runInEdtAndGet(() -> parameterPresentation());
+      assertEquals("<b>Collection&lt;? super Object&gt; c</b>, Object... elements", presentation);
     }, false);
   }
 
@@ -602,15 +609,15 @@ public class ParameterInfoTest {
         info.checkHintContents("""
                             [<html>&lt;no parameters&gt;</html>]
                             -
-                            <html><b>int a</b>, int b, int c</html>""");
+                            <html><b>int a,</b> int b, int c</html>""");
         info.type("1, ");
       });
       info.waitForAllAsyncStuff();
       EdtTestUtil.runInEdtAndWait(() ->
         info.checkHintContents("""
-                            <html><font color=a8a8a8>&lt;no parameters&gt;</font></html>
+                            <html><disabled>&lt;no parameters&gt;</disabled></html>
                             -
-                            <html>int a, <b>int b</b>, int c</html>"""));
+                            <html>int a, <b>int b,</b> int c</html>"""));
     }, false);
   }
 
@@ -630,7 +637,7 @@ public class ParameterInfoTest {
       info.showParameterInfo();
       info.checkHintContents(removeAnnotationsIfDumb(
         """
-          <html><b>boolean b</b></html>
+          <html><mismatched><b>boolean b</b></mismatched></html>
           -
           [<html><b>char c</b></html>]
           -
@@ -642,9 +649,9 @@ public class ParameterInfoTest {
           -
           <html><b>double v</b></html>
           -
-          <html><b>char @NotNull [] chars</b></html>
+          <html><mismatched><b>char @NotNull [] chars</b></mismatched></html>
           -
-          <html><b>@Nullable String s</b></html>
+          <html><mismatched><b>@Nullable String s</b></mismatched></html>
           -
           <html><b>@Nullable Object o</b></html>"""
       ));
@@ -676,9 +683,82 @@ public class ParameterInfoTest {
                       }""");
       info.showParameterInfo();
       info.checkHintContents("""
-                          <html><b>int a</b></html>
+                          <html><mismatched><b>int a</b></mismatched></html>
                           -
                           [<html><b>String... b</b></html>]""");
+    });
+  }
+
+  @ParameterizedTest(name = "[{0}]")
+  @ArgumentsSource(IndexingModeArgumentsProvider.class)
+  public void testMismatchedParameters(IndexingMode mode) {
+    runInMode(mode, () -> {
+      myFixture.configureByText(JavaFileType.INSTANCE, """
+                      class C {
+                        static void min(int a, int b) {}
+                        static void min(long a, long b) {}
+                        static void min(float a, float b) {}
+                        static void min(double a, double b) {}
+                        static void min(String a) {}
+                        void m() {
+                          min(12, 12f<caret>);
+                        }
+                      }""");
+      info.showParameterInfo();
+      info.checkHintContents("""
+                          <html>int a, <mismatched><b>int b</b></mismatched></html>
+                          -
+                          <html>long a, <mismatched><b>long b</b></mismatched></html>
+                          -
+                          [<html>float a, <b>float b</b></html>]
+                          -
+                          <html>double a, <b>double b</b></html>
+                          -
+                          <html><disabled><mismatched>String a</mismatched></disabled></html>""");
+    });
+  }
+
+  @ParameterizedTest(name = "[{0}]")
+  @ArgumentsSource(IndexingModeArgumentsProvider.class)
+  public void testMismatchedVarargs(IndexingMode mode) {
+    runInMode(mode, () -> {
+      myFixture.configureByText(JavaFileType.INSTANCE, """
+                      class C {
+                        static void log(String format, Object... args) {}
+                        static void log(int level, String... args) {}
+                        void m() {
+                          log("a", 1, <caret>"b");
+                        }
+                      }""");
+      info.showParameterInfo();
+      info.checkHintContents("""
+                          [<html>String format, <b>Object... args</b></html>]
+                          -
+                          <html><disabled><mismatched>int level,</mismatched> <mismatched><b>String... args</b></mismatched></disabled></html>""");
+    });
+  }
+
+  @NeedsIndex.SmartMode(reason = "The inference of the type argument and the qualified class names need the index")
+  @ParameterizedTest(name = "[{0}]")
+  @ArgumentsSource(IndexingModeArgumentsProvider.class)
+  public void testLambdaArgumentIsNotMismatched(IndexingMode mode) {
+    runInMode(mode, () -> {
+      myFixture.configureByText(JavaFileType.INSTANCE, """
+                      class C {
+                        interface Task { void run(); }
+                        interface Job<T> { T call(); }
+                        static void submit(Task task) {}
+                        static <T> void submit(Job<T> job) {}
+                        static String text() { return ""; }
+                        void m() {
+                          submit(() -> <caret>text());
+                        }
+                      }""");
+      info.showParameterInfo();
+      info.checkHintContents("""
+                          <html><b>C.Task task</b></html>
+                          -
+                          [<html><b>C.Job&lt;String&gt; job</b></html>]""");
     });
   }
 
@@ -745,7 +825,7 @@ public class ParameterInfoTest {
                       @interface NotNull {}
                       """);
       info.showParameterInfo();
-      info.checkHintContents("<html><b>@NotNull Map.Entry p</b>, @NotNull Map m, Entry p1, @NotNull Entry p2</html>");
+      info.checkHintContents("<html><b>@NotNull Map.Entry p,</b> @NotNull Map m, Map.Entry p1, @NotNull Map.Entry p2</html>");
     });
   }
 

@@ -480,14 +480,20 @@ c:com.intellij.ide.util.scopeChooser.ScopeDescriptor
 - bs:ParameterHtmlPresentation$default(com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax,java.lang.String,com.intellij.openapi.util.TextRange,java.lang.String,I,java.lang.Object):com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$ParameterHtmlPresentation
 - pf:SignatureHtmlPresentation(java.util.List,Z):com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignatureHtmlPresentation
 - bs:SignatureHtmlPresentation$default(com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax,java.util.List,Z,I,java.lang.Object):com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignatureHtmlPresentation
+- p:beforeShowParameterInfo(com.intellij.psi.PsiElement,com.intellij.lang.parameterInfo.CreateParameterInfoContext):V
 - pa:buildSignaturePresentations(com.intellij.psi.PsiElement):java.util.List
+- p:computeSignaturesState(java.util.List,com.intellij.psi.PsiElement,com.intellij.lang.parameterInfo.UpdateParameterInfoContext):com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignaturesState
 - f:findElementForParameterInfo(com.intellij.lang.parameterInfo.CreateParameterInfoContext):com.intellij.psi.PsiElement
 - f:findElementForUpdatingParameterInfo(com.intellij.lang.parameterInfo.UpdateParameterInfoContext):com.intellij.psi.PsiElement
+- p:findParameterOwner(com.intellij.lang.parameterInfo.CreateParameterInfoContext):com.intellij.psi.PsiElement
+- p:findParameterOwner(com.intellij.lang.parameterInfo.UpdateParameterInfoContext):com.intellij.psi.PsiElement
 - pa:findParameterOwner(com.intellij.psi.PsiFile,I):com.intellij.psi.PsiElement
 - p:getMismatchedParameters(com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignatureHtmlPresentation,com.intellij.psi.PsiElement):java.util.Set
 - pa:getParameterListSeparator():java.lang.String
+- p:getRebuildSignaturesOnFileChange():Z
 - p:getSignatureCurrentParameter(com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignatureHtmlPresentation,com.intellij.psi.PsiElement,com.intellij.lang.parameterInfo.ParameterInfoContext):I
 - p:isSignatureFullyMatched(com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignatureHtmlPresentation,com.intellij.psi.PsiElement):Z
+- p:setupCustomPresentation(com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignatureHtmlPresentation,I,com.intellij.lang.parameterInfo.ParameterInfoUIContext):Z
 - f:showParameterInfo(com.intellij.psi.PsiElement,com.intellij.lang.parameterInfo.CreateParameterInfoContext):V
 - f:updateParameterInfo(com.intellij.psi.PsiElement,com.intellij.lang.parameterInfo.UpdateParameterInfoContext):V
 - f:updateUI(com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$ParameterInfoHandlerWithColoredSyntaxData,com.intellij.lang.parameterInfo.ParameterInfoUIContext):V
@@ -496,9 +502,21 @@ c:com.intellij.ide.util.scopeChooser.ScopeDescriptor
 - getDefaultValue():java.lang.String
 - a:getNameAndType():java.lang.String
 *f:com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$ParameterInfoHandlerWithColoredSyntaxData
+- f:getSignature():com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignatureHtmlPresentation
 *:com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignatureHtmlPresentation
 - getDeprecated():Z
 - a:getParameters():java.util.List
+*f:com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignatureState
+- <init>(I,java.util.Set,Z):V
+- b:<init>(I,java.util.Set,Z,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- f:getCurrentParameter():I
+- f:getEnabled():Z
+- f:getMismatchedParameters():java.util.Set
+*f:com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax$SignaturesState
+- <init>(java.util.List,I,I):V
+- f:getCurrentParameter():I
+- f:getHighlightedSignature():I
+- f:getSignatures():java.util.List
 *a:com.intellij.lang.surroundWith.ModCommandSurrounder
 - com.intellij.lang.surroundWith.Surrounder
 - <init>():V
