@@ -3,10 +3,13 @@
 A plugin takes its component from the tables of every product, unless an override table of the product states another
 one. A platform stem expands to one label per host platform, in sorted order. An `ij_plugin` label comes out as
 `struct(ij_plugin = label)`. The result keeps the order of the products, of the tiers and of the main modules of a tier.
+
+`update_plugins` gives the sorted plugins of the `additional` tier of each updater product without the plugins that
+it does not update. An updater product keeps its key also with no update plugin.
 """
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
-load(":dist_plugin_components.bzl", "plugin_components")
+load(":dist_plugin_components.bzl", "plugin_components", "update_plugins")
 
 _STEM_LABELS = {
     "darwin_aarch64": "//p:b_darwin_aarch64_component",
@@ -83,5 +86,23 @@ def _ij_plugin_labels_test_impl(ctx):
 
 ij_plugin_labels_test = unittest.make(_ij_plugin_labels_test_impl)
 
+def _update_plugins_test_impl(ctx):
+    env = unittest.begin(ctx)
+    components = plugin_components(
+        labels = {"a": "//p:a", "b": "//p:b", "c": "//p:c", "t": "//p:t"},
+        platform_stems = {},
+        products = {
+            "x": {"bundled": ["a"], "additional": ["c", "t", "b"]},
+            "y": {"bundled": [], "additional": ["t"]},
+            "z": {"bundled": ["a"], "additional": ["c"]},
+        },
+    )
+    actual = update_plugins(components, {"y": ["t"], "x": ["t"]})
+    asserts.equals(env, {"y": [], "x": ["b", "c"]}, actual)
+    asserts.equals(env, ["y", "x"], list(actual.keys()))
+    return unittest.end(env)
+
+update_plugins_test = unittest.make(_update_plugins_test_impl)
+
 def dist_plugin_components_test_suite(name):
-    unittest.suite(name, shared_tables_test, product_overrides_test, ij_plugin_labels_test)
+    unittest.suite(name, shared_tables_test, product_overrides_test, ij_plugin_labels_test, update_plugins_test)

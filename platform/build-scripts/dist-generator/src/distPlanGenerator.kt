@@ -4363,7 +4363,11 @@ private fun renderContentSets(
   append("# `plugin_components` expands the compact tables below into the map at load time. A table states the component\n")
   append("# of a plugin once, and a product names only the main modules of each tier.\n")
   val communityBuildPackage = if (half.writesCommunityPackages) "//build" else "${COMMUNITY_REPOSITORY_PREFIX}build"
-  append("load(\"").append(communityBuildPackage).append(":dist_plugin_components.bzl\", \"plugin_components\")\n")
+  append("load(\"").append(communityBuildPackage).append(":dist_plugin_components.bzl\", \"plugin_components\"")
+  if (updatePlugins.isNotEmpty()) {
+    append(", \"update_plugins\"")
+  }
+  append(")\n")
   append("\n")
   append(pluginExecutions.components)
   val testPlugins = renderTestPlugins(pluginExecutions.testPlugins)
@@ -4378,26 +4382,37 @@ private fun renderContentSets(
     append("\n")
     append("# `DIST_UPDATE_PLUGINS`, derived from the published plugins of each updater product: the update plugins in\n")
     append("# the `additional` tier of `DIST_PLUGIN_COMPONENTS`, without the hold-outs, by product key. The modules are\n")
-    append("# sorted. An updater product keeps its key also with no plugin.\n")
-    append(renderUpdatePlugins(updatePlugins))
+    append("# sorted. An updater product keeps its key also with no plugin. `update_plugins` computes it at load time from\n")
+    append("# the `additional` tier and `_NOT_UPDATED_PLUGINS`, the sorted plugins of that tier that are not update plugins.\n")
+    append(renderUpdatePlugins(updatePlugins, pluginExecutions.additionalModules))
   }
 }
 
-/** The `DIST_UPDATE_PLUGINS` dict of [updatePlugins], in the key order of the map. */
-private fun renderUpdatePlugins(updatePlugins: Map<String, List<String>>): String = buildString {
-  append("DIST_UPDATE_PLUGINS = {\n")
+/**
+ * The `DIST_UPDATE_PLUGINS` dict of [updatePlugins], in the key order of the map: the `_NOT_UPDATED_PLUGINS` table and
+ * the `update_plugins` call that subtracts it from the `additional` tier of each product in [additionalModules]. The
+ * run fails when an update plugin is not in that tier, as the call could not give it back.
+ */
+internal fun renderUpdatePlugins(updatePlugins: Map<String, List<String>>, additionalModules: Map<String, Set<String>>): String = buildString {
+  append("_NOT_UPDATED_PLUGINS = {\n")
   for ((product, modules) in updatePlugins) {
-    if (modules.isEmpty()) {
+    val additional = additionalModules.get(product).orEmpty()
+    val missing = modules.filterNot(additional::contains)
+    check(missing.isEmpty()) { "The update plugins $missing of '$product' are not in its additional tier" }
+    val notUpdated = additional.filterNot(modules.toHashSet()::contains).sorted()
+    if (notUpdated.isEmpty()) {
       append("    \"").append(product).append("\": [],\n")
       continue
     }
     append("    \"").append(product).append("\": [\n")
-    for (module in modules) {
+    for (module in notUpdated) {
       append("        \"").append(module).append("\",\n")
     }
     append("    ],\n")
   }
   append("}\n")
+  append("\n")
+  append("DIST_UPDATE_PLUGINS = update_plugins(DIST_PLUGIN_COMPONENTS, _NOT_UPDATED_PLUGINS)\n")
 }
 
 /**

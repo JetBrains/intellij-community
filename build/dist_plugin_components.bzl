@@ -82,3 +82,30 @@ def plugin_components(labels, platform_stems, products, product_labels = {}, pro
             expanded[tier] = components
         result[product] = expanded
     return result
+
+def update_plugins(components, not_updated):
+    """Returns `DIST_UPDATE_PLUGINS`: the update plugins of each updater product, sorted.
+
+    The update plugins of a product are the plugins of its `additional` tier that `not_updated` does not name. So the
+    generator states only the plugins of that tier that the product does not update.
+
+    Args:
+        components: `DIST_PLUGIN_COMPONENTS`.
+        not_updated: the updater product key to the main modules of its `additional` tier that are not update plugins.
+            An updater product without such a plugin has an empty list.
+
+    Returns:
+        The updater product key to the sorted main modules of its update plugins, in the order of `not_updated`.
+    """
+    result = {}
+    for product, main_modules in not_updated.items():
+        tiers = components.get(product)
+        if tiers == None:
+            fail("not_updated names the product '%s', which DIST_PLUGIN_COMPONENTS does not have" % product)
+        additional = tiers.get("additional", {})
+        for main_module in main_modules:
+            if main_module not in additional:
+                fail("not_updated names the plugin '%s' of '%s', which its additional tier does not have" % (main_module, product))
+        excluded = {main_module: True for main_module in main_modules}
+        result[product] = sorted([main_module for main_module in additional if main_module not in excluded])
+    return result

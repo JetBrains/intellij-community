@@ -940,7 +940,8 @@ internal class DistPluginCallRendering(
  * the test plugins of each product, for `DIST_TEST_PLUGINS`, see [distTestPluginModules]. [platformComponents] are the
  * main modules of each product whose component is one label per host platform, sorted. [publishedComponents] holds the
  * label of the published variant of each plugin, keyed by product and then by main module, both sorted, see
- * [DistPluginRequest.published]. The labels are in the recorded form, and no tier names them.
+ * [DistPluginRequest.published]. The labels are in the recorded form, and no tier names them. [additionalModules] are
+ * the main modules of the `additional` tier of each product, sorted.
  */
 internal class DistPluginExecutionRendering(
   @JvmField val calls: Map<String, DistPluginCallRendering>,
@@ -949,6 +950,7 @@ internal class DistPluginExecutionRendering(
   @JvmField val testPlugins: Map<String, List<String>>,
   @JvmField val platformComponents: Map<String, Set<String>> = emptyMap(),
   @JvmField val publishedComponents: Map<String, Map<String, String>> = emptyMap(),
+  @JvmField val additionalModules: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -1114,6 +1116,7 @@ internal fun renderGeneratedDistPluginExecutions(
       tiers.values.asSequence().flatten().filter { it.label == null }.mapTo(TreeSet()) { it.mainModule }
     },
     publishedComponents = Collections.unmodifiableMap(publishedComponents.mapValues { Collections.unmodifiableMap(it.value) }),
+    additionalModules = components.mapValues { (_, tiers) -> tiers.getValue(DistPluginTier.ADDITIONAL).mapTo(TreeSet()) { it.mainModule } },
   )
 }
 
