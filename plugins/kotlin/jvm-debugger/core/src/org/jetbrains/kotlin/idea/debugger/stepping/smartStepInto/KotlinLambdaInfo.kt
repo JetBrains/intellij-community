@@ -53,7 +53,7 @@ private fun countParameterIndex(methodSymbol: KaFunctionSymbol, argumentSymbol: 
         resultIndex++
     if (isInsideInlineClass(methodSymbol))
         resultIndex++
-    resultIndex += methodSymbol.contextReceivers.size
+    resultIndex += methodSymbol.contextParameters.size
 
     return resultIndex
 }

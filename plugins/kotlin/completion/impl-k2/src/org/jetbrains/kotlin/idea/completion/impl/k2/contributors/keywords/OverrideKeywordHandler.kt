@@ -165,9 +165,9 @@ internal class OverrideKeywordHandler(
             lookupElement = baseLookupElement,
             declaration = declaration,
             text = "override " + text,
-            tailText = memberSymbol.contextReceivers
+            tailText = memberSymbol.contextParameters
                 .takeUnless { it.isEmpty() }
-                ?.joinToString(prefix = " for ") { it.type.renderVerbose() }, // TODO could be a different DeclarationRenderer rendering only tail text information
+                ?.joinToString(prefix = " for ") { it.returnType.renderVerbose() }, // TODO could be a different DeclarationRenderer rendering only tail text information
             isImplement = isImplement,
             icon = icon,
             baseClassName = containingSymbol?.name?.asString(),

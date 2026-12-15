@@ -179,7 +179,7 @@ object ReceiverParameterChangeSignatureUtils {
         val substitutor = buildSubstitutor {
             substitutions(typeArgumentsMapping)
         }
-        return symbol.contextReceivers.any { type.isSubtypeOf(substitutor.substitute(it.type)) }
+        return symbol.contextParameters.any { type.isSubtypeOf(substitutor.substitute(it.returnType)) }
     }
 
     /**
