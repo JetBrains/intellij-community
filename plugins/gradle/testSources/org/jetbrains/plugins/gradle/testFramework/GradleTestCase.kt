@@ -18,6 +18,7 @@ import com.intellij.platform.testFramework.assertion.moduleAssertion.ModuleAsser
 import com.intellij.testFramework.utils.vfs.deleteRecursively
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.frameworkSupport.GradleDsl
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.GradleBuildScriptBuilder
 import org.jetbrains.plugins.gradle.frameworkSupport.settingsScript.GradleSettingScriptBuilder
@@ -33,7 +34,9 @@ import java.nio.file.Path
 import kotlin.io.path.name
 
 
-abstract class GradleTestCase : GradleBaseTestCase() {
+abstract class GradleTestCase(
+  gradleVersion: GradleVersion = GradleVersion.current(),
+) : GradleBaseTestCase(gradleVersion) {
 
   suspend fun initProject(projectInfo: ProjectInfo) =
     initProject(testRoot, projectInfo)

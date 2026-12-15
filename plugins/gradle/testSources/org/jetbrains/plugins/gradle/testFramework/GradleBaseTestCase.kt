@@ -19,9 +19,10 @@ import org.junit.jupiter.api.BeforeEach
 import java.nio.file.Path
 
 @GradleTestApplication
-abstract class GradleBaseTestCase {
+abstract class GradleBaseTestCase(
+  val gradleVersion: GradleVersion = GradleVersion.current(),
+) {
 
-  val gradleVersion: GradleVersion = GradleVersion.current()
   private val javaVersion = JavaVersionRestriction.NO
 
   private val testDisposable by disposableFixture()
