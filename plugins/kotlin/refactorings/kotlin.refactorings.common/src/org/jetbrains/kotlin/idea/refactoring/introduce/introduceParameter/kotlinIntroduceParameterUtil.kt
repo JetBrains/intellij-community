@@ -39,7 +39,7 @@ fun selectNewParameterContext(
 
             (if (stopAt != null) parent.parents.takeWhile { it != stopAt } else parents)
                 .filter {
-                    ((it is KtClass && !it.isInterface() && it !is KtEnumEntry) || it is KtNamedFunction || it is KtSecondaryConstructor) &&
+                    ((it is KtClass && !it.isInterface() && it !is KtEnumEntry && (it.primaryConstructor != null || it.secondaryConstructors.isEmpty())) || it is KtNamedFunction || it is KtSecondaryConstructor) &&
                             ((it as KtNamedDeclaration).getValueParameterList() != null || it.nameIdentifier != null)
                 }
                 .toList()

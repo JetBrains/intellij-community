@@ -308,6 +308,12 @@ abstract class K2IntroduceParameterTestGenerated {
             }
 
             @Test
+            @TestMetadata("classWithoutPrimaryConstructor.kt")
+            fun testClassWithoutPrimaryConstructor() {
+                runTest("testData/introduceParameter/classWithoutPrimaryConstructor.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
             @TestMetadata("conflictingName.kt")
             fun testConflictingName() {
                 runTest("testData/introduceParameter/conflictingName.kt", ::doIntroduceParameterTest)

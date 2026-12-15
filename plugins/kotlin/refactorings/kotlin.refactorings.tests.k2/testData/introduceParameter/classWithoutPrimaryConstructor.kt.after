@@ -1,0 +1,22 @@
+// WITH_DEFAULT_VALUE: false
+open class A {
+    constructor(s: String)
+
+    constructor() : this("")
+
+    fun f(i: Int) = i
+}
+
+class B : A {
+    constructor() : super("b")
+}
+
+class C : A {
+    constructor(i: Int) : super()
+}
+
+fun test() {
+    A("a")
+    A()
+    A().f(1 + 2)
+}
