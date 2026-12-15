@@ -472,7 +472,7 @@ public class InjectedLanguageUtilBase {
    * Keeps {@code documentWindow}, which a new overlapping injection replaced, valid until the next
    * {@link InjectedLanguageManagerImpl#clearInvalidInjections} of {@code hostPsiFile}.
    * The host file keeps the window weakly, so the window stays only while other objects use it.
-   * The commit does not clear a replaced window without write access, for example on a non-physical host.
+   * A lightweight commit does not clear a replaced window, because another reader can still use it.
    * Marks {@code injectedFile}, the file of the window, so that {@link #isReplacedInjectedFile} returns {@code true}.
    * Call under {@link InjectedLanguageManagerImpl#ourInjectionPsiLock}.
    */

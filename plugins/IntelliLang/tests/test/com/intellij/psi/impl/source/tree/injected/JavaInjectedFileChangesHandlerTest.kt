@@ -2,6 +2,7 @@
 package com.intellij.psi.impl.source.tree.injected
 
 import com.intellij.codeInsight.intention.impl.QuickEditAction
+import com.intellij.ide.highlighter.JavaFileType
 import com.intellij.injected.editor.EditorWindow
 import com.intellij.lang.Language
 import com.intellij.lang.injection.InjectedLanguageManager
@@ -12,6 +13,7 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.CommandProcessor
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
@@ -1118,6 +1120,33 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
 
         assertSame(newInjectedFile, findInjectedFileAtCaret(hostFile))
       }
+    }
+  }
+
+  fun `test commit of non-physical host clears replaced injected file`() {
+    val injector = AffixJsonInjector()
+    InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, myFixture.testRootDisposable)
+    val originalFile = myFixture.configureByText("classA.java", AFFIX_HOST_TEXT)
+    // a completion copy: no PSI events, one thread edits and commits it in a read action
+    val hostFile = runReadActionBlocking { originalFile.copy() as PsiFile }
+    val injectedManager = InjectedLanguageManager.getInstance(project) as InjectedLanguageManagerImpl
+    runReadActionBlocking {
+      val document = hostFile.viewProvider.document
+      val offset = hostFile.text.indexOf("1")
+      val oldInjectedFile = injectedManager.findInjectedElementAt(hostFile, offset)!!.containingFile
+      // another lookup replaces the injection
+      injector.prefix = "/* header */\n"
+      val host = hostFile.findElementAt(offset)!!.parentOfType<PsiLiteralExpression>()!!
+      assertNotSame(oldInjectedFile, injectedManager.injectInPlaceForTest(hostFile, host)!!.single())
+      assertTrue(oldInjectedFile.isValid)
+      assertFalse(hostFile.viewProvider.isEventSystemEnabled)
+
+      document.insertString(offset, "2")
+      assertFalse(ApplicationManager.getApplication().isWriteAccessAllowed)
+      PsiDocumentManager.getInstance(project).commitDocument(document)
+      assertEquals(document.text, hostFile.text)
+
+      assertFalse(oldInjectedFile.isValid)
     }
   }
 
