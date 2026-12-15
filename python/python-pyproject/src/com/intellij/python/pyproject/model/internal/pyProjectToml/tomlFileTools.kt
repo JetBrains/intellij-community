@@ -61,15 +61,30 @@ private suspend fun readFile(file: Path): PyProjectToml? {
   return toml
 }
 
-internal suspend fun getDependenciesFromToml(
+/** The path dependencies that PEP 621 and PEP 735 declare in each of [entries]. No tool owns them. */
+internal suspend fun getDeclaredDependencies(
+  entries: Map<ProjectName, PyProjectTomlProject>,
+  rootIndex: Map<Directory, ProjectName>,
+): ProjectDependencies = collectDependencies(entries, rootIndex) { entry ->
+  getDeclaredPathDependencies(entry.root, entry.pyProjectToml)
+}
+
+/** The path dependencies in the tool sections that [tomlDependencySpecifications] name, in each of [entries]. */
+internal suspend fun getToolDependencies(
   entries: Map<ProjectName, PyProjectTomlProject>,
   rootIndex: Map<Directory, ProjectName>,
   tomlDependencySpecifications: List<TomlDependencySpecification>,
+): ProjectDependencies = collectDependencies(entries, rootIndex) { entry ->
+  getToolSpecificDependencies(entry.root, entry.pyProjectToml.toml, tomlDependencySpecifications)
+}
+
+private suspend fun collectDependencies(
+  entries: Map<ProjectName, PyProjectTomlProject>,
+  rootIndex: Map<Directory, ProjectName>,
+  dependencyPaths: (PyProjectTomlProject) -> Sequence<Directory>,
 ): ProjectDependencies = withContext(Dispatchers.Default) {
   val deps = entries.asSequence().associate { (name, entry) ->
-    val depsPaths = collectAllDependencies(entry, tomlDependencySpecifications)
-    val deps = processDependenciesWithRootIndex(depsPaths, rootIndex)
-    Pair(name, deps)
+    Pair(name, processDependenciesWithRootIndex(dependencyPaths(entry), rootIndex))
   }
   ProjectDependencies(deps)
 }
@@ -81,14 +96,6 @@ private fun processDependenciesWithRootIndex(dependencies: Sequence<Directory>, 
       null
     }
   }.toSet()
-
-@RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-private fun collectAllDependencies(
-  entry: PyProjectTomlProject, tomlDependencySpecifications: List<TomlDependencySpecification>,
-): Sequence<Directory> = sequence {
-  yieldAll(getDeclaredPathDependencies(entry.root, entry.pyProjectToml))
-  yieldAll(getToolSpecificDependencies(entry.root, entry.pyProjectToml.toml, tomlDependencySpecifications))
-}
 
 @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
 private fun getToolSpecificDependencies(

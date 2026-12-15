@@ -2,7 +2,8 @@ package com.intellij.python.junit5Tests.unit.alsoWin.pyproject
 
 import com.intellij.idea.TestFor
 import com.intellij.python.pyproject.PyProjectToml
-import com.intellij.python.pyproject.model.internal.pyProjectToml.getDependenciesFromToml
+import com.intellij.python.pyproject.model.internal.pyProjectToml.getDeclaredDependencies
+import com.intellij.python.pyproject.model.internal.pyProjectToml.getToolDependencies
 import com.intellij.python.pyproject.model.spi.ProjectName
 import com.intellij.python.pyproject.model.spi.PyProjectTomlProject
 import com.intellij.python.pyproject.model.spi.TomlDependencySpecification
@@ -40,7 +41,7 @@ internal class GetDependenciesFromTomlTest {
     val entries = mapOf(mainName to TestProject(toml, mainDir))
     val rootIndex = mapOf(libDir to libName)
 
-    val result = getDependenciesFromToml(entries, rootIndex, emptyList())
+    val result = getDeclaredDependencies(entries, rootIndex)
     assertThat(result.map[mainName]).containsExactly(libName)
   }
 
@@ -72,7 +73,7 @@ internal class GetDependenciesFromTomlTest {
     val entries = mapOf(mainName to TestProject(toml, mainDir))
     val rootIndex = mapOf(childDir to childName, siblingDir to siblingName, sharedDir to sharedName)
 
-    val result = getDependenciesFromToml(entries, rootIndex, emptyList())
+    val result = getDeclaredDependencies(entries, rootIndex)
     assertThat(result.map[mainName]).containsExactlyInAnyOrder(childName, siblingName, sharedName)
   }
 
@@ -101,7 +102,7 @@ internal class GetDependenciesFromTomlTest {
     val entries = mapOf(mainName to TestProject(toml, mainDir))
     val rootIndex = mapOf(libDir to libName, testLibDir to testLibName)
 
-    val result = getDependenciesFromToml(entries, rootIndex, emptyList())
+    val result = getDeclaredDependencies(entries, rootIndex)
     assertThat(result.map[mainName]).containsExactlyInAnyOrder(libName, testLibName)
   }
 
@@ -126,7 +127,7 @@ internal class GetDependenciesFromTomlTest {
     val rootIndex = mapOf(libDir to libName)
     val specs = listOf(TomlDependencySpecification.PathDependency("tool.poetry.dependencies"))
 
-    val result = getDependenciesFromToml(entries, rootIndex, specs)
+    val result = getToolDependencies(entries, rootIndex, specs)
     assertThat(result.map[mainName]).containsExactly(libName)
   }
 
@@ -163,7 +164,7 @@ internal class GetDependenciesFromTomlTest {
     val rootIndex = mapOf(libLinuxDir to libLinuxName, libWinDir to libWinName)
     val specs = listOf(TomlDependencySpecification.PathDependency("tool.uv.sources"))
 
-    val result = getDependenciesFromToml(entries, rootIndex, specs)
+    val result = getToolDependencies(entries, rootIndex, specs)
     // Exactness rather than containment: the defect drops array elements, so a containment check would
     // also be satisfied by a fix that honours only the first table in the array.
     assertThat(result.map[mainName]).containsExactlyInAnyOrder(libLinuxName, libWinName)
@@ -191,7 +192,7 @@ internal class GetDependenciesFromTomlTest {
     val rootIndex = mapOf(libDir to libName)
     val specs = listOf(TomlDependencySpecification.Pep621Dependency("tool.uv.dev-dependencies"))
 
-    val result = getDependenciesFromToml(entries, rootIndex, specs)
+    val result = getToolDependencies(entries, rootIndex, specs)
     assertThat(result.map[mainName]).containsExactly(libName)
   }
 
@@ -216,7 +217,7 @@ internal class GetDependenciesFromTomlTest {
     val rootIndex = mapOf(libDir to libName)
     val specs = listOf(TomlDependencySpecification.GroupPathDependency("tool.poetry.group", "dependencies"))
 
-    val result = getDependenciesFromToml(entries, rootIndex, specs)
+    val result = getToolDependencies(entries, rootIndex, specs)
     assertThat(result.map[mainName]).containsExactly(libName)
   }
 
@@ -245,7 +246,7 @@ internal class GetDependenciesFromTomlTest {
     val rootIndex = mapOf(libDir to libName)
     val specs = listOf(TomlDependencySpecification.GroupPep621Dependency("tool.hatch.envs", "dependencies"))
 
-    val result = getDependenciesFromToml(entries, rootIndex, specs)
+    val result = getToolDependencies(entries, rootIndex, specs)
     assertThat(result.map[mainName]).containsExactly(libName)
   }
 
@@ -266,7 +267,7 @@ internal class GetDependenciesFromTomlTest {
     val mainName = ProjectName("main")
     val entries = mapOf(mainName to TestProject(toml, mainDir))
 
-    val result = getDependenciesFromToml(entries, emptyMap(), emptyList())
+    val result = getDeclaredDependencies(entries, emptyMap())
     assertThat(result.map[mainName]).isEmpty()
   }
 
@@ -288,12 +289,12 @@ internal class GetDependenciesFromTomlTest {
       TomlDependencySpecification.GroupPathDependency("tool.poetry.group", "dependencies"),
     )
 
-    val result = getDependenciesFromToml(entries, emptyMap(), specs)
+    val result = getToolDependencies(entries, emptyMap(), specs)
     assertThat(result.map[mainName]).isEmpty()
   }
 
   @Test
-  fun `mixed sources collected together`(@TempDir tempDir: Path): Unit = timeoutRunBlocking {
+  fun `declared and tool sources are collected apart`(@TempDir tempDir: Path): Unit = timeoutRunBlocking {
     val mainDir = tempDir.resolve("main").createDirectories()
     val pep621Lib = tempDir.resolve("pep621-lib").createDirectories()
     val groupLib = tempDir.resolve("group-lib").createDirectories()
@@ -323,7 +324,7 @@ internal class GetDependenciesFromTomlTest {
     val rootIndex = mapOf(pep621Lib to pep621Name, groupLib to groupName, toolLib to toolName)
     val specs = listOf(TomlDependencySpecification.PathDependency("tool.poetry.dependencies"))
 
-    val result = getDependenciesFromToml(entries, rootIndex, specs)
-    assertThat(result.map[mainName]).containsExactlyInAnyOrder(pep621Name, groupName, toolName)
+    assertThat(getDeclaredDependencies(entries, rootIndex).map[mainName]).containsExactlyInAnyOrder(pep621Name, groupName)
+    assertThat(getToolDependencies(entries, rootIndex, specs).map[mainName]).containsExactly(toolName)
   }
 }

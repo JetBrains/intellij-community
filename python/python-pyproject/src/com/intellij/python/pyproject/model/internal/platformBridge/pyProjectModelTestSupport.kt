@@ -8,7 +8,6 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.workspaceModel
-import com.intellij.python.pyproject.model.internal.workspaceBridge.collectExcludedPaths
 import com.intellij.python.pyproject.model.internal.workspaceBridge.pyProjectTomlEntity
 import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import kotlinx.coroutines.Dispatchers
@@ -37,10 +36,10 @@ fun pyProjectTomlDependenciesForTest(module: Module): List<String> =
 @ApiStatus.Internal
 suspend fun refreshProjectRootsIntoVfs(project: Project) {
   val localFileSystem = LocalFileSystem.getInstance()
-  val paths = getRootPaths(project)
+  val input = ModuleHostInputReader(project).read()
   val roots = withContext(Dispatchers.IO) {
-    paths.mapNotNull { localFileSystem.refreshAndFindFileByNioFile(it) }
+    input.roots.mapNotNull { localFileSystem.refreshAndFindFileByNioFile(it) }
   }
   VfsUtil.markDirtyAndRefresh(false, true, true, *roots.toTypedArray())
-  loadSubtreesIntoVfs(LinkedHashSet<VirtualFile>(roots), collectExcludedPaths(project))
+  loadSubtreesIntoVfs(LinkedHashSet<VirtualFile>(roots), input.excludedPaths)
 }
