@@ -17,9 +17,13 @@ import com.intellij.ui.EditorNotifications
  */
 internal class WelcomeHomeFolderNotificationUpdater(private val project: Project) : BulkFileListener {
   override fun after(events: List<VFileEvent>) {
-    if (!project.isDisposed && project.isWelcomeExperienceProjectSync() && events.any(::changesWelcomeProjectDirectory)) {
-      EditorNotifications.getInstance(project).updateAllNotifications()
-    }
+    // A project listener gets VFS events before the project store is set.
+    // An open project can already have editors while startup activities still run.
+    if (project.isDisposed || !project.isOpen) return
+    if (events.none(::changesWelcomeProjectDirectory)) return
+    if (!project.isWelcomeExperienceProjectSync()) return
+
+    EditorNotifications.getInstance(project).updateAllNotifications()
   }
 }
 
