@@ -18,6 +18,8 @@ internal class LearnIdeFileEditorProvider : FileEditorProvider, DumbAware {
     return file is LearnIdeVirtualFile
   }
 
+  override fun acceptRequiresReadAction(): Boolean = false
+
   override fun createEditor(project: Project, file: VirtualFile): FileEditor {
     val file = file as LearnIdeVirtualFile
     return LearnIdeVirtualFileEditor(file)
