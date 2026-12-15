@@ -91,6 +91,11 @@
                         serviceImplementation="com.intellij.pom.java.InternalPersistentJavaLanguageLevelReaderService$DefaultImpl"/>
     <applicationService serviceInterface="com.intellij.psi.JavaModuleGraphHelper" open="true"
                         serviceImplementation="com.intellij.psi.DumbJavaModuleGraphHelper"/>
+    <applicationService serviceInterface="com.intellij.psi.tree.java.JavaLeafReparser"
+                        serviceImplementation="com.intellij.psi.impl.source.tree.java.JavaLeafReparserImpl"/>
+    <!--suppress PluginXmlReferencesModuleReachability (JDK 1.8 module must not depend on intellij.platform.ide.core.impl per JavaVersionInIntelliJModulesTest; it is loaded in all products at runtime) -->
+    <registryKey key="java.reparse.leaves" defaultValue="true"
+                 description="Give a changed identifier, literal or comment leaf of a Java file a new text without a reparse of the file"/>
 
     <projectService serviceInterface="com.intellij.psi.SmartTypePointerManager"
                     serviceImplementation="com.intellij.psi.impl.smartPointers.SmartTypePointerManagerImpl"/>

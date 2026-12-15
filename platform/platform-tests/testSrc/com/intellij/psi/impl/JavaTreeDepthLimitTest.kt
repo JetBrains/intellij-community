@@ -107,7 +107,8 @@ class JavaTreeDepthLimitTest {
     val aClass = readAction { (file as PsiJavaFile).classes[0] }
 
     val document = fixture.editor.document
-    change(document) { document.insertString(document.text.indexOf("A {") + 1, "B") }
+    // New tokens, because the leaf reparse gives an identifier a new text without a full reparse.
+    change(document) { document.insertString(document.text.indexOf("A {") + 1, " extends B") }
     assertTrue(BlockSupport.isTooDeep(file), "the depth mark after the full reparse")
     assertEquals(document.text, readAction { file.text }, "the text of the file after the full reparse")
     assertFalse(readAction { aClass.isValid }, "the class after the full reparse")
