@@ -659,6 +659,108 @@ public class PythonKeywordCompletionTest {
       assertThat(doTestByText("<caret>")).doesNotContain(PyNames.LAZY));
   }
 
+  @TestFor(issues = "PY-91815")
+  @Test
+  public void testImportKeywordsCompletionAfterLazyKeyword() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () -> {
+      List<String> variants = doTestByText("""
+                                             some_variable = 42
+                                             lazy <caret>
+                                             """);
+      assertThat(variants).contains(PyNames.FROM, PyNames.IMPORT);
+      assertThat(variants).doesNotContain("some_variable");
+    });
+  }
+
+  @TestFor(issues = "PY-91815")
+  @Test
+  public void testCombinedLazyImportKeywordsCompletion() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () -> {
+      List<String> variants = doTestByText("""
+                                             some_variable = 42
+                                             la<caret>
+                                             """);
+      assertThat(variants).contains(
+        PyNames.LAZY + " " + PyNames.FROM,
+        PyNames.LAZY + " " + PyNames.IMPORT
+      );
+    });
+  }
+
+  @TestFor(issues = "PY-91815")
+  @Test
+  public void testNoCombinedLazyImportKeywordsCompletionBefore315() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON314, () -> {
+      List<String> variants = doTestByText("la<caret>");
+      assertThat(variants).doesNotContain(
+        PyNames.LAZY + " " + PyNames.FROM,
+        PyNames.LAZY + " " + PyNames.IMPORT
+      );
+    });
+  }
+
+  @TestFor(issues = "PY-91815")
+  @Test
+  public void testNoCombinedLazyImportKeywordsCompletionInsideFunction() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () -> {
+      List<String> variants = doTestByText("""
+                                             def f():
+                                                 la<caret>
+                                             """);
+      assertThat(variants).doesNotContain(
+        PyNames.LAZY + " " + PyNames.FROM,
+        PyNames.LAZY + " " + PyNames.IMPORT
+      );
+    });
+  }
+
+  @TestFor(issues = "PY-91815")
+  @Test
+  public void testInKeywordStillCompletedAfterLazyLoopVariable() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () -> {
+      List<String> variants = doTestByText("for lazy <caret>");
+      assertThat(variants).contains(PyNames.IN);
+      assertThat(variants).doesNotContain(PyNames.FROM, PyNames.IMPORT);
+    });
+  }
+
+  @TestFor(issues = "PY-91815")
+  @Test
+  public void testOtherKeywordsStillAvailableWhenCaretIsOnLineAfterLazyVariable() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () -> {
+      List<String> variants = doTestByText("""
+                                             x = lazy
+                                             <caret>
+                                             """);
+      assertThat(variants).contains(PyNames.DEF, PyNames.CLASS, PyNames.IF, PyNames.FOR);
+    });
+  }
+
+  @TestFor(issues = "PY-91815")
+  @Test
+  public void testOtherKeywordsStillAvailableWhenCaretFollowsBodyThatUsesLazyAsParameter() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () -> {
+      List<String> variants = doTestByText("""
+                                             def f(lazy):
+                                                 return lazy
+                                             <caret>
+                                             """);
+      assertThat(variants).contains(PyNames.DEF, PyNames.CLASS, PyNames.IF, PyNames.FOR);
+    });
+  }
+
+  @TestFor(issues = "PY-91815")
+  @Test
+  public void testNoImportKeywordsAfterLazyIdentifierInFunctionBody() {
+    py.get().runWithLanguageLevel(LanguageLevel.PYTHON315, () -> {
+      List<String> variants = doTestByText("""
+                                             def f():
+                                                 lazy <caret>
+                                             """);
+      assertThat(variants).doesNotContain(PyNames.FROM, PyNames.IMPORT);
+    });
+  }
+
   @TestFor(issues = "PY-92672")
   @Test
   public void testExecIsNotKeywordInPython3() {

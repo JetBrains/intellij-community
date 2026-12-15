@@ -78,6 +78,7 @@ import com.jetbrains.python.psi.PyTryPart;
 import com.jetbrains.python.psi.PyTypeAliasStatement;
 import com.jetbrains.python.psi.PyTypeParameter;
 import com.jetbrains.python.psi.PyWithItem;
+import com.jetbrains.python.psi.impl.PyPsiUtils;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -564,19 +565,60 @@ public final class PyKeywordCompletionContributor extends CompletionContributor 
   }
 
   private void addLazy() {
-    extend(
-      CompletionType.BASIC, psiElement()
-        .withLanguage(PythonLanguage.getInstance())
-        .and(PY315)
-        .and(IN_BEGIN_STMT)
-        .and(VALID_LAZY_IMPORT_CONTEXT)
-        .andNot(IN_IMPORT_STMT)
-        .andNot(IN_PARAM_LIST)
-        .andNot(IN_ARG_LIST)
-        .andNot(BEFORE_COND)
-        .andNot(AFTER_QUALIFIER)
-        .andNot(IN_STRING_LITERAL),
-      new PyKeywordCompletionProvider(TailTypes.spaceType(), PyNames.LAZY));
+    PsiElementPattern.Capture<PsiElement> lazyStatementStart = psiElement()
+      .withLanguage(PythonLanguage.getInstance())
+      .and(PY315)
+      .and(IN_BEGIN_STMT)
+      .and(VALID_LAZY_IMPORT_CONTEXT)
+      .andNot(IN_IMPORT_STMT)
+      .andNot(IN_PARAM_LIST)
+      .andNot(IN_ARG_LIST)
+      .andNot(BEFORE_COND)
+      .andNot(AFTER_QUALIFIER)
+      .andNot(IN_STRING_LITERAL);
+
+    extend(CompletionType.BASIC, lazyStatementStart,
+           new CompletionProvider<>() {
+             @Override
+             protected void addCompletions(
+               @NotNull CompletionParameters parameters,
+               @NotNull ProcessingContext context,
+               @NotNull CompletionResultSet result
+             ) {
+               putKeyword(PyNames.LAZY + " " + PyNames.FROM, TRAILING_SPACE_INSERT_HANDLER, TailTypes.noneType(), result);
+               putKeyword(PyNames.LAZY + " " + PyNames.IMPORT, TRAILING_SPACE_INSERT_HANDLER, TailTypes.noneType(), result);
+             }
+           });
+    extend(CompletionType.BASIC, lazyStatementStart,
+           new PyKeywordCompletionProvider(TailTypes.spaceType(), PyNames.LAZY));
+    extend(CompletionType.BASIC,
+           psiElement()
+             .withLanguage(PythonLanguage.getInstance())
+             .and(PY315)
+             .and(VALID_LAZY_IMPORT_CONTEXT)
+             .with(new PatternCondition<>("afterLazyExpressionStatementOnSameLine") {
+               @Override
+               public boolean accepts(@NotNull PsiElement element, ProcessingContext context) {
+                 // Detect: lazy imp<caret>IntelliJIdeaRulezz
+                 PyExpressionStatement caretStatement = PsiTreeUtil.getParentOfType(element, PyExpressionStatement.class);
+                 if (caretStatement == null || !caretStatement.getText().equals(element.getText())) return false;
+                 PsiElement prev = PyPsiUtils.getPrevNonWhitespaceSiblingOnSameLine(caretStatement);
+                 return prev instanceof PyExpressionStatement && PyNames.LAZY.equals(prev.getText());
+               }
+             })
+             .andNot(IN_COMMENT)
+             .andNot(IN_STRING_LITERAL),
+           new CompletionProvider<>() {
+             @Override
+             protected void addCompletions(
+               @NotNull CompletionParameters parameters,
+               @NotNull ProcessingContext context,
+               @NotNull CompletionResultSet result
+             ) {
+               putKeywords(result, TailTypes.spaceType(), PyNames.FROM, PyNames.IMPORT);
+               result.stopHere();
+             }
+           });
   }
 
   private void addWithinFuncs() {
