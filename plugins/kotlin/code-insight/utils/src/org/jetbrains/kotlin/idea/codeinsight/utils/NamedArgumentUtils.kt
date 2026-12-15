@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
 import org.jetbrains.kotlin.analysis.api.types.KaErrorType
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
+import org.jetbrains.kotlin.analysis.api.types.buildSubstitutor
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.analysis.api.types.varargArrayType
 import org.jetbrains.kotlin.config.LanguageFeature
@@ -224,7 +225,7 @@ object NamedArgumentUtils {
     /**
      * Whether a value of this type can be the argument of [parameter].
      * When the call does not infer a type argument, the type of [parameter] is an error type or a type parameter of the called function.
-     * Then the bounds of that type parameter decide.
+     * Then the bounds of that type parameter decide, with this type in place of the type parameter, as in `T : Comparable<T>`.
      */
     context(_: KaSession)
     private fun KaType.canBeArgumentOf(parameter: KaVariableSignature<KaContextParameterSymbol>, call: KaFunctionCall<*>): Boolean {
@@ -235,7 +236,8 @@ object NamedArgumentUtils {
         if (!isNotInferred) return false
         val typeParameter = (parameter.symbol.returnType as? KaTypeParameterType)?.symbol ?: return false
         if (typeParameter !in call.symbol.typeParameters) return false
-        return typeParameter.upperBounds.all { isSubtypeOf(it) }
+        val substitutor = buildSubstitutor { substitution(typeParameter, this@canBeArgumentOf) }
+        return typeParameter.upperBounds.all { isSubtypeOf(substitutor.substitute(it)) }
     }
 }
 

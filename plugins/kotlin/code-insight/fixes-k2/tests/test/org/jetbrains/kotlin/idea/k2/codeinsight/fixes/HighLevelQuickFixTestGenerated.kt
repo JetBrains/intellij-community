@@ -4548,9 +4548,27 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("genericContextParameterInferredAfterValueArgument.kt")
+            fun testGenericContextParameterInferredAfterValueArgument() {
+                runTest("../../../idea/tests/testData/quickfix/contextParameter/addNameToContextArgument/genericContextParameterInferredAfterValueArgument.kt")
+            }
+
+            @Test
             @TestMetadata("genericContextParameterInferredBoundMismatch.kt")
             fun testGenericContextParameterInferredBoundMismatch() {
                 runTest("../../../idea/tests/testData/quickfix/contextParameter/addNameToContextArgument/genericContextParameterInferredBoundMismatch.kt")
+            }
+
+            @Test
+            @TestMetadata("genericContextParameterInferredTwoBounds.kt")
+            fun testGenericContextParameterInferredTwoBounds() {
+                runTest("../../../idea/tests/testData/quickfix/contextParameter/addNameToContextArgument/genericContextParameterInferredTwoBounds.kt")
+            }
+
+            @Test
+            @TestMetadata("genericContextParameterInferredTwoBoundsMismatch.kt")
+            fun testGenericContextParameterInferredTwoBoundsMismatch() {
+                runTest("../../../idea/tests/testData/quickfix/contextParameter/addNameToContextArgument/genericContextParameterInferredTwoBoundsMismatch.kt")
             }
 
             @Test
