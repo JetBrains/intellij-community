@@ -26,13 +26,20 @@ internal class TerminalTypeAheadOutputModelControllerV3(
   private val predictionQueue: ArrayDeque<TerminalTypeAheadPrediction> = ArrayDeque()
   private var softRightBorder: TerminalLogicalPosition? = null
   private var lastConfirmedEpochId: Int = 0
-  private var activeEpochId: Int = 0
+  private var activeEpochId: Int = 1
   private var lastPredictionId: Int = 0
   private var lastShownPredictionId: Int = 0
   private var isPredictionSuspended: Boolean = false
 
   override fun type(string: String) {
-    handleTyping(string)
+    if (string.isEmpty() || isPredictionSuspended) return
+
+    if (string == "\n") {
+      handleEnter()
+    }
+    else {
+      handleTyping(string)
+    }
   }
 
   override fun backspace() {
@@ -52,9 +59,6 @@ internal class TerminalTypeAheadOutputModelControllerV3(
   }
 
   private fun handleTyping(string: String) {
-    if (string.isEmpty() || isPredictionSuspended) return
-
-    if (activeEpochId == 0) activeEpochId++
     val state = getLastLogicalState()
     if (state == null) {
       recordPrediction(null)
@@ -63,6 +67,24 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     val boundary = if (isAlternateBuffer) hardRightBorder?.copy(lineIndex = state.startPosition.lineIndex) else null
     val operations = TerminalTypeAheadOperations(state, boundary, isAlternateBuffer)
     recordPrediction(operations.predict(TerminalTypeAheadOperation.Insert(string)))
+  }
+
+  private fun handleEnter() {
+    if (isAlternateBuffer) {
+      recordPrediction(null)
+      return
+    }
+
+    val state = getLastLogicalState()
+    if (state == null) {
+      recordPrediction(null)
+      return
+    }
+
+    recordPrediction(state.copy(
+      text = state.text + '\n',
+      cursorPosition = TerminalLogicalPosition(state.startPosition.lineIndex + 1, 0),
+    ))
   }
 
   private fun recordPrediction(prediction: TerminalTypeAheadPrediction?) {
@@ -79,19 +101,18 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       appendPrediction(prediction)
     }
     else {
-      require(prediction.text.indexOf('\n', lineBreakIndex + 1) == -1)
-      val nextLinePosition = TerminalLogicalPosition(prediction.startPosition.lineIndex + 1, 0)
-      appendPrediction(prediction.copy(
-        text = prediction.text.substring(0, lineBreakIndex),
-        cursorPosition = nextLinePosition,
-      ))
-      activeEpochId++
-      if (lineBreakIndex < prediction.text.lastIndex) {
+      require(lineBreakIndex == prediction.text.lastIndex)
+      if (isAlternateBuffer) {
         appendPrediction(prediction.copy(
-          startPosition = nextLinePosition,
-          text = prediction.text.substring(lineBreakIndex + 1),
+          text = prediction.text.dropLast(1),
         ))
       }
+      else {
+        appendPrediction(prediction)
+      }
+      activeEpochId++
+      softRightBorder = null
+      isPredictionSuspended = true
     }
     applyPredictions()
   }
