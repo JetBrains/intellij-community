@@ -58,11 +58,25 @@ internal class TerminalTypeAheadOperations(
   }
 
   private fun backspace(): TerminalTypeAheadPrediction? {
-    TODO()
+    if (cursorOffset == 0) return null
+
+    val lineText = state.text.padEnd(cursorOffset)
+    // Move back by one code point to avoid splitting a UTF-16 surrogate pair.
+    val deletionStartOffset = Character.offsetByCodePoints(lineText, cursorOffset, -1)
+    val newCursorColumn = startPosition.columnIndex + deletionStartOffset
+    val resultText = lineText.removeRange(deletionStartOffset, cursorOffset)
+
+    return createPrediction(resultText, newCursorColumn.toLong())
   }
 
   private fun delete(): TerminalTypeAheadPrediction? {
-    TODO()
+    if (cursorOffset >= state.text.length) return null
+
+    // Move forward by one code point to avoid splitting a UTF-16 surrogate pair.
+    val deletionEndOffset = Character.offsetByCodePoints(state.text, cursorOffset, 1)
+    val resultText = state.text.removeRange(cursorOffset, deletionEndOffset)
+
+    return createPrediction(resultText, cursorPosition.columnIndex.toLong())
   }
 
   private fun canPredict(): Boolean {
