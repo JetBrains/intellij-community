@@ -733,6 +733,24 @@ abstract class KotlinFirJoinLinesTestGenerated {
         }
 
         @Test
+        @TestMetadata("multiLineBodyElse.kt")
+        fun testMultiLineBodyElse() {
+            runTest("../../idea/tests/testData/joinLines/whenEntry/multiLineBodyElse.kt")
+        }
+
+        @Test
+        @TestMetadata("multiLineBodyIn.kt")
+        fun testMultiLineBodyIn() {
+            runTest("../../idea/tests/testData/joinLines/whenEntry/multiLineBodyIn.kt")
+        }
+
+        @Test
+        @TestMetadata("multiLineBodyIs.kt")
+        fun testMultiLineBodyIs() {
+            runTest("../../idea/tests/testData/joinLines/whenEntry/multiLineBodyIs.kt")
+        }
+
+        @Test
         @TestMetadata("noSubject.kt")
         fun testNoSubject() {
             runTest("../../idea/tests/testData/joinLines/whenEntry/noSubject.kt")
