@@ -448,6 +448,7 @@ public class InjectedLanguageUtilBase {
     if (injected == null) {
       injected = ((UserDataHolderEx)hostPsiFile).putUserDataIfAbsent(INJECTED_DOCS_KEY, ContainerUtil.createConcurrentList());
     }
+    reattachDetachedInjectedDocuments(hostPsiFile, injected);
     return (ConcurrentList<DocumentWindow>)injected;
   }
 
@@ -480,8 +481,7 @@ public class InjectedLanguageUtilBase {
     injectedFile.putUserData(REPLACED_INJECTED_FILE_KEY, Boolean.TRUE);
     Set<DocumentWindow> replaced = hostPsiFile.getUserData(REPLACED_DOCS_KEY);
     if (replaced == null) {
-      replaced = ((UserDataHolderEx)hostPsiFile).putUserDataIfAbsent(
-        REPLACED_DOCS_KEY, Collections.newSetFromMap(ConcurrentCollectionFactory.createConcurrentWeakIdentityMap()));
+      replaced = ((UserDataHolderEx)hostPsiFile).putUserDataIfAbsent(REPLACED_DOCS_KEY, createWeakIdentitySet());
     }
     replaced.add(documentWindow);
   }
@@ -516,8 +516,43 @@ public class InjectedLanguageUtilBase {
     }
   }
 
-  static void clearCachedInjectedFragmentsForFile(@NotNull PsiFile file) {
-    file.putUserData(INJECTED_DOCS_KEY, null);
+  private static final Key<Set<DocumentWindow>> DETACHED_DOCS_KEY = Key.create("DETACHED_DOCS_KEY");
+
+  /**
+   * Moves the cached injected documents of {@code file} into a weak set, so that the host file keeps only the windows that other objects use.
+   * The next {@link #getCachedInjectedDocuments} moves the windows that are still alive back.
+   * So the commit still reparses them, and a new overlapping injection still replaces them.
+   */
+  static void detachCachedInjectedDocuments(@NotNull PsiFile file) {
+    synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
+      List<DocumentWindow> injected = file.getUserData(INJECTED_DOCS_KEY);
+      if (injected == null || injected.isEmpty()) return;
+      Set<DocumentWindow> detached = file.getUserData(DETACHED_DOCS_KEY);
+      if (detached == null) {
+        detached = ((UserDataHolderEx)file).putUserDataIfAbsent(DETACHED_DOCS_KEY, createWeakIdentitySet());
+      }
+      detached.addAll(injected);
+      file.putUserData(INJECTED_DOCS_KEY, null);
+    }
+  }
+
+  private static void reattachDetachedInjectedDocuments(@NotNull PsiFile hostPsiFile, @NotNull List<DocumentWindow> injected) {
+    Set<DocumentWindow> detached = hostPsiFile.getUserData(DETACHED_DOCS_KEY);
+    if (detached == null || detached.isEmpty()) return;
+    synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
+      // a concurrent detachCachedInjectedDocuments can drop the list after the read of the caller, so keep the windows for the next read
+      if (hostPsiFile.getUserData(INJECTED_DOCS_KEY) != injected) return;
+      for (DocumentWindow window : List.copyOf(detached)) {
+        if (!ContainerUtil.exists(injected, cached -> cached == window)) {
+          injected.add(window);
+        }
+      }
+      detached.clear();
+    }
+  }
+
+  private static @NotNull Set<DocumentWindow> createWeakIdentitySet() {
+    return Collections.newSetFromMap(ConcurrentCollectionFactory.createConcurrentWeakIdentityMap());
   }
 
   @ApiStatus.Internal
@@ -543,6 +578,10 @@ public class InjectedLanguageUtilBase {
             if (cachedInjectedDocument == documentWindow) {
               cachedInjectedDocuments.remove(i);
             }
+          }
+          Set<DocumentWindow> detached = hostFile.getUserData(DETACHED_DOCS_KEY);
+          if (detached != null) {
+            detached.remove(documentWindow);
           }
         }
       }
