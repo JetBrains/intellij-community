@@ -180,7 +180,7 @@ internal class TerminalTestFixture(
 
   /**
    * Types [text] char by char. After each char, waits until the char is at the old cursor offset and the cursor is after it.
-   * A wrapped line stays one logical line in the output model, so the check also works at the right margin.
+   * At the right margin, the cursor can move past a line break, because ConPTY does not mark the wrapped row.
    */
   suspend fun type(text: String) {
     for (char in text) {
@@ -198,7 +198,7 @@ internal class TerminalTestFixture(
   }
 
   private fun TerminalOutputModel.hasTypedChar(char: Char, offset: TerminalOffset): Boolean {
-    return cursorOffset == offset + 1L && endOffset >= cursorOffset && getText(offset, cursorOffset).single() == char
+    return cursorOffset > offset && endOffset > offset && getText(offset, offset + 1L).single() == char
   }
 
   private fun typeChar(keyChar: Char) {
