@@ -22,14 +22,13 @@ import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceIterator
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceStyle
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.lexesHunkCode
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.remapStyles
 import com.intellij.platform.vcs.patch.shared.highlighting.syntax.PatchSyntaxHighlighter
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.platform.vcs.patch.lang.lexer.PatchLexer
 import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
-import java.util.Collections
-import java.util.IdentityHashMap
 
 /**
  * Colors a patch file in the editor: the structure of the patch and the code in the hunks.
@@ -117,9 +116,7 @@ class PatchEditorHighlighter(
 
   private val languageHighlighters = LanguageHighlighters(project, scheme)
 
-  private val sideCache = HunkSection.SideCache()
-
-  private val sectionLexer = SectionLexer(languageHighlighters, sideCache, coloring::backgroundKeyOf)
+  private val sectionLexer = SectionLexer(languageHighlighters, coloring::backgroundKeyOf)
 
   private var visitedOldSegmentCount = 0
 
@@ -139,7 +136,7 @@ class PatchEditorHighlighter(
   /** The number of hunk sides that the language highlighters lexed since the creation of the highlighter. */
   @get:TestOnly
   val lexedSides: Int
-    get() = sideCache.lexedSides
+    get() = languageHighlighters.sideCache.lexedSides
 
   /** The number of old segments that the walks visited to find an old body, since the creation of the highlighter. */
   @get:TestOnly
@@ -220,7 +217,7 @@ class PatchEditorHighlighter(
    */
   override fun setColorScheme(scheme: EditorColorsScheme) {
     this.scheme = scheme
-    remap(segments, scheme)
+    remapStyles(segments.asSequence().flatMap { it.pieces }, scheme)
     val client = client
     if (client != null && !ApplicationManager.getApplication().isHeadlessEnvironment) {
       UIUtil.invokeLaterIfNeeded { client.repaint(0, client.document.textLength) }
@@ -257,11 +254,7 @@ class PatchEditorHighlighter(
   @Synchronized
   private fun rebuild(text: CharSequence, event: DocumentEvent?, reuse: Boolean, cancellable: Boolean = false) {
     val scheme = scheme
-    if (languageHighlighters.scheme !== scheme) {
-      languageHighlighters.scheme = scheme
-      languageHighlighters.clear()
-      sideCache.clear()
-    }
+    languageHighlighters.useScheme(scheme)
     val oldText = this.text
     val oldSegments = if (reuse) segments else emptyList()
     val withLanguage = lexesHunkCode(text)
@@ -303,21 +296,12 @@ class PatchEditorHighlighter(
     }
     segments = newSegments
     // setColorScheme writes the scheme and then reads the segments, so one of the two remaps the new segments.
-    if (this.scheme !== scheme) remap(newSegments, this.scheme)
+    if (this.scheme !== scheme) remapStyles(newSegments.asSequence().flatMap { it.pieces }, this.scheme)
     fontFamilies = languageHighlighters.fontFamilies
     val client = client
     if (client != null && !ApplicationManager.getApplication().isHeadlessEnvironment) {
       val length = text.length
       UIUtil.invokeLaterIfNeeded { client.repaint(restartStart, length) }
-    }
-  }
-
-  private fun remap(segments: List<Segment>, scheme: EditorColorsScheme) {
-    val styles = Collections.newSetFromMap(IdentityHashMap<PieceStyle, Boolean>())
-    for (segment in segments) {
-      for (piece in segment.pieces) {
-        if (styles.add(piece.style)) piece.style.remap(scheme)
-      }
     }
   }
 }

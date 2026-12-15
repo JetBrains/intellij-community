@@ -19,9 +19,18 @@ import com.intellij.util.PathUtil
  * A cached highlighter holds at most the text of the last side that it lexed, see [HunkSection.SideCache].
  * The cache keeps the [MAX_SIZE] file names that were used last, so a patch of many files does not keep a highlighter for each.
  * The key is the file name and not the file type, because one TextMate file type gives a different highlighter for each extension.
+ * [sideCache] holds the sides that these highlighters lexed last, and [useScheme] drops both caches for a new scheme.
+ * The patch editor, the patch fences and the diff viewers share this policy.
  * The cache is not thread-safe. Use it under the lock of its owner.
  */
-internal class LanguageHighlighters(private val project: Project?, var scheme: EditorColorsScheme) {
+internal class LanguageHighlighters(private val project: Project?, scheme: EditorColorsScheme) {
+  /** The scheme of the cached highlighters. */
+  var scheme: EditorColorsScheme = scheme
+    private set
+
+  /** The sides of the last section that these highlighters lexed. */
+  val sideCache: HunkSection.SideCache = HunkSection.SideCache()
+
   private val highlighters = object : LinkedHashMap<String, EditorHighlighter?>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<String, EditorHighlighter?>): Boolean = size > MAX_SIZE
   }
@@ -41,9 +50,13 @@ internal class LanguageHighlighters(private val project: Project?, var scheme: E
     return highlighter
   }
 
-  fun clear() {
+  /** Drops the cached highlighters and sides when [scheme] is another scheme, because a highlighter keeps its scheme. */
+  fun useScheme(scheme: EditorColorsScheme) {
+    if (this.scheme === scheme) return
+    this.scheme = scheme
     highlighters.clear()
     families.clear()
+    sideCache.clear()
   }
 
   private companion object {

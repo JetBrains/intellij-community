@@ -5,7 +5,6 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.vcs.changes.patch.PatchFileType
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkSection
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.LanguageHighlighters
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.codeFileName
@@ -108,7 +107,7 @@ class PatchStructureConsistencyTest {
   private fun walkerParts(text: String): List<Part> = timeoutRunBlocking(1.minutes) {
     readAction {
       val scheme = EditorColorsManager.getInstance().globalScheme
-      val sectionLexer = SectionLexer(LanguageHighlighters(null, scheme), HunkSection.SideCache())
+      val sectionLexer = SectionLexer(LanguageHighlighters(null, scheme))
       val walker = StructureWalker(text, PieceListBuilder(scheme), "", OldBodiesByKey(emptyList()), true, false, sectionLexer)
       walker.walk(0, WalkerState.INITIAL, null)
       walker.segments.mapNotNull { segment ->

@@ -16,7 +16,6 @@ import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
  */
 internal class SectionLexer(
   private val languageHighlighters: LanguageHighlighters,
-  private val sideCache: HunkSection.SideCache,
   private val backgroundKeyOf: (HunkLineKind) -> TextAttributesKey? = { PatchHighlighterColors.keyOf(it) },
 ) {
   /** The number of hunk sections that this lexer lexed. */
@@ -29,7 +28,8 @@ internal class SectionLexer(
     lexedSections++
     val builder = rebuildBuilder.newSection()
     val highlighter = fileName?.let { languageHighlighters.get(it) }
-    HunkSection(text, section.items, section.unified, cancellable, sideCache).addPieces(builder, highlighter, backgroundKeyOf)
+    HunkSection(text, section.items, section.unified, cancellable, languageHighlighters.sideCache)
+      .addPieces(builder, highlighter, backgroundKeyOf)
     return builder.pieces.map { Piece(it.start - start, it.end - start, it.tokenType, it.style) }
   }
 }

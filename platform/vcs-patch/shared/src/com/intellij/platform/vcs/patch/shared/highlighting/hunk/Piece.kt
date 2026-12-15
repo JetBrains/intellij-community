@@ -8,6 +8,8 @@ import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
 import com.intellij.psi.tree.IElementType
 import org.jetbrains.annotations.ApiStatus
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /**
  * A contiguous range of the text with one token type and one [style].
@@ -78,5 +80,16 @@ class PieceStyle(
       keys.size == 1 && keys[0] == PatchHighlighterColors.CONTEXT_LINE -> PatchHighlighterColors.contextLineAttributes(scheme)
       else -> LayeredTextAttributes.create(scheme, keys)
     }
+  }
+}
+
+/**
+ * Remaps the style of each of [pieces] to [scheme], once for each style, see [PieceStyle.remap].
+ * A highlighter calls it for a new scheme in place of a new lex.
+ */
+internal fun remapStyles(pieces: Sequence<Piece>, scheme: EditorColorsScheme) {
+  val styles = Collections.newSetFromMap(IdentityHashMap<PieceStyle, Boolean>())
+  for (piece in pieces) {
+    if (styles.add(piece.style)) piece.style.remap(scheme)
   }
 }
