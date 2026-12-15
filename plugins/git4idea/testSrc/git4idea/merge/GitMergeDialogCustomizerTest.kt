@@ -322,7 +322,7 @@ internal class GitMergeDialogCustomizerTest {
 
   // IJPL-253755: the rebase onto branch must never be read from MERGE_MSG. During a rebase git writes the replayed
   // commit message to MERGE_MSG, so a branch quoted there is unrelated to the onto branch. This guards
-  // resolveRebaseOntoBranch against gaining the MERGE_MSG tie-breaker that the merge path uses.
+  // resolveRebaseOntoRef against gaining the MERGE_MSG tie-breaker that the merge path uses.
   @Test
   fun `test rebase onto branch is not resolved from merge message`(): Unit = with(context) {
     val f = file("f.txt")

@@ -48,9 +48,12 @@ private val FETCH_HEAD_FOR_MERGE_PATTERN = Regex("[0-9a-f]+\t\t(.+)")
 // git@example.com:repo becomes example.com:repo. A local path such as C:\me@corp\repo keeps its "@".
 private val URL_USER_INFO_PATTERN = Regex("^(?:([a-zA-Z0-9+.-]+://)[^/@]*@|[^/:@]*@(?=[^/:]*:))")
 
-internal data class RefInfo(val hash: Hash, @NlsSafe val branchName: String?) {
+/**
+ * The incoming commit of a merge or a rebase, and the name of the ref that points at it.
+ */
+internal data class RefInfo(val hash: Hash, @NlsSafe val refName: String?) {
   @NlsSafe
-  val presentable: String = branchName ?: hash.toShortString()
+  val presentable: String = refName ?: hash.toShortString()
 }
 
 /**
@@ -73,7 +76,7 @@ internal sealed interface RecordedRef {
  * git records the ref that the user merged in MERGE_MSG, for example `Merge remote-tracking branch 'origin/main'`.
  * The commit hash cannot identify that ref when other refs share the commit, so this ref comes first.
  */
-internal fun resolveMergeBranch(repository: GitRepository): RefInfo? {
+internal fun resolveMergeRef(repository: GitRepository): RefInfo? {
   val mergeHead = tryResolveRef(repository, MERGE_HEAD) ?: return null
   val message = GitMergeCommitMessageReader.getInstance(repository.project).read(repository)
   return resolveRefName(repository, mergeHead, message?.let(::parseMergeMessageRefs).orEmpty())
@@ -84,7 +87,7 @@ internal fun resolveMergeBranch(repository: GitRepository): RefInfo? {
  *
  * The onto ref that git recorded comes first, then the upstream branch of the current branch.
  */
-internal fun resolveRebaseOntoBranch(repository: GitRepository): RefInfo? {
+internal fun resolveRebaseOntoRef(repository: GitRepository): RefInfo? {
   val ontoHash = GitRebaseUtils.getOntoHash(repository.project, repository.root) ?: return null
   val repo = GitRepositoryManager.getInstance(repository.project).getRepositoryForRoot(repository.root) ?: return null
   // MERGE_MSG holds the replayed commit message, so it would mislabel the onto ref.
