@@ -14,7 +14,6 @@ import com.intellij.openapi.editor.impl.softwrap.SoftWrapsStorage;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -23,7 +22,7 @@ import java.util.List;
 public final class CachingSoftWrapDataMapper implements SoftWrapParsingListener, Dumpable {
   private static final Logger LOG = Logger.getInstance(CachingSoftWrapDataMapper.class);
 
-  private final List<SoftWrapEx> myAffectedByUpdateSoftWraps = new ArrayList<>();
+  private List<SoftWrapEx> myAffectedByUpdateSoftWraps = List.of(); // hidden in the storage during a reparse
   private final EditorEx myEditor;
   private final SoftWrapsStorage myStorage;
   private final @NotNull SoftWrapChangeNotifier mySoftWrapChangeNotifier;
@@ -79,10 +78,9 @@ public final class CachingSoftWrapDataMapper implements SoftWrapParsingListener,
 
   @Override
   public void onRegionReparseStart(@NotNull IncrementalCacheUpdateEvent event) {
-    int startOffset = event.getStartOffset();
-
-    myAffectedByUpdateSoftWraps.clear();
-    myAffectedByUpdateSoftWraps.addAll(myStorage.removeStartingFrom(startOffset + (myPreserveStartOffsetSoftWrap ? 1 : 0)));
+    int hideOffset = event.getStartOffset() + (myPreserveStartOffsetSoftWrap ? 1 : 0);
+    dropAffectedSoftWraps();
+    myAffectedByUpdateSoftWraps = myStorage.hideStartingFrom(hideOffset);
   }
 
   @Override
@@ -92,7 +90,7 @@ public final class CachingSoftWrapDataMapper implements SoftWrapParsingListener,
 
   @Override
   public void reset() {
-    myAffectedByUpdateSoftWraps.clear();
+    dropAffectedSoftWraps();
   }
 
   /**
@@ -122,14 +120,15 @@ public final class CachingSoftWrapDataMapper implements SoftWrapParsingListener,
       }
     }
     if (firstIndex >= 0) {
-      List<SoftWrapEx> updated = myAffectedByUpdateSoftWraps.subList(firstIndex, myAffectedByUpdateSoftWraps.size());
       SoftWrapEx lastSoftWrap = myStorage.getLast();
-      if (lastSoftWrap != null && lastSoftWrap.getStart() >= updated.getFirst().getStart()) {
+      if (lastSoftWrap != null && lastSoftWrap.getStart() >= myAffectedByUpdateSoftWraps.get(firstIndex).getStart()) {
         LOG.error("Invalid soft wrap recalculation", new Attachment("state.txt", myEditor.getSoftWrapModel().toString()));
       }
-      myStorage.addAll(updated);
+      myStorage.showHidden(firstIndex);
+    } else {
+      myStorage.dropHidden();
     }
-    myAffectedByUpdateSoftWraps.clear();
+    myAffectedByUpdateSoftWraps = List.of();
     if (softWrapsChanged) {
       mySoftWrapChangeNotifier.notifySoftWrapsChanged();
     }
@@ -155,5 +154,10 @@ public final class CachingSoftWrapDataMapper implements SoftWrapParsingListener,
    */
   public void setPreserveStartOffsetSoftWrap(boolean preserve) {
     myPreserveStartOffsetSoftWrap = preserve;
+  }
+
+  private void dropAffectedSoftWraps() {
+    myStorage.dropHidden();
+    myAffectedByUpdateSoftWraps = List.of();
   }
 }

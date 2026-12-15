@@ -2,6 +2,8 @@
 package com.intellij.openapi.editor.impl.softwrap;
 
 import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.FoldRegion;
 import com.intellij.openapi.editor.SoftWrap;
@@ -37,6 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestApplication
 public class SoftWrapTest {
   private static final int CHAR_WIDTH = EditorModelFixture.TEST_CHAR_WIDTH;
+  private static final String WRAPPED_LINE = "aaaa bbbb cccc dddd eeee ffff\n"; // longer than the 10 characters of the editor
+  private static final int WRAPPED_LINE_COUNT = 12;
 
   @SuppressWarnings("deprecation")
   private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
@@ -150,6 +154,43 @@ public class SoftWrapTest {
       assertEquals(wrapOffset, editor.logicalPositionToOffset(editor.xyToLogicalPosition(new Point(CHAR_WIDTH / 2 - 1, y))));
       assertEquals(wrapOffset + 1, editor.logicalPositionToOffset(editor.xyToLogicalPosition(new Point(CHAR_WIDTH / 2 + 1, y))));
     });
+  }
+
+  @Test
+  public void testFoldBatchGivesTheSoftWrapsOfAFullRecalculation() {
+    myFixture.runTest(() -> {
+      Editor editor = initWrappedText(WRAPPED_LINE.repeat(WRAPPED_LINE_COUNT), true, false);
+      myFixture.foldOccurrences("bbbb", ".");
+      assertSoftWrapsOfFullRecalculation(editor);
+    });
+  }
+
+  @Test
+  public void testTypingAfterFoldsGivesTheSoftWrapsOfAFullRecalculation() {
+    myFixture.runTest(() -> {
+      Editor editor = initWrappedText(WRAPPED_LINE.repeat(WRAPPED_LINE_COUNT), true, false);
+      myFixture.foldOccurrences("bbbb", ".");
+      softWrapOffsets(editor);
+      Document document = editor.getDocument();
+      int deletionStart = WRAPPED_LINE.length() * 7 + WRAPPED_LINE.indexOf("cccc");
+      int insertionOffset = WRAPPED_LINE.length() * 3 + 2;
+      WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> {
+        document.deleteString(deletionStart, deletionStart + "cccc ".length());
+        document.insertString(insertionOffset, "xxxx yyyy ");
+      });
+      assertSoftWrapsOfFullRecalculation(editor);
+    });
+  }
+
+  /**
+   * Checks that the soft wraps of the editor are the soft wraps of a full recalculation.
+   */
+  private static void assertSoftWrapsOfFullRecalculation(Editor editor) {
+    List<Integer> incremental = softWrapOffsets(editor);
+    ((SoftWrapModelImpl)editor.getSoftWrapModel()).getApplianceManager().recalculateAll("test");
+    List<Integer> full = softWrapOffsets(editor);
+    assertTrue(full.size() > WRAPPED_LINE_COUNT, "Too few soft wraps: " + full);
+    assertEquals(full, incremental);
   }
 
   /**
