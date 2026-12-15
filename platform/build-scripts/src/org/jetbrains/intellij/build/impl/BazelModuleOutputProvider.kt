@@ -266,10 +266,6 @@ class BazelModuleOutputProvider(
     return jars
   }
 
-  fun findPluginDistributionTargetDescription(mainModuleName: String) : BazelTargetsInfo.PluginDistributionTargetDescription? {
-    return state.bazelTargetsMap.pluginDistributionTargets[mainModuleName]
-  }
-
   /**
    * The output roots of a module, as [getModuleOutputRoots] gives them. An absent jar goes into [missing], and the caller
    * reports all absent jars of its request at once.

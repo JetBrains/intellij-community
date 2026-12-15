@@ -8,14 +8,26 @@ load("//build:bazel_targets_json.bzl", "BAZEL_TARGETS_JSON_COMMUNITY")
 def _or_empty(value):
     return [] if value == None else value
 
-def _community_build_target_impl(name, **kwargs):
+def _plugin_set_data(name, plugin_set):
+    """Declares the filegroups of the output groups of `plugin_set`, and gives the data and the JVM flags for them."""
+    if plugin_set == None:
+        return struct(data = [], jvm_flags = [])
+    native.filegroup(name = name + "_plugin_distributions", srcs = [plugin_set], output_group = "plugin_distributions")
+    native.filegroup(name = name + "_plugin_set_json", srcs = [plugin_set], output_group = "plugin_distributions_json")
+    return struct(
+        data = [":%s_plugin_distributions" % name, ":%s_plugin_set_json" % name],
+        jvm_flags = ["-Dintellij.build.plugin.set.json.file=$(rlocationpath :%s_plugin_set_json)" % name],
+    )
+
+def _community_build_target_impl(name, plugin_set, **kwargs):
     args = {key: value for key, value in kwargs.items() if value != None}
     args["add_opens"] = INTELLIJ_ADD_OPENS + _or_empty(kwargs.get("add_opens"))
-    args["data"] = ["@community//build:all_community_targets", BAZEL_TARGETS_JSON_COMMUNITY] + _or_empty(kwargs.get("data"))
+    plugin_set_data = _plugin_set_data(name, plugin_set)
+    args["data"] = ["@community//build:all_community_targets", BAZEL_TARGETS_JSON_COMMUNITY] + plugin_set_data.data + _or_empty(kwargs.get("data"))
     args["jvm_flags"] = [
         "-Xmx512m",
         "-Dintellij.build.bazel.targets.json.file=$(rlocationpath %s)" % BAZEL_TARGETS_JSON_COMMUNITY,
-    ] + _or_empty(kwargs.get("jvm_flags"))
+    ] + plugin_set_data.jvm_flags + _or_empty(kwargs.get("jvm_flags"))
     java_binary(name = name, **args)
 
 # Keep in sync with `ultimate_build_target` in `build/ultimate_build_target.bzl` of the ultimate repository.
@@ -28,5 +40,11 @@ community_build_target = macro(
         "add_opens": attr.string_list(doc = "Additional Java packages to open."),
         "data": attr.label_list(doc = "Additional runtime data."),
         "jvm_flags": attr.string_list(doc = "Additional JVM flags."),
+        "plugin_set": attr.label(
+            configurable = False,
+            doc = """An `ij_plugin_set` or `ij_plugin_set_for_platforms` target.
+            The binary gets its distributions and their JSON file in `data`, and the `intellij.build.plugin.set.json.file` property
+            gives the rlocation path of the JSON file. Without this attribute, Bazel builds no plugin distribution for the binary.""",
+        ),
     },
 )

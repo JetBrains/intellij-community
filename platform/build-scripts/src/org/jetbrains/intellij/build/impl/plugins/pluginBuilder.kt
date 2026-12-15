@@ -58,7 +58,7 @@ internal fun buildPlugins(
   val scrambleTool = context.proprietaryBuildTools.scrambleTool
   val isScramblingSkipped = layoutOnly || context.options.buildStepsToSkip.contains(BuildOptions.SCRAMBLING_STEP)
 
-  val (pluginsBuildInProcess, pluginsBuildByBazel) = partitionPluginsByBuildingMethod(plugins, context)
+  val (pluginsBuildInProcess, pluginsBuildByBazel) = partitionPluginsByBuildingMethod(plugins, os, arch, context)
 
   val resultsForPluginsBuiltInProcess = pluginsBuildInProcess.mapConcurrent { pluginLayout ->
     buildPlugin(
@@ -78,7 +78,7 @@ internal fun buildPlugins(
     )
   }
 
-  val resultsForPluginsBuiltByBazel = buildPluginsByBazel(pluginsBuildByBazel, targetDir, descriptorCacheContainer, searchableOptionSet, context, pluginBuilt = pluginBuilt)
+  val resultsForPluginsBuiltByBazel = buildPluginsByBazel(pluginsBuildByBazel, os, arch, targetDir, descriptorCacheContainer, searchableOptionSet, context, pluginBuilt = pluginBuilt)
   val results = (resultsForPluginsBuiltInProcess + resultsForPluginsBuiltByBazel.map { it to null }).sortedBy { it.first.mainModule }
 
   val scrambleTasks = results.mapNotNull { it.second }

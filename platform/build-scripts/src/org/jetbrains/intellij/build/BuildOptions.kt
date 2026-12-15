@@ -557,10 +557,18 @@ data class BuildOptions(
   var generateRuntimeModuleRepository: Boolean = getBooleanProperty("intellij.build.generate.runtime.module.repository", true)
 
   /**
-   * If the option is set to `true`, plugins with `plugin.xml` marked with `BUILD_USING_BAZEL_MARKER` in a comment will be built by Bazel
+   * If the option is set to `true`, the build takes from Bazel each plugin that has a `distDirectory` in [pluginSetJsonFile].
    */
   @Internal
   var buildPluginsByBazel: Boolean = getBooleanProperty("intellij.build.build.plugins.by.bazel", false)
+
+  /**
+   * The rlocation path of the JSON file with the plugin distributions of an `ij_plugin_set` target.
+   * The `plugin_set` attribute of the build target sets it.
+   * This option is used only if [buildPluginsByBazel] is set to `true`.
+   */
+  @Internal
+  var pluginSetJsonFile: String? = System.getProperty("intellij.build.plugin.set.json.file")
 
   /**
    * Specifies a prefix to use when looking for an artifact of a [org.jetbrains.intellij.build.JetBrainsRuntimeDistribution] to be bundled with distributions.
