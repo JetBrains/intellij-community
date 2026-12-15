@@ -8,8 +8,8 @@
   and writes a JUnit report of the class `unused_code`: the case `answer_is_complete` fails when accio gives no
   complete answer, and each declaration that accio lists is a failed case. The flag `//tools/code-gates:unused` turns
   it on; it is off by default.
-- `accio_check_test` fails on each violation of the rules file of the repository, `.accio/rules.toml`. It runs the same
-  binary, which runs `accio check` over the directory of the system. It writes a JUnit report of the class
+- `accio_check_test` fails on each violation of the rules file of the system, `code-rules.toml` in its directory. It
+  runs the same binary, which runs `accio check --rules` over the directory of the system. It writes a JUnit report of the class
   `code_rules`: the case `answer_is_complete` fails when accio gives no complete answer on a full index, and each file
   and rule with violations is a failed case. It has the tag `manual`, so only its label or `code-gates.cmd` runs it.
 
@@ -216,7 +216,8 @@ def accio_check_test(
         tags = [],
         **kwargs):
     """Declares a test that fails on each violation that `accio check` finds under the directory of `anchor`, with the
-    rules file of the repository, `.accio/rules.toml`.
+    rules file of the system, `code-rules.toml` in the directory of `anchor`. A system without the file fails the case
+    `answer_is_complete`.
 
     The test reads the checkout that holds `anchor` and an accio index outside the sandbox, so it gets the tags
     `external` and `no-sandbox`. The JUnit report has the form of a Rust test: the suite is the label of the target,
@@ -270,7 +271,7 @@ def code_gates(
       name: the name of the system, the prefix of the targets.
       facts: the facts file of the system, `code-gates.json` in its directory: the guide sentences, the scopes and the
         languages of the copy-paste and the unused tests, and the closure and the gate of the CI index.
-      code_rules: declare the accio check of the rules of `.accio/rules.toml`.
+      code_rules: declare the accio check of the rules of `code-rules.toml` in the directory of the system.
       duplicate_code_name: the name of the copy-paste test instead of `<name>-duplicate-code_test`, so an older
         target keeps its name and its history.
       target_compatible_with: the constraints of the copy-paste test.

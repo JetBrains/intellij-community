@@ -1,11 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 //! The runner of `accio_check_test` (`defs.bzl`): a Bazel test that fails on each violation of the rules file of the
-//! repository, `.accio/rules.toml`.
+//! system, [`RULES_FILE_NAME`] in its directory, such as `plugins/air/code-rules.toml`.
 //!
-//! The test runs `accio check` over the directory of the system. Each file and rule with violations is a failed case
-//! named `<path> <rule>`, and each file with marker faults is a failed case named `<path> marker-fault`. A name holds no
-//! line, so a case keeps its history and its mute on CI while the code above it moves. The case of the answer,
+//! The test runs `accio check --rules <rules file>` over the directory of the system; a system without a rules file
+//! fails the case of the answer. Each file and rule with violations is a failed case named `<path> <rule>`, and each
+//! file with marker faults is a failed case named `<path> marker-fault`. A name holds no line, so a case keeps its
+//! history and its mute on CI while the code above it moves. The case of the answer,
 //! [`ANSWER_CASE`], fails when accio gives no answer, an answer that is not complete, or an answer from an index that is
 //! not full, see [`answer_failure`]. Each rule that reads no file of the tree is a failed case named `<rule> rule-fault`.
 //! A site that the type index did not decide fails no case: the test prints the count of each rule.
@@ -20,6 +21,7 @@
 //! index fails the case of the answer. The test needs the `CARGO_HOME` and the `RUST_SRC_PATH` of the index build too.
 
 use crate::accio::{Accio, RuleInput};
+use crate::facts::RULES_FILE_NAME;
 use crate::unused::failed_case;
 use crate::{Case, finish, suite_name, test_target};
 use serde::Deserialize;
@@ -183,10 +185,26 @@ pub(crate) fn run() -> Result<bool, Box<dyn Error>> {
     Ok(finish(&suite_name(test_target(), CLASS), CLASS, &cases)?)
 }
 
-/// The cases of the check of the directory `system`. The line of the undecided sites goes to the standard output.
+/// The cases of the check of the directory `system` by its rules file. The line of the undecided sites goes to the
+/// standard output.
 pub(crate) fn check_cases(accio: &Accio, system: &Path, guide: &str) -> Vec<Case> {
+    let rules = system.join(RULES_FILE_NAME);
+    let rules_name = rules
+        .strip_prefix(&accio.root)
+        .unwrap_or(&rules)
+        .display()
+        .to_string()
+        .replace('\\', "/");
+    if !rules.is_file() {
+        return vec![failed_case(
+            ANSWER_CASE,
+            format!("The system has no rules file {rules_name}: the accio check reads the rules of the system there."),
+        )];
+    }
     let args = [
         "check".to_owned(),
+        "--rules".to_owned(),
+        rules.display().to_string(),
         "--scope".to_owned(),
         system.display().to_string(),
         "--limit".to_owned(),
@@ -195,7 +213,7 @@ pub(crate) fn check_cases(accio: &Accio, system: &Path, guide: &str) -> Vec<Case
         "json".to_owned(),
     ];
     let checked = match accio.ask(&args, &[FAILED_CHECK_EXIT, NO_VERDICT_EXIT]) {
-        Ok(json) => cases_of(&json, guide),
+        Ok(json) => cases_of(&json, guide, &rules_name),
         Err(error) => return vec![failed_case(ANSWER_CASE, error.to_string())],
     };
     if let Some(undecided) = checked.undecided {
@@ -207,8 +225,8 @@ pub(crate) fn check_cases(accio: &Accio, system: &Path, guide: &str) -> Vec<Case
 /// The cases of an answer of `accio check --format json`. The case [`ANSWER_CASE`] fails as [`answer_failure`] says.
 /// Each file and rule with violations is a failed case named `<path> <rule>`, which lists each violation with its line.
 /// Each file with marker faults is a failed case named `<path> marker-fault`. Each rule fault is a failed case named
-/// `<rule> rule-fault`.
-pub(crate) fn cases_of(json: &str, guide: &str) -> Checked {
+/// `<rule> rule-fault`. `rules_name` is the path of the rules file that the failures name.
+pub(crate) fn cases_of(json: &str, guide: &str, rules_name: &str) -> Checked {
     let answer: Answer = match serde_json::from_str(json) {
         Ok(answer) => answer,
         Err(error) => {
@@ -231,10 +249,10 @@ pub(crate) fn cases_of(json: &str, guide: &str) -> Checked {
         violations.entry((hit.file.as_str(), hit.rule.as_str())).or_default().push(hit);
     }
     for ((file, rule), hits) in violations {
-        let mut failure = format!(
-            "The rule {rule} says: {}.",
-            messages.get(rule).copied().unwrap_or("see .accio/rules.toml")
-        );
+        let mut failure = match messages.get(rule) {
+            Some(message) => format!("The rule {rule} says: {message}."),
+            None => format!("The rule {rule} says: see {rules_name}."),
+        };
         append_guide(&mut failure, guide);
         for hit in hits {
             let _ = write!(failure, "\n{file}:{}: {}", hit.line, hit.what);
@@ -256,7 +274,7 @@ pub(crate) fn cases_of(json: &str, guide: &str) -> Checked {
     for fault in &answer.rule_faults {
         cases.push(failed_case(
             &format!("{} rule-fault", fault.rule),
-            format!("The rule {} of .accio/rules.toml: {}", fault.rule, fault.why),
+            format!("The rule {} of {rules_name}: {}", fault.rule, fault.why),
         ));
     }
     Checked {

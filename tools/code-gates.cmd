@@ -5,8 +5,8 @@ GOTO :CMDSCRIPT
 
 # `code-gates.cmd <system> [--changed [--base <commit>] | --unused | --check | --index]` - the code gates of a system
 # with no lock of Bazel: the copy-paste check by default, the copy-paste check of the change of the checkout with
-# `--changed`, the unused check with `--unused`, and the accio check of `.accio/rules.toml` with `--check`. `--index`
-# builds the accio index that CI gives to the accio tests, in the `ACCIO_HOME` of the build.
+# `--changed`, the unused check with `--unused`, and the accio check of the `code-rules.toml` of the system with
+# `--check`. `--index` builds the accio index that CI gives to the accio tests, in the `ACCIO_HOME` of the build.
 # `<system>` is the directory of a `code-gates.json`, relative to the checkout root, such as `plugins/air`.
 #
 # It starts the runner of the Bazel tests of `code_gates` (`community/tools/code-gates`) on its command line, so the

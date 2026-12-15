@@ -19,6 +19,10 @@ use std::path::Path;
 /// The name of the facts file in the directory of a system.
 pub(crate) const FILE_NAME: &str = "code-gates.json";
 
+/// The name of the rules file of the accio check in the directory of a system, such as `plugins/air/code-rules.toml`.
+/// A system with the check of the code rules has one; the root `.accio/rules.toml` belongs to no system.
+pub(crate) const RULES_FILE_NAME: &str = "code-rules.toml";
+
 /// The facts of one system.
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
@@ -37,7 +41,7 @@ pub(crate) struct Facts {
     /// The languages whose declarations the unused check reads, as `accio unused --lang` names them. Empty: every
     /// language. The check reads the `.properties` keys and the image variants under any list.
     pub(crate) unused_languages: Vec<String>,
-    /// One sentence that a failure of the accio check prints, such as the guide to the rules of `.accio/rules.toml`.
+    /// One sentence that a failure of the accio check prints, such as the guide to the rules of [`RULES_FILE_NAME`].
     pub(crate) check_guide: String,
     /// The languages of the files that the rules of the accio check read under the system, as `accio unused --lang`
     /// names them. Empty: every language. Only the gate of the prebuilt index reads the list, see [`Self::index_gate`].

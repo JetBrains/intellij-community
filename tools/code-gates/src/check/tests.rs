@@ -3,9 +3,10 @@
 use super::{ANSWER_CASE as CASE, CLASS, LIMIT, cases_of};
 use crate::tests::{failed, pairs, passed};
 const GUIDE: &str = "See the guide.";
+const RULES: &str = "plugins/air/code-rules.toml";
 
 fn cases(json: &str) -> Vec<(String, Option<String>)> {
-    pairs(cases_of(json, GUIDE).cases)
+    pairs(cases_of(json, GUIDE, RULES).cases)
 }
 
 /// An answer of a full index: the fields of the object `fields` replace those of a passed check with no site.
@@ -23,7 +24,7 @@ fn answer(fields: &str) -> String {
 
 #[test]
 fn a_passed_check_on_a_full_index_passes_its_one_case() {
-    let checked = cases_of(&answer(""), GUIDE);
+    let checked = cases_of(&answer(""), GUIDE, RULES);
     assert!(checked.undecided.is_none());
     assert_eq!(pairs(checked.cases), [passed(CASE)]);
 }
@@ -109,7 +110,7 @@ fn an_answer_that_is_not_complete_fails_unless_the_limit_cut_it() {
         )]
     );
     let cut = answer(&format!(r#""complete": false, "undecided": {}"#, LIMIT + 1));
-    assert_eq!(cases_of(&cut, GUIDE).cases[0].failure, None);
+    assert_eq!(cases_of(&cut, GUIDE, RULES).cases[0].failure, None);
 }
 
 #[test]
@@ -149,7 +150,7 @@ fn each_rule_fault_is_one_failed_case_named_by_the_rule() {
             passed(CASE),
             failed(
                 "shell-action rule-fault",
-                "The rule shell-action of .accio/rules.toml: the rule reads no file: its scope `build` holds no file of a \
+                "The rule shell-action of plugins/air/code-rules.toml: the rule reads no file: its scope `build` holds no file of a \
                  language it reads"
             ),
         ]
@@ -163,7 +164,7 @@ fn the_undecided_sites_are_counted_per_rule_and_fail_no_case() {
         {"id": "value-get", "message": "m", "undecided": 5},
         {"id": "mutex-lock", "message": "m", "undecided": 2}
     ], "complete": true, "coverage": {"project": "ready", "libraries": "loaded"}}"#;
-    let checked = cases_of(json, GUIDE);
+    let checked = cases_of(json, GUIDE, RULES);
     assert_eq!(
         checked.undecided.as_deref(),
         Some("accio check did not decide 7 sites, and they fail no case: value-get 5, mutex-lock 2")

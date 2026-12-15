@@ -202,7 +202,10 @@ fn a_query_of_the_shared_index_without_an_answer_builds_the_index_and_asks_again
 #[test]
 fn the_check_of_the_prebuilt_index_without_an_index_fails_the_case_of_the_answer() {
     let root = tempfile::tempdir().expect("a checkout");
-    let cases = crate::check::check_cases(&accio(root.path(), IndexSource::Prebuilt), root.path(), "");
+    let system = root.path().join("plugins/air");
+    fs::create_dir_all(&system).expect("the system");
+    fs::write(system.join(crate::facts::RULES_FILE_NAME), "").expect("the rules file");
+    let cases = crate::check::check_cases(&accio(root.path(), IndexSource::Prebuilt), &system, "");
     assert_eq!(
         crate::tests::pairs(cases),
         [crate::tests::failed(
@@ -210,4 +213,24 @@ fn the_check_of_the_prebuilt_index_without_an_index_fails_the_case_of_the_answer
             "accio check has no answer: no index of this repository"
         )]
     );
+    let rules = system.join("code-rules.toml");
+    let expected = format!("check --rules {} --scope {} ", rules.display(), system.display());
+    assert!(calls(root.path())[0].starts_with(&expected), "{:?}", calls(root.path()));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_system_without_a_rules_file_fails_the_case_of_the_answer_and_asks_nothing() {
+    let root = tempfile::tempdir().expect("a checkout");
+    let system = root.path().join("plugins/air");
+    fs::create_dir_all(&system).expect("the system");
+    let cases = crate::check::check_cases(&accio(root.path(), IndexSource::Prebuilt), &system, "");
+    assert_eq!(
+        crate::tests::pairs(cases),
+        [crate::tests::failed(
+            "answer_is_complete",
+            "The system has no rules file plugins/air/code-rules.toml: the accio check reads the rules of the system there."
+        )]
+    );
+    assert!(!root.path().join("calls.log").exists());
 }
