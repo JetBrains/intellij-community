@@ -25,9 +25,11 @@ import com.intellij.testFramework.utils.vfs.getDirectory
 import com.intellij.ui.UIBundle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
 import org.jetbrains.plugins.gradle.properties.GradleDaemonJvmPropertiesFile
 import org.jetbrains.plugins.gradle.testFramework.GradleTestCase
 import org.jetbrains.plugins.gradle.testFramework.util.ProjectInfo
+import org.jetbrains.plugins.gradle.util.GradleUtil
 import org.jetbrains.plugins.gradle.util.toJvmCriteria
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
@@ -35,7 +37,10 @@ import java.nio.file.Path
 
 @RegistryKey("ide.activity.tracking.enable.debug", "true")
 @SystemProperty("intellij.progress.task.ignoreHeadless", "true")
-abstract class GradleNewProjectWizardTestCase : GradleTestCase() {
+abstract class GradleNewProjectWizardTestCase : GradleTestCase(
+  // NPW generates projects for the recommended Gradle version and imports projects without a wrapper with it
+  gradleVersion = GradleJvmSupportMatrix.getRecommendedGradleVersionByIdea()
+) {
 
   @BeforeEach
   fun cleanupStoredPropertiesInNPW() {
@@ -121,6 +126,15 @@ abstract class GradleNewProjectWizardTestCase : GradleTestCase() {
       assertBuildFiles(projectInfo)
     }
     super.assertProjectState(project, *projectsInfo)
+    for (projectInfo in projectsInfo) {
+      assertGradleWrapperVersion(projectInfo.relativePath)
+    }
+  }
+
+  private fun assertGradleWrapperVersion(relativePath: String) {
+    val wrapperConfiguration = GradleUtil.getWrapperConfiguration(testPath.resolve(relativePath))
+    Assertions.assertNotNull(wrapperConfiguration, "Gradle wrapper is expected in $relativePath")
+    Assertions.assertEquals(GradleUtil.getWrapperDistributionUri(gradleVersion), wrapperConfiguration!!.distribution)
   }
 
   fun assertBuildFiles(projectInfo: ProjectInfo) {
