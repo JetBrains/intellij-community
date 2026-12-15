@@ -179,11 +179,27 @@ class PatchEditorHighlighter(
    * Walks [text], unless the highlighter already holds pieces of an equal text.
    * The walk checks for cancellation, because the editor calls this method in a background read action.
    */
-  @Synchronized
   override fun setText(text: CharSequence) {
-    if (segments.isNotEmpty() && StringUtil.equals(text, this.text)) return
-    rebuild(text, null, reuse = true, cancellable = true)
+    update(text, cancellable = true)
   }
+
+  /**
+   * Walks [text], unless the highlighter already holds pieces of an equal text. A [cancellable] walk checks for cancellation.
+   * The walk takes the pieces of the old hunk bodies with an equal key, see [OldBodiesByKey].
+   */
+  @Synchronized
+  internal fun update(text: CharSequence, cancellable: Boolean) {
+    if (segments.isNotEmpty() && StringUtil.equals(text, this.text)) return
+    rebuild(text, null, reuse = true, cancellable = cancellable)
+  }
+
+  /** The segments of the last walk, in text order. */
+  internal val currentSegments: List<Segment>
+    get() = segments
+
+  /** The color scheme of the pieces. */
+  internal val colorScheme: EditorColorsScheme
+    get() = scheme
 
   /** Updates the segments before the soft wraps and the editor caches read them in the same change. */
   override fun getPriority(): Int = EditorDocumentPriorities.LEXER_EDITOR

@@ -69,6 +69,36 @@ class PatchSyntaxHighlighterTest {
   }
 
   @Test
+  fun restartWithInnerStateLexesNoSection() {
+    val lexer = PatchSyntaxHighlighter().highlightingLexer as PatchHighlightingLexer
+    lexer.start(javaPatch)
+    lexer.advance()
+    val innerState = lexer.state
+    val lexedSections = lexer.lexedSections
+    lexer.start(javaPatch, javaPatch.indexOf("+int c"), javaPatch.length, innerState)
+    assertEquals(lexedSections, lexer.lexedSections)
+  }
+
+  @Test
+  fun editOfOneHunkLexesOneSection() {
+    val text = "--- a/A.java\n+++ b/A.java\n@@ -1 +1 @@\n-int a;\n+int b;\n@@ -9 +9 @@\n-int c;\n+int d;\n"
+    val lexer = PatchSyntaxHighlighter().highlightingLexer as PatchHighlightingLexer
+    lexer.start(text)
+    val lexedSections = lexer.lexedSections
+    val edited = text.replace("int d", "int e")
+    lexer.start(edited)
+    assertEquals(lexedSections + 1, lexer.lexedSections)
+    val tokens = buildList {
+      while (lexer.tokenType != null) {
+        add(KeyedToken(lexer.tokenStart, lexer.tokenEnd, PatchSyntaxHighlighter().getTokenHighlights(lexer.tokenType!!).map { it.externalName }))
+        lexer.advance()
+      }
+    }
+    assertEquals(listOf(added, KEYWORD), keysAt(tokens, edited, "int e"))
+    assertEquals(listOf(removed, KEYWORD), keysAt(tokens, edited, "int a"))
+  }
+
+  @Test
   fun styledTokenTypesAreNotRegistered() {
     val lexer = PatchSyntaxHighlighter().highlightingLexer
     lexer.start(javaPatch)

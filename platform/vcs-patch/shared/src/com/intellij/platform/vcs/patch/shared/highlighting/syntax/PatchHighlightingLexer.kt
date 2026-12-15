@@ -6,21 +6,15 @@ import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.changes.patch.PatchFileType
-import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
-import com.intellij.platform.vcs.patch.shared.highlighting.editor.OldBodiesByKey
 import com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchColoring
-import com.intellij.platform.vcs.patch.shared.highlighting.editor.SectionLexer
-import com.intellij.platform.vcs.patch.shared.highlighting.editor.Segment
-import com.intellij.platform.vcs.patch.shared.highlighting.editor.StructureWalker
+import com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighter
 import com.intellij.platform.vcs.patch.shared.highlighting.editor.WalkerState
-import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkSection
-import com.intellij.platform.vcs.patch.shared.highlighting.hunk.LanguageHighlighters
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.Piece
-import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
 import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
+import org.jetbrains.annotations.TestOnly
 
 /** The state of a token where the lexer can start again: the first token of a segment with the initial walker state. */
 private const val RESTART_STATE = 0
@@ -29,7 +23,7 @@ private const val RESTART_STATE = 0
 private const val INNER_STATE = 1
 
 /**
- * The lexer of [PatchSyntaxHighlighter]. It gives the pieces of the walk of [PatchEditorHighlighter][com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighter]
+ * The lexer of [PatchSyntaxHighlighter]. It gives the pieces of a [PatchEditorHighlighter] with the [PatchColoring.FENCE] coloring
  * as tokens, so the code in the hunks gets the colors of the language of the changed file.
  *
  * A token of the patch structure keeps its [PatchTokenTypes] type.
@@ -37,30 +31,39 @@ private const val INNER_STATE = 1
  * The tokens over a hunk line have the background key of the line by [PatchColoring.FENCE]. A context line has none.
  * The first line break after a line also gets the background key.
  *
- * [start] walks the text from the start offset to the end offset.
+ * [start] gives the text from the start offset to the end offset to the highlighter, and reads its segments.
  * The walk needs the file name of a hunk from an earlier line, so the lexer starts again only where the walker state is initial.
- * Usually this is the start of the text, so a start with another state walks from offset 0 and drops the tokens before the start offset.
+ * Usually this is the start of the text, so a start with another state gives the text from offset 0 and drops the tokens before the start offset.
+ * The highlighter keeps its segments from one start to the next. A start with an equal text does not walk,
+ * and a walk of another text lexes only the hunk sections with a new body.
  */
-internal class PatchHighlightingLexer(private val project: Project?) : LexerBase() {
+internal class PatchHighlightingLexer(project: Project?) : LexerBase() {
   private var buffer: CharSequence = ""
   private var bufferEnd = 0
   private val tokens = ArrayList<Token>()
   private var index = 0
-  private var languageHighlighters: LanguageHighlighters? = null
-  private val sideCache = HunkSection.SideCache()
+  private val highlighter = PatchEditorHighlighter(project, EditorColorsManager.getInstance().globalScheme, PatchColoring.FENCE)
+
+  /** The number of hunk sections that the lexer lexed since its creation. */
+  @get:TestOnly
+  val lexedSections: Int
+    get() = highlighter.lexedSections
 
   override fun start(buffer: CharSequence, startOffset: Int, endOffset: Int, initialState: Int) {
     this.buffer = buffer
     bufferEnd = endOffset
     tokens.clear()
     index = 0
-    val text = if (endOffset == buffer.length) buffer else buffer.subSequence(0, endOffset)
     val from = if (initialState == RESTART_STATE) startOffset else 0
-    for (segment in walk(text, from)) {
+    val text = if (from == 0 && endOffset == buffer.length) buffer else buffer.subSequence(from, endOffset)
+    val scheme = EditorColorsManager.getInstance().globalScheme
+    if (highlighter.colorScheme !== scheme) highlighter.setColorScheme(scheme)
+    highlighter.update(text, cancellable = false)
+    for (segment in highlighter.currentSegments) {
       for (piece in segment.pieces) {
-        val pieceStart = segment.start + piece.start
+        val pieceStart = from + segment.start + piece.start
         val start = maxOf(pieceStart, startOffset)
-        val end = segment.start + piece.end
+        val end = from + segment.start + piece.end
         if (end <= start) continue
         val restart = piece.start == 0 && start == pieceStart && segment.state == WalkerState.INITIAL
         tokens += Token(start, end, tokenTypeOf(piece), if (restart) RESTART_STATE else INNER_STATE)
@@ -82,20 +85,6 @@ internal class PatchHighlightingLexer(private val project: Project?) : LexerBase
 
   override fun advance() {
     if (index < tokens.size) index++
-  }
-
-  private fun walk(text: CharSequence, from: Int): List<Segment> {
-    val scheme = EditorColorsManager.getInstance().globalScheme
-    val highlighters = languageHighlighters?.takeIf { it.scheme === scheme }
-                       ?: LanguageHighlighters(project, scheme).also {
-                         languageHighlighters = it
-                         sideCache.clear()
-                       }
-    val sectionLexer = SectionLexer(highlighters, sideCache, PatchColoring.FENCE::backgroundKeyOf)
-    val withLanguage = text.length <= FileSizeLimit.getDefaultIntellisenseLimit()
-    val walker = StructureWalker(text, PieceListBuilder(scheme), "", OldBodiesByKey(emptyList()), withLanguage, false, sectionLexer)
-    walker.walk(from, WalkerState.INITIAL, null)
-    return walker.segments
   }
 
   /** Returns the token type whose keys in [PatchSyntaxHighlighter] are the keys of [piece] with the line background. */
