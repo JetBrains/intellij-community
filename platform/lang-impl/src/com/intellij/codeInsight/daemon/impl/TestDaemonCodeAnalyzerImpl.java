@@ -113,6 +113,7 @@ public final class TestDaemonCodeAnalyzerImpl {
                         boolean mustWaitForSmartMode,
                         @Nullable Runnable callbackWhileWaiting) throws Exception {
     ThreadingAssertions.assertEventDispatchThread();
+    ThreadingAssertions.assertNoOwnReadAccess();
     PsiUtilCore.ensureValid(psiFile);
     myDaemonCodeAnalyzer.assertFileFromMyProject(myProject, psiFile);
     Editor editor = textEditor.getEditor();

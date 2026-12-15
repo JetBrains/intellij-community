@@ -58,6 +58,7 @@ import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl;
 import com.intellij.ui.ClientProperty;
 import com.intellij.ui.components.breadcrumbs.Crumb;
 import com.intellij.util.ArrayUtilRt;
+import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
@@ -206,6 +207,7 @@ public class EditorTestFixture {
   }
 
   public @NotNull @Unmodifiable List<HighlightInfo> doHighlighting(boolean myAllowDocumentModification, boolean readEditorMarkupModel) {
+    ThreadingAssertions.assertNoOwnReadAccess();
     EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(myProject).commitAllDocuments());
 
     PsiFile file = getFile();

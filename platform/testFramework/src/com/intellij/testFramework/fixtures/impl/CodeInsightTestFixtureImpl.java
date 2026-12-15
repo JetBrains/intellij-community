@@ -405,6 +405,7 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
                                                                              int @NotNull [] toIgnore,
                                                                              boolean canChangeDocument,
                                                                              boolean readEditorMarkupModel) {
+    ThreadingAssertions.assertNoOwnReadAccess();
     if (disableInstantiateAndRun.get() != 0) {
       throw new IllegalStateException(
         "This test prohibited direct daemon call, because it checks the production daemon behaviour. use TestDaemonCodeAnalyzerImpl.wait* methods instead");
@@ -1927,6 +1928,7 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
                                            boolean checkInfos,
                                            boolean checkWeakWarnings,
                                            boolean ignoreExtraHighlighting) {
+    ThreadingAssertions.assertNoOwnReadAccess();
     if (editor == null) {
       throw new IllegalStateException("Fixture is not configured. Call something like configureByFile() or configureByText()");
     }
