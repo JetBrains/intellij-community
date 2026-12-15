@@ -755,7 +755,6 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
       var settings: RunnerAndConfigurationSettings? = null
       if (userObject is SingleConfigurationConfigurable<*>) {
         settings = userObject.settings
-        applyConfiguration(typeNode, userObject)
         configurationBean = RunConfigurationBean(userObject)
       }
       else if (userObject is RunnerAndConfigurationSettingsImpl) {
@@ -792,7 +791,6 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
       }
     }
 
-    // try to apply all
     for (bean in configurationBeans) {
       applyConfiguration(typeNode, bean.configurable)
     }
@@ -817,7 +815,7 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
   private fun applyConfiguration(typeNode: DefaultMutableTreeNode, configurable: SingleConfigurationConfigurable<*>?) {
     try {
       if (configurable != null && configurable.isModified) {
-        configurable.apply()
+        configurable.applyFromTree()
       }
     }
     catch (e: ConfigurationException) {

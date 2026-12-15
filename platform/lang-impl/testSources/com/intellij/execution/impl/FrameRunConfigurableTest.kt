@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.impl
 
+// @spec plugins/sh/spec/shared-run-configuration.spec.md
+
 import com.intellij.execution.ExecutionBundle
 import com.intellij.execution.ExecutionManager
 import com.intellij.execution.Executor
@@ -33,6 +35,7 @@ import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
@@ -76,6 +79,7 @@ import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.nio.file.Path
 import javax.swing.Action
 import javax.swing.Icon
@@ -178,6 +182,86 @@ internal class FrameRunConfigurableTest {
   }
 
   @Test
+  fun `Apply keeps the name of a removed configuration when another takes it`(): Unit = timeoutRunBlocking {
+    val project = openOwner("project")
+    addEditableConfiguration(project, "Build")
+    val kept = addEditableConfiguration(project, "Build new")
+
+    withConfigurable(project) { configurable ->
+      val modifiedAfterApply = edt {
+        select(configurable, configurationNodes(configurable.root).single { configurationName(it) == "Build" })
+        removeSelected(configurable)
+        rename(configurable, "Build new", "Build")
+        configurable.apply()
+        configurable.isModified
+      }
+
+      assertThat(RunManager.getInstance(project).allSettings).containsExactly(kept)
+      assertThat(kept.name).isEqualTo("Build")
+      assertThat(modifiedAfterApply).isFalse()
+    }
+  }
+
+  @Test
+  fun `Apply keeps the name of a removed configuration when a new configuration takes it`(): Unit = timeoutRunBlocking {
+    val project = openOwner("project")
+    addEditableConfiguration(project, "Build")
+
+    withConfigurable(project) { configurable ->
+      val added = edt {
+        select(configurable, configurationNodes(configurable.root).single())
+        removeSelected(configurable)
+        val editor = configurable.createNewConfiguration(EditableConfigurationType.factory)
+        editor.nameText = "Build"
+        configurable.apply()
+        editor.settings
+      }
+
+      assertThat(RunManager.getInstance(project).allSettings).containsExactly(added)
+      assertThat(added.name).isEqualTo("Build")
+    }
+  }
+
+  @Test
+  fun `Apply saves both configurations when they swap names`(): Unit = timeoutRunBlocking {
+    val project = openOwner("project")
+    val build = addEditableConfiguration(project, "Build")
+    val deploy = addEditableConfiguration(project, "Deploy")
+
+    withConfigurable(project) { configurable ->
+      edt {
+        val deployNode = configurationNodes(configurable.root).single { configurationName(it) == "Deploy" }
+        rename(configurable, "Build", "Deploy")
+        select(configurable, deployNode)
+        checkNotNull(configurable.selectedConfiguration).nameText = "Build"
+        configurable.apply()
+      }
+
+      assertThat(RunManager.getInstance(project).allSettings).containsExactlyInAnyOrder(build, deploy)
+      assertThat(build.name).isEqualTo("Deploy")
+      assertThat(deploy.name).isEqualTo("Build")
+    }
+  }
+
+  @Test
+  fun `Apply rejects a duplicate name and keeps both configurations`(): Unit = timeoutRunBlocking {
+    val project = openOwner("project")
+    val build = addEditableConfiguration(project, "Build")
+    val deploy = addEditableConfiguration(project, "Deploy")
+
+    withConfigurable(project) { configurable ->
+      edt {
+        rename(configurable, "Deploy", "Build")
+        assertThrows<ConfigurationException> { configurable.apply() }
+      }
+
+      assertThat(RunManager.getInstance(project).allSettings).containsExactlyInAnyOrder(build, deploy)
+      assertThat(build.name).isEqualTo("Build")
+      assertThat(deploy.name).isEqualTo("Deploy")
+    }
+  }
+
+  @Test
   fun `a new configuration goes to the run project of the selected node`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
@@ -273,10 +357,7 @@ internal class FrameRunConfigurableTest {
     withConfigurable(guest) { configurable ->
       val selectedAfterRemoval = edt {
         select(configurable, configurationNode(configurable, "owner", "build"))
-        val remove = ActionUtil.getActions(configurable.tree).single {
-          it.templateText == ExecutionBundle.message("remove.run.configuration.action.name")
-        }
-        remove.actionPerformed(AnActionEvent.createEvent(remove, DataContext.EMPTY_CONTEXT, null, "", ActionUiKind.NONE, null))
+        removeSelected(configurable)
         val selected = configurable.tree.selectionPath?.lastPathComponent.toString()
         configurable.apply()
         selected
@@ -700,6 +781,13 @@ internal class FrameRunConfigurableTest {
   private fun rename(configurable: RunConfigurable, name: String, newName: String) {
     select(configurable, configurationNodes(configurable.root).single { configurationName(it) == name })
     checkNotNull(configurable.selectedConfiguration) { "No selected configuration" }.nameText = newName
+  }
+
+  private fun removeSelected(configurable: RunConfigurable) {
+    val remove = ActionUtil.getActions(configurable.tree).single {
+      it.templateText == ExecutionBundle.message("remove.run.configuration.action.name")
+    }
+    remove.actionPerformed(AnActionEvent.createEvent(remove, DataContext.EMPTY_CONTEXT, null, "", ActionUiKind.NONE, null))
   }
 
   /**

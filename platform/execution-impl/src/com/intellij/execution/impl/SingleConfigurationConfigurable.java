@@ -3,6 +3,7 @@ package com.intellij.execution.impl;
 
 import com.intellij.execution.ExecutionBundle;
 import com.intellij.execution.Executor;
+import com.intellij.execution.RunManager;
 import com.intellij.execution.RunnerAndConfigurationSettings;
 import com.intellij.execution.configurations.AsyncPathVerdictCache;
 import com.intellij.execution.configurations.ConfigurationPerRunnerSettings;
@@ -187,6 +188,14 @@ public final class SingleConfigurationConfigurable<Config extends RunConfigurati
 
   @Override
   public void apply() throws ConfigurationException {
+    apply(true);
+  }
+
+  void applyFromTree() throws ConfigurationException {
+    apply(false);
+  }
+
+  private void apply(boolean suggestUniqueName) throws ConfigurationException {
     RunnerAndConfigurationSettings settings = getSettings();
     RunConfiguration runConfiguration = settings.getConfiguration();
     VirtualFile oldTargetFile = getTargetFile(runConfiguration);
@@ -194,13 +203,13 @@ public final class SingleConfigurationConfigurable<Config extends RunConfigurati
     if (runConfiguration instanceof FusCollectSettingChangesRunConfiguration) {
       RunConfiguration oldRunConfiguration = runConfiguration.clone();
 
-      performApply(settings, runConfiguration);
+      performApply(settings, runConfiguration, suggestUniqueName);
 
       ((FusCollectSettingChangesRunConfiguration)runConfiguration)
         .collectSettingChangesOnApply((FusCollectSettingChangesRunConfiguration)oldRunConfiguration);
     }
     else {
-      performApply(settings, runConfiguration);
+      performApply(settings, runConfiguration, suggestUniqueName);
     }
 
     markTargetFileExternallyOpened(runConfiguration, oldTargetFile);
@@ -218,8 +227,10 @@ public final class SingleConfigurationConfigurable<Config extends RunConfigurati
   }
 
   private void performApply(@NotNull RunnerAndConfigurationSettings settings,
-                            @NotNull RunConfiguration runConfiguration) throws ConfigurationException {
-    settings.setName(getNameText());
+                            @NotNull RunConfiguration runConfiguration,
+                            boolean suggestUniqueName) throws ConfigurationException {
+    RunManagerImpl runManager = RunManagerImpl.getInstanceImpl(myProject);
+    settings.setName(suggestUniqueName ? getNameToApply(settings, runManager) : getNameText());
     runConfiguration.setAllowRunningInParallel(myIsAllowRunningInParallel);
     myRunOnTargetPanel.apply();
     settings.setFolderName(myFolderName);
@@ -230,7 +241,17 @@ public final class SingleConfigurationConfigurable<Config extends RunConfigurati
     }
 
     super.apply();
-    RunManagerImpl.getInstanceImpl(myProject).addConfiguration(settings);
+    runManager.addConfiguration(settings);
+  }
+
+  private @NotNull String getNameToApply(@NotNull RunnerAndConfigurationSettings settings, @NotNull RunManagerImpl runManager) {
+    List<String> otherNames = new SmartList<>();
+    for (RunnerAndConfigurationSettings other : runManager.getConfigurationSettingsList(settings.getType())) {
+      if (other != settings) {
+        otherNames.add(other.getName());
+      }
+    }
+    return RunManager.suggestUniqueName(getNameText(), otherNames);
   }
 
   @Override
