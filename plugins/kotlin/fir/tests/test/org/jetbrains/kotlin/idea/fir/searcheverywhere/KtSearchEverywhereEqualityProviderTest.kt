@@ -1,31 +1,39 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.fir.searcheverywhere
 
-import com.intellij.ide.actions.searcheverywhere.SEResultsEqualityProvider.SEEqualElementsActionType.DoNothing
-import com.intellij.ide.actions.searcheverywhere.SEResultsEqualityProvider.SEEqualElementsActionType.Replace
-import com.intellij.ide.actions.searcheverywhere.SEResultsEqualityProvider.SEEqualElementsActionType.Skip
-import com.intellij.ide.actions.searcheverywhere.SearchEverywhereFoundElementInfo
+import com.intellij.openapi.application.readAction
+import com.intellij.platform.searchEverywhere.SeItem
+import com.intellij.platform.searchEverywhere.SeItemDataFactory
+import com.intellij.platform.searchEverywhere.SeProviderIdUtils
+import com.intellij.platform.searchEverywhere.SeSessionImpl
+import com.intellij.platform.searchEverywhere.equalityProviders.SeEqualityChecker
+import com.intellij.platform.searchEverywhere.impl.SeItemRegistry
+import com.intellij.platform.searchEverywhere.presentations.SeAdaptedItemEmptyPresentation
+import com.intellij.platform.searchEverywhere.presentations.SeItemPresentation
+import com.intellij.platform.searchEverywhere.toProviderId
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.parentOfType
-import com.intellij.openapi.application.runReadAction
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.asJava.findFacadeClass
 import org.jetbrains.kotlin.asJava.toLightClass
-import org.jetbrains.kotlin.idea.searcheverywhere.KtSearchEverywhereEqualityProvider
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtFile
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 /**
+ * Checks which of two found elements Search Everywhere shows.
+ * Each test gives the elements to [SeEqualityChecker] in both orders, because the providers of a tab can find them in any order.
+ *
  * @see org.jetbrains.kotlin.idea.searcheverywhere.KtSearchEverywhereEqualityProvider
  */
 abstract class KtSearchEverywhereEqualityProviderTest {
@@ -139,7 +147,7 @@ abstract class KtSearchEverywhereEqualityProviderTest {
         filename: String = "Foo.kt",
         facadeName: String? = null,
         withFacade: Boolean = false,
-    ) {
+    ): Unit = timeoutRunBlocking {
         val psiFile = myFixture.configureByText(
             filename,
             """
@@ -149,87 +157,86 @@ abstract class KtSearchEverywhereEqualityProviderTest {
             """.trimIndent()
         )
 
-        runReadAction {
-            val (x, y) = items(psiFile)
+        val (x, y) = readAction { items(psiFile) }
+        val removed = readAction { expectedToRemove(psiFile) }
+        assertShownElements(x, y) { order -> order.distinct().filter { it != removed } }
+    }
 
-            val action1 = KtSearchEverywhereEqualityProvider().compareItemsCollection(
-                newItem = SearchEverywhereFoundElementInfo(x, 0, null),
-                alreadyFoundItems = listOf(SearchEverywhereFoundElementInfo(y, 0, null))
-            )
-            val action2 = KtSearchEverywhereEqualityProvider().compareItemsCollection(
-                newItem = SearchEverywhereFoundElementInfo(y, 0, null),
-                alreadyFoundItems = listOf(SearchEverywhereFoundElementInfo(x, 0, null))
-            )
-            if (action1 == DoNothing || action2 == DoNothing) assertTrue(action1 == DoNothing && action2 == DoNothing)
-            if (x === y) {
-                assertTrue(action1 == Skip)
-                assertTrue(action2 == Skip)
-            } else {
-                if (action1 == Skip) assertTrue(action2 is Replace)
-                if (action2 == Skip) assertTrue(action1 is Replace)
+    /**
+     * Gives [x] and [y] to [SeEqualityChecker] in both orders.
+     * Checks that the results show the elements that [expected] returns for each order, in the order in which they come.
+     */
+    protected suspend fun assertShownElements(
+        x: PsiElement,
+        y: PsiElement,
+        expected: (order: List<PsiElement>) -> List<PsiElement> = { it },
+    ) {
+        for (order in listOf(listOf(x, y), listOf(y, x))) {
+            assertEquals(expected(order), shownElements(order), "The order: $order")
+        }
+    }
+
+    /**
+     * Gives [elements] to a new [SeEqualityChecker] one by one, as a provider finds them, and returns the elements that stay in the results.
+     * The checker asks all the registered equality providers, as in the popup.
+     */
+    private suspend fun shownElements(elements: List<PsiElement>): List<PsiElement> {
+        val session = SeSessionImpl(UUID.randomUUID().toString())
+        try {
+            val checker = SeEqualityChecker()
+            val elementsByUuid = LinkedHashMap<String, PsiElement>()
+            for (element in elements) {
+                val itemData = SeItemDataFactory().createItemData(
+                    session, UUID.randomUUID().toString(), PsiElementItem(element), PROVIDER_ID.toProviderId(), emptyMap()
+                )!!
+                val checkedItemData = checker.checkAndUpdateIfNeeded(itemData) ?: continue
+                checkedItemData.uuidsToReplace.forEach(elementsByUuid::remove)
+                elementsByUuid[checkedItemData.uuid] = element
             }
-
-            val actualRemoved = listOf(action1, action2)
-                .filterIsInstance<Replace>()
-                .flatMapTo(mutableSetOf()) { it.toBeReplaced }
-                .map { it.element as PsiElement }
-                .singleOrNull()
-            assertEquals(expectedToRemove(myFixture.file), actualRemoved)
+            return elementsByUuid.values.toList()
+        } finally {
+            SeItemRegistry.getInstance().closeSession(session)
         }
     }
 
     @TestApplication
     class JavaSourceAndLibraryClass : KtSearchEverywhereEqualityProviderTest() {
         @Test
-        fun `test java source class and java library class with same FQN shouldnt be deduplicated`() {
+        fun `test java source class and java library class with same FQN shouldnt be deduplicated`(): Unit = timeoutRunBlocking {
             val sourceClass = myFixture.addClass("package java.util; public class ArrayList {}")
-            runReadAction {
+            val libraryClass = readAction {
                 val project = myFixture.project
-                val libraryClass = JavaPsiFacade.getInstance(project)
+                JavaPsiFacade.getInstance(project)
                     .findClasses("java.util.ArrayList", GlobalSearchScope.allScope(project))
                     .single { it != sourceClass }
-
-                val action1 = KtSearchEverywhereEqualityProvider().compareItemsCollection(
-                    newItem = SearchEverywhereFoundElementInfo(sourceClass, 0, null),
-                    alreadyFoundItems = listOf(SearchEverywhereFoundElementInfo(libraryClass, 0, null))
-                )
-                val action2 = KtSearchEverywhereEqualityProvider().compareItemsCollection(
-                    newItem = SearchEverywhereFoundElementInfo(libraryClass, 0, null),
-                    alreadyFoundItems = listOf(SearchEverywhereFoundElementInfo(sourceClass, 0, null))
-                )
-                assertEquals(DoNothing, action1)
-                assertEquals(DoNothing, action2)
             }
+            assertShownElements(sourceClass, libraryClass)
         }
     }
 
     @TestApplication
     class KotlinClassesWithSameFqName : KtSearchEverywhereEqualityProviderTest() {
         @Test
-        fun `test expect class and actual class shouldnt be deduplicated`() {
+        fun `test expect class and actual class shouldnt be deduplicated`(): Unit = timeoutRunBlocking {
             val expectFile = myFixture.addFileToProject("common/Foo.kt", "package one\nexpect class Foo") as KtFile
             val actualFile = myFixture.addFileToProject("jvm/Foo.kt", "package one\nactual class Foo") as KtFile
-            runReadAction {
-                val expectClass = expectFile
-                    .declarations.single() as KtClass
-                val actualClass = actualFile
-                    .declarations.single() as KtClass
-
-                val action1 = KtSearchEverywhereEqualityProvider().compareItemsCollection(
-                    newItem = SearchEverywhereFoundElementInfo(expectClass, 0, null),
-                    alreadyFoundItems = listOf(SearchEverywhereFoundElementInfo(actualClass, 0, null))
-                )
-                val action2 = KtSearchEverywhereEqualityProvider().compareItemsCollection(
-                    newItem = SearchEverywhereFoundElementInfo(actualClass, 0, null),
-                    alreadyFoundItems = listOf(SearchEverywhereFoundElementInfo(expectClass, 0, null))
-                )
-                assertEquals(DoNothing, action1)
-                assertEquals(DoNothing, action2)
+            val (expectClass, actualClass) = readAction {
+                expectFile.declarations.single() as KtClass to actualFile.declarations.single() as KtClass
             }
+            assertShownElements(expectClass, actualClass)
         }
     }
 
     companion object {
         private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST)
+
+        /** The id of the provider of each test item. The items of one provider have the same priority. */
+        private const val PROVIDER_ID = SeProviderIdUtils.CLASSES_ID
     }
+}
+
+/** An item that holds [rawObject]. All test items have the same weight. */
+private class PsiElementItem(override val rawObject: PsiElement) : SeItem {
+    override fun weight(): Int = 0
+    override suspend fun presentation(): SeItemPresentation = SeAdaptedItemEmptyPresentation(isMultiSelectionSupported = false)
 }

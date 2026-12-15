@@ -74,5 +74,6 @@
     <orderEntry type="module" module-name="intellij.platform.backend.workspace" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.java.analysis" />
     <orderEntry type="module" module-name="intellij.java.frontback.psi" />
+    <orderEntry type="module" module-name="intellij.platform.searchEverywhere" />
   </component>
 </module>

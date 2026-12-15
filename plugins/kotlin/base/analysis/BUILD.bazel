@@ -97,6 +97,7 @@ jvm_library(
         "//xml/xml-psi-impl:psi-impl",
         "//java/java-analysis-api:analysis",
         "//java/java-frontback-psi-api:frontback-psi",
+        "//platform/searchEverywhere/shared:searchEverywhere",
     ],
 )
 ### auto-generated section `build intellij.kotlin.base.analysis` end

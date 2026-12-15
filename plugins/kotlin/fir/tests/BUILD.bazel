@@ -183,6 +183,7 @@ jvm_library(
         "//platform/service-container/testFramework",
         "//platform/scratch/plugin",
         "//libraries/assertj-core",
+        "//platform/searchEverywhere/testFramework",
     ],
 )
 ### auto-generated section `build kotlin.fir.tests` end
