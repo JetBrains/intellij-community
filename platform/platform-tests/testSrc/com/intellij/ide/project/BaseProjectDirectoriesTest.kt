@@ -1,6 +1,7 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.project
 
+import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.project.BaseProjectDirectories
 import com.intellij.openapi.project.BaseProjectDirectories.Companion.getBaseDirectories
 import com.intellij.openapi.project.BaseProjectDirectoriesDiff
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import java.io.IOException
 
 @TestApplication
 class BaseProjectDirectoriesTest {
@@ -175,6 +177,52 @@ class BaseProjectDirectoriesTest {
 
     PsiTestUtil.removeContentEntry(module1, root)
     checkBaseDirectories()
+  }
+
+  @Test
+  fun `rename content root`() {
+    val module = projectModel.createModule()
+    val listener = Listener(module)
+    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    ModuleRootModificationUtil.addContentRoot(module, root)
+    checkBaseDirectories(root)
+    listener.checkDiff(setOf(), setOf(root))
+
+    renameDirectory(root, "root_56")
+    checkBaseDirectories(root)
+    listener.assertNoEventsAfterLastChecking()
+  }
+
+  @Test
+  fun `rename parent directory of content root`() {
+    val module = projectModel.createModule()
+    val parent = projectModel.baseProjectDir.newVirtualDirectory("parent")
+    val root = projectModel.baseProjectDir.newVirtualDirectory("parent/root")
+    ModuleRootModificationUtil.addContentRoot(module, root)
+    checkBaseDirectories(root)
+
+    renameDirectory(parent, "parent_56")
+    checkBaseDirectories(root)
+  }
+
+  @Test
+  fun `move content root`() {
+    val module = projectModel.createModule()
+    val root = projectModel.baseProjectDir.newVirtualDirectory("source/root")
+    val target = projectModel.baseProjectDir.newVirtualDirectory("target")
+    ModuleRootModificationUtil.addContentRoot(module, root)
+    checkBaseDirectories(root)
+
+    moveDirectory(root, target)
+    checkBaseDirectories(root)
+  }
+
+  private fun renameDirectory(dir: VirtualFile, newName: String) {
+    WriteAction.runAndWait<IOException> { dir.rename(this, newName) }
+  }
+
+  private fun moveDirectory(dir: VirtualFile, newParent: VirtualFile) {
+    WriteAction.runAndWait<IOException> { dir.move(this, newParent) }
   }
 
   private fun checkBaseDirectories(vararg files: VirtualFile) {
