@@ -331,11 +331,9 @@ private class ImageLoader(
         state = State.NotLoaded
         throw CancellationException("Image loading cancelled", e)
       }
-      if (image is BufferedImage) {
+      // A toolkit image that is already loaded does not notify the observer
+      if (image is BufferedImage || JBImageToolkit.prepareImage(image, -1, -1, this@ImageLoader)) {
         state = State.Loaded(image, getImageSize(image))
-      }
-      else {
-        JBImageToolkit.prepareImage(image, -1, -1, this@ImageLoader)
       }
     }
 

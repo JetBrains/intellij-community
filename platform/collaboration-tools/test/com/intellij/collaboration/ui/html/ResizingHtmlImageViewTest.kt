@@ -197,6 +197,16 @@ internal class ResizingHtmlImageViewTest {
   }
 
   @Test
+  fun `toolkit image that is already loaded takes its size`(): Unit = timeoutRunBlocking {
+    val image = Toolkit.getDefaultToolkit().createImage(MemoryImageSource(40, 30, IntArray(40 * 30), 0, 40))
+    assertThat(Toolkit.getDefaultToolkit().prepareImage(image, -1, -1, null)).isTrue()
+
+    val layout = renderImage(Dimension(40, 30), image = image)
+
+    assertThat(layout.image.size).isEqualTo(Dimension(40, 30))
+  }
+
+  @Test
   fun `loading image with a known size takes the size of the loading icon`(): Unit = timeoutRunBlocking {
     // The producer sends no pixels, so the image stays in the loading state.
     val producer = object : ImageProducer {
