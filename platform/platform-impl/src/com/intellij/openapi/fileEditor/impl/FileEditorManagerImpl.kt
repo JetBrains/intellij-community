@@ -108,6 +108,7 @@ import com.intellij.openapi.fileEditor.workspace.impl.createRestoredTab
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.showTab
+import com.intellij.openapi.fileEditor.workspace.impl.tabProjectName
 import com.intellij.openapi.fileEditor.workspace.impl.trimToTabLimit
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.fileTypes.FileTypeEvent
@@ -774,12 +775,9 @@ open class FileEditorManagerImpl(
     else HtmlChunk.empty()
 
     val tooltip = EditorTabPresentationUtil.getCustomEditorTabTooltipHtml(project, file)
-    if (tooltip != null) {
-      return prefix + tooltip
-    }
-
-    val filePathString = FileUtil.getLocationRelativeToUserHome(file.presentableUrl)
-    return prefix + HtmlChunk.text(filePathString)
+    val content = tooltip ?: HtmlChunk.text(FileUtil.getLocationRelativeToUserHome(file.presentableUrl))
+    val projectName = tabProjectName(project) ?: return prefix + content
+    return prefix + content + HtmlChunk.raw("<br>") + HtmlChunk.text(projectName)
   }
 
   override fun updateFilePresentation(file: VirtualFile) {

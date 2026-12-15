@@ -8,8 +8,12 @@ import com.intellij.openapi.fileEditor.impl.EditorWindowHolder
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.editorTabKeyImpl
 import com.intellij.openapi.fileEditor.impl.workspaceFileEditorManagerOrNull
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.NlsContexts
+import com.intellij.openapi.wm.impl.IdeFrameGuests
+import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
+import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.ComponentUtil
 import com.intellij.ui.tabs.TabInfo
@@ -71,6 +75,15 @@ internal fun baseTabTitle(tab: TabInfo): @NlsContexts.TabTitle String {
   return ClientProperty.get(tab.component, EDITOR_TAB_BASE_TITLE) ?: tab.text
 }
 
+/** Gives the project name for a tab. Returns `null` without a workspace, for a standalone project, or for a hidden guest. */
+@OptIn(LegacyWorkspaceHostApi::class)
+internal fun tabProjectName(project: Project): String? {
+  if (IdeFrameGuests.isHiddenGuest(project)) return null
+  val workspace = project.workspaceOrNull ?: return null
+  if (workspace.hostProject === project && workspace.projects.singleOrNull() === project) return null
+  return project.name
+}
+
 /** Adds or removes the project name on the tabs of a splitters that show one title. */
 @RequiresEdt
 internal fun refreshTabTitles(splitters: EditorsSplitters, titles: Set<String>) {
@@ -82,7 +95,7 @@ internal fun refreshTabTitles(splitters: EditorsSplitters, titles: Set<String>) 
     tabs = tabs,
     baseTitle = ::baseTabTitle,
     projectKey = { requireNotNull(it.editorTabKeyImpl).composite.project },
-    projectName = { requireNotNull(it.editorTabKeyImpl).composite.project.name },
+    projectName = { tabProjectName(requireNotNull(it.editorTabKeyImpl).composite.project) },
   )
   for ((tab, text) in texts) {
     if (tab.text != text) {

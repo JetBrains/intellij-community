@@ -35,8 +35,10 @@ import java.awt.Component
  * `filePinStateChanged` on [com.intellij.openapi.fileEditor.FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER]. The project of the
  * selected tab becomes the active project of the frame. That change comes after the selection, not in the same call.
  *
- * When the tabs of two projects show the same title in one splitters, each of these tabs gets the name of its project
- * before the title.
+ * When the tabs of two projects show the same title in one splitters, each tab with a project name gets the name of its
+ * project before the title. A tab with no project name keeps its title.
+ *
+ * A tooltip names the project of a tab in a workspace with member projects, except for a hidden guest.
  *
  * The [ProjectFileEditorManager] of each project owns its composites and the lookup by file.
  *

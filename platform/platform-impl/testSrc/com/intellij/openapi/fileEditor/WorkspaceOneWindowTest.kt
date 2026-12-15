@@ -285,6 +285,17 @@ internal class WorkspaceOneWindowTest {
   }
 
   @Test
+  fun tooltipNamesEachProject(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val (hostTab, memberTab) = openOneTabInEachProject(setup)
+
+    assertThat(setup.hostManager.getFileTooltipText(hostTab.file, hostTab).toString())
+      .endsWith("<br>${setup.hostProject.name}")
+    assertThat(setup.memberManager.getFileTooltipText(memberTab.file, memberTab).toString())
+      .endsWith("<br>${setup.memberProject.name}")
+  }
+
+  @Test
   fun tabRowProjectIsTheProjectOfTheSelectedTab(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val (a, b) = openOneTabInEachProject(setup)

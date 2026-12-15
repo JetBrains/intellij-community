@@ -24,6 +24,13 @@ internal class EditorTabTitleQualifierTest {
   }
 
   @Test
+  fun `a tab with no project name keeps its title when another project shares it`() {
+    val tabs = listOf(Tab("Main.kt", "files", projectName = null), Tab("Main.kt", "app"))
+
+    assertThat(qualify(tabs)).containsExactly("Main.kt", qualified("app"))
+  }
+
+  @Test
   fun `one title of one project stays`() {
     val tabs = listOf(Tab("Main.kt", "app"), Tab("Main.kt", "app"))
 
@@ -56,10 +63,10 @@ internal class EditorTabTitleQualifierTest {
   private fun qualified(project: String): String = LangBundle.message("editor.tab.title.qualified", project, "Main.kt")
 
   private fun qualify(tabs: List<Tab>): List<String> {
-    val texts = qualifyTabTitles(tabs, baseTitle = { it.title }, projectKey = { it.project }, projectName = { it.project })
+    val texts = qualifyTabTitles(tabs, baseTitle = { it.title }, projectKey = { it.project }, projectName = { it.projectName })
     return tabs.map { texts.getValue(it) }
   }
 
   /** A tab with no identity of a value, so two tabs with one title and one project stay two keys of the map. */
-  private class Tab(val title: String, val project: String)
+  private class Tab(val title: String, val project: String, val projectName: String? = project)
 }
