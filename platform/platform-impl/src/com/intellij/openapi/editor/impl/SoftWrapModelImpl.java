@@ -482,8 +482,8 @@ public final class SoftWrapModelImpl extends InlayModel.SimpleAdapter
   }
 
   @ApiStatus.Internal
-  public boolean removeSoftWrapParsingListener(@NotNull SoftWrapParsingListener listener) {
-    return mySoftWrapNotifier.removeSoftWrapParsingListener(listener);
+  public void removeSoftWrapParsingListener(@NotNull SoftWrapParsingListener listener) {
+    mySoftWrapNotifier.removeSoftWrapParsingListener(listener);
   }
 
   @Override
@@ -591,6 +591,7 @@ public final class SoftWrapModelImpl extends InlayModel.SimpleAdapter
     myRecalculationManager.onHighlighterRepaint(endOffset);
   }
 
+  @SuppressWarnings("SameParameterValue") // each caller names its own reason for the soft-wrap state dump
   void recalculate(@NotNull String reason) {
     myRecalculationManager.recalculate(reason);
   }
