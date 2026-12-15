@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.tools.projectWizard.wizard
 
+import com.intellij.gradle.toolingExtension.util.GradleVersionUtil
 import com.intellij.ide.projectWizard.NewProjectWizardConstants.Language.KOTLIN
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
 import com.intellij.openapi.projectRoots.JavaSdkVersion
@@ -246,7 +247,18 @@ class GradleKotlinNewProjectWizardTest : GradleKotlinNewProjectWizardTestCase() 
     @ParameterizedTest
     @CsvCrossProductSource("KOTLIN,GROOVY", "true,false")
     fun testNewModuleWithVersionCatalog(gradleDsl: GradleDsl, addBuildSrcVersionCatalogDependency: Boolean): Unit = runBlocking {
-        val kotlinJvmPluginVersion = "2.2.21"
+        val kotlinJvmPluginVersion = when {
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.9.0") -> "2.4.21"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.8.0") -> "2.4.10"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.7.0") -> "2.4.0"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.6.0") -> "2.3.21"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.5.0") -> "2.3.20"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.4.0") -> "2.3.0"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.3.0") -> "2.2.21"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.2.0") -> "2.2.20"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.0.0") -> "2.2.0"
+            else -> "2.0.21"
+        }
         val versionTomlContent = """
             |[versions]
             |kotlin = "$kotlinJvmPluginVersion"
