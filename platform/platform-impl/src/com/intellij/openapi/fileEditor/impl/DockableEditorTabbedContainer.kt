@@ -439,6 +439,7 @@ class DockableEditorTabbedContainer internal constructor(
  *
  * The drag closed the source tab before the drop, so the split cannot read the pin from a tab.
  * The pin of [content] goes to the new tab through [EditorWindow.DRAG_START_PINNED_KEY], as in `SplitAction`.
+ * The project of the dragged tab opens the file, because the selected tab of [window] can be a tab of another project.
  */
 internal fun splitOnDrop(window: EditorWindow, content: DockableEditor, dropSide: Int) {
   val file = content.file
@@ -450,6 +451,8 @@ internal fun splitOnDrop(window: EditorWindow, content: DockableEditor, dropSide
       virtualFile = file,
       focusNew = true,
       fileIsSecondaryComponent = dropSide != SwingConstants.LEFT && dropSide != SwingConstants.TOP,
+      forceFocus = false,
+      project = content.project,
     )
   }
   finally {

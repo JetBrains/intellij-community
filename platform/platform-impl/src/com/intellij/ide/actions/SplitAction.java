@@ -47,10 +47,11 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
     }
 
     VirtualFile file = window.getContextFile();
+    // the close of the source tab changes the selection, so read the project of the tab before it
+    Project project = projectOfContextTab(window);
     if (!closeSource && file != null && FileEditorManagerImpl.forbidSplitFor(file)) {
-      Project project = projectOfContextTab(window);
       if (project != null) {
-        FileEditorSplitCopy.open(project, file, copy -> window.split(orientation, true, copy, true));
+        FileEditorSplitCopy.open(project, file, copy -> window.split(orientation, true, copy, true, true, false, project));
       }
       return;
     }
@@ -70,7 +71,7 @@ public abstract class SplitAction extends AnAction implements DumbAware, ActionR
       }
     }
 
-    window.split(orientation, true, file, true);
+    window.split(orientation, true, file, true, true, false, project);
   }
 
   @Override

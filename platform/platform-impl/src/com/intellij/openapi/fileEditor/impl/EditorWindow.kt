@@ -537,6 +537,7 @@ class EditorWindow internal constructor(
     }
   }
 
+  /** Opens [virtualFile], or the file of the selected tab, in a new window next to this window, in the project of the selected tab. */
   @JvmOverloads
   @RequiresEdt
   fun split(
@@ -546,6 +547,24 @@ class EditorWindow internal constructor(
     focusNew: Boolean,
     fileIsSecondaryComponent: Boolean = true,
     forceFocus: Boolean = false,
+  ): EditorWindow? = split(orientation, forceSplit, virtualFile, focusNew, fileIsSecondaryComponent, forceFocus, project = null)
+
+  /**
+   * Opens [virtualFile], or the file of the selected tab, in a new window next to this window.
+   *
+   * [project] is the project that opens the file. When it is `null`, the project of the selected tab opens it.
+   * Without a selected tab, the active project of the frame opens it.
+   * A window of a workspace holds the tabs of several projects, so give [project] when the file is not the file of the selected tab.
+   */
+  @RequiresEdt
+  fun split(
+    orientation: Int,
+    forceSplit: Boolean,
+    virtualFile: VirtualFile?,
+    focusNew: Boolean,
+    fileIsSecondaryComponent: Boolean,
+    forceFocus: Boolean,
+    project: Project?,
   ): EditorWindow? {
     checkConsistency()
     if (tabCount < 1) {
@@ -555,12 +574,13 @@ class EditorWindow internal constructor(
     if (!forceSplit && inSplitter()) {
       val target = siblings().first()
       val selectedComposite = selectedComposite
-      if (virtualFile != null && selectedComposite != null) {
-        selectedComposite.project.fileEditorManager.openBlocking(EditorOpenRequest(
+      val targetProject = project ?: selectedComposite?.project
+      if (virtualFile != null && targetProject != null) {
+        targetProject.fileEditorManager.openBlocking(EditorOpenRequest(
           file = virtualFile,
           activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.SELECT),
           place = target.tabPlace(),
-          fileEntry = selectedComposite.takeIf { it.file == virtualFile }?.currentStateAsFileEntry(),
+          fileEntry = selectedComposite?.takeIf { it.project === targetProject && it.file == virtualFile }?.currentStateAsFileEntry(),
         ))
       }
       return target
@@ -572,13 +592,13 @@ class EditorWindow internal constructor(
     // open only selected file in the new splitter instead of opening all tabs
     val nextFile = virtualFile ?: selectedComposite!!.file
     // the new window is empty, so the step creates a new composite; a split does not wait for the editors
-    val project = selectedComposite?.project ?: owner.activeProject
-    val composite = project.fileEditorManager.openBlocking(EditorOpenRequest(
+    val targetProject = project ?: selectedComposite?.project ?: owner.activeProject
+    val composite = targetProject.fileEditorManager.openBlocking(EditorOpenRequest(
       file = nextFile,
       activation = splitActivation(focus = focusNew, forceFocus = forceFocus, noFocus = EditorTabActivation.BACKGROUND),
       place = newWindow.tabPlace(),
-      pin = getComposite(project, nextFile)?.isPinned ?: false,
-      fileEntry = selectedComposite?.takeIf { it.file == nextFile }?.currentStateAsFileEntry(),
+      pin = getComposite(targetProject, nextFile)?.isPinned ?: false,
+      fileEntry = selectedComposite?.takeIf { it.project === targetProject && it.file == nextFile }?.currentStateAsFileEntry(),
       waitForAvailability = false,
     ))
     if (composite === FileEditorComposite.EMPTY) {
