@@ -85,6 +85,10 @@ class ToolWindowEditorTabPendingContentTest {
     registerSupportAndProvider(toolWindowId, provider)
     fileEditorManager = RecordingFileEditorManager(project)
     project.replaceService(FileEditorManager::class.java, fileEditorManager, disposable)
+    // In a test, the first reader of the workspace editor tree builds the tree in its own coroutine.
+    // A background coroutine of the editor manager can be that reader, and the teardown can cancel it during the build.
+    // The build then logs the cancellation as an error. So this read builds the tree here, on the EDT, before the test starts.
+    fileEditorManager.mainSplitters
   }
 
   @AfterEach
