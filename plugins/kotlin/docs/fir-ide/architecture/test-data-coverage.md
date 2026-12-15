@@ -158,6 +158,22 @@ fun a6(u: User) { val (<caret>age, name) = u }
 
 More issues: KTIJ-39208, KTIJ-41457.
 
+Apply the action to each new syntax element in the construct that it changes.
+An old helper can know only the old parts of the construct, and then it loses or moves the new part.
+For example, a `when` entry can have a guard, and a guard is not one of the `conditions` of the entry.
+
+KTIJ-41608, Join Lines on two `when` entries with the same body. The merge joins only the conditions, so the guard is lost and the behavior changes.
+
+```kotlin
+fun check(x: Any): String = when (x) {
+    <caret>is String if x.isEmpty() -> "e"
+    is Int -> "e"
+    else -> "o"
+}
+// Expected: is String if x.isEmpty() -> "e"; is Int -> "e"
+// Actual:   is String, is Int -> "e"   // check("x") gives "e", not "o"
+```
+
 ### Declaration kinds
 
 Vary these:
@@ -169,7 +185,21 @@ Vary these:
 - an override of a library declaration;
 - a `lateinit` property;
 - a `for` loop parameter;
-- an expression body and a block body.
+- an expression body and a block body;
+- the same kind with two spellings, for example `@JvmInline value class` and `inline value class`.
+
+For two spellings of the same kind, search for the checks of one spelling.
+For example, `isInline()` checks the modifier, and the class ID of `@JvmInline` checks the annotation.
+Each check needs a case with the other spelling.
+
+KTIJ-40791, quick fix "Create class". The check `isInline()` sees only the modifier, so the fix offers a superclass for a `@JvmInline value class`.
+
+```kotlin
+@JvmInline
+value class A(val a: String) : <caret>Unknown
+// Expected: no "Create class 'Unknown'", as for `inline value class A(val a: String) : Unknown`
+// Actual:   "Create class 'Unknown'" is available, and the result is red: a value class can extend only interfaces
+```
 
 KTIJ-41157, intention "Convert receiver to context parameter". The intention is available on an anonymous function, and the call sites become red.
 
@@ -212,7 +242,9 @@ Vary these:
 - an unsigned literal;
 - `Byte` and `Short`;
 - a `vararg` parameter;
-- the common supertype of two values, for example of two returned lambdas.
+- the common supertype of two values, for example of two returned lambdas;
+- an `out` type parameter of the class in a member that the action generates, also inside a type argument, for example `List<T>`;
+- a type argument that the call cannot infer, and a bound that refers to the type parameter itself, for example `T : Comparable<T>`.
 
 When the action writes the type of a new variable, render it with `withShortDenotableSupertypes`.
 The type of a variable must be a supertype of its value.
@@ -235,6 +267,31 @@ KTIJ-40552, intention "Evaluate compile-time expression". The value is correct, 
 val a: UInt = 2u + 2u
 // Expected: val a: UInt = 4u
 // Actual:   val a: UInt = 4   // INITIALIZER_TYPE_MISMATCH
+```
+
+A parameter of a generated member puts the type in an `in` position.
+A parameter type with an `out` type parameter needs `@UnsafeVariance` on each use of the type parameter.
+`@UnsafeVariance` on the whole type, as in `@UnsafeVariance List<T>`, does not cover the nested `T`.
+
+KTIJ-41013, intention "Generate 'copy' function". The parameters of `copy` use the `out` type parameter, so the code is red.
+
+```kotlin
+<caret>value class Box<out T : Any>(val first: T, val items: List<T>)
+// Expected: fun copy(first: @UnsafeVariance T = this.first, items: List<@UnsafeVariance T> = this.items): Box<T>
+// Actual:   fun copy(first: T = this.first, items: List<T> = this.items): Box<T>
+//           Type parameter 'T' is declared as 'out' but occurs in 'in' position
+```
+
+When the call cannot infer a type argument, the type of the parameter in the call is an error type or the type parameter itself.
+Then compare the argument with the bounds of the type parameter. Substitute the argument type into a bound that refers to the type parameter.
+
+KTIJ-41515, quick fix "Add name to argument". The fix compares `String` with the type `T` of the context parameter, and offers nothing.
+
+```kotlin
+context(t: T) fun <T> gen() where T : CharSequence, T : Comparable<T> {}
+fun test() { gen(<caret>"") }
+// Expected: gen(t = "")
+// Actual:   no "Add name to argument"
 ```
 
 More issues: KTIJ-40479, KTIJ-39738, KTIJ-41461, KTIJ-41090, KTIJ-41194, KTIJ-41141.
@@ -398,7 +455,9 @@ More issues: KTIJ-38076, KTIJ-41384, KTIJ-41009.
 Vary these:
 - the annotations, the explicit types, and the modifiers that the result must keep or must drop;
 - the visibility of a new declaration;
-- a private member that the result reads from another place.
+- a private member that the result reads from another place;
+- a member that the result drops, and a use of this member in the same file;
+- an annotation that the new kind of the declaration does not allow, and an opt-in marker that only this annotation needs.
 
 KTIJ-40482, intention "Convert to companion extension". The intention keeps `open` and `protected` on the new declaration, so the code is red.
 The case needs `-XXLanguage:+CompanionBlocks` and `-XXLanguage:+CompanionExtensions`.
@@ -407,6 +466,33 @@ The case needs `-XXLanguage:+CompanionBlocks` and `-XXLanguage:+CompanionExtensi
 open class B1 { open fun <caret>hook() = 1 }
 // Expected: companion fun B1.hook() = 1
 // Actual:   open companion fun B1.hook() = 1   // WRONG_MODIFIER_TARGET
+```
+
+Before the action drops a member as redundant, search the file for its uses.
+A private `componentN` is not redundant when a destructuring declaration in the class uses it.
+
+KTIJ-41583, inspection "Data class can be converted to value class". The conversion drops the private `component2`.
+Then the destructuring declaration in the class becomes red.
+
+```kotlin
+<caret>data class Session(val user: String, private val token: String) {
+    fun both(): String { val [u, t] = this; return u + t }
+}
+// Expected: value class Session(...) { ...; operator fun component1() = user; private operator fun component2() = token }
+// Actual:   only component1 is generated   // Destructuring of type 'Session' requires operator function 'component2()'
+```
+
+When the action changes the kind of a declaration, check each annotation for the new kind.
+
+KTIJ-41576, inspection "Data class can be converted to value class". The conversion keeps `@WillBecomeValue`, and a value class cannot have it.
+
+```kotlin
+@OptIn(ExperimentalValueClassesApi::class)
+@WillBecomeValue
+<caret>data class Rgb(val r: Int, val g: Int, val b: Int)
+// Expected: value class Rgb(val r: Int, val g: Int, val b: Int)
+// Actual:   @OptIn(ExperimentalValueClassesApi::class) @WillBecomeValue value class Rgb(...)
+//           '@WillBecomeValue' is not applicable to a value class
 ```
 
 More issues: KTIJ-40822, KTIJ-40485, KTIJ-41488, KTIJ-41072.
@@ -421,6 +507,9 @@ Vary these:
 - the same annotation with other arguments, for example `@OptIn(A::class)` when the action adds `B::class`;
 - the same annotation that already has the new argument;
 - the annotation with a qualified name, for example `@kotlin.OptIn(A::class)`;
+- the annotation through an import alias, for example `import kotlin.OptIn as Opt` and `@Opt(A::class)`;
+- each form of the existing argument: positional, a named array literal `markerClass = [A::class]`,
+  a named single value `markerClass = A::class`, and a named spread `markerClass = *arrayOf(A::class)`;
 - each target of the action, for example each class of a hierarchy or each `expect` and `actual` declaration;
 - the annotation on the primary constructor, with and without the `constructor` keyword;
 - the file annotation, for example `@file:OptIn(A::class)`.
@@ -443,6 +532,21 @@ class Child(val amount: Long) : <caret>Base()
 
 In the code of the action, look for `addAnnotation(..., searchForExistingEntry = false)` and for the text `"@OptIn("`.
 Each one needs a case with the annotation already on the target.
+
+A positional argument cannot follow a named argument.
+When the existing entry has a named argument, the new value goes into its array.
+
+KTIJ-41578, quick fixes "Opt in" and "Add '@WillBecomeValue' annotation". The fixes add a positional argument after `markerClass = [...]`.
+
+```kotlin
+@OptIn(markerClass = [ExperimentalStdlibApi::class])
+fun useBoth(): String = 255.toHexString() + <caret>myApiCall()
+// Expected: @OptIn(markerClass = [ExperimentalStdlibApi::class, MyApi::class])
+// Actual:   @OptIn(markerClass = [ExperimentalStdlibApi::class], MyApi::class)   // Too many arguments
+```
+
+KTIJ-41577, quick fix "Add '@WillBecomeValue' annotation". The lookup of the existing `@OptIn` did not accept the import alias, so the fix added a second entry.
+The shared `findAnnotation` in `AnnotationModificationUtils.kt` now accepts an import alias.
 
 ### Annotation and modifier forms
 
@@ -560,6 +664,11 @@ common -> STDLIB_COMMON, KOTLIN_SDK { kind=DEPENDENCY }
 jvm -> STDLIB_JVM, MOCK_JDK { kind=DEPENDENCY }
 ```
 
+The `platform` list of the common module decides the platform rules of the common code.
+A common module without a JVM target, for example `platform=[JS, Native]`, ignores `@JvmInline` (KT-90517).
+Write one case with and one case without a JVM target, for each action that reads a platform annotation.
+See the cases of KTIJ-40791 in `multiModuleQuickFix/inlineValueClass`.
+
 ### Indirect usages
 
 A usage can call a declaration without its name. Vary these:
@@ -615,6 +724,21 @@ class Shelf {
 }
 // Expected: the `;` is not reported
 // Actual:   the fix removes the `;`, and the code gets "Modifier 'companion' is not applicable to 'constructor'"
+```
+
+When the action joins or splits lines, use a neighbour element that spans several lines.
+A check that walks over siblings until a line break stops inside such an element.
+
+KTIJ-41607, Join Lines after a `when` entry with a multi-line body. The handler does not see the entry, and the default join removes the separator.
+
+```kotlin
+when (x) {
+    1 -> listOf("a")
+        .first() + "b"<caret>
+    else -> "c"
+}
+// Expected: .first() + "b"; else -> "c"
+// Actual:   .first() + "b"else -> "c"   // At least one leading whitespace is required
 ```
 
 ### Result check
@@ -791,6 +915,12 @@ Read each `.after` file as a reviewer.
 - The result has the same behavior as the original code.
 - No negative case passes for a reason other than the reason in its name.
   For example, a typo in the code can make the action unavailable.
+- A new positive case that passes on the first run can check nothing.
+  Change the expected result on purpose, and check that the test fails. Then restore the expected result.
+- The case does not depend on the JDK or the library version.
+  For example, `StringBuilder` implements `Comparable` only from JDK 11. Use a class of the test file instead.
+- The test checks the errors of the result. Run it before you trust a fix that looks correct.
+  In KTIJ-41013, the error check found that `@UnsafeVariance List<T>` does not cover the nested `T`.
 
 ## Report the coverage
 
