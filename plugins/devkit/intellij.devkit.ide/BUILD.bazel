@@ -175,7 +175,6 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//java/testFramework",
         "//libraries/assertj-core",
-        "//libraries/junit4",
         "//libraries/junit6",
     ],
 )
