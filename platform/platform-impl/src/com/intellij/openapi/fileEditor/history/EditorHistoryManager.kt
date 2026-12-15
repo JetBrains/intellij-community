@@ -39,6 +39,7 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.util.PlatformUtils
 import com.intellij.util.SlowOperations
 import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
@@ -97,6 +98,7 @@ class EditorHistoryManager internal constructor(private val project: Project) : 
      * latency-sensitive path so that history loading does not block the caller.
      */
     @ApiStatus.Internal
+    @RequiresBackgroundThread
     suspend fun preloadHistory(project: Project) {
       getInstanceAsync(project)
     }

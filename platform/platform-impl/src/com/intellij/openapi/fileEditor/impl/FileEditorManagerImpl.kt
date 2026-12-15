@@ -2457,8 +2457,6 @@ open class FileEditorManagerImpl(
     }
 
     return EditorOpenTracker.getInstance(project).runBlockingWithTracking {
-      // the EDT form of the history preload of the suspending open
-      EditorHistoryManager.getInstance(project)
       val composite = showTabInEdt(effectiveRequest) ?: return@runBlockingWithTracking FileEditorComposite.EMPTY
       if (!effectiveRequest.waitForAvailability) {
         closeIfEmptyLater(composite)
