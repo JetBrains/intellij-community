@@ -5,13 +5,18 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.intention.CustomizableIntentionAction
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.codeInsight.intention.IntentionActionDelegate
+import com.intellij.codeInsight.intention.IntentionManager
+import com.intellij.codeInsight.intention.impl.config.IntentionActionWrapper
+import com.intellij.codeInsight.intention.impl.config.IntentionManagerSettings
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.idea.TestFor
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -22,6 +27,7 @@ import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.common.FakeLspIntegration
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
+import com.intellij.platform.lsp.impl.features.intention.LspIntentionSettingsEntry
 import com.intellij.platform.lsp.testFramework.awaitFileOpenedByLspServer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.testFramework.IndexingTestUtil
@@ -29,6 +35,7 @@ import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
@@ -166,6 +173,45 @@ class LspCodeActionsTest {
       val lspIntention = intentions.single { it.familyName == LspBundle.message("intention.family.name") }
       val customizable = IntentionActionDelegate.unwrap(lspIntention) as CustomizableIntentionAction
       assertFalse(customizable.isShowSubmenu)
+    }
+
+    @Test
+    fun `the intention popup shows every intention of the server in the server order`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("manyIntentions.txt", "hello world").virtualFile
+      awaitFileOpenedByLspServer(project, virtualFile)
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      val actionTitles = (1..20).map { "Action $it" }
+
+      val codeActionRequest = serverSession.expectRequest(serverSession.CODE_ACTION, { it.textDocument.uri == fileUri }) {
+        actionTitles.map { actionTitle ->
+          Either.forRight(CodeAction().apply {
+            title = actionTitle
+            edit = WorkspaceEdit(mapOf(fileUri to listOf(TextEdit(Range(Position(0, 0), Position(0, 5)), actionTitle))))
+          })
+        }
+      }
+
+      val intentions = codeInsightFixture.availableIntentions
+      codeActionRequest.await()
+
+      val lspIntentionTexts = intentions.filter { it.familyName == LspBundle.message("intention.family.name") }.map { it.text }
+      assertEquals(actionTitles, lspIntentionTexts)
+    }
+
+    @Test
+    fun `the intention popup gets no code actions when the LSP intention is off in the Settings`(
+      @TestDisposable disposable: Disposable,
+    ) = timeoutRunBlocking {
+      val settingsEntryClassName = LspIntentionSettingsEntry::class.java.name
+      val settingsEntry = IntentionManager.getInstance().availableIntentions.single {
+        it is IntentionActionWrapper && it.implementationClassName == settingsEntryClassName
+      }
+      val settings = IntentionManagerSettings.getInstance()
+      settings.setEnabled(settingsEntry, false)
+      Disposer.register(disposable) { settings.setEnabled(settingsEntry, true) }
+
+      assertIntentionPopupGetsNoCodeActions(fakeLspIntegration, "intentionOffInSettings.txt")
     }
 
     @Test

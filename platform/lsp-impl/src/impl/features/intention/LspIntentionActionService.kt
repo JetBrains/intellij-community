@@ -36,26 +36,11 @@ internal class LspIntentionActionService(private val project: Project) {
 
   private val intentionActionsCache = LspPerFileCache<Pair<Int, Int>, List<LspIntentionAction>>(project)
 
-  // The project-level store of the resolved actions. The app-level `LspIntentionActionWrapper` is stateless.
-  // The platform disposes this service, so the store clears when the project closes. It keeps no stale project data.
-  @Volatile
-  private var lastResolvedActions: List<LspIntentionAction> = emptyList()
-
   /**
-   * Resolves the action for [index], stores the resolved list, and returns the action or `null`.
-   * The caller is [LspIntentionActionWrapper.isAvailable]. The other wrapper functions read the stored
-   * list with [resolvedIntentionAction].
+   * Returns the code actions of the LSP servers for the caret or the selection of [editor], the preferred ones first.
+   * In a background thread, it asks the servers. In the EDT, it returns only an answer that is already in the cache.
    */
-  fun resolveIntentionAction(editor: Editor, index: Int): LspIntentionAction? {
-    val actions = getIntentionActions(editor)
-    lastResolvedActions = actions
-    return actions.getOrNull(index)
-  }
-
-  /** Returns the last resolved action for [index], or `null`. See [resolveIntentionAction]. */
-  fun resolvedIntentionAction(index: Int): LspIntentionAction? = lastResolvedActions.getOrNull(index)
-
-  private fun getIntentionActions(editor: Editor): List<LspIntentionAction> {
+  fun getIntentionActions(editor: Editor): List<LspIntentionAction> {
     if (editor is EditorWindow) {
       thisLogger().error("EditorWindow not expected here")
       return emptyList()

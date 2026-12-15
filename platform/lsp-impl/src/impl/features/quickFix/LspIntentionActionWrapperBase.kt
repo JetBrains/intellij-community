@@ -5,12 +5,12 @@ import com.intellij.openapi.project.DumbAware
 
 /**
  * A base class for the [LspQuickFixWrapper] and the [com.intellij.platform.lsp.impl.features.intention.LspIntentionActionWrapper].
- * This class helps to create an [IntentionAction] object at the moment when the real behavior of this `IntentionAction` is not yet known.
  * The real behavior comes from a [com.intellij.platform.lsp.api.customization.LspIntentionAction], which holds a
  * `CodeAction` object, a response from the LSP server with all the information needed to make the action work.
+ * Each subclass delegates [getText], [isAvailable], [generatePreview] and [invoke] to it.
  *
- * This class is stateless. Each subclass resolves its [com.intellij.platform.lsp.api.customization.LspIntentionAction]
- * and delegates [getText], [isAvailable], [generatePreview] and [invoke] to it.
+ * The [LspQuickFixWrapper] is an [IntentionAction] that exists before the server sends its `CodeAction`.
+ * The `LspIntentionActionWrapper` gets its `LspIntentionAction` in the constructor.
  */
 internal abstract class LspIntentionActionWrapperBase(protected val index: Int) : IntentionAction, Comparable<IntentionAction>, DumbAware {
   /**

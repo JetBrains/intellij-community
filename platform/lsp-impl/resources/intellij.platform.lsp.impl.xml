@@ -160,23 +160,14 @@
     <lang.refactoringSupport language="" order="last"
                              implementationClass="com.intellij.platform.lsp.impl.features.extract.LspRefactoringSupportProvider$IntroduceConstant"/>
 
-    <!--@formatter:off-->
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention0</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention1</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention2</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention3</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention4</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention5</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention6</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention7</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention8</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention9</className>  <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention10</className> <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention11</className> <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention12</className> <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention13</className> <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <intentionAction> <className>com.intellij.platform.lsp.impl.features.intention.LspIntention14</className> <bundleName>messages.LspBundle</bundleName> <categoryKey>intention.group.name</categoryKey> <descriptionDirectoryName>LspIntention</descriptionDirectoryName> <language/> </intentionAction>
-    <!--@formatter:on-->
+    <intentionAction>
+      <className>com.intellij.platform.lsp.impl.features.intention.LspIntentionSettingsEntry</className>
+      <bundleName>messages.LspBundle</bundleName>
+      <categoryKey>intention.group.name</categoryKey>
+      <descriptionDirectoryName>LspIntention</descriptionDirectoryName>
+      <language/>
+    </intentionAction>
+    <intentionMenuContributor implementation="com.intellij.platform.lsp.impl.features.intention.LspIntentionMenuContributor"/>
   </extensions>
 
   <projectListeners>
