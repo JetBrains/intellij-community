@@ -204,6 +204,7 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/scratch/plugin",
+        "//platform/foldings",
     ],
 )
 ### auto-generated section `build intellij.compose.ide.plugin.resources.tests` end
