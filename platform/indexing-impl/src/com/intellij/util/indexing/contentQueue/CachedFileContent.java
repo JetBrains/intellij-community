@@ -20,7 +20,6 @@ public final class CachedFileContent {
   private byte[] myCachedBytes;
   private CharSequence myText;
   private long myCachedTimeStamp = -1;
-  private Boolean myCachedWritable;
 
   public CachedFileContent(@NotNull VirtualFile virtualFile) {
     myVirtualFile = virtualFile;
@@ -95,12 +94,5 @@ public final class CachedFileContent {
       myCachedTimeStamp = myVirtualFile.getTimeStamp();
     }
     return myCachedTimeStamp;
-  }
-
-  public boolean isWritable() {
-    if (myCachedWritable == null) {
-      myCachedWritable = myVirtualFile.isWritable();
-    }
-    return myCachedWritable;
   }
 }
