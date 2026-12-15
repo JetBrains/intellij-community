@@ -172,6 +172,8 @@ class PipManagementInstaller(private val sdk: Sdk, private val manager: PythonPa
    *
    * Update source: these are the exact wheels embedded in the bundled `virtualenv-py3.pyz`
    * (`virtualenv/seed/wheels/embed/`), i.e. the versions virtualenv itself seeds for Python 3.8.
+   * Add a new pip wheel only through `community/python/helpersTests/patch_bundled_pip.py wheel`. The script removes
+   * the distrusted root CAs from it.
    */
   private object WheelFiles {
     const val SETUPTOOLS_WHEEL_NAME = "setuptools-75.3.4-py3-none-any.whl"
