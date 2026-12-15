@@ -131,6 +131,14 @@ internal class JBImageToolkitTest {
     assertThat(flags and ImageObserver.ALLBITS).isZero()
   }
 
+  @Test
+  fun `broken SVG reports an error to the observer`() {
+    val flags = awaitLastFlags(JBImageToolkit.createImage("""<svg xmlns="http://www.w3.org/2000/svg" width="17""".toByteArray()))
+
+    assertThat(flags and ImageObserver.ERROR).isNotZero()
+    assertThat(flags and ImageObserver.ALLBITS).isZero()
+  }
+
   private fun awaitLastFlags(image: Image): Int {
     val lastFlags = CompletableFuture<Int>()
     JBImageToolkit.prepareImage(image, -1, -1) { _, flags, _, _, _, _ ->

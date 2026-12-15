@@ -51,7 +51,7 @@ class SvgImageDecoder(
     }
     catch (e: IOException) {
       if (!aborted) {
-        imageComplete(ImageConsumer.IMAGEERROR or ImageConsumer.STATICIMAGEDONE, true)
+        imageComplete(ImageConsumer.IMAGEERROR, true)
         throw e
       }
     }
