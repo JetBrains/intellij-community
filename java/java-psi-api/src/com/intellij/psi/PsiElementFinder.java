@@ -10,6 +10,7 @@ import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.util.Processor;
 import com.intellij.util.SmartList;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -190,6 +191,22 @@ public abstract class PsiElementFinder implements PossiblyDumbAware {
                                      @NotNull Processor<? super VirtualFile> consumer) {
     // a finder which does not support the subpackages still reports the files of the package itself
     return processPackageFiles(psiPackage, scope, consumer);
+  }
+
+  /**
+   * Processes the {@link PsiPackage#PACKAGE_INFO_FILE} files among the files which {@link #processPackageFiles} reports.
+   * Override this method when the finder can find these files without a scan of all the package files.
+   *
+   * @param psiPackage package to search
+   * @param scope scope to search in
+   * @param consumer processor that processes every {@code package-info.java} file that belongs to this package
+   * @return true if the consumer never returned false
+   */
+  @ApiStatus.Internal
+  public boolean processPackageInfoFiles(@NotNull PsiPackage psiPackage,
+                                         @NotNull GlobalSearchScope scope,
+                                         @NotNull Processor<? super VirtualFile> consumer) {
+    return processPackageFiles(psiPackage, scope, file -> !PsiPackage.PACKAGE_INFO_FILE.equals(file.getName()) || consumer.process(file));
   }
 
   /**

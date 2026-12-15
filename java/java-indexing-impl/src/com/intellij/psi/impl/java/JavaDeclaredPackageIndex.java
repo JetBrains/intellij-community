@@ -6,6 +6,7 @@ import com.intellij.lang.LighterAST;
 import com.intellij.lang.LighterASTNode;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiJavaFile;
+import com.intellij.psi.PsiPackage;
 import com.intellij.psi.impl.source.JavaFileElementType;
 import com.intellij.psi.impl.source.tree.JavaElementType;
 import com.intellij.psi.impl.source.tree.JavaSourceUtil;
@@ -45,6 +46,10 @@ import java.util.Set;
  * "org"        -&gt; "classa"
  * "org.classa" -&gt; null
  * </pre>
+ * A {@code package-info.java} file also adds the key {@code "org.classa/package-info.java"} with a {@code null} value.
+ * A package name cannot contain a slash, so this key does not collide with a package key.
+ * With this key, {@link #getPackageInfoFiles} reads only these files, and not all the files of a large package.
+ * <p>
  * A declared package does not have to correspond to the directory of the file, so {@link com.intellij.openapi.roots.PackageIndex}
  * cannot answer for it. {@link DeclaredPackageElementFinder} uses this index instead.
  */
@@ -89,6 +94,22 @@ public final class JavaDeclaredPackageIndex extends FileBasedIndexExtension<Stri
   }
 
   /**
+   * @return the {@code package-info.java} files which declare exactly {@code packageName}
+   */
+  public static @NotNull List<VirtualFile> getPackageInfoFiles(@NotNull String packageName, @NotNull GlobalSearchScope scope) {
+    List<VirtualFile> result = new ArrayList<>();
+    FileBasedIndex.getInstance().processValues(INDEX_ID, packageInfoKey(packageName), null, (file, _) -> {
+      result.add(file);
+      return true;
+    }, scope);
+    return result;
+  }
+
+  private static @NotNull String packageInfoKey(@NotNull String packageName) {
+    return packageName + "/" + PsiPackage.PACKAGE_INFO_FILE;
+  }
+
+  /**
    * @return the files which declare {@code packageName} or a subpackage of it
    */
   public static @NotNull List<VirtualFile> getFilesWithPackageOrSubPackage(@NotNull String packageName,
@@ -114,6 +135,9 @@ public final class JavaDeclaredPackageIndex extends FileBasedIndexExtension<Stri
       String packageName = getPackageName(content.getLighterAST());
       Map<String, String> result = new HashMap<>();
       result.put(packageName, null);
+      if (PsiPackage.PACKAGE_INFO_FILE.equals(inputData.getFileName())) {
+        result.put(packageInfoKey(packageName), null);
+      }
       int end = packageName.length();
       while (end > 0) {
         int dot = packageName.lastIndexOf('.', end - 1);
@@ -159,7 +183,7 @@ public final class JavaDeclaredPackageIndex extends FileBasedIndexExtension<Stri
 
   @Override
   public int getVersion() {
-    return 1;
+    return 2;
   }
 
   @Override

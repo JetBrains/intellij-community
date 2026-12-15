@@ -106,6 +106,20 @@ public final class DeclaredPackageElementFinder extends PsiElementFinder {
     return true;
   }
 
+  @Override
+  public boolean processPackageInfoFiles(@NotNull PsiPackage psiPackage,
+                                         @NotNull GlobalSearchScope scope,
+                                         @NotNull Processor<? super VirtualFile> consumer) {
+    String qualifiedName = psiPackage.getQualifiedName();
+    PackageIndex packageIndex = PackageIndex.getInstance(myProject);
+    for (VirtualFile file : JavaDeclaredPackageIndex.getPackageInfoFiles(qualifiedName, scope)) {
+      // a directory of the package already reports this file, as in processPackageFiles
+      if (qualifiedName.equals(packageIndex.getPackageName(file))) continue;
+      if (!consumer.process(file)) return false;
+    }
+    return true;
+  }
+
   /**
    * {@link com.intellij.psi.impl.JavaPsiFacadeImpl#findPackage} caches a hit but not a miss, and every unresolved reference asks
    * again, so this finder caches both.

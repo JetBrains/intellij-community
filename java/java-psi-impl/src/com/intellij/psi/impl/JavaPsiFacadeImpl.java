@@ -479,6 +479,28 @@ public final class JavaPsiFacadeImpl extends JavaPsiFacadeEx {
     }
   }
 
+  /**
+   * Processes the {@link PsiPackage#PACKAGE_INFO_FILE} files among the files which {@link #processPackageFiles} reports.
+   *
+   * @param psiPackage package to process
+   * @param scope scope to filter
+   * @param consumer consumer that accepts the {@code package-info.java} files that belong to the specified package
+   */
+  public void processPackageInfoFiles(@NotNull PsiPackage psiPackage,
+                                      @NotNull GlobalSearchScope scope,
+                                      @NotNull Processor<? super VirtualFile> consumer) {
+    for (PsiElementFinder finder : filteredFinders()) {
+      try {
+        if (!finder.processPackageInfoFiles(psiPackage, scope, consumer)) {
+          return;
+        }
+      }
+      catch (IndexNotReadyException ex) {
+        handleIndexNotReadyException(ex);
+      }
+    }
+  }
+
   public PsiPackage @NotNull [] getSubPackages(@NotNull PsiPackage psiPackage, @NotNull GlobalSearchScope scope) {
     Map<String, PsiPackage> result = new LinkedHashMap<>();
     for (PsiElementFinder finder : filteredFinders()) {

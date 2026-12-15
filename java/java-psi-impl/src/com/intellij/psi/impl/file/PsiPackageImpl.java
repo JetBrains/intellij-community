@@ -130,13 +130,31 @@ public class PsiPackageImpl extends PsiPackageBase implements PsiPackage, Querya
       cache = myFiles;
     }
 
-    Collection<VirtualFile> value = cache.getValue();
-    if (value.isEmpty()) {
+    return findPsiFiles(cache.getValue(), scope);
+  }
+
+  @Override
+  public @NotNull @Unmodifiable List<@NotNull PsiFile> getPackageInfoFiles(@NotNull GlobalSearchScope scope) {
+    List<PsiFile> result = new ArrayList<>();
+    for (PsiDirectory directory : getDirectories(scope)) {
+      ContainerUtil.addIfNotNull(result, directory.findFile(PACKAGE_INFO_FILE));
+    }
+    Collection<VirtualFile> files = new ArrayList<>();
+    getFacade().processPackageInfoFiles(this, allScope(), Processors.cancelableCollectProcessor(files));
+    for (PsiFile file : findPsiFiles(files, scope)) {
+      if (!result.contains(file)) result.add(file);
+    }
+    return Collections.unmodifiableList(result);
+  }
+
+  private @Unmodifiable @NotNull List<@NotNull PsiFile> findPsiFiles(@NotNull Collection<VirtualFile> files,
+                                                                     @NotNull GlobalSearchScope scope) {
+    if (files.isEmpty()) {
       return Collections.emptyList();
     }
 
     PsiManager psiManager = PsiManager.getInstance(getProject());
-    return ContainerUtil.mapNotNull(value, file -> {
+    return ContainerUtil.mapNotNull(files, file -> {
       CodeInsightContextFileInfo info = CodeInsightContextAwareSearchScopes.getFileContextInfo(scope, file);
       if (info instanceof DoesNotContainFileInfo) {
         return null;

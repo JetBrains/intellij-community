@@ -79,6 +79,25 @@ public class JavaDeclaredPackageIndexTest {
   }
 
   @Test
+  public void testPackageInfoFiles() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.addFileToProject("ClassA.java", """
+      package org.classa;
+
+      public class ClassA { }
+      """);
+    myFixture.addFileToProject("other/package-info.java", """
+      @Deprecated
+      package org.classa;
+      """);
+
+    assertEquals("package-info.java", assertThat(packageInfoFiles("org.classa")).singleElement().actual().getName());
+    assertThat(packageInfoFiles("org")).isNullOrEmpty();
+    assertEquals(2, filesWithExactPackage("org.classa").size());
+    assertEquals(Set.of("classa"), subPackageNames("org"));
+  }
+
+  @Test
   public void testEditOfThePackageStatement() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile psiFile = myFixture.addFileToProject("ClassA.java", """
@@ -143,6 +162,10 @@ public class JavaDeclaredPackageIndexTest {
 
   private List<VirtualFile> filesWithExactPackage(String packageName) {
     return ReadAction.computeBlocking(() -> JavaDeclaredPackageIndex.getFilesWithExactPackage(packageName, scope()));
+  }
+
+  private List<VirtualFile> packageInfoFiles(String packageName) {
+    return ReadAction.computeBlocking(() -> JavaDeclaredPackageIndex.getPackageInfoFiles(packageName, scope()));
   }
 
   private List<VirtualFile> filesWithPackageOrSubPackage(String packageName) {
