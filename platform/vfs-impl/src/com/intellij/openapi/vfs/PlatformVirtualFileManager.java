@@ -15,18 +15,17 @@ import com.intellij.openapi.vfs.newvfs.persistent.PersistentFSImpl;
 import com.intellij.platform.ide.productMode.IdeProductMode;
 import com.intellij.psi.search.impl.VirtualFileEnumeration;
 import com.intellij.util.concurrency.annotations.RequiresWriteLock;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Queue;
 
 @ApiStatus.Internal
 public class PlatformVirtualFileManager extends VirtualFileManagerImpl {
@@ -80,19 +79,20 @@ public class PlatformVirtualFileManager extends VirtualFileManagerImpl {
       return null; // the file ids are the records of the persistent VFS, and Light has none (until upgrade to monolith)
     }
     IntSet result = new IntOpenHashSet();
-    Queue<Integer> queue = new ArrayDeque<>();
+    //a stack, not a queue: the traversal order does not matter
+    IntArrayList stack = new IntArrayList();
     for (VirtualFile root : roots) {
       if (root instanceof VirtualFileWithId withId) {
-        queue.add(withId.getId());
+        stack.push(withId.getId());
       }
     }
     FSRecordsImpl vfsPeer = FSRecords.getInstance();
-    while (!queue.isEmpty()) {
-      int recordId = queue.poll();
+    while (!stack.isEmpty()) {
+      int recordId = stack.popInt();
       if (result.add(recordId)) {
         ProgressManager.checkCanceled();
         vfsPeer.forEachChildOf(recordId, childId -> {
-          queue.add(childId);
+          stack.push(childId);
           return false;
         });
       }
