@@ -6,19 +6,27 @@ import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.psi.KotlinPsiHeuristics
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtTypeReference
+import org.jetbrains.kotlin.psi.KtUserType
+import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
+import org.jetbrains.kotlin.psi.psiUtil.startOffset
 import org.jetbrains.kotlin.psi.psiUtil.visibilityModifierType
+import org.jetbrains.kotlin.types.Variance
 
 object ValueClassMemberGenerationUtils {
 
     /**
      * @property visibilityModifier the visibility of the `componentN` function of a non-public property.
      * A protected property gets `private`, because a value class is final.
+     * @property copyTypeText the type of the parameter of `copy`.
+     * Each use of an `out` type parameter of the class gets `@UnsafeVariance`, as the `copy` of a data class has.
      */
     data class Parameter(
         val name: String,
         val typeText: String,
         val overrideComponentN: Boolean = false,
         val visibilityModifier: String? = null,
+        val copyTypeText: String = typeText,
     )
 
     fun KtClass.isFullValueClass(): Boolean =
@@ -38,15 +46,18 @@ object ValueClassMemberGenerationUtils {
     fun KtClass.generationParameters(needsOverride: (Int) -> Boolean = { false }) : List<Parameter>? {
         val parameters = primaryConstructorParameters
         if (parameters.isEmpty()) return null
+        val outTypeParameterNames = typeParameters.filter { it.variance == Variance.OUT_VARIANCE }.mapNotNullTo(mutableSetOf()) { it.name }
         return parameters.withIndex().map { (index, parameter) ->
             val name = parameter.nameIdentifier?.text ?: return null
-            val typeText = parameter.typeReference?.text ?: return null
+            val typeReference = parameter.typeReference ?: return null
+            val typeText = typeReference.text
+            val copyTypeText = typeReference.withUnsafeVariance(outTypeParameterNames)
             val visibilityModifier = when (val modifier = parameter.visibilityModifierType()) {
                 null, KtTokens.PUBLIC_KEYWORD -> null
                 KtTokens.PROTECTED_KEYWORD -> KtTokens.PRIVATE_KEYWORD.value
                 else -> modifier.value
             }
-            Parameter(name, typeText, needsOverride(index), visibilityModifier)
+            Parameter(name, typeText, needsOverride(index), visibilityModifier, copyTypeText)
         }
     }
 
@@ -57,9 +68,21 @@ object ValueClassMemberGenerationUtils {
             ?.joinToString(prefix = "<", postfix = ">")
             .orEmpty()
         val classNameWithTypeArguments = className + typeArguments
-        val parameterList = parameters.joinToString { "${it.name}: ${it.typeText} = this.${it.name}" }
+        val parameterList = parameters.joinToString { "${it.name}: ${it.copyTypeText} = this.${it.name}" }
         val argumentList = parameters.joinToString { it.name }
         return "fun copy($parameterList): $classNameWithTypeArguments = $classNameWithTypeArguments($argumentList)"
+    }
+
+    /**
+     * Returns the text of this type with `@UnsafeVariance` before each use of a type parameter from [typeParameterNames].
+     */
+    private fun KtTypeReference.withUnsafeVariance(typeParameterNames: Set<String>): String {
+        if (typeParameterNames.isEmpty()) return text
+        val offsets = collectDescendantsOfType<KtUserType> { it.qualifier == null && it.referencedName in typeParameterNames }
+            .map { it.startOffset - startOffset }
+        return offsets.sortedDescending().fold(text) { result, offset ->
+            result.substring(0, offset) + "@UnsafeVariance " + result.substring(offset)
+        }
     }
 
     fun componentFunctionText(index: Int, parameter: Parameter): String {

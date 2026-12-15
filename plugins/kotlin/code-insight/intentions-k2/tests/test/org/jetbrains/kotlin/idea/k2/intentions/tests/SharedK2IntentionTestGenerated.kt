@@ -1750,6 +1750,18 @@ abstract class SharedK2IntentionTestGenerated {
         }
 
         @Test
+        @TestMetadata("outTypeParameter.kt")
+        fun testOutTypeParameter() {
+            runTest("testData/intentions/generateCopyFunction/outTypeParameter.kt")
+        }
+
+        @Test
+        @TestMetadata("outTypeParameterMixed.kt")
+        fun testOutTypeParameterMixed() {
+            runTest("testData/intentions/generateCopyFunction/outTypeParameterMixed.kt")
+        }
+
+        @Test
         @TestMetadata("simple.kt")
         fun testSimple() {
             runTest("testData/intentions/generateCopyFunction/simple.kt")

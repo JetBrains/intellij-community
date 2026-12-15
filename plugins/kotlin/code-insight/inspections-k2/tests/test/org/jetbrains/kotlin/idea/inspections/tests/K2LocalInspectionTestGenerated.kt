@@ -20067,6 +20067,12 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("copyOutTypeParameter.kt")
+            fun testCopyOutTypeParameter() {
+                runTest("testData/inspectionsLocal/convertToValueClass/copyOutTypeParameter.kt")
+            }
+
+            @Test
             @TestMetadata("existingBody.kt")
             fun testExistingBody() {
                 runTest("testData/inspectionsLocal/convertToValueClass/existingBody.kt")

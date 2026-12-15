@@ -1,0 +1,7 @@
+// COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
+// KTIJ-41013: a parameter type with an 'out' type parameter needs '@UnsafeVariance'
+
+value class Box<out T : Any>(val first: T, val second: T) {
+    fun copy(first: @UnsafeVariance T = this.first, second: @UnsafeVariance T = this.second): Box<T> =
+        Box<T>(first, second)
+}

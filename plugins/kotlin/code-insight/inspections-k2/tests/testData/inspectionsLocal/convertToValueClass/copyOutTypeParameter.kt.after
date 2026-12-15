@@ -1,0 +1,10 @@
+// PROBLEM: Data class can be converted to value class
+// FIX: Convert to value class
+// CHOSEN_OPTION: Generate 'copy' function
+// COMPILER_ARGUMENTS: -XXLanguage:+FullValueClasses
+// COMPILER_ARGUMENTS: -Xname-based-destructuring=only-syntax
+// KTIJ-41013: a parameter type with an 'out' type parameter needs '@UnsafeVariance'
+
+value class Twin<out T : Any>(val left: T, val right: T) {
+    fun copy(left: @UnsafeVariance T = this.left, right: @UnsafeVariance T = this.right): Twin<T> = Twin<T>(left, right)
+}
