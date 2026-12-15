@@ -26,7 +26,7 @@ jvm_library(
     runtime_deps = ["//platform/backend"],
     deps = [
         # do not sort,
-        "//python/python-psi-api:psi",
+        "//python/python-ast:ast",
         "//plugins/sh/core",
         "//platform/util",
         "//platform/core-api:core",
