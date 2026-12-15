@@ -1199,6 +1199,40 @@ class JavaInjectedFileChangesHandlerTest : JavaCodeInsightFixtureTestCase() {
     }
   }
 
+  fun `test injection of other language at same range clears old injected file`() {
+    with(myFixture) {
+      val injector = AffixJsonInjector()
+      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
+      val hostFile = configureByText("classA.java", AFFIX_HOST_TEXT)
+      val hostEditor = editor
+      hostEditor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
+      val oldInjectedFile = findInjectedFileAtCaret(hostFile)
+      val oldViewProvider = oldInjectedFile.viewProvider
+      val oldEditorWindow = InjectedLanguageUtil.getInjectedEditorForInjectedFile(hostEditor, oldInjectedFile) as EditorWindow
+      // the listener is registered on the host editor, so it keeps the editor window reachable until the editor window is disposed
+      oldEditorWindow.caretModel.addCaretListener(object : CaretListener {})
+
+      runReadActionBlocking {
+        // the injected language changes, and the host ranges stay the same
+        injector.languageId = "TEXT"
+        val host = hostFile.findElementAt(hostEditor.caretModel.offset)!!.parentOfType<PsiLiteralExpression>()!!
+        val injectedManager = InjectedLanguageManager.getInstance(project) as InjectedLanguageManagerImpl
+        val newInjectedFile = injectedManager.injectInPlaceForTest(hostFile, host)!!.single()
+        assertNotSame(oldInjectedFile, newInjectedFile)
+        assertEquals("TEXT", newInjectedFile.language.id)
+        // another reader can still use the old injected file
+        assertTrue(oldInjectedFile.isValid)
+      }
+
+      type("2")
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+      assertFalse(oldInjectedFile.isValid)
+      assertFalse(oldEditorWindow.isValid)
+      LeakHunter.checkLeak(hostEditor, oldViewProvider.javaClass) { it === oldViewProvider }
+    }
+  }
+
   fun `test cleanup clears replaced injected file of unchanged host`() {
     with(myFixture) {
       val injector = AffixJsonInjector()
@@ -1349,10 +1383,11 @@ private val AFFIX_HOST_TEXT = """
 private class AffixJsonInjector : MultiHostInjector {
   var prefix: String = ""
   var suffix: String = ""
+  var languageId: String = "JSON"
 
   override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
     if (context !is PsiLiteralExpression || context.value !is String) return
-    registrar.startInjecting(Language.findLanguageByID("JSON")!!)
+    registrar.startInjecting(Language.findLanguageByID(languageId)!!)
       .addPlace(prefix, suffix, context as PsiLanguageInjectionHost, ElementManipulators.getValueTextRange(context))
       .doneInjecting()
   }
