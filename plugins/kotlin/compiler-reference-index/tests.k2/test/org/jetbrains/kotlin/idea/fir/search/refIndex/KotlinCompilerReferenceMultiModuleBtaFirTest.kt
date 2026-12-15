@@ -3,13 +3,17 @@ package org.jetbrains.kotlin.idea.fir.search.refIndex
 
 import com.intellij.jarRepository.RemoteRepositoriesConfiguration
 import com.intellij.jarRepository.RemoteRepositoryDescription
-import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.application.runWriteAction
-import com.intellij.openapi.progress.EmptyProgressIndicator
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.testFramework.SkipSlowTestLocally
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.idea.artifacts.KotlinJpsBuilderTestArtifacts
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinArtifactsDownloader
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinCompilerWorkspaceSettings
@@ -25,6 +29,7 @@ import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.io.path.isDirectory
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Runs the multi-module compiler reference index tests on JPS builds that compile through the Build Tools API.
@@ -38,14 +43,18 @@ import kotlin.io.path.isDirectory
 class KotlinCompilerReferenceMultiModuleBtaFirTest : AbstractKotlinCompilerReferenceMultiModuleTest() {
 
     @BeforeEach
-    fun setUp() {
+    fun setUp(): Unit = timeoutRunBlocking(timeout = 10.minutes, coroutineName = "Prepare Kotlin $PINNED_KOTLIN_VERSION") {
         // The daemon execution policy compiles through the daemon, which writes no compiler reference index
         KotlinCompilerWorkspaceSettings.getInstance(project).enableDaemon = false
-        ApplicationManager.getApplication().invokeAndWait {
+        withContext(Dispatchers.EDT) {
             runWriteAction { KotlinJpsPluginSettings.getInstance(project).setVersion(PINNED_KOTLIN_VERSION) }
         }
         setUpExperimentalKotlinRepository()
-        ensureJpsPluginDependencies()
+        withContext(Dispatchers.IO) {
+            coroutineToIndicator { indicator ->
+                ensureJpsPluginDependencies(indicator)
+            }
+        }
     }
 
     override fun rebuildProject() {
@@ -86,11 +95,11 @@ class KotlinCompilerReferenceMultiModuleBtaFirTest : AbstractKotlinCompilerRefer
         }
     }
 
-    private fun ensureJpsPluginDependencies() {
+    private fun ensureJpsPluginDependencies(indicator: ProgressIndicator) {
         val prepared = KotlinArtifactsDownloader.lazyDownloadMissingJpsPluginDependencies(
             project = project,
             jpsVersion = PINNED_KOTLIN_VERSION,
-            indicator = EmptyProgressIndicator(),
+            indicator = indicator,
             onError = { fail("Cannot prepare Kotlin $PINNED_KOTLIN_VERSION for the test: $it") }
         )
         assertTrue(prepared, "Cannot prepare Kotlin $PINNED_KOTLIN_VERSION for the test")
