@@ -235,8 +235,9 @@ public class UiDslOptPaneRendererTest {
   @Test
   public void testSelectAllButtonsUnderListOfCheckboxes() {
     MyCheckboxListInspection inspection = new MyCheckboxListInspection();
-    JComponent component = new UiDslOptPaneRenderer().renderWithAdditionalCustomization(inspection.getOptionController(), inspection::getOptionsPane,
-                                                                                        myDisposable, ProjectManager.getInstance().getDefaultProject());
+    JComponent component = new UiDslOptPaneRenderer().render(inspection.getOptionController(), inspection::getOptionsPane, myDisposable,
+                                                             ProjectManager.getInstance().getDefaultProject(),
+                                                             OptionPaneRendererSettings.DEFAULT.withSelectAllButtons());
     List<JButton> buttons = UIUtil.findComponentsOfType(component, JButton.class);
     assertEquals(List.of("Select all", "Unselect all"), ContainerUtil.map(buttons, JButton::getText));
 

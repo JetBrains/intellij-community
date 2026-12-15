@@ -139,18 +139,13 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
   override fun render(controller: OptionController,
                       pane: Supplier<OptPane>,
                       parent: Disposable,
-                      project: Project): JComponent = render(controller, pane, parent, project, selectAllButtons = false)
+                      project: Project): JComponent = render(controller, pane, parent, project, OptionPaneRendererSettings.DEFAULT)
 
-  override fun renderWithAdditionalCustomization(controller: OptionController,
-                                                 pane: Supplier<OptPane>,
-                                                 parent: Disposable,
-                                                 project: Project): JComponent = render(controller, pane, parent, project, selectAllButtons = true)
-
-  private fun render(controller: OptionController,
-                     pane: Supplier<OptPane>,
-                     parent: Disposable,
-                     project: Project,
-                     selectAllButtons: Boolean): JComponent {
+  override fun render(controller: OptionController,
+                      pane: Supplier<OptPane>,
+                      parent: Disposable,
+                      project: Project,
+                      settings: OptionPaneRendererSettings): JComponent {
     lateinit var contentPlaceholder: Placeholder
     val holder = panel {
       row {
@@ -165,7 +160,7 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
       contentDisposable?.let { Disposer.dispose(it) }
       val disposable = Disposer.newDisposable(parent)
       contentDisposable = disposable
-      val context = RendererContext(controller, disposable, project, selectAllButtons) { renderContent() }
+      val context = RendererContext(controller, disposable, project, settings.hasSelectAllButtons()) { renderContent() }
       contentPlaceholder.component = panel {
         val components = pane.get().components
         components.forEachIndexed { i, component ->

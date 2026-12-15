@@ -72,7 +72,8 @@ public final class OptPaneUtils {
     if (helpId != null) {
       builder.setHelpId(helpId);
     }
-    JComponent component = OptionPaneRenderer.getInstance().renderWithAdditionalCustomization(data.getOptionController(), paneSupplier, builder, project);
+    JComponent component = OptionPaneRenderer.getInstance().render(data.getOptionController(), paneSupplier, builder, project,
+                                                                   OptionPaneRendererSettings.DEFAULT.withSelectAllButtons());
     builder.setCenterPanel(createScrollPane(component));
     JComponent toFocus = UIUtil.uiTraverser(component)
       .filter(JComponent.class)
