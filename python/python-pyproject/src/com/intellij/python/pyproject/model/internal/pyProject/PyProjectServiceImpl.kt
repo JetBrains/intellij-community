@@ -52,16 +52,9 @@ internal class PyProjectServiceImpl : PyProjectService {
   override fun pyProjectChanges(project: Project): Flow<Unit> = EvoPyProjectModel.getInstance(project).snapshotFlow().map { }
 }
 
-/** Every `PyProject` of [this] project, and the storage they were read from. Read more data from the same storage. */
-internal suspend fun Project.getPyProjectsWithStorage(): Pair<List<PyProject>, ImmutableEntityStorage> {
-  val storage = getSnapshot()
-  return modules.mapNotNull { create(it, storage) } to storage
-}
-
 /**
- * [getPyProjectsWithStorage] without the wait for the synchronization with the JPS model. While the project opens, the
- * storage can be the workspace model cache of the last session. For a reader that recomputes on each change of the
- * workspace model, such as `EvoPyProjectModel`: the synchronization is such a change.
+ * Every `PyProject` of [this] project, and the storage they were read from, without the wait for the synchronization
+ * with the JPS model. While the project opens, the storage can be the workspace model cache of the last session.
  */
 internal fun Project.getPyProjectsWithCurrentStorage(): Pair<List<PyProject>, ImmutableEntityStorage> {
   val storage = WorkspaceModel.getInstance(this).currentSnapshot

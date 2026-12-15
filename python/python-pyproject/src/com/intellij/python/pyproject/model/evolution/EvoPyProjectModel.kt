@@ -24,7 +24,6 @@ import com.intellij.python.externalIndex.PyExternalFilesIndexService
 import com.intellij.python.pyproject.model.internal.graph.NodeKey
 import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
 import com.intellij.python.pyproject.model.internal.host.HostRead
-import com.intellij.python.pyproject.model.internal.pyProject.getPyProjectsWithStorage
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.isInterpreterLibraryFlowEnabled
@@ -33,7 +32,6 @@ import com.intellij.python.sdk.backend.evolution.EvoPyProject
 import com.intellij.python.sdk.backend.evolution.EvoWorkspace
 import com.intellij.python.sdk.common.evolution.EvoPyProjectDto
 import com.intellij.util.concurrency.annotations.RequiresReadLock
-import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProject.Companion.getPyProjects
 import com.jetbrains.python.project.isMain
@@ -198,12 +196,13 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
 
   private val selectionChanges = MutableStateFlow(0)
 
+  /** Stage B, which this model computes from. Created with this model, so that its first pass starts with it. */
+  private val graphService = PyProjectGraphService.getInstance(project)
+
   init {
     // The migration runs in a coroutine of its own, so a write of it that waits stops no pass of this model.
     PySdkReferenceMigration.getInstance(project)
 
-    // Created here and not in the coroutine below, so that its first pass starts with this model.
-    val graphService = PyProjectGraphService.getInstance(project)
     scope.launch {
       // Compute on each graph, and on each change of an interpreter that the graph names. Conflated: a recomputation
       // reads the latest graph, so an intermediate generation is worth nothing.
@@ -358,8 +357,12 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
    * Suspends until a snapshot states the interpreter each of [pyProjects] holds now.
    *
    * For a function that sets an interpreter: it calls this after the write and before it returns. The model recomputes
-   * only when the workspace model reports the write, and that report arrives later. So without this wait, a caller
-   * that reads the snapshot right after such a function still sees the interpreter from before the write.
+   * only after a graph pass reads the write. So without this wait, a caller that reads the snapshot right after such a
+   * function still sees the interpreter from before the write.
+   *
+   * "Now" is the version of the host at the call: every write that ended before the call is in it. The wait does not
+   * depend on an event of the host, see [PyProjectGraphService.awaitGraph], and it does not wait for the JPS model, so
+   * a caller under a modal progress gets its answer while the JPS model loads (PY-93821).
    *
    * Returns the snapshot that agrees, so the caller reads the interpreters from the snapshot it waited for and not from a
    * later one. Returns at once when the current snapshot already agrees. Gives up after [AWAIT_INTERPRETER_TIMEOUT],
@@ -370,23 +373,21 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
    * see [PythonInterpreterRegistry.findEnsuringRecord], and never from an older list that answers `null`.
    */
   suspend fun awaitInterpreterOf(pyProjects: Collection<PyProject>): Snapshot? {
-    // A test can still write an SDK to a module. Replace it first, so the expected interpreter is the one it names. The
-    // read of the storage below waits for the synchronization with the JPS model too.
-    if (isInterpreterLibraryFlowEnabled()) {
-      PySdkReferenceMigration.getInstance(project).migrateNow()
-    }
-    // The interpreter each module refers to now, read the same way as the snapshot reads it.
-    val (_, storage) = project.getPyProjectsWithStorage()
+    val read = graphService.awaitCurrentGraph() ?: return null
+    // The interpreter each project names in that read. A project that is not in the read, such as a candidate, names none.
+    val referenceByModule = read.graph.projects.associate { node -> read.modules[node.key] to node.interpreter }
     val registry = PythonInterpreterRegistry.getInstance(project)
     val expected = pyProjects.associateWith { pyProject ->
-      when (val reference = pyProject.residesOnModule.findModuleEntity(storage)?.let { project.storedInterpreterReferenceOf(it, storage) }) {
+      when (val reference = referenceByModule[pyProject.residesOnModule]) {
         is StoredInterpreterReference.Library -> registry.findEnsuringRecord(reference.key)
         is StoredInterpreterReference.SdkName -> registry.find(reference)
         null -> null
       }
     }
+    // A snapshot of a later read also counts: the computation is conflated, so it can skip [read].
     val agreed = withTimeoutOrNull(AWAIT_INTERPRETER_TIMEOUT) {
       snapshotFlow().first { snapshot ->
+        snapshot.source.version >= read.version &&
         expected.all { (pyProject, interpreter) -> snapshot.forPyProject(pyProject)?.interpreter == interpreter }
       }
     }
@@ -400,9 +401,18 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
     return agreed
   }
 
-  /** For tests: suspends until the snapshot holds the current SDK of every Python module. Call it before highlighting. */
+  /**
+   * For tests: suspends until the snapshot holds the current interpreter of every Python module. Call it before
+   * highlighting.
+   *
+   * A test can still write an SDK to a module, so the SDK references are migrated first, and the expected interpreter is
+   * the one that the SDK names. In production the migration runs on its own trigger, see [PySdkReferenceMigration].
+   */
   @TestOnly
   suspend fun awaitCurrentInterpreters() {
+    if (isInterpreterLibraryFlowEnabled()) {
+      PySdkReferenceMigration.getInstance(project).migrateNow()
+    }
     awaitInterpreterOf(project.getPyProjects())
   }
 
