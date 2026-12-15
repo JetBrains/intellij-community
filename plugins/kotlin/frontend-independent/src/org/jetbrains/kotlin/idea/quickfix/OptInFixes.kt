@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
+import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -131,20 +132,37 @@ class OptInFixes {
 
 /**
  * Adds the class literal of [markerFqName] to this `@OptIn` entry, and shortens the references of the added class literal.
- * When the entry has a named argument with an array literal, such as `markerClass = [A::class]`,
- * the class literal goes to the end of the array.
- * Otherwise, it becomes the last argument.
+ * When the entry has a named argument, the class literal goes to its array, because a positional argument cannot follow it:
+ * to the end of an array literal, such as `markerClass = [A::class]`, or of a spread call, such as `markerClass = *arrayOf(A::class)`.
+ * A single value, such as `markerClass = A::class`, becomes an array literal.
+ * Otherwise, the class literal becomes the last argument.
  */
 fun KtAnnotationEntry.addOptInMarker(markerFqName: FqName) {
     val annotationInnerText = markerFqName.asClassLiteral()
     val psiFactory = KtPsiFactory(project)
-    val namedArrayLiteral = valueArguments.firstNotNullOfOrNull { argument ->
-        (argument as? KtValueArgument)?.takeIf { it.isNamed() }?.getArgumentExpression() as? KtCollectionLiteralExpression
-    }
-    val added = namedArrayLiteral?.appendElement(psiFactory.createExpression(annotationInnerText))
+    val namedArgument = valueArguments.filterIsInstance<KtValueArgument>().firstOrNull { it.isNamed() }
+    val added = namedArgument?.addToArray(annotationInnerText)
         ?: valueArgumentList?.appendValueArgument(psiFactory.createArgument(annotationInnerText))
         ?: addAfter(psiFactory.createCallArguments("($annotationInnerText)"), lastChild) as KtElement
     ShortenReferencesFacility.getInstance().shorten(added)
+}
+
+/**
+ * Adds [elementText] to the array of this named argument, and gives the added element.
+ * Gives `null` when the argument has another form, such as a spread of a variable.
+ */
+private fun KtValueArgument.addToArray(elementText: String): KtElement? {
+    val psiFactory = KtPsiFactory(project)
+    val expression = getArgumentExpression() ?: return null
+    return when {
+        expression is KtCollectionLiteralExpression -> expression.appendElement(psiFactory.createExpression(elementText))
+        getSpreadElement() != null ->
+            (expression as? KtCallExpression)?.valueArgumentList?.appendValueArgument(psiFactory.createArgument(elementText))
+        else -> {
+            val arrayLiteral = expression.replace(psiFactory.createExpression("[${expression.text}]")) as KtCollectionLiteralExpression
+            arrayLiteral.appendElement(psiFactory.createExpression(elementText))
+        }
+    }
 }
 
 /**
