@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @ApiStatus.Internal
 final class AnnotationParameterInfoUtil {
@@ -34,24 +35,8 @@ final class AnnotationParameterInfoUtil {
                                               int offset,
                                               @NotNull List<PsiAnnotationMethod> methodList,
                                               PsiNameValuePair @NotNull [] attributes) {
-    Map<String, PsiAnnotationMethod> nameToMethod = new HashMap<>();
-    for (int i = 0; i < methodList.size(); i++) {
-      PsiAnnotationMethod method = methodList.get(i);
-      nameToMethod.put(method.getName(), method);
-    }
-
-    List<PsiAnnotationMethod> rearrangedMethodList = new ArrayList<>(attributes.length);
-    for (PsiNameValuePair pair : attributes) {
-      PsiAnnotationMethod method = nameToMethod.remove(pair.getAttributeName());
-      if (method == null) return null;
-      rearrangedMethodList.add(method);
-    }
-    for (int i = 0; i < methodList.size(); i++) {
-      String name = methodList.get(i).getName();
-      if (nameToMethod.containsKey(name)) {
-        rearrangedMethodList.add(methodList.get(i));
-      }
-    }
+    List<PsiAnnotationMethod> rearrangedMethodList = orderByAttributes(methodList, attributes, false);
+    if (rearrangedMethodList == null) return null;
 
     PsiAnnotationMethod method = findAnnotationMethod(file, offset);
     int index = rearrangedMethodList.indexOf(method);
@@ -60,6 +45,39 @@ final class AnnotationParameterInfoUtil {
     }
     UIModel result = new UIModel(rearrangedMethodList, index);
     return result;
+  }
+
+  /// Returns [methodList] with the methods of the written [attributes] first, in the written order.
+  /// An attribute without a method is left out.
+  static @NotNull List<PsiAnnotationMethod> orderByAttributes(@NotNull List<PsiAnnotationMethod> methodList,
+                                                              PsiNameValuePair @NotNull [] attributes) {
+    return Objects.requireNonNull(orderByAttributes(methodList, attributes, true));
+  }
+
+  /// @return `null` when an attribute has no method and [skipUnknownAttributes] is `false`
+  private static @Nullable List<PsiAnnotationMethod> orderByAttributes(@NotNull List<PsiAnnotationMethod> methodList,
+                                                                       PsiNameValuePair @NotNull [] attributes,
+                                                                       boolean skipUnknownAttributes) {
+    Map<String, PsiAnnotationMethod> nameToMethod = new HashMap<>();
+    for (PsiAnnotationMethod method : methodList) {
+      nameToMethod.put(method.getName(), method);
+    }
+
+    List<PsiAnnotationMethod> rearrangedMethodList = new ArrayList<>(methodList.size());
+    for (PsiNameValuePair pair : attributes) {
+      PsiAnnotationMethod method = nameToMethod.remove(pair.getAttributeName());
+      if (method == null) {
+        if (skipUnknownAttributes) continue;
+        return null;
+      }
+      rearrangedMethodList.add(method);
+    }
+    for (PsiAnnotationMethod method : methodList) {
+      if (nameToMethod.containsKey(method.getName())) {
+        rearrangedMethodList.add(method);
+      }
+    }
+    return rearrangedMethodList;
   }
 
   static @Nullable JavaParameterInfo createLightJavaParameterInfo(@NotNull PsiFile file,

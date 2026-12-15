@@ -185,7 +185,7 @@ public final class MethodParameterInfoHandler
     List<MethodSignaturePresentation> signatures = getMethodsWithPresentation(expressionList, JavaDocFormat.MARKDOWN);
     if (signatures.isEmpty()) return null;
 
-    SignaturesState state = computeSignaturesState(signatures, expressionList, new ReadOnlyJavaParameterUpdateInfoContext(file, null, offset));
+    SignaturesState state = computeSignaturesState(signatures, expressionList, new ReadOnlyJavaParameterUpdateInfoContext(file, offset));
     Integer currentParameterIndex = state.getCurrentParameter() == -1 ? null : state.getCurrentParameter();
     return new JavaParameterInfo(
       ContainerUtil.map(

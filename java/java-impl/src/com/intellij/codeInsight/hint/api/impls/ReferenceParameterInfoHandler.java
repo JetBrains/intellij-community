@@ -5,50 +5,107 @@ import com.intellij.codeInsight.hint.api.JavaParameterInfo;
 import com.intellij.codeInsight.hint.api.JavaParameterPresentation;
 import com.intellij.codeInsight.hint.api.JavaSignaturePresentation;
 import com.intellij.codeInsight.hint.api.ReadOnlyJavaParameterInfoHandler;
-import com.intellij.codeInsight.hint.api.ReadOnlyJavaParameterUpdateInfoContext;
-import com.intellij.lang.parameterInfo.CreateParameterInfoContext;
-import com.intellij.lang.parameterInfo.ParameterInfoHandler;
-import com.intellij.lang.parameterInfo.ParameterInfoUIContext;
+import com.intellij.codeInsight.javadoc.JavaDocInfoGenerator;
+import com.intellij.codeInsight.javadoc.JavaDocInfoGeneratorFactory;
+import com.intellij.ide.highlighter.JavaHighlightingColors;
+import com.intellij.lang.documentation.QuickDocHighlightingHelper;
+import com.intellij.lang.parameterInfo.ParameterInfoContext;
+import com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax;
 import com.intellij.lang.parameterInfo.ParameterInfoUtils;
-import com.intellij.lang.parameterInfo.UpdateParameterInfoContext;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.psi.GenericsUtil;
 import com.intellij.psi.JavaTokenType;
+import com.intellij.psi.PsiClassType;
+import com.intellij.psi.PsiDiamondType;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaCodeReferenceElement;
+import com.intellij.psi.PsiPrimitiveType;
 import com.intellij.psi.PsiReferenceParameterList;
+import com.intellij.psi.PsiSubstitutor;
+import com.intellij.psi.PsiType;
+import com.intellij.psi.PsiTypeElement;
 import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.PsiTypeParameterListOwner;
+import com.intellij.psi.util.PsiTypesUtil;
 import com.intellij.util.Range;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * @author Maxim.Mossienko
  */
-public final class ReferenceParameterInfoHandler implements ParameterInfoHandler<PsiReferenceParameterList,PsiTypeParameter>,
-                                                            ReadOnlyJavaParameterInfoHandler {
+public final class ReferenceParameterInfoHandler
+  extends ParameterInfoHandlerWithColoredSyntax<PsiReferenceParameterList, ReferenceParameterInfoHandler.TypeParametersPresentation>
+  implements ReadOnlyJavaParameterInfoHandler {
 
   @Override
-  public PsiReferenceParameterList findElementForParameterInfo(final @NotNull CreateParameterInfoContext context) {
-    final PsiReferenceParameterList referenceParameterList =
-      ParameterInfoUtils.findParentOfType(context.getFile(), context.getOffset(), PsiReferenceParameterList.class);
+  protected @NotNull String getParameterListSeparator() {
+    return ",";
+  }
 
-    if (referenceParameterList != null) {
-      final PsiTypeParameter[] typeParams = getTypeParameters(referenceParameterList);
-      if (typeParams == null) return null;
+  @Override
+  protected @Nullable PsiReferenceParameterList findParameterOwner(@NotNull PsiFile file, int offset) {
+    return ParameterInfoUtils.findParentOfType(file, offset, PsiReferenceParameterList.class);
+  }
 
-      context.setItemsToShow(typeParams);
-      return referenceParameterList;
+  @Override
+  protected @NotNull List<TypeParametersPresentation> buildSignaturePresentations(@NotNull PsiReferenceParameterList referenceParameterList) {
+    PsiTypeParameter[] typeParameters = getTypeParameters(referenceParameterList);
+    if (typeParameters == null) return List.of();
+    JavaDocInfoGenerator typeGenerator =
+      JavaDocInfoGeneratorFactory.getBuilder(referenceParameterList.getProject()).setDoHighlightSignatures(true).create();
+    return List.of(new TypeParametersPresentation(
+      ContainerUtil.map(typeParameters, typeParameter -> new TypeParameterPresentation(typeParameter, typeGenerator))));
+  }
+
+  /// The type parameters do not depend on the type arguments, so a change of the file does not change the presentation.
+  @Override
+  protected boolean getRebuildSignaturesOnFileChange() {
+    return false;
+  }
+
+  @Override
+  protected int getSignatureCurrentParameter(@NotNull TypeParametersPresentation signature,
+                                             @NotNull PsiReferenceParameterList referenceParameterList,
+                                             @NotNull ParameterInfoContext context) {
+    int index = getCurrentParameterIndex(referenceParameterList, context.getOffset());
+    return index < signature.getParameters().size() ? index : -1;
+  }
+
+  @Override
+  protected @NotNull Set<ParameterHtmlPresentation> getMismatchedParameters(@NotNull TypeParametersPresentation signature,
+                                                                            @NotNull PsiReferenceParameterList referenceParameterList) {
+    if (!(referenceParameterList.getParent() instanceof PsiJavaCodeReferenceElement ref)) return Set.of();
+    PsiTypeElement[] typeArguments = referenceParameterList.getTypeParameterElements();
+    PsiSubstitutor substitutor = ref.advancedResolve(false).getSubstitutor();
+    Set<ParameterHtmlPresentation> result = new HashSet<>();
+    List<TypeParameterPresentation> parameters = signature.typeParameters();
+    for (int i = 0; i < parameters.size() && i < typeArguments.length; i++) {
+      PsiTypeParameter typeParameter = parameters.get(i).myTypeParameter;
+      PsiType typeArgument = typeArguments[i].getType();
+      if (!typeParameter.isValid() || PsiTypesUtil.hasUnresolvedComponents(typeArgument) || typeArgument instanceof PsiDiamondType) continue;
+      if (typeArgument instanceof PsiPrimitiveType ||
+          GenericsUtil.findTypeParameterBoundError(typeParameter, typeParameter.getExtendsListTypes(), substitutor, ref, false) != null) {
+        result.add(parameters.get(i));
+      }
     }
+    return result;
+  }
 
-    return null;
+  private static int getCurrentParameterIndex(@NotNull PsiReferenceParameterList referenceParameterList, int offset) {
+    return ParameterInfoUtils.getCurrentParameterIndex(referenceParameterList.getNode(), offset, JavaTokenType.COMMA);
   }
 
   private static @NotNull PsiTypeParameter @Nullable [] getTypeParameters(PsiReferenceParameterList referenceParameterList) {
@@ -62,29 +119,6 @@ public final class ReferenceParameterInfoHandler implements ParameterInfoHandler
   }
 
   @Override
-  public void showParameterInfo(final @NotNull PsiReferenceParameterList element, final @NotNull CreateParameterInfoContext context) {
-    context.showHint(element, element.getTextRange().getStartOffset() + 1, this);
-  }
-
-  @Override
-  public PsiReferenceParameterList findElementForUpdatingParameterInfo(final @NotNull UpdateParameterInfoContext context) {
-    return ParameterInfoUtils.findParentOfType(context.getFile(), context.getOffset(), PsiReferenceParameterList.class);
-  }
-
-  @Override
-  public void updateParameterInfo(final @NotNull PsiReferenceParameterList parameterOwner, final @NotNull UpdateParameterInfoContext context) {
-    int index = ParameterInfoUtils.getCurrentParameterIndex(parameterOwner.getNode(), context.getOffset(), JavaTokenType.COMMA);
-    context.setCurrentParameter(index);
-    final Object[] objectsToView = context.getObjectsToView();
-    context.setHighlightedParameter(index < objectsToView.length && index >= 0 ? objectsToView[index] : null);
-  }
-
-  @Override
-  public void updateUI(PsiTypeParameter o, @NotNull ParameterInfoUIContext context) {
-    updateTypeParameter(o, context);
-  }
-
-  @Override
   public @Nullable JavaParameterInfo getParameterInfo(@NotNull PsiFile file, int offset) {
     final PsiReferenceParameterList referenceParameterList =
       ParameterInfoUtils.findParentOfType(file, offset, PsiReferenceParameterList.class);
@@ -93,14 +127,12 @@ public final class ReferenceParameterInfoHandler implements ParameterInfoHandler
     PsiTypeParameter[] typeParameters = getTypeParameters(referenceParameterList);
     if (typeParameters == null) return null;
 
-    ReadOnlyJavaParameterUpdateInfoContext context = new ReadOnlyJavaParameterUpdateInfoContext(file, typeParameters, offset);
-    updateParameterInfo(referenceParameterList, context);
-
-    return createLightJavaParameterInfo(typeParameters, context);
+    int index = getCurrentParameterIndex(referenceParameterList, offset);
+    return createLightJavaParameterInfo(typeParameters, index == -1 ? null : index);
   }
 
   private static @NotNull JavaParameterInfo createLightJavaParameterInfo(PsiTypeParameter @NotNull [] typeParameters,
-                                                                         ReadOnlyJavaParameterUpdateInfoContext context) {
+                                                                         @Nullable Integer currentParameterIndex) {
     List<@NotNull UIPresentation> parameterPresentation =
       ContainerUtil.map(typeParameters, typeParameter -> getTypeParameterPresentation(typeParameter));
 
@@ -117,17 +149,10 @@ public final class ReferenceParameterInfoHandler implements ParameterInfoHandler
     }
 
     return new JavaParameterInfo(
-      List.of(new JavaSignaturePresentation(buffer.toString(), parameterPresentationList, context.getCurrentParameterIndex())),
+      List.of(new JavaSignaturePresentation(buffer.toString(), parameterPresentationList, currentParameterIndex)),
       null,
-      context.getCurrentParameterIndex()
+      currentParameterIndex
     );
-  }
-
-  private static void updateTypeParameter(PsiTypeParameter typeParameter, ParameterInfoUIContext context) {
-    UIPresentation presentation = getTypeParameterPresentation(typeParameter);
-
-    context.setupUIComponentPresentation(presentation.label(), 0, presentation.highlightEndOffset(), false, false, false,
-                                         context.getDefaultParameterColor());
   }
 
   private static @NotNull UIPresentation getTypeParameterPresentation(PsiTypeParameter typeParameter) {
@@ -143,5 +168,66 @@ public final class ReferenceParameterInfoHandler implements ParameterInfoHandler
   }
 
   private record UIPresentation(String label, int highlightEndOffset) {
+  }
+
+  /// The type parameters of a class or a method, as one signature.
+  @ApiStatus.Internal
+  public static final class TypeParametersPresentation implements SignatureHtmlPresentation {
+    private final @NotNull List<TypeParameterPresentation> myParameters;
+
+    private TypeParametersPresentation(@NotNull List<TypeParameterPresentation> parameters) {
+      myParameters = parameters;
+    }
+
+    @Override
+    public @NotNull List<ParameterHtmlPresentation> getParameters() {
+      return Collections.unmodifiableList(myParameters);
+    }
+
+    @NotNull List<TypeParameterPresentation> typeParameters() {
+      return myParameters;
+    }
+
+    @Override
+    public boolean getDeprecated() {
+      return false;
+    }
+  }
+
+  /// A type parameter with its bounds, such as `T extends Number`.
+  @ApiStatus.Internal
+  public static final class TypeParameterPresentation implements ParameterHtmlPresentation {
+    private final @NotNull PsiTypeParameter myTypeParameter;
+    private final @NotNull String myNameAndType;
+
+    private TypeParameterPresentation(@NotNull PsiTypeParameter typeParameter, @NotNull JavaDocInfoGenerator typeGenerator) {
+      myTypeParameter = typeParameter;
+      StringBuilder buffer = new StringBuilder();
+      buffer.append(QuickDocHighlightingHelper.getStyledFragment(
+        StringUtil.escapeXmlEntities(StringUtil.notNullize(typeParameter.getName())),
+        typeGenerator.getHighlightingManager().getTypeParameterNameAttributes()));
+      buffer.append(' ').append(QuickDocHighlightingHelper.getStyledFragment("extends", JavaHighlightingColors.KEYWORD)).append(' ');
+      PsiClassType[] superTypes = typeParameter.getSuperTypes();
+      for (int i = 0; i < superTypes.length; i++) {
+        if (i > 0) buffer.append(QuickDocHighlightingHelper.getStyledFragment(" &amp; ", JavaHighlightingColors.OPERATION_SIGN));
+        typeGenerator.generateType(buffer, superTypes[i], typeParameter, false, true);
+      }
+      myNameAndType = buffer.toString();
+    }
+
+    @Override
+    public @NotNull String getNameAndType() {
+      return myNameAndType;
+    }
+
+    @Override
+    public @Nullable String getDefaultValue() {
+      return null;
+    }
+
+    @Override
+    public @Nullable TextRange getActualArgumentCodeRange() {
+      return null;
+    }
   }
 }

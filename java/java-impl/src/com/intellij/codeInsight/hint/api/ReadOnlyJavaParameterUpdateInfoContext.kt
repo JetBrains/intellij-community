@@ -10,10 +10,9 @@ import com.intellij.psi.PsiFile
 
 
 /**
- * Class is used to extract logic about preferred signature and current parameter without making any changes within the UI.
+ * An update context for the signature help of the language server. It gives the file and the offset, and it changes no UI.
  */
-internal class ReadOnlyJavaParameterUpdateInfoContext(private val file: PsiFile, private val candidates: Array<Any>?, private val offset: Int) : UpdateParameterInfoContext {
-  private var myCurrentParameterIndex = -1
+internal class ReadOnlyJavaParameterUpdateInfoContext(private val file: PsiFile, private val offset: Int) : UpdateParameterInfoContext {
   private var myHighlightedParameter: Any? = null
 
   override fun removeHint() {}
@@ -32,18 +31,7 @@ internal class ReadOnlyJavaParameterUpdateInfoContext(private val file: PsiFile,
     return myHighlightedParameter
   }
 
-  override fun setCurrentParameter(index: Int) {
-    myCurrentParameterIndex = index
-  }
-
-  fun getHighlightedSignatureIndex(): Int? {
-    val index = candidates?.indexOfFirst { it === myHighlightedParameter }
-    return if (index == -1) null else index
-  }
-
-  fun getCurrentParameterIndex(): Int? {
-    return if (myCurrentParameterIndex == -1) null else myCurrentParameterIndex
-  }
+  override fun setCurrentParameter(index: Int) {}
 
   override fun isUIComponentEnabled(index: Int): Boolean = false
 
@@ -51,7 +39,7 @@ internal class ReadOnlyJavaParameterUpdateInfoContext(private val file: PsiFile,
 
   override fun getParameterListStart(): Int = throw UnsupportedOperationException()
 
-  override fun getObjectsToView(): Array<Any>? = candidates
+  override fun getObjectsToView(): Array<Any>? = null
 
   override fun isPreservedOnHintHidden(): Boolean = false
 

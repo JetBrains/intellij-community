@@ -6,7 +6,6 @@ import com.intellij.codeInsight.AnnotationUtil;
 import com.intellij.codeInsight.NullableNotNullManager;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.hint.ParameterInfoComponent;
-import com.intellij.codeInsight.hint.api.impls.AnnotationParameterInfoHandler;
 import com.intellij.codeInsight.hint.api.impls.MethodParameterInfoHandler;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
@@ -15,10 +14,9 @@ import com.intellij.java.codeInspection.DataFlowInspectionFixture;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lang.parameterInfo.CreateParameterInfoContext;
 import com.intellij.lang.parameterInfo.LanguageParameterInfo;
-import com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax.ParameterInfoHandlerWithColoredSyntaxData;
 import com.intellij.lang.parameterInfo.ParameterInfoHandler;
+import com.intellij.lang.parameterInfo.ParameterInfoHandlerWithColoredSyntax.ParameterInfoHandlerWithColoredSyntaxData;
 import com.intellij.lang.parameterInfo.ParameterInfoUIContext;
-import com.intellij.lang.parameterInfo.ParameterInfoUIContextEx;
 import com.intellij.lang.parameterInfo.UpdateParameterInfoContext;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.fileTypes.PlainTextLanguage;
@@ -31,8 +29,6 @@ import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaResolveResult;
 import com.intellij.psi.LambdaUtil;
 import com.intellij.psi.PsiAnnotation;
-import com.intellij.psi.PsiAnnotationMethod;
-import com.intellij.psi.PsiAnnotationParameterList;
 import com.intellij.psi.PsiCall;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpressionList;
@@ -66,7 +62,6 @@ import org.junit.jupiter.params.provider.ArgumentsSource;
 import java.util.List;
 
 import static com.intellij.java.codeInsight.ParameterInfoFixtureKt.parameterInfoFixture;
-import static com.intellij.testFramework.fixtures.EditorHintFixture.removeCurrentParameterColor;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -385,23 +380,48 @@ public class ParameterInfoTest {
   public void testAnnotationWithGenerics(IndexingMode mode) {
     runInMode(mode, () -> {
       myFixture.configureByFile(info.getTestName(false) + ".java");
-      String text = annoParameterPresentation();
-      assertEquals("<html>Class&lt;List&lt;String[]&gt;&gt; <b>value</b>()</html>", removeCurrentParameterColor(text));
+      info.showParameterInfo();
+      // Class<A> does not match Class<List<String[]>>, but only a resolved class can tell it.
+      info.checkHintContents(mode == IndexingMode.DUMB_EMPTY_INDEX
+                             ? "<html><b>Class&lt;List&lt;String[]&gt;&gt; value</b></html>"
+                             : "<html><mismatched><b>Class&lt;List&lt;String[]&gt;&gt; value</b></mismatched></html>");
     });
   }
 
-  private String annoParameterPresentation() {
-    AnnotationParameterInfoHandler handler = new AnnotationParameterInfoHandler();
-    CreateParameterInfoContext context = new MockCreateParameterInfoContext(myFixture.getEditor(), myFixture.getFile());
-    PsiAnnotationParameterList list = handler.findElementForParameterInfo(context);
-    assertNotNull(list);
-    Object[] itemsToShow = context.getItemsToShow();
-    assertNotNull(itemsToShow);
-    assertEquals(1, itemsToShow.length);
-    assertInstanceOf(PsiAnnotationMethod.class, itemsToShow[0]);
-    PsiAnnotationMethod method = (PsiAnnotationMethod)itemsToShow[0];
-    ParameterInfoUIContextEx parameterContext = ParameterInfoComponent.createContext(itemsToShow, myFixture.getEditor(), handler, -1);
-    return AnnotationParameterInfoHandler.updateUIText(method, parameterContext);
+  @NeedsIndex.SmartMode(reason = "The type check of an attribute value needs the index")
+  @ParameterizedTest(name = "[{0}]")
+  @ArgumentsSource(IndexingModeArgumentsProvider.class)
+  public void testAnnotationAttributes(IndexingMode mode) {
+    runInMode(mode, () -> {
+      myFixture.configureByText(JavaFileType.INSTANCE, """
+                      @interface Info {
+                        String name();
+                        int count() default 1;
+                        @Deprecated String old() default "";
+                        Class<? extends Number>[] types() default {};
+                      }
+                      @Info(count = "x", name = <caret>"a")
+                      class C {}""");
+      info.showParameterInfo();
+      info.checkHintContents(
+        "<html><mismatched>int count = 1,</mismatched> <b>String name,</b> <strike>String old</strike> = \"\", " +
+        "Class&lt;? extends Number&gt;[] types = {}</html>");
+    });
+  }
+
+  @NeedsIndex.SmartMode(reason = "The bound check of a type argument needs the index")
+  @ParameterizedTest(name = "[{0}]")
+  @ArgumentsSource(IndexingModeArgumentsProvider.class)
+  public void testTypeArguments(IndexingMode mode) {
+    runInMode(mode, () -> {
+      myFixture.configureByText(JavaFileType.INSTANCE, """
+                      class Box<T extends Number, U> {}
+                      class C {
+                        Box<String, <caret>Integer> box;
+                      }""");
+      info.showParameterInfo();
+      info.checkHintContents("<html><mismatched>T extends Number,</mismatched> <b>U extends Object</b></html>");
+    });
   }
 
   @ParameterizedTest(name = "[{0}]")
