@@ -3990,7 +3990,6 @@ f:com.intellij.vcsUtil.VcsImplUtil
 - s:findValidParentAccurately(com.intellij.openapi.vcs.FilePath):com.intellij.openapi.vfs.VirtualFile
 - s:generateIgnoreFileIfNeeded(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.AbstractVcs,com.intellij.openapi.vfs.VirtualFile):V
 - s:getShortVcsRootName(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):java.lang.String
-- s:isProjectSharedInVcs(com.intellij.openapi.project.Project):Z
 - s:loadTextFromBytes(com.intellij.openapi.project.Project,B[],com.intellij.openapi.vcs.FilePath):java.lang.String
 - s:proposeUpdateIgnoreFile(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.AbstractVcs,com.intellij.openapi.vfs.VirtualFile):V
 - s:showErrorMessage(com.intellij.openapi.project.Project,java.lang.String,java.lang.String):V

@@ -3,7 +3,6 @@ package com.intellij.vcsUtil;
 
 import com.intellij.diff.DiffContentFactoryImpl;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
@@ -14,10 +13,8 @@ import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.SystemInfoRt;
 import com.intellij.openapi.vcs.AbstractVcs;
 import com.intellij.openapi.vcs.FilePath;
-import com.intellij.openapi.vcs.FileStatus;
 import com.intellij.openapi.vcs.VcsKey;
 import com.intellij.openapi.vcs.changes.Change;
-import com.intellij.openapi.vcs.changes.ChangeListManager;
 import com.intellij.openapi.vcs.changes.ChangesUtil;
 import com.intellij.openapi.vcs.changes.IgnoredFileContentProvider;
 import com.intellij.openapi.vcs.changes.IgnoredFileGenerator;
@@ -36,14 +33,9 @@ import com.intellij.util.containers.JBIterable;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.SystemIndependent;
 
 import java.nio.charset.Charset;
 import java.util.Collection;
-
-import static com.intellij.openapi.vcs.FileStatus.IGNORED;
-import static com.intellij.openapi.vcs.FileStatus.UNKNOWN;
-import static com.intellij.vcsUtil.VcsUtil.isFileUnderVcs;
 
 /**
  * <p>{@link VcsUtil} extension that needs access to the {@code intellij.platform.vcs.impl} module.</p>
@@ -110,26 +102,6 @@ public final class VcsImplUtil {
       return;
     }
     ignoredFileGenerator.generateFile(ignoreFileRoot, vcs, notify);
-  }
-
-  private static boolean isFileSharedInVcs(@NotNull Project project,
-                                           @NotNull ChangeListManager changeListManager,
-                                           @NotNull String filePath) {
-    VirtualFile file = StandardFileSystems.local().findFileByPath(filePath);
-    if (file == null) return false;
-    FileStatus fileStatus = changeListManager.getStatus(file);
-    return isFileUnderVcs(project, filePath) &&
-           (fileStatus != UNKNOWN && fileStatus != IGNORED);
-  }
-
-  public static boolean isProjectSharedInVcs(@NotNull Project project) {
-    return ReadAction.computeBlocking(() -> {
-      if (project.isDisposed()) return false;
-      @SystemIndependent String projectFilePath = project.getProjectFilePath();
-      ChangeListManager changeListManager = ChangeListManager.getInstance(project);
-      return !changeListManager.isInUpdate()
-             && (projectFilePath != null && isFileSharedInVcs(project, changeListManager, projectFilePath));
-    });
   }
 
   /**

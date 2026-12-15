@@ -18,7 +18,6 @@ interface VcsSharedChecker {
 
   /**
    * Check if a [path] is shared under [getSupportedVcs] VCS.
-   * In compare to [com.intellij.vcsUtil.VcsImplUtil.isProjectSharedInVcs], execute specific "native" check in the corresponding VCS.
    *
    * [path] - The path (e.g., directory) to check
    */
