@@ -10,13 +10,14 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.startup.ProjectActivity
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileCopyEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
-import com.intellij.util.asDisposable
+import com.intellij.util.disposeOnCompletion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
@@ -36,7 +37,6 @@ class PyPartialStubMarkersInvalidator(
 ) {
   fun subscribe() {
     val invalidationRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    val parentDisposable = coroutineScope.asDisposable()
     val resolveCachesInvalidator = PyResolveCachesInvalidator.getInstance(project)
 
     coroutineScope.launch {
@@ -47,22 +47,31 @@ class PyPartialStubMarkersInvalidator(
         }
     }
 
-    project.messageBus.connect(parentDisposable).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
-      override fun after(events: MutableList<out VFileEvent>) {
-        if (events.any { affectsPartialStubMarkers(project, it) }) {
-          invalidationRequests.tryEmit(Unit)
+    val parentDisposable = Disposer.newDisposable("PyPartialStubMarkersInvalidator")
+    try {
+      project.messageBus.connect(parentDisposable).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
+        override fun after(events: MutableList<out VFileEvent>) {
+          if (events.any { affectsPartialStubMarkers(project, it) }) {
+            invalidationRequests.tryEmit(Unit)
+          }
         }
-      }
-    })
+      })
 
-    EditorFactory.getInstance().eventMulticaster.addDocumentListener(object : DocumentListener {
-      override fun documentChanged(event: DocumentEvent) {
-        val file = FileDocumentManager.getInstance().getFile(event.document) ?: return
-        if (isProjectPartialStubMarkerFile(project, file)) {
-          invalidationRequests.tryEmit(Unit)
+      EditorFactory.getInstance().eventMulticaster.addDocumentListener(object : DocumentListener {
+        override fun documentChanged(event: DocumentEvent) {
+          val file = FileDocumentManager.getInstance().getFile(event.document) ?: return
+          if (isProjectPartialStubMarkerFile(project, file)) {
+            invalidationRequests.tryEmit(Unit)
+          }
         }
-      }
-    }, parentDisposable)
+      }, parentDisposable)
+    }
+    catch (e: Throwable) {
+      Disposer.dispose(parentDisposable)
+      throw e
+    }
+
+    parentDisposable.disposeOnCompletion(coroutineScope)
   }
 
   private fun isPartialStubMarkerFileName(fileName: String?): Boolean {
