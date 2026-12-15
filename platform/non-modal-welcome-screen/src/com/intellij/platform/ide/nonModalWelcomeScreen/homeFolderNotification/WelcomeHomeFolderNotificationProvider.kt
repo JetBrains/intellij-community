@@ -12,7 +12,6 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.StandardFileSystems
-import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
 import com.intellij.openapi.wm.ex.WelcomeScreenProjectProvider
@@ -22,9 +21,11 @@ import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.util.PsiUtilCore
+import com.intellij.refactoring.move.MoveCallback
 import com.intellij.refactoring.move.moveFilesOrDirectories.MoveFilesOrDirectoriesUtil
 import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.EditorNotificationProvider
+import com.intellij.ui.EditorNotifications
 import com.intellij.util.SystemProperties
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.jetbrains.annotations.Nls
@@ -67,7 +68,8 @@ internal fun findEntryRemovedOnOpen(file: VirtualFile): VirtualFile? {
   if (!file.isValid || !file.isInLocalFileSystem) {
     return null
   }
-  val configuredHome = findConfiguredWelcomeProjectDirectory() ?: return null
+  val homePath = WelcomeScreenProjectProvider.getWelcomeScreenProjectPath() ?: return null
+  val configuredHome = LocalFileSystem.getInstance().findFileByNioFile(homePath) ?: return null
   val home = configuredHome.canonicalFile ?: return null
 
   findEntryRemovedOnOpen(home, file)?.let { return it }
@@ -75,26 +77,6 @@ internal fun findEntryRemovedOnOpen(file: VirtualFile): VirtualFile? {
     findEntryRemovedOnOpen(configuredHome, file)?.let { return home.findChild(it.name) }
   }
   return file.canonicalFile?.let { findEntryRemovedOnOpen(home, it) }
-}
-
-/**
- * Tells if [file] is the welcome project directory or is inside it. The check compares canonical files.
- */
-internal fun isInWelcomeProjectDirectory(file: VirtualFile): Boolean {
-  if (!file.isValid || !file.isInLocalFileSystem) {
-    return false
-  }
-  val home = findConfiguredWelcomeProjectDirectory()?.canonicalFile ?: return false
-  val canonicalFile = file.canonicalFile ?: return false
-  return VfsUtilCore.isAncestor(home, canonicalFile, false)
-}
-
-/**
- * Returns the welcome project directory at its configured path, or `null` when it does not exist.
- */
-private fun findConfiguredWelcomeProjectDirectory(): VirtualFile? {
-  val homePath = WelcomeScreenProjectProvider.getWelcomeScreenProjectPath() ?: return null
-  return LocalFileSystem.getInstance().findFileByNioFile(homePath)
 }
 
 private fun findEntryRemovedOnOpen(home: VirtualFile, file: VirtualFile): VirtualFile? {
@@ -188,6 +170,6 @@ private fun formatMoveWarning(names: Collection<String>): @Nls String {
 }
 
 private fun showMoveDialog(project: Project, elements: List<PsiFileSystemItem>, initialTarget: PsiDirectory?) {
-  // WelcomeHomeFolderNotificationUpdater updates the banners after the move
-  MoveFilesOrDirectoriesUtil.doMove(project, elements.toTypedArray(), arrayOf<PsiElement?>(initialTarget), null)
+  val callback = MoveCallback { EditorNotifications.getInstance(project).updateAllNotifications() }
+  MoveFilesOrDirectoriesUtil.doMove(project, elements.toTypedArray(), arrayOf<PsiElement?>(initialTarget), callback)
 }

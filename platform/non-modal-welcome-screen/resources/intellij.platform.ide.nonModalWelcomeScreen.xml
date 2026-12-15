@@ -70,11 +70,6 @@
     <editorEmptyStateComponentProvider implementation="com.intellij.platform.ide.nonModalWelcomeScreen.emptyState.WelcomeScreenEmptyStateProvider" order="first"/>
   </extensions>
 
-  <projectListeners>
-    <listener class="com.intellij.platform.ide.nonModalWelcomeScreen.homeFolderNotification.WelcomeHomeFolderNotificationUpdater"
-              topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
-  </projectListeners>
-
   <actions resource-bundle="messages.NonModalWelcomeScreenBundle">
     <group id="NonModalWelcomeScreen.LeftTabActions.New" icon="AllIcons.General.Add" popup="true" searchable="false">
       <reference ref="NewProjectOrModuleGroup"/>
