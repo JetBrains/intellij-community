@@ -3,7 +3,6 @@ package com.intellij.platform.testFramework.io
 
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.currentJavaVersion
-import org.junit.rules.ExternalResource
 import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.locks.ReentrantLock
@@ -11,10 +10,11 @@ import kotlin.concurrent.withLock
 
 /**
  * Allows to override results of `InetAddress.get*` methods. Add domains with [add] method.
+ * Call [before] before the test and [after] after it, or wrap the test code in [use].
  *
  * Feel free to suggest a less tricky hack if you know any.
  */
-class DnsMock : ExternalResource() {
+class DnsMock {
   private val hostsFile: File by lazy {
     FileUtil.createTempFile("dns-mock-hosts", "txt", true)
   }
@@ -25,11 +25,11 @@ class DnsMock : ExternalResource() {
     else
       DnsMockJdk17
 
-  public override fun before() {
+  fun before() {
     delegate.setUp(hostsFile)
   }
 
-  public override fun after() {
+  fun after() {
     delegate.tearDown()
   }
 
