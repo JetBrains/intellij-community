@@ -14,7 +14,7 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -50,7 +50,7 @@ class MissingRecentApiInspectionTest {
       if (Path(community + BASE_PATH).exists()) community + BASE_PATH else "$community/../$BASE_PATH"
     }
 
-    private val projectDescriptor = object : LightJavaCodeInsightFixtureTestCase.ProjectDescriptor(LanguageLevel.HIGHEST) {
+    private val projectDescriptor = object : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
       override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
         super.configureModule(module, model, contentEntry)
         addProjectLibrary(model, "annotations") {

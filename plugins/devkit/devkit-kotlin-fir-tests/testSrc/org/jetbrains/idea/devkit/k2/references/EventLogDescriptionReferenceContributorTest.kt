@@ -6,7 +6,7 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiReference
 import com.intellij.psi.impl.source.resolve.reference.impl.PsiMultiReference
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -20,7 +20,7 @@ import org.junit.jupiter.api.assertNotNull
 @TestApplication
 class EventLogDescriptionReferenceContributorTest {
   companion object {
-    private val projectFixture = lightJavaProjectFixture(LightJavaCodeInsightFixtureTestCase.JAVA_LATEST_WITH_LATEST_JDK)
+    private val projectFixture = lightJavaProjectFixture(JavaLightProjectDescriptors.JAVA_LATEST_WITH_LATEST_JDK)
   }
 
   private val fixture by lightJavaCodeInsightFixture(projectFixture)

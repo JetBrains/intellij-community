@@ -11,25 +11,20 @@ import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.project.IntelliJProjectConfiguration
 import com.intellij.testFramework.IdeaTestUtil
-import com.intellij.testFramework.LightPlatformTestCase.closeAndDeleteProject
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
-import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
-import com.intellij.testFramework.fixtures.JavaTestFixtureFactory
-import com.intellij.testFramework.fixtures.impl.LightTempDirTestFixtureImpl
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.utils.vfs.refreshAndGetVirtualDirectory
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.inspections.eel.UseOptimizedEelFunctions
 import org.jetbrains.idea.devkit.inspections.eel.OptimizedEelFunctionCallNameProviders
 import org.jetbrains.idea.devkit.kotlin.inspections.eel.KtOptimizedEelFunctionCallNameProvider
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -39,7 +34,7 @@ import java.nio.file.Path
 
 @TestApplication
 class UseOptimizedEelFunctionsTest {
-  private lateinit var myFixture: JavaCodeInsightTestFixture
+  private val myFixture by lightJavaCodeInsightFixture(projectFixture)
 
   @Nested
   inner class `handling different ways to write the same method` {
@@ -798,12 +793,6 @@ class UseOptimizedEelFunctionsTest {
 
   @BeforeEach
   fun initInspection() {
-    val fixture = IdeaTestFixtureFactory
-      .getFixtureFactory()
-      .createLightFixtureBuilder(getProjectDescriptor(), UseOptimizedEelFunctionsTest::class.simpleName!!)
-      .getFixture()
-    myFixture = JavaTestFixtureFactory.getFixtureFactory().createCodeInsightFixture(fixture, LightTempDirTestFixtureImpl(true))
-    myFixture.setUp()
     OptimizedEelFunctionCallNameProviders.addExplicitExtension(
       IntelliJLanguage.findLanguageByID("kotlin")!!,
       KtOptimizedEelFunctionCallNameProvider(),
@@ -840,38 +829,32 @@ class UseOptimizedEelFunctionsTest {
     myFixture.checkResult(expectedResult)
   }
 
-  @AfterEach
-  fun tearDownFixture() {
-    if (::myFixture.isInitialized) {
-      myFixture.tearDown()
-    }
-    runBlocking(Dispatchers.EDT) {
-      closeAndDeleteProject()
-    }
-  }
+  companion object {
+    private val projectFixture = lightJavaProjectFixture(getProjectDescriptor())
 
-  private fun getProjectDescriptor(): LightProjectDescriptor = object : DefaultLightProjectDescriptor(IdeaTestUtil::getMockJdk21) {
-    override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
-      super.configureModule(module, model, contentEntry)
-      val kotlinStdlibName = "kotlin-stdlib"
-      val kotlinStdlibPaths = IntelliJProjectConfiguration.getProjectLibrary(kotlinStdlibName)
-      val kotlinStdlib = model.moduleLibraryTable.createLibrary(kotlinStdlibName)
+    private fun getProjectDescriptor(): LightProjectDescriptor = object : DefaultLightProjectDescriptor(IdeaTestUtil::getMockJdk21) {
+      override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
+        super.configureModule(module, model, contentEntry)
+        val kotlinStdlibName = "kotlin-stdlib"
+        val kotlinStdlibPaths = IntelliJProjectConfiguration.getProjectLibrary(kotlinStdlibName)
+        val kotlinStdlib = model.moduleLibraryTable.createLibrary(kotlinStdlibName)
 
-      kotlinStdlib.modifiableModel.apply {
-        for (rootUrl in kotlinStdlibPaths.classesUrls) {
-          addRoot(rootUrl, OrderRootType.CLASSES)
+        kotlinStdlib.modifiableModel.apply {
+          for (rootUrl in kotlinStdlibPaths.classesUrls) {
+            addRoot(rootUrl, OrderRootType.CLASSES)
+          }
+          for (rootUrl in kotlinStdlibPaths.sourcesUrls) {
+            addRoot(rootUrl, OrderRootType.SOURCES)
+          }
+          commit()
         }
-        for (rootUrl in kotlinStdlibPaths.sourcesUrls) {
-          addRoot(rootUrl, OrderRootType.SOURCES)
-        }
-        commit()
-      }
 
-      for (directory in listOf("platform/eel/src", "platform/eel-nioFs/src", "platform/util/src", "platform/util-rt/src", "platform/platform-api/src")) {
-        PsiTestUtil.addSourceContentToRoots(
-          module,
-          Path.of(PathManager.getCommunityHomePath(), directory).refreshAndGetVirtualDirectory(),
-        )
+        for (directory in listOf("platform/eel/src", "platform/eel-nioFs/src", "platform/util/src", "platform/util-rt/src", "platform/platform-api/src")) {
+          PsiTestUtil.addSourceContentToRoots(
+            module,
+            Path.of(PathManager.getCommunityHomePath(), directory).refreshAndGetVirtualDirectory(),
+          )
+        }
       }
     }
   }

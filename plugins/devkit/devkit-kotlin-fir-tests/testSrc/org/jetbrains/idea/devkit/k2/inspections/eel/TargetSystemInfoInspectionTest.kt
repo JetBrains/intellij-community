@@ -9,30 +9,25 @@ import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.project.IntelliJProjectConfiguration
 import com.intellij.testFramework.IdeaTestUtil
-import com.intellij.testFramework.LightPlatformTestCase.closeAndDeleteProject
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory
-import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
-import com.intellij.testFramework.fixtures.JavaTestFixtureFactory
-import com.intellij.testFramework.fixtures.impl.LightTempDirTestFixtureImpl
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.utils.vfs.refreshAndGetVirtualDirectory
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.intellij.lang.annotations.Language
 import org.jetbrains.idea.devkit.inspections.eel.TargetSystemInfoInspection
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
 @TestApplication
 class TargetSystemInfoInspectionTest {
-  private lateinit var myFixture: JavaCodeInsightTestFixture
+  private val myFixture by lightJavaCodeInsightFixture(projectFixture)
 
   @Test
   fun `reports host OS check with a target descriptor`() {
@@ -114,11 +109,6 @@ class TargetSystemInfoInspectionTest {
 
   @BeforeEach
   fun setUpFixture() {
-    val fixture = IdeaTestFixtureFactory.getFixtureFactory()
-      .createLightFixtureBuilder(projectDescriptor(), TargetSystemInfoInspectionTest::class.simpleName!!)
-      .getFixture()
-    myFixture = JavaTestFixtureFactory.getFixtureFactory().createCodeInsightFixture(fixture, LightTempDirTestFixtureImpl(true))
-    myFixture.setUp()
     myFixture.enableInspections(TargetSystemInfoInspection::class.java)
   }
 
@@ -132,33 +122,27 @@ class TargetSystemInfoInspectionTest {
     myFixture.testHighlighting()
   }
 
-  @AfterEach
-  fun tearDownFixture() {
-    if (::myFixture.isInitialized) {
-      myFixture.tearDown()
-    }
-    runBlocking(Dispatchers.EDT) {
-      closeAndDeleteProject()
-    }
-  }
+  companion object {
+    private val projectFixture = lightJavaProjectFixture(projectDescriptor())
 
-  private fun projectDescriptor(): LightProjectDescriptor = object : DefaultLightProjectDescriptor(IdeaTestUtil::getMockJdk21) {
-    override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
-      super.configureModule(module, model, contentEntry)
-      val kotlinStdlibName = "kotlin-stdlib"
-      val kotlinStdlibPaths = IntelliJProjectConfiguration.getProjectLibrary(kotlinStdlibName)
-      val kotlinStdlib = model.moduleLibraryTable.createLibrary(kotlinStdlibName)
-      kotlinStdlib.modifiableModel.apply {
-        for (rootUrl in kotlinStdlibPaths.classesUrls) addRoot(rootUrl, OrderRootType.CLASSES)
-        for (rootUrl in kotlinStdlibPaths.sourcesUrls) addRoot(rootUrl, OrderRootType.SOURCES)
-        commit()
-      }
+    private fun projectDescriptor(): LightProjectDescriptor = object : DefaultLightProjectDescriptor(IdeaTestUtil::getMockJdk21) {
+      override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
+        super.configureModule(module, model, contentEntry)
+        val kotlinStdlibName = "kotlin-stdlib"
+        val kotlinStdlibPaths = IntelliJProjectConfiguration.getProjectLibrary(kotlinStdlibName)
+        val kotlinStdlib = model.moduleLibraryTable.createLibrary(kotlinStdlibName)
+        kotlinStdlib.modifiableModel.apply {
+          for (rootUrl in kotlinStdlibPaths.classesUrls) addRoot(rootUrl, OrderRootType.CLASSES)
+          for (rootUrl in kotlinStdlibPaths.sourcesUrls) addRoot(rootUrl, OrderRootType.SOURCES)
+          commit()
+        }
 
-      for (directory in listOf("platform/core-api/src", "platform/eel/src", "platform/util/src", "platform/util-rt/src", "platform/platform-api/src")) {
-        PsiTestUtil.addSourceContentToRoots(
-          module,
-          Path.of(PathManager.getCommunityHomePath(), directory).refreshAndGetVirtualDirectory(),
-        )
+        for (directory in listOf("platform/core-api/src", "platform/eel/src", "platform/util/src", "platform/util-rt/src", "platform/platform-api/src")) {
+          PsiTestUtil.addSourceContentToRoots(
+            module,
+            Path.of(PathManager.getCommunityHomePath(), directory).refreshAndGetVirtualDirectory(),
+          )
+        }
       }
     }
   }

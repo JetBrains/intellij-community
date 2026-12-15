@@ -83,7 +83,6 @@ jvm_library(
         "//platform/util:util-ui",
         "//plugins/kotlin/base/pluginTestFramework:kotlin-base-plugin-testFramework",
         "//plugins/devkit/intellij.devkit.themes:themes-tests_test_lib",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//platform/scratch/plugin",
         "//plugins/kotlin/base/facet",

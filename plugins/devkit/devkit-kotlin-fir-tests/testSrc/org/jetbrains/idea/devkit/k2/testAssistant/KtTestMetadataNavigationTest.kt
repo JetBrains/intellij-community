@@ -11,7 +11,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.MapDataContext
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
+import com.intellij.testFramework.fixtures.JavaLightProjectDescriptor
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -28,7 +28,7 @@ import kotlin.time.Duration.Companion.minutes
 @TestApplication
 class KtTestMetadataNavigationTest {
   companion object {
-    private val projectDescriptor = object : LightJavaCodeInsightFixtureTestCase.ProjectDescriptor(LanguageLevel.HIGHEST) {
+    private val projectDescriptor = object : JavaLightProjectDescriptor(LanguageLevel.HIGHEST) {
 
       override fun getSourceRootType(): JpsModuleSourceRootType<*> = JavaSourceRootType.TEST_SOURCE
 
