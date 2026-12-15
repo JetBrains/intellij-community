@@ -4,6 +4,8 @@ package org.jetbrains.plugins.gradle
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemProjectTestCase
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 
+@Deprecated("Use projectFixture and applyProjectModel(project, ...) with GradleProjectSettings in a JUnit 6 test")
+@Suppress("DEPRECATION")
 abstract class GradleProjectTestCase : ExternalSystemProjectTestCase() {
   override fun createProjectSettings() = GradleProjectSettings()
 }

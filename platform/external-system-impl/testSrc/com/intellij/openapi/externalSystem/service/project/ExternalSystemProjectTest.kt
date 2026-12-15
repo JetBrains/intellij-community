@@ -15,8 +15,6 @@ import com.intellij.openapi.externalSystem.model.project.LibraryLevel
 import com.intellij.openapi.externalSystem.model.project.LibraryPathType
 import com.intellij.openapi.externalSystem.model.project.ModuleNameDeduplicationStrategy
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
-import com.intellij.openapi.externalSystem.test.applyProjectModel
-import com.intellij.openapi.externalSystem.test.createProjectSubDirectory
 import com.intellij.openapi.externalSystem.test.javaModule
 import com.intellij.openapi.externalSystem.test.javaProject
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
@@ -43,6 +41,8 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestUtil.TEST_EXTERNAL_SYSTEM_ID
 import com.intellij.platform.externalSystem.testFramework.Module
 import com.intellij.platform.externalSystem.testFramework.TestExternalSystemManager
+import com.intellij.platform.externalSystem.testFramework.applyProjectModel
+import com.intellij.platform.externalSystem.testFramework.createProjectSubDirectory
 import com.intellij.platform.externalSystem.testFramework.toDataNode
 import com.intellij.platform.testFramework.assertion.moduleAssertion.ContentRootAssertions
 import com.intellij.pom.java.LanguageLevel

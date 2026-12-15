@@ -19,6 +19,7 @@ import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.HeavyPlatformTestCase
 import java.io.File
 
+@Deprecated("Use projectFixture and applyProjectModel(project, ...) in a JUnit 6 test")
 abstract class ExternalSystemProjectTestCase : HeavyPlatformTestCase() {
   protected val projectPath by lazy { project.basePath!! }
 

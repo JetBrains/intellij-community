@@ -2,9 +2,9 @@ package com.intellij.openapi.externalSystem.service.settings
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.externalSystem.ExternalSystemManager
-import com.intellij.openapi.externalSystem.test.applyProjectModel
 import com.intellij.openapi.project.Project
 import com.intellij.platform.externalSystem.testFramework.TestExternalSystemManager
+import com.intellij.platform.externalSystem.testFramework.applyProjectModel
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
