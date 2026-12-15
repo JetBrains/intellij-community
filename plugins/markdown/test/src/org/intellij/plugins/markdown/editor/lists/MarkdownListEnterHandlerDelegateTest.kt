@@ -48,6 +48,107 @@ class MarkdownListEnterHandlerDelegateTest {
   fun testNewItemTwoSpacesInMarkerAndDocumentEnd(): Unit = doTest()
 
   @Test
+  fun testNewItemBeforeNestedList(): Unit = doTypingTest(
+    "* foo<caret>\n  * bar\n  * many other entries in the list",
+    "\n",
+    "* foo\n  * <caret>\n  * bar\n  * many other entries in the list"
+  )
+
+  @Test
+  fun testNewItemAfterNestedItem(): Unit = doTypingTest(
+    "* foo\n  * bar<caret>\n  * many other entries in the list",
+    "\n",
+    "* foo\n  * bar\n  * <caret>\n  * many other entries in the list"
+  )
+
+  @Test
+  fun testNewItemAfterNestedItemBeforeOuterItem(): Unit = doTypingTest(
+    "* foo\n  * bar<caret>\n* baz",
+    "\n",
+    "* foo\n  * bar\n  * <caret>\n* baz"
+  )
+
+  @Test
+  fun testNewItemInFlatList(): Unit = doTypingTest(
+    "* foo<caret>\n* bar",
+    "\n",
+    "* foo\n* <caret>\n* bar"
+  )
+
+  @Test
+  fun testNewItemBeforeNestedNumberedList(): Unit = doTypingTest(
+    "1. foo<caret>\n   1. bar\n   2. baz",
+    "\n",
+    "1. foo\n   1. <caret>\n   1. bar\n   2. baz"
+  )
+
+  @Test
+  fun testNewItemBeforeNestedListInBlockQuote(): Unit = doTypingTest(
+    "> * foo<caret>\n>   * bar",
+    "\n",
+    "> * foo\n>   * <caret>\n>   * bar"
+  )
+
+  @Test
+  fun testNewCheckBoxItemBeforeNestedCheckBoxList(): Unit = doTypingTest(
+    "* foo<caret>\n  * [x] bar",
+    "\n",
+    "* foo\n  * [ ] <caret>\n  * [x] bar"
+  )
+
+  @Test
+  fun testSplitItemWithNestedListCreatesSibling(): Unit = doTypingTest(
+    "* fo<caret>o\n  * bar",
+    "\n",
+    "* fo\n* <caret>o\n  * bar"
+  )
+
+  @Test
+  fun testNewItemBeforeParagraphAndNestedListCreatesSibling(): Unit = doTypingTest(
+    "* foo<caret>\n  text\n  * bar",
+    "\n",
+    "* foo\n* <caret>\n  text\n  * bar"
+  )
+
+  @Test
+  fun testNewItemBeforeNestedNumberedListKeepsNumberOfParent() {
+    MarkdownCodeInsightSettings.getInstance().state.renumberListsOnType = false
+    doTypingTest(
+      "1. first\n5. foo<caret>\n   1. bar\n   2. baz",
+      "\n",
+      "1. first\n5. foo\n   1. <caret>\n   1. bar\n   2. baz"
+    )
+  }
+
+  @Test
+  fun testSecondEnterRemovesEmptyNestedItem(): Unit = doTypingTest(
+    "* foo<caret>\n  * bar",
+    "\n\n",
+    "* foo<caret>\n  * bar"
+  )
+
+  @Test
+  fun testSecondEnterRemovesEmptyNestedNumberedItem(): Unit = doTypingTest(
+    "1. foo<caret>\n   1. bar\n   2. baz",
+    "\n\n",
+    "1. foo<caret>\n   1. bar\n   2. baz"
+  )
+
+  @Test
+  fun testSecondEnterRemovesEmptyNestedCheckBoxItem(): Unit = doTypingTest(
+    "* foo<caret>\n  * [x] bar",
+    "\n\n",
+    "* foo<caret>\n  * [x] bar"
+  )
+
+  @Test
+  fun testSecondEnterRemovesEmptyNestedItemInBlockQuote(): Unit = doTypingTest(
+    "> * foo<caret>\n>   * bar",
+    "\n\n",
+    "> * foo<caret>\n>   * bar"
+  )
+
+  @Test
   fun testPreservesLeadingSpacesOnRepeatedPaste(): Unit = timeoutRunBlocking {
     myFixture.configureByText("source.md", "```\n<selection>   - item</selection>\n```")
     withContext(Dispatchers.EDT) {
@@ -225,6 +326,14 @@ class MarkdownListEnterHandlerDelegateTest {
     withContext(Dispatchers.EDT) {
       myFixture.executeAction(IdeActions.ACTION_EDITOR_ENTER)
       myFixture.checkResultByFile("$testName-after.md")
+    }
+  }
+
+  private fun doTypingTest(textBefore: String, toType: String, textAfter: String): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", textBefore)
+    withContext(Dispatchers.EDT) {
+      myFixture.type(toType)
+      myFixture.checkResult(textAfter)
     }
   }
 }

@@ -19,11 +19,13 @@ import com.intellij.psi.util.isAncestor
 import com.intellij.psi.util.parentOfType
 import com.intellij.psi.util.siblings
 import com.intellij.psi.util.startOffset
+import com.intellij.util.text.CharArrayUtil
 import org.intellij.plugins.markdown.editor.lists.ListRenumberUtils.obtainMarkerNumber
 import org.intellij.plugins.markdown.editor.lists.ListRenumberUtils.renumberInBulk
 import org.intellij.plugins.markdown.editor.lists.ListUtils.getLineIndentRange
 import org.intellij.plugins.markdown.editor.lists.ListUtils.getLineIndentSpaces
 import org.intellij.plugins.markdown.editor.lists.ListUtils.getListItemAt
+import org.intellij.plugins.markdown.editor.lists.ListUtils.getListItemAtLineSafely
 import org.intellij.plugins.markdown.editor.lists.ListUtils.list
 import org.intellij.plugins.markdown.editor.lists.ListUtils.normalizedMarker
 import org.intellij.plugins.markdown.lang.supportsMarkdown
@@ -114,6 +116,10 @@ internal class MarkdownListEnterHandlerDelegate: EnterHandlerDelegate {
     }
 
     val item = file.getListItemAt(caretOffset.get(), document) ?: return EnterHandlerDelegate.Result.Continue
+    if (removeEmptyNestedItemLine(item, line, editor, file)) {
+      caretOffset.set(editor.caretModel.offset)
+      return EnterHandlerDelegate.Result.Stop
+    }
     if (item.children.isEmpty()) {
       handleEmptyItem(item, editor, file, originalHandler, dataContext)
       caretOffset.set(editor.caretModel.offset)
@@ -141,10 +147,53 @@ internal class MarkdownListEnterHandlerDelegate: EnterHandlerDelegate {
       caretOffset.set(itemPrefixRange.endOffset)
     }
 
-    val indentSpaces = document.getLineIndentSpaces(itemLine, file) ?: ""
-    val checkBoxMarker = if (checkBox != null) CHECK_BOX_MARKER else ""
-    emptyItem = indentSpaces + item.normalizedMarker + checkBoxMarker
+    val lineEnd = document.getLineEndOffset(line)
+    val isAtLineEnd = CharArrayUtil.shiftForward(document.charsSequence, caretOffset.get(), lineEnd, " \t") == lineEnd
+    val nestedItem = if (isAtLineEnd) findNestedItemBelowLine(item, line, document, file) else null
+    emptyItem = newItemPrefix(nestedItem ?: item, document, file)
     return EnterHandlerDelegate.Result.Default
+  }
+
+  /** Returns the text that starts a new empty item next to [item]: the indent, the marker and an empty check box. */
+  private fun newItemPrefix(item: MarkdownListItem, document: Document, file: PsiFile): String {
+    val indentSpaces = document.getLineIndentSpaces(document.getLineNumber(item.startOffset), file) ?: ""
+    val checkBoxMarker = if (item.checkBox != null) CHECK_BOX_MARKER else ""
+    return indentSpaces + item.normalizedMarker + checkBoxMarker
+  }
+
+  /**
+   * Returns the direct child item of [item] on the line after [line].
+   * A new item with the prefix of the returned item keeps that nested list under [item].
+   */
+  private fun findNestedItemBelowLine(item: MarkdownListItem, line: Int, document: Document, file: PsiFile): MarkdownListItem? {
+    val nestedItem = file.getListItemAtLineSafely(line + 1, document) ?: return null
+    return nestedItem.takeIf { it.list.parent == item }
+  }
+
+  /**
+   * Returns `true` when the line [line] holds only the prefix of a new item of the nested list below it.
+   * The parser reads such a line as text of [item], not as an empty item.
+   */
+  private fun isEmptyNestedItemLine(item: MarkdownListItem, line: Int, document: Document, file: PsiFile): Boolean {
+    if (document.getLineNumber(item.startOffset) == line) {
+      return false
+    }
+    val nestedItem = findNestedItemBelowLine(item, line, document, file) ?: return false
+    val lineText = document.charsSequence.subSequence(document.getLineStartOffset(line), document.getLineEndOffset(line))
+    return lineText.trimEnd() == newItemPrefix(nestedItem, document, file).trimEnd()
+  }
+
+  private fun removeEmptyNestedItemLine(item: MarkdownListItem, line: Int, editor: Editor, file: PsiFile): Boolean {
+    val document = editor.document
+    if (!isEmptyNestedItemLine(item, line, document, file)) {
+      return false
+    }
+    val previousLineEnd = document.getLineStartOffset(line) - 1
+    runWriteAction {
+      document.deleteString(previousLineEnd, document.getLineEndOffset(line))
+    }
+    editor.caretModel.moveToOffset(previousLineEnd)
+    return true
   }
 
   private fun isInCodeFence(caretOffset: Int, file: PsiFile): Boolean {
@@ -217,6 +266,12 @@ internal class MarkdownListEnterHandlerDelegate: EnterHandlerDelegate {
       return EnterHandlerDelegate.Result.Continue
     }
     val listNumberingType = codeInsightSettings.listNumberingType
+    if (isEmptyNestedItemLine(item, document.getLineNumber(editor.caretModel.offset), document, file)) {
+      // The parser reads an empty item directly after the text of its parent as a part of that text.
+      // So `item` is the parent, and its number must stay.
+      this.emptyItem = null
+      return EnterHandlerDelegate.Result.Stop
+    }
     if (codeInsightSettings.renumberListsOnType && listNumberingType != MarkdownCodeInsightSettings.ListNumberingType.PREVIOUS_NUMBER) {
       // Will fix numbering in a whole list
       item.list.renumberInBulk(document, recursive = false, restart = false, sequentially = listNumberingType == MarkdownCodeInsightSettings.ListNumberingType.SEQUENTIAL)
