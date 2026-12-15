@@ -11,12 +11,14 @@ import kotlin.io.path.writeText
  * scripts find the JPS library by that file name.
  *
  * It uses the format of `com.intellij.platform.distributionContent.FileEntry` to simplify parsing of the file in the build scripts.
+ *
+ * The jars, and the modules and the libraries of each jar, are in the order of the first call that names them.
  */
 internal class PackedModulesWriter(
   private val outputFile: Path,
   private val pluginRoot: Path,
 ) {
-  private val entries = HashMap<String, Entry>()
+  private val entries = LinkedHashMap<String, Entry>()
 
   fun addModule(jarFile: Path, moduleName: String) {
     getOrCreateEntry(jarFile).modules.add(moduleName)
@@ -32,7 +34,7 @@ internal class PackedModulesWriter(
 
   fun write() {
     val lines = ArrayList<String>()
-    for (entry in entries.values.sortedBy { it.path }) {
+    for (entry in entries.values) {
       lines.add("- name: ${renderYamlScalar(entry.path)}")
       val librariesByModule = entry.moduleLevelLibraries.groupBy { it.moduleName }
       val fileName = entry.path.substringAfterLast('/')
@@ -68,7 +70,7 @@ internal class PackedModulesWriter(
       return
     }
     lines.add("  ${key}:")
-    for (module in modules.sorted()) {
+    for (module in modules) {
       lines.add("  - name: ${renderYamlScalar(module)}")
       val libraryEntries = librariesByModule[module]
       if (!libraryEntries.isNullOrEmpty()) {
@@ -90,9 +92,9 @@ internal class PackedModulesWriter(
 
   private data class Entry(
     @JvmField val path: String,
-    @JvmField val modules: HashSet<String> = HashSet(),
-    @JvmField val contentModules: HashSet<String> = HashSet(),
-    @JvmField val moduleLevelLibraries: MutableSet<ModuleLevelLibraryEntry> = HashSet()
+    @JvmField val modules: LinkedHashSet<String> = LinkedHashSet(),
+    @JvmField val contentModules: LinkedHashSet<String> = LinkedHashSet(),
+    @JvmField val moduleLevelLibraries: MutableSet<ModuleLevelLibraryEntry> = LinkedHashSet()
   )
 
   private data class ModuleLevelLibraryEntry(

@@ -137,23 +137,23 @@ internal class IjPluginPackagerTest {
     """.trimIndent()
     outputDirectory.assertMatches(directoryContent {
       file("packed-modules.yaml", """
-        - name: lib/descriptor.jar
-          modules:
-          - name: descriptor
-          contentModules:
-          - name: module.with.package
         - name: lib/embedded.module.jar
           contentModules:
           - name: embedded.module
+        - name: lib/modules/optional.module.jar
+          contentModules:
+          - name: optional.module
         - name: lib/modules/module.with.package.and.library.jar
           contentModules:
           - name: module.with.package.and.library
             libraries:
               library.jar:
                 - name: module.with.package.and.library.jar
-        - name: lib/modules/optional.module.jar
+        - name: lib/descriptor.jar
+          modules:
+          - name: descriptor
           contentModules:
-          - name: optional.module
+          - name: module.with.package
       """.trimIndent())
       file("LICENSE.txt", "license")
       dir("docs") {
