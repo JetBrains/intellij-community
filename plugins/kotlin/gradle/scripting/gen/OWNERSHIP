@@ -1,0 +1,5 @@
+# The workspace model code generator writes the files below.
+# review-class: generated
+/**/*Modifications.kt
+/**/impl/*Impl.kt
+owner 'IntelliJ Kotlin Plugin Scripting'
