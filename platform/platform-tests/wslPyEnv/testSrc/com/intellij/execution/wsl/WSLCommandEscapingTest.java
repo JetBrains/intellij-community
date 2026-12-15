@@ -14,7 +14,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -256,7 +255,7 @@ public final class WSLCommandEscapingTest {
   }
 
   private String createEchoScriptAndGetLinuxPath(String executableName) throws IOException {
-    File file = Files.write(myTempDirectory.get().resolve(executableName + ".sh"), "#!/bin/sh\necho \"$@\"".getBytes(StandardCharsets.UTF_8)).toFile();
+    File file = Files.writeString(myTempDirectory.get().resolve(executableName + ".sh"), "#!/bin/sh\necho \"$@\"").toFile();
     String wslPath = wslFixture.get().getWsl().getWslPath(file.toPath());
     assertNotNull(wslPath, "local path: " + file);
     return wslPath;
