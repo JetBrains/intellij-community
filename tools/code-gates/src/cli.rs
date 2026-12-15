@@ -6,7 +6,8 @@
 //!
 //! The command runs the same cases as the Bazel tests, with no Bazel: the copy-paste check by default, the unused check
 //! with `--unused`, and the accio check with `--check`. `--changed` limits the copy-paste check to the change of the
-//! checkout, see the `change` module: a clone fails it only when a line of the change is in one of its places. So the
+//! checkout, see the `change` module: a clone fails it only when a line of the change is in one of its places, as
+//! `accio duplicates --changed` decides. So the
 //! check of a change stays green when only the clones of other work are in the checkout. `--base` names the commit that
 //! the change starts from. The accio checks read the index that `ACCIO_GATE_INDEX` selects, as the tests do, see the
 //! `accio` module. `--index` runs no check: it builds the accio index of the system for CI and prints its measures, see

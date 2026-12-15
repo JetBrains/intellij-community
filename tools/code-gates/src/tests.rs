@@ -89,7 +89,7 @@ fn clones() -> Vec<Clone> {
 #[test]
 fn without_a_change_each_clone_fails_the_check() {
     assert_eq!(
-        clone_message(clones(), None, "See the guide.").as_deref(),
+        clone_message(&clones(), None, "See the guide.").as_deref(),
         Some(
             "accio found 2 copy-paste clones. Remove each one by an extraction. See the guide.\na.kt:1-9 ~ b.kt:20-28\nc.kt:1-9 ~ a.kt:40-48"
         )
@@ -97,16 +97,14 @@ fn without_a_change_each_clone_fails_the_check() {
 }
 
 #[test]
-fn with_a_change_only_a_clone_with_a_changed_line_fails_the_check() {
-    let diff = "+++ a.kt\n@@ -44 +44 @@\n+x\n";
-    let change = Change::read("abc".to_owned(), diff, "");
+fn with_a_change_the_failure_names_its_base() {
+    let change = Change::read("abc".to_owned(), "a.kt\n", "");
     assert_eq!(
-        clone_message(clones(), Some(&change), "").as_deref(),
+        clone_message(&clones()[1..], Some(&change), "").as_deref(),
         Some(
             "accio found 1 copy-paste clones with a line of the change since abc. Remove each one by an extraction.\n\
-             c.kt:1-9 ~ a.kt:40-48\n1 more clones have no line of the change. The check without --changed lists them."
+             c.kt:1-9 ~ a.kt:40-48"
         )
     );
-    let elsewhere = Change::read("abc".to_owned(), "+++ d.kt\n@@ -1 +1 @@\n+x\n", "");
-    assert_eq!(clone_message(clones(), Some(&elsewhere), ""), None);
+    assert_eq!(clone_message(&[], Some(&change), ""), None);
 }

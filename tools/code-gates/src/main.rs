@@ -81,7 +81,8 @@ pub(crate) struct Scan<'a> {
     pub(crate) facts: &'a Facts,
     pub(crate) index: IndexSource,
     /// With a change, each case fails only on what the change holds: a clone with a changed line in one of its places,
-    /// and a marker or a test file of a changed file. Without one, the cases check every file of the scope.
+    /// as `accio duplicates --changed` lists them, and a marker or a test file of a changed file. Without one, the
+    /// cases check every file of the scope.
     pub(crate) change: Option<&'a Change>,
 }
 
@@ -204,6 +205,9 @@ fn clone_failure(accio: &Accio, scope: &Scope, scan: &Scan<'_>) -> Option<String
     let mut args = vec!["duplicates".to_owned()];
     args.extend(scope.args());
     args.extend(["--match", "exact", "--no-baseline", "--limit", LIMIT, "--format", "json"].map(str::to_owned));
+    if let Some(change) = scan.change {
+        args.extend(["--changed".to_owned(), "--base".to_owned(), change.base.clone()]);
+    }
     let answer = match accio.ask(&args, &[]).and_then(|json| Ok(Answer::read(&json)?)) {
         Ok(answer) => answer,
         Err(error) => return Some(error.to_string()),
@@ -211,19 +215,11 @@ fn clone_failure(accio: &Accio, scope: &Scope, scan: &Scan<'_>) -> Option<String
     if let Some(failure) = answer.failure() {
         return Some(failure);
     }
-    clone_message(answer.clones(), scan.change, &scan.facts.guide)
+    clone_message(&answer.clones(), scan.change, &scan.facts.guide)
 }
 
-/// The failure that `clones` make: each clone, or with `change` only the clones that it touches.
-fn clone_message(clones: Vec<Clone>, change: Option<&Change>, guide: &str) -> Option<String> {
-    let total = clones.len();
-    let clones: Vec<Clone> = match change {
-        None => clones,
-        Some(change) => clones
-            .into_iter()
-            .filter(|clone| clone.places.iter().any(|place| change.touches(&place.path, place.start, place.end)))
-            .collect(),
-    };
+/// The failure that `clones` make: each clone, which with `change` is a clone that the change touches.
+fn clone_message(clones: &[Clone], change: Option<&Change>, guide: &str) -> Option<String> {
     if clones.is_empty() {
         return None;
     }
@@ -240,15 +236,8 @@ fn clone_message(clones: Vec<Clone>, change: Option<&Change>, guide: &str) -> Op
         message.push(' ');
         message.push_str(guide);
     }
-    for clone in &clones {
+    for clone in clones {
         let _ = write!(message, "\n{clone}");
-    }
-    if total > clones.len() {
-        let _ = write!(
-            message,
-            "\n{} more clones have no line of the change. The check without --changed lists them.",
-            total - clones.len()
-        );
     }
     Some(message)
 }
