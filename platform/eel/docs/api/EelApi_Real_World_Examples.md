@@ -69,7 +69,7 @@ IntelliJ IDEA's terminal integration uses EelApi to provide a consistent termina
 
 ### Environment-Aware Shell Detection
 
-The terminal plugin uses EelApi to determine the appropriate shell to use based on the environment. The `TerminalProjectOptionsProvider` handles this by:
+The terminal plugin uses EelApi to determine the appropriate shell to use based on the environment. `TerminalWorkspaceOptionsProvider.getDefaultShellCommandLine` handles this by:
 - Using different logic for Windows vs. Posix environments
 - Getting the shell from environment variables when possible
 - Falling back to platform-specific defaults (/bin/zsh for macOS, /bin/bash for Linux, etc.)

@@ -113,16 +113,6 @@ class TerminalProjectOptionsProvider(val project: Project) : PersistentStateComp
       }
     }
 
-  /** The shell command line that the user set, see [TerminalWorkspaceOptionsProvider.getShellCommandLine]. */
-  @Deprecated("Use TerminalWorkspaceOptionsProvider.getShellCommandLine")
-  @get:ApiStatus.Internal
-  @set:ApiStatus.Internal
-  var shellPathWithoutDefault: String?
-    get() = runBlockingMaybeCancellable { options.getShellCommandLine() }
-    set(value) {
-      runBlockingMaybeCancellable { options.updateStartOptions(options.startingDirectory, value) }
-    }
-
   /** The default shell command line of the workspace. */
   @Deprecated("Use TerminalWorkspaceOptionsProvider.getDefaultShellCommandLine",
               ReplaceWith("TerminalWorkspaceOptionsProvider.getInstance(project).getDefaultShellCommandLine()",

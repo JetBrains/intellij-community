@@ -1,35 +1,41 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run.terminal
 
+import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.sh.run.ShDefaultShellPathProvider
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
-import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
+import java.nio.file.Path
 
 @TestApplication
 internal class ShTerminalShellPathProviderTest {
   private val projectFixture = projectFixture()
   private val tempDir by tempPathFixture()
   private val project get() = projectFixture.get()
-  private val terminalOptions get() = TerminalProjectOptionsProvider.getInstance(project)
+  private val terminalOptions get() = TerminalWorkspaceOptionsProvider.getInstance(project)
 
+  private var savedStartingDirectory: Path? = null
   private var savedShellPath: String? = null
 
   @BeforeEach
   fun saveTerminalShell() {
-    savedShellPath = terminalOptions.shellPathWithoutDefault
+    runBlockingMaybeCancellable {
+      savedStartingDirectory = terminalOptions.startingDirectory
+      savedShellPath = terminalOptions.getShellCommandLine()
+    }
   }
 
   @AfterEach
   fun restoreTerminalShell() {
-    terminalOptions.shellPathWithoutDefault = savedShellPath
+    runBlockingMaybeCancellable { terminalOptions.updateStartOptions(savedStartingDirectory, savedShellPath) }
   }
 
   @Test
@@ -60,7 +66,7 @@ internal class ShTerminalShellPathProviderTest {
   }
 
   private fun assertExecutable(shellPath: String, expected: String) {
-    terminalOptions.shellPathWithoutDefault = shellPath
+    runBlockingMaybeCancellable { terminalOptions.updateStartOptions(terminalOptions.startingDirectory, shellPath) }
     val provider = project.getService(ShDefaultShellPathProvider::class.java)
     assertNotNull(provider, "The Shell Script plugin registers the provider of the terminal shell")
 

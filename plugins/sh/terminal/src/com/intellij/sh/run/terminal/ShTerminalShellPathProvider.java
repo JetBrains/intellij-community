@@ -6,12 +6,14 @@ import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.sh.run.ShDefaultShellPathProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider;
 import org.jetbrains.plugins.terminal.runner.LocalTerminalStartCommandBuilder;
+import org.jetbrains.plugins.terminal.settings.TerminalWorkspaceOptionsProvider;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+
+import static com.intellij.openapi.progress.CoroutinesKt.runBlockingMaybeCancellable;
 
 final class ShTerminalShellPathProvider implements ShDefaultShellPathProvider {
   private final Project myProject;
@@ -22,10 +24,10 @@ final class ShTerminalShellPathProvider implements ShDefaultShellPathProvider {
 
   @Override
   public @NotNull String getDefaultShell() {
-    TerminalProjectOptionsProvider terminalProjectOptionsProvider = TerminalProjectOptionsProvider.getInstance(myProject);
-    String shellPathWithoutDefault = terminalProjectOptionsProvider.getShellPathWithoutDefault();
-    if (shellPathWithoutDefault != null) {
-      return shellPathWithoutDefault;
+    TerminalWorkspaceOptionsProvider options = TerminalWorkspaceOptionsProvider.getInstance(myProject);
+    String shellPath = runBlockingMaybeCancellable((scope, continuation) -> options.getShellCommandLine(continuation));
+    if (shellPath != null) {
+      return shellPath;
     }
     return findDefaultShellPath();
   }
