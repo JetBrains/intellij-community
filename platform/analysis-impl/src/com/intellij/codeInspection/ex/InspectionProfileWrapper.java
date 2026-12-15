@@ -12,6 +12,7 @@ import com.intellij.profile.codeInspection.InspectionProfileManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
@@ -71,6 +72,7 @@ public class InspectionProfileWrapper {
     }
   }
 
+  @Contract("null,_ -> false")
   public boolean isToolEnabled(@Nullable HighlightDisplayKey key, PsiElement element) {
     return myProfile.isToolEnabled(key, element);
   }

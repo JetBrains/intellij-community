@@ -12,6 +12,7 @@ import com.intellij.openapi.util.NlsSafe;
 import com.intellij.psi.PsiElement;
 import com.intellij.util.Consumer;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -59,6 +60,7 @@ public interface InspectionProfile extends Comparable<Object> {
   @NotNull @Unmodifiable
   List<InspectionToolWrapper<?, ?>> getInspectionTools(@Nullable PsiElement element);
 
+  @Contract("null,_ -> false")
   boolean isToolEnabled(@Nullable HighlightDisplayKey key, @Nullable PsiElement element);
 
   default boolean isToolEnabled(@Nullable HighlightDisplayKey key) {
