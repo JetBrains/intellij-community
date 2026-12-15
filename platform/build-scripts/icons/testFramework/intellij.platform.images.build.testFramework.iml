@@ -12,6 +12,7 @@
     <orderEntry type="module" module-name="intellij.platform.util" />
     <orderEntry type="module" module-name="intellij.platform.jps.model.serialization" />
     <orderEntry type="module" module-name="intellij.platform.images.build" />
-    <orderEntry type="module" module-name="intellij.libraries.junit4" />
+    <orderEntry type="module" module-name="intellij.libraries.junit6" />
+    <orderEntry type="module" module-name="intellij.libraries.junit6.params" />
   </component>
 </module>

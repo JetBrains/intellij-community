@@ -9,22 +9,21 @@ import org.jetbrains.jps.model.JpsModel
 import org.jetbrains.jps.model.module.JpsModule
 import org.jetbrains.jps.model.serialization.JpsModelSerializationDataService
 import org.jetbrains.jps.model.serialization.JpsProjectLoader
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
-import org.junit.runners.Parameterized.Parameter
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
 
-@RunWith(Parameterized::class)
+/**
+ * Reports each failed check of the icons as a test. A subclass declares the static method `data`.
+ * The method returns the test name and the failure of each test, as the `collect*` methods give them.
+ */
 abstract class ImageResourcesTestBase {
-  @JvmField @Parameter(value = 0) var testName: String? = null
-  @JvmField @Parameter(value = 1) var exception: Throwable? = null
-
-  @Test
-  fun test() {
-    if (exception != null) throw exception!!
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("data")
+  fun test(@Suppress("unused") testName: String, exception: Throwable?) {
+    if (exception != null) throw exception
   }
 
   enum class TestRoot { COMMUNITY, ULTIMATE, ALL }

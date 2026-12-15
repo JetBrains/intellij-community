@@ -21,7 +21,8 @@ jvm_library(
         "//platform/util",
         "//jps/model-serialization",
         "//platform/build-scripts/icons:images-build",
-        "//libraries/junit4",
+        "//libraries/junit6",
+        "//libraries/junit6-params",
     ],
 )
 ### auto-generated section `build intellij.platform.images.build.testFramework` end

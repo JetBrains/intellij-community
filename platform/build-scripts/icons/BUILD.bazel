@@ -94,7 +94,6 @@ jvm_library(
         "//platform/util-ex",
         "//jps/model-serialization",
         "@lib//:kotlin-stdlib",
-        "//libraries/junit4",
         "//platform/util/xmlDom",
         "//libraries/junit6",
         "//libraries/junit6-params",

@@ -34,7 +34,6 @@ jvm_library(
         "//platform/util-ex",
         "//jps/model-serialization",
         "@lib//:kotlin-stdlib",
-        "//libraries/junit4",
         "//platform/util/xmlDom",
         "//libraries/junit6",
         "//platform/build-scripts/icons/testFramework",
