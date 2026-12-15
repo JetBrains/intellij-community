@@ -50,7 +50,8 @@ jvm_library(
         "//python/python-sdk/backend",
         "//python:python-community-impl",
         "//python/python-pyproject:pyproject",
-        "//python/python-pytools/backend",
+        "//python/python-sdk/common",
+        "//python/python-pytools/common",
         "//python/common",
     ],
 )
