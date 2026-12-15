@@ -12,10 +12,10 @@ import com.intellij.ide.IdeEventQueue;
 import com.intellij.lang.FileASTNode;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.Disposable;
-import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.application.impl.TestOnlyThreading;
@@ -102,9 +102,17 @@ public final class TestDaemonCodeAnalyzerImpl {
     assert !myDaemonCodeAnalyzer.myDisposed;
   }
 
+  public static void assertCanWaitForHighlighting() {
+    ThreadingAssertions.assertNoOwnReadAccess();
+    if (ApplicationManager.getApplication().isWriteAccessAllowed()) {
+      throw new IllegalStateException("Cannot wait for highlighting inside a write action");
+    }
+  }
+
   /**
    * do not run in production since it differs slightly from the {@link DaemonCodeAnalyzerImpl#runUpdate()}
    */
+  @RequiresEdt
   public void runPasses(@NotNull PsiFile psiFile,
                         @NotNull Document document,
                         @NotNull TextEditor textEditor,
@@ -113,21 +121,20 @@ public final class TestDaemonCodeAnalyzerImpl {
                         boolean mustWaitForSmartMode,
                         @Nullable Runnable callbackWhileWaiting) throws Exception {
     ThreadingAssertions.assertEventDispatchThread();
-    ThreadingAssertions.assertNoOwnReadAccess();
-    PsiUtilCore.ensureValid(psiFile);
-    myDaemonCodeAnalyzer.assertFileFromMyProject(myProject, psiFile);
+    assertCanWaitForHighlighting();
+    assert ApplicationManager.getApplication().isUnitTestMode();
+
     Editor editor = textEditor.getEditor();
     assert editor.getDocument() == document : "Expected document " + document +
                                               " but the passed TextEditor points to a different document: " + editor.getDocument();
-    Document associatedDocument = PsiDocumentManager.getInstance(myProject).getDocument(psiFile);
+    Document associatedDocument = ReadAction.computeBlocking(() -> {
+      PsiUtilCore.ensureValid(psiFile);
+      myDaemonCodeAnalyzer.assertFileFromMyProject(myProject, psiFile);
+      return PsiDocumentManager.getInstance(myProject).getDocument(psiFile);
+    });
     assert associatedDocument == document : "Expected document " + document + " but the passed PsiFile points to a different document: " + associatedDocument;
-    Application application = ApplicationManager.getApplication();
-    if (application.isWriteAccessAllowed()) {
-      throw new IllegalStateException("Must not start highlighting from within write action, or deadlock is imminent");
-    }
-    assert application.isUnitTestMode();
 
-    PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+    WriteAction.run(()->PsiDocumentManager.getInstance(myProject).commitAllDocuments());
     waitForAllThingsBeforeDaemonStart(document, mustWaitForSmartMode, 10_000);
     myDaemonCodeAnalyzer.clearReferences();
     // previous passes can be canceled but still in flight. wait for them to avoid interference
@@ -185,6 +192,7 @@ public final class TestDaemonCodeAnalyzerImpl {
     }
   }
 
+  @RequiresEdt
   private void doRunPasses(@NotNull DaemonCodeAnalyzerImpl daemonCodeAnalyzer,
                            @NotNull TextEditor textEditor,
                            int @NotNull [] passesToIgnore,
@@ -420,6 +428,7 @@ public final class TestDaemonCodeAnalyzerImpl {
   @RequiresEdt
   public @NotNull Collection<? extends DaemonProgressIndicator> waitForDaemonToFinish(@NotNull PsiFile psiFile, @NotNull Runnable callbackWhileWaiting) {
     ThreadingAssertions.assertEventDispatchThread();
+    assertCanWaitForHighlighting();
     Document document = ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(myProject).getDocument(psiFile));
     assert document != null;
     long start = System.currentTimeMillis();
@@ -516,6 +525,7 @@ public final class TestDaemonCodeAnalyzerImpl {
   @RequiresEdt
   public @NotNull Collection<? extends DaemonProgressIndicator> waitForDaemonToStart(@NotNull PsiFile psiFile, long timeoutMs) {
     ThreadingAssertions.assertEventDispatchThread();
+    assertCanWaitForHighlighting();
     PsiDocumentManager.getInstance(myProject).commitAllDocuments();
     Document document = Objects.requireNonNull(ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(myProject).getDocument(psiFile)));
     PassExecutorService.LOG.trace("waitForDaemonToStart start");

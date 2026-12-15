@@ -251,6 +251,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
 import static com.intellij.find.usages.impl.ImplKt.buildUsageViewQuery;
 import static com.intellij.testFramework.UsefulTestCase.assertOneElement;
 import static com.intellij.util.ObjectUtils.coalesce;
@@ -278,7 +279,7 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
   private VirtualFile myVirtualFile;
 
   // Strong references to PSI files configured by the test (to avoid tree access assertions after PSI has been GC'ed)
-  @SuppressWarnings("unused") private PsiFile myPsiFile;
+  private PsiFile myPsiFile;
   private PsiFile[] myAllPsiFiles;
 
   private Editor editor;
@@ -405,10 +406,9 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
                                                                              int @NotNull [] toIgnore,
                                                                              boolean canChangeDocument,
                                                                              boolean readEditorMarkupModel) {
-    ThreadingAssertions.assertNoOwnReadAccess();
+    TestDaemonCodeAnalyzerImpl.assertCanWaitForHighlighting();
     if (disableInstantiateAndRun.get() != 0) {
-      throw new IllegalStateException(
-        "This test prohibited direct daemon call, because it checks the production daemon behaviour. use TestDaemonCodeAnalyzerImpl.wait* methods instead");
+      throw new IllegalStateException("This test prohibited direct daemon call, because it checks the production daemon behaviour. use TestDaemonCodeAnalyzerImpl.wait* methods instead");
     }
     SmartPsiElementPointer<PsiFile> filePointer = ReadAction.compute(() -> SmartPointerManager.createPointer(psiFile));
     Project project = psiFile.getProject();
@@ -433,12 +433,13 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
       try {
         List<HighlightInfo> infos = new ArrayList<>();
         EdtTestUtil.runInEdtAndWait(() -> {
-          PsiFile file = filePointer.getElement();
-          assertNotNull(file);
-          Document document = editor.getDocument();
           ThreadingAssertions.assertEventDispatchThread();
+          TestDaemonCodeAnalyzerImpl.assertCanWaitForHighlighting();
+          PsiFile restoredPsiFile = ReadAction.computeBlocking(() -> filePointer.getElement());
+          assertNotNull(restoredPsiFile);
+          Document document = editor.getDocument();
           TestDaemonCodeAnalyzerImpl.runWithReparseDelay(0, () ->
-            testDaemonCodeAnalyzer.runPasses(file, document, textEditor, toIgnore, canChangeDocument, mustWaitForSmartMode, null));
+            testDaemonCodeAnalyzer.runPasses(restoredPsiFile, document, textEditor, toIgnore, canChangeDocument, mustWaitForSmartMode, null));
           IdeaTestExecutionPolicy policy = IdeaTestExecutionPolicy.current();
           if (policy != null) {
             policy.waitForHighlighting(project, editor);
@@ -453,35 +454,34 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
           int startOffset = focusModeRange != null ? focusModeRange.getStartOffset() : 0;
           int endOffset = focusModeRange != null ? focusModeRange.getEndOffset() : editor.getDocument().getTextLength();
 
-          if (readEditorMarkupModel) {
+          ReadAction.runBlocking(() -> {
             MarkupModelEx filteredDocumentMarkupModel = ((EditorEx)editor).getFilteredDocumentMarkupModel();
             DaemonCodeAnalyzerEx.processHighlights(filteredDocumentMarkupModel, project, null, startOffset, endOffset, Processors.cancelableCollectProcessor(infos));
-            MarkupModelEx markupModel = (MarkupModelEx)editor.getMarkupModel();
-            DaemonCodeAnalyzerEx.processHighlights(markupModel, project, null, startOffset, endOffset,
-                                                   Processors.cancelableCollectProcessor(infos));
-          }
-          else {
-            DaemonCodeAnalyzerEx.processHighlights(editor.getDocument(), project, null, startOffset, endOffset,
-                                                   Processors.cancelableCollectProcessor(infos));
-          }
-        });
+            if (readEditorMarkupModel) {
+              MarkupModelEx markupModel = (MarkupModelEx)editor.getMarkupModel();
+              DaemonCodeAnalyzerEx.processHighlights(markupModel, project, null, startOffset, endOffset,
+                                                     Processors.cancelableCollectProcessor(infos));
+            }
+          });
+        }, false);
         return infos;
       }
       catch (ProcessCanceledException e) {
         Throwable cause = e.getCause();
         if (cause != null && cause != e && cause.getClass() != Throwable.class) {
-          // canceled because of an exception, no need to repeat the same
           exception = cause;
           break;
         }
         exception = e;
         EdtTestUtil.runInEdtAndWait(() -> {
           PsiDocumentManager.getInstance(project).commitAllDocuments();
-          UIUtil.dispatchAllInvocationEvents();
-        });
+          PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        }, false);
       }
       catch (Exception e) {
+        rethrowControlFlowException(e);
         exception = e;
+        break;
       }
     }
     ExceptionUtil.rethrow(exception);
@@ -1599,6 +1599,7 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
 
   @Override
   public void tearDown() throws Exception {
+    PsiFile psiFile = myPsiFile;
     // don't use method references here to make stack trace reading easier
     //noinspection Convert2MethodRef
     AtomicReference<ProjectRootManagerComponent> projectRootManagerComponentRef = new AtomicReference<>();
@@ -1669,6 +1670,7 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
         }
       }
     );
+    Reference.reachabilityFence(psiFile);
   }
 
   private void closeOpenFiles() {
@@ -1928,7 +1930,7 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
                                            boolean checkInfos,
                                            boolean checkWeakWarnings,
                                            boolean ignoreExtraHighlighting) {
-    ThreadingAssertions.assertNoOwnReadAccess();
+    TestDaemonCodeAnalyzerImpl.assertCanWaitForHighlighting();
     if (editor == null) {
       throw new IllegalStateException("Fixture is not configured. Call something like configureByFile() or configureByText()");
     }
@@ -1944,6 +1946,7 @@ public class CodeInsightTestFixtureImpl extends BaseFixture implements CodeInsig
   }
 
   public long collectAndCheckHighlighting(@NotNull ExpectedHighlightingData data) {
+    TestDaemonCodeAnalyzerImpl.assertCanWaitForHighlighting();
     Project project = getProject();
     EdtTestUtil.runInEdtAndWait(() -> PsiDocumentManager.getInstance(project).commitAllDocuments());
     PsiFileImpl file = (PsiFileImpl)getHostFile();

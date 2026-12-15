@@ -295,6 +295,22 @@ public interface CodeInsightTestFixture extends IdeaProjectTestFixture {
                         boolean checkInfos,
                         boolean checkWeakWarnings,
                         @TestDataFile @NotNull String @NotNull ... filePaths);
+  /**
+   * Loads files into the in-memory editor and tests highlighting for the first of them.
+   * <p>
+   * This is essentially a shortcut for
+   * {@link #configureByFiles(String...)}
+   * followed by
+   * {@link #testHighlighting(boolean, boolean checkInfos, boolean, String...)}
+   * with {@code checkInfos=false}.
+   *
+   * @param filePaths the first file is tested only; the others are just copied along with the first.
+   * @return highlighting duration in milliseconds
+   */
+  long testHighlighting(@TestDataFile @NotNull String @NotNull ... filePaths);
+
+  @RequiresEdt
+  long testHighlighting(boolean checkWarnings, boolean checkInfos, boolean checkWeakWarnings, @NotNull VirtualFile file);
 
   long testHighlightingAllFiles(boolean checkWarnings,
                                 boolean checkInfos,
@@ -305,8 +321,6 @@ public interface CodeInsightTestFixture extends IdeaProjectTestFixture {
                                 boolean checkInfos,
                                 boolean checkWeakWarnings,
                                 @TestDataFile @NotNull VirtualFile @NotNull ... files);
-
-
   /**
    * @see #checkHighlighting(boolean, boolean, boolean, boolean)
    */
@@ -329,23 +343,6 @@ public interface CodeInsightTestFixture extends IdeaProjectTestFixture {
    * @see #checkHighlighting(boolean, boolean, boolean, boolean)
    */
   long checkHighlighting();
-
-  /**
-   * Loads files into the in-memory editor and tests highlighting for the first of them.
-   * <p>
-   * This is essentially a shortcut for
-   * {@link #configureByFiles(String...)}
-   * followed by
-   * {@link #testHighlighting(boolean, boolean checkInfos, boolean, String...)}
-   * with {@code checkInfos=false}.
-   *
-   * @param filePaths the first file is tested only; the others are just copied along with the first.
-   * @return highlighting duration in milliseconds
-   */
-  long testHighlighting(@TestDataFile @NotNull String @NotNull ... filePaths);
-
-  @RequiresEdt
-  long testHighlighting(boolean checkWarnings, boolean checkInfos, boolean checkWeakWarnings, @NotNull VirtualFile file);
 
   @NotNull
   HighlightTestInfo testFile(@NotNull String @NotNull ... filePath);

@@ -3,6 +3,7 @@ package com.intellij.testFramework.fixtures.impl
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.RuntimeExceptionWithAttachments
 import com.intellij.openapi.editor.event.DocumentEvent
@@ -54,6 +55,21 @@ internal class CodeInsightTestFixtureTest {
       assertReadActionRejected { myFixture.doHighlighting() }
       assertReadActionRejected { myFixture.checkHighlighting() }
       assertReadActionRejected { CodeInsightTestFixtureImpl.instantiateAndRun(file, myFixture.editor, intArrayOf(), false) }
+    }
+  }
+
+  @Test
+  fun testHighlightingRejectsWriteActionBeforeSwitchingToEdt(): Unit = timeoutRunBlocking {
+    val file = withContext(Dispatchers.EDT) { myFixture.configureByText("test.txt", "text") }
+    backgroundWriteAction {
+      fun assertWriteActionRejected(action: () -> Unit) {
+        val error = assertThrows<IllegalStateException> { action() }
+        assertEquals("Cannot wait for highlighting inside a write action", error.message)
+      }
+
+      assertWriteActionRejected { myFixture.doHighlighting() }
+      assertWriteActionRejected { myFixture.checkHighlighting() }
+      assertWriteActionRejected { CodeInsightTestFixtureImpl.instantiateAndRun(file, myFixture.editor, intArrayOf(), false) }
     }
   }
 

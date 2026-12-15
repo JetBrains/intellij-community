@@ -338,7 +338,7 @@ class LightDaemonAnalyzerFixture internal constructor(
    */
   fun waitHighlighting(minSeverity: HighlightSeverity): List<HighlightInfo> {
     val psiFile = fixture.file
-    return runInEdtAndGet { testDaemonCodeAnalyzer.waitHighlighting(psiFile, minSeverity) }
+    return runInEdtAndGet(false) { testDaemonCodeAnalyzer.waitHighlighting(psiFile, minSeverity) }
   }
 
   /**

@@ -77,7 +77,7 @@ open class ProductionDaemonAnalyzerFixture(
    */
   fun waitHighlighting(minSeverity: HighlightSeverity): List<HighlightInfo> {
     val psiFile = file!!
-    return runInEdtAndGet { testDaemonCodeAnalyzer.waitHighlighting(psiFile, minSeverity) }
+    return runInEdtAndGet(false) { testDaemonCodeAnalyzer.waitHighlighting(psiFile, minSeverity) }
   }
 
   /**
@@ -85,7 +85,7 @@ open class ProductionDaemonAnalyzerFixture(
    */
   fun waitHighlightingSurviveCancellations(minSeverity: HighlightSeverity): List<HighlightInfo> {
     val psiFile = file!!
-    return runInEdtAndGet { testDaemonCodeAnalyzer.waitHighlightingSurviveCancellations(psiFile, minSeverity) }
+    return runInEdtAndGet(false) { testDaemonCodeAnalyzer.waitHighlightingSurviveCancellations(psiFile, minSeverity) }
   }
 
   /**

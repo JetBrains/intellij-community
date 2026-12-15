@@ -1,8 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.daemon.impl
 
+import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.impl.TestOnlyThreading
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.diagnostic.RuntimeExceptionWithAttachments
@@ -40,7 +42,46 @@ internal class DaemonHighlightingWaitTest {
             daemon.runPasses(file, editor.document, textEditor, intArrayOf(), false, true, null)
           }
           assertTrue(error.message.orEmpty().startsWith(ThreadingAssertions.MUST_NOT_EXECUTE_IN_READ_ACTION))
+          assertThrows<RuntimeExceptionWithAttachments> { daemon.waitForDaemonToStart(file, 1000) }
+          assertThrows<RuntimeExceptionWithAttachments> { daemon.waitForDaemonToFinish(file) }
         }
+      }
+    }
+  }
+
+  @Test
+  fun `the daemon rejects a write action before waiting`(): Unit = timeoutRunBlocking {
+    val file = withContext(Dispatchers.EDT) { fixture.configureByText("test.txt", "text") }
+    val daemon = TestDaemonCodeAnalyzerImpl(fixture.project)
+    edtWriteAction {
+      val editor = fixture.editor
+      val textEditor = TextEditorProvider.getInstance().getTextEditor(editor)
+      assertThrows<IllegalStateException> {
+        daemon.runPasses(file, editor.document, textEditor, intArrayOf(), false, true, null)
+      }
+      assertThrows<IllegalStateException> { daemon.waitForDaemonToStart(file, 1000) }
+      assertThrows<IllegalStateException> { daemon.waitForDaemonToFinish(file) }
+    }
+  }
+
+  @Test
+  fun `the daemon accepts the write intent lock while waiting for highlighting to finish`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val file = fixture.configureByText("test.txt", "text")
+      val analyzer = DaemonCodeAnalyzer.getInstance(fixture.project) as DaemonCodeAnalyzerImpl
+      val tracker = EditorTracker.getInstance(fixture.project)
+      val activeEditors = tracker.activeEditors
+      val wasEnabled = analyzer.isUpdateByTimerEnabled
+      try {
+        tracker.setActiveEditorsInTests(listOf(fixture.editor))
+        analyzer.setUpdateByTimerEnabled(true)
+        assertTrue(ApplicationManager.getApplication().isWriteIntentLockAcquired)
+        TestDaemonCodeAnalyzerImpl(fixture.project).waitForDaemonToFinish(file)
+        assertTrue(ApplicationManager.getApplication().isWriteIntentLockAcquired)
+      }
+      finally {
+        analyzer.setUpdateByTimerEnabled(wasEnabled)
+        tracker.setActiveEditorsInTests(activeEditors)
       }
     }
   }
