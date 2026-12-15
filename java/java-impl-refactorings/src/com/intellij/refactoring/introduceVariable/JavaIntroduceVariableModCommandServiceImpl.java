@@ -7,6 +7,7 @@ import com.intellij.modcommand.ModCommand;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiFile;
@@ -23,6 +24,7 @@ import com.intellij.refactoring.introduceVariable.IntroduceVariableBase.Introduc
 import com.intellij.refactoring.introduceVariable.IntroduceVariableBase.JavaReplaceChoice;
 import com.intellij.refactoring.introduceVariable.JavaIntroduceVariableModCommandService.ToVariableContext.OccurrenceChoice;
 import com.intellij.refactoring.rename.JavaTemplateRenameUtil;
+import com.intellij.util.containers.MultiMap;
 import com.siyeh.ig.psiutils.VariableAccessUtils;
 import com.siyeh.ig.psiutils.VariableNameGenerator;
 import org.jetbrains.annotations.Nls;
@@ -31,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 
 public final class JavaIntroduceVariableModCommandServiceImpl extends JavaIntroduceVariableModCommandService {
@@ -46,6 +49,11 @@ public final class JavaIntroduceVariableModCommandServiceImpl extends JavaIntrod
     IntroduceVariableResult result = IntroduceVariableBase.getIntroduceVariableContext(expression.getProject(), expression, null);
     if (!(result instanceof IntroduceVariableResult.Context context)) {
       return new ToVariableContext.Error(((IntroduceVariableResult.Error)result).message);
+    }
+    MultiMap<PsiElement, String> conflicts = new MultiMap<>();
+    IntroduceVariableBase.checkInLoopCondition(context.expression(), conflicts);
+    if (!conflicts.isEmpty()) {
+      return new ToVariableContext.Error(StringUtil.join(new TreeSet<>(conflicts.values()), "<br>"));
     }
     List<OccurrenceChoice> choices =
       IntroduceVariableBase.createOccurrenceChoices(context.occurrencesInfo().buildOccurrencesMap(context.expression()));

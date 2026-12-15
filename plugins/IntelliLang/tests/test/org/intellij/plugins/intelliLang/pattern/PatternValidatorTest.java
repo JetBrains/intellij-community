@@ -67,6 +67,30 @@ public class PatternValidatorTest {
     """, "Introduce variable");
   }
 
+  @Test
+  public void testIntroduceVariableForLocalInitializer() {
+    quickFixTest("""
+    import org.intellij.lang.annotations.Pattern;
+
+    class X {
+      String get() { return "1"; }
+      void f() {
+        @Pattern("[0-9]+") String v = ge<caret>t();
+      }
+    }
+    """, """
+    import org.intellij.lang.annotations.Pattern;
+
+    class X {
+      String get() { return "1"; }
+      void f() {
+          String s = get();
+          @Pattern("[0-9]+") String v = s;
+      }
+    }
+    """, "Introduce variable");
+  }
+
   public void highlightTest(String text) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("X.java", text);

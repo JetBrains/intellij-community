@@ -9,9 +9,12 @@ import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.SmartPointerManager;
+import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.refactoring.IntroduceSite;
 import com.intellij.refactoring.IntroduceVariableUtil;
 import com.intellij.refactoring.IntroduceVariableUtil.IntroduceVariableCandidates;
+import com.intellij.refactoring.introduceField.ElementToWorkOn;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
@@ -75,6 +78,23 @@ public abstract class JavaIntroduceVariableModCommandService {
                                                             @Nls @Nullable String familyName,
                                                             @NotNull RenameMode renameMode) {
     return introduceVariableCommand(context, site, analysis, familyName, renameMode, null);
+  }
+
+  /**
+   * The same command for {@code expression} of the file of {@code context}, as a quick fix runs it: renamed inline.
+   */
+  public final @NotNull ModCommand introduceVariableCommand(@NotNull ActionContext context,
+                                                            @NotNull PsiExpression expression,
+                                                            @Nls @Nullable String familyName) {
+    SmartPsiElementPointer<PsiExpression> pointer = SmartPointerManager.createPointer(expression);
+    IntroduceSite site = updater -> {
+      PsiExpression original = pointer.getElement();
+      if (original == null) return null;
+      PsiExpression copy = updater.getWritable(original);
+      ElementToWorkOn.REPLACE_NON_PHYSICAL.set(copy, true);
+      return copy;
+    };
+    return introduceVariableCommand(context, site, getContext(expression), familyName, RenameMode.INLINE);
   }
 
   /**
