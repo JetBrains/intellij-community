@@ -27,6 +27,13 @@ internal class PyConsoleSpecificOptionsPanel(private val project: Project) {
   private lateinit var editorTextField: EditorTextField
   private lateinit var commonOptionsForm: AbstractPyCommonOptionsForm
 
+  /**
+   * The values that the form showed after the last [reset] or [apply], or `null` before the first of them. [isModified]
+   * compares the form with these values. The form can change a saved value when it shows it, for example the separators
+   * of a working directory. So a comparison with [consoleSettings] can find a change that the user did not make.
+   */
+  private var shownSettings: PyConsoleOptions.PyConsoleSettings? = null
+
   fun createPanel(optionsProvider: PyConsoleOptions.PyConsoleSettings): JComponent {
     consoleSettings = optionsProvider
     commonOptionsForm = PyCommonOptionsFormFactory.getInstance().createForm(createCommonOptionsFormData(project))
@@ -38,15 +45,25 @@ internal class PyConsoleSpecificOptionsPanel(private val project: Project) {
   fun apply() {
     consoleSettings.myCustomStartScript = editorTextField.text
     consoleSettings.apply(commonOptionsForm)
+    shownSettings = readForm(editorTextField.text)
   }
 
   val isModified: Boolean
-    get() = editorTextField.text != consoleSettings.myCustomStartScript || consoleSettings.isModified(commonOptionsForm)
+    get() {
+      val reference = shownSettings ?: consoleSettings
+      return editorTextField.text != reference.myCustomStartScript || reference.isModified(commonOptionsForm)
+    }
 
   fun reset() {
-    UIUtil.invokeLaterIfNeeded { editorTextField.text = consoleSettings.myCustomStartScript }
+    val startScript = consoleSettings.myCustomStartScript
+    UIUtil.invokeLaterIfNeeded { editorTextField.text = startScript }
     consoleSettings.reset(project, commonOptionsForm)
+    shownSettings = readForm(startScript)
   }
+
+  /** The values of the form, with [startScript] as the start script. */
+  private fun readForm(startScript: String): PyConsoleOptions.PyConsoleSettings =
+    PyConsoleOptions.PyConsoleSettings(startScript).also { it.apply(commonOptionsForm) }
 
   private fun createPanel(): DialogPanel {
     return panel {
