@@ -138,27 +138,23 @@ private fun addIfNeeded(context: Context,
  */
 private fun addLibrariesFromModule(module: Module,
                                    pythonPathList: MutableCollection<TargetEnvironmentFunction<String>>) {
-  val entries = ModuleRootManager.getInstance(module).orderEntries
-  for (entry in entries) {
-    if (entry is LibraryOrderEntry) {
-      val name = entry.libraryName
-      if (name != null && name.endsWith(LibraryContributingFacet.PYTHON_FACET_LIBRARY_NAME_SUFFIX)) {
-        // skip libraries from Python facet
-        continue
-      }
-      for (root in entry.getRootFiles(OrderRootType.CLASSES).mapNotNull { it.toNioPathOrNull() }) {
-        val library = entry.library
-        if (!PlatformUtils.isPyCharm()) {
-          pythonPathList += targetPath(root)
-        }
-        else if (library is LibraryEx) {
-          val kind = library.kind
-          if (kind === PythonLibraryType.getInstance().kind) {
-            pythonPathList += targetPath(root)
-          }
-        }
-      }
-    }
+  pythonPathLibraryRoots(module).mapTo(pythonPathList) { targetPath(it) }
+}
+
+/**
+ * The class roots of the libraries of [module] that go to the `PYTHONPATH`, in the order of the module.
+ *
+ * A root in an archive, such as a JAR, has no local path, so it is left out. A directory is kept, whatever its name.
+ * A library of a Python facet is left out. PyCharm takes only a Python library.
+ */
+@ApiStatus.Internal
+fun pythonPathLibraryRoots(module: Module): List<Path> = buildList {
+  for (entry in ModuleRootManager.getInstance(module).orderEntries) {
+    if (entry !is LibraryOrderEntry) continue
+    val name = entry.libraryName
+    if (name != null && name.endsWith(LibraryContributingFacet.PYTHON_FACET_LIBRARY_NAME_SUFFIX)) continue
+    if (PlatformUtils.isPyCharm() && (entry.library as? LibraryEx)?.kind !== PythonLibraryType.getInstance().kind) continue
+    entry.getRootFiles(OrderRootType.CLASSES).mapNotNullTo(this) { it.toNioPathOrNull() }
   }
 }
 

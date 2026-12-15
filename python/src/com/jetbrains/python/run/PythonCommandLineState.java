@@ -46,13 +46,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.projectRoots.SdkAdditionalData;
 import com.intellij.openapi.roots.CompilerModuleExtension;
-import com.intellij.openapi.roots.LibraryOrderEntry;
 import com.intellij.openapi.roots.ModuleRootManager;
-import com.intellij.openapi.roots.OrderEntry;
-import com.intellij.openapi.roots.OrderRootType;
-import com.intellij.openapi.roots.impl.libraries.LibraryEx;
-import com.intellij.openapi.roots.libraries.Library;
-import com.intellij.openapi.roots.libraries.PersistentLibraryKind;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.ThrowableComputable;
@@ -67,7 +61,6 @@ import com.intellij.remote.ProcessControlWithMappings;
 import com.intellij.remote.TargetAwarePathMappingProvider;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.PathMappingSettings;
-import com.intellij.util.PlatformUtils;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.containers.ContainerUtil;
@@ -80,8 +73,6 @@ import com.jetbrains.python.console.PyDebugConsoleBuilder;
 import com.jetbrains.python.debugger.PyDebuggerOptionsProvider;
 import com.jetbrains.python.debugger.PyEelSdkKt;
 import com.jetbrains.python.debugger.PyTargetPathMapper;
-import com.jetbrains.python.facet.LibraryContributingFacet;
-import com.jetbrains.python.library.PythonLibraryType;
 import com.jetbrains.python.packaging.PyExecutionException;
 import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.project.PyProjectRootsKt;
@@ -1078,27 +1069,8 @@ public abstract class PythonCommandLineState extends CommandLineState {
   }
 
   private static void addLibrariesFromModule(Module module, Collection<String> list) {
-    final OrderEntry[] entries = ModuleRootManager.getInstance(module).getOrderEntries();
-    for (OrderEntry entry : entries) {
-      if (entry instanceof LibraryOrderEntry) {
-        final String name = ((LibraryOrderEntry)entry).getLibraryName();
-        if (name != null && name.endsWith(LibraryContributingFacet.PYTHON_FACET_LIBRARY_NAME_SUFFIX)) {
-          // skip libraries from Python facet
-          continue;
-        }
-        for (VirtualFile root : ((LibraryOrderEntry)entry).getRootFiles(OrderRootType.CLASSES)) {
-          final Library library = ((LibraryOrderEntry)entry).getLibrary();
-          if (!PlatformUtils.isPyCharm()) {
-            addToPythonPath(root, list);
-          }
-          else if (library instanceof LibraryEx) {
-            final PersistentLibraryKind<?> kind = ((LibraryEx)library).getKind();
-            if (kind == PythonLibraryType.getInstance().getKind()) {
-              addToPythonPath(root, list);
-            }
-          }
-        }
-      }
+    for (Path root : TargetedPythonPaths.pythonPathLibraryRoots(module)) {
+      addIfNeeded(list, root.toString());
     }
   }
 
