@@ -13,6 +13,7 @@ import com.intellij.platform.backend.workspace.findEntitiesByVirtualFile
 import com.intellij.platform.backend.workspace.virtualFile
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
+import com.intellij.platform.workspace.storage.EntityChange
 import com.intellij.platform.workspace.storage.ImmutableEntityStorage
 import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.platform.workspace.storage.WorkspaceEntity
@@ -26,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 open class BaseProjectDirectoriesImpl(val project: Project, scope: CoroutineScope) : BaseProjectDirectories(project) {
 
-  private val virtualFilesTree = VirtualFilePrefixTree.createSet()
+  private var virtualFilesTree = VirtualFilePrefixTree.createSet()
   private val processingCounter = AtomicInteger(0)
 
   @Volatile
@@ -72,12 +73,18 @@ open class BaseProjectDirectoriesImpl(val project: Project, scope: CoroutineScop
       } to newPossibleRoots
     }
     if (removedDirectories.isEmpty() && addedDirectories.isEmpty()) return
+    val rootUrlChanged = hasChangedRootUrl(change)
 
     val oldRoots: Set<VirtualFile>
     val newRoots: Set<VirtualFile>
 
     synchronized(lock) {
       oldRoots = virtualFilesTree.getRoots()
+      if (rootUrlChanged) {
+        // The tree keys each directory by its path at the time of the insertion, and a rename or a move does not update the key.
+        // A new tree takes each key from the current path.
+        virtualFilesTree = VirtualFilePrefixTree.createSet().also { it.addAll(virtualFilesTree) }
+      }
       removedDirectories.forEach { virtualFilesTree.remove(it) }
       addedDirectories.forEach { virtualFilesTree.add(it) }
       newRoots = virtualFilesTree.getRoots()
@@ -90,6 +97,11 @@ open class BaseProjectDirectoriesImpl(val project: Project, scope: CoroutineScop
     withContext(Dispatchers.Main) {
       fireChange(diff)
     }
+  }
+
+  private fun hasChangedRootUrl(change: VersionedStorageChange): Boolean {
+    return change.getChanges(ContentRootEntity::class.java).any { it is EntityChange.Replaced && it.oldEntity.url != it.newEntity.url } ||
+           change.getChanges(ProjectRootEntity::class.java).any { it is EntityChange.Replaced && it.oldEntity.root != it.newEntity.root }
   }
 
   private fun ContentRootEntity.getBaseDirectory(): VirtualFile? {
