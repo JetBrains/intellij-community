@@ -7,32 +7,29 @@ import com.intellij.execution.wsl.WSLDistribution.DISTRIBUTION_PARAMETER
 import com.intellij.execution.wsl.WSLDistribution.EXEC_PARAMETER
 import com.intellij.execution.wsl.WSLDistribution.WSL_EXE
 import com.intellij.execution.wsl.WSLDistribution.neverRunTTYFix
-import com.intellij.testFramework.fixtures.TestFixtureRule
-import junit.framework.TestCase.assertEquals
-import org.junit.Assume
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.RuleChain
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 
+@TestApplication
+@ExtendWith(ProgressJobExtension::class)
 class WSLDistributionConsoleFoldingTest {
   companion object {
-    private val appRule = TestFixtureRule()
-    private val wslRule = WslRule()
-    @ClassRule @JvmField val ruleChain: RuleChain = RuleChain.outerRule(appRule).around(wslRule)
+    private val wslFixture = wslFixture()
   }
+
+  private val wsl: WSLDistribution get() = wslFixture.get().wsl
 
   private val folding = WslDistributionConsoleFolding()
 
-  @get:Rule
-  val myProgressJobRule: ProgressJobRule = ProgressJobRule()
-
   @Test
   fun `should fold`() {
-    Assume.assumeFalse(WslIjentAvailabilityService.getInstance().runWslCommandsViaIjent()) // Folding doesn't make sense for IJent (no wsl.exe)
+    Assumptions.assumeFalse(WslIjentAvailabilityService.getInstance().runWslCommandsViaIjent()) // Folding doesn't make sense for IJent (no wsl.exe)
 
     fun assertShouldFold(commandLine: GeneralCommandLine = GeneralCommandLine("echo"), options: WSLCommandLineOptions) {
-      val line = wslRule.wsl.patchCommandLine(commandLine, null, options).commandLineString
+      val line = wsl.patchCommandLine(commandLine, null, options).commandLineString
       assertShouldFold(expected = true, line = line)
     }
 
@@ -54,7 +51,7 @@ class WSLDistributionConsoleFoldingTest {
 
   @Test
   fun `should not fold`() {
-    Assume.assumeFalse(WslIjentAvailabilityService.getInstance().runWslCommandsViaIjent())
+    Assumptions.assumeFalse(WslIjentAvailabilityService.getInstance().runWslCommandsViaIjent())
 
     fun assertShouldNotFold(line: String) {
       assertShouldFold(expected = false, line = line)
@@ -68,7 +65,7 @@ class WSLDistributionConsoleFoldingTest {
     assertShouldNotFold("--distribution Ubuntu-18.04 wsl.exe --exec echo") // --distribution before wsl.exe
     assertShouldNotFold("wsl.exe --distribution Ubuntu-18.04") // no --exec
 
-    val wslEcho = wslRule.wsl.patchCommandLine(GeneralCommandLine("echo"), null, WSLCommandLineOptions()).commandLineString
+    val wslEcho = wsl.patchCommandLine(GeneralCommandLine("echo"), null, WSLCommandLineOptions()).commandLineString
 
     assertShouldNotFold(wslEcho.remove(WSL_EXE)) // no wsl.exe
     assertShouldNotFold(wslEcho.remove(DISTRIBUTION_PARAMETER)) // no --distribution
@@ -85,15 +82,15 @@ class WSLDistributionConsoleFoldingTest {
 
   private fun assertShouldFold(expected: Boolean, line: String) {
     assertEquals(
-      "Should ${if (expected) "fold" else "NOT fold"} line: $line",
       expected,
-      folding.shouldFoldLineNoProject(line)
+      folding.shouldFoldLineNoProject(line),
+      "Should ${if (expected) "fold" else "NOT fold"} line: $line"
     )
   }
 
   @Test
   fun `replacement text`() {
-    Assume.assumeFalse(WslIjentAvailabilityService.getInstance().runWslCommandsViaIjent())
+    Assumptions.assumeFalse(WslIjentAvailabilityService.getInstance().runWslCommandsViaIjent())
 
     fun assertReplacement(commandLine: GeneralCommandLine = GeneralCommandLine("echo"), options: WSLCommandLineOptions) {
       neverRunTTYFix(commandLine)
@@ -102,7 +99,7 @@ class WSLDistributionConsoleFoldingTest {
                              options.remoteWorkingDirectory.isNullOrEmpty() &&
                              (options.isPassEnvVarsUsingInterop || commandLine.environment.isEmpty()) &&
                              options.initShellCommands.isEmpty()) {
-        val shellPath = wslRule.wsl.shellPath
+        val shellPath = wsl.shellPath
         if (commandLineString.contains(" ")) {
           "$shellPath -l -c \"$commandLineString\""
         }
@@ -112,8 +109,8 @@ class WSLDistributionConsoleFoldingTest {
       } else {
         commandLineString
       }
-      val expected = ExecutionBundle.message("wsl.folding.placeholder", wslRule.wsl.msId, expectedLine)
-      val actual = folding.getPlaceholderText(wslRule.wsl.patchCommandLine(commandLine, null, options).commandLineString)
+      val expected = ExecutionBundle.message("wsl.folding.placeholder", wsl.msId, expectedLine)
+      val actual = folding.getPlaceholderText(wsl.patchCommandLine(commandLine, null, options).commandLineString)
       assertEquals(expected, actual)
     }
 

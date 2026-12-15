@@ -4,29 +4,30 @@ package com.intellij.execution.wsl;
 import com.intellij.openapi.util.io.FileUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.BeforeClass;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{0}")
+@MethodSource("prefixes")
 public class WslPathTest {
-  @BeforeClass
+  @BeforeAll
   public static void compatibilityCheck() {
     assumeTrue(WSLUtil.isSystemCompatible());
   }
 
-  @Parameterized.Parameters(name = "{0}")
   public static Iterable<Object[]> prefixes() {
     return List.of(new Object[]{"\\\\wsl$\\"}, new Object[]{"\\\\wsl.localhost\\"});
   }
 
-  @Parameterized.Parameter
+  @Parameter
   public String prefix;
 
   @Test

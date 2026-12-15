@@ -1,35 +1,34 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.execution.wsl;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.SystemInfoRt;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.ServiceContainerUtil;
-import com.intellij.testFramework.fixtures.TestFixtureRule;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assume;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+@TestApplication
 public final class WslDistributionManagerTest {
-  @Rule
-  public final TestFixtureRule myTestFixtureRule = new TestFixtureRule();
-
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    Assume.assumeTrue(SystemInfoRt.isWindows);
+    assumeTrue(SystemInfoRt.isWindows);
   }
 
   @Test
-  public void caseInsensitiveDistributionName() {
+  public void caseInsensitiveDistributionName(@TestDisposable Disposable testRootDisposable) {
     String ubuntuName = "Ubuntu";
     String lowerCaseUbuntuName = StringUtil.toLowerCase(ubuntuName);
     String debianName = "Debian";
@@ -55,7 +54,7 @@ public final class WslDistributionManagerTest {
         protected boolean isWslExeSupported() {
           return true;
         }
-      }, myTestFixtureRule.getFixture().getTestRootDisposable());
+      }, testRootDisposable);
     WslDistributionManager distributionManager = WslDistributionManager.getInstance();
     WSLDistribution lowerCaseUbuntu = distributionManager.getOrCreateDistributionByMsId(lowerCaseUbuntuName);
     assertEquals(lowerCaseUbuntuName, lowerCaseUbuntu.getMsId());

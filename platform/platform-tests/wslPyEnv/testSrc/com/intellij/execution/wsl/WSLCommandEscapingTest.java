@@ -6,34 +6,35 @@ import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.execution.configurations.PtyCommandLine;
 import com.intellij.execution.process.CapturingProcessHandler;
 import com.intellij.execution.process.ProcessOutput;
-import com.intellij.testFramework.fixtures.TestFixtureRule;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
-import org.junit.Assert;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.RuleChain;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static com.intellij.execution.wsl.WslTestFixturesKt.wslFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+@TestApplication
+@ExtendWith(ProgressJobExtension.class)
 public final class WSLCommandEscapingTest {
-  private static final TestFixtureRule appRule = new TestFixtureRule();
-  private static final WslRule wslRule = new WslRule();
-  @ClassRule public static final RuleChain ruleChain = RuleChain.outerRule(appRule).around(wslRule);
+  private static final TestFixture<WslFixture> wslFixture = wslFixture();
 
-  @Rule public final TempDirectory myTempDirectory = new TempDirectory();
-
-  @Rule public final ProgressJobRule myProgressJobRule = new ProgressJobRule();
+  private final TestFixture<Path> myTempDirectory = tempPathFixture();
 
   @Test
   public void testEmptyParams() throws Exception {
@@ -205,7 +206,7 @@ public final class WSLCommandEscapingTest {
   }
 
   @Test
-  public void testPassingRemoteWorkingDir() throws ExecutionException {
+  public void testPassingRemoteWorkingDir() throws ExecutionException, IOException {
     assertPwdOutputInDirectory("test");
     assertPwdOutputInDirectory("a b");
     assertPwdOutputInDirectory(" a");
@@ -215,8 +216,8 @@ public final class WSLCommandEscapingTest {
     assertPwdOutputInDirectory("a$b");
   }
 
-  private void assertPwdOutputInDirectory(String directoryName) throws ExecutionException {
-    String path = wslRule.getWsl().getWslPath(myTempDirectory.newDirectory(directoryName).toPath());
+  private void assertPwdOutputInDirectory(String directoryName) throws ExecutionException, IOException {
+    String path = wslFixture.get().getWsl().getWslPath(Files.createDirectory(myTempDirectory.get().resolve(directoryName)));
     assertWslCommandOutput(path + "\n", path, Collections.emptyMap(), List.of("pwd"));
   }
 
@@ -251,13 +252,13 @@ public final class WSLCommandEscapingTest {
 
   @Test
   public void testReadShellPath() {
-    Assert.assertNotEquals("/bin/sh", wslRule.getWsl().getShellPath());
+    assertNotEquals("/bin/sh", wslFixture.get().getWsl().getShellPath());
   }
 
-  private String createEchoScriptAndGetLinuxPath(String executableName) {
-    File file = myTempDirectory.newFile(executableName + ".sh", "#!/bin/sh\necho \"$@\"".getBytes(StandardCharsets.UTF_8));
-    String wslPath = wslRule.getWsl().getWslPath(file.toPath());
-    assertNotNull("local path: " + file, wslPath);
+  private String createEchoScriptAndGetLinuxPath(String executableName) throws IOException {
+    File file = Files.write(myTempDirectory.get().resolve(executableName + ".sh"), "#!/bin/sh\necho \"$@\"".getBytes(StandardCharsets.UTF_8)).toFile();
+    String wslPath = wslFixture.get().getWsl().getWslPath(file.toPath());
+    assertNotNull(wslPath, "local path: " + file);
     return wslPath;
   }
 
@@ -289,7 +290,7 @@ public final class WSLCommandEscapingTest {
                                              Map<String, String> env,
                                              List<String> command,
                                              WSLCommandLineOptions options) throws ExecutionException {
-    var wsl = wslRule.getWsl();
+    var wsl = wslFixture.get().getWsl();
     GeneralCommandLine commandLine = (
       WSLDistribution.mustRunCommandLineWithIjent(options) ? new PtyCommandLine(command) : new GeneralCommandLine(command))
       .withEnvironment(env);
