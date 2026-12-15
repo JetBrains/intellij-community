@@ -34,13 +34,12 @@ import org.jetbrains.kotlin.util.OperatorNameConventions
 class KotlinInlineAnonymousFunctionProcessor(
     function: KtFunction,
     private val usage: KtExpression,
-    editor: Editor?,
     project: Project,
-) : AbstractKotlinDeclarationInlineProcessor<KtFunction>(function, editor, project) {
+) : AbstractKotlinDeclarationInlineProcessor<KtFunction>(function, project) {
     protected override fun findUsages(): Array<UsageInfo> = arrayOf(UsageInfo(usage))
 
     override fun performRefactoring(usages: Array<out UsageInfo>) {
-        performRefactoring(usage, editor)
+        performRefactoring(usage)
     }
 
     companion object {
@@ -55,7 +54,7 @@ class KotlinInlineAnonymousFunctionProcessor(
         }
 
         @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class) //under potemkin progress
-        fun performRefactoring(usage: KtExpression, editor: Editor?) {
+        fun performRefactoring(usage: KtExpression) {
             val project = usage.project
             val invokeCallExpression = when (usage) {
                 is KtQualifiedExpression -> usage.selectorExpression
@@ -68,19 +67,11 @@ class KotlinInlineAnonymousFunctionProcessor(
             }
 
             val qualifiedExpression = invokeCallExpression.parent as KtQualifiedExpression
-            val functionLiteral = findFunction(qualifiedExpression) ?: return showErrorHint(
-                project,
-                editor,
-                KotlinBundle.message("refactoring.the.function.not.found")
-            )
+            val functionLiteral = findFunction(qualifiedExpression) ?: return
 
-            val function = convertFunctionToAnonymousFunction(functionLiteral) ?: return showErrorHint(
-                project,
-                editor,
-                KotlinBundle.message("refactoring.the.function.cannot.be.converted.to.anonymous.function")
-            )
+            val function = convertFunctionToAnonymousFunction(functionLiteral) ?: return
 
-            val codeToInline = createCodeToInlineForFunction(function, editor) ?: return
+            val codeToInline = createCodeToInlineForFunction(function) ?: return
 
             allowAnalysisOnEdt {
                 allowAnalysisFromWriteAction {

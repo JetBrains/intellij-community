@@ -2,7 +2,6 @@
 
 package org.jetbrains.kotlin.idea.k2.refactoring.inline
 
-import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReference
@@ -22,14 +21,12 @@ class KotlinInlineTypeAliasProcessor(
     reference: PsiReference?,
     inlineThisOnly: Boolean,
     deleteAfter: Boolean,
-    editor: Editor?,
     project: Project,
 ) : AbstractKotlinInlineNamedDeclarationProcessor<KtTypeAlias>(
     declaration = declaration,
     reference = reference,
     inlineThisOnly = inlineThisOnly,
     deleteAfter = deleteAfter,
-    editor = editor,
     project = project,
 ) {
 

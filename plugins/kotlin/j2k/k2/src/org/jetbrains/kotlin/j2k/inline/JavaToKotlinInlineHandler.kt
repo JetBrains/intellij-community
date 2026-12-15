@@ -6,7 +6,6 @@ import com.intellij.lang.java.JavaLanguage
 import com.intellij.lang.jvm.JvmModifier
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.Logger
-import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.Key
@@ -25,7 +24,6 @@ import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
 import org.jetbrains.kotlin.idea.base.psi.replaced
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.base.util.module
-import org.jetbrains.kotlin.idea.codeinsight.utils.findExistingEditor
 import org.jetbrains.kotlin.idea.k2.refactoring.inline.codeInliner.CodeToInlineBuilder
 import org.jetbrains.kotlin.idea.k2.refactoring.inline.codeInliner.PropertyUsageReplacementStrategy
 import org.jetbrains.kotlin.idea.k2.refactoring.inline.codeInliner.fullyExpandCall
@@ -206,7 +204,6 @@ class J2KInlineCache(private val strategy: UsageReplacementStrategy, private val
 
             return createUsageReplacementStrategyForNamedDeclaration(
                 declaration,
-                javaMember.findExistingEditor(),
                 fallbackToSuperCall = javaMember.containingClass?.hasModifier(JvmModifier.FINAL) == true,
             )?.also { javaMember.setUsageReplacementStrategy(it) }
         }
@@ -234,19 +231,15 @@ class WithProgressProcessor(
 
 private fun createUsageReplacementStrategyForNamedDeclaration(
     namedDeclaration: KtNamedDeclaration,
-    editor: Editor?,
     fallbackToSuperCall: Boolean,
 ): UsageReplacementStrategy? = when (namedDeclaration) {
     is KtNamedFunction -> createUsageReplacementStrategyForFunction(
         function = namedDeclaration,
-        editor = editor,
         fallbackToSuperCall = fallbackToSuperCall,
     )
 
     is KtProperty -> createReplacementStrategyForProperty(
         property = namedDeclaration,
-        editor = editor,
-        project = namedDeclaration.project,
         { decl, fallback ->
             CodeToInlineBuilder(
                 fallbackToSuperCall = fallback,

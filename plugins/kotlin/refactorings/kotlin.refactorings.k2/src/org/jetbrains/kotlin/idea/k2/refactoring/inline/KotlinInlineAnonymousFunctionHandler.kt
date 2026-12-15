@@ -26,6 +26,6 @@ class KotlinInlineAnonymousFunctionHandler : AbstractKotlinInlineFunctionHandler
             return showErrorHint(project, editor, KotlinBundle.message(key, refactoringName))
         }
 
-        KotlinInlineAnonymousFunctionProcessor(function, call, editor, project).run()
+        KotlinInlineAnonymousFunctionProcessor(function, call, project).run()
     }
 }

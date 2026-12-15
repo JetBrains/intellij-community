@@ -6,10 +6,7 @@ import com.intellij.codeInsight.TargetElementUtil
 import com.intellij.openapi.editor.Editor
 import com.intellij.psi.PsiReference
 import com.intellij.psi.impl.source.resolve.reference.impl.PsiMultiReference
-import com.intellij.refactoring.RefactoringBundle
-import com.intellij.refactoring.util.CommonRefactoringUtil
 import org.jetbrains.kotlin.idea.KotlinLanguage
-import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.references.KtSimpleNameReference
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -23,7 +20,6 @@ fun buildCodeToInline(
     declaration: KtDeclaration,
     bodyOrInitializer: KtExpression,
     isBlockBody: Boolean,
-    editor: Editor?,
     builder: AbstractCodeToInlineBuilder,
 ): CodeToInline? {
     val expressionMapper: (KtExpression) -> Pair<KtExpression?, List<KtExpression>>? = if (isBlockBody) {
@@ -31,32 +27,12 @@ fun buildCodeToInline(
 
             val statements = (bodyOrInitializer as? KtBlockExpression)?.statements ?: listOf(bodyOrInitializer)
 
-            val returnStatements = bodyOrInitializer.collectDescendantsOfType<KtReturnExpression> {
-                val function = it.getStrictParentOfType<KtFunction>()
-                if (function != null && function != declaration) return@collectDescendantsOfType false
-                it.getLabelName().let { label -> label == null || label == declaration.name }
-            }
+            val returnStatements = bodyOrInitializer.collectReturnStatements(declaration)
 
             val lastReturn = statements.lastOrNull() as? KtReturnExpression
             if (returnStatements.any { it != lastReturn }) {
-                val message = RefactoringBundle.getCannotRefactorMessage(
-                    if (returnStatements.size > 1)
-                        KotlinBundle.message("error.text.inline.function.is.not.supported.for.functions.with.multiple.return.statements")
-                    else
-                        KotlinBundle.message("error.text.inline.function.is.not.supported.for.functions.with.return.statements.not.at.the.end.of.the.body")
-                )
-
-                CommonRefactoringUtil.showErrorHint(
-                    declaration.project,
-                    editor,
-                    message,
-                    KotlinBundle.message("title.inline.function"),
-                    null
-                )
-
                 return null
             }
-
 
             return lastReturn?.returnedExpression to statements.dropLast(returnStatements.size)
         }
@@ -69,6 +45,13 @@ fun buildCodeToInline(
         expressionMapper = expressionMapper,
     )
 }
+
+internal fun KtExpression.collectReturnStatements(declaration: KtDeclaration): List<KtReturnExpression> =
+    collectDescendantsOfType<KtReturnExpression> {
+        val function = it.getStrictParentOfType<KtFunction>()
+        if (function != null && function != declaration) return@collectDescendantsOfType false
+        it.getLabelName().let { label -> label == null || label == declaration.name }
+    }
 
 fun Editor.findSimpleNameReference(): PsiReference? {
     val reference = TargetElementUtil.findReference(this, caretModel.offset) ?: return null

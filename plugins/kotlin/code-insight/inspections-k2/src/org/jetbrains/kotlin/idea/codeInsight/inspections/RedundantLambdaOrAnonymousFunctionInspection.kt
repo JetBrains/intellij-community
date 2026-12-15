@@ -10,7 +10,6 @@ import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinApplicableInspectionBase
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
-import org.jetbrains.kotlin.idea.codeinsight.utils.findExistingEditor
 import org.jetbrains.kotlin.idea.k2.refactoring.inline.KotlinInlineAnonymousFunctionProcessor
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtLambdaExpression
@@ -57,7 +56,7 @@ class RedundantLambdaOrAnonymousFunctionInspection : KotlinApplicableInspectionB
 
         override fun applyFix(project: Project, element: KtFunction, updater: ModPsiUpdater) {
             val call = KotlinInlineAnonymousFunctionProcessor.findCallExpression(element) ?: return
-            KotlinInlineAnonymousFunctionProcessor.performRefactoring(call, element.findExistingEditor())
+            KotlinInlineAnonymousFunctionProcessor.performRefactoring(call)
         }
     }
 }

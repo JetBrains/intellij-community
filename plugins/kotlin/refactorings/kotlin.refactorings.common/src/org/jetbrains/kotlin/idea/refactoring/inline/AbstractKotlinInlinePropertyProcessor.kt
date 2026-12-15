@@ -1,14 +1,11 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.refactoring.inline
 
-import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReference
 import com.intellij.psi.search.LocalSearchScope
-import com.intellij.refactoring.HelpID
 import com.intellij.refactoring.RefactoringBundle
-import com.intellij.refactoring.util.CommonRefactoringUtil
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.containers.MultiMap
 import org.jetbrains.annotations.Nls
@@ -16,7 +13,6 @@ import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAct
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
-import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.base.searching.usages.ReferencesSearchScopeHelper
 import org.jetbrains.kotlin.idea.refactoring.inline.codeInliner.AbstractCodeToInlineBuilder
 import org.jetbrains.kotlin.idea.refactoring.inline.codeInliner.CodeToInline
@@ -39,14 +35,12 @@ abstract class AbstractKotlinInlinePropertyProcessor(declaration: KtProperty,
                                                      inlineThisOnly: Boolean,
                                                      private val deleteAfter: Boolean,
                                                      private val isWhenSubjectVariable: Boolean,
-                                                     editor: Editor?,
                                                      private val statementToDelete: KtBinaryExpression?,
                                                      project: Project,) : AbstractKotlinInlineNamedDeclarationProcessor<KtProperty>(
     declaration = declaration,
     reference = reference,
     inlineThisOnly = inlineThisOnly,
     deleteAfter = deleteAfter && !isWhenSubjectVariable,
-    editor = editor,
     project = project,
 ) {
     abstract override fun unwrapSpecialUsage(usage: KtReferenceExpression): KtSimpleNameExpression?
@@ -69,12 +63,10 @@ abstract class AbstractKotlinInlinePropertyProcessor(declaration: KtProperty,
     }
 
     override fun additionalPreprocessUsages(usages: Array<out UsageInfo>, conflicts: MultiMap<PsiElement, String>) {
-        val initializer by lazy { extractInitialization(declaration).initializerOrNull?.assignment?.left }
-        for (usage in usages) {
-            val expression = usage.element?.writeOrReadWriteExpression ?: continue
-            if (expression != initializer) {
-                conflicts.putValue(expression, KotlinBundle.message("unsupported.usage.0", expression.parent.text))
-            }
+        if (declaration.accessors.any { it.hasBody() }) return
+        val initialization = extractInitialization(declaration)
+        if (initialization.initializerOrNull == null) {
+            conflicts.putValue(declaration, initialization.error)
         }
     }
 
@@ -82,24 +74,10 @@ abstract class AbstractKotlinInlinePropertyProcessor(declaration: KtProperty,
     class Initialization private constructor(
       private val value: KtExpression?,
       private val assignment: KtBinaryExpression?,
-      @Nls private val error: String,
+      @Nls val error: String,
     ) {
         val initializerOrNull: Initializer?
             get() = value?.let { Initializer(value, assignment) }
-
-        fun getInitializerOrShowErrorHint(project: Project, editor: Editor?): Initializer? {
-            val initializer = initializerOrNull
-            if (initializer != null) return initializer
-
-          CommonRefactoringUtil.showErrorHint(
-            project,
-            editor,
-            error,
-            KotlinBundle.message("title.inline.property"),
-            HelpID.INLINE_VARIABLE,
-          )
-            return null
-        }
 
         companion object {
             fun createError(@Nls error: String): Initialization = Initialization(
@@ -161,8 +139,6 @@ abstract class AbstractKotlinInlinePropertyProcessor(declaration: KtProperty,
 
 fun createReplacementStrategyForProperty(
   property: KtProperty,
-  editor: Editor?,
-  project: Project,
   createBuilder: (decl: KtDeclaration, fallbackToSuperCall: Boolean) -> AbstractCodeToInlineBuilder,
   createStrategy: (read: CodeToInline?, write: CodeToInline?) -> UsageReplacementStrategy?,
   fallbackToSuperCall: Boolean = false,
@@ -173,15 +149,14 @@ fun createReplacementStrategyForProperty(
     val readReplacement: CodeToInline?
     val writeReplacement: CodeToInline?
     if (getter == null && setter == null) {
-        val value = AbstractKotlinInlinePropertyProcessor.extractInitialization(property).getInitializerOrShowErrorHint(project, editor)?.value
+        val value = AbstractKotlinInlinePropertyProcessor.extractInitialization(property).initializerOrNull?.value
                     ?: return null
 
         readReplacement = buildCodeToInline(
           declaration = property,
           bodyOrInitializer = value,
           isBlockBody = false,
-          editor = editor,
-          builder = createBuilder(property, fallbackToSuperCall),
+            builder = createBuilder(property, fallbackToSuperCall),
         ) ?: return null
 
         writeReplacement = null
@@ -191,8 +166,7 @@ fun createReplacementStrategyForProperty(
             declaration = getter,
             bodyOrInitializer = getter.bodyExpression!!,
             isBlockBody = getter.hasBlockBody(),
-            editor = editor,
-            builder = createBuilder(getter, fallbackToSuperCall),
+              builder = createBuilder(getter, fallbackToSuperCall),
           ) ?: return null
         }
 
@@ -201,8 +175,7 @@ fun createReplacementStrategyForProperty(
             declaration = setter,
             bodyOrInitializer = setter.bodyExpression!!,
             isBlockBody = setter.hasBlockBody(),
-            editor = editor,
-            builder = createBuilder(setter, fallbackToSuperCall),
+              builder = createBuilder(setter, fallbackToSuperCall),
           ) ?: return null
         }
     }

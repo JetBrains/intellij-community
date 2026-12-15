@@ -466,7 +466,7 @@ internal class KotlinInlineSuperClassProcessor(
 
                     val override = targetSymbol?.findCallableMemberBySignature(symbol.substitute(substitutor), ignoreReturnType = true)
                     if (override != null && member is KtNamedFunction && member.hasBody()) {
-                        val strategy = createUsageReplacementStrategyForFunction(member, null)
+                        val strategy = createUsageReplacementStrategyForFunction(member)
                         if (strategy != null) {
                             calls.getOrPut(strategy) { ArrayList() }.add(reference)
                         } else {

@@ -20,6 +20,6 @@ class KotlinInlinePropertyHandler : AbstractKotlinInlinePropertyHandler(true) {
         statementToDelete: KtBinaryExpression?,
         project: Project
     ): AbstractKotlinInlinePropertyProcessor = KotlinInlinePropertyProcessor(
-        declaration, reference, inlineThisOnly, deleteAfter, isWhenSubjectVariable, editor, statementToDelete, project
+        declaration, reference, inlineThisOnly, deleteAfter, isWhenSubjectVariable, statementToDelete, project
     )
 }

@@ -75,7 +75,7 @@ object InlinePostProcessor: AbstractInlinePostProcessor() {
             if (function.hasBody()) {
                 val call = KotlinInlineAnonymousFunctionProcessor.findCallExpression(function)
                 if (call != null) {
-                    KotlinInlineAnonymousFunctionProcessor.performRefactoring(call, editor = null)
+                    KotlinInlineAnonymousFunctionProcessor.performRefactoring(call)
                 }
             }
         }

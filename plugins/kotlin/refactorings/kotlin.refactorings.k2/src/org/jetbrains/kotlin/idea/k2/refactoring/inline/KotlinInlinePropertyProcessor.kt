@@ -1,7 +1,6 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.inline
 
-import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReference
@@ -26,7 +25,6 @@ class KotlinInlinePropertyProcessor(
     inlineThisOnly: Boolean,
     deleteAfter: Boolean,
     isWhenSubjectVariable: Boolean,
-    editor: Editor?,
     statementToDelete: KtBinaryExpression?,
     project: Project,
 ) : AbstractKotlinInlinePropertyProcessor(
@@ -35,11 +33,11 @@ class KotlinInlinePropertyProcessor(
     inlineThisOnly,
     deleteAfter,
     isWhenSubjectVariable,
-    editor,
     statementToDelete,
     project
 ) {
     override fun additionalPreprocessUsages(usages: Array<out UsageInfo>, conflicts: MultiMap<PsiElement, String>) {
+        super.additionalPreprocessUsages(usages, conflicts)
         collectSuperCallConflicts(declaration, usages, conflicts)
     }
 
@@ -48,7 +46,7 @@ class KotlinInlinePropertyProcessor(
     }
 
     override fun createReplacementStrategy(): UsageReplacementStrategy? {
-        return createReplacementStrategyForProperty(declaration, editor, myProject, { decl, fallbackToSuperCall ->
+        return createReplacementStrategyForProperty(declaration, { decl, fallbackToSuperCall ->
             codeToInlineBuilder(decl, fallbackToSuperCall)
         }, { readReplacement, writeReplacement -> createStrategy(readReplacement, writeReplacement) })
     }

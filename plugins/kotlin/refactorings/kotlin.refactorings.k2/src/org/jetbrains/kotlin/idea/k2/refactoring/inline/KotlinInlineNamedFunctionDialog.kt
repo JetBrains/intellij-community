@@ -22,7 +22,6 @@ class KotlinInlineNamedFunctionDialog(
         reference = reference,
         inlineThisOnly = isInlineThisOnly || allowToInlineThisOnly,
         deleteAfter = !isInlineThisOnly && !isKeepTheDeclaration && !allowToInlineThisOnly,
-        editor = editor,
         project = project,
     )
 }

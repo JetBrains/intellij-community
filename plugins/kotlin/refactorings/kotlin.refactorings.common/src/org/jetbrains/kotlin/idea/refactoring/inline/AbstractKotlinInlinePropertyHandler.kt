@@ -53,9 +53,7 @@ abstract class AbstractKotlinInlinePropertyHandler(protected val withPrompt: Boo
 
         var assignmentToDelete: KtBinaryExpression? = null
         if (getter == null && setter == null) {
-            val initializer = AbstractKotlinInlinePropertyProcessor.extractInitialization(
-              declaration).getInitializerOrShowErrorHint(project, editor) ?: return
-            assignmentToDelete = initializer.assignment
+            assignmentToDelete = AbstractKotlinInlinePropertyProcessor.extractInitialization(declaration).initializerOrNull?.assignment
         }
 
         performRefactoring(declaration, assignmentToDelete, editor)
