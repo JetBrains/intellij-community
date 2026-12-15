@@ -62,10 +62,18 @@ suspend fun createVenv(
   return Result.success(venvPython)
 }
 
-// venv helper, update from https://bootstrap.pypa.io/virtualenv.pyz
+/**
+ * The virtualenv zipapp in the helpers for Python 3.8 and later. Its source is
+ * https://bootstrap.pypa.io/virtualenv/3.8/virtualenv.pyz, the last virtualenv that supports Python 3.8. Add a new
+ * zipapp only through `community/python/helpersTests/patch_bundled_pip.py zipapp`. The script removes the distrusted
+ * root CAs from the pip wheels in the zipapp.
+ */
 @Internal
 const val VIRTUALENV_ZIPAPP_NAME: HelperName = "virtualenv-py3.pyz"
 
-// Ancient version, the last one compatible with Py 2.7, 3.6, 3.7
+/**
+ * Ancient version, the last one compatible with Py 2.7, 3.6, 3.7.
+ * `community/python/helpersTests/patch_bundled_pip.py zipapp` removed the distrusted root CAs from its pip wheels.
+ */
 @Internal
 const val LEGACY_VIRTUALENV_ZIPAPP_NAME: HelperName = "virtualenv-20.13.0.pyz"
