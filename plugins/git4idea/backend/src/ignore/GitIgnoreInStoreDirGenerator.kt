@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.ignore
 
+import com.intellij.configurationStore.StorageManagerFileWriteRequestor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
@@ -48,6 +49,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.io.path.invariantSeparatorsPathString
 
 private val LOG = logger<GitIgnoreInStoreDirGenerator>()
+
+/** Marks the generated ignore file as a file that the IDE creates on its own, like a settings file of the project. */
+private object IgnoreFileWriteRequestor : StorageManagerFileWriteRequestor
 
 internal class GitIgnoreInStoreDirGeneratorActivity : ProjectActivity {
   override suspend fun execute(project: Project) {
@@ -202,7 +206,7 @@ internal class GitIgnoreInStoreDirGenerator(private val project: Project, privat
     LOG.debug("Generate $GITIGNORE in $projectConfigDirPath for ${gitVcsKey.name}")
 
     val gitIgnoreFile = edtWriteAction {
-      projectConfigDirVFile.createChildData(projectConfigDirVFile, GITIGNORE)
+      projectConfigDirVFile.createChildData(IgnoreFileWriteRequestor, GITIGNORE)
     }
 
     val groupedEntries = mutableListOf<Pair<String, List<IgnoredFileDescriptor>>>()

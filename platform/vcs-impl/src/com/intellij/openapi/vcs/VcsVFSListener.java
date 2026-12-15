@@ -489,7 +489,8 @@ public abstract class VcsVFSListener implements Disposable {
   }
 
   private boolean allowedAddition(@NotNull VFileEvent event) {
-    return VcsFileListenerIgnoredFilesProvider.isAdditionAllowed(myProject, getEventFilePath(event), event.getRequestor());
+    return !ExternallyAddedFilesProcessorImpl.isCreatedByIde(event) &&
+           VcsFileListenerIgnoredFilesProvider.isAdditionAllowed(myProject, getEventFilePath(event), event.getRequestor());
   }
 
   @RequiresBackgroundThread

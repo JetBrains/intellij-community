@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs
 
+import com.intellij.configurationStore.StorageManagerFileWriteRequestor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
@@ -173,25 +174,24 @@ internal class ExternallyAddedFilesProcessorImplTest(private val eelHolder: EelH
   }
 
   /**
-   * The IDE writes its own configuration files, so a refresh under the project configuration directory is not an external add.
+   * The processor treats the project configuration directory like each other directory.
    */
   @Test
-  fun `a file under the project configuration directory is not external`(): Unit = timeoutRunBlocking {
+  fun `a file under the project configuration directory goes to the vcs`(): Unit = timeoutRunBlocking {
     val underConfigDir = unversionedPath("${configDir.name}/runConfigurations/a.xml")
     changeListManager.unversionedPaths = listOf(underConfigDir)
 
     processor.filesChanged(listOf(createEvent("runConfigurations", isDirectory = true, parent = configDir)))
     processor.unchangedFileStatusChanged(true)
 
-    assertEquals(0, changeListManager.unversionedRequestCount)
-    assertTrue(addedFiles.isEmpty())
+    assertEquals(listOf(underConfigDir.file), addedFiles)
   }
 
   /**
-   * The IDE reports its own file operation without a refresh requestor. Only a refresh brings an externally added file.
+   * A file operation of the user in the IDE has no refresh requestor. [VcsVFSListener] handles such a file.
    */
   @Test
-  fun `a file that the ide created is not external`(): Unit = timeoutRunBlocking {
+  fun `a file that a user action created is not external`(): Unit = timeoutRunBlocking {
     val underExternalDir = unversionedPath("external/a.txt")
     changeListManager.unversionedPaths = listOf(underExternalDir)
 
@@ -201,6 +201,22 @@ internal class ExternallyAddedFilesProcessorImplTest(private val eelHolder: EelH
     assertEquals(0, changeListManager.unversionedRequestCount)
     assertTrue(addedFiles.isEmpty())
   }
+
+  /**
+   * The IDE writes a settings file on its own. The processor handles such a file like a file that a refresh brings.
+   */
+  @Test
+  fun `a file that the ide created on its own goes to the vcs`(): Unit = timeoutRunBlocking {
+    val settingsFile = unversionedPath("a.iml")
+    changeListManager.unversionedPaths = listOf(settingsFile)
+
+    processor.filesChanged(listOf(VFileCreateEvent(IdeWriteRequestor, baseDir, "a.iml", false, null, null, null)))
+    processor.unchangedFileStatusChanged(true)
+
+    assertEquals(listOf(settingsFile.file), addedFiles)
+  }
+
+  private object IdeWriteRequestor : StorageManagerFileWriteRequestor
 
   private fun createEvent(name: String, isDirectory: Boolean, parent: VirtualFile = baseDir): VFileCreateEvent =
     VFileCreateEvent(VFileEvent.REFRESH_REQUESTOR, parent, name, isDirectory, null, null, null)

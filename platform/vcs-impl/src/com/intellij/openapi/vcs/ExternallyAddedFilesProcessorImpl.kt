@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs
 
+import com.intellij.configurationStore.StorageManagerFileWriteRequestor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
@@ -15,12 +16,9 @@ import com.intellij.openapi.vcs.changes.ChangeListListener
 import com.intellij.openapi.vcs.changes.ChangeListManager
 import com.intellij.openapi.vcs.changes.VcsIgnoreManager
 import com.intellij.openapi.vcs.util.paths.RecursiveFilePathSet
-import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
-import com.intellij.project.stateStore
 import com.intellij.vcsUtil.VcsUtil
 import com.intellij.vfs.AsyncVfsEventsListener
 import com.intellij.vfs.AsyncVfsEventsPostProcessor
@@ -32,6 +30,7 @@ private val LOG = logger<ExternallyAddedFilesProcessorImpl>()
 
 /**
  * Extend [VcsVFSListener] to automatically add/propose to add into VCS files that were created not by IDE (externally created).
+ * A file that the IDE creates on its own, see [isCreatedByIde], counts as an externally created file too.
  */
 internal class ExternallyAddedFilesProcessorImpl(
   private val project: Project,
@@ -86,11 +85,9 @@ internal class ExternallyAddedFilesProcessorImpl(
       return
     }
 
-    val configDir = getProjectConfigDir(project)
     val externallyAddedEvents = events.asSequence()
-      .filter { it.isFromRefresh }
+      .filter { it.isFromRefresh || isCreatedByIde(it) }
       .filterIsInstance<VFileCreateEvent>()
-      .filterNot { isProjectConfigDirOrUnderIt(configDir, it.parent) }
       .toList()
 
     if (externallyAddedEvents.isEmpty()) {
@@ -129,16 +126,12 @@ internal class ExternallyAddedFilesProcessorImpl(
       .toSet()
   }
 
-  private fun isProjectConfigDirOrUnderIt(configDir: VirtualFile?, file: VirtualFile): Boolean {
-    return configDir != null && VfsUtilCore.isAncestor(configDir, file, false)
-  }
-
-  private fun getProjectConfigDir(project: Project): VirtualFile? {
-    val directoryStorePath = (if (project.isDefault) null else project.stateStore.directoryStorePath) ?: return null
-    val projectConfigDir = VirtualFileManager.getInstance().findFileByNioPath(directoryStorePath)
-    if (projectConfigDir == null) {
-      LOG.warn("Cannot find project config directory for non-default and non-directory based project ${project.name}")
-    }
-    return projectConfigDir
+  companion object {
+    /**
+     * Tells if the IDE created the file of [event] on its own, for example a settings file that the settings storage writes.
+     * The requestor of such an event is a [StorageManagerFileWriteRequestor].
+     */
+    @JvmStatic
+    fun isCreatedByIde(event: VFileEvent): Boolean = event is VFileCreateEvent && event.requestor is StorageManagerFileWriteRequestor
   }
 }
