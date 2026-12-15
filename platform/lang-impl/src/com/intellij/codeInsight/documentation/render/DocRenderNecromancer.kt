@@ -19,6 +19,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.ide.diagnostic.startUpPerformanceReporter.FUSProjectHotStartUpMeasurer
 import com.intellij.platform.ide.diagnostic.startUpPerformanceReporter.FUSProjectHotStartUpMeasurer.MarkupType
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,9 +94,14 @@ private class DocRenderNecromancer(
     }
     val document = recipe.document
     val psiManager = project.serviceAsync<PsiManager>()
+    val psiDocumentManager = project.serviceAsync<PsiDocumentManager>()
     val stampAndItems = readAction {
-      psiManager.findFile(recipe.file)?.let { psiFile ->
-        document.modificationStamp to DocRenderPassFactory.calculateItemsToRender(document, psiFile, true)
+      if (psiDocumentManager.isCommitted(document)) {
+        psiManager.findFile(recipe.file)?.let { psiFile ->
+          document.modificationStamp to DocRenderPassFactory.calculateItemsToRender(document, psiFile, true)
+        }
+      } else {
+        null
       }
     }
     if (stampAndItems != null) {
