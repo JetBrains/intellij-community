@@ -42,9 +42,11 @@ import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.io.URLUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.analysis.api.platform.modification.publishGlobalModuleStateModificationEvent
 import org.jetbrains.kotlin.analysis.api.platform.modification.publishGlobalScriptModuleStateModificationEvent
 import org.jetbrains.kotlin.idea.KotlinFileType
@@ -79,6 +81,7 @@ import org.jetbrains.kotlin.scripting.definitions.findScriptDefinition
 import org.jetbrains.kotlin.scripting.resolve.KtFileScriptSource
 import org.jetbrains.kotlin.scripting.resolve.ScriptCompilationConfigurationResult
 import org.jetbrains.kotlin.scripting.resolve.ScriptCompilationConfigurationWrapper
+import org.jetbrains.kotlin.scripting.resolve.ScriptLightVirtualFile
 import org.jetbrains.kotlin.scripting.resolve.VirtualFileScriptSource
 import org.jetbrains.kotlin.scripting.resolve.getScriptCollectedData
 import org.jetbrains.kotlin.scripting.resolve.refineScriptCompilationConfiguration
@@ -100,6 +103,7 @@ import kotlin.script.experimental.api.dependencyRepositories
 import kotlin.script.experimental.api.ide
 import kotlin.script.experimental.api.valueOrNull
 import kotlin.script.experimental.api.with
+import kotlin.script.experimental.host.FileScriptSource
 import kotlin.script.experimental.jvm.JvmDependency
 import kotlin.script.experimental.jvm.jdkHome
 import kotlin.script.experimental.jvm.jvm
@@ -300,23 +304,14 @@ class KotlinScriptService(val project: Project, val coroutineScope: CoroutineSco
         virtualFile: VirtualFile,
         definition: ScriptDefinition,
     ): ScriptCompilationConfigurationResult {
-        val providedConfiguration = definition.compilationConfiguration.with {
-            configureJdkHome(virtualFile)
-        }
-
-        val collectedData = smartReadAction(project) {
-            val ktFile = PsiManager.getInstance(project).findFile(virtualFile) as? KtFile
+        return resolveConfiguration(
+            VirtualFileScriptSource(virtualFile),
+            definition.compilationConfiguration.with { configureJdkHome(virtualFile) },
+            definition
+        ) {
+            PsiManager.getInstance(project).findFile(virtualFile) as? KtFile
                 ?: error(KotlinBaseScriptingBundle.message("script.not.kotlin.file", virtualFile.path, virtualFile.fileType.description))
-            getScriptCollectedData(ktFile, providedConfiguration, definition.contextClassLoader)
         }
-
-        return refineScriptCompilationConfiguration(
-            compilationConfiguration = providedConfiguration,
-            sourceCode = VirtualFileScriptSource(virtualFile),
-            collectedData = collectedData,
-            knownVirtualFileSources = null,
-            definition = definition
-        )
     }
 
     private suspend fun resolveConfiguration(
@@ -324,31 +319,61 @@ class KotlinScriptService(val project: Project, val coroutineScope: CoroutineSco
         definition: ScriptDefinition,
     ): ScriptCompilationConfigurationResult {
         return when (sourceCode) {
-            is KtFileScriptSource -> {
-                val collectedData = smartReadAction(project) {
-                    getScriptCollectedData(
-                        sourceCode.ktFile,
-                        definition.compilationConfiguration,
-                        definition.contextClassLoader
+            is KtFileScriptSource -> resolveConfiguration(sourceCode, definition.compilationConfiguration, definition) { sourceCode.ktFile }
+            is VirtualFileScriptSource -> resolveConfiguration(sourceCode.virtualFile, definition)
+            // imported scripts are resolved by the compiler to file-based sources
+            is FileScriptSource -> {
+                val virtualFile = withContext(Dispatchers.IO) {
+                    StandardFileSystems.local()?.refreshAndFindFileByPath(sourceCode.file.invariantSeparatorsPath)
+                }
+                if (virtualFile != null) {
+                    resolveConfiguration(virtualFile, definition)
+                } else {
+                    ResultWithDiagnostics.Failure(
+                        ScriptDiagnostic(
+                            ScriptDiagnostic.unspecifiedError,
+                            "Imported source file not found: ${sourceCode.file}",
+                            sourcePath = sourceCode.file.path
+                        )
                     )
                 }
-                refineScriptCompilationConfiguration(
-                    compilationConfiguration = definition.compilationConfiguration,
-                    sourceCode = sourceCode,
-                    collectedData = collectedData,
-                    knownVirtualFileSources = null,
-                    definition = definition
-                )
             }
-            is VirtualFileScriptSource -> resolveConfiguration(sourceCode.virtualFile, definition)
-            else -> refineScriptCompilationConfiguration(
-                compilationConfiguration = definition.compilationConfiguration,
-                sourceCode = sourceCode,
-                collectedData = ScriptCollectedData(emptyMap()),
-                knownVirtualFileSources = null,
-                definition = definition
-            )
+            // in-memory sources (e.g. imported scripts given as text) get a light PSI file, so their annotations are collected too
+            else -> {
+                val text = withContext(Dispatchers.IO) { sourceCode.text }
+                val lightFile = ScriptLightVirtualFile(sourceCode.scriptFileName(definition), sourceCode.locationId, text)
+                resolveConfiguration(
+                    sourceCode,
+                    definition.compilationConfiguration.with { configureJdkHome(lightFile) },
+                    definition
+                ) {
+                    PsiManager.getInstance(project).findFile(lightFile) as? KtFile
+                }
+            }
         }
+    }
+
+    private suspend fun resolveConfiguration(
+        sourceCode: SourceCode,
+        providedConfiguration: ScriptCompilationConfiguration,
+        definition: ScriptDefinition,
+        getKtFile: () -> KtFile?,
+    ): ScriptCompilationConfigurationResult {
+        val collectedData = smartReadAction(project) {
+            getKtFile()?.let { getScriptCollectedData(it, providedConfiguration, definition.contextClassLoader) }
+        }
+        return refineScriptCompilationConfiguration(
+            compilationConfiguration = providedConfiguration,
+            sourceCode = sourceCode,
+            collectedData = collectedData ?: ScriptCollectedData(emptyMap()),
+            knownVirtualFileSources = null,
+            definition = definition
+        )
+    }
+
+    private fun SourceCode.scriptFileName(definition: ScriptDefinition): String {
+        val name = name ?: "script"
+        return if (name.endsWith(".${definition.fileExtension}")) name else "$name.${definition.fileExtension}"
     }
 
     /** [sdkId] resolves the script SDK from the SDK table, so a JDK that is absent from that table gives no SDK. */
