@@ -15,6 +15,9 @@ import org.jetbrains.kotlin.analysis.api.signatures.KaVariableSignature
 import org.jetbrains.kotlin.analysis.api.symbols.KaContextParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
+import org.jetbrains.kotlin.analysis.api.types.KaErrorType
+import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.analysis.api.types.varargArrayType
 import org.jetbrains.kotlin.config.LanguageFeature
@@ -213,9 +216,26 @@ object NamedArgumentUtils {
         return contextParameters.firstOrNull {
             it.symbol !in mappedContextSymbols
                     && isParamNameAvailable(argument, allArguments, it.symbol.name)
-                    && argumentType.isSubtypeOf(it.returnType)
+                    && argumentType.canBeArgumentOf(it, resolvedCall)
                     && it.symbol.name !in reservedNames.orEmpty()
         }?.symbol?.nameIfNotSpecial
+    }
+
+    /**
+     * Whether a value of this type can be the argument of [parameter].
+     * When the call does not infer a type argument, the type of [parameter] is an error type or a type parameter of the called function.
+     * Then the bounds of that type parameter decide.
+     */
+    context(_: KaSession)
+    private fun KaType.canBeArgumentOf(parameter: KaVariableSignature<KaContextParameterSymbol>, call: KaFunctionCall<*>): Boolean {
+        if (isSubtypeOf(parameter.returnType)) return true
+        val signatureType = parameter.returnType
+        val isNotInferred = signatureType is KaErrorType ||
+                (signatureType as? KaTypeParameterType)?.symbol in call.symbol.typeParameters
+        if (!isNotInferred) return false
+        val typeParameter = (parameter.symbol.returnType as? KaTypeParameterType)?.symbol ?: return false
+        if (typeParameter !in call.symbol.typeParameters) return false
+        return typeParameter.upperBounds.all { isSubtypeOf(it) }
     }
 }
 
