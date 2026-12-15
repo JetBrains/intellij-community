@@ -69,5 +69,5 @@ abstract class AbstractVirtualFileRootsScope(project: Project) : GlobalSearchSco
         return virtualFileEnumeration.takeIf { it != VirtualFileEnumeration.EMPTY }
     }
 
-    protected open fun computeFileEnumeration(): VirtualFileEnumeration? = computeFileEnumerationUnderRoots(roots.keys)
+    protected open fun computeFileEnumeration(): VirtualFileEnumeration? = VirtualFileManager.getInstance().filesUnderRoots(roots.keys)
 }

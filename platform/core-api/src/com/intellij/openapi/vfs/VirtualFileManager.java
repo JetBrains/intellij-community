@@ -10,7 +10,7 @@ import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable;
 import com.intellij.openapi.vfs.newvfs.CacheAvoidingVirtualFile;
 import com.intellij.openapi.vfs.newvfs.FileSystemInterface;
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
-import com.intellij.util.ArrayUtil;
+import com.intellij.psi.search.impl.VirtualFileEnumeration;
 import com.intellij.util.concurrency.annotations.RequiresWriteLock;
 import com.intellij.util.io.URLUtil;
 import com.intellij.util.messages.Topic;
@@ -22,6 +22,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -320,9 +321,17 @@ public abstract class VirtualFileManager implements ModificationTracker {
     return null;
   }
 
+  /**
+   * @return the files under the {@code roots}, the roots included, for the index search, or null if the manager does not support
+   * enumerating them.
+   * The method is shaped for index search scope building: a root that is not a {@link VirtualFileWithId} is skipped: no file under
+   * it has an id => no file under it could be in an index.
+   * An empty enumeration means that no file under the roots is in an index.
+   * The enumeration can contain more files than a scope with these roots, e.g. excluded ones
+   */
   @ApiStatus.Internal
-  public int[] listAllChildIds(int id) {
-    return ArrayUtil.EMPTY_INT_ARRAY;
+  public @Nullable VirtualFileEnumeration filesUnderRoots(@NotNull Collection<? extends VirtualFile> roots) {
+    return null;
   }
 
   @ApiStatus.Internal

@@ -10,19 +10,10 @@ import com.intellij.openapi.roots.ModuleOrderEntry
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleSourceOrderEntry
 import com.intellij.openapi.roots.OrderEnumerator
-import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.VirtualFileWithId
-import com.intellij.psi.search.impl.VirtualFileEnumeration
-import com.intellij.util.ArrayUtil
 import com.intellij.util.BitUtil.isSet
 import com.intellij.util.containers.ContainerUtil
-import it.unimi.dsi.fastutil.ints.IntList
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet
-import it.unimi.dsi.fastutil.ints.IntSet
 import org.intellij.lang.annotations.MagicConstant
 import org.jetbrains.annotations.ApiStatus
-import java.util.Objects
 
 internal fun getOrderEnumeratorForOptions(module: Module, options: Int): OrderEnumerator {
   val en = ModuleRootManager.getInstance(module).orderEntries()
@@ -51,46 +42,6 @@ internal fun calcModules(module: Module, myOptions: Int): Set<Module> {
     true
   }
   return modules
-}
-
-/**
- * Compute a set of ids of all files under `roots`
- */
-fun getFileEnumerationUnderRoots(roots: Collection<VirtualFile>): VirtualFileEnumeration {
-  val result: IntSet = IntOpenHashSet()
-  for (file in roots) {
-    if (file is VirtualFileWithId) {
-      val children = VirtualFileManager.getInstance().listAllChildIds(file.getId())
-      result.addAll(IntList.of(*children))
-    }
-  }
-
-  return MyVirtualFileEnumeration(result)
-}
-
-private class MyVirtualFileEnumeration(private val myIds: IntSet) : VirtualFileEnumeration {
-  override fun contains(fileId: Int): Boolean {
-    return myIds.contains(fileId)
-  }
-
-  override fun asArray(): IntArray {
-    return myIds.toArray(ArrayUtil.EMPTY_INT_ARRAY)
-  }
-
-  override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (other == null || javaClass != other.javaClass) return false
-    val that: MyVirtualFileEnumeration = other as MyVirtualFileEnumeration
-    return myIds == that.myIds
-  }
-
-  override fun hashCode(): Int {
-    return Objects.hash(myIds)
-  }
-
-  override fun toString(): String {
-    return myIds.toIntArray().contentToString()
-  }
 }
 
 @MagicConstant(flags = [COMPILE_ONLY.toLong(), LIBRARIES.toLong(), MODULES.toLong(), TESTS.toLong()])

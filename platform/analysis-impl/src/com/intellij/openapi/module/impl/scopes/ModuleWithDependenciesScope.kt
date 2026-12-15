@@ -78,7 +78,8 @@ class ModuleWithDependenciesScope internal constructor(
       return VirtualFileEnumeration.EMPTY
     }
 
-    return getFileEnumerationUnderRoots(rootContainer.getRoots())
+    // EMPTY is the sentinel for "no enumeration", see extractFileEnumeration()
+    return VirtualFileManager.getInstance().filesUnderRoots(rootContainer.getRoots()) ?: VirtualFileEnumeration.EMPTY
   }
 
   override fun equals(other: Any?): Boolean {
