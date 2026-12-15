@@ -6,10 +6,12 @@ import com.intellij.collaboration.ui.icon.AsyncImageIconsProvider
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.util.IconUtil
 import com.intellij.util.ui.ImageUtil
+import com.intellij.util.ui.JBImageToolkit
 import icons.CollaborationToolsIcons
 import org.jetbrains.plugins.gitlab.api.GitLabApi
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.api.request.loadImage
+import org.jetbrains.plugins.gitlab.api.request.loadImageBytes
 import java.awt.Image
 import java.net.URI
 import java.net.URL
@@ -34,7 +36,8 @@ class GitLabImageLoader(
     }
   }
 
-  override suspend fun load(baseUrl: URL?, src: String): Image? = loadAndLogFailure(src) { apiClient.loadImage(it) }
+  override suspend fun load(baseUrl: URL?, src: String): Image? =
+    loadAndLogFailure(src) { JBImageToolkit.createImage(apiClient.loadImageBytes(it)) }
 
   private suspend fun loadAndLogFailure(src: String, load: suspend (URI) -> Image?): Image? {
     try {

@@ -41,3 +41,10 @@ suspend fun GitLabApi.loadImage(uri: URI): Image {
     ImageIO.read(this)
   }
 }
+
+suspend fun GitLabApi.loadImageBytes(uri: URI): ByteArray {
+  val request = request(uri).GET().build()
+  return sendAndReadBody(request) { _, _ ->
+    readAllBytes()
+  }
+}
