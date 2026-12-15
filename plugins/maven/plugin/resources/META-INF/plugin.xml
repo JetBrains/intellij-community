@@ -20,6 +20,7 @@
 
   <content namespace="jetbrains">
     <module name="intellij.maven.model" loading="embedded"/>
+    <module name="intellij.maven.dom.schema" loading="embedded"/>
     <module name="intellij.maven" loading="embedded"/>
     <module name="intellij.maven.profiler"/>
     <module name="intellij.maven.proofreading"/>

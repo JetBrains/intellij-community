@@ -1,0 +1,46 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.maven.dom.schema` start
+content_module_jar(module = ":dom-schema")
+### auto-generated section `dev intellij.maven.dom.schema` end
+
+### auto-generated section `build intellij.maven.dom.schema` start
+jvm_library(
+    name = "dom-schema",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.maven.dom.schema",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/analysis-api:analysis",
+        "//platform/analysis-impl",
+        "//xml/xml-psi-api:psi",
+        "//xml/xml-psi-impl:psi-impl",
+    ],
+)
+### auto-generated section `build intellij.maven.dom.schema` end
+
+### auto-generated section `iml intellij.maven.dom.schema` start
+jps_module(
+    name = "intellij.maven.dom.schema",
+    descriptors = ["resources/intellij.maven.dom.schema.xml"],
+    target = "dom-schema",
+)
+### auto-generated section `iml intellij.maven.dom.schema` end

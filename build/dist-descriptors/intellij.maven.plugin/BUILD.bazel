@@ -35,6 +35,7 @@ dist_plugin_descriptor(
         "@community//plugins/maven/completion:resources/intellij.maven.completion.xml",
         "@community//plugins/maven/delegation/junit:resources/intellij.maven.delegation.junit.xml",
         "@community//plugins/maven/delegation/testng:resources/intellij.maven.delegation.testng.xml",
+        "@community//plugins/maven/dom-schema:resources/intellij.maven.dom.schema.xml",
         "@community//plugins/maven/groovy:resources/intellij.maven.groovy.xml",
         "@community//plugins/maven/jps/ide:resources/intellij.maven.jps.ide.xml",
         "@community//plugins/maven/jps:resources/intellij.maven.jps.xml",

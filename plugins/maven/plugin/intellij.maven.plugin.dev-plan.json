@@ -18,6 +18,21 @@
             }
         },
         {
+            "destination": "lib/intellij.maven.dom.schema.jar",
+            "recipe": {
+                "sources": [
+                    {
+                        "input": "intellij.maven.dom.schema",
+                        "kind": "module",
+                        "filter": "module-v1"
+                    }
+                ],
+                "writer": {
+                    "mergeEntities": true
+                }
+            }
+        },
+        {
             "destination": "lib/intellij.maven.jar",
             "recipe": {
                 "sources": [

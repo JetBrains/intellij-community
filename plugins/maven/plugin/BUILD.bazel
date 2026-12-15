@@ -7,6 +7,7 @@ load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 dist_plugin(
     content_modules = {
         "intellij.maven.model": "//plugins/maven/model",
+        "intellij.maven.dom.schema": "//plugins/maven/dom-schema",
         "intellij.maven": "//plugins/maven",
         "intellij.maven.proofreading": "//plugins/maven/proofreading",
         "intellij.maven.performanceTesting": "//plugins/maven/performanceTesting",
@@ -51,6 +52,7 @@ dist_complex_plugin(
     descriptor = "//build/dist-descriptors/intellij.maven.plugin:intellij.maven.plugin_dev_descriptor",
     independent_artifacts = [
         "//plugins/maven/model:model_content_module_jar",
+        "//plugins/maven/dom-schema:dom-schema_content_module_jar",
         "//plugins/maven/proofreading:proofreading_content_module_jar",
         "//plugins/maven/performanceTesting:performanceTesting_content_module_jar",
         "//plugins/maven/groovy:groovy_content_module_jar",
@@ -62,6 +64,7 @@ dist_complex_plugin(
     ],
     independent_destinations = {
         "intellij.maven.model": "lib/intellij.maven.model.jar",
+        "intellij.maven.dom.schema": "lib/intellij.maven.dom.schema.jar",
     },
     libraries = {
         "@lib//:maven-plexus-archiver": "@lib//:maven-plexus-archiver",

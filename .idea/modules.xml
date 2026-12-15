@@ -1526,6 +1526,7 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/maven/completion/intellij.maven.completion.iml" filepath="$PROJECT_DIR$/plugins/maven/completion/intellij.maven.completion.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/maven/delegation/junit/intellij.maven.delegation.junit.iml" filepath="$PROJECT_DIR$/plugins/maven/delegation/junit/intellij.maven.delegation.junit.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/maven/delegation/testng/intellij.maven.delegation.testng.iml" filepath="$PROJECT_DIR$/plugins/maven/delegation/testng/intellij.maven.delegation.testng.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/maven/dom-schema/intellij.maven.dom.schema.iml" filepath="$PROJECT_DIR$/plugins/maven/dom-schema/intellij.maven.dom.schema.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/maven/groovy/intellij.maven.groovy.iml" filepath="$PROJECT_DIR$/plugins/maven/groovy/intellij.maven.groovy.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/maven/groovy/intellij.maven.groovy.tests.iml" filepath="$PROJECT_DIR$/plugins/maven/groovy/intellij.maven.groovy.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/maven/src/integrationTest/intellij.maven.integration.tests.iml" filepath="$PROJECT_DIR$/plugins/maven/src/integrationTest/intellij.maven.integration.tests.iml" />

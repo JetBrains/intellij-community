@@ -101,6 +101,7 @@ jvm_library(
         "//platform/workspace/storage",
         "//platform/statistics",
         "//plugins/maven/model",
+        "//plugins/maven/dom-schema",
         "//libraries/commons/cli",
         "//platform/core-ui",
         "//platform/external-system-api/dependency-updater",
