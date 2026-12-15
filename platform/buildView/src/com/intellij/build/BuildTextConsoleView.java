@@ -8,12 +8,14 @@ import com.intellij.execution.process.AnsiEscapeDecoder;
 import com.intellij.execution.process.ProcessOutputType;
 import com.intellij.execution.ui.ConsoleView;
 import com.intellij.execution.ui.ConsoleViewContentType;
+import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import com.intellij.psi.search.GlobalSearchScope;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,10 +29,33 @@ public final class BuildTextConsoleView extends ConsoleViewImpl implements Build
   private static final Pattern CURSOR_UP = Pattern.compile("\u001B\\[(\\d*)A");
 
   private final AnsiEscapeDecoder myAnsiEscapeDecoder = new AnsiEscapeDecoder();
+  private final List<EditorCustomizer> myEditorCustomizers;
 
-  public BuildTextConsoleView(@NotNull Project project, boolean viewer, @NotNull List<? extends Filter> executionFilters) {
+  @ApiStatus.Internal
+  public BuildTextConsoleView(
+    @NotNull Project project,
+    boolean viewer,
+    @NotNull List<? extends Filter> executionFilters,
+    @NotNull List<EditorCustomizer> editorCustomizers
+  ) {
     super(project, GlobalSearchScope.allScope(project), viewer, true);
+    this.myEditorCustomizers = editorCustomizers;
     executionFilters.forEach(this::addMessageFilter);
+  }
+
+  public BuildTextConsoleView(
+    @NotNull Project project,
+    boolean viewer,
+    @NotNull List<? extends Filter> executionFilters
+  ) {
+    this(project, viewer, executionFilters, new ArrayList<>());
+  }
+
+  @Override
+  protected @NotNull EditorEx doCreateConsoleEditor() {
+    var editor = super.doCreateConsoleEditor();
+    myEditorCustomizers.forEach(customizer -> customizer.customize(editor));
+    return editor;
   }
 
   @Override
@@ -94,6 +119,12 @@ public final class BuildTextConsoleView extends ConsoleViewImpl implements Build
     else {
       consoleView.print(text, ConsoleViewContentType.getConsoleViewType(outputType));
     }
+  }
+
+  @ApiStatus.Internal
+  @FunctionalInterface
+  public interface EditorCustomizer {
+    void customize(@NotNull EditorEx editor);
   }
 }
 
