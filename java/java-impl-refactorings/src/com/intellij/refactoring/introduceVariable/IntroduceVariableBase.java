@@ -12,6 +12,9 @@ import com.intellij.java.refactoring.JavaRefactoringBundle;
 import com.intellij.lang.LanguageRefactoringSupport;
 import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.lang.refactoring.RefactoringSupportProvider;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.ModCommandAction;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.CommandProcessor;
@@ -91,6 +94,7 @@ import com.intellij.refactoring.introduce.inplace.OccurrencesChooser.ReplaceChoi
 import com.intellij.refactoring.introduceField.ElementToWorkOn;
 import com.intellij.refactoring.introduceVariable.IntroduceVariableBase.ErrorOrContainer.Container;
 import com.intellij.refactoring.introduceVariable.IntroduceVariableBase.IntroduceVariableResult.Context;
+import com.intellij.refactoring.introduceVariable.JavaIntroduceVariableModCommandService.ToVariableContext.OccurrenceChoice;
 import com.intellij.refactoring.listeners.RefactoringEventData;
 import com.intellij.refactoring.listeners.RefactoringEventListener;
 import com.intellij.refactoring.ui.TypeSelectorManagerImpl;
@@ -127,6 +131,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -309,10 +314,46 @@ public abstract class IntroduceVariableBase extends IntroduceHandlerBase {
     return new OccurrencesChooser<>(editor) {
       @Override
       protected TextRange getOccurrenceRange(PsiExpression occurrence) {
-        RangeMarker rangeMarker = occurrence.getUserData(ElementToWorkOn.TEXT_RANGE);
-        return rangeMarker != null ? rangeMarker.getTextRange() : occurrence.getTextRange();
+        return IntroduceVariableBase.getOccurrenceRange(occurrence);
       }
     };
+  }
+
+  /** The range of {@code occurrence} in its file, also for a part of a literal, which has no place in the tree. */
+  private static @NotNull TextRange getOccurrenceRange(@NotNull PsiExpression occurrence) {
+    RangeMarker rangeMarker = occurrence.getUserData(ElementToWorkOn.TEXT_RANGE);
+    return rangeMarker != null ? rangeMarker.getTextRange() : occurrence.getTextRange();
+  }
+
+  /**
+   * The entries of {@code occurrencesMap}, which maps the ways to replace the occurrences of an expression to the occurrences each
+   * replaces, in a form a {@link ModCommand} may keep, in the order of the map.
+   */
+  public static @NotNull List<@NotNull OccurrenceChoice> createOccurrenceChoices(
+    @NotNull Map<? extends OccurrencesChooser.BaseReplaceChoice, ? extends List<? extends PsiExpression>> occurrencesMap) {
+    List<OccurrenceChoice> choices = new ArrayList<>(occurrencesMap.size());
+    occurrencesMap.forEach((choice, occurrences) -> choices.add(new OccurrenceChoice(
+      choices.size(), choice.formatDescription(occurrences.size()), ContainerUtil.map(occurrences, IntroduceVariableBase::getOccurrenceRange))));
+    return choices;
+  }
+
+  /**
+   * A command asking which of {@code choices} to replace, highlighting the occurrences of the selected one, and then running
+   * {@code introduce} for the picked one; {@code introduce} runs at once when there is only one choice.
+   *
+   * @param familyName the {@link ModCommandAction#getFamilyName()} of the chooser entries, their own text if {@code null}
+   */
+  public static @NotNull ModCommand chooseOccurrences(@NotNull ActionContext context,
+                                                      @Nls @NotNull String title,
+                                                      @NotNull List<@NotNull OccurrenceChoice> choices,
+                                                      @Nls @Nullable String familyName,
+                                                      @NotNull BiFunction<? super ActionContext, ? super OccurrenceChoice, ? extends ModCommand> introduce) {
+    if (choices.size() == 1) {
+      return introduce.apply(context, choices.getFirst());
+    }
+    return ModCommand.chooseAction(title, ContainerUtil.map(choices, choice -> ModCommandAction
+      .of(choice.description(), familyName, pickedContext -> introduce.apply(pickedContext, choice))
+      .withPresentation(presentation -> presentation.withHighlighting(choice.occurrences().toArray(TextRange.EMPTY_ARRAY)))));
   }
 
   public static boolean canBeExtractedWithoutExplicitType(PsiExpression expr) {

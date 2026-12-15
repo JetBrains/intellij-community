@@ -47,7 +47,6 @@ public class VarPostfixTemplateTest {
 
   @Test
   public void testStreamStep2() {
-    if (useModCommandTemplates()) return;
     UiInterceptors.register(new ChooserInterceptor(List.of("Create variable inside current lambda", "Extract as 'map' operation"),
                                                    "Extract as 'map' operation"));
     doTest();

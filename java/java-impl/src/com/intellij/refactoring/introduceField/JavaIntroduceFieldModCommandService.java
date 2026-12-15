@@ -49,8 +49,8 @@ public abstract class JavaIntroduceFieldModCommandService {
 
   /**
    * A command introducing a field (or a constant, if {@code isConstant}) from what {@code site} finds, asking the user
-   * to pick the target class and then the initialization place whenever more than one is available, and renaming the
-   * created field inline afterwards. An {@code analysis} that is an {@link ToFieldContext.Error} yields a command
+   * to pick the target class, then whether to replace only the selected expression or all its occurrences, and then the
+   * initialization place whenever more than one is available, and renaming the created field inline afterwards. An {@code analysis} that is an {@link ToFieldContext.Error} yields a command
    * reporting it, so a caller that would rather not offer the refactoring there checks for it itself.
    *
    * @param site       how every round of the command finds the element again in the copy being updated
