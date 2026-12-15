@@ -97,10 +97,6 @@ public interface HighlightInfoType {
   @NotNull
   TextAttributesKey getAttributesKey();
 
-  default boolean isInspectionHighlightInfoType() {
-    return false;
-  }
-
   class HighlightInfoTypeImpl implements HighlightInfoType {
     private final HighlightSeverity mySeverity;
     private final TextAttributesKey attributeKey;

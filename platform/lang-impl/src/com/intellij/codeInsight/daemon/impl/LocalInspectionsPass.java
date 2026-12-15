@@ -339,7 +339,6 @@ final class LocalInspectionsPass extends ProgressableTextEditorHighlightingPass 
       return;
     }
 
-    HighlightInfoType type = new InspectionHighlightInfoType(level, element);
     String plainMessage = message.startsWith("<html>")
                           ? StringUtil.unescapeXmlEntities(XmlStringUtil.stripHtml(message).replaceAll("<[^>]*>", ""))
                             .replaceAll("&nbsp;|&#32;", " ")
@@ -352,6 +351,7 @@ final class LocalInspectionsPass extends ProgressableTextEditorHighlightingPass 
                                                                      showToolDescription(toolWrapper)));
     }
     List<IntentionAction> fixes = getQuickFixes(key, descriptor, emptyActionRegistered);
+    HighlightInfoType type = new HighlightInfoType.HighlightInfoTypeImpl(level.getSeverity(element), level.getAttributesKey());
     HighlightInfo.Builder builder = highlightInfoFromDescriptor(descriptor, type, plainMessage, tooltip, element, fixes, key, getColorsScheme(), severityRegistrar);
     if (builder == null) {
       return;
@@ -501,8 +501,12 @@ final class LocalInspectionsPass extends ProgressableTextEditorHighlightingPass 
       ProgressManager.checkCanceled();
 
       HighlightDisplayKey key = toolWrapper.getDisplayKey();
-      if (!profile.isToolEnabled(key, getFile())) continue;
-      if (HighlightDisplayLevel.DO_NOT_SHOW.equals(profile.getErrorLevel(key, getFile()))) continue;
+      if (!profile.isToolEnabled(key, getFile())) {
+        continue;
+      }
+      if (HighlightDisplayLevel.DO_NOT_SHOW.equals(profile.getErrorLevel(key, getFile()))) {
+        continue;
+      }
       String language = toolWrapper.getLanguage();
       if (language != null && Language.findLanguageByID(language) == null) {
         continue; // filter out at least unknown languages
@@ -538,17 +542,6 @@ final class LocalInspectionsPass extends ProgressableTextEditorHighlightingPass 
   @Override
   public String toString() {
     return super.toString() + (myPriorityRange.equals(myRestrictRange) ? "" : "; priorityRange="+myPriorityRange);
-  }
-
-  private static final class InspectionHighlightInfoType extends HighlightInfoType.HighlightInfoTypeImpl {
-    InspectionHighlightInfoType(@NotNull HighlightInfoType level, @NotNull PsiElement element) {
-      super(level.getSeverity(element), level.getAttributesKey());
-    }
-
-    @Override
-    public boolean isInspectionHighlightInfoType() {
-      return true;
-    }
   }
 
   private static final class DumbToolWrapperCondition implements Condition<LocalInspectionToolWrapper> {

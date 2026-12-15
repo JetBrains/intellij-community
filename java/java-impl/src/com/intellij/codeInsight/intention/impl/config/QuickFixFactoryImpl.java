@@ -1008,7 +1008,7 @@ public final class QuickFixFactoryImpl extends QuickFixFactory {
     //noinspection UnnecessaryLocalVariable
     boolean hasErrorsBesideUnresolvedImports = !DaemonCodeAnalyzerEx
       .processHighlights(document, file.getProject(), HighlightSeverity.ERROR, 0, document.getTextLength(), error -> {
-        if (error.type.isInspectionHighlightInfoType()) return true;
+        if (error.isFromInspection()) return true;
         int infoStart = error.getActualStartOffset();
         int infoEnd = error.getActualEndOffset();
 

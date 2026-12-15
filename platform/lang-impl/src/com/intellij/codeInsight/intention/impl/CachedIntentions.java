@@ -3,7 +3,6 @@ package com.intellij.codeInsight.intention.impl;
 
 import com.intellij.codeInsight.daemon.impl.GutterIntentionAction;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
-import com.intellij.codeInsight.daemon.impl.HighlightInfoType;
 import com.intellij.codeInsight.daemon.impl.IntentionActionFilter;
 import com.intellij.codeInsight.daemon.impl.ShowIntentionsPass;
 import com.intellij.codeInsight.intention.AdvertisementAction;
@@ -47,6 +46,7 @@ import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.ui.ExperimentalUI;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,7 +68,6 @@ public final class CachedIntentions implements IntentionContainer {
   private final Set<IntentionActionWithTextCaching> myGutters = new CopyOnWriteArraySet<>();
   private final Set<IntentionActionWithTextCaching> myNotifications = new CopyOnWriteArraySet<>();
   private int myOffset = -1;
-  private HighlightInfoType myHighlightInfoType;
 
   private final @Nullable Editor myEditor;
   private final @NotNull PsiFile myPsiFile;
@@ -76,6 +75,7 @@ public final class CachedIntentions implements IntentionContainer {
   private final @Nullable @NlsContexts.PopupTitle String myTitle;
 
   private final List<AnAction> myGuttersRaw = ContainerUtil.createLockFreeCopyOnWriteList();
+  private boolean myIsFromInspection;
 
   public CachedIntentions(@NotNull Project project, @NotNull PsiFile psiFile, @Nullable Editor editor) {
     this(project, psiFile, editor, null);
@@ -131,8 +131,9 @@ public final class CachedIntentions implements IntentionContainer {
     return myOffset;
   }
 
-  public HighlightInfoType getHighlightInfoType() {
-    return myHighlightInfoType;
+  @ApiStatus.Internal
+  public boolean isFromInspection() {
+    return myIsFromInspection;
   }
 
   public static @NotNull CachedIntentions create(@NotNull Project project,
@@ -155,7 +156,7 @@ public final class CachedIntentions implements IntentionContainer {
 
   public boolean wrapAndUpdateActions(@NotNull ShowIntentionsPass.IntentionsInfo newInfo, boolean callUpdate) {
     myOffset = newInfo.getOffset();
-    myHighlightInfoType = newInfo.getHighlightInfoType();
+    myIsFromInspection = newInfo.isFromInspection();
     boolean changed = wrapActionsTo(newInfo.errorFixesToShow, myErrorFixes, callUpdate, true);
     changed |= wrapActionsTo(newInfo.inspectionFixesToShow, myInspectionFixes, callUpdate, true);
     changed |= wrapActionsTo(newInfo.intentionsToShow, myIntentions, callUpdate, false);

@@ -18,7 +18,6 @@ public class JavaIntentionsOrderProvider : IntentionsOrderProvider {
 
   private fun isCompilationFix(context: CachedIntentions, intention: IntentionActionWithTextCaching): Boolean {
     if (intention.fixRange?.containsOffset(context.offset) == false) return false
-    val isInspectionHighlighting = context.highlightInfoType?.isInspectionHighlightInfoType == true
-    return context.errorFixes.contains(intention) && !isInspectionHighlighting
+    return context.errorFixes.contains(intention) && !context.isFromInspection
   }
 }

@@ -207,7 +207,7 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
     public final List<AnAction> guttersToShow = ContainerUtil.createLockFreeCopyOnWriteList();
     public final List<HighlightInfo.IntentionActionDescriptor> notificationActionsToShow = ContainerUtil.createLockFreeCopyOnWriteList();
     private int myOffset = -1;
-    private HighlightInfoType myHighlightInfoType;
+    private boolean myIsFromInspection;
     private @Nullable @NlsContexts.PopupTitle String myTitle;
 
     public void filterActions(@Nullable PsiFile psiFile) {
@@ -237,12 +237,14 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
       return myOffset;
     }
 
-    public HighlightInfoType getHighlightInfoType() {
-      return myHighlightInfoType;
+    @ApiStatus.Internal
+    public boolean isFromInspection() {
+      return myIsFromInspection;
     }
 
-    public void setHighlightInfoType(HighlightInfoType highlightInfoType) {
-      myHighlightInfoType = highlightInfoType;
+    @ApiStatus.Internal
+    public void setIsFromInspection(boolean isFromInspection) {
+      myIsFromInspection = isFromInspection;
     }
 
     private void filter(@NotNull List<HighlightInfo.IntentionActionDescriptor> descriptors,
@@ -378,7 +380,7 @@ public final class ShowIntentionsPass extends TextEditorHighlightingPass impleme
     }
 
     HighlightInfo infoAtCursor = highestPriorityInfoFinder.getResult();
-    intentions.setHighlightInfoType(infoAtCursor != null ? infoAtCursor.type : null);
+    intentions.setIsFromInspection(infoAtCursor != null && infoAtCursor.isFromInspection());
     if (infoAtCursor == null) {
       intentions.errorFixesToShow.addAll(fixes);
     }

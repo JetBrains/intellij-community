@@ -837,10 +837,8 @@ f:com.intellij.codeInsight.daemon.impl.ShowIntentionsPass$IntentionsInfo
 - f:inspectionFixesToShow:java.util.List
 - f:intentionsToShow:java.util.List
 - f:notificationActionsToShow:java.util.List
-- getHighlightInfoType():com.intellij.codeInsight.daemon.impl.HighlightInfoType
 - getOffset():I
 - getTitle():java.lang.String
-- setHighlightInfoType(com.intellij.codeInsight.daemon.impl.HighlightInfoType):V
 - setTitle(java.lang.String):V
 a:com.intellij.codeInsight.daemon.impl.StatusItemMerger
 - <init>():V
@@ -1731,7 +1729,6 @@ f:com.intellij.codeInsight.intention.impl.CachedIntentions
 - s:createAndUpdateActions(com.intellij.openapi.project.Project,com.intellij.psi.PsiFile,com.intellij.openapi.editor.Editor,com.intellij.codeInsight.daemon.impl.ShowIntentionsPass$IntentionsInfo):com.intellij.codeInsight.intention.impl.CachedIntentions
 - getEditor():com.intellij.openapi.editor.Editor
 - getGroup(com.intellij.codeInsight.intention.impl.IntentionActionWithTextCaching):com.intellij.codeInsight.intention.impl.IntentionGroup
-- getHighlightInfoType():com.intellij.codeInsight.daemon.impl.HighlightInfoType
 - getIcon(com.intellij.codeInsight.intention.impl.IntentionActionWithTextCaching):javax.swing.Icon
 - getOffset():I
 - getProject():com.intellij.openapi.project.Project
