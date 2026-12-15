@@ -220,7 +220,7 @@ public final class JavaIntroduceFieldModCommandServiceImpl extends JavaIntroduce
    * ModCommand updates, which it would leave alone otherwise: the extracted expression, or, for a variable being
    * promoted, its references, which become references to the new field whenever its name differs.
    */
-  private static void markForReplacement(@NotNull ToFieldContext.Available context) {
+  static void markForReplacement(@NotNull ToFieldContext.Available context) {
     switch (context) {
       case ToFieldContext.ExpressionContext expressionContext -> markForReplacement(expressionContext.selectedExpr());
       case ToFieldContext.VariableContext variableContext -> {
@@ -237,7 +237,7 @@ public final class JavaIntroduceFieldModCommandServiceImpl extends JavaIntroduce
    * arguments of a call — which is replaced by rebuilding the text of that parent around the new reference instead, see
    * {@link ElementToWorkOn#getWritable}.
    */
-  private static void markForReplacement(@NotNull PsiElement element) {
+  static void markForReplacement(@NotNull PsiElement element) {
     if (element.getUserData(ElementToWorkOn.PARENT) == null) {
       ElementToWorkOn.REPLACE_NON_PHYSICAL.set(element, true);
     }

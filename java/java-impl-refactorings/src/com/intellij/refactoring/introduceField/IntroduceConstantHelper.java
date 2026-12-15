@@ -20,6 +20,7 @@ import com.intellij.psi.codeStyle.SuggestedNameInfo;
 import com.intellij.psi.codeStyle.VariableKind;
 import com.intellij.psi.util.PsiTypesUtil;
 import com.intellij.psi.util.PsiUtil;
+import com.intellij.refactoring.JavaRefactoringSettings;
 import com.intellij.refactoring.RefactoringBundle;
 import com.intellij.refactoring.ui.NameSuggestionsGenerator;
 import com.intellij.refactoring.util.RefactoringUtil;
@@ -27,6 +28,7 @@ import com.intellij.refactoring.util.occurrences.ExpressionOccurrenceManager;
 import com.intellij.refactoring.util.occurrences.OccurrenceFilter;
 import com.intellij.refactoring.util.occurrences.OccurrenceManager;
 import com.intellij.util.CommonJavaRefactoringUtil;
+import com.intellij.util.ObjectUtils;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -122,7 +124,7 @@ final class IntroduceConstantHelper implements FieldHelper {
                                                             destinationClass);
     SuggestedNameInfo suggestedNameInfo = generator.getSuggestedNameInfo(defaultType);
 
-    String visibility = getVisibility();
+    String visibility = getVisibility(occurrences, destinationClass);
     //noinspection MagicConstant
     settings = new BaseExpressionToFieldHandler.Settings(suggestedNameInfo.names[0], expr, occurrences,
                                                          replaceAllOccurrences, true, true,
@@ -132,9 +134,14 @@ final class IntroduceConstantHelper implements FieldHelper {
     return settings;
   }
 
+  /** The visibility that {@link IntroduceConstantDialog} and {@link InplaceIntroduceConstantPopup} preselect. */
   @Override
-  public @NotNull String getVisibility() {
-    return PsiModifier.PUBLIC;
+  public @NotNull String getVisibility(PsiExpression @NotNull [] occurrences, @NotNull PsiClass targetClass) {
+    if (targetClass.isInterface()) return PsiModifier.PUBLIC;
+    String visibility = ObjectUtils.notNull(JavaRefactoringSettings.getInstance().INTRODUCE_CONSTANT_VISIBILITY, PsiModifier.PUBLIC);
+    String effectiveVisibility =
+      IntroduceConstantDialog.getEffectiveVisibility(visibility, occurrences, targetClass, targetClass.getProject());
+    return effectiveVisibility != null ? effectiveVisibility : visibility;
   }
 
   @Override

@@ -118,7 +118,7 @@ final class IntroduceFieldHelper implements FieldHelper {
   }
 
   @Override
-  public @NotNull String getVisibility() {
+  public @NotNull String getVisibility(PsiExpression @NotNull [] occurrences, @NotNull PsiClass targetClass) {
     String visibility = JavaRefactoringSettings.getInstance().INTRODUCE_FIELD_VISIBILITY;
     if (visibility == null) {
       visibility = PsiModifier.PRIVATE;

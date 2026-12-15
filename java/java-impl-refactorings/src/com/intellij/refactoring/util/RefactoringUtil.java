@@ -128,21 +128,35 @@ public final class RefactoringUtil {
     final PsiElement element = occurrence.getUserData(ElementToWorkOn.PARENT);
     final PsiVariable psiVariable =
       facade.getResolveHelper().resolveAccessibleReferencedVariable(fieldName, element != null ? element : occurrence);
-    final PsiElementFactory factory = facade.getElementFactory();
-    if (psiVariable != null && psiVariable.equals(newField)) {
+    final boolean qualified = psiVariable == null || !psiVariable.equals(newField);
+    return replaceOccurenceWithFieldRef(occurrence, fieldName, newField.hasModifierProperty(PsiModifier.STATIC), qualified,
+                                        destinationClass);
+  }
+
+  /**
+   * Replaces {@code occurrence} by a reference to the field {@code fieldName} of {@code destinationClass}. A qualified reference to a
+   * static field is {@code DestinationClass.fieldName}, to another field {@code this.fieldName}.
+   *
+   * @param qualified whether the reference is qualified, as the simple name does not resolve to the field at {@code occurrence}
+   */
+  public static PsiElement replaceOccurenceWithFieldRef(PsiExpression occurrence, String fieldName, boolean isStatic, boolean qualified,
+                                                        PsiClass destinationClass) throws IncorrectOperationException {
+    final PsiManager manager = destinationClass.getManager();
+    final PsiElementFactory factory = JavaPsiFacade.getElementFactory(manager.getProject());
+    if (!qualified) {
       return IntroduceVariableUtil.replace(occurrence, factory.createExpressionFromText(fieldName, null), manager.getProject());
     }
     else {
       final PsiReferenceExpression ref = (PsiReferenceExpression)factory.createExpressionFromText("this." + fieldName, null);
       if (!occurrence.isValid()) return null;
-      if (newField.hasModifierProperty(PsiModifier.STATIC)) {
+      if (isStatic) {
         if (destinationClass instanceof PsiImplicitClass) {
           //If it is an implicit class, it is impossible to use class reference as qualifier.
           //So if it is possible, keep it as unqualified.
           //Otherwise, if there are variables with the same name, let's use `this`, even though it is not a good practise
           JavaCodeStyleManager codeStyleManager = JavaCodeStyleManager.getInstance(manager.getProject());
-          String name = codeStyleManager.suggestUniqueVariableName(newField.getName(), occurrence, true);
-          if (newField.getName().equals(name)) {
+          String name = codeStyleManager.suggestUniqueVariableName(fieldName, occurrence, true);
+          if (fieldName.equals(name)) {
             ref.setQualifierExpression(null);
           }
         }

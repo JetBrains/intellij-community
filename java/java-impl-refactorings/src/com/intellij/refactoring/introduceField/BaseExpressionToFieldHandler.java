@@ -146,7 +146,7 @@ public abstract class BaseExpressionToFieldHandler extends IntroduceHandlerBase 
                                            @NotNull PsiClass parentClass) {
     if (!CommonRefactoringUtil.checkReadOnlyStatus(project, parentClass)) return true;
 
-    final OccurrenceManager occurrenceManager = createOccurrenceManager(selectedExpr, parentClass);
+    final OccurrenceManager occurrenceManager = myHelper.createOccurrenceManager(selectedExpr, parentClass);
     final PsiExpression[] occurrences = occurrenceManager.getOccurrences();
     final PsiElement anchorStatementIfAll = occurrenceManager.getAnchorStatementForAll();
 
@@ -210,10 +210,6 @@ public abstract class BaseExpressionToFieldHandler extends IntroduceHandlerBase 
     PsiElement element = selectedExpr.getUserData(ElementToWorkOn.PARENT);
     if (element == null) element = selectedExpr;
     return element;
-  }
-
-  protected OccurrenceManager createOccurrenceManager(PsiExpression selectedExpr, PsiClass parentClass){
-    return myHelper.createOccurrenceManager(selectedExpr, parentClass);
   }
 
   protected final @Nullable PsiClass getParentClass() {

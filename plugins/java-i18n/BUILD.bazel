@@ -145,6 +145,8 @@ jvm_library(
         "//java/java-syntax:syntax",
         "//java/java-psi-api:psi",
         "//platform/refactoring",
+        "//platform/usageView",
+        "//platform/util:util-ui",
         "//platform/platform-impl:ide-impl",
         "//platform/ide-core-impl",
         "//platform/lang-impl",

@@ -51,7 +51,7 @@ public class IntroduceFieldDialogPanel extends IntroduceFieldCentralPanel {
   @Override
   protected void initializeControls(PsiExpression initializerExpression, InitializationPlace ourLastInitializerPlace) {
     initializeInitializerPlace(initializerExpression, ourLastInitializerPlace);
-    String ourLastVisibility = new IntroduceFieldHelper().getVisibility();
+    String ourLastVisibility = new IntroduceFieldHelper().getVisibility(PsiExpression.EMPTY_ARRAY, myParentClass);
     myVisibilityPanel.setVisibility(ourLastVisibility);
     super.initializeControls(initializerExpression, ourLastInitializerPlace);
   }

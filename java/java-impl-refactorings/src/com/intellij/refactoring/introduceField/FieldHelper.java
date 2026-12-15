@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
  * Two implementations are provided in this package:
  * <ul>
  *   <li>{@link IntroduceFieldHelper} – introduces a regular instance/static field;</li>
- *   <li>{@link IntroduceConstantHelper} – introduces a {@code public static final} constant.</li>
+ *   <li>{@link IntroduceConstantHelper} – introduces a {@code static final} constant.</li>
  * </ul>
  * <p>
  * <b>This type does not use or invoke any UI</b> (no Swing dialogs, no
@@ -134,13 +134,16 @@ sealed interface FieldHelper permits IntroduceFieldHelper, IntroduceConstantHelp
                                                     @NotNull PsiExpression @NotNull[] occurrences);
 
   /**
+   * @param occurrences the expressions that will refer to the field
+   * @param targetClass the class of the field
    * @return the default visibility modifier ({@link PsiModifier#PRIVATE},
    *         {@link PsiModifier#PUBLIC}, etc.) for the introduced field.
    *         For "Introduce Field" this is taken from
    *         {@link com.intellij.refactoring.JavaRefactoringSettings#INTRODUCE_FIELD_VISIBILITY};
-   *         "Introduce Constant" always returns {@link PsiModifier#PUBLIC}.
+   *         "Introduce Constant" takes {@link com.intellij.refactoring.JavaRefactoringSettings#INTRODUCE_CONSTANT_VISIBILITY}
+   *         widened so that every occurrence can access the constant, as {@link IntroduceConstantDialog} does.
    */
-  @PsiModifier.ModifierConstant @NotNull String getVisibility();
+  @PsiModifier.ModifierConstant @NotNull String getVisibility(PsiExpression @NotNull [] occurrences, @NotNull PsiClass targetClass);
 
   /**
    * Produces name candidates for the new field/constant based on the expression

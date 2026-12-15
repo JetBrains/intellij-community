@@ -138,7 +138,7 @@ public class IntroduceFieldPopupPanel extends IntroduceFieldCentralPanel {
 
   @Override
   public String getFieldVisibility() {
-    return new IntroduceFieldHelper().getVisibility();
+    return new IntroduceFieldHelper().getVisibility(PsiExpression.EMPTY_ARRAY, myParentClass);
   }
 
   @Override

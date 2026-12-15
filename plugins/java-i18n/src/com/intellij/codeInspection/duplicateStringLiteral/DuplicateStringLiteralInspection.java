@@ -16,7 +16,9 @@ import com.intellij.codeInspection.util.IntentionName;
 import com.intellij.find.findUsages.PsiElement2UsageTargetAdapter;
 import com.intellij.java.i18n.JavaI18nBundle;
 import com.intellij.lang.java.JavaLanguage;
+import com.intellij.model.SymbolPointer;
 import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommandExecutor;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcommand.Presentation;
 import com.intellij.modcommand.PsiUpdateModCommandAction;
@@ -54,9 +56,11 @@ import com.intellij.psi.util.PsiFormatUtil;
 import com.intellij.psi.util.PsiFormatUtilBase;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
-import com.intellij.refactoring.introduceField.IntroduceConstantHandler;
-import com.intellij.refactoring.util.occurrences.BaseOccurrenceManager;
-import com.intellij.refactoring.util.occurrences.OccurrenceManager;
+import com.intellij.refactoring.introduceField.ModPlanIntroduceConstantRefactoring;
+import com.intellij.refactoring.modplan.ModPlan;
+import com.intellij.refactoring.modplan.ModPlanCommandAction;
+import com.intellij.refactoring.modplan.ModPlanOptionValues;
+import com.intellij.refactoring.modplan.ModPlanRequest;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.usages.Usage;
 import com.intellij.usages.UsageInfo2UsageAdapter;
@@ -70,13 +74,13 @@ import com.intellij.util.SmartList;
 import com.intellij.util.containers.ConcurrentFactoryMap;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.text.StringSearcher;
-import com.siyeh.ig.fixes.IntroduceConstantFix;
 import com.siyeh.ig.style.UnnecessarilyQualifiedStaticUsageInspection;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -210,7 +214,7 @@ public final class DuplicateStringLiteralInspection extends AbstractBaseJavaLoca
 
     Collection<LocalQuickFix> fixes = new SmartList<>();
     if (isOnTheFly) {
-      fixes.add(new IntroduceLiteralConstantFix());
+      fixes.add(LocalQuickFix.from(new IntroduceLiteralConstantFix(originalExpression)));
       fixes.add(new NavigateToOccurrencesFix(originalExpression));
     }
     createReplaceFixes(foundExpr, originalExpression, fixes);
@@ -278,17 +282,49 @@ public final class DuplicateStringLiteralInspection extends AbstractBaseJavaLoca
     );
   }
 
-  private class IntroduceLiteralConstantFix extends IntroduceConstantFix {
-    private IntroduceLiteralConstantFix() {
-      super(JavaI18nBundle.message("introduce.constant.across.the.project"));
+  /**
+   * The constant of the literal and of its duplicates in the project, on the ModPlan engine, see
+   * {@link ModPlanIntroduceConstantRefactoring}. The duplicates are found when the fix runs, with no limit of files, as the legacy fix
+   * found them. The search is a step of the plan, so the action is offered before it, and LSP can offer it lazily.
+   */
+  private final class IntroduceLiteralConstantFix extends ModPlanCommandAction {
+    private IntroduceLiteralConstantFix(@NotNull PsiLiteralExpression literal) {
+      super(new ModPlanIntroduceConstantRefactoring(DuplicateStringLiteralInspection.this::findAllDuplicateLiterals),
+            createIntroduceConstantRequest(literal, PsiExpression.EMPTY_ARRAY), literal,
+            JavaI18nBundle.message("introduce.constant.across.the.project"));
     }
 
     @Override
-    protected void doIntroduce(@NotNull Project project, PsiExpression element) {
-      PsiExpression[] literalExpressions = getDuplicateLiteralsUnderProgress(element);
-      if (literalExpressions == null) return;
-      introduceConstant(literalExpressions, project);
+    public @Nls @NotNull String getFamilyName() {
+      return JavaI18nBundle.message("introduce.constant.across.the.project");
     }
+
+    /** The result with the suggested name, as the legacy preview showed it. */
+    @Override
+    public @NotNull IntentionPreviewInfo generatePreview(@NotNull ActionContext context) {
+      if (!(getAnchor() instanceof PsiLiteralExpression literal)) return IntentionPreviewInfo.EMPTY;
+      ModPlanRequest request = createIntroduceConstantRequest(literal, findAllDuplicateLiterals(literal));
+      if (!(new ModPlanIntroduceConstantRefactoring().plan(request) instanceof ModPlan.AcceptedPlan plan)) {
+        return IntentionPreviewInfo.EMPTY;
+      }
+      return IntentionPreviewUtils.getModCommandPreview(plan.getExecution().getCommand(), context);
+    }
+  }
+
+  /** @return the duplicates of {@code expression} in the whole project, with no limit of files; none if it is not a literal */
+  private PsiExpression @NotNull [] findAllDuplicateLiterals(@NotNull PsiExpression expression) {
+    if (!(expression instanceof PsiLiteralExpression literal)) return PsiExpression.EMPTY_ARRAY;
+    return getDuplicateLiterals(literal.getProject(), literal, false);
+  }
+
+  /** @return the request of {@code literal} and its {@code duplicates}, the literal first */
+  private static @NotNull ModPlanRequest createIntroduceConstantRequest(@NotNull PsiLiteralExpression literal,
+                                                                        PsiExpression @NotNull [] duplicates) {
+    List<SymbolPointer> subjects = new ArrayList<>(List.of(SymbolPointer.of(literal)));
+    for (PsiExpression duplicate : duplicates) {
+      if (duplicate != literal) subjects.add(SymbolPointer.of(duplicate));
+    }
+    return new ModPlanRequest(literal.getProject(), subjects, ModPlanOptionValues.EMPTY);
   }
 
   private static final class ReplaceFix extends PsiUpdateModCommandAction<PsiLiteralExpression> {
@@ -344,10 +380,19 @@ public final class DuplicateStringLiteralInspection extends AbstractBaseJavaLoca
       return false;
     }
 
+    /**
+     * Shows the literal and its duplicates in the usage view; its button introduces the constant on the ModPlan engine, as
+     * {@link IntroduceLiteralConstantFix} does.
+     */
     @Override
     public void invoke(@NotNull Project project, @NotNull PsiFile psiFile, @NotNull PsiElement startElement, @NotNull PsiElement endElement) {
       PsiExpression[] literalExpressions = getDuplicateLiteralsUnderProgress(startElement);
       if (literalExpressions == null) return;
+      String introduceConstantText = JavaI18nBundle.message("introduce.constant.across.the.project");
+      ModPlanCommandAction introduceConstantAction =
+        new ModPlanCommandAction(new ModPlanIntroduceConstantRefactoring(),
+                                 createIntroduceConstantRequest((PsiLiteralExpression)startElement, literalExpressions), startElement,
+                                 introduceConstantText);
 
       Usage[] usages = Stream.of(literalExpressions)
         .map(UsageInfo::new)
@@ -367,9 +412,12 @@ public final class DuplicateStringLiteralInspection extends AbstractBaseJavaLoca
         }
       }}, usages, presentation);
       view.addButtonToLowerPane(() -> {
-        introduceConstant(literalExpressions, project);
+        if (psiFile.isValid()) {
+          ActionContext context = ActionContext.from(null, psiFile);
+          ModCommandExecutor.executeInteractively(context, introduceConstantText, null, () -> introduceConstantAction.perform(context));
+        }
         view.close();
-      }, JavaI18nBundle.message("introduce.constant.across.the.project"));
+      }, introduceConstantText);
     }
 
     @Override
@@ -416,31 +464,6 @@ public final class DuplicateStringLiteralInspection extends AbstractBaseJavaLoca
                                                            (PsiLiteralExpression)literalExpression,
                                                            false /* here we want find all the expressions */));
     };
-    if (IntentionPreviewUtils.isPreviewElement(literalExpression)) {
-      PsiExpression[] expressions = findDuplicatesComputable.compute();
-      if (expressions == null) return null;
-      PsiFile file = literalExpression.getContainingFile();
-      return ContainerUtil.map2Array(expressions, PsiExpression.EMPTY_ARRAY, e -> PsiTreeUtil.findSameElementInCopy(e, file));
-    }
     return ProgressManager.getInstance().runProcessWithProgressSynchronously(findDuplicatesComputable, JavaI18nBundle.message("progress.title.searching.for.duplicates.of.0", ((PsiLiteralExpression)literalExpression).getValue()), true, project);
-  }
-
-  private static void introduceConstant(PsiExpression @NotNull [] expressions, @NotNull Project project) {
-    new IntroduceConstantHandler() {
-      @Override
-      protected OccurrenceManager createOccurrenceManager(PsiExpression selectedExpr, PsiClass parentClass) {
-        return new BaseOccurrenceManager(occurrence -> true) {
-          @Override
-          protected PsiExpression @NotNull [] defaultOccurrences() {
-            return expressions;
-          }
-
-          @Override
-          protected PsiExpression @NotNull [] findOccurrences() {
-            return expressions;
-          }
-        };
-      }
-    }.invoke(project, expressions);
   }
 }

@@ -409,7 +409,24 @@ final class FieldExtractor {
   @Nullable PsiField extractField(@NotNull ToFieldContext.ExpressionContext expressionContextContext,
                                   @NotNull InitializationPlace place,
                                   boolean replaceAll) {
-    final OccurrenceManager occurrenceManager = createOccurrenceManager(expressionContextContext);
+    return extractField(expressionContextContext, place, replaceAll, createOccurrenceManager(expressionContextContext), null, null);
+  }
+
+  /**
+   * Creates the field of {@code expressionContextContext} in its target class and replaces the occurrences of {@code occurrenceManager},
+   * or only the selected expression, by references to it.
+   *
+   * @param replaceAll whether every occurrence of {@code occurrenceManager} is replaced, rather than only the selected expression
+   * @param fieldName  the name of the field; null takes the first name that the helper suggests
+   * @param visibility the visibility of the field; null takes the visibility of the helper for the occurrences of
+   *                   {@code occurrenceManager}
+   */
+  @Nullable PsiField extractField(@NotNull ToFieldContext.ExpressionContext expressionContextContext,
+                                  @NotNull InitializationPlace place,
+                                  boolean replaceAll,
+                                  @NotNull OccurrenceManager occurrenceManager,
+                                  @Nullable String fieldName,
+                                  @PsiModifier.ModifierConstant @Nullable String visibility) {
     final PsiExpression[] occurrences = occurrenceManager.getOccurrences();
     final PsiElement anchorStatementIfAll = occurrenceManager.getAnchorStatementForAll();
 
@@ -422,11 +439,14 @@ final class FieldExtractor {
                     anchorStatementIfAll,
                     myHelper.isConstant());
 
-    @PsiModifier.ModifierConstant String visibility = myHelper.getVisibility();
+    @PsiModifier.ModifierConstant String fieldVisibility =
+      visibility != null ? visibility : myHelper.getVisibility(occurrences, expressionContextContext.parentClass());
 
-    SuggestedNameInfo suggestedName = myHelper.getSuggestedNameInfo(expressionContextContext, parameters);
-
-    String name = suggestedName.names.length > 0 ? suggestedName.names[0] : "myField";
+    String name = fieldName;
+    if (name == null) {
+      SuggestedNameInfo suggestedName = myHelper.getSuggestedNameInfo(expressionContextContext, parameters);
+      name = suggestedName.names.length > 0 ? suggestedName.names[0] : "myField";
+    }
 
     boolean declareFinal = place == InitializationPlace.IN_FIELD_DECLARATION ||
                            (place == InitializationPlace.IN_CONSTRUCTOR && !parameters.declareStatic()) ||
@@ -440,7 +460,7 @@ final class FieldExtractor {
 
     BaseExpressionToFieldHandler.Settings settings =
       new BaseExpressionToFieldHandler.Settings(name, expressionContextContext.selectedExpr(), occurrences, replaceAll,
-                                                parameters.declareStatic(), declareFinal, place, visibility, null,
+                                                parameters.declareStatic(), declareFinal, place, fieldVisibility, null,
                                                 expressionContextContext.tempType(), myHelper.isConstant(),
                                                 expressionContextContext.parentClass(),
                                                 preselectNonNls, false);
