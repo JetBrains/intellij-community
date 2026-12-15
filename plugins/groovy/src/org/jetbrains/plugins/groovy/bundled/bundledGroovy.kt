@@ -10,6 +10,7 @@ import com.intellij.openapi.util.io.JarUtil.getJarAttribute
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFsConnectionListener
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.GlobalSearchScopesCore
@@ -35,7 +36,9 @@ val bundledGroovyJarRoot: SynchronizedClearableLazy<VirtualFile?> = Synchronized
 private fun doGetBundledGroovyRoot(): VirtualFile? {
   val jar = bundledGroovyFile.get()
   val jarFile = VfsUtil.findFileByIoFile(jar, false) ?: return null
-  return JarFileSystem.getInstance().getJarRootForLocalFile(jarFile)
+  // `JarFileSystem.getInstance()` casts the "jar" file system, which is not a `JarFileSystem` everywhere (the language server has its own)
+  val jarFileSystem = VirtualFileManager.getInstance().getFileSystem(JarFileSystem.PROTOCOL) as? JarFileSystem ?: return null
+  return jarFileSystem.getJarRootForLocalFile(jarFile)
 }
 
 fun createBundledGroovyScope(project: Project): GlobalSearchScope? {
