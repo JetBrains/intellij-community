@@ -98,8 +98,10 @@ fun KtFileAnnotationList.findAnnotation(
     return annotationEntry?.takeIf { isAnnotationWithClassId(it, annotationClassId, withResolve) }
 }
 
+/**
+ * Whether [entry] refers to [classId]. [entry] already has the short name or an import alias of [classId].
+ */
 private fun isAnnotationWithClassId(entry: KtAnnotationEntry, classId: ClassId, withResolve: Boolean): Boolean {
-    if (entry.shortName != classId.shortClassName) return false
     if (!withResolve) return true
     return analyze(entry) {
         entry.typeReference?.type?.classId == classId

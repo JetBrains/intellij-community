@@ -23156,6 +23156,12 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("existingOptInImportAlias.kt")
+            fun testExistingOptInImportAlias() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/existingOptInImportAlias.kt")
+            }
+
+            @Test
             @TestMetadata("existingOptInWithMarker.kt")
             fun testExistingOptInWithMarker() {
                 runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/existingOptInWithMarker.kt")
