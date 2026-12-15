@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.editor.impl;
 
 
@@ -44,7 +44,6 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.lang.ref.WeakReference;
 
-
 final class EditorTransferHandler extends TransferHandler {
 
   private static final TransferHandler TRANSFER_HANDLER_STUB = new TransferHandler() {
@@ -89,7 +88,10 @@ final class EditorTransferHandler extends TransferHandler {
       EditorImpl editor = getEditor(jComp);
       int pos = editor.getCaretModel().getOffset();
       JComponent exportComponentRef = exportComponent == null ? null : exportComponent.get();
-      if (support.getDropAction() == TransferHandler.MOVE && jComp == exportComponentRef && pos >= exportSelectionStart && pos < exportSelectionEnd) {
+      if (support.getDropAction() == MOVE &&
+          jComp == exportComponentRef &&
+          pos >= exportSelectionStart &&
+          pos < exportSelectionEnd) {
         exportCanRemove = false;
       }
       return EditorImpl.handleDrop(editor, support.getTransferable(), support.getDropAction());
@@ -113,10 +115,14 @@ final class EditorTransferHandler extends TransferHandler {
 
     // IDEA-169993 Breakpoint remove by drag is not available in breakpoints dialog
 
-    if (editor.isViewer()) return false;
+    if (editor.isViewer()) {
+      return false;
+    }
 
     int offset = editor.getCaretModel().getOffset();
-    if (editor.getDocument().getRangeGuard(offset, offset) != null) return false;
+    if (editor.getDocument().getRangeGuard(offset, offset) != null) {
+      return false;
+    }
 
     return ArrayUtil.contains(DataFlavor.stringFlavor, transferFlavors);
   }
@@ -138,10 +144,13 @@ final class EditorTransferHandler extends TransferHandler {
   @Override
   protected @Nullable Transferable createTransferable(@NotNull JComponent c) {
     EditorImpl editor = getEditor(c);
-    String s = editor.getSelectionModel().getSelectedText();
-    if (s == null) return null;
-    int selectionStart = editor.getSelectionModel().getSelectionStart();
-    int selectionEnd = editor.getSelectionModel().getSelectionEnd();
+    SelectionModel selectionModel = editor.getSelectionModel();
+    String selectedText = selectionModel.getSelectedText();
+    if (selectedText == null) {
+      return null;
+    }
+    int selectionStart = selectionModel.getSelectionStart();
+    int selectionEnd = selectionModel.getSelectionEnd();
 
     // IJPL-235895 Drag-and-drop with mouse of code on its own spot makes the code disappear
     exportComponent = new WeakReference<>(c);
@@ -153,7 +162,7 @@ final class EditorTransferHandler extends TransferHandler {
     editor.setDraggedRange(editor.getDocument().createRangeMarker(selectionStart, selectionEnd));
     Transferable transferable = CopyAction.getSelection(editor);
     // IDEA-233073 Dragging text inside a JavaScript multi-line string replaces tabs with "\t"
-    return transferable == null ? new StringSelection(s) : transferable;
+    return transferable == null ? new StringSelection(selectedText) : transferable;
   }
 
   @Override
@@ -166,7 +175,9 @@ final class EditorTransferHandler extends TransferHandler {
     exportCanRemove = true;
     setDragImage(null);
 
-    if (data == null) return;
+    if (data == null) {
+      return;
+    }
 
     Component last = DnDManager.getInstance().getLastDropHandler();
 
