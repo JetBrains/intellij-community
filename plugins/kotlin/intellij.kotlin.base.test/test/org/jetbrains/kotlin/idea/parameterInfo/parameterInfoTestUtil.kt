@@ -32,13 +32,13 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * Returns the mock library of the parameter info tests of [testClass], or `null`.
- * When the test data root of [testClass] contains `Lib`, the library is compiled from its `sharedLib` directory.
- * The check reads the absolute path of the root.
+ * When the name of the test data root of [testClass] contains `Lib`, the library is compiled from its `sharedLib` directory.
+ * The check reads only the name, because the absolute path can contain `Lib` too, as in `~/Library` on macOS.
  */
 @TestOnly
 fun parameterInfoMockLibraryFacility(testClass: Class<*>): MockLibraryFacility? {
     val root = KotlinTestUtils.getTestsRoot(testClass)
-    return if (root.contains("Lib")) MockLibraryFacility(source = File("$root/sharedLib")) else null
+    return if (File(root).name.contains("Lib")) MockLibraryFacility(source = File("$root/sharedLib")) else null
 }
 
 /**
