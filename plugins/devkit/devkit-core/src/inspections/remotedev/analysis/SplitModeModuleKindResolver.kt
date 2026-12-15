@@ -116,7 +116,6 @@ internal object SplitModeModuleKindResolver {
       ownFacts = ownDependencyFacts,
       hasOwnExplicitFrontendDependency = directDependencyNames.any(::isExplicitFrontendDependency),
       hasOwnExplicitBackendDependency = directDependencyNames.any(::isExplicitBackendDependency),
-      hasOwnExplicitMonolithDependency = directDependencyNames.any(::isExplicitMonolithDependency),
     )
     return ModuleAnalysis(
       resolvedModuleKind = computeResolvedModuleKind(dependencyAnalysis),
@@ -126,27 +125,18 @@ internal object SplitModeModuleKindResolver {
 
   private fun computeResolvedModuleKind(dependencyAnalysis: DependencyAnalysis): ResolvedModuleKind {
     return when {
-      dependencyAnalysis.hasOwnExplicitMonolithDependency -> ResolvedModuleKind(
-        SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
-        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.MONOLITH, true),
-      )
       dependencyAnalysis.hasOwnMonolithEvidence -> ResolvedModuleKind(
         SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
-        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.MONOLITH, false),
+        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.MONOLITH),
       )
       dependencyAnalysis.hasMixedDependencies -> ResolvedModuleKind(
         SplitModeApiRestrictionsService.ModuleKind.MIXED,
         dependencyAnalysis.buildMixedReasoning(),
       )
-      dependencyAnalysis.hasOwnExplicitFrontendDependency -> dependencyAnalysis.resolveFrontendKind(true)
-      dependencyAnalysis.hasOwnExplicitBackendDependency -> ResolvedModuleKind(
-        SplitModeApiRestrictionsService.ModuleKind.BACKEND,
-        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.BACKEND, true),
-      )
-      dependencyAnalysis.hasOwnFrontendEvidence -> dependencyAnalysis.resolveFrontendKind(false)
+      dependencyAnalysis.hasOwnFrontendEvidence -> dependencyAnalysis.resolveFrontendKind()
       dependencyAnalysis.hasOwnBackendEvidence -> ResolvedModuleKind(
         SplitModeApiRestrictionsService.ModuleKind.BACKEND,
-        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.BACKEND, false),
+        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.BACKEND),
       )
       else -> ResolvedModuleKind(
         SplitModeApiRestrictionsService.ModuleKind.SHARED,
@@ -159,9 +149,8 @@ internal object SplitModeModuleKindResolver {
 private class DependencyAnalysis(
   private val analysisTarget: AnalysisTarget,
   private val ownFacts: DependencyFacts,
-  val hasOwnExplicitFrontendDependency: Boolean,
-  val hasOwnExplicitBackendDependency: Boolean,
-  val hasOwnExplicitMonolithDependency: Boolean,
+  private val hasOwnExplicitFrontendDependency: Boolean,
+  private val hasOwnExplicitBackendDependency: Boolean,
 ) {
   val hasOwnFrontendEvidence: Boolean = ownFacts.frontendEvidence != null
 
@@ -180,24 +169,21 @@ private class DependencyAnalysis(
 
   fun toEvidence(): ModuleKindEvidence {
     return ModuleKindEvidence(
-      hasOwnFrontendEvidence = hasOwnFrontendEvidence,
-      hasOwnBackendEvidence = hasOwnBackendEvidence,
       hasOwnExplicitFrontendDependency = hasOwnExplicitFrontendDependency,
       hasOwnExplicitBackendDependency = hasOwnExplicitBackendDependency,
-      hasOwnExplicitMonolithDependency = hasOwnExplicitMonolithDependency,
     )
   }
 
-  fun buildOwnReasoning(kind: SplitModeApiRestrictionsService.ModuleKind, explicitOnly: Boolean): ModuleKindReason {
-    return ModuleKindReason.OwnDependency(findOwnEvidence(kind, explicitOnly), isRpcMissing = false)
+  fun buildOwnReasoning(kind: SplitModeApiRestrictionsService.ModuleKind): ModuleKindReason {
+    return ModuleKindReason.OwnDependency(findOwnEvidence(kind), isRpcMissing = false)
   }
 
   /**
    * Resolves a frontend module to [SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND]
    * when it does not depend on `intellij.platform.rpc`.
    */
-  fun resolveFrontendKind(explicitOnly: Boolean): ResolvedModuleKind {
-    val evidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.FRONTEND, explicitOnly)
+  fun resolveFrontendKind(): ResolvedModuleKind {
+    val evidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.FRONTEND)
     val kind =
       if (hasOwnRpcEvidence) SplitModeApiRestrictionsService.ModuleKind.FRONTEND
       else SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND
@@ -206,8 +192,8 @@ private class DependencyAnalysis(
 
   fun buildMixedReasoning(): ModuleKindReason {
     return ModuleKindReason.MixedDependencies(
-      frontendEvidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.FRONTEND, explicitOnly = false),
-      backendEvidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.BACKEND, explicitOnly = false),
+      frontendEvidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.FRONTEND),
+      backendEvidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.BACKEND),
     )
   }
 
@@ -215,20 +201,7 @@ private class DependencyAnalysis(
     return ModuleKindReason.NoPlatformDependencies(analysisTarget)
   }
 
-  private fun findOwnEvidence(kind: SplitModeApiRestrictionsService.ModuleKind, explicitOnly: Boolean): KindEvidence? {
-    val dependencyInfo = ownFacts.evidence(kind) ?: return null
-    if (explicitOnly && !isExplicitDependency(kind, dependencyInfo.name)) {
-      return null
-    }
-    return KindEvidence(kind, dependencyInfo)
-  }
-
-  private fun isExplicitDependency(kind: SplitModeApiRestrictionsService.ModuleKind, dependencyName: String): Boolean {
-    return when (kind) {
-      SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> isExplicitFrontendDependency(dependencyName)
-      SplitModeApiRestrictionsService.ModuleKind.BACKEND -> isExplicitBackendDependency(dependencyName)
-      SplitModeApiRestrictionsService.ModuleKind.MONOLITH -> isExplicitMonolithDependency(dependencyName)
-      else -> false
-    }
+  private fun findOwnEvidence(kind: SplitModeApiRestrictionsService.ModuleKind): KindEvidence? {
+    return ownFacts.evidence(kind)?.let { KindEvidence(kind, it) }
   }
 }
