@@ -3,6 +3,8 @@
 
 package com.intellij.terminal.frontend.settings
 
+// @spec community/plugins/terminal/openspec/specs/start-directory/spec.md
+
 import com.intellij.application.options.colors.ColorAndFontOptions
 import com.intellij.execution.configuration.EnvironmentVariablesTextFieldWithBrowseButton
 import com.intellij.ide.DataManager

@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.action
 
+// @spec community/plugins/terminal/openspec/specs/start-directory/spec.md
+
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnAction

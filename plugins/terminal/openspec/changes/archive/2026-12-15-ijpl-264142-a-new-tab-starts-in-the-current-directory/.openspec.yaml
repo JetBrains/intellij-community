@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-15
+skip_specs: true
+x-topic: toolwindow

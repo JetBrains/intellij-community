@@ -1,5 +1,7 @@
 package com.intellij.terminal.frontend.toolwindow.impl
 
+// @spec community/plugins/terminal/openspec/specs/start-directory/spec.md
+
 import com.intellij.codeWithMe.ClientId
 import com.intellij.codeWithMe.asContextElement
 import com.intellij.diagnostic.rethrowControlFlowException
@@ -146,6 +148,7 @@ internal fun ContentManager.getTerminalTabs(): List<TerminalToolWindowTab> {
  * The current directory of the Reworked terminal tab in [content]: the directory of the running process, else the
  * requested directory. For a pending tab, it is the stored directory.
  * Returns `null` for a Classic tab, because its directory takes up to 2 s to get.
+ * See decision 2026-12-15-ijpl-264142-a-new-tab-starts-in-the-current-directory, D3.
  */
 @RequiresEdt
 internal fun getTerminalCurrentDirectory(content: Content): String? {
@@ -164,7 +167,7 @@ internal fun getTerminalCurrentDirectory(tab: TerminalToolWindowTab): String? {
 
 /**
  * The working directory of a new tab in [contentManager]: the current directory of its selected tab, see
- * [getTerminalCurrentDirectory].
+ * [getTerminalCurrentDirectory] and decision 2026-12-15-ijpl-264142-a-new-tab-starts-in-the-current-directory, D1.
  * Returns `null` when [TerminalOptionsProvider.openNewTabInCurrentDirectory] is off, when no tab is selected, or when
  * the directory is unknown. Then the Start directory applies.
  */
