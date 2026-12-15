@@ -16,7 +16,6 @@ import com.intellij.openapi.editor.impl.EditorDocumentPriorities
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkGap
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkItem
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLine
@@ -27,6 +26,7 @@ import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceIterator
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.codeFileName
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.createLanguageHighlighter
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.lexesHunkCode
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
@@ -59,7 +59,7 @@ import org.jetbrains.annotations.TestOnly
  * Until the new job ends, the whole text is one plain piece without keys.
  * The job applies its pieces on the EDT only when no later call has cancelled it.
  * The highlighter starts no job and keeps the one plain piece in these cases:
- * the file name is null, the text has more than [FileSizeLimit.getDefaultIntellisenseLimit] characters,
+ * the file name is null, the text is above the limit of [lexesHunkCode],
  * or the file type has no language highlighter.
  */
 @ApiStatus.Internal
@@ -126,7 +126,7 @@ class PatchViewerHighlighter(
     pieces = PieceListBuilder(scheme).apply { addGap(0, text.length) }.pieces
     fontFamilies = emptySet()
     val fileName = fileName ?: return
-    if (text.length > FileSizeLimit.getDefaultIntellisenseLimit()) return
+    if (!lexesHunkCode(text)) return
     job = cs.launch(Dispatchers.Default) {
       val highlighter = readAction { createLanguageHighlighter(project, scheme, fileName) } ?: return@launch
       val pieces = buildPieces(text, scheme, highlighter)

@@ -14,7 +14,6 @@ import com.intellij.openapi.editor.impl.EditorDocumentPriorities
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLineKind
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkSection
@@ -22,6 +21,7 @@ import com.intellij.platform.vcs.patch.shared.highlighting.hunk.LanguageHighligh
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceIterator
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceStyle
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.lexesHunkCode
 import com.intellij.platform.vcs.patch.shared.highlighting.syntax.PatchSyntaxHighlighter
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.platform.vcs.patch.lang.lexer.PatchLexer
@@ -59,7 +59,7 @@ import java.util.IdentityHashMap
  * The lexer state does not go from one hunk to the next, because the gap between them can open or close a comment.
  *
  * Two size gates apply.
- * Above [FileSizeLimit.getDefaultIntellisenseLimit] characters (2.5 MB by default), the highlighter does not lex the
+ * Above the limit of [lexesHunkCode] (2.5 MB by default), the highlighter does not lex the
  * code in the hunks. The structure colors and the line backgrounds stay.
  * Above `FileSizeLimit.getContentLoadLimit("patch")` characters (20 MB by default), the editor does not use this
  * highlighter: the Large File Editor shows the file without colors.
@@ -264,7 +264,7 @@ class PatchEditorHighlighter(
     }
     val oldText = this.text
     val oldSegments = if (reuse) segments else emptyList()
-    val withLanguage = text.length <= FileSizeLimit.getDefaultIntellisenseLimit()
+    val withLanguage = lexesHunkCode(text)
     val delta = if (event == null) 0 else event.newLength - event.oldLength
     val change = event?.takeIf {
       oldSegments.isNotEmpty() && withLanguage == this.withLanguage && oldText.length + delta == text.length

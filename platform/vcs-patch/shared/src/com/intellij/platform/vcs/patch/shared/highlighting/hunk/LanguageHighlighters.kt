@@ -10,6 +10,7 @@ import com.intellij.openapi.editor.highlighter.EditorHighlighter
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.util.PathUtil
 
 /**
@@ -61,3 +62,9 @@ internal fun createLanguageHighlighter(project: Project?, scheme: EditorColorsSc
 
 /** Returns the last segment of [path], the name that gives the file type of the code, or null for a null or empty name. */
 internal fun codeFileName(path: String?): String? = path?.let { PathUtil.getFileName(it) }?.takeIf { it.isNotEmpty() }
+
+/**
+ * Returns true when the code in the hunks of [text] gets the colors of its language.
+ * Above [FileSizeLimit.getDefaultIntellisenseLimit] characters (2.5 MB by default), the hunk lines keep only their patch colors.
+ */
+internal fun lexesHunkCode(text: CharSequence): Boolean = text.length <= FileSizeLimit.getDefaultIntellisenseLimit()
