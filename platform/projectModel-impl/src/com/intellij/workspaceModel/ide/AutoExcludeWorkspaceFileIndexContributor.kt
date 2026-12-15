@@ -26,10 +26,7 @@ internal class AutoExcludeWorkspaceFileIndexContributor : WorkspaceFileIndexCont
     get() = ProjectRootEntity::class.java
 
   override fun registerFileSets(entity: ProjectRootEntity, registrar: WorkspaceFileSetRegistrar, storage: EntityStorage) {
-    val directories = Registry.get("ide.workspace.model.relative.paths.to.exclude.automatically").asString()
-      .split(";").map { it.trim() }.filter { it.isNotEmpty() && it != "." }
-
-    registerExcludedRoots(directories.map { entity.root.append(it) }, entity, registrar)
+    registerExcludedRoots(autoExcludedRelativePaths().map { entity.root.append(it) }, entity, registrar)
   }
 }
 
@@ -42,13 +39,20 @@ internal class AutoExcludeInContentRootsWorkspaceFileIndexContributor : Workspac
     get() = listOf(DependencyDescription.OnParent(ModuleEntity::class.java) { it.contentRoots.asSequence() })
 
   override fun registerFileSets(entity: ContentRootEntity, registrar: WorkspaceFileSetRegistrar, storage: EntityStorage) {
-    val directories = Registry.get("ide.workspace.model.relative.paths.to.exclude.automatically").asString()
-      .split(";").map { it.trim() }.filter { it.isNotEmpty() && it != "." }
-
     if (entity.module.type?.name != "JAVA_MODULE") { // There can be too many java modules in a project. Also, java projects should be covered by ProjectRootEntity
-      registerExcludedRoots(directories.map { entity.url.append(it) }, entity, registrar)
+      registerExcludedRoots(autoExcludedRelativePaths().map { entity.url.append(it) }, entity, registrar)
     }
   }
+}
+
+/**
+ * The paths that the file index excludes below each project root and each content root with no setting of the user,
+ * relative to that root. The registry key `ide.workspace.model.relative.paths.to.exclude.automatically` holds them.
+ */
+@ApiStatus.Internal
+fun autoExcludedRelativePaths(): List<String> {
+  return Registry.get("ide.workspace.model.relative.paths.to.exclude.automatically").asString()
+    .split(";").map { it.trim() }.filter { it.isNotEmpty() && it != "." }
 }
 
 /**
