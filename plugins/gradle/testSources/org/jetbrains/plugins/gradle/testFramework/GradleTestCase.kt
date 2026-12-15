@@ -20,9 +20,9 @@ import org.jetbrains.plugins.gradle.testFramework.projectInfo.simpleJavaProjectI
 import java.nio.file.Path
 
 @TestApplication
-abstract class GradleTestCase {
-
-  val gradleVersion: GradleVersion = GradleVersion.current()
+abstract class GradleTestCase(
+  val gradleVersion: GradleVersion = GradleVersion.current(),
+) {
 
   val testPath: Path by tempPathFixture()
 
@@ -52,7 +52,7 @@ abstract class GradleTestCase {
   suspend fun deleteProject(projectInfo: GradleProjectInfo): Unit =
     projectInfo.deleteProject(testPath)
 
-  fun assertProjectState(project: Project, vararg projectsInfo: GradleProjectInfo): Unit =
+  open fun assertProjectState(project: Project, vararg projectsInfo: GradleProjectInfo): Unit =
     assertProjectState(project, testPath, *projectsInfo)
 
   fun projectInfo(
