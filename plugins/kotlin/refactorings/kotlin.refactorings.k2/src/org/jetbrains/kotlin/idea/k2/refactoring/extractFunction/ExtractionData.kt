@@ -70,6 +70,9 @@ data class ExtractionData(
 
     override val commonParent: KtElement = PsiTreeUtil.findCommonParent(physicalElements) as KtElement
 
+    /** The declarations that the references of the code resolve to, which keep the reference in [targetKey] until [dispose]. */
+    private val markedDeclarations = ArrayList<PsiElement>()
+
     init {
         analyze(commonParent) {
             encodeReferences(true, { expr -> expr.smartCastInfo != null }) { physicalRef ->
@@ -79,6 +82,7 @@ data class ExtractionData(
                     //if this resolves to the receiver, then retrieve corresponding callable
                     ?: ((resolve as? KtTypeReference)?.parent as? KtCallableDeclaration)?.takeIf { it.receiverTypeReference == resolve }
                 declaration?.putCopyableUserData(targetKey, physicalRef)
+                declaration?.let { markedDeclarations += it }
                 declaration?.let { ResolveResult<PsiElement, KtReferenceExpression>(physicalRef, declaration, declaration, physicalRef) }
             }
         }
@@ -92,6 +96,9 @@ data class ExtractionData(
                     if (!e.isValid) return@runReadAction
                     e.forEachDescendantOfType<KtSimpleNameExpression> { it.putCopyableUserData(targetKey, null) }
                 }
+            }
+            runReadAction {
+                markedDeclarations.filter { it.isValid }.forEach { it.putCopyableUserData(targetKey, null) }
             }
         }
     }

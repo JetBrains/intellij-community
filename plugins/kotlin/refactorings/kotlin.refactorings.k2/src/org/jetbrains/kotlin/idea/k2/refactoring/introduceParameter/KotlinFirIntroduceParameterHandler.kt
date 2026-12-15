@@ -669,21 +669,27 @@ open class KotlinFirIntroduceLambdaParameterHandler(
             onFinish: (ExtractionResult) -> Unit
         ) {
             val lambdaExtractionDescriptor = descriptorWithConflicts.descriptor
-            if (!ExtractionTarget.FAKE_LAMBDALIKE_FUNCTION.isAvailable(lambdaExtractionDescriptor)) {
-                showErrorHint(
-                    project,
-                    editor,
-                    KotlinBundle.message("error.text.can.t.introduce.lambda.parameter.for.this.expression"),
-                    INTRODUCE_LAMBDA_PARAMETER
-                )
-                return
-            }
+            // The engine disposes the extraction data only in onFinish, which the dialog does not call: its marks would stay on the PSI.
+            try {
+                if (!ExtractionTarget.FAKE_LAMBDALIKE_FUNCTION.isAvailable(lambdaExtractionDescriptor)) {
+                    showErrorHint(
+                        project,
+                        editor,
+                        KotlinBundle.message("error.text.can.t.introduce.lambda.parameter.for.this.expression"),
+                        INTRODUCE_LAMBDA_PARAMETER
+                    )
+                    return
+                }
 
-            val dialog = createDialog(project, editor, lambdaExtractionDescriptor)
-            if (isUnitTestMode()) {
-                dialog.performRefactoring()
-            } else {
-                dialog.showAndGet()
+                val dialog = createDialog(project, editor, lambdaExtractionDescriptor)
+                if (isUnitTestMode()) {
+                    dialog.performRefactoring()
+                } else {
+                    dialog.showAndGet()
+                }
+            }
+            finally {
+                lambdaExtractionDescriptor.extractionData.dispose()
             }
         }
     }
