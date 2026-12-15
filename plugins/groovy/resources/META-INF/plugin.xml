@@ -613,7 +613,8 @@
 
     <applicationService serviceImplementation="org.jetbrains.plugins.groovy.settings.GroovyApplicationSettings"/>
     <applicationService serviceInterface="org.jetbrains.plugins.groovy.dsl.DslErrorReporter"
-                        serviceImplementation="org.jetbrains.plugins.groovy.dsl.DslErrorReporterImpl"/>
+                        serviceImplementation="org.jetbrains.plugins.groovy.dsl.DslErrorReporterImpl"
+                        open="true"/>
 
     <!-- Groovy language -->
     <lang.syntaxHighlighterFactory language="Groovy"
