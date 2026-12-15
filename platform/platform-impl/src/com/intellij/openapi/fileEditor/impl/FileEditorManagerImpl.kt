@@ -490,7 +490,7 @@ open class FileEditorManagerImpl(
     }
 
     // updates tabs names
-    connection.subscribe(VirtualFileManager.VFS_CHANGES, MyVirtualFileListener())
+    connection.subscribe(VirtualFileManager.VFS_CHANGES_BG, MyVirtualFileListener())
 
     // Extends/cuts number of opened tabs. Also updates the location of tabs.
     connection.subscribe(UISettingsListener.TOPIC, workspaceManager.createUiSettingsListener(this))
