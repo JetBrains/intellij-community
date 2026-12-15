@@ -78,6 +78,8 @@ sealed interface SwitcherRpcDto {
     val foregroundTextColorId: ColorId?,
     val backgroundColorId: ColorId?,
     val virtualFileId: VirtualFileId,
+    /** The position in the workspace history, oldest first, in a reply to FetchFiles. */
+    val workspaceOrder: Int? = null,
   ) : SwitcherRpcDto
 }
 

@@ -246,10 +246,6 @@ internal class WorkspaceFileEditorManagerImpl(
 
   internal fun getSelectionHistoryList(): Collection<Pair<VirtualFile, EditorWindow>> = tree.getSelectionHistoryList()
 
-  internal fun removeSelectionRecord(file: VirtualFile, window: EditorWindow) {
-    tree.removeSelectionRecord(file, window)
-  }
-
   /** Opens the restored [openedFiles] in [window] at the startup. */
   @RequiresEdt
   internal fun openTabsOnStartup(window: EditorWindow, requestFocus: Boolean, windowAdded: suspend () -> Unit, openedFiles: List<TabToOpenOnStartup>) {
@@ -578,8 +574,9 @@ internal class WorkspaceFileEditorManagerImpl(
     }
 
   override fun getTabSelectionHistory(): List<kotlin.Pair<EditorWindow, EditorComposite>> {
-    val history = tree.getSelectionHistoryList()
-    return history.mapNotNull { (file, window) -> window.getComposite(file)?.let { window to it } }
+    return tree.selectionHistory.getHistory().mapNotNull { (project, file, window) ->
+      window.getComposite(project, file)?.let { window to it }
+    }
   }
 }
 

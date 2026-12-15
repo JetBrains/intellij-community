@@ -133,7 +133,7 @@ internal class ProjectEditorTree(
             return@flatMapLatest emptyFlow()
           }
 
-          editorWindow.currentCompositeFlow.filterNotNull().map { it.file to editorWindow }
+          editorWindow.currentCompositeFlow.filterNotNull().map { SelectionHistory.Entry(it.project, it.file, editorWindow) }
         }
         .collect { item ->
           // addRecord not in EDT and do not depend on file editor creation
@@ -351,12 +351,13 @@ internal class ProjectEditorTree(
     return if (dockContainer is DockableEditorTabbedContainer) dockContainer.splitters else mainSplitters
   }
 
-  fun getSelectionHistory(): List<Pair<VirtualFile, EditorWindow>> = selectionHistory.getHistory().map { Pair(it.first, it.second) }
+  fun getSelectionHistory(): List<Pair<VirtualFile, EditorWindow>> = getSelectionHistoryList().map { Pair(it.first, it.second) }
 
-  fun getSelectionHistoryList(): Collection<kotlin.Pair<VirtualFile, EditorWindow>> = selectionHistory.getHistory()
+  fun getSelectionHistoryList(): Collection<kotlin.Pair<VirtualFile, EditorWindow>> =
+    selectionHistory.getHistory().mapTo(LinkedHashSet()) { it.file to it.window }
 
-  fun removeSelectionRecord(file: VirtualFile, window: EditorWindow) {
-    selectionHistory.removeRecord(file, window)
+  fun removeSelectionRecord(project: Project, file: VirtualFile, window: EditorWindow) {
+    selectionHistory.removeRecord(project, file, window)
   }
 
   /** Opens the restored [openedFiles] in [window] at the startup. The manager counts the change of the open file set. */
@@ -387,7 +388,7 @@ internal class ProjectEditorTree(
     }
 
     tabToSelect?.let {
-      selectionHistory.addRecord(it.composite.file to window)
+      selectionHistory.addRecord(SelectionHistory.Entry(it.composite.project, it.composite.file, window))
     }
   }
 
@@ -396,7 +397,7 @@ internal class ProjectEditorTree(
   fun restoredTabAdded(window: EditorWindow, tab: TabInfo) {
     val composite = tab.composite
     window.owner.afterFileOpen(file = composite.file)
-    selectionHistory.addRecord(composite.file to window)
+    selectionHistory.addRecord(SelectionHistory.Entry(composite.project, composite.file, window))
 
     composite.coroutineScope.launch {
       StartupUiGate.awaitEditorsShown()

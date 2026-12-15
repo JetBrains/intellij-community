@@ -2,37 +2,40 @@
 package com.intellij.openapi.fileEditor.workspace.impl
 
 import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
 
-/** The recent pairs of a file and a window in one tree. */
+/** The most recent selections in one tree. Two projects can show the same file in the same window. */
 internal class SelectionHistory {
-  private val history: ObjectLinkedOpenHashSet<kotlin.Pair<VirtualFile, EditorWindow>> = ObjectLinkedOpenHashSet<kotlin.Pair<VirtualFile, EditorWindow>>()
+  data class Entry(val project: Project, val file: VirtualFile, val window: EditorWindow)
+
+  private val history = ObjectLinkedOpenHashSet<Entry>()
 
   @Synchronized
-  fun addRecord(entry: kotlin.Pair<VirtualFile, EditorWindow>) {
+  fun addRecord(entry: Entry) {
     history.addAndMoveToFirst(entry)
   }
 
   @Synchronized
-  fun removeRecord(file: VirtualFile, window: EditorWindow) {
-    history.remove(file to window)
+  fun removeRecord(project: Project, file: VirtualFile, window: EditorWindow) {
+    history.remove(Entry(project, file, window))
   }
 
   @Synchronized
-  fun getHistory(): Collection<kotlin.Pair<VirtualFile, EditorWindow>> {
-    val copy = LinkedHashSet<kotlin.Pair<VirtualFile, EditorWindow>>()
+  fun getHistory(): Collection<Entry> {
+    val copy = LinkedHashSet<Entry>()
     var modified = false
-    for (pair in history) {
-      val editorWindow = pair.second
+    for (entry in history) {
+      val editorWindow = entry.window
       if (editorWindow.files().none()) {
         editorWindow.owner.windows().firstOrNull()?.takeIf { it.files().any() }?.let {
-          copy.add(pair.first to it)
+          copy.add(entry.copy(window = it))
         }
         modified = true
       }
       else {
-        copy.add(pair)
+        copy.add(entry)
       }
     }
     if (modified) {

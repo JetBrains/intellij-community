@@ -224,7 +224,7 @@ internal class UiBuilder(
       return
     }
     for (composite in composites) {
-      tree.removeSelectionRecord(composite.file, window)
+      tree.removeSelectionRecord(composite.project, composite.file, window)
     }
     window.tabbedPane.editorTabs.removeAllTabs()
 

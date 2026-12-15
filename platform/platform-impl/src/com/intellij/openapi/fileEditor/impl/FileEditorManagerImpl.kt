@@ -2077,10 +2077,6 @@ open class FileEditorManagerImpl(
   @ApiStatus.Internal
   fun getSelectionHistoryList(): Collection<kotlin.Pair<VirtualFile, EditorWindow>> = workspaceManager.getSelectionHistoryList()
 
-  internal fun removeSelectionRecord(file: VirtualFile, window: EditorWindow) {
-    workspaceManager.removeSelectionRecord(file, window)
-  }
-
   override fun refreshIcons() {
     if (!initJob.isCompleted) {
       return

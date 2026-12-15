@@ -234,9 +234,9 @@ open class EditorsSplitters internal constructor(
   internal val treeComponent: JComponent?
     get() = tree.component
 
-  /** Removes the record of [file] in [window] from the selection history of the tree. */
-  internal fun removeSelectionRecord(file: VirtualFile, window: EditorWindow) {
-    tree.removeSelectionRecord(file, window)
+  /** Removes the record of [composite] in [window] from the selection history of the tree. */
+  internal fun removeSelectionRecord(composite: EditorComposite, window: EditorWindow) {
+    tree.removeSelectionRecord(composite.project, composite.file, window)
   }
 
   /** The editor dock container of the main splitters of the tree. */

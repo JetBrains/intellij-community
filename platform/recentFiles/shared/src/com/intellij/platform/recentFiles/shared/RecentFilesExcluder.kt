@@ -21,7 +21,7 @@ interface RecentFilesExcluder {
 
 @ApiStatus.Internal
 fun isAllowedInRecentFilesModel(project: Project, fileKind: RecentFileKind, file: VirtualFile): Boolean {
-  return file.isValid &&
+  return file.isValid && !file.isDirectory &&
          (file !is IdeDocumentHistoryImpl.OptionallyIncluded || file.isIncludedInDocumentHistory(project)) &&
          RecentFilesExcluder.EP_NAME.findFirstSafe { ext ->
            when (fileKind) {

@@ -6,10 +6,8 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.platform.recentFiles.frontend.Switcher.SwitcherPanel
 import com.intellij.platform.recentFiles.frontend.model.FrontendRecentFilesModel
-import com.intellij.platform.recentFiles.shared.FileSwitcherApi
 import com.intellij.platform.recentFiles.shared.RecentFilesCoroutineScopeProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,12 +61,7 @@ private suspend fun createAndShow(
   project: Project,
 ): SwitcherPanel {
   val parameters = SwitcherLaunchEventParameters(eventCollector?.initialEvent)
-  val remoteApi = FileSwitcherApi.getInstance()
-  val frontendModels = LinkedHashMap<Project, FrontendRecentFilesModel>()
-  // the frame shows the editors of each of its projects
-  for (frameProject in IdeFrameGuests.frameProjectsOf(project)) {
-    frontendModels[frameProject] = FrontendRecentFilesModel.getInstanceAsync(frameProject)
-  }
+  val frontendModel = FrontendRecentFilesModel.getInstanceAsync(project)
 
   // IJPL-242053
   return withContext(Dispatchers.UiWithModelAccess) {
@@ -77,7 +70,6 @@ private suspend fun createAndShow(
                   launchParameters = parameters,
                   alreadyReleasedKeys = eventCollector?.getKeyReleaseEventsSoFar(),
                   onlyEditedFiles = onlyEditedFiles,
-                  frontendModels = frontendModels,
-                  remoteApi = remoteApi)
+                  frontendModel = frontendModel)
   }
 }

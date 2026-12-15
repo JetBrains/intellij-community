@@ -20,13 +20,12 @@ Date: 2026-09-21
 
 ## Summary
 
-Recent Files keeps the list of the files that the user opened or changed in a project. A popup shows
+Recent Files lists the files that the user opened or changed in a workspace. A popup shows
 the list, and the user opens a file from it. The `Switcher` action opens the quick popup with
 `Ctrl+Tab`. The `Recent Files` action opens the full popup with `Ctrl+E`.
 
-The feature has two parts. The model reads the editor history of the project and builds the
-presentation of each file. The user interface shows the popup and sends the user commands back. The
-two parts can run in different processes, and one contract connects them.
+Each project supplies the files and their presentation. The frontend builds one list for the workspace, the newest event first.
+The popup sends each command to the project that owns the row. The two parts can run in different processes.
 
 The product mode of the process decides the placement. A monolith session runs both parts in one
 process. A remote development session runs the model on the backend and the user interface on the
@@ -94,7 +93,7 @@ Exactly one process of a session hosts the model. The product mode decides which
 - The `RECENTLY_EDITED` kind holds the changed files of the document history.
 - The `RECENTLY_OPENED` kind holds the editor history and the open files.
 - The `RECENTLY_OPENED_UNPINNED` kind holds the short list for the quick popup.
-- A file must appear in a list one time only.
+- The full popup must show each file only once.
 - A directory must never appear in a list.
 
 Rules for the `RECENTLY_OPENED` kind:
@@ -104,11 +103,12 @@ Rules for the `RECENTLY_OPENED` kind:
 
 Rules for the `RECENTLY_OPENED_UNPINNED` kind:
 
-- The model must use the editor selection history of the user interface when it holds two files or more.
-- The model must otherwise cut the editor history down to the number of visible tool windows.
-  The two columns of the quick popup then have a similar height.
-- The user interface must read the `RECENTLY_OPENED` kind when the unpinned kind holds one file or none.
-  It must keep the unpinned kind when that one file has several open editors.
+- The quick popup must use the tab selection history of the workspace, most recent first.
+- With visible tabs, it must keep a row for each tab. With hidden tabs, it must show each file once.
+- With one row or fewer, it must add the other files from the opened list.
+- With a tab limit of 1, it must show the opened list, and the delete key must hide the file in that list.
+  [@test] ../tests/testSrc/com/intellij/platform/recentFiles/frontend/WorkspaceRecentFilesModelTest.kt
+- The limit of 30 rows applies to the whole workspace.
 
 ### Membership rules
 
@@ -118,6 +118,9 @@ Rules for the `RECENTLY_OPENED_UNPINNED` kind:
 - A `recentFiles.excluder` extension can keep a file out of the edited kind, of the opened kinds, or of both.
   [@test] ../tests/testSrc/com/intellij/platform/recentFiles/backend/RecentFilesDistributedModelTest.kt
 - The model and the user interface must apply the same membership rules.
+- A file that the user hid from the edited kind must come back after the next change of the file.
+  An event of the model alone must keep the file hidden.
+  [@test] ../tests/testSrc/com/intellij/platform/recentFiles/frontend/WorkspaceRecentFilesModelTest.kt
 
 ### Order and size
 
@@ -125,8 +128,15 @@ Rules for the `RECENTLY_OPENED_UNPINNED` kind:
 - An update must keep the position of the file, except when the request asks for the top.
 - The model must keep a buffer per kind. The size comes from the editor history stack size.
 - The buffer size must stay between 100 and 1000 files.
-- The user interface must send at most 30 files of its editor selection history.
-- The model must build at most 30 files for the unpinned kind.
+- The frontend must order the rows of all projects of the workspace by their last event, the newest first.
+  A local add, an `ItemsAdded` and an `ItemsUpdated` that puts the file on top are such events.
+- Each such event must give its file a newer order than every known order. The projects of a workspace share this order.
+- The echo of a local add must keep the order of the add.
+- A reply to `FetchFiles` must keep the position in the workspace history that the backend sends.
+- A presentation update must keep the workspace order.
+- The frontend must use the editor history for opened files and the document history for edits only for files that no event placed.
+  [@test] ../tests/testSrc/com/intellij/platform/recentFiles/frontend/WorkspaceRecentFilesModelTest.kt
+- The frontend must send each project only its own files from the first 30 tabs.
 
 ### Presentation of a file
 
@@ -181,7 +191,7 @@ The user interface reports its own events to the model:
 - The user interface must add a file that the user types in to the edited kind.
   It must wait for a quiet period, so one burst of typing sends one file.
 - The `switcher.typing.debounce.interval.ms` registry key sets the quiet period.
-  The user interface reads the key one time, at the start of the process.
+  Each workspace reads the key when its listener starts. Typing in another workspace must keep the pending edit.
 
 ### Rehighlighting
 
@@ -232,10 +242,12 @@ title `Recent Files`. The user interface keeps one popup per project and closes 
 - The popup must show the status text of the selected file in a strip at the bottom.
   The strip stays empty when the user selects more than one file.
 - The full popup must allow a selection of several files. The quick popup must allow one file.
-- The popup must list the recent files of every project of the frame that shows its project.
-  A frame guest is a project without a frame of its own, see `WindowManagerEx.getFrameGuests`.
-- The files of the project of the popup come first, then the files of the other projects of the frame.
-- A file that two projects of the frame hold must appear one time, in the row of the first project.
+- The popup must show one list for the workspace, most recent first.
+  A change of focus alone must keep the order.
+- The full popup must show a shared file once. The most recent eligible project owns the row.
+- The popup must select the second row if the first row shows the active tab and another row exists.
+  Otherwise, it must select the first row of a nonempty list.
+  [@test] ../tests/testSrc/com/intellij/platform/recentFiles/frontend/WorkspaceRecentFilesModelTest.kt
 - The left arrow key and the right arrow key must move the focus between the two columns.
 - The empty file list must show `No recent files`. The empty tool window list must show `No tool windows`.
 
@@ -296,7 +308,7 @@ stays open. This difference sets the behavior of the other keys:
 - The popup must open every file of a right split selection in one new split.
 - The popup must not replace a preview tab with the file that it opens.
 - The popup must do nothing for a row whose file is no longer valid.
-- The popup must open a file in the project whose list holds the row, and make that project the active project of the frame.
+- The popup must open a file in the project that owns the row and activate that project.
 - The delete key must close the editors of the file in that project, and hide the file in the list of that project.
 - The popup must activate a tool window when the user selects a row of the left column.
 
@@ -327,7 +339,13 @@ The contract carries four events:
 
 - `ItemsUpdated` carries a flag. The flag asks the user interface to move the files to the top.
 - `FetchMetadata` carries a flag. The flag asks the model to add an unknown file to the list.
-- The user interface must subscribe to the three kinds before it asks for the first list.
+- The frontend must subscribe to all three kinds for a project before it asks for the first list.
+- A reset must clear only the specified kind of the source project.
+- A reset must keep the files that the frontend added itself. `ItemsRemoved` and a hide still remove them.
+  A new subscription gets the old events again, also an old reset, so the reset can come after a newer add.
+  [@test] ../tests/testSrc/com/intellij/platform/recentFiles/frontend/WorkspaceRecentFilesModelTest.kt
+- When a member leaves, the frontend must stop its subscriptions and discard its rows.
+- A reply to `FetchFiles` can include the position of each file in the workspace history.
 - The model must preload the editor history before it answers the first request.
 
 ## Error Handling
@@ -336,8 +354,7 @@ The contract carries four events:
 - A dropped connection must not stop the user interface. It must subscribe again.
 - A light session shows no path text, because the session has no file name index.
   Every other field of the row stays correct.
-- The user interface must show a file that the model removed as a row with the text `deleted file`.
-- The user interface must show a file that is no longer valid as a row with the text `invalidated file`.
+- The popup must omit invalid files and files that the user removed.
 - The model must stay inactive in a unit test, unless the test starts the model itself.
   The virtual file system listener and the daemon listener do nothing in a test.
 
@@ -345,8 +362,8 @@ The contract carries four events:
 
 - The test module is `intellij.platform.recentFiles.tests`. Its production module is
   `intellij.platform.recentFiles`, so a test can read the internal model API.
-- The unit test starts both models in one process and connects them by hand. It sets no product
-  mode, and it does not use the remote contract.
+- The unit tests start both models in one process. They use a test implementation of the remote contract to check reconnection.
+- The workspace tests subscribe to the editor events directly in headless mode.
 - A user interface test needs a running IDE. The remote driver runs it, not the unit test runner.
   The directory `tests/remote-driver-tests/test/com/intellij/driver/tests/idea/platform/ui/recentFiles`
   holds more of them.
@@ -363,9 +380,7 @@ The contract carries four events:
 - The path text cache keeps the answer on the file for the life of the file. A new file with the same
   name does not make the path text of the older file appear.
 - The popup builds the left column one time. The checkbox cannot make the column appear or disappear.
-- The texts `deleted file` and `invalidated file` are not in a bundle, so they stay in English.
-- No unit test sets a product mode. The light path and the remote contract have no unit test.
-  The remote driver suite covers the split pair and the monolith only.
+- The unit tests simulate a light session that gains a backend. The remote driver suite covers the split pair and the monolith only.
 - The old popup reads the process flags, and not the current product mode. A process that changes
   its product mode keeps the choice that it made at the start.
 - The events of the model reach a slow consumer as a gap in the list. The user interface cannot learn

@@ -873,7 +873,7 @@ class EditorWindow internal constructor(
           logReadmeClosedIn(wasOpenedMillis)
         }
 
-        owner.removeSelectionRecord(file = file, window = this)
+        owner.removeSelectionRecord(composite, this)
         workspaceManager.tabUiPublisher?.tabClosed(composite)
         owner.afterFileClosed(file)
       }

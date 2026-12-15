@@ -114,7 +114,7 @@ private fun ProjectEditorTree.showTabInWindow(
     if (!isNewEditor && request.fileEntry != null) {
       window.owner.afterFileOpen(file)
     }
-    selectionHistory.addRecord(file to window)
+    selectionHistory.addRecord(SelectionHistory.Entry(project, file, window))
     composite
   }
 }

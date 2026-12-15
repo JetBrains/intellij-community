@@ -47,18 +47,32 @@ internal fun closeToolWindow(
   ?: window.window.hide()
 }
 
-internal fun openEditorForFile(
+internal fun initialFileIndex(first: SwitcherVirtualFile, size: Int): Int {
+  if (size < 2) return 0
+  val manager = WorkspaceFileEditorManager.getInstance(first.project)
+  val selected = manager.selectedComposite ?: return 0
+  if (selected.project !== first.project || selected.file != first.virtualFile) return 0
+  return if (first.editorWindow == null || first.editorWindow === manager.windowOf(selected)) 1 else 0
+}
+
+internal fun openEditorForFiles(values: List<SwitcherVirtualFile>, mode: FileEditorManagerImpl.OpenMode) {
+  for ((project, rows) in values.groupBy { it.project }) {
+    openEditorForFile(rows, mode, project)
+  }
+}
+
+private fun openEditorForFile(
   values: List<SwitcherVirtualFile>,
   defaultMode: FileEditorManagerImpl.OpenMode,
   project: Project,
 ) {
   IdeFocusManager.getInstance(project).doWhenFocusSettlesDown(
     {
-      // a frame shows the editors of its active project, so a file of a frame guest needs its project in front
+      if (project.isDisposed) return@doWhenFocusSettlesDown
       (WindowManager.getInstance() as? WindowManagerEx)?.setActiveProject(project)
       val manager = FileEditorManager.getInstance(project) as FileEditorManagerImpl
       val plan = values.mapNotNull { value ->
-        val file = value.virtualFile?.takeIf { it.isValid } ?: return@mapNotNull null
+        val file = value.virtualFile.takeIf { it.isValid } ?: return@mapNotNull null
         val mode = RecentFilesNavigator.EP_NAME.computeSafeIfAny { it.getEditorOpenOptions(project, file) } ?: defaultMode
         Triple(value, file, mode)
       }
@@ -100,8 +114,10 @@ internal fun openEditorForFile(
   )
 }
 
-internal fun closeEditorForFile(selectedFile: SwitcherVirtualFile, project: Project): Boolean {
-  val virtualFile = selectedFile.virtualFile ?: return true
+internal fun closeEditorForFile(selectedFile: SwitcherVirtualFile): Boolean {
+  val project = selectedFile.project
+  if (project.isDisposed) return false
+  val virtualFile = selectedFile.virtualFile
   val fileEditorManager = FileEditorManager.getInstance(project) as FileEditorManagerImpl
 
   val maybePreservedItemWindow = selectedFile.editorWindow
@@ -109,6 +125,7 @@ internal fun closeEditorForFile(selectedFile: SwitcherVirtualFile, project: Proj
   if (window == null) {
     // the tabs of the file in the splitters of the current window
     val composites = WorkspaceFileEditorManager.getInstance(project).currentWindow?.owner?.getAllComposites(virtualFile).orEmpty()
+      .filter { it.project === project }
     fileEditorManager.closeBlocking(EditorCloseRequest.Composites(composites, EditorClosePurpose.PROGRAM, moveFocus = false))
   }
   else {

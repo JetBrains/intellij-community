@@ -8,6 +8,7 @@ import com.intellij.ide.vfs.VirtualFileId
 import com.intellij.ide.vfs.rpcId
 import com.intellij.ide.vfs.virtualFile
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -26,6 +27,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.project.findProjectOrNull
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
@@ -36,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.awt.Color
 import javax.swing.Icon
 import kotlin.time.Duration.Companion.milliseconds
@@ -131,9 +134,8 @@ internal class RecentFileEventsModel(private val project: Project, coroutineScop
 
     val targetFlow = chooseTargetFlow(searchRequest.filesKind)
 
-    targetFlow.emitEvent(LocalRecentFilesEvent.AllItemsRemoved())
-
     val freshRecentFiles = collectRecentFiles(searchRequest)
+    targetFlow.emitEvent(LocalRecentFilesEvent.AllItemsRemoved())
     if (freshRecentFiles != null) {
       targetFlow.emitEvent(freshRecentFiles)
     }
@@ -263,16 +265,13 @@ internal class RecentFileEventsModel(private val project: Project, coroutineScop
     LOG.debug("Switcher started fetching recent files")
     val project = filter.projectId.findProjectOrNull() ?: return null
 
-    val collectedFiles =
-      getFilesToShow(project = project,
-                     recentFileKind = filter.filesKind,
-                     filesFromFrontendEditorSelectionHistory = filter.frontendEditorSelectionHistory.mapNotNull(VirtualFileId::virtualFile))
-        .filter { isAllowedInRecentFilesModel(project, filter.filesKind, it) }
-        .map {
-          readAction {
-            createRecentFileViewModel(it, project)
-          }
-        }
+    val hints = filter.frontendEditorSelectionHistory.mapNotNull(VirtualFileId::virtualFile)
+    val files = withContext(Dispatchers.EDT) {
+      getFilesToShow(project, filter.filesKind, hints)
+    }
+    val collectedFiles = files.filter { isAllowedInRecentFilesModel(project, filter.filesKind, it.file) }.map {
+      readAction { createRecentFileViewModel(it.file, project, it.workspaceOrder) }
+    }
     LOG.debug("Switcher collected ${collectedFiles.size} recent files")
     LOG.trace { "Switcher collected recent files list: ${collectedFiles.joinToString(prefix = "\n", separator = "\n") { it.mainText }}" }
 
@@ -349,6 +348,7 @@ internal class LocalRecentFilePresentation(
   val foregroundTextColor: Color?,
   val backgroundColor: Color?,
   val virtualFile: VirtualFile,
+  val workspaceOrder: Int? = null,
 )
 
 internal fun LocalRecentFilesEvent.toRpcModel(): RecentFilesEvent = when (this) {
@@ -367,6 +367,7 @@ internal fun LocalRecentFilePresentation.toRpcModel(): SwitcherRpcDto {
     iconId = icon.rpcId(),
     foregroundTextColorId = foregroundTextColor?.rpcId(),
     backgroundColorId = backgroundColor?.rpcId(),
-    virtualFileId = virtualFile.rpcId()
+    virtualFileId = virtualFile.rpcId(),
+    workspaceOrder = workspaceOrder,
   )
 }

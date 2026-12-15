@@ -7,11 +7,11 @@ import com.intellij.ide.actions.ActivateToolWindowAction
 import com.intellij.ide.actions.RecentLocationsAction
 import com.intellij.ide.ui.colors.color
 import com.intellij.ide.ui.icons.icon
-import com.intellij.ide.vfs.virtualFile
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.keymap.KeymapUtil.getShortcutText
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
@@ -123,94 +123,29 @@ data class SwitcherToolWindow(
 }
 
 @Internal
-class SwitcherVirtualFile : SwitcherListItem, BackgroundSupplier {
-  constructor(rpcModel: SwitcherRpcDto.File) {
-    mainText = rpcModel.mainText
-    statusText = rpcModel.statusText
-    pathText = rpcModel.pathText
-    mnemonic = null
-    shortcutText = null
-    separatorAbove = false
-    virtualFile = rpcModel.virtualFileId.virtualFile()
-    backgroundColor = rpcModel.backgroundColorId?.color()
-    foregroundTextColor = rpcModel.foregroundTextColorId?.color()
-    icon = rpcModel.iconId.icon()
-    hasProblems = rpcModel.hasProblems
-    editorWindow = null
-  }
-
-  constructor(localFile: VirtualFile, fileName: String, localIcon: Icon) {
-    mainText = fileName
-    statusText = ""
-    pathText = ""
-    mnemonic = null
-    shortcutText = null
-    separatorAbove = false
-    virtualFile = localFile
-    backgroundColor = null
-    foregroundTextColor = null
-    icon = localIcon
-    hasProblems = false
-    editorWindow = null
-  }
-
-  private constructor(
-    mainText: String,
-    statusText: String,
-    pathText: String,
-    mnemonic: String?,
-    shortcutText: String?,
-    separatorAbove: Boolean,
-    virtualFile: VirtualFile?,
-    backgroundColor: Color?,
-    foregroundTextColor: Color?,
-    icon: Icon?,
-    hasProblems: Boolean,
-    editorWindow: EditorWindow?,
-  ) {
-    this.mainText = mainText
-    this.statusText = statusText
-    this.pathText = pathText
-    this.mnemonic = mnemonic
-    this.shortcutText = shortcutText
-    this.separatorAbove = separatorAbove
-    this.virtualFile = virtualFile
-    this.backgroundColor = backgroundColor
-    this.foregroundTextColor = foregroundTextColor
-    this.icon = icon
-    this.hasProblems = hasProblems
-    this.editorWindow = editorWindow
-  }
-
-  fun withAssociatedEditorWindow(editorWindow: EditorWindow): SwitcherVirtualFile {
-    return SwitcherVirtualFile(
-      mainText,
-      statusText,
-      pathText,
-      mnemonic,
-      shortcutText,
-      separatorAbove,
-      virtualFile,
-      backgroundColor,
-      foregroundTextColor,
-      icon,
-      hasProblems,
-      editorWindow
-    )
-  }
-
-  override val mainText: @NlsSafe String
-  override val statusText: @NlsSafe String
-  override val pathText: @NlsSafe String
-  override val mnemonic: @NlsSafe String?
-  override val shortcutText: @NlsSafe String?
-  override val separatorAbove: Boolean
-  val virtualFile: VirtualFile?
-  val backgroundColor: Color?
-  val foregroundTextColor: Color?
-  val icon: Icon?
-  val hasProblems: Boolean
-  val editorWindow: EditorWindow?
+data class SwitcherVirtualFile(
+  val project: Project,
+  val virtualFile: VirtualFile,
+  override val mainText: @NlsSafe String,
+  val icon: Icon?,
+  override val statusText: @NlsSafe String = "",
+  override val pathText: @NlsSafe String = "",
+  val backgroundColor: Color? = null,
+  val foregroundTextColor: Color? = null,
+  val hasProblems: Boolean = false,
+  val editorWindow: EditorWindow? = null,
+) : SwitcherListItem, BackgroundSupplier {
+  constructor(project: Project, file: VirtualFile, presentation: SwitcherRpcDto.File) : this(
+    project = project,
+    virtualFile = file,
+    mainText = presentation.mainText,
+    icon = presentation.iconId.icon(),
+    statusText = presentation.statusText,
+    pathText = presentation.pathText,
+    backgroundColor = presentation.backgroundColorId?.color(),
+    foregroundTextColor = presentation.foregroundTextColorId?.color(),
+    hasProblems = presentation.hasProblems,
+  )
 
   override fun getElementBackground(row: Int): Color? {
     return backgroundColor
@@ -248,11 +183,11 @@ class SwitcherVirtualFile : SwitcherListItem, BackgroundSupplier {
     if (this === other) return true
     if (other !is SwitcherVirtualFile) return false
 
-    return this.virtualFile != null && this.virtualFile == other.virtualFile && this.editorWindow == other.editorWindow
+    return project === other.project && virtualFile == other.virtualFile && editorWindow == other.editorWindow
   }
 
   override fun hashCode(): Int {
-    return Objects.hash(virtualFile, editorWindow)
+    return Objects.hash(project, virtualFile, editorWindow)
   }
 }
 

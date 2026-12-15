@@ -6,8 +6,7 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.KeyboardShortcut
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.diagnostic.fileLogger
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.NaturalComparator
@@ -27,12 +26,10 @@ private val mnemonicAndMainTextComparator by lazy {
 }
 
 internal fun collectFilesFromFrontendEditorSelectionHistory(project: Project): List<VirtualFile> {
-  return (FileEditorManager.getInstance(project) as? FileEditorManagerImpl)
-    ?.getSelectionHistoryList()
-    .orEmpty()
-    .asSequence()
+  return WorkspaceFileEditorManager.getInstance(project).getTabSelectionHistory().asSequence()
     .take(SWITCHER_ELEMENTS_LIMIT)
-    .map { it.first }
+    .filter { it.second.project === project }
+    .map { it.second.file }
     .toList()
 }
 

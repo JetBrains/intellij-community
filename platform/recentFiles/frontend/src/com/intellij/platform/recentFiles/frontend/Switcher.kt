@@ -30,7 +30,6 @@ import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.fileLogger
-import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.getOpenMode
@@ -46,17 +45,13 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
-import com.intellij.platform.project.projectId
 import com.intellij.platform.recentFiles.frontend.SwitcherLogger.NAVIGATED
 import com.intellij.platform.recentFiles.frontend.SwitcherLogger.NAVIGATED_INDEXES
 import com.intellij.platform.recentFiles.frontend.SwitcherLogger.NAVIGATED_ORIGINAL_INDEXES
 import com.intellij.platform.recentFiles.frontend.SwitcherLogger.SHOWN_TIME_ACTIVITY
 import com.intellij.platform.recentFiles.frontend.SwitcherSpeedSearch.Companion.installOn
 import com.intellij.platform.recentFiles.frontend.model.FrontendRecentFilesModel
-import com.intellij.platform.recentFiles.shared.FileChangeKind
-import com.intellij.platform.recentFiles.shared.FileSwitcherApi
 import com.intellij.platform.recentFiles.shared.RecentFileKind
-import com.intellij.platform.recentFiles.shared.RecentFilesBackendRequest
 import com.intellij.platform.recentFiles.shared.RecentFilesCoroutineScopeProvider
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.ClickListener
@@ -134,8 +129,7 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
     launchParameters: SwitcherLaunchEventParameters,
     alreadyReleasedKeys: List<KeyEvent>?,
     onlyEditedFiles: Boolean?,
-    private val frontendModels: Map<Project, FrontendRecentFilesModel>,
-    private val remoteApi: FileSwitcherApi,
+    private val frontendModel: FrontendRecentFilesModel,
   ) : BorderLayoutPanel(), UiDataProvider, QuickSearchComponent, Disposable {
     val popup: JBPopup?
     private val activity = SHOWN_TIME_ACTIVITY.started(project)
@@ -166,13 +160,6 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
     private var hint: JBPopup? = null
 
     private val uiUpdateScope: CoroutineScope
-    private val modelUpdateScope: CoroutineScope
-
-    private val unpinnedFilesKind: RecentFileKind
-      get() = if (EditorWindow.tabLimit > 1) RecentFileKind.RECENTLY_OPENED_UNPINNED else RecentFileKind.RECENTLY_OPENED
-
-    /** The project whose model gave each file row, see [recentFiles]. */
-    private val projectOfFile = HashMap<SwitcherVirtualFile, Project>()
 
     override fun uiDataSnapshot(sink: DataSink) {
       sink[CommonDataKeys.PROJECT] = project
@@ -182,7 +169,7 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
         if (speedSearch?.isPopupActive == true) speedSearch.enteredPrefix else null
       sink[CommonDataKeys.VIRTUAL_FILE_ARRAY] =
         files.selectedValuesList.filterIsInstance<SwitcherVirtualFile>()
-          .mapNotNull { it.virtualFile }
+          .map { it.virtualFile }
           .takeIf { it.isNotEmpty() }
           ?.toTypedArray()
     }
@@ -199,7 +186,6 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
     init {
       val serviceScope = RecentFilesCoroutineScopeProvider.getInstance(project).coroutineScope
       uiUpdateScope = serviceScope.childScope("Switcher UI updates")
-      modelUpdateScope = serviceScope.childScope("Switcher backend requests")
 
       onKeyRelease = SwitcherKeyReleaseListener(if (recent) null else launchParameters) { e ->
         ActionUtil.performInputEventHandlerWithCallbacks(ActionUiKind.POPUP, ACTION_PLACE, e) {
@@ -318,9 +304,9 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
 
       // setup files
       val initialData = when {
-        !pinned -> recentFiles(unpinnedFilesKind)
-        onlyEdited -> recentFiles(RecentFileKind.RECENTLY_EDITED)
-        else -> recentFiles(RecentFileKind.RECENTLY_OPENED)
+        !pinned -> frontendModel.getRecentFiles(RecentFileKind.RECENTLY_OPENED_UNPINNED)
+        onlyEdited -> frontendModel.getRecentFiles(RecentFileKind.RECENTLY_EDITED)
+        else -> frontendModel.getRecentFiles(RecentFileKind.RECENTLY_OPENED)
       }
       listModel = CollectionListModel(initialData)
       val maybeSearchableModel = speedSearch?.wrap(listModel) ?: listModel
@@ -329,26 +315,9 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
           if (e == null) return
           cancelScheduledUiUpdate()
           LOG.debug("Switcher add interval: $e")
-          // select the first item, if it's the only one
-          if (files.selectionModel.isSelectionEmpty && maybeSearchableModel.size == 1) {
-            LOG.debug("Switcher add first item: $e")
-            files.requestFocusInWindow()
-            files.selectionModel.setSelectionInterval(0, 0)
-            return
-          }
-
-          // otherwise, select the first file not opened in the focused editor after it is received
-          if (files.selectionModel.selectedIndices.isEmpty() && maybeSearchableModel.size > 1) {
-            LOG.debug("Switcher add non-first item: $e")
-            val firstModelEntry = maybeSearchableModel.getElementAt(0)
-            if (firstModelEntry.virtualFile == FileEditorManager.getInstance(project).selectedEditor?.file) {
-              LOG.debug("Switcher added item == editor, selecting 2nd item: $e")
-              files.selectionModel.setSelectionInterval(1, 1)
-            }
-            else {
-              LOG.debug("Switcher added item != editor, selecting 1st item: $e")
-              files.selectionModel.setSelectionInterval(0, 0)
-            }
+          if (files.isSelectionEmpty && maybeSearchableModel.size > 0) {
+            if (maybeSearchableModel.size == 1) files.requestFocusInWindow()
+            files.selectedIndex = initialFileIndex(maybeSearchableModel.getElementAt(0), maybeSearchableModel.size)
           }
           updatePathLabel()
         }
@@ -372,9 +341,7 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
       })
 
       files = JBListWithOpenInRightSplit.createListWithOpenInRightSplitter(maybeSearchableModel) {
-        it.virtualFile?.let { file ->
-          OpenInRightSplitAction.canOpenInRightSplit(projectOf(it), file)
-        } ?: false
+        OpenInRightSplitAction.canOpenInRightSplit(it.project, it.virtualFile)
       }
       files.visibleRowCount = files.itemsCount
 
@@ -408,16 +375,8 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
       files.selectionModel.addListSelectionListener(filesSelectionListener)
 
       if (files.model.size > 0) {
-        val fileFromSelectedEditor = FileEditorManager.getInstance(project).selectedEditor?.file
-        val firstFileInList = files.model.getElementAt(0).virtualFile
-        if (firstFileInList != null && firstFileInList == fileFromSelectedEditor) {
-          files.setSelectedIndex(1)
-        }
-        else {
-          files.setSelectedIndex(0)
-        }
+        files.selectedIndex = initialFileIndex(files.model.getElementAt(0), files.model.size)
       }
-
 
       files.selectionMode = if (pinned) ListSelectionModel.MULTIPLE_INTERVAL_SELECTION else ListSelectionModel.SINGLE_SELECTION
       files.accessibleContext.accessibleName = IdeBundle.message("recent.files.accessible.file.list")
@@ -475,7 +434,7 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
       popup.showCenteredInCurrentWindow(project)
 
       if (Registry.`is`("highlighting.passes.cache")) {
-        scheduleBackendRecentFilesUpdate(RecentFilesBackendRequest.ScheduleRehighlighting(project.projectId()))
+        frontendModel.scheduleRehighlighting()
       }
 
       if (alreadyReleasedKeys?.isNotEmpty() == true) {
@@ -500,7 +459,6 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
         }
       }
       uiUpdateScope.cancel(CancellationException("Switcher is disposed"))
-      modelUpdateScope.cancel(CancellationException("Switcher is disposed"))
     }
 
     val isOnlyEditedFilesShown: Boolean
@@ -543,7 +501,7 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
         when (item) {
           is SwitcherVirtualFile -> {
             listModel.remove(item)
-            if (closeEditorForFile(item, projectOf(item))) {
+            if (closeEditorForFile(item)) {
               filesToHide.add(item)
             }
           }
@@ -555,38 +513,11 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
       }
 
       val currentlyShownFileType = when {
-        cbShowOnlyEditedFiles == null -> unpinnedFilesKind
+        cbShowOnlyEditedFiles == null -> RecentFileKind.RECENTLY_OPENED_UNPINNED
         cbShowOnlyEditedFiles.isSelected -> RecentFileKind.RECENTLY_EDITED
         else -> RecentFileKind.RECENTLY_OPENED
       }
-      for ((target, targetFiles) in filesToHide.groupBy(::projectOf)) {
-        frontendModels.getValue(target).applyFrontendChanges(currentlyShownFileType, targetFiles.mapNotNull { it.virtualFile }, FileChangeKind.REMOVED)
-      }
-    }
-
-    /**
-     * The recent files of [kind] of every project of the frame, see [frontendModels]: the files of [project] first, then the
-     * files of the other projects of the frame. A file that two projects hold gets the row of the first one.
-     */
-    private fun recentFiles(kind: RecentFileKind): List<SwitcherVirtualFile> {
-      projectOfFile.clear()
-      val result = ArrayList<SwitcherVirtualFile>()
-      for ((frameProject, model) in frontendModels) {
-        for (file in model.getRecentFiles(kind)) {
-          if (projectOfFile.putIfAbsent(file, frameProject) == null) result.add(file)
-        }
-      }
-      return result
-    }
-
-    /** The project that holds the file of [item]: the project whose model gave the row, else [project]. */
-    private fun projectOf(item: SwitcherVirtualFile): Project = projectOfFile[item] ?: project
-
-    private fun scheduleBackendRecentFilesUpdate(request: RecentFilesBackendRequest) {
-      modelUpdateScope.launch {
-        val isSuccessfulUpdate = remoteApi.updateRecentFilesBackendState(request)
-        LOG.debug("Update recent files backend state ${if (isSuccessfulUpdate) "succeeded" else "failed"}")
-      }
+      frontendModel.hideFiles(currentlyShownFileType, filesToHide)
     }
 
     fun cancel() {
@@ -643,10 +574,10 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
       val onlyEdited = ItemEvent.SELECTED == event.stateChange
 
       if (onlyEdited) {
-        listModel.replaceAll(recentFiles(RecentFileKind.RECENTLY_EDITED))
+        listModel.replaceAll(frontendModel.getRecentFiles(RecentFileKind.RECENTLY_EDITED))
       }
       else {
-        listModel.replaceAll(recentFiles(RecentFileKind.RECENTLY_OPENED))
+        listModel.replaceAll(frontendModel.getRecentFiles(RecentFileKind.RECENTLY_OPENED))
       }
       toolWindows.revalidate()
       toolWindows.repaint()
@@ -668,9 +599,7 @@ object Switcher : BaseSwitcherAction(null), ActionRemoteBehaviorSpecification.Fr
         tryToOpenFileSearch(e, searchQuery)
       }
       else if (files.isNotEmpty()) {
-        for ((target, targetFiles) in files.groupBy(::projectOf)) {
-          openEditorForFile(targetFiles, mode, target)
-        }
+        openEditorForFiles(files, mode)
       }
       else if (toolWindow != null) {
         IdeFocusManager.getInstance(project).doWhenFocusSettlesDown({ openToolWindow(toolWindow, isSpeedSearchPopupActive, project) },

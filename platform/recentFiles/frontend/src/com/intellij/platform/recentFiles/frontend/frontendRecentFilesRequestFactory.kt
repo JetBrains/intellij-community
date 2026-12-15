@@ -15,7 +15,10 @@ private val LOG by lazy {
 }
 
 internal fun createFilesSearchRequestRequest(recentFileKind: RecentFileKind, project: Project): RecentFilesBackendRequest.FetchFiles {
-  val filesFromFrontendEditorSelectionHistory = if (recentFileKind == RecentFileKind.RECENTLY_OPENED_UNPINNED) collectFilesFromFrontendEditorSelectionHistory(project) else emptyList()
+  val filesFromFrontendEditorSelectionHistory = when (recentFileKind) {
+    RecentFileKind.RECENTLY_OPENED_UNPINNED -> collectFilesFromFrontendEditorSelectionHistory(project)
+    RecentFileKind.RECENTLY_EDITED, RecentFileKind.RECENTLY_OPENED -> emptyList()
+  }
   LOG.trace { "Frontend files from editor selection history: ${filesFromFrontendEditorSelectionHistory.joinToString { it.name }}" }
   return RecentFilesBackendRequest.FetchFiles(
     filesKind = recentFileKind,
