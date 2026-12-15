@@ -94,6 +94,9 @@ sealed interface ModPlan {
      *
      * @param edits the edits of the refactoring, see [toCommand]
      * @param usages the places that the edits change, see [AcceptedPlan.usages]
+     * @param filesForListeners the files whose copies the [ModPlanRefactoringListener]s get, if the edits change them; null for each
+     * changed file. For example, the rename gives the files that the legacy [com.intellij.refactoring.RefactoringHelper]s clean: the files
+     * of the code usages and the file of the renamed element. A file of a related rename with no usage keeps its unused imports there.
      * @return a [AcceptedPlan], or a [ModPlanAnalysisResult.RefusedReason.EDIT_FAILED] refusal if an edit failed, see [toCommand]
      */
     @JvmStatic
@@ -102,8 +105,11 @@ sealed interface ModPlan {
     fun createPlan(edits: List<ModPlanEdit>, conflicts: ModPlanConflicts,
                    commandName: @NlsContexts.Command String, refactoringId: @NonNls String, anchor: PsiElement,
                    trashDeletedFiles: Boolean, usages: List<SmartPsiFileRange> = emptyList(),
-                   writeEvents: Supplier<ModPlanRefactoring.WriteEvent> = Supplier { ModPlanRefactoring.WriteEvent.DEFAULT }): ModPlan {
-      val command = toCommand(edits, anchor) ?: return RefusedPlan(ModPlanAnalysisResult.RefusedReason.EDIT_FAILED, anchor, null)
+                   writeEvents: Supplier<ModPlanRefactoring.WriteEvent> = Supplier { ModPlanRefactoring.WriteEvent.DEFAULT },
+                   filesForListeners: Collection<PsiFile>? = null): ModPlan {
+      val virtualFilesForListeners = filesForListeners?.mapNotNullTo(HashSet()) { it.virtualFile }
+      val command = toCommand(edits, anchor, virtualFilesForListeners)
+                    ?: return RefusedPlan(ModPlanAnalysisResult.RefusedReason.EDIT_FAILED, anchor, null)
       val commands = command.unpack().filterNot { it is ModNothing || it is ModUpdateFileText && it.isEmpty }.distinct()
       val fileWrites = commands.filterNot { it is ModNavigate }
       val navigation = commands.firstNotNullOfOrNull { it as? ModNavigate }
@@ -134,10 +140,11 @@ sealed interface ModPlan {
      *
      * @param anchor the element the refactoring was invoked on; the command is built for its file; if it has no file or a binary file, for
      * the file of the first edit that has one
+     * @param filesForListeners the files whose copies the listeners get; null for each changed file, see [createPlan]
      * @return the file writes as one command; null if an edit cannot be written
      */
     @RequiresReadLock
-    private fun toCommand(edits: List<ModPlanEdit>, anchor: PsiElement): ModCommand? {
+    private fun toCommand(edits: List<ModPlanEdit>, anchor: PsiElement, filesForListeners: Set<VirtualFile>?): ModCommand? {
       val deletedFiles = edits.filterIsInstance<ModPlanEdit.Delete>().map { it.file() }
       if (deletedFiles.any { !it.isValid }) return null
       // A file that moves out of a deleted directory keeps its updates, as a file of a directory that the move leaves empty.
@@ -207,7 +214,7 @@ sealed interface ModPlan {
       val anchorFile = anchor.containingFile?.takeUnless { it.fileType.isBinary }
                        ?: psiWrites.firstNotNullOfOrNull { write -> write.elements.firstNotNullOfOrNull { it.containingFile } }
                        ?: textWrites.firstOrNull()?.file
-      val psiCommand = psiCommand(psiWrites, textWrites, anchorFile) ?: return null
+      val psiCommand = psiCommand(psiWrites, textWrites, anchorFile, filesForListeners) ?: return null
       return fileWrites.fold(psiCommand) { command, nextCommand -> command.andThen(nextCommand) }
     }
 
@@ -231,9 +238,11 @@ sealed interface ModPlan {
      * before the first write. A [RangeWrite] runs among the PSI writes. The text replacements are written after the PSI writes, in the
      * document, from the last place of a file to the first.
      *
+     * @param filesForListeners the files whose copies the listeners get; null for each changed file, see [createPlan]
      * @return nop if there is nothing to write in the files; null if there is, and no file to build the command for
      */
-    private fun psiCommand(writes: List<OrderedWrite>, textWrites: List<TextWrite>, anchor: PsiFile?): ModCommand? {
+    private fun psiCommand(writes: List<OrderedWrite>, textWrites: List<TextWrite>, anchor: PsiFile?,
+                           filesForListeners: Set<VirtualFile>?): ModCommand? {
       if (writes.isEmpty() && textWrites.isEmpty()) return ModCommand.nop()
       if (anchor == null) return null
       return ModCommand.psiUpdate(ActionContext.from(null, anchor)) { updater ->
@@ -247,7 +256,7 @@ sealed interface ModPlan {
         writes.forEachIndexed { index, write -> writeAt(write, copies[index], markersOfWrites[index]) }
         replaceTexts(anchor.project, textMarkersByDocument)
         for (file in files) {
-          if (file.isValid) {
+          if (file.isValid && (filesForListeners == null || file.originalFile.virtualFile in filesForListeners)) {
             ModPlanRefactoringListener.runAfterEdits(file)
           }
         }

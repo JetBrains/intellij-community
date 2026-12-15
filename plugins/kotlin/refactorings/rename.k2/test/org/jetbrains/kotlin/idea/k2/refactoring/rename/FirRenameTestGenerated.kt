@@ -228,6 +228,12 @@ class FirRenameTestGenerated : AbstractFirRenameTest() {
     }
 
     @Test
+    @TestMetadata("classWithUnusedImportInUsageFile/classWithUnusedImportInUsageFile.test")
+    fun testClassWithUnusedImportInUsageFile_ClassWithUnusedImportInUsageFile() {
+        runTest("testData/rename/classWithUnusedImportInUsageFile/classWithUnusedImportInUsageFile.test")
+    }
+
+    @Test
     @TestMetadata("companionBlockFunctionClash/companionBlockFunctionClash.test")
     fun testCompanionBlockFunctionClash_CompanionBlockFunctionClash() {
         runTest("testData/rename/companionBlockFunctionClash/companionBlockFunctionClash.test")
@@ -633,6 +639,12 @@ class FirRenameTestGenerated : AbstractFirRenameTest() {
     @TestMetadata("localVariableNoConflictWithWhenSubject/localVariableNoConflictWithWhenSubject.test")
     fun testLocalVariableNoConflictWithWhenSubject_LocalVariableNoConflictWithWhenSubject() {
         runTest("testData/rename/localVariableNoConflictWithWhenSubject/localVariableNoConflictWithWhenSubject.test")
+    }
+
+    @Test
+    @TestMetadata("localVariableWithUnusedImport/localVariableWithUnusedImport.test")
+    fun testLocalVariableWithUnusedImport_LocalVariableWithUnusedImport() {
+        runTest("testData/rename/localVariableWithUnusedImport/localVariableWithUnusedImport.test")
     }
 
     @Test

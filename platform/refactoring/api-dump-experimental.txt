@@ -57,6 +57,7 @@
 - *s:createPlan(java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z):com.intellij.refactoring.modplan.ModPlan
 - *s:createPlan(java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z,java.util.List):com.intellij.refactoring.modplan.ModPlan
 - *s:createPlan(java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z,java.util.List,java.util.function.Supplier):com.intellij.refactoring.modplan.ModPlan
+- *s:createPlan(java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z,java.util.List,java.util.function.Supplier,java.util.Collection):com.intellij.refactoring.modplan.ModPlan
 *f:com.intellij.refactoring.modplan.ModPlan$AcceptedPlan
 - com.intellij.refactoring.modplan.ModPlan
 - f:getConflicts():com.intellij.refactoring.modplan.ModPlanConflicts
@@ -67,7 +68,8 @@
 - f:createPlan(java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z):com.intellij.refactoring.modplan.ModPlan
 - f:createPlan(java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z,java.util.List):com.intellij.refactoring.modplan.ModPlan
 - f:createPlan(java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z,java.util.List,java.util.function.Supplier):com.intellij.refactoring.modplan.ModPlan
-- bs:createPlan$default(com.intellij.refactoring.modplan.ModPlan$Companion,java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z,java.util.List,java.util.function.Supplier,I,java.lang.Object):com.intellij.refactoring.modplan.ModPlan
+- f:createPlan(java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z,java.util.List,java.util.function.Supplier,java.util.Collection):com.intellij.refactoring.modplan.ModPlan
+- bs:createPlan$default(com.intellij.refactoring.modplan.ModPlan$Companion,java.util.List,com.intellij.refactoring.modplan.ModPlanConflicts,java.lang.String,java.lang.String,com.intellij.psi.PsiElement,Z,java.util.List,java.util.function.Supplier,java.util.Collection,I,java.lang.Object):com.intellij.refactoring.modplan.ModPlan
 *f:com.intellij.refactoring.modplan.ModPlan$RefusedPlan
 - com.intellij.refactoring.modplan.ModPlan
 - <init>(com.intellij.refactoring.modplan.ModPlanAnalysisResult$RefusedReason,com.intellij.psi.PsiElement,java.lang.String):V

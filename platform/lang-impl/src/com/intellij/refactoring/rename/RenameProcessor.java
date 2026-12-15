@@ -37,6 +37,7 @@ import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.GlobalSearchScopesCore;
 import com.intellij.psi.search.LocalSearchScope;
 import com.intellij.psi.search.ProjectScope;
+import com.intellij.psi.search.PsiSearchHelper;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.refactoring.BaseRefactoringProcessor;
 import com.intellij.refactoring.ConflictsDialogBase;
@@ -413,6 +414,17 @@ public class RenameProcessor extends BaseRefactoringProcessor {
   @Override
   protected @Nullable String getRefactoringId() {
     return "refactoring.rename";
+  }
+
+  /**
+   * @return true if a rename of {@code elements} cannot change imports: each element has a local use scope, and no usage is a collision
+   * that the rename resolves by a rewrite of references
+   */
+  @ApiStatus.Internal
+  public static boolean isConfinedToLocalScopes(UsageInfo @NotNull [] usages, @NotNull List<? extends @NotNull PsiElement> elements) {
+    return !elements.isEmpty() &&
+           ContainerUtil.and(elements, e -> PsiSearchHelper.getInstance(e.getProject()).getUseScope(e) instanceof LocalSearchScope) &&
+           !ContainerUtil.exists(usages, u -> u instanceof CollisionUsageInfo || u instanceof RelatedUsageInfo);
   }
 
   @Override

@@ -36,6 +36,7 @@ import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.rename.PsiElementRenameHandler
+import com.intellij.refactoring.rename.RenameProcessor
 import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo
 import com.intellij.usageView.UsageInfo
 import com.intellij.usageView.UsageViewBundle
@@ -337,8 +338,18 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       // The listeners get what is written. A collision that cannot be resolved is a conflict, not a write.
       //   [reference, text occurrence, unresolvable collision]  -> the listeners get the first two
       val writtenUsages = keptUsages.flatten().filter { it !is UnresolvableCollisionUsageInfo }
+      // The listeners clean the files that the legacy RefactoringHelpers clean: the files of the code usages and the file of the target.
+      // A file of a related rename with no usage keeps its unused imports. A local rename cleans nothing.
+      //   Item -> LineItem, a usage in Refs.kt, a related rename of ItemTest  -> Main.kt and Refs.kt, not ItemTest.kt
+      val filesForListeners = if (RenameProcessor.isConfinedToLocalScopes(keptUsages.flatten().toTypedArray(), listOf(targetElement))) {
+        emptySet()
+      }
+      else {
+        writtenUsages.filter { !it.isNonCodeUsage }.mapNotNullTo(HashSet()) { it.file } +
+        listOfNotNull(targetElement.navigationElement.containingFile)
+      }
       ModPlan.createPlan(edits, conflicts, commandName, REFACTORING_ID, targetElement, false, usagePlaces,
-                         writeEventsForListeners(renamed, writtenUsages))
+                         writeEventsForListeners(renamed, writtenUsages), filesForListeners)
     }
     // The language refuses an edit, as it refuses a write of the legacy rename.
     catch (e: IncorrectOperationException) {

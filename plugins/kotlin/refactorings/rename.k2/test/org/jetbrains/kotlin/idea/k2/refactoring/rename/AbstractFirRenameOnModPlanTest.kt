@@ -25,7 +25,6 @@ import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInfo
@@ -34,7 +33,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The tests of the legacy rename of Kotlin, run on the ModPlan engine. A test that fails here is a difference of the ModPlan rename from the
- * legacy one; the known ones are in [KNOWN_GAPS], by their reason, and such a test fails once the gap is gone.
+ * legacy one.
  *
  * A test that starts at the caret goes through the rename handler and the rename dialog, as in the IDE, so it runs [ModPlanRenameFlow]. It
  * fails if the flow falls back to the legacy rename.
@@ -69,15 +68,10 @@ abstract class AbstractFirRenameOnModPlanTest {
             }),
             fixture.testRootDisposable,
         )
-        val name = testName.removePrefix("test")
-        if (name in KNOWN_GAPS.values.flatten()) {
-            val failure = runCatching { doFirRenameTest(fixture, path, ::runRenameOnModPlan) }.exceptionOrNull()
-            assertNotNull(failure, "The known gap is gone: remove $testName from KNOWN_GAPS")
-            return
-        }
         doFirRenameTest(fixture, path, ::runRenameOnModPlan)
         // A test that starts at the caret can rename in a Kotlin rename handler, before the ModPlan flow.
         if (loadTestConfiguration(File(path)).getString("type") != "AUTO_DETECT") return
+        val name = testName.removePrefix("test")
         val isListed = name in NOT_ON_MODPLAN.values.flatten()
         if (writtenFiles.get() == 0) {
             assertTrue(isListed, "The rename does not write on the ModPlan engine: add $name to NOT_ON_MODPLAN")
@@ -118,14 +112,6 @@ internal fun runRenameOnModPlan(
         project, substitution, newName, substitute = false, ModPlanRenameTestSupport.withEveryRenamer(options)
     )
 }
-
-private val KNOWN_GAPS: Map<String, List<String>> = mapOf(
-    "The unused imports of a file of a related rename: the legacy rename keeps them, as it optimizes only the files of the usages. The gap goes with the legacy rename" to listOf(
-        "AutomaticRenamerKotlinTestClassForFacade_AutomaticRenamerKotlinTestClassForFacade",
-    ),
-    "Not analyzed yet: the text differs, or an edit fails" to listOf(
-    ),
-)
 
 /**
  * The tests that start at the caret and pass with no write of the ModPlan engine, by their reason. In the IDE a Kotlin rename handler

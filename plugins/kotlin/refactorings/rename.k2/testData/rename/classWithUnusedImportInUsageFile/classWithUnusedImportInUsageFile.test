@@ -1,0 +1,8 @@
+{
+  "type": "KOTLIN_CLASS",
+  "classId": "shop/Item",
+  "newName": "LineItem",
+  "mainFile": "Main.kt",
+  "withRuntime": "true",
+  "enabledInK2": true
+}
