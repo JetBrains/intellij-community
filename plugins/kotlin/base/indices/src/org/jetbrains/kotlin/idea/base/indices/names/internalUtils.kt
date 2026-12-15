@@ -78,7 +78,7 @@ internal val KotlinJvmBinaryClass.packageName: FqName
     get() = classHeader.packageName?.let(::FqName) ?: classId.packageFqName
 
 internal fun FileContent.toKlibMetadataCompatibleFileWithMetadata(): CompatibleMetadata? =
-    KlibMetadataStubBuilder.readFileSafely(file) as? CompatibleMetadata
+    KlibMetadataStubBuilder.readFileSafely(file = file, content = content) as? CompatibleMetadata
 
 /**
  * Returns the JRT module root (e.g. `jrt://jdk_home!/module.name`) for the given [VirtualFile].
