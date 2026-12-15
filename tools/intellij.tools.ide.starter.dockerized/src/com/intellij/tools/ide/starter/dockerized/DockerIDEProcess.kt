@@ -24,7 +24,9 @@ import com.intellij.ide.starter.screenRecorder.IDEScreenRecorder
 import com.intellij.tools.ide.starter.bus.EventsBus
 import com.intellij.tools.ide.util.common.logOutput
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 import org.testcontainers.containers.GenericContainer
@@ -140,6 +142,7 @@ class DockerIDEProcess : IDEProcess {
           cleanupStaleDirectoryLockFiles()
           val ideContainer = IdeContainer(config)
           val docker = ideContainer.container
+          currentCoroutineContext().ensureActive()
           docker.start()
           try {
             logContainerRuntimeInfo(docker)
