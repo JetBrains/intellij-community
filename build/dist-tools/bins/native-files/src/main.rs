@@ -74,7 +74,7 @@ struct CheckRequest {
 /// The two forms of the command line.
 #[derive(Debug)]
 enum Mode {
-    Write(Request),
+    Write(Box<Request>),
     Check(CheckRequest),
 }
 
@@ -170,7 +170,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mod
             bail!("the output {} is named twice", output.display());
         }
     }
-    Ok(Mode::Write(Request {
+    Ok(Mode::Write(Box::new(Request {
         library,
         native_lib,
         target,
@@ -178,7 +178,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mod
         archive,
         skipped_file,
         signing,
-    }))
+    })))
 }
 
 /// One file of the plan with its bytes: the bytes of the jar entry, or the signed bytes.
