@@ -1,7 +1,9 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.lang.documentation;
 
+import com.intellij.codeInsight.javadoc.JavaDocHighlightingManager;
 import com.intellij.codeInsight.javadoc.JavaDocInfoGenerator;
+import com.intellij.codeInsight.javadoc.JavaDocInfoPrinter;
 import com.intellij.lang.documentation.DocumentationSettings;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
@@ -42,6 +44,34 @@ public class GroovyDocInfoGenerator extends JavaDocInfoGenerator {
       inlineCodeBlocksHighlightingMode,
       doSemanticHighlightingOfLinks,
       highlightingSaturationFactor);
+  }
+
+  /**
+   * A generator with its own highlighting and printer, for a client that does not render HTML with the colors of the editor, like the
+   * language server, which prints Markdown.
+   */
+  public GroovyDocInfoGenerator(
+    @NotNull PsiElement element,
+    @NotNull JavaDocHighlightingManager highlightingManager,
+    boolean isGenerationForRenderedDoc,
+    boolean doHighlightSignatures,
+    boolean doHighlightCodeBlocks,
+    @NotNull DocumentationSettings.InlineCodeHighlightingMode inlineCodeBlocksHighlightingMode,
+    boolean doSemanticHighlightingOfLinks,
+    float highlightingSaturationFactor,
+    @NotNull JavaDocInfoPrinter printer
+  ) {
+    super(
+      element.getProject(),
+      element,
+      highlightingManager,
+      isGenerationForRenderedDoc,
+      doHighlightSignatures,
+      doHighlightCodeBlocks,
+      inlineCodeBlocksHighlightingMode,
+      doSemanticHighlightingOfLinks,
+      highlightingSaturationFactor,
+      printer);
   }
 
   @Override
