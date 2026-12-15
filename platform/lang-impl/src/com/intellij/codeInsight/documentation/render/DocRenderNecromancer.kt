@@ -5,7 +5,6 @@ import com.intellij.codeInsight.documentation.render.DocRenderPassFactory.Item
 import com.intellij.codeInsight.documentation.render.DocRenderPassFactory.Items
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.editor.CustomFoldRegion
 import com.intellij.openapi.editor.Editor
@@ -123,9 +122,7 @@ private class DocRenderNecromancer(
     val project = recipe.project
     withContext(Dispatchers.EDT) {
       if (!project.isDisposed && !editor.isDisposed && recipe.document.modificationStamp == stamp) {
-        writeIntentReadAction {
-          DocRenderPassFactory.applyItemsToRender(editor, project, items, true)
-        }
+        DocRenderPassFactory.applyItemsToRender(editor, project, items, true)
       }
     }
   }
