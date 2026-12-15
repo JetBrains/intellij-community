@@ -621,7 +621,7 @@ private class NotificationGroupComponent(
     val component = NotificationComponent(myProject, notification, myTimeComponents, singleSelectionHandler)
     component.setNew(true)
 
-    myList.add(component, 0)
+    myList.add(component, findIndexByTime(notification))
     updateLayout()
     myEventHandler.add(component)
 
@@ -635,6 +635,17 @@ private class NotificationGroupComponent(
     }
 
     component.setRemoveCallback(myRemoveCallback)
+  }
+
+  /** The feed of a workspace receives the pending notifications of each project in turn, so a new entry is not always the newest. */
+  private fun findIndexByTime(notification: Notification): Int {
+    for (i in 0 until myList.componentCount) {
+      val existing = (myList.getComponent(i) as? NotificationComponent)?.myNotificationWrapper?.notification ?: continue
+      if (existing.timestamp <= notification.timestamp) {
+        return i
+      }
+    }
+    return myList.componentCount
   }
 
   private fun updateLayout() {
