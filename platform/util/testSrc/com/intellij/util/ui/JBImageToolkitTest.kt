@@ -98,6 +98,49 @@ internal class JBImageToolkitTest {
     }
   }
 
+  @Test
+  fun `BMP is decoded with ImageIO`() {
+    val source = BufferedImage(17, 13, BufferedImage.TYPE_INT_RGB).apply { setRGB(3, 5, 0x123456) }
+    val bytes = ByteArrayOutputStream().apply { ImageIO.write(source, "bmp", this) }.toByteArray()
+
+    val icon = ImageIcon(JBImageToolkit.createImage(bytes))
+
+    assertThat(icon.imageLoadStatus).isEqualTo(MediaTracker.COMPLETE)
+    assertThat(icon.iconWidth).isEqualTo(17)
+    assertThat(icon.iconHeight).isEqualTo(13)
+    assertThat(ImageUtil.toBufferedImage(icon.image).getRGB(3, 5)).isEqualTo(0xFF123456.toInt())
+  }
+
+  @Test
+  fun `bytes of an unknown format report an error to the observer`() {
+    val flags = awaitLastFlags(JBImageToolkit.createImage("not an image".toByteArray()))
+
+    assertThat(flags and ImageObserver.ERROR).isNotZero()
+    assertThat(flags and ImageObserver.ALLBITS).isZero()
+  }
+
+  @Test
+  fun `truncated BMP reports an error to the observer`() {
+    val bytes = ByteArrayOutputStream().apply {
+      ImageIO.write(BufferedImage(17, 13, BufferedImage.TYPE_INT_RGB), "bmp", this)
+    }.toByteArray()
+
+    val flags = awaitLastFlags(JBImageToolkit.createImage(bytes.copyOf(20)))
+
+    assertThat(flags and ImageObserver.ERROR).isNotZero()
+    assertThat(flags and ImageObserver.ALLBITS).isZero()
+  }
+
+  private fun awaitLastFlags(image: Image): Int {
+    val lastFlags = CompletableFuture<Int>()
+    JBImageToolkit.prepareImage(image, -1, -1) { _, flags, _, _, _, _ ->
+      val done = flags and (ImageObserver.ALLBITS or ImageObserver.ERROR or ImageObserver.ABORT) != 0
+      if (done) lastFlags.complete(flags)
+      !done
+    }
+    return lastFlags.get(10, TimeUnit.SECONDS)
+  }
+
   private fun assertReportsNoScale(image: Image) {
     assertThat(image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null)).isIn(null, Image.UndefinedProperty)
   }

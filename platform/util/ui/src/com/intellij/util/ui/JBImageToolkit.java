@@ -94,8 +94,11 @@ public final class JBImageToolkit {
     var result = originalGetDecoder.apply(bufferedStream);
     if (result != null) return result;
 
-    // TODO add support for org.apache.commons.imaging.ImageFormats - e.g. BMP, TGA, ICO
-    return SvgImageDecoder.Companion.detect(source, bufferedStream, -1, -1);
+    var svg = SvgImageDecoder.Companion.detect(source, bufferedStream, -1, -1);
+    if (svg != null) return svg;
+
+    // BMP, WBMP, TIFF, and the formats of the installed ImageIO plugins
+    return new ImageIoImageDecoder(source, bufferedStream);
   }
 
   private JBImageToolkit() { }
