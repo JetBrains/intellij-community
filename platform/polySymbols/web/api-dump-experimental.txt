@@ -94,6 +94,91 @@
 - s:getEntries():kotlin.enums.EnumEntries
 - s:valueOf(java.lang.String):com.intellij.polySymbols.js.JsSymbolSymbolKind
 - s:values():com.intellij.polySymbols.js.JsSymbolSymbolKind[]
+*c:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbol
+- com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolBase
+- com.intellij.polySymbols.query.PolySymbolScope
+- createPointer():com.intellij.model.Pointer
+- get(com.intellij.polySymbols.PolySymbolProperty):java.lang.Object
+- f:getApiStatus():com.intellij.polySymbols.PolySymbolApiStatus
+- f:getExtension():Z
+- f:getKind():com.intellij.polySymbols.PolySymbolKind
+- f:getModifiers():java.util.Set
+- f:getName():java.lang.String
+- f:getPriority():com.intellij.polySymbols.PolySymbol$Priority
+- f:getSymbols(com.intellij.polySymbols.PolySymbolKind,com.intellij.polySymbols.query.PolySymbolListSymbolsQueryParams,com.intellij.polySymbols.query.PolySymbolQueryStack):java.util.List
+- f:isExclusiveFor(com.intellij.polySymbols.PolySymbolKind):Z
+*a:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolBase
+- com.intellij.polySymbols.PolySymbol
+- p:<init>(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolLibrary,java.lang.String,java.lang.String):V
+- createPointer():com.intellij.model.Pointer
+- get(com.intellij.polySymbols.PolySymbolProperty):java.lang.Object
+- f:getDescriptionKey():java.lang.String
+- f:getDocUrl():java.lang.String
+- getDocumentationTarget(com.intellij.psi.PsiElement):com.intellij.platform.backend.documentation.DocumentationTarget
+- getIcon():javax.swing.Icon
+- f:getLibrary():com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolLibrary
+- matchContext(com.intellij.polySymbols.context.PolyContext):Z
+*f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolBuilder
+- com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolHolderBuilder
+- f:attributeValue(com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Kind,com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Type,java.lang.Boolean,java.lang.String):V
+- bs:attributeValue$default(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolBuilder,com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Kind,com.intellij.polySymbols.html.PolySymbolHtmlAttributeValue$Type,java.lang.Boolean,java.lang.String,I,java.lang.Object):V
+- f:deprecated():V
+- f:description(java.lang.String):V
+- f:docHidePattern():V
+- f:docUrl(java.lang.String):V
+- f:exclusiveFor(com.intellij.polySymbols.PolySymbolKind):V
+- f:extension():V
+- f:hideFromCompletion():V
+- f:ignoreReferences():V
+- f:pattern(kotlin.jvm.functions.Function1):V
+- f:priority(com.intellij.polySymbols.PolySymbol$Priority):V
+- f:property(com.intellij.polySymbols.PolySymbolProperty,java.lang.Object):V
+- f:regexPattern(java.lang.String):V
+- f:textAttributesKey(java.lang.String):V
+- f:type(java.lang.String,java.lang.String):V
+- bs:type$default(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolBuilder,java.lang.String,java.lang.String,I,java.lang.Object):V
+- f:virtual():V
+*@:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolDsl
+- java.lang.annotation.Annotation
+*f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolDslKt
+- sf:staticWebSymbols(kotlin.jvm.functions.Function1):java.util.List
+*a:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolHolderBuilder
+- f:getLibrary():com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolLibrary
+- f:invoke(com.intellij.polySymbols.PolySymbolKind,kotlin.jvm.functions.Function1):V
+*f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolKindBuilder
+- f:getKind():com.intellij.polySymbols.PolySymbolKind
+- f:symbol(java.lang.String,kotlin.jvm.functions.Function1):V
+- bs:symbol$default(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolKindBuilder,java.lang.String,kotlin.jvm.functions.Function1,I,java.lang.Object):V
+*f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolLibrary
+- <init>(java.lang.String,com.intellij.AbstractBundle,java.lang.String,javax.swing.Icon,Z,com.intellij.polySymbols.context.PolyContextPackage,kotlin.jvm.functions.Function0):V
+- b:<init>(java.lang.String,com.intellij.AbstractBundle,java.lang.String,javax.swing.Icon,Z,com.intellij.polySymbols.context.PolyContextPackage,kotlin.jvm.functions.Function0,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- f:getBundle():com.intellij.AbstractBundle
+- f:getDocHideIcon():Z
+- f:getFramework():java.lang.String
+- f:getIcon():javax.swing.Icon
+- f:getName():java.lang.String
+- f:getTypeSupport():kotlin.jvm.functions.Function0
+- f:getVersionPackage():com.intellij.polySymbols.context.PolyContextPackage
+*f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsBuilder
+- f:library(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolLibrary,kotlin.jvm.functions.Function1):V
+*f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolver
+- com.intellij.polySymbols.patterns.PolySymbolPatternSymbolsResolver
+- *sf:Companion:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolver$Companion
+- codeCompletion(java.lang.String,I,com.intellij.polySymbols.query.PolySymbolQueryStack,com.intellij.polySymbols.query.PolySymbolQueryExecutor):java.util.List
+- getSymbolKinds(com.intellij.polySymbols.PolySymbol):java.util.Set
+- listSymbols(com.intellij.polySymbols.query.PolySymbolQueryStack,com.intellij.polySymbols.query.PolySymbolQueryExecutor,Z):java.util.List
+- matchName(java.lang.String,com.intellij.polySymbols.query.PolySymbolQueryStack,com.intellij.polySymbols.query.PolySymbolQueryExecutor):java.util.List
+*f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolver$Companion
+- f:of(com.intellij.polySymbols.PolySymbolKind[]):com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolver
+- f:of(com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolver$Reference[]):com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolver
+*f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolver$Reference
+- <init>(com.intellij.polySymbols.PolySymbolKind,Z,java.util.List):V
+- b:<init>(com.intellij.polySymbols.PolySymbolKind,Z,java.util.List,I,kotlin.jvm.internal.DefaultConstructorMarker):V
+- f:getIncludeVirtual():Z
+- f:getKind():com.intellij.polySymbols.PolySymbolKind
+- f:getNameConversionRules():java.util.List
+*f:com.intellij.polySymbols.web.staticSymbols.StaticWebSymbolsResolverKt
+- sf:items(com.intellij.polySymbols.patterns.GroupPatternBuilder,com.intellij.polySymbols.PolySymbolKind[]):V
 *:com.intellij.polySymbols.webTypes.WebTypesSymbol
 - com.intellij.polySymbols.query.PolySymbolScope
 - com.intellij.polySymbols.search.PsiLinkedPolySymbol
