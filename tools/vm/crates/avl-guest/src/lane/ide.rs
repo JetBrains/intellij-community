@@ -49,6 +49,7 @@ use avl_wire::daemon::{IdeExited, IdeLaunched as IdeLaunchedRecord, IdeReady, Ou
 use avl_wire::ide::{self as wire_ide, IdeContext, IdeLaunch, IdePrepared, LaunchRecord, ProjectSource};
 use avl_wire::program::lane::{Delivery, LaneDocument, LaunchHost};
 use avl_wire::progress::{Decision, Subject};
+use avl_wire::remote_container;
 use avl_wire::supervisor::{Phase, RunState};
 
 use super::context::editors::clear_restored_editors;
@@ -65,6 +66,7 @@ use super::services::feedback::{self, Feedback};
 use super::services::registry::{self, Registry, RegistryAgent};
 use crate::cli::{CancelArgs, IdeGcArgs, RootArgs, RunArgs};
 use crate::clock::now_stamp;
+use crate::fs::is_file;
 use crate::reply::{AgentRefusal, AgentRefusalExt};
 use crate::supervisor::{self, Launcher, LiveSystem};
 
@@ -796,7 +798,7 @@ impl IdeOwner {
             exit_reported: false,
             role,
         };
-        self.start_run(held, launch, records)
+        self.start_run(held, launch, false, records)
     }
 
     /// Stops every IDE run under the IDE root before a launch on a fresh context, so no IDE of an earlier daemon holds
@@ -849,11 +851,18 @@ impl IdeOwner {
             exit_reported: false,
             ..previous
         };
-        self.start_run(held, launch, records)
+        let reopen_last_projects = should_reopen_last_projects(cause, Path::new(&held.paths.config_dir), Path::new(remote_container::FILE));
+        self.start_run(held, launch, reopen_last_projects, records)
     }
 
     /// Installs the plugins of `launch` into the context of `held` and starts its run.
-    fn start_run(&mut self, mut held: HeldIde, launch: &LaneLaunch<'_>, records: &mut Records<'_>) -> Result<(), AgentRefusal> {
+    fn start_run(
+        &mut self,
+        mut held: HeldIde,
+        launch: &LaneLaunch<'_>,
+        reopen_last_projects: bool,
+        records: &mut Records<'_>,
+    ) -> Result<(), AgentRefusal> {
         supervisor::reap_ended();
         let distribution: Vec<String> = self.inputs.distribution_plugins.iter().cloned().collect();
         install_plugins(Path::new(&held.paths.plugins_dir), launch.plugins, &distribution)?;
@@ -874,6 +883,7 @@ impl IdeOwner {
                 project_dir: held.paths.project_dir.clone(),
                 launch_name: held.launch_name.clone(),
                 product_digest: launch.product_stamp.to_owned(),
+                reopen_last_projects,
             },
         )?;
         held.pid = launched.run.pid;
@@ -981,7 +991,7 @@ impl IdeOwner {
             exit_reported: false,
             role: IdeRole::Bare,
         };
-        self.start_run(held, launch, records)?;
+        self.start_run(held, launch, false, records)?;
         records.note(format!(
             "waiting up to {} s for the bare IDE of '{key}' to get ready",
             readiness::READY_TIMEOUT.as_secs()
@@ -1227,9 +1237,16 @@ fn target(launch: &LaneLaunch<'_>, variant: Option<&str>) -> Result<(String, Ide
     }
 }
 
+/// Whether a relaunch of `cause` on `config` lets the IDE reopen its previous projects instead of passing the local
+/// context project on the command line. Only a mid-scenario `restart-ide` while the driven project lives in a remote
+/// container reopens last projects; every other launch opens the local project directory directly.
+fn should_reopen_last_projects(cause: Relaunch, config: &Path, remote_container_file: &Path) -> bool {
+    cause == Relaunch::Restart && is_file(remote_container_file) && is_file(&config.join(remote_container::DRIVEN_PROJECT_MARKER_FILE))
+}
+
 /// What a relaunch of `cause` does to the context with the config directory `config` while no IDE runs on it. A cause
-/// that restores no editor removes the editor tabs that the start would reopen, and `records` gets one line for each
-/// changed file.
+/// that restores no editor removes the editor tabs that the start would reopen and any remote driven project marker,
+/// and `records` gets one line for each changed file.
 fn before_relaunch(cause: Relaunch, config: &Path, records: &mut Records<'_>) -> Result<(), AgentRefusal> {
     if cause.restores_editors() {
         return Ok(());
@@ -1242,6 +1259,17 @@ fn before_relaunch(cause: Relaunch, config: &Path, records: &mut Records<'_>) ->
     })?;
     for file in cleared {
         records.note(file.note());
+    }
+    let marker = config.join(remote_container::DRIVEN_PROJECT_MARKER_FILE);
+    match fs::remove_file(&marker) {
+        Ok(()) => records.note(format!("removed the remote driven project marker {}", marker.display())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(failed(format!(
+                "cannot remove the remote driven project marker {}: {error}",
+                marker.display()
+            )));
+        }
     }
     Ok(())
 }

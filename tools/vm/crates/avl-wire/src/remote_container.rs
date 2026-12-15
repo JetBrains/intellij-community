@@ -14,6 +14,10 @@ mod tests;
 /// so its path needs no home directory: the lane IDE has the home of its context, not the home of the account.
 pub const FILE: &str = "/etc/air-remote-container.json";
 
+/// The file under the IDE config directory that the Air bridge writes while the driven project lives in the remote
+/// container, and deletes when the driven project moves back to the local one.
+pub const DRIVEN_PROJECT_MARKER_FILE: &str = "air-ui-test/remote-driven-project.json";
+
 /// How a worker reaches its remote container. The lane IDE opens a path of the container through Eel over SSH.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

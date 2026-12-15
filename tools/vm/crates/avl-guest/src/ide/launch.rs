@@ -108,11 +108,7 @@ pub(crate) fn launch(system: &dyn System, launcher: &Launcher, guest: &Guest, do
     let Some(run_id) = ide::ide_run_id(&document.launch_name) else {
         return Err(AgentRefusal::internal("the checked launch name gives no run id"));
     };
-    let argv = vec![
-        format!("{}/bin/java", document.java_home.trim_end_matches('/')),
-        format!("@{}", paths.context.arg_file),
-        document.project_dir.clone(),
-    ];
+    let argv = launch_argv(document, &paths.context.arg_file);
     let run = supervisor::launch_run(
         system,
         launcher,
@@ -130,6 +126,19 @@ pub(crate) fn launch(system: &dyn System, launcher: &Launcher, guest: &Guest, do
         arg_file: paths.context.arg_file,
         run,
     })
+}
+
+/// The command line of the IDE process: `<javaHome>/bin/java @<argFile>`, plus `<projectDir>` unless
+/// `document.reopen_last_projects` asks the IDE to reopen its previous projects.
+fn launch_argv(document: &IdeLaunch, arg_file: &str) -> Vec<String> {
+    let mut argv = vec![
+        format!("{}/bin/java", document.java_home.trim_end_matches('/')),
+        format!("@{arg_file}"),
+    ];
+    if !document.reopen_last_projects {
+        argv.push(document.project_dir.clone());
+    }
+    argv
 }
 
 /// Refuses a Linux guest where the agent's own environment names no X display. The guest has no Xvfb wrapper: an IDE

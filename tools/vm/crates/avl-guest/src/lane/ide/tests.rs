@@ -568,3 +568,41 @@ fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
         ]
     );
 }
+
+// A restart reopens the previous projects only when both the remote container file and the remote driven project
+// marker exist. A recycle removes the marker so the replacement IDE boots on the local project and lets Reset switch
+// cleanly.
+#[test]
+fn remote_restart_reopens_last_projects_and_recycle_clears_the_marker() {
+    let root = TempDir::new().unwrap();
+    let config = root.path().join("config");
+    let remote_file = root.path().join("air-remote-container.json");
+    let marker = config.join(remote_container::DRIVEN_PROJECT_MARKER_FILE);
+
+    assert!(!should_reopen_last_projects(Relaunch::Restart, &config, &remote_file));
+
+    fs::write(&remote_file, "{}\n").unwrap();
+    assert!(!should_reopen_last_projects(Relaunch::Restart, &config, &remote_file));
+
+    fs::create_dir_all(marker.parent().unwrap()).unwrap();
+    fs::write(&marker, "{}\n").unwrap();
+    assert!(should_reopen_last_projects(Relaunch::Restart, &config, &remote_file));
+    assert!(!should_reopen_last_projects(Relaunch::Recycle, &config, &remote_file));
+
+    before_relaunch(Relaunch::Restart, &config, &mut Records(&mut |_| {})).unwrap();
+    assert!(marker.is_file(), "a restart keeps the remote driven project marker");
+
+    let mut lines = Vec::new();
+    before_relaunch(
+        Relaunch::Recycle,
+        &config,
+        &mut Records(&mut |record| {
+            if let RunEventKind::Output(output) = record {
+                lines.push(output.text);
+            }
+        }),
+    )
+    .unwrap();
+    assert!(!marker.exists(), "a recycle removes the remote driven project marker");
+    assert_eq!(lines, [format!("removed the remote driven project marker {}", marker.display())]);
+}
