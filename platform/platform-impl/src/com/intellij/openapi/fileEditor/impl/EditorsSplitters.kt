@@ -1914,7 +1914,7 @@ fun setupFileTab(
       compositeCoroutineScope.launch {
         StartupUiGate.awaitEditorsShown()
         val tooltipText = if (UISettings.getInstance().showTabsTooltips) {
-          readAction { fileEditorManager.getFileTooltipText(notFullyPreparedFile, tab.composite) }
+          readAction { fileEditorManager.getFileTooltipHtml(notFullyPreparedFile, tab.composite) }
         }
         else {
           null

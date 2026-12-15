@@ -40,11 +40,10 @@ interface EditorTabTitleProvider : DumbAware {
   }
 
   /**
-   * Provides a custom tooltip for the editor tab instead of the filename / path.
+   * Provides custom tooltip content for an editor tab instead of the filename or path.
    *
-   * Tooltip is allowed to contain HTML markup. Construct the description using [HtmlChunk].
-   * If your tooltip doesn't suppose to contain HTML markup,
-   * prefer using [HtmlChunk.text] to avoid accidental HTML injections.
+   * Return tooltip content without the outer `<html>` element. The platform adds that element.
+   * Use [HtmlChunk] for markup. Use [HtmlChunk.text] for plain text.
    */
   fun getEditorTabTooltipHtml(project: Project, virtualFile: VirtualFile): HtmlChunk? {
     @Suppress("DEPRECATION")

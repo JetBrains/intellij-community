@@ -75,12 +75,12 @@ internal fun baseTabTitle(tab: TabInfo): @NlsContexts.TabTitle String {
   return ClientProperty.get(tab.component, EDITOR_TAB_BASE_TITLE) ?: tab.text
 }
 
-/** Gives the project name for a tab. Returns `null` without a workspace, for a standalone project, or for a hidden guest. */
+/** Gives the name only for a member project, not for the host or a hidden guest. */
 @OptIn(LegacyWorkspaceHostApi::class)
 internal fun tabProjectName(project: Project): String? {
   if (IdeFrameGuests.isHiddenGuest(project)) return null
   val workspace = project.workspaceOrNull ?: return null
-  if (workspace.hostProject === project && workspace.projects.singleOrNull() === project) return null
+  if (project === workspace.hostProject || project !in workspace.projects) return null
   return project.name
 }
 

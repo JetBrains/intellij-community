@@ -780,6 +780,9 @@ open class FileEditorManagerImpl(
     return prefix + content + HtmlChunk.raw("<br>") + HtmlChunk.text(projectName)
   }
 
+  internal final fun getFileTooltipHtml(file: VirtualFile, composite: EditorComposite?): HtmlChunk =
+    getFileTooltipText(file, composite).wrapWith(HtmlChunk.html())
+
   override fun updateFilePresentation(file: VirtualFile) {
     if (!isFileOpenWithRemotes(file)) {
       return
@@ -2551,7 +2554,7 @@ open class FileEditorManagerImpl(
       EditorTabPresentation(
         title = title,
         icon = decorateFileIcon(composite = composite, baseIcon = baseIcon, uiSettings = uiSettings),
-        tooltip = if (uiSettings.showTabsTooltips) getFileTooltipText(file, composite) else null,
+        tooltip = if (uiSettings.showTabsTooltips) getFileTooltipHtml(file, composite) else null,
         backgroundColor = backgroundColor,
         foregroundColor = foregroundColor,
         textAttributes = computeTabTextAttributes(

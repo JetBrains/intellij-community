@@ -268,7 +268,7 @@ internal class WorkspaceOneWindowTest {
   }
 
   @Test
-  fun sameFileNameGetsTheQualifier(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun sameFileNameQualifiesOnlyTheMemberProject(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val a = setup.hostManager.open(EditorOpenRequest(setup.createFile(setup.hostProject, "Main.txt"), EditorTabActivation.SELECT)) as EditorComposite
     val other = setup.hostManager.open(EditorOpenRequest(setup.createFile(setup.hostProject, "Other.txt"), EditorTabActivation.SELECT)) as EditorComposite
@@ -276,7 +276,7 @@ internal class WorkspaceOneWindowTest {
     val window = setup.workspaceManager.windowOf(a)!!
     assertThat(window.composites().toList()).containsExactly(a, other, b)
 
-    val expectedA = LangBundle.message("editor.tab.title.qualified", setup.hostProject.name, "Main.txt")
+    val expectedA = "Main.txt"
     val expectedB = LangBundle.message("editor.tab.title.qualified", setup.memberProject.name, "Main.txt")
     waitUntil({ "The tab texts are ${tabTexts(window)}, not $expectedA and $expectedB" }) {
       tabText(window, a) == expectedA && tabText(window, b) == expectedB
@@ -285,14 +285,19 @@ internal class WorkspaceOneWindowTest {
   }
 
   @Test
-  fun tooltipNamesEachProject(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+  fun tooltipNamesOnlyMemberProjects(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val (hostTab, memberTab) = openOneTabInEachProject(setup)
 
-    assertThat(setup.hostManager.getFileTooltipText(hostTab.file, hostTab).toString())
-      .endsWith("<br>${setup.hostProject.name}")
-    assertThat(setup.memberManager.getFileTooltipText(memberTab.file, memberTab).toString())
-      .endsWith("<br>${setup.memberProject.name}")
+    val hostTooltip = setup.hostManager.getFileTooltipHtml(hostTab.file, hostTab).toString()
+    assertThat(hostTooltip).startsWith("<html>").endsWith("</html>")
+    assertThat(hostTooltip).doesNotContain("<br>${setup.hostProject.name}")
+
+    val memberTooltip = setup.memberManager.getFileTooltipHtml(memberTab.file, memberTab).toString()
+    assertThat(memberTooltip).startsWith("<html>").endsWith("</html>")
+    assertThat(memberTooltip).contains("<br>${setup.memberProject.name}")
+    assertThat(memberTooltip.indexOf("<html>")).isEqualTo(memberTooltip.lastIndexOf("<html>"))
+    assertThat(memberTooltip.indexOf("</html>")).isEqualTo(memberTooltip.lastIndexOf("</html>"))
   }
 
   @Test
