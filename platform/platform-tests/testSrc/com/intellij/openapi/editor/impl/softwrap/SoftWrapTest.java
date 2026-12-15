@@ -57,28 +57,28 @@ public class SoftWrapTest {
   @Test
   public void testCollapsedRegionWithLongPlaceholderAtLineStart1() {
     myFixture.runTest(() -> {
-      doTestSoftWraps(10, "<fold text='veryVeryVeryLongPlaceholder'>foo</fold>");
+      doTestSoftWraps("<fold text='veryVeryVeryLongPlaceholder'>foo</fold>");
     });
   }
 
   @Test
   public void testCollapsedRegionWithLongPlaceholderAtLineStart2() {
     myFixture.runTest(() -> {
-      doTestSoftWraps(10, "<fold text='veryVeryVeryLongPlaceholder'>foo</fold><wrap>bar");
+      doTestSoftWraps("<fold text='veryVeryVeryLongPlaceholder'>foo</fold><wrap>bar");
     });
   }
 
   @Test
   public void testCollapsedRegionWithLongPlaceholderAtLineStart3() {
     myFixture.runTest(() -> {
-      doTestSoftWraps(10, "<fold text='veryVeryVeryLongPlaceholder'>foo</fold>\nvery long <wrap>text");
+      doTestSoftWraps("<fold text='veryVeryVeryLongPlaceholder'>foo</fold>\nvery long <wrap>text");
     });
   }
 
   @Test
   public void testNoWrapInsideFoldRegion() {
     myFixture.runTest(() -> {
-      doTestSoftWraps(10, "start<fold text='.....'>text with space</fold><wrap>end");
+      doTestSoftWraps("start<fold text='.....'>text with space</fold><wrap>end");
     });
   }
 
@@ -228,7 +228,7 @@ public class SoftWrapTest {
 
   private static final String TAGS_PATTERN = "(<fold(\\stext='([^']*)')?>)|(</fold>)|<wrap>";
 
-  private void doTestSoftWraps(int wrapWidth, String text) {
+  private void doTestSoftWraps(String text) {
     List<MyFoldRegion> foldRegions = new ArrayList<>();
     List<Integer> wrapPositions = new ArrayList<>();
     int foldInsertPosition = 0;
@@ -263,7 +263,7 @@ public class SoftWrapTest {
       }
     }
 
-    EditorTestUtil.configureSoftWraps(myFixture.getEditor(), wrapWidth);
+    EditorTestUtil.configureSoftWraps(myFixture.getEditor(), 10);
 
     List<Integer> actualWrapPositions = new ArrayList<>();
     Editor editor = myFixture.getEditor();

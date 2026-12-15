@@ -2,8 +2,6 @@
 package com.intellij.openapi.editor.impl.softwrap;
 
 import com.intellij.diagnostic.Dumpable;
-import com.intellij.openapi.editor.SoftWrap;
-import com.intellij.openapi.editor.TextChange;
 import com.intellij.util.ObjectUtils;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -59,43 +57,14 @@ public final class SoftWrapsStorage implements Dumpable {
   }
 
   /**
-   * Allows to answer how many soft wraps which {@link TextChange#getStart() start offsets} belong to given
-   * {@code [start; end]} interval are registered withing the current storage.
-   * 
-   * @param startOffset   target start offset (inclusive)
-   * @param endOffset     target end offset (inclusive)
-   * @return              number of soft wraps which {@link TextChange#getStart() start offsets} belong to the target range
+   * Answers whether a soft wrap starts in the {@code [startOffset; endOffset]} range.
    */
-  public int getNumberOfSoftWrapsInRange(int startOffset, int endOffset) {
-    return getNumberOfSoftWrapsInRange(startOffset, endOffset, Integer.MAX_VALUE);
-  }
-
-  private int getNumberOfSoftWrapsInRange(int startOffset, int endOffset, int stopCountingAfter) {
+  public boolean hasSoftWrapsInRange(int startOffset, int endOffset) {
     int startIndex = getSoftWrapIndex(startOffset);
     if (startIndex < 0) {
       startIndex = -startIndex - 1;
     }
-
-    if (startIndex >= myWraps.size()) {
-      return 0;
-    }
-    int result = 0;
-    int endIndex = startIndex;
-    for (; endIndex < myWraps.size() && result < stopCountingAfter; endIndex++) {
-      SoftWrap softWrap = myWraps.get(endIndex);
-      if (softWrap.getStart() > endOffset) {
-        break;
-      }
-      result++;
-    }
-    return result;
-  }
-
-  /**
-   * Same as {@code getNumberOfSoftWrapsInRange(startOffset, endOffset) > 0}.
-   */
-  public boolean hasSoftWrapsInRange(int startOffset, int endOffset) {
-    return getNumberOfSoftWrapsInRange(startOffset, endOffset, 1) > 0;
+    return startIndex < myWraps.size() && myWraps.get(startIndex).getStart() <= endOffset;
   }
   
   /**
