@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.polySymbols.utils
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.model.Pointer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.thisLogger
@@ -140,6 +141,7 @@ abstract class PolySymbolScopeWithCache<T : UserDataHolder, K>(
               throw PsiInvalidElementAccessException(psiContext)
             }
             catch (e: Throwable) {
+              rethrowControlFlowException(e)
               e
             }
             thisLogger().error("Provided Poly Symbol has invalid psi element ${psiContext}: $it (${it.javaClass}) in scope: $this.", ex)
