@@ -34,4 +34,7 @@ interface PyProjectService {
 
   /** See [com.jetbrains.python.project.pyProjectChanges]. */
   fun pyProjectChanges(project: Project): Flow<Unit>
+
+  /** See [com.jetbrains.python.project.pyProjectGraphChanges]. */
+  fun pyProjectGraphChanges(project: Project): Flow<Unit>
 }

@@ -99,6 +99,17 @@ fun Project.pyProjectChanges(): Flow<Unit> =
   ApplicationManager.getApplication().service<PyProjectService>().pyProjectChanges(this)
 
 /**
+ * A value for the current set of [PyProject]s of this project, and one more for each change of the set: a project added
+ * or removed, or one with other roots, dependencies, tools or interpreter. Read the [PyProject]s again on each value.
+ *
+ * Unlike [pyProjectChanges], a value comes before the interpreters of the projects are resolved. So a reader that the
+ * resolution of the interpreters depends on, such as the interpreter registry, follows this flow.
+ */
+@ApiStatus.Internal
+fun Project.pyProjectGraphChanges(): Flow<Unit> =
+  ApplicationManager.getApplication().service<PyProjectService>().pyProjectGraphChanges(this)
+
+/**
  * Whether this project is at the base dir of its IDE project. The main Python project makes the IDE project a Python
  * project. A project has one main Python project at most.
  */

@@ -14,8 +14,6 @@ import com.intellij.openapi.projectRoots.impl.SdkConfigurationUtil
 import com.intellij.openapi.projectRoots.impl.createSdkForEnvironment
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.platform.backend.workspace.workspaceModel
-import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.python.community.execService.python.validatePythonAndGetInfo
 import com.intellij.python.sdk.backend.PyInterpreterLibraryName
 import com.intellij.python.sdk.backend.PyInterpreterOwnerDir
@@ -49,6 +47,7 @@ import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.pyProjectGraphChanges
 import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.project.project
 import com.jetbrains.python.psi.LanguageLevel
@@ -476,7 +475,7 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
    */
   private suspend fun buildSdk(key: PythonInterpreterKey, record: PythonInterpreterRecords.StoredInterpreter): PyResult<Sdk>? {
     // Not `getPyProjects`: the model waits for the first computation, and a modal dialog holds the JPS model back. A
-    // module change recomputes, so the synchronization with the JPS model corrects this read.
+    // change of the Python projects recomputes, so the synchronization with the JPS model corrects this read.
     val pyProject = project.pyProjects.firstOrNull { it.baseDir == key.ownerDir } ?: return null
     val fileSystem = key.ref.fileSystem(project)
                      ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.env.not.found", key.ref.toString()))
@@ -492,14 +491,14 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
   }
 
   /**
-   * An event for each change of the data of an interpreter, see [PythonInterpreterDetails.changes], and for each module
-   * change: the SDK of a stored record is built once the PyProject that owns it is there, see [buildSdk].
+   * An event for each change of the data of an interpreter, see [PythonInterpreterDetails.changes], and for each change
+   * of the Python projects: the SDK of a stored record is built once the PyProject that owns it is there, see [buildSdk].
    *
    * In the legacy flow the data is the SDK table. A commit of an SDK can change what the interpreter is: the target of a
    * target interpreter, or the owner that PythonSdkAdditionalDataMigrationActivity writes for an SDK of an older build.
    */
   private fun sdkTableChanges(): Flow<Unit> =
-    merge(PythonInterpreterDetails.getInstance(project).changes.map { }, moduleChanges(), recordChanges())
+    merge(PythonInterpreterDetails.getInstance(project).changes.map { }, project.pyProjectGraphChanges(), recordChanges())
 
   /**
    * The changes of the records in the interpreter library flow. The details report them as events, and the loop of the
@@ -510,8 +509,6 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
   private fun recordChanges(): Flow<Unit> =
     if (isInterpreterLibraryFlowEnabled()) PythonInterpreterRecords.getInstance(project).changes else emptyFlow()
 
-  private fun moduleChanges(): Flow<Unit> =
-    project.workspaceModel.eventLog.filter { it.getChanges(ModuleEntity::class.java).isNotEmpty() }.map { }
 
   /** The interpreter of [sdk], whichever [PyProject] it belongs to. Waits for the first computation. */
   suspend fun findBySdk(sdk: Sdk): PythonInterpreter? = allFlow.first().firstOrNull { it.isFor(sdk) }

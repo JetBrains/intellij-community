@@ -9,6 +9,7 @@ import com.intellij.platform.workspace.jps.entities.ModuleDependency
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.storage.ImmutableEntityStorage
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
+import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
 import com.intellij.python.pyproject.model.internal.workspaceBridge.pyProjectTomlEntity
 import com.intellij.workspaceModel.ide.legacyBridge.findModule
 import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
@@ -16,6 +17,7 @@ import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.impl.PyProjectService
 import com.jetbrains.python.project.project
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
 internal class PyProjectServiceImpl : PyProjectService {
@@ -50,6 +52,9 @@ internal class PyProjectServiceImpl : PyProjectService {
   }
 
   override fun pyProjectChanges(project: Project): Flow<Unit> = EvoPyProjectModel.getInstance(project).snapshotFlow().map { }
+
+  override fun pyProjectGraphChanges(project: Project): Flow<Unit> =
+    PyProjectGraphService.getInstance(project).graph.filterNotNull().map { }
 }
 
 /**
