@@ -21,18 +21,21 @@ import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkItem
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLine
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLineKind
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkSection
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.LanguageHighlighters
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.Piece
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceIterator
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.PieceListBuilder
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.codeFileName
-import com.intellij.platform.vcs.patch.shared.highlighting.hunk.createLanguageHighlighter
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.lexesHunkCode
+import com.intellij.platform.vcs.patch.shared.highlighting.hunk.remapStyles
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
@@ -55,9 +58,11 @@ import org.jetbrains.annotations.TestOnly
  * state goes from one hunk to the next. Also, its constructor is package-private.
  *
  * The highlighter lexes the code in a background job of [cs].
- * [setText], [documentChanged] and [setColorScheme] cancel the running job and start a new one.
+ * [setText] and [documentChanged] cancel the running job and start a new one.
  * Until the new job ends, the whole text is one plain piece without keys.
  * The job applies its pieces on the EDT only when no later call has cancelled it.
+ * The jobs share one [LanguageHighlighters] under a mutex, so a job reuses the language highlighter and the sides of the last job.
+ * [setColorScheme] starts no job. It remaps the styles of the pieces from their keys, as [PatchEditorHighlighter][com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighter] does.
  * The highlighter starts no job and keeps the one plain piece in these cases:
  * the file name is null, the text is above the limit of [lexesHunkCode],
  * or the file type has no language highlighter.
@@ -74,6 +79,11 @@ class PatchViewerHighlighter(
   private var client: HighlighterClient? = null
   private var text: CharSequence = ""
   private var job: Job? = null
+
+  /** The language highlighter of [fileName] and its sides. Use it under [cacheMutex]. */
+  private val languageHighlighters = LanguageHighlighters(project, scheme)
+
+  private val cacheMutex = Mutex()
 
   @Volatile
   private var pieces: List<Piece> = emptyList()
@@ -98,10 +108,12 @@ class PatchViewerHighlighter(
     restart(event.document.immutableCharSequence)
   }
 
+  /** Remaps the styles of the current pieces to [scheme]. A running job remaps its pieces when it applies them. */
   @RequiresEdt
   override fun setColorScheme(scheme: EditorColorsScheme) {
     this.scheme = scheme
-    restart(text)
+    remapStyles(pieces.asSequence(), scheme)
+    client?.repaint(0, text.length)
   }
 
   override fun getTextAttributesFontFamilies(): Set<FontFamilies> = fontFamilies
@@ -128,10 +140,14 @@ class PatchViewerHighlighter(
     val fileName = fileName ?: return
     if (!lexesHunkCode(text)) return
     job = cs.launch(Dispatchers.Default) {
-      val highlighter = readAction { createLanguageHighlighter(project, scheme, fileName) } ?: return@launch
-      val pieces = buildPieces(text, scheme, highlighter)
-      val fontFamilies = highlighter.textAttributesFontFamilies
+      val (pieces, fontFamilies) = cacheMutex.withLock {
+        languageHighlighters.useScheme(scheme)
+        val highlighter = readAction { languageHighlighters.get(fileName) } ?: return@launch
+        buildPieces(text, scheme, highlighter) to languageHighlighters.fontFamilies
+      }
       withContext(Dispatchers.UI) {
+        val currentScheme = this@PatchViewerHighlighter.scheme
+        if (currentScheme !== scheme) remapStyles(pieces.asSequence(), currentScheme)
         this@PatchViewerHighlighter.pieces = pieces
         this@PatchViewerHighlighter.fontFamilies = fontFamilies
         client?.repaint(0, text.length)
@@ -146,7 +162,7 @@ class PatchViewerHighlighter(
     var items = ArrayList<HunkItem>()
     fun addSection() {
       if (items.isEmpty()) return
-      HunkSection(text, items, unified, cancellable = true).addPieces(builder, highlighter) { null }
+      HunkSection(text, items, unified, cancellable = true, languageHighlighters.sideCache).addPieces(builder, highlighter) { null }
       items = ArrayList()
     }
     for (line in 0 until lineOffsets.lineCount) {

@@ -6,6 +6,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diff.impl.patch.PatchReader
 import com.intellij.openapi.diff.impl.patch.TextFilePatch
 import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.highlighter.EditorHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.awt.Color
 
 private const val KEYWORD = "JAVA_KEYWORD"
 private const val BLOCK_COMMENT = "JAVA_BLOCK_COMMENT"
@@ -54,6 +56,22 @@ class PatchViewerHighlighterTest {
     assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
     val keyword = EditorColorsManager.getInstance().globalScheme.getAttributes(TextAttributesKey.find(KEYWORD))
     assertThat(pieceAt(pieces, text, "int c").attributes.backgroundColor).isEqualTo(keyword.backgroundColor)
+  }
+
+  @Test
+  fun colorSchemeChangeRemapsThePieces() {
+    onEdt {
+      val (text, highlighter) = unifiedHighlighter(javaPatch(" int a;", "-int b;", "+int c;"), this)
+      highlighter.setText(text)
+      highlighter.awaitHighlighting()
+      val scheme = EditorColorsManager.getInstance().globalScheme.clone() as EditorColorsScheme
+      val keyword = TextAttributes().apply { foregroundColor = Color(1, 2, 3) }
+      scheme.setAttributes(TextAttributesKey.find(KEYWORD), keyword)
+      highlighter.setColorScheme(scheme)
+      val pieces = pieces(highlighter, text)
+      assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
+      assertThat(pieceAt(pieces, text, "int c").attributes.foregroundColor).isEqualTo(keyword.foregroundColor)
+    }
   }
 
   @Test
