@@ -755,8 +755,8 @@ first, to the runner with the least expected total. A suite that the file does n
 selected suites that it names. Without the file, or when it names no selected suite, a runner takes each suite whose
 position in the lane order is its index modulo the count. Each runner computes the same split, so the job runs each
 suite once. A note at the start of the run names the split and the expected total of each runner. The season files
-`AirPluginUiTests.csv`, `AirPluginGuiChatTests.csv` and `AirPluginUiLightTests.csv` hold the 75th percentile of the
-duration of each test class over the last green master builds of the runners of each job.
+`AirPluginUiTests.csv`, `AirPluginGuiChatTests.csv` and `AirPluginUiLightTests.csv` hold the median of the duration
+of each test class over the last green master builds of the runners of each job. A rerun of a scenario counts.
 `plugins/air/scripts/air-season-durations.mjs` writes them.
 
 **The versioned JSON report is the contract, and the run stream is its one source.** The report, the
