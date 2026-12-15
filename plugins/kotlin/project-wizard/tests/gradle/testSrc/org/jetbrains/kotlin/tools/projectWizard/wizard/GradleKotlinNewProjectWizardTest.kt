@@ -317,7 +317,10 @@ class GradleKotlinNewProjectWizardTest : GradleKotlinNewProjectWizardTestCase() 
             GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.6.0") -> "2.3.21"
             GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.5.0") -> "2.3.20"
             GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.4.0") -> "2.3.0"
-            else -> "2.2.21"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.3.0") -> "2.2.21"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.2.0") -> "2.2.20"
+            GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.0.0") -> "2.2.0"
+            else -> "2.0.21"
         }
         val versionTomlContent = """
             |[versions]
