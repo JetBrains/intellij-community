@@ -7,6 +7,7 @@ import com.intellij.ide.impl.TrustedPaths
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
@@ -357,6 +358,30 @@ class TrustedFilesTest {
       assertFalse(store.isMarked(targetDir.resolve("moved.txt")))
       assertTrue(TrustedFiles.isTrustDecidedByFile(file, project))
     }
+
+  @Test
+  fun `a mark follows the file on a move in a background write action`(): Unit = timeoutRunBlocking {
+    Registry.get(TrustedFiles.SAFE_MODE_REGISTRY_KEY).setValue(true, asDisposable())
+    val project = projectFixture.get()
+    val store = ExternallyOpenedFiles.getInstance()
+
+    val sourceDir = Files.createDirectories(tempPath.resolve("bg-source"))
+    val targetDir = Files.createDirectories(tempPath.resolve("bg-target"))
+    val oldPath = sourceDir.resolve("moved.txt")
+    Files.writeString(oldPath, "text")
+    val file = requireNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(oldPath))
+    val targetVirtualDir = requireNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(targetDir))
+    TrustedFiles.markExternallyOpened(file)
+    assertFalse(TrustedFiles.isTrusted(file, project))
+
+    backgroundWriteAction {
+      file.move(this, targetVirtualDir)
+    }
+    assertFalse(store.isMarked(oldPath))
+    assertTrue(store.isMarked(targetDir.resolve("moved.txt")))
+    assertTrue(TrustedFiles.isTrustDecidedByFile(file, project))
+    assertFalse(TrustedFiles.isTrusted(file, project))
+  }
 
   @Test
   fun `a mark follows the file on a rename`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {

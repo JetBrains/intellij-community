@@ -4,7 +4,7 @@ package com.intellij.ide.trustedProjects
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
@@ -19,7 +19,7 @@ import java.nio.file.Path
  * After a mark moves, the listener recomputes the trust verdicts and updates the banners.
  * The platform does not update a banner after a move of a directory that holds the file.
  */
-internal class ExternallyOpenedFilesMoveListener : BulkFileListener {
+internal class ExternallyOpenedFilesMoveListener : BulkFileListenerBackgroundable {
   override fun after(events: List<VFileEvent>) {
     var moved = false
     for (event in events) {
