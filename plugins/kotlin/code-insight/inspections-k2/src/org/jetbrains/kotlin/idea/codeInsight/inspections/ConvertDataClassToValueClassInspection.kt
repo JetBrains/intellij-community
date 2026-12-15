@@ -29,6 +29,7 @@ import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.psi.addMemberDeclaration
+import org.jetbrains.kotlin.idea.base.psi.deleteAnnotationEntry
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinApplicableInspectionBase
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.ApplicabilityRange
@@ -36,6 +37,8 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.ValueClassMemberGenerationUti
 import org.jetbrains.kotlin.idea.codeinsight.utils.ValueClassMemberGenerationUtils.componentFunctionText
 import org.jetbrains.kotlin.idea.codeinsight.utils.ValueClassMemberGenerationUtils.copyFunctionText
 import org.jetbrains.kotlin.idea.codeinsight.utils.ValueClassMemberGenerationUtils.generationParameters
+import org.jetbrains.kotlin.idea.k2.codeinsight.valueClasses.WillBecomeValueConversion
+import org.jetbrains.kotlin.idea.k2.codeinsight.valueClasses.WillBecomeValueConversion.Companion.findWillBecomeValueAnnotation
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
@@ -45,6 +48,7 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeEntry
+import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtVisitor
 import org.jetbrains.kotlin.psi.classVisitor
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
@@ -61,8 +65,14 @@ class ConvertDataClassToValueClassInspection :
      * a private or protected property whose `componentN` the file does not use,
      * and a non-public property whose `componentN` would override an inherited function with a body.
      * An override of an abstract function is never skipped.
+     * @property redundantOptInArgument the `ExperimentalValueClassesApi::class` argument of the `@OptIn` of the class,
+     * when only `@WillBecomeValue` needs it. The conversion removes `@WillBecomeValue`, so it also removes this argument.
      */
-    class Context(val properties: List<Parameter>, val skippedComponentIndices: Set<Int>)
+    class Context(
+        val properties: List<Parameter>,
+        val skippedComponentIndices: Set<Int>,
+        val redundantOptInArgument: KtValueArgument?,
+    )
 
     override fun isAvailableForFile(file: PsiFile): Boolean =
         super.isAvailableForFile(file) &&
@@ -118,7 +128,7 @@ class ConvertDataClassToValueClassInspection :
                 null -> componentName in privateComponentNames && componentName !in usedComponentNames
             }
         }
-        return Context(properties, skippedComponentIndices)
+        return Context(properties, skippedComponentIndices, WillBecomeValueConversion.findRedundantOptInArgument(element))
     }
 
     override fun InspectionManager.createProblemDescriptor(
@@ -163,8 +173,11 @@ class ConvertDataClassToValueClassInspection :
         override fun getFamilyName(): @IntentionFamilyName String = members.text
 
         override fun invoke(context: ActionContext, element: KtClass, updater: ModPsiUpdater) {
+            val redundantOptInArgument = elementContext.redundantOptInArgument?.let { updater.getWritable(it) }
             val dataKeyword = element.dataKeyword() as? LeafPsiElement ?: return
             dataKeyword.replaceWithText(KtTokens.VALUE_KEYWORD.value)
+            element.findWillBecomeValueAnnotation()?.deleteAnnotationEntry()
+            WillBecomeValueConversion.removeRedundantOptInArguments(listOfNotNull(redundantOptInArgument))
 
             val psiFactory = KtPsiFactory(context.project, markGenerated = true)
             val properties = elementContext.properties

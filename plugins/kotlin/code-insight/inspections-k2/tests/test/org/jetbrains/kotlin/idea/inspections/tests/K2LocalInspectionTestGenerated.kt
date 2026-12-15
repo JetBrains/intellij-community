@@ -20233,6 +20233,18 @@ abstract class K2LocalInspectionTestGenerated {
             fun testSingleProperty() {
                 runTest("testData/inspectionsLocal/convertToValueClass/singleProperty.kt")
             }
+
+            @Test
+            @TestMetadata("willBecomeValue.kt")
+            fun testWillBecomeValue() {
+                runTest("testData/inspectionsLocal/convertToValueClass/willBecomeValue.kt")
+            }
+
+            @Test
+            @TestMetadata("willBecomeValueOtherOptInKept.kt")
+            fun testWillBecomeValueOtherOptInKept() {
+                runTest("testData/inspectionsLocal/convertToValueClass/willBecomeValueOtherOptInKept.kt")
+            }
         }
 
         @TestApplication

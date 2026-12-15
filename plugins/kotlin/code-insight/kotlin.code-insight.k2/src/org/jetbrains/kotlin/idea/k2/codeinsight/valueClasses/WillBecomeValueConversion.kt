@@ -97,6 +97,14 @@ class WillBecomeValueConversion(
                 declaration.findWillBecomeValueAnnotation()?.deleteAnnotationEntry()
                 declaration.addModifierKeyword(KtTokens.VALUE_KEYWORD)
             }
+            removeRedundantOptInArguments(redundantOptInArguments)
+        }
+
+        /**
+         * Removes [redundantOptInArguments] from their `@OptIn` entries, and removes an entry that has no other argument.
+         * The arguments are writable copies of the results of [findRedundantOptInArgument].
+         */
+        fun removeRedundantOptInArguments(redundantOptInArguments: List<KtValueArgument>) {
             for (argument in redundantOptInArguments) {
                 val entry = argument.getStrictParentOfType<KtAnnotationEntry>() ?: continue
                 if (entry.valueArguments.size == 1) {
@@ -114,7 +122,7 @@ class WillBecomeValueConversion(
          * Gives the `ExperimentalValueClassesApi::class` argument of the `@OptIn` of [declaration],
          * when no code of [declaration] except `@WillBecomeValue` uses an API with this marker.
          */
-        private fun findRedundantOptInArgument(declaration: KtClass): KtValueArgument? {
+        fun findRedundantOptInArgument(declaration: KtClass): KtValueArgument? {
             val willBecomeValue = declaration.findWillBecomeValueAnnotation() ?: return null
             return analyze(declaration) {
                 val argument = declaration.annotationEntries
