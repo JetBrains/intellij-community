@@ -88,6 +88,20 @@ internal class CodeFenceLanguageGuesserTest {
   }
 
   @Test
+  fun `diff alias resolves to the Patch language`(@TestDisposable disposable: Disposable) {
+    val expected = Language.findLanguageByID("Patch") ?: object : Language("Patch"), InjectableLanguage {}.also { language ->
+      Disposer.register(disposable) {
+        language.unregisterLanguage(DefaultPluginDescriptor("org.intellij.plugins.markdown"))
+      }
+    }
+
+    for (infoString in listOf("patch", "diff", "Diff", "diff title=fix.diff")) {
+      assertSame(expected, CodeFenceLanguageGuesser.findLanguage(infoString), infoString)
+      assertSame(expected, CodeFenceLanguageGuesser.guessLanguageForInjection(infoString), infoString)
+    }
+  }
+
+  @Test
   fun `C++ aliases resolve to the installed language`(@TestDisposable disposable: Disposable) {
     val expected = object : Language("C++"), InjectableLanguage {}
     Disposer.register(disposable) {

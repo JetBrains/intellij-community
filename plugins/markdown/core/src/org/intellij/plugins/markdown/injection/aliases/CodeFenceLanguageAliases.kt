@@ -57,7 +57,8 @@ internal object CodeFenceLanguageAliases {
     Entry("SvelteHTML", "sveltehtml", setOf("svelte")),
     Entry("ReST", "rest", setOf("restructuredtext", "rst")),
     Entry("WebAssembly", "webassembly", setOf("wasm")),
-    Entry("VB", "vb", setOf("visual basic", "vbnet", "vb.net"))
+    Entry("VB", "vb", setOf("visual basic", "vbnet", "vb.net")),
+    Entry("Patch", "patch", setOf("diff"))
   )
 
   fun findRegisteredEntry(value: String): String? {
