@@ -3,7 +3,7 @@ package com.jetbrains.python.projectCreation
 
 import com.jetbrains.python.sdk.add.v2.addInterpreterByBinary
 import com.jetbrains.python.sdk.add.v2.toEelFileSystem
-import com.intellij.python.venv.PipPyTool
+import com.intellij.python.pytools.backend.PipPyTool
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.fileLogger

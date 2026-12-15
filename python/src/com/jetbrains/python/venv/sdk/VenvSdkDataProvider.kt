@@ -6,7 +6,7 @@ import com.jetbrains.python.sdk.PySdkDataProvider
 import com.jetbrains.python.sdk.add.v2.FileSystem
 import com.intellij.python.sdk.common.PyEnvRef
 import com.intellij.python.pytools.common.FusId
-import com.intellij.python.venv.PipPyTool
+import com.intellij.python.pytools.backend.PipPyTool
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.sdk.PythonSdkAdditionalData
 import com.jetbrains.python.sdk.add.v2.PathHolder

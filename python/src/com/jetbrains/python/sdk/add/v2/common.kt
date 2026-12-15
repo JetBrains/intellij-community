@@ -27,7 +27,7 @@ import com.intellij.python.hatch.impl.HATCH_TOOL_ID
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.uv.common.UV_TOOL_ID
 import com.intellij.python.uv.common.icons.PythonUvCommonIcons
-import com.intellij.python.venv.PipPyTool
+import com.intellij.python.pytools.backend.PipPyTool
 import com.intellij.python.venv.common.icons.PythonVenvCommonIcons
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.Panel

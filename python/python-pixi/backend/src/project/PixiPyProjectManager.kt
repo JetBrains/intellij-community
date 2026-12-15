@@ -9,7 +9,6 @@ import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.python.community.execService.ExecOptions
 import com.intellij.python.community.execService.ZeroCodeStdoutTransformer
-import com.intellij.python.pixi.backend.PIXI_TOOL_ID
 import com.intellij.python.pixi.backend.PixiPyTool
 import com.intellij.python.pixi.backend.PyPixiBackendBundle
 import com.intellij.python.pixi.backend.sdk.PixiSdkFlavor
@@ -26,6 +25,7 @@ import com.intellij.python.pyproject.model.spi.PyProjectManager
 import com.intellij.python.pyproject.model.spi.PyProjectTomlProject
 import com.intellij.python.pyproject.model.spi.TomlDependencySpecification
 import com.intellij.python.pyproject.safeGet
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.runtime.PyToolRuntime
 import com.intellij.python.pytools.backend.runtime.executeAndHandleErrors
 import com.intellij.python.sdk.backend.PySdkBundle
@@ -57,7 +57,7 @@ import kotlin.io.path.relativeTo
 import kotlin.io.path.toPath
 
 internal class PixiPyProjectManager : PyProjectManager {
-  override val id = PIXI_TOOL_ID
+  override val tool: PyTool get() = PixiPyTool.getInstance()
   override val ui = PyToolUIInfo(PyPixiBackendBundle.message("python.pixi.add.manager.name"), AllIcons.Nodes.Package)
   override val flavorDataType = PixiSdkFlavor::class.java
   override val dependencyGroupSupport = PixiDependencyGroupSupport

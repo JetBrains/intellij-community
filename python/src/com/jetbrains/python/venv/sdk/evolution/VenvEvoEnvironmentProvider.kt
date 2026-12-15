@@ -23,7 +23,7 @@ import com.intellij.python.sdk.common.evolution.EvoLeafDto
 import com.intellij.python.sdk.common.evolution.EvoLoadResultDto
 import com.intellij.python.sdk.common.evolution.EvoRecreateDto
 import com.intellij.python.sdk.common.evolution.EvoSectionDto
-import com.intellij.python.venv.PipPyTool
+import com.intellij.python.pytools.backend.PipPyTool
 import com.intellij.python.venv.createVenv
 import com.intellij.python.venv.common.icons.PythonVenvCommonIcons
 import com.jetbrains.python.errorProcessing.PyResult

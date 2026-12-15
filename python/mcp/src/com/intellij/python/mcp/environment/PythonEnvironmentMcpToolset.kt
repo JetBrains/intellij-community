@@ -176,7 +176,7 @@ class PythonEnvironmentMcpToolset : McpToolset {
     val environmentPath = interpreter.detectedHomePath
 
 
-    val packageManager = interpreter.getPyProjectManager().id.id
+    val packageManager = interpreter.getPyProjectManager().tool.fusId.value
 
     return GetPythonEnvironmentResult(
       pythonVersion = interpreter.getPythonInfo().successOrNull?.languageLevel?.toString()?.let { "Python $it" } ?: "unknown",

@@ -17,7 +17,6 @@
     <module name="intellij.python.community.execService.python"/>
     <module name="intellij.python.packaging"/>
     <module name="intellij.python.pyproject"/>
-    <module name="intellij.python.pytools.backend"/>
     <module name="intellij.python.requirements.common"/>
     <module name="intellij.python.sdk.backend"/>
     <module name="intellij.python.sdk.common"/>
@@ -27,8 +26,6 @@
 
   <extensions defaultExtensionNs="com.intellij">
     <python.community.common.toolToIconMapper implementation="com.intellij.python.venv.PyReqToolIdToIconMapper"/>
-    <!-- Deliberately not an ProjectLevelPyTool or PackageManagerPyTool, so pip stays off both settings pages. -->
-    <python.pytools.pyTool implementation="com.intellij.python.venv.PipPyTool"/>
   </extensions>
 
   <extensions defaultExtensionNs="Pythonid">

@@ -3,8 +3,6 @@ package com.jetbrains.python.sdk.impl.poetry
 
 
 import com.intellij.openapi.util.NlsSafe
-import com.intellij.python.community.common.tools.ToolId
-import com.intellij.python.community.impl.poetry.common.POETRY_TOOL_ID
 import com.intellij.python.community.impl.poetry.common.POETRY_UI_INFO
 import com.intellij.python.pyproject.PyProjectIssue
 import com.intellij.python.pyproject.PyProjectTable
@@ -20,6 +18,8 @@ import com.intellij.python.pyproject.psi.spi.PyProjectTomlPathValue
 import com.intellij.python.pyproject.psi.spi.isPathDependencyKey
 import com.intellij.python.pyproject.safeGet
 import com.intellij.python.pyproject.safeGetArr
+import com.intellij.python.community.impl.poetry.backend.PoetryPyTool
+import com.intellij.python.pytools.backend.PyTool
 import com.jetbrains.python.PyToolUIInfo
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.sdk.add.v2.EelOrJustPath.Companion.asEelOrJustPath
@@ -31,7 +31,7 @@ import org.apache.tuweni.toml.TomlTable
 
 internal class PoetryPyProjectManager : PyProjectManager {
 
-  override val id: ToolId = POETRY_TOOL_ID
+  override val tool: PyTool get() = PoetryPyTool.getInstance()
   override val ui: PyToolUIInfo = POETRY_UI_INFO
 
   override val flavorDataType: Class<PyPoetrySdkFlavor> = PyPoetrySdkFlavor::class.java

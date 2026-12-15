@@ -56,5 +56,6 @@
     <orderEntry type="module" module-name="intellij.python.requirements.backend" />
     <orderEntry type="module" module-name="intellij.python.sdk.common" />
     <orderEntry type="module" module-name="intellij.python.externalIndex" />
+    <orderEntry type="module" module-name="intellij.python.pytools.backend" />
   </component>
 </module>

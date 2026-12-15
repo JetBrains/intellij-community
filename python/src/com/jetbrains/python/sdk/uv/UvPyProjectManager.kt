@@ -4,7 +4,6 @@ package com.jetbrains.python.sdk.uv
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.getPathMatcher
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pyproject.PyProjectIssue
 import com.intellij.python.pyproject.PyProjectTable
 import com.intellij.python.pyproject.PyProjectToml
@@ -20,12 +19,12 @@ import com.intellij.python.pyproject.model.spi.resolveSrcRoots
 import com.intellij.python.pyproject.psi.spi.PyProjectTomlPathValue
 import com.intellij.python.pyproject.psi.spi.isPathDependencyKey
 import com.intellij.python.pyproject.safeGet
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.runtime.PyToolRuntime
 import com.intellij.python.sdk.backend.resolveExecutable
 import com.intellij.python.uv.backend.UvPyTool
 import com.intellij.python.uv.backend.runtime.createUvToolRuntime
 import com.intellij.python.uv.backend.runtime.uvCli
-import com.intellij.python.uv.common.UV_TOOL_ID
 import com.intellij.python.community.impl.uv.common.UV_UI_INFO
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.jetbrains.python.PyToolUIInfo
@@ -61,7 +60,7 @@ internal class UvPyProjectManager : PyProjectManager, PyProjectCreator by ToolBa
   }
 ) {
 
-  override val id: ToolId = UV_TOOL_ID
+  override val tool: PyTool get() = UvPyTool.getInstance()
 
   override val ui: PyToolUIInfo = UV_UI_INFO
 

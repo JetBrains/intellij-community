@@ -51,7 +51,6 @@ jvm_library(
         "//python/python-exec-service:community-execService",
         "//libraries/kotlinx/coroutines/core",
         "//python/python-sdk/backend",
-        "//python/python-pytools/backend",
         "//platform/projectModel-api:projectModel",
         "//platform/util",
         "//platform/core-api:core",

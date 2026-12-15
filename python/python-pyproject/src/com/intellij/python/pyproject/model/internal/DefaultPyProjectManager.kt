@@ -1,7 +1,8 @@
 package com.intellij.python.pyproject.model.internal
 
 import com.intellij.openapi.util.NlsSafe
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.backend.PipPyTool
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.model.spi.ProjectName
 import com.intellij.python.pyproject.model.spi.ProjectStructureInfo
@@ -53,7 +54,7 @@ internal class DefaultPyProjectManager : PyProjectManager {
 
   }
 
-  override val id: ToolId = ToolId("pip")
+  override val tool: PyTool get() = PipPyTool.getInstance()
   override val ui: PyToolUIInfo = PyToolUIInfo("pip")
 
   override suspend fun getProjectStructure(

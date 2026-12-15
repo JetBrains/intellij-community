@@ -1,11 +1,11 @@
 package com.intellij.python.pyproject.model.spi
 
 import com.intellij.openapi.extensions.ExtensionPointName
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pyproject.PyProjectIssue
 import com.intellij.python.pyproject.PyProjectTable
 import com.intellij.python.pyproject.dependencies.spi.PyDependencyGroupLocator
 import com.intellij.python.pyproject.psi.spi.PyProjectTomlPathLocator
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.flavor
 import com.jetbrains.python.PyToolUIInfo
@@ -47,7 +47,9 @@ interface PyProjectManager : PyProjectCreator, PyDependencyGroupLocator, PyProje
   val dependencyGroupSupport: PySdkDependencyGroupSupport?
     get() = null
 
-  val id: ToolId
+  /** The tool of this manager. [PyTool.fusId] identifies the manager. */
+  val tool: PyTool
+
   val ui: PyToolUIInfo
 
   /**

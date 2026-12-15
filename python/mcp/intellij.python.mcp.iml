@@ -39,6 +39,7 @@
     <orderEntry type="module" module-name="intellij.python.sdk.backend" />
     <orderEntry type="module" module-name="intellij.python.community.impl" />
     <orderEntry type="module" module-name="intellij.python.pyproject" />
+    <orderEntry type="module" module-name="intellij.python.pytools.backend" />
     <orderEntry type="module" module-name="intellij.python.community.common" />
     <orderEntry type="module" module-name="intellij.python.community.impl.poetry.backend" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.python.hatch" scope="RUNTIME" />

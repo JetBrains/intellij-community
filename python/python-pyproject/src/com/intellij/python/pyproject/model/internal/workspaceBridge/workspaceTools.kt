@@ -927,19 +927,19 @@ private suspend fun parseRawEntries(fsInfo: FSWalkInfoWithToml, pyProjectManager
     // `resolveSrcRoots` normalizes the path, the same way it does for a directory a build backend declares.
     // `toVirtualFileUrl` only makes a path absolute, so a path that is not normal gives a second url for one directory.
     val sourceRoots = sourceRootsAndTools.map { it.second }.toSet() + resolveSrcRoots(root, listOf("src"))
-    participatedManagers.addAll(sourceRootsAndTools.map { it.first.id })
+    participatedManagers.addAll(sourceRootsAndTools.map { it.first.toolId })
     if (participatedManagers.isEmpty()) {
       for (tool in pyProjectManagers) {
-        if (toml.toml.contains("tool.${tool.id.id}")) {
-          participatedManagers.add(tool.id)
+        if (toml.toml.contains("tool.${tool.toolId.id}")) {
+          participatedManagers.add(tool.toolId)
         }
       }
     }
     if (participatedManagers.isEmpty()) {
       // PY-91089: safeGet instead of getString, which throws when `build-system.build-backend` is not a string.
       toml.toml.safeGet<String>("build-system.build-backend", unquotedDottedKey = true).successOrNull?.let { buildBackend ->
-        pyProjectManagers.firstOrNull { it.id.id in buildBackend }?.let { buildTool ->
-          participatedManagers.add(buildTool.id)
+        pyProjectManagers.firstOrNull { it.toolId.id in buildBackend }?.let { buildTool ->
+          participatedManagers.add(buildTool.toolId)
         }
       }
     }
@@ -1036,14 +1036,14 @@ private suspend fun resolveDependencies(entries: List<PyProjectTomlBasedEntryImp
       dependencies += toolSpecificInfo.dependencies
       for (entityName in toolSpecificInfo.dependencies.map.keys) {
         val entity = entriesByName[entityName] ?: error("returned broken name $entityName")
-        entity.relationsWithTools.add(PyProjectTomlToolRelation.SimpleRelation(pyProjectManager.id))
+        entity.relationsWithTools.add(PyProjectTomlToolRelation.SimpleRelation(pyProjectManager.toolId))
       }
     }
     val workspaceMembers = toolSpecificInfo?.membersToWorkspace ?: emptyMap()
 
     for ((member, workspace) in workspaceMembers) {
-      entriesByName[member]!!.relationsWithTools.add(PyProjectTomlToolRelation.WorkspaceMember(pyProjectManager.id, workspace))
-      entriesByName[workspace]!!.relationsWithTools.add(PyProjectTomlToolRelation.SimpleRelation(pyProjectManager.id))
+      entriesByName[member]!!.relationsWithTools.add(PyProjectTomlToolRelation.WorkspaceMember(pyProjectManager.toolId, workspace))
+      entriesByName[workspace]!!.relationsWithTools.add(PyProjectTomlToolRelation.SimpleRelation(pyProjectManager.toolId))
     }
   }
   for ((name, deps) in dependencies.map) {
@@ -1091,6 +1091,9 @@ internal sealed interface PyProjectTomlToolRelation {
 
 
 private val changeWorkspaceMutex = Mutex()
+
+/** The entity names a tool by [ToolId]. Its value is the `FusId` of the tool of this manager. */
+private val PyProjectManager.toolId: ToolId get() = ToolId(tool.fusId.value)
 
 internal val EntitySource.isPythonEntity: Boolean get() = (this as? JpsImportedEntitySource)?.externalSystemId == PY_PROJECT_SYSTEM_ID.id
 

@@ -3,9 +3,7 @@ package com.jetbrains.python.sdk.impl.hatch
 
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.util.NlsSafe
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.hatch.cli.new
-import com.intellij.python.hatch.impl.HATCH_TOOL_ID
 import com.intellij.python.hatch.impl.HATCH_UI_INFO
 import com.intellij.python.hatch.impl.sdk.HatchSdkFlavor
 import com.intellij.python.hatch.runtime.createHatchRuntime
@@ -18,6 +16,8 @@ import com.intellij.python.pyproject.model.spi.PyProjectTomlProject
 import com.intellij.python.pyproject.model.spi.TomlDependencySpecification
 import com.intellij.python.pyproject.model.spi.resolveSrcRoots
 import com.intellij.python.pyproject.safeGetArr
+import com.intellij.python.hatch.HatchPyTool
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.runtime.PyToolRuntime
 import com.jetbrains.python.PyToolUIInfo
 import com.jetbrains.python.Result
@@ -50,7 +50,7 @@ internal class HatchPyProjectManager : PyProjectManager, PyProjectCreator by Too
     }
   }
 ) {
-  override val id: ToolId = HATCH_TOOL_ID
+  override val tool: PyTool get() = HatchPyTool.getInstance()
   override val ui: PyToolUIInfo = HATCH_UI_INFO
 
   override val flavorDataType: Class<HatchSdkFlavor> = HatchSdkFlavor::class.java
