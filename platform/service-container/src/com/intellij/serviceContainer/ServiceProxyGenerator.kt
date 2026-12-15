@@ -92,16 +92,31 @@ internal object ServiceProxyGenerator {
     delegate: Any,
   ): T where CL : ClassDataConsumer, CL : ClassLoader {
     val proxyClassName = buildProxyClassName(superClass)
-    val proxyClass = try {
-      loader.loadClass(proxyClassName)
-    }
-    catch (_: ClassNotFoundException) {
-      val bytes = generateProxyBytes(proxyClassName, superClass)
-      loader.consumeClassData(proxyClassName, bytes)
-    }
+    val proxyClass = loadOrGenerateProxyClass(loader, proxyClassName, superClass)
 
     val instance = proxyClass.getConstructor(Any::class.java).newInstance(delegate)
     return instance as T
+  }
+
+  private fun <CL, T> loadOrGenerateProxyClass(
+    loader: CL,
+    proxyClassName: String,
+    superClass: Class<T>,
+  ): Class<*> where CL : ClassDataConsumer, CL : ClassLoader {
+    val proxyClass = loadProxyClass(loader, proxyClassName)
+    if (proxyClass != null) return proxyClass
+
+    val bytes = generateProxyBytes(proxyClassName, superClass)
+    return loader.consumeClassData(proxyClassName, bytes)
+  }
+
+  private fun loadProxyClass(loader: ClassLoader, proxyClassName: String): Class<*>? {
+    return try {
+      loader.loadClass(proxyClassName)
+    }
+    catch (_: ClassNotFoundException) {
+      null
+    }
   }
 
   private fun buildProxyClassName(superClass: Class<*>): String {
