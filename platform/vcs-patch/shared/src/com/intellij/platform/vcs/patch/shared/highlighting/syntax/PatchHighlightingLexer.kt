@@ -8,7 +8,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.changes.patch.PatchFileType
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
-import com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchColoring
 import com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighter
 import com.intellij.platform.vcs.patch.shared.highlighting.editor.WalkerState
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.Piece
@@ -23,8 +22,8 @@ private const val RESTART_STATE = 0
 private const val INNER_STATE = 1
 
 /**
- * The lexer of [PatchSyntaxHighlighter]. It gives the pieces of a [PatchEditorHighlighter] with the [PatchColoring.FENCE] coloring
- * as tokens, so the code in the hunks gets the colors of the language of the changed file.
+ * The lexer of [PatchSyntaxHighlighter]. It gives the pieces of a [PatchEditorHighlighter] as tokens,
+ * so the code in the hunks gets the colors of the language of the changed file.
  *
  * A token of the patch structure keeps its [PatchTokenTypes] type.
  * A token with other keys, such as a language token in a hunk line, gets a [PatchStyledTokenType] of its keys.
@@ -42,7 +41,7 @@ internal class PatchHighlightingLexer(project: Project?) : LexerBase() {
   private var bufferEnd = 0
   private val tokens = ArrayList<Token>()
   private var index = 0
-  private val highlighter = PatchEditorHighlighter(project, EditorColorsManager.getInstance().globalScheme, PatchColoring.FENCE)
+  private val highlighter = PatchEditorHighlighter(project, EditorColorsManager.getInstance().globalScheme)
 
   /** The number of hunk sections that the lexer lexed since its creation. */
   @get:TestOnly
@@ -87,7 +86,7 @@ internal class PatchHighlightingLexer(project: Project?) : LexerBase() {
     if (index < tokens.size) index++
   }
 
-  /** Returns the token type whose keys in [PatchSyntaxHighlighter] are the keys of [piece] with the line background. */
+  /** Returns the token type whose keys in [PatchSyntaxHighlighter] are the keys of [piece]. */
   private fun tokenTypeOf(piece: Piece): IElementType {
     val type = piece.tokenType ?: TokenType.WHITE_SPACE
     val keys = piece.keys

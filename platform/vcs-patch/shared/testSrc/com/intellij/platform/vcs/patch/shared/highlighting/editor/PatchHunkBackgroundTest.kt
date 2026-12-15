@@ -18,39 +18,14 @@ class PatchHunkBackgroundTest {
   private val text = "--- a/notes.txt\n+++ b/notes.txt\n@@ -1,2 +1,2 @@\n first\n-second\n+third\n"
 
   @Test
-  fun highlighterGivesLineBackgroundsByDefault() {
+  fun highlighterGivesNoLineBackgrounds() {
     val highlighter = PatchEditorHighlighter(null, EditorColorsManager.getInstance().globalScheme)
     highlighter.setText(text)
-    assertThat(highlighter.hasLineBackgrounds).isTrue()
-    assertThat(keysAt(highlighter, "+third")).contains(PatchHighlighterColors.ADDED_LINE.externalName)
-    assertThat(keysAt(highlighter, " first")).contains(PatchHighlighterColors.CONTEXT_LINE.externalName)
-  }
-
-  @Test
-  fun switchedOffHighlighterKeepsLineTokenTypes() {
-    val highlighter = PatchEditorHighlighter(null, EditorColorsManager.getInstance().globalScheme)
-    highlighter.setText(text)
-    highlighter.setLineBackgrounds(false)
     assertNoLineBackgrounds(highlighter)
   }
 
   @Test
-  fun switchOfLineBackgroundsLexesNoSection() {
-    val highlighter = PatchEditorHighlighter(null, EditorColorsManager.getInstance().globalScheme)
-    highlighter.setText(text)
-    val lexed = highlighter.lexedSections
-    val pieces = highlighter.piecesIn(0, text.length)
-    highlighter.setLineBackgrounds(false)
-    assertThat(highlighter.lexedSections).isEqualTo(lexed)
-    assertNoLineBackgrounds(highlighter)
-    highlighter.setLineBackgrounds(true)
-    assertThat(highlighter.lexedSections).isEqualTo(lexed)
-    assertThat(highlighter.piecesIn(0, text.length)).containsExactlyElementsOf(pieces)
-    assertThat(keysAt(highlighter, "+third")).contains(PatchHighlighterColors.ADDED_LINE.externalName)
-  }
-
-  @Test
-  fun highlighterOfAnEditorWithTheRendererGivesNoLineBackgrounds() {
+  fun installAddsTheRenderer() {
     runInEdtAndWait {
       val editor = EditorFactory.getInstance().createEditor(EditorFactory.getInstance().createDocument(text)) as EditorEx
       try {
@@ -80,8 +55,8 @@ class PatchHunkBackgroundTest {
   }
 
   private fun assertNoLineBackgrounds(highlighter: PatchEditorHighlighter) {
-    assertThat(highlighter.hasLineBackgrounds).isFalse()
-    val lineKeys = listOf(PatchHighlighterColors.ADDED_LINE, PatchHighlighterColors.REMOVED_LINE, PatchHighlighterColors.CONTEXT_LINE)
+    val lineKeys = listOf(PatchHighlighterColors.ADDED_LINE, PatchHighlighterColors.REMOVED_LINE, PatchHighlighterColors.CONTEXT_LINE,
+                          PatchHighlighterColors.CHANGED_LINE)
       .map { it.externalName }
     for (line in listOf(" first", "-second", "+third")) {
       assertThat(keysAt(highlighter, line)).describedAs(line).doesNotContainAnyElementsOf(lineKeys)

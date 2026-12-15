@@ -5,10 +5,8 @@ import com.intellij.openapi.diff.DiffColors
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.editor.colors.ColorKey
 import com.intellij.openapi.editor.colors.EditorColors
-import com.intellij.openapi.editor.colors.EditorColorsScheme
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey
-import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLineKind
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.psi.tree.IElementType
@@ -80,16 +78,9 @@ object PatchHighlighterColors {
   val HUNK_FRAME: ColorKey = ColorKey.createColorKeyWithFallback("PATCH_HUNK_FRAME", EditorColors.INDENT_GUIDE_COLOR)
 
   /**
-   * Returns the attributes of [CONTEXT_LINE] in [scheme] with the background only.
-   * Thus the foreground of a code fence does not change the language colors.
-   */
-  internal fun contextLineAttributes(scheme: EditorColorsScheme): TextAttributes =
-    TextAttributes().apply { backgroundColor = scheme.getAttributes(CONTEXT_LINE)?.backgroundColor }
-
-  /**
    * Returns the key of a [PatchTokenTypes] token type.
    * Returns null for a hunk line, [PatchTokenTypes.TEXT], white space and an unknown type.
-   * A hunk line gets its background from a renderer or from [keyOf] of a [HunkLineKind].
+   * A hunk line gets its background from a renderer, see [keyOf] of a [HunkLineKind].
    */
   fun keyOf(tokenType: IElementType): TextAttributesKey? = when (tokenType) {
     PatchTokenTypes.COMMAND -> COMMAND

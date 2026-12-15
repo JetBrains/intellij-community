@@ -19,8 +19,6 @@ private const val KEYWORD = "JAVA_KEYWORD"
 
 @TestApplication
 class PatchSyntaxHighlighterTest {
-  private val added = PatchHighlighterColors.ADDED_LINE.externalName
-  private val removed = PatchHighlighterColors.REMOVED_LINE.externalName
   private val javaPatch = "--- a/A.java\n+++ b/A.java\n@@ -1,2 +1,2 @@\n class A {\n-int b;\n+int c;\n"
 
   @Test
@@ -118,7 +116,16 @@ class PatchSyntaxHighlighterTest {
     val highlighter = runReadActionBlocking { PatchColorSettingsPage().createEditorHighlighter(scheme) }
     highlighter.setText(javaPatch)
     val iterator = highlighter.createIterator(javaPatch.indexOf("int c"))
-    assertEquals(listOf(added, KEYWORD), iterator.textAttributesKeys.map { it.externalName })
+    assertEquals(listOf(KEYWORD), iterator.textAttributesKeys.map { it.externalName })
+  }
+
+  /** The preview highlighter gives no line background, so the demo text marks each kind of hunk line. */
+  @Test
+  fun colorSettingsDemoMarksEachHunkLineKind() {
+    val tagged = PatchColorSettingsPage().additionalHighlightingTagToDescriptorMap.values
+    val lineKeys = listOf(PatchHighlighterColors.CONTEXT_LINE, PatchHighlighterColors.ADDED_LINE, PatchHighlighterColors.REMOVED_LINE,
+                          PatchHighlighterColors.CHANGED_LINE)
+    assertTrue(tagged.containsAll(lineKeys))
   }
 
   @Test

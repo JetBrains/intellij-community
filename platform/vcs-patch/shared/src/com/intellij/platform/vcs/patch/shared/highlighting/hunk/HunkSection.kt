@@ -14,8 +14,6 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.platform.vcs.patch.shared.highlighting.editor.PatchEditorHighlighter
 import com.intellij.platform.vcs.patch.shared.highlighting.viewer.PatchViewerHighlighter
-import com.intellij.platform.vcs.patch.lang.lexer.lineBreakEnd
-import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import java.util.WeakHashMap
 
@@ -30,11 +28,8 @@ import java.util.WeakHashMap
  * The side text is the content of each line, from [HunkLine.contentStart] to [HunkLine.end], plus a line break.
  * The highlighter lexes each side text from offset 0, at the initial state of its lexer.
  *
- * The prefix of a line and the part of a line without a token get the background keys of the line kind.
- * The background key goes under the keys of each token.
- * The first line break after the line also gets the background key.
- * The editor fills the area after the line end with the attributes at the line break.
- * A null background key leaves the token attributes and keys as they are.
+ * The prefix of a line and the part of a line without a token get no key.
+ * The pieces carry no line background. A renderer paints the line backgrounds, see `HunkFrame`.
  * A [cancellable] section checks for cancellation at each token of the language highlighter.
  * With a [sideCache], a side with the same text and highlighter as a side of the last lexed section takes its tokens.
  */
@@ -47,9 +42,9 @@ internal class HunkSection(
 ) {
   /**
    * Adds the pieces of the items to [builder] in order, so that they cover the items without a gap.
-   * Without a [highlighter], each line gets only its background keys.
+   * Without a [highlighter], the lines get no key.
    */
-  fun addPieces(builder: PieceListBuilder, highlighter: EditorHighlighter?, backgroundKeyOf: (HunkLineKind) -> TextAttributesKey?) {
+  fun addPieces(builder: PieceListBuilder, highlighter: EditorHighlighter?) {
     val before = Side()
     val after = Side()
     fun sideOf(line: HunkLine): Side = if (unified && line.kind == HunkLineKind.REMOVED) before else after
@@ -68,29 +63,14 @@ internal class HunkSection(
       after.lex(highlighter)
       sideCache?.remember(highlighter, listOf(before.sideText to before.tokens, after.sideText to after.tokens))
     }
-    var lineBackgroundKey: TextAttributesKey? = null
     for ((index, item) in items.withIndex()) {
       when (item) {
-        is HunkGap -> {
-          val breakEnd = if (lineBackgroundKey == null) item.start else firstLineBreakEnd(item.start, item.end)
-          builder.addLine(item.start, breakEnd, TokenType.WHITE_SPACE, lineBackgroundKey)
-          builder.addGap(breakEnd, item.end)
-          lineBackgroundKey = null
-        }
-        is HunkMarker -> {
-          builder.add(item.start, item.end, item.tokenType, item.keys)
-          lineBackgroundKey = null
-        }
-        is HunkLine -> {
-          lineBackgroundKey = backgroundKeyOf(item.kind)
-          sideOf(item).addPieces(builder, item, sideStarts[index], lineBackgroundKey)
-        }
+        is HunkGap -> builder.addGap(item.start, item.end)
+        is HunkMarker -> builder.add(item.start, item.end, item.tokenType, item.keys)
+        is HunkLine -> sideOf(item).addPieces(builder, item, sideStarts[index])
       }
     }
   }
-
-  /** Returns the end of the first line break of the gap from [start] to [end]. A line break is `\r\n`, `\n` or `\r`. */
-  private fun firstLineBreakEnd(start: Int, end: Int): Int = if (start >= end) start else lineBreakEnd(text, start, end)
 
   /** The text of one side of a hunk section, and the tokens of the language highlighter over it. */
   private inner class Side {
@@ -142,9 +122,9 @@ internal class HunkSection(
       }
     }
 
-    fun addPieces(builder: PieceListBuilder, line: HunkLine, sideStart: Int, backgroundKey: TextAttributesKey?) {
+    fun addPieces(builder: PieceListBuilder, line: HunkLine, sideStart: Int) {
       val contentStart = line.contentStart
-      builder.addLine(line.start, contentStart, line.tokenType, backgroundKey)
+      builder.addLine(line.start, contentStart, line.tokenType)
       val sideEnd = sideStart + (line.end - contentStart)
       var offset = sideStart
       while (cursor < tokens.size && tokens[cursor].end <= sideStart) cursor++
@@ -154,16 +134,15 @@ internal class HunkSection(
         val tokenStart = maxOf(token.start, sideStart)
         val tokenEnd = minOf(token.end, sideEnd)
         if (tokenStart > offset) {
-          builder.addLine(contentStart + offset - sideStart, contentStart + tokenStart - sideStart, line.tokenType, backgroundKey)
+          builder.addLine(contentStart + offset - sideStart, contentStart + tokenStart - sideStart, line.tokenType)
         }
-        builder.addToken(contentStart + tokenStart - sideStart, contentStart + tokenEnd - sideStart, token.tokenType, backgroundKey,
-                         token.attributes, token.keys)
+        builder.addToken(contentStart + tokenStart - sideStart, contentStart + tokenEnd - sideStart, token.tokenType, token.attributes, token.keys)
         offset = tokenEnd
         if (token.end > sideEnd) break
         index++
       }
       if (offset < sideEnd) {
-        builder.addLine(contentStart + offset - sideStart, line.end, line.tokenType, backgroundKey)
+        builder.addLine(contentStart + offset - sideStart, line.end, line.tokenType)
       }
     }
   }

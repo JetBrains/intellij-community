@@ -63,45 +63,16 @@ class PatchEditorHighlighterTest {
     assertThat(keysAt(pieces, text, "class A")).containsExactly(PatchHighlighterColors.HUNK_HEADER.externalName)
     assertThat(keysAt(pieces, text, "\\ No")).containsExactly(PatchHighlighterColors.NO_NEWLINE_MARKER.externalName)
     val gaps = pieces.filter { text.substring(it.start, it.end).isBlank() && '\n' in text.substring(it.start, it.end) }
-    val lineBreaks = listOf(" int a", "-int b", "+int c").map { text.indexOf('\n', text.indexOf(it)) }
-    assertThat(gaps.filter { it.start !in lineBreaks }).isNotEmpty.allSatisfy { assertThat(it.keys).isEmpty() }
+    assertThat(gaps).isNotEmpty.allSatisfy { assertThat(it.keys).isEmpty() }
   }
 
   @Test
-  fun lineBreakTakesLineBackground() {
+  fun hunkLinesTakeNoLineKeys() {
     val text = javaPatch(" int a;", "-int b;", "+int c;", "", " int d;", "+int e;")
     val pieces = pieces(text)
-    val scheme = EditorColorsManager.getInstance().globalScheme
-    val removedBreak = pieceAt(pieces, text, "\n", text.indexOf("int b;") + 6)
-    assertThat(removedBreak.keys).containsExactly(removed)
-    assertThat(removedBreak.end - removedBreak.start).isEqualTo(1)
-    val addedBreak = pieceAt(pieces, text, "\n", text.indexOf("int c;") + 6)
-    assertThat(addedBreak.keys).containsExactly(added)
-    assertThat(addedBreak.end - addedBreak.start).isEqualTo(1)
-    assertThat(addedBreak.attributes.backgroundColor).isEqualTo(scheme.getAttributes(PatchHighlighterColors.ADDED_LINE).backgroundColor)
-    assertThat(keysAt(pieces, text, "\n\n int d")).containsExactly(added)
-    assertThat(pieceAt(pieces, text, "\n int d").keys).isEmpty()
-    assertThat(pieceAt(pieces, text, "\n+int e").keys).containsExactly(context)
-  }
-
-  @Test
-  fun contextLineTakesCodeFenceBackground() {
-    val text = javaPatch(" int a;", "+int c;")
-    val scheme = EditorColorsManager.getInstance().globalScheme.clone() as EditorColorsScheme
-    scheme.setAttributes(TextAttributesKey.find("MARKDOWN_CODE_FENCE"), TextAttributes(Color.RED, Color.BLUE, null, null, Font.PLAIN))
-    val keyword = pieceAt(pieces(text), text, "int a").attributes
-    val fencePieces = pieces(PatchEditorHighlighter(null, scheme).apply { setText(text) }, text)
-    assertThat(pieceAt(fencePieces, text, " int a").attributes.backgroundColor).isEqualTo(Color.BLUE)
-    assertThat(pieceAt(fencePieces, text, " int a").attributes.foregroundColor).isNull()
-    assertThat(pieceAt(fencePieces, text, "int a").attributes.backgroundColor).isEqualTo(Color.BLUE)
-    assertThat(pieceAt(fencePieces, text, "int a").attributes.foregroundColor).isNotNull().isEqualTo(keyword.foregroundColor)
-    assertThat(pieceAt(fencePieces, text, "\n+int c").attributes.backgroundColor).isEqualTo(Color.BLUE)
-    assertThat(pieceAt(fencePieces, text, "int c").attributes.backgroundColor)
-      .isEqualTo(scheme.getAttributes(PatchHighlighterColors.ADDED_LINE).backgroundColor)
-
-    scheme.setAttributes(PatchHighlighterColors.CONTEXT_LINE, TextAttributes(null, Color.GREEN, null, null, Font.PLAIN))
-    val ownPieces = pieces(PatchEditorHighlighter(null, scheme).apply { setText(text) }, text)
-    assertThat(pieceAt(ownPieces, text, "int a").attributes.backgroundColor).isEqualTo(Color.GREEN)
+    assertThat(pieces.flatMap { it.keys }).doesNotContainAnyElementsOf(listOf(added, removed, changed, context))
+    assertThat(pieceAt(pieces, text, "\n", text.indexOf("int b;") + 6).keys).isEmpty()
+    assertThat(pieceAt(pieces, text, "\n", text.indexOf("int c;") + 6).keys).isEmpty()
   }
 
   @Test
@@ -138,33 +109,30 @@ class PatchEditorHighlighterTest {
   fun javaTokensOnBothSides() {
     val text = javaPatch(" int a;", "-int b;", "+int c;")
     val pieces = pieces(text)
-    assertThat(keysAt(pieces, text, "int c")).containsExactly(added, KEYWORD)
-    assertThat(keysAt(pieces, text, "int b")).containsExactly(removed, KEYWORD)
-    assertThat(keysAt(pieces, text, "int a")).containsExactly(context, KEYWORD)
-    assertThat(keysAt(pieces, text, "+int c")).containsExactly(added)
-    assertThat(keysAt(pieces, text, " int a")).containsExactly(context)
-    val scheme = EditorColorsManager.getInstance().globalScheme
-    assertThat(pieceAt(pieces, text, "int c").attributes.backgroundColor)
-      .isEqualTo(scheme.getAttributes(PatchHighlighterColors.ADDED_LINE).backgroundColor)
+    assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int b")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int a")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "+int c")).isEmpty()
+    assertThat(keysAt(pieces, text, " int a")).isEmpty()
   }
 
   @Test
   fun removedLinesLexedOnBeforeSide() {
     val text = javaPatch(" int a;", "-/* x", "+int c;", "-y */", " int d;")
     val pieces = pieces(text)
-    assertThat(keysAt(pieces, text, "int c")).containsExactly(added, KEYWORD)
-    assertThat(keysAt(pieces, text, "/* x")).containsExactly(removed, BLOCK_COMMENT)
-    assertThat(keysAt(pieces, text, "y */")).containsExactly(removed, BLOCK_COMMENT)
-    assertThat(keysAt(pieces, text, "int d")).containsExactly(context, KEYWORD)
+    assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "/* x")).containsExactly(BLOCK_COMMENT)
+    assertThat(keysAt(pieces, text, "y */")).containsExactly(BLOCK_COMMENT)
+    assertThat(keysAt(pieces, text, "int d")).containsExactly(KEYWORD)
   }
 
   @Test
   fun contextLineTakesAfterSide() {
     val text = javaPatch(" int a;", "-int b;", "+int c; /* y", " */ int d;")
     val pieces = pieces(text)
-    assertThat(keysAt(pieces, text, "*/ int d")).containsExactly(context, BLOCK_COMMENT)
-    assertThat(keysAt(pieces, text, "int d")).containsExactly(context, KEYWORD)
-    assertThat(keysAt(pieces, text, "int b")).containsExactly(removed, KEYWORD)
+    assertThat(keysAt(pieces, text, "*/ int d")).containsExactly(BLOCK_COMMENT)
+    assertThat(keysAt(pieces, text, "int d")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int b")).containsExactly(KEYWORD)
   }
 
   @Test
@@ -188,10 +156,10 @@ class PatchEditorHighlighterTest {
       -int o;
     """.trimIndent()
     val pieces = pieces(text)
-    assertThat(keysAt(pieces, text, "int c")).containsExactly(added, KEYWORD)
-    assertThat(keysAt(pieces, text, "int x")).containsExactly(added)
-    assertThat(keysAt(pieces, text, "int n")).containsExactly(added, KEYWORD)
-    assertThat(keysAt(pieces, text, "int o")).containsExactly(removed, KEYWORD)
+    assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int x")).isEmpty()
+    assertThat(keysAt(pieces, text, "int n")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int o")).containsExactly(KEYWORD)
   }
 
   @Test
@@ -201,7 +169,7 @@ class PatchEditorHighlighterTest {
       @@ -1 +1 @@
       +int c;
     """.trimIndent()
-    assertThat(keysAt(pieces(text), text, "int c")).containsExactly(added, KEYWORD)
+    assertThat(keysAt(pieces(text), text, "int c")).containsExactly(KEYWORD)
   }
 
   @Test
@@ -218,10 +186,10 @@ class PatchEditorHighlighterTest {
       ! int c;
     """.trimIndent()
     val pieces = pieces(text)
-    assertThat(keysAt(pieces, text, "int b")).containsExactly(changed, KEYWORD)
-    assertThat(keysAt(pieces, text, "int c")).containsExactly(changed, KEYWORD)
-    assertThat(keysAt(pieces, text, "! int b")).containsExactly(changed)
-    assertThat(keysAt(pieces, text, "int a")).containsExactly(context, KEYWORD)
+    assertThat(keysAt(pieces, text, "int b")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "! int b")).isEmpty()
+    assertThat(keysAt(pieces, text, "int a")).containsExactly(KEYWORD)
   }
 
   @Test
@@ -229,7 +197,7 @@ class PatchEditorHighlighterTest {
     val text = javaPatch(" int a;", "+int c;", "-int b;").replace("\n", "\r\n") + "\r\n"
     val pieces = pieces(text)
     val keyword = pieceAt(pieces, text, "int c")
-    assertThat(keyword.keys).containsExactly(added, KEYWORD)
+    assertThat(keyword.keys).containsExactly(KEYWORD)
     assertThat(keyword.end).isEqualTo(text.indexOf("int c") + 3)
     val semicolon = pieceAt(pieces, text, "; ", text.indexOf("int c") + 5)
     assertThat(semicolon.end).isEqualTo(text.indexOf('\r', text.indexOf("int c")))
@@ -238,8 +206,8 @@ class PatchEditorHighlighterTest {
     }
     val addedBreak = pieceAt(pieces, text, "\r\n-int b")
     assertThat(text.substring(addedBreak.start, addedBreak.end)).isEqualTo("\r\n")
-    assertThat(addedBreak.keys).containsExactly(added)
-    assertThat(pieceAt(pieces, text, "\r\n+int c").keys).containsExactly(context)
+    assertThat(addedBreak.keys).isEmpty()
+    assertThat(pieceAt(pieces, text, "\r\n+int c").keys).isEmpty()
   }
 
   @Test
@@ -284,8 +252,6 @@ class PatchEditorHighlighterTest {
     val lexedBefore = highlighter.lexedSides
     val scheme = EditorColorsManager.getInstance().globalScheme.clone() as EditorColorsScheme
     scheme.setAttributes(TextAttributesKey.find(KEYWORD), TextAttributes(Color.MAGENTA, null, null, null, Font.BOLD))
-    scheme.setAttributes(PatchHighlighterColors.ADDED_LINE, TextAttributes(null, Color.CYAN, null, null, Font.PLAIN))
-    scheme.setAttributes(PatchHighlighterColors.CONTEXT_LINE, TextAttributes(null, Color.PINK, null, null, Font.PLAIN))
     highlighter.setColorScheme(scheme)
     assertThat(highlighter.lexedSides).isEqualTo(lexedBefore)
     val fresh = PatchEditorHighlighter(null, scheme)
@@ -295,25 +261,14 @@ class PatchEditorHighlighterTest {
     assertThat(pieces).hasSameSizeAs(expected)
     for ((index, piece) in pieces.withIndex()) assertThat(piece).describedAs(text.substring(piece.start, piece.end)).isEqualTo(expected[index])
     assertThat(pieceAt(pieces, text, "int c").attributes.foregroundColor).isEqualTo(Color.MAGENTA)
-    assertThat(pieceAt(pieces, text, "int c").attributes.backgroundColor).isEqualTo(Color.CYAN)
-    assertThat(pieceAt(pieces, text, "int a").attributes.backgroundColor).isEqualTo(Color.PINK)
   }
 
+  /** An edit of the structure gives the pieces of a new highlighter. */
   @Test
-  fun fenceColoringGivesNoLineKeys() {
-    val text = javaPatch(" class A {", "-int b;", "+int c;") + "\n"
-    val pieces = pieces(fenceHighlighter().apply { setText(text) }, text)
-    assertThat(keysAt(pieces, text, "class")).containsExactly(KEYWORD)
-    assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
-    assertThat(pieces.flatMap { it.keys }).doesNotContainAnyElementsOf(listOf(added, removed, changed, context))
-  }
-
-  /** An edit in the fence coloring gives the pieces of a new highlighter. */
-  @Test
-  fun fenceColoringKeystrokesGiveSameTokensAsNewHighlighter() {
+  fun structureEditsGiveSameTokensAsNewHighlighter() {
     val text = "diff --git a/A.java b/A.java\n" + javaPatch(" int a;", "-int b = 1;", "+int c = 2;", " int e;") + "\n"
     val document = DocumentImpl(text)
-    val highlighter = fenceHighlighter()
+    val highlighter = newHighlighter()
     document.addDocumentListener(highlighter)
     highlighter.setText(document.immutableCharSequence)
     val edits = listOf(
@@ -325,7 +280,7 @@ class PatchEditorHighlighterTest {
     )
     for ((marker, insert) in edits) {
       edit { document.insertString(document.text.indexOf(marker), insert) }
-      val fresh = fenceHighlighter().apply { setText(document.text) }
+      val fresh = newHighlighter().apply { setText(document.text) }
       assertThat(pieces(highlighter, document.text)).describedAs("after '$insert' at '$marker'").isEqualTo(pieces(fresh, document.text))
     }
   }
@@ -421,8 +376,8 @@ class PatchEditorHighlighterTest {
     val newText = document.text
     val newPieces = pieces(highlighter, newText)
     assertThat(keysAt(newPieces, newText, "@@ int x")).containsExactly(PatchHighlighterColors.HUNK_HEADER.externalName)
-    assertThat(keysAt(newPieces, newText, "int a")).containsExactly(context, KEYWORD)
-    assertThat(keysAt(newPieces, newText, "int b")).containsExactly(removed, KEYWORD)
+    assertThat(keysAt(newPieces, newText, "int a")).containsExactly(KEYWORD)
+    assertThat(keysAt(newPieces, newText, "int b")).containsExactly(KEYWORD)
     assertSamePieces(highlighter.piecesIn(newText.indexOf("\n int d"), newText.length), bodyBefore)
     assertThat(highlighter.lexedSections - lexedBefore).isEqualTo(1)
     assertThat(newPieces).isEqualTo(pieces(newText))
@@ -433,15 +388,15 @@ class PatchEditorHighlighterTest {
     val text = "--- a/notes.txt\n+++ b/notes.txt\n@@ -1,2 +1,2 @@\n int a;\n-int b;\n+int c;\n@@ -10,1 +10,1 @@\n-int d;\n+int e;\n" +
                "--- a/B.java\n+++ b/B.java\n@@ -1,1 +1,1 @@\n-int f;\n+int g;\n"
     val (document, highlighter) = listening(text)
-    assertThat(keysAt(pieces(highlighter, text), text, "int c")).containsExactly(added)
+    assertThat(keysAt(pieces(highlighter, text), text, "int c")).isEmpty()
     val otherFileBefore = highlighter.piecesIn(text.lastIndexOf("@@ "), text.length)
     val lexedBefore = highlighter.lexedSections
     val extension = text.indexOf("txt", text.indexOf("+++ "))
     edit { document.replaceString(extension, extension + 3, "java") }
     val newText = document.text
     val newPieces = pieces(highlighter, newText)
-    assertThat(keysAt(newPieces, newText, "int c")).containsExactly(added, KEYWORD)
-    assertThat(keysAt(newPieces, newText, "int e")).containsExactly(added, KEYWORD)
+    assertThat(keysAt(newPieces, newText, "int c")).containsExactly(KEYWORD)
+    assertThat(keysAt(newPieces, newText, "int e")).containsExactly(KEYWORD)
     assertSamePieces(highlighter.piecesIn(newText.lastIndexOf("@@ "), newText.length), otherFileBefore)
     assertThat(highlighter.lexedSections - lexedBefore).isEqualTo(2)
     assertThat(newPieces).isEqualTo(pieces(newText))
@@ -531,12 +486,12 @@ class PatchEditorHighlighterTest {
     val (document, highlighter) = listening(text)
     val pieces = pieces(highlighter, text)
     assertThat(keysAt(pieces, text, "+++ b")).containsExactly(PatchHighlighterColors.FILE_HEADER.externalName)
-    assertThat(keysAt(pieces, text, "int a")).containsExactly(context, KEYWORD)
-    assertThat(keysAt(pieces, text, "int b")).containsExactly(removed, KEYWORD)
-    assertThat(keysAt(pieces, text, "int c")).containsExactly(added, KEYWORD)
+    assertThat(keysAt(pieces, text, "int a")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int b")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
     edit { document.insertString(text.indexOf("int c") + 4, "x") }
     val newText = document.text
-    assertThat(keysAt(pieces(highlighter, newText), newText, "int xc")).containsExactly(added, KEYWORD)
+    assertThat(keysAt(pieces(highlighter, newText), newText, "int xc")).containsExactly(KEYWORD)
     assertThat(pieces(highlighter, newText)).isEqualTo(pieces(newText))
   }
 
@@ -545,9 +500,9 @@ class PatchEditorHighlighterTest {
     val text = "--- a/A.java\n+++ b/A.java\n@@\n int a;\n-int b;\n+int c;\n"
     val pieces = pieces(text)
     assertThat(keysAt(pieces, text, "@@")).containsExactly(PatchHighlighterColors.HUNK_HEADER.externalName)
-    assertThat(keysAt(pieces, text, "int a")).containsExactly(context, KEYWORD)
-    assertThat(keysAt(pieces, text, "int b")).containsExactly(removed, KEYWORD)
-    assertThat(keysAt(pieces, text, "int c")).containsExactly(added, KEYWORD)
+    assertThat(keysAt(pieces, text, "int a")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int b")).containsExactly(KEYWORD)
+    assertThat(keysAt(pieces, text, "int c")).containsExactly(KEYWORD)
   }
 
   /** Returns a document of [text] and a highlighter that listens to it, after [EditorHighlighter.setText]. */
@@ -559,8 +514,8 @@ class PatchEditorHighlighterTest {
     return document to highlighter
   }
 
-  private fun fenceHighlighter(): PatchEditorHighlighter =
-    PatchEditorHighlighter(null, EditorColorsManager.getInstance().globalScheme, PatchColoring.FENCE)
+  private fun newHighlighter(): PatchEditorHighlighter =
+    PatchEditorHighlighter(null, EditorColorsManager.getInstance().globalScheme)
 
   private fun edit(action: () -> Unit) {
     runInEdtAndWait { WriteCommandAction.runWriteCommandAction(null, action) }

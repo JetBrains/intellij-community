@@ -14,7 +14,6 @@ import com.intellij.openapi.editor.impl.EditorDocumentPriorities
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLineKind
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkSection
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.LanguageHighlighters
@@ -36,11 +35,8 @@ import org.jetbrains.annotations.TestOnly
  * A line outside a hunk body gets the keys of [PatchSyntaxHighlighter].
  * Each hunk section is a [HunkSection]. A unified hunk is a unified section, and a context hunk is not.
  * The highlighter lexes it with the [EditorHighlighter] of the file type of the file name of the hunk.
- * The background function is [PatchHighlighterColors.keyOf] of the line kind.
- * The backgrounds are text attributes. The first line break after a line also gets the background,
- * so the editor fills the line to the right edge.
- * Each piece holds both variants of its style: with the line background and without it.
- * In an editor that paints the backgrounds with [PatchHunkBackground], the iterator gives the variant without them.
+ * The pieces carry no line background. [PatchHunkBackground] paints the line backgrounds from [hunkLineKindAt].
+ * Another editor of a patch file, such as a diff viewer of a patch file, shows the hunk lines without backgrounds.
  *
  * The language highlighter is the full [EditorHighlighter] of the file type from [EditorHighlighterFactory].
  * Thus a layered language such as HTML keeps its inner languages, and a TextMate file type works.
@@ -59,7 +55,7 @@ import org.jetbrains.annotations.TestOnly
  *
  * Two size gates apply.
  * Above the limit of [lexesHunkCode] (2.5 MB by default), the highlighter does not lex the
- * code in the hunks. The structure colors and the line backgrounds stay.
+ * code in the hunks. The structure colors stay.
  * Above `FileSizeLimit.getContentLoadLimit("patch")` characters (20 MB by default), the editor does not use this
  * highlighter: the Large File Editor shows the file without colors.
  *
@@ -94,11 +90,7 @@ import org.jetbrains.annotations.TestOnly
  * The backend `MarkupBasedLexerHighlighting` sends nothing for it, so no color is sent twice.
  */
 @ApiStatus.Internal
-class PatchEditorHighlighter(
-  project: Project?,
-  scheme: EditorColorsScheme,
-  private val coloring: PatchColoring = PatchColoring.EDITOR,
-) : EditorHighlighter, PrioritizedDocumentListener {
+class PatchEditorHighlighter(project: Project?, scheme: EditorColorsScheme) : EditorHighlighter, PrioritizedDocumentListener {
   @Volatile
   private var scheme: EditorColorsScheme = scheme
 
@@ -116,17 +108,9 @@ class PatchEditorHighlighter(
 
   private val languageHighlighters = LanguageHighlighters(project, scheme)
 
-  private val sectionLexer = SectionLexer(languageHighlighters, coloring::backgroundKeyOf)
+  private val sectionLexer = SectionLexer(languageHighlighters)
 
   private var visitedOldSegmentCount = 0
-
-  /** False when the editor paints the line backgrounds with [PatchHunkBackground]. */
-  @Volatile
-  private var lineBackgrounds = true
-
-  /** True when the pieces carry the backgrounds of the hunk lines. */
-  internal val hasLineBackgrounds: Boolean
-    get() = lineBackgrounds
 
   /** The number of hunk sections that the highlighter lexed since its creation. */
   @get:TestOnly
@@ -155,21 +139,6 @@ class PatchEditorHighlighter(
 
   override fun setEditor(editor: HighlighterClient) {
     client = editor
-    if (PatchHunkBackground.isPaintedIn(editor)) setLineBackgrounds(false)
-  }
-
-  /**
-   * Gives the hunk lines their backgrounds, or leaves them out with a false [value].
-   * Each piece holds both variants of its style, so the change needs no walk.
-   * The method takes no lock, so the EDT does not wait for a walk of [setText] in a background read action.
-   */
-  internal fun setLineBackgrounds(value: Boolean) {
-    if (lineBackgrounds == value) return
-    lineBackgrounds = value
-    val client = client
-    if (client != null && segments.isNotEmpty() && !ApplicationManager.getApplication().isHeadlessEnvironment) {
-      UIUtil.invokeLaterIfNeeded { client.repaint(0, client.document.textLength) }
-    }
   }
 
   /**
@@ -227,7 +196,7 @@ class PatchEditorHighlighter(
   override fun getTextAttributesFontFamilies(): Set<FontFamilies> = fontFamilies
 
   override fun createIterator(startOffset: Int): HighlighterIterator =
-    SegmentIterator.at(segments, startOffset, client?.document, lineBackgrounds)
+    SegmentIterator.at(segments, startOffset, client?.document)
 
   /**
    * Returns the hunk line kind of the line that starts at [lineStart], or null for a line outside the body of a hunk section.

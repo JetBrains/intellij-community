@@ -45,8 +45,8 @@ internal class PatchColorSettingsPage : EditorHighlightingProvidingColorSettings
     |+++ b/Hello.java
     |@@ -1,4 +1,4 @@ class Hello {
     |<context> class Hello {</context>
-    |-  String greeting = "Hello";
-    |+  String greeting = "Hello, World";
+    |<removed>-  String greeting = "Hello";</removed>
+    |<added>+  String greeting = "Hello, World";</added>
     |<context>   int count;</context>
     |<context> }</context>
     |\ No newline at end of file
@@ -54,14 +54,21 @@ internal class PatchColorSettingsPage : EditorHighlightingProvidingColorSettings
     |--- b/notes.txt
     |***************
     |*** 1 ****
-    |! first note
+    |<changed>! first note</changed>
     |--- 1 ----
-    |! first changed note
+    |<changed>! first changed note</changed>
   """.trimMargin()
 
-  /** The [PatchSyntaxHighlighter] gives no background to a context line, so the demo text marks the context lines. */
-  override fun getAdditionalHighlightingTagToDescriptorMap(): Map<String, TextAttributesKey> =
-    mapOf("context" to PatchHighlighterColors.CONTEXT_LINE)
+  /**
+   * The highlighter gives no line background, because a renderer paints the line backgrounds in the editor of a patch file.
+   * The preview has no renderer, so the demo text marks the hunk lines.
+   */
+  override fun getAdditionalHighlightingTagToDescriptorMap(): Map<String, TextAttributesKey> = mapOf(
+    "context" to PatchHighlighterColors.CONTEXT_LINE,
+    "added" to PatchHighlighterColors.ADDED_LINE,
+    "removed" to PatchHighlighterColors.REMOVED_LINE,
+    "changed" to PatchHighlighterColors.CHANGED_LINE,
+  )
 
   override fun getAttributeDescriptors(): Array<AttributesDescriptor> = arrayOf(
     AttributesDescriptor(VcsBundle.messagePointer("color.settings.patch.field.name"), PatchHighlighterColors.FIELD_NAME),

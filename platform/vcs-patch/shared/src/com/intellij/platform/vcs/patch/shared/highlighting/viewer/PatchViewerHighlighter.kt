@@ -162,7 +162,7 @@ class PatchViewerHighlighter(
     var items = ArrayList<HunkItem>()
     fun addSection() {
       if (items.isEmpty()) return
-      HunkSection(text, items, unified, cancellable = true, languageHighlighters.sideCache).addPieces(builder, highlighter) { null }
+      HunkSection(text, items, unified, cancellable = true, languageHighlighters.sideCache).addPieces(builder, highlighter)
       items = ArrayList()
     }
     for (line in 0 until lineOffsets.lineCount) {

@@ -5,14 +5,11 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.MarkupModelEx
-import com.intellij.openapi.editor.highlighter.HighlighterClient
 import com.intellij.openapi.editor.markup.CustomHighlighterOrder
 import com.intellij.openapi.editor.markup.CustomHighlighterRenderer
 import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
 import com.intellij.openapi.editor.markup.RangeHighlighter
-import com.intellij.openapi.util.Key
-import com.intellij.openapi.util.UserDataHolder
 import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkLineKind
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -28,21 +25,16 @@ import java.awt.Graphics2D
  * The block takes the background of [PatchHighlighterColors.CONTEXT_LINE].
  * An added, a removed or a changed line paints its own background over the block, inside the rounded shape.
  *
- * In an editor with this renderer, the [PatchEditorHighlighter] gives no line background.
- * Otherwise the background of a text piece would go past the rounded right side.
- * Another editor of a patch file, for example a diff viewer of a patch file, keeps the line backgrounds of the highlighter.
+ * The [PatchEditorHighlighter] gives no line background, so only this renderer paints them.
+ * Another editor of a patch file, for example a diff viewer of a patch file, shows the hunk lines without backgrounds.
  *
  * The renderer reads the segments of the highlighter. They need no read lock, so the renderer works during painting.
  */
 @ApiStatus.Internal
 object PatchHunkBackground : CustomHighlighterRenderer {
-  private val PAINTED = Key.create<Boolean>("patch.hunk.background.painted")
-
   /** Adds the renderer to [editor]. */
   @RequiresEdt
   fun install(editor: EditorEx) {
-    editor.putUserData(PAINTED, true)
-    (editor.highlighter as? PatchEditorHighlighter)?.setLineBackgrounds(false)
     val markupModel = editor.markupModel as MarkupModelEx
     markupModel.addRangeHighlighterAndChangeAttributes(
       null as TextAttributesKey?, 0, editor.document.textLength, HighlighterLayer.FIRST, HighlighterTargetArea.LINES_IN_RANGE, false,
@@ -53,14 +45,10 @@ object PatchHunkBackground : CustomHighlighterRenderer {
     }
   }
 
-  /** Returns true when the editor of [client] paints the line backgrounds with this renderer. */
-  fun isPaintedIn(client: HighlighterClient): Boolean = (client as? UserDataHolder)?.getUserData(PAINTED) == true
-
   override fun getOrder(): CustomHighlighterOrder = CustomHighlighterOrder.BEFORE_BACKGROUND
 
   override fun paint(editor: Editor, highlighter: RangeHighlighter, graphics: Graphics) {
     val patchHighlighter = (editor as? EditorEx)?.highlighter as? PatchEditorHighlighter ?: return
-    if (patchHighlighter.hasLineBackgrounds) return
     val clip = graphics.clipBounds ?: return
     val document = editor.document
     val lastLine = editor.offsetToVisualLine(document.textLength, false)
