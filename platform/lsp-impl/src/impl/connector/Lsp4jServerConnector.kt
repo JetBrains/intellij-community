@@ -3,6 +3,8 @@ package com.intellij.platform.lsp.impl.connector
 import com.google.gson.JsonParseException
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.diagnostic.Attachment
+import com.intellij.openapi.diagnostic.RuntimeExceptionWithAttachments
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.platform.lsp.api.Lsp4jClient
@@ -218,7 +220,13 @@ internal abstract class Lsp4jServerConnector protected constructor(private val l
       override fun parseMessage(input: Reader): Message? {
         val content = input.readText()
         lsCommunicationLogger?.logInbound(content)
-        val message = super.parseMessage(StringReader(content))
+        val message = try {
+          super.parseMessage(StringReader(content))
+        }
+        catch (e: Exception) {
+          throw RuntimeExceptionWithAttachments("$descriptor: failed to parse a message from the LSP server", e,
+                                                Attachment("message.json", content))
+        }
         if (message != null) {
           printTrafficSafely(outbound = false, message, content)
         }
