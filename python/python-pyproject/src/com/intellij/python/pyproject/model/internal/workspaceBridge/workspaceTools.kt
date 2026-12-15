@@ -105,23 +105,13 @@ internal suspend fun rebuildProjectModel(project: Project, projects: List<Discov
     }
   }
   changeWorkspaceMutex.withLock {
-    for (attempt in 1..MODEL_UPDATE_ATTEMPTS) {
-      val lastAttempt = attempt == MODEL_UPDATE_ATTEMPTS
-      val outcome = tryRebuildProjectModel(project, projects, lastAttempt)
-      if (outcome != BuildOutcome.NOT_APPLIED) {
-        saveProjectSettings(project)
-        if (outcome == BuildOutcome.SUFFIX_TO_DROP) {
-          // The platform has renamed the .iml files of this build by now, so the freed names are safe to take.
-          logger.debug { "A module keeps a suffix that the next build drops. One more build settles the names." }
-          tryRebuildProjectModel(project, projects, lastAttempt = true)
-          saveProjectSettings(project)
-        }
-        return@withLock
-      }
-      // The last attempt writes the model whatever the module set holds, so it never asks for a repeat.
-      // A repeat here would leave the loop with no model, no saved settings and no report of either.
-      check(!lastAttempt) { "The last attempt of the model build has to write the model" }
-      logger.debug { "The module set changed during the build. Attempt $attempt of $MODEL_UPDATE_ATTEMPTS." }
+    val outcome = writeProjectModel(project, projects)
+    saveProjectSettings(project)
+    if (outcome == BuildOutcome.SUFFIX_TO_DROP) {
+      // The platform has renamed the .iml files of this build by now, so the freed names are safe to take.
+      logger.debug { "A module keeps a suffix that the next build drops. One more build settles the names." }
+      writeProjectModel(project, projects)
+      saveProjectSettings(project)
     }
   }
 }
@@ -132,11 +122,8 @@ private suspend fun saveProjectSettings(project: Project) {
   logger.debug { "Saved the project settings in $saved" }
 }
 
-/** What one build of [tryRebuildProjectModel] did. */
+/** What one build of [writeProjectModel] did. */
 private enum class BuildOutcome {
-  /** The platform changed the module set in the meantime, and the build wrote nothing. */
-  NOT_APPLIED,
-
   /** The build wrote the model, and its names are final. */
   APPLIED,
 
@@ -299,57 +286,24 @@ internal suspend fun PyProject.getPythonDependenciesImpl(): Set<PyProject> {
 }
 
 /**
- * Builds the model once, and returns false when the platform changed the module set in the meantime.
+ * Builds the model once, in one `WorkspaceModel.update`.
  *
- * The mutex serializes one pyproject build against another, and against nothing else. The platform loads the
- * JPS files on its own, so a new `.iml` can add a module while this method runs. The name dedup reads the
- * module names, hence a stale read can produce a name that the new module already holds.
- *
- * [assignNames] reads the module names before `WorkspaceModel.update`, so the read and the write do not share one lock.
- * The method compares the names again inside the update instead, and it asks the caller for one more attempt when they
- * differ.
- *
- * On [lastAttempt] the model is written with the names of that attempt, so the method never returns
- * [BuildOutcome.NOT_APPLIED]. A model that lags one JPS change is better than no model at all, and the next VFS event
- * starts a new build.
- *
- * A contract of Kotlin cannot hold that rule. `implies` reads the return of a method and states a fact about
- * an argument, and this rule reads an argument and states a fact about the return. The caller therefore
- * checks the rule.
+ * The platform loads the JPS files on its own, so a new `.iml` can add a module at any time. [assignNames] therefore
+ * reads the module names from the storage that the update writes. No other write can come between the read and the write.
  */
-private suspend fun tryRebuildProjectModel(project: Project, projects: List<DiscoveredPyProject>, lastAttempt: Boolean): BuildOutcome {
-  val currentSnapshot = project.workspaceModel.currentSnapshot
-
-  // All module names (Python and non-Python) — module names must be unique across the project.
-  // A stale registration does not reserve its name. `applyProjectModel` removes it (PY-91133).
-  val allModuleNames: Set<String> = currentSnapshot.entities<ModuleEntity>()
-    .filterNot { it.isStaleRegistration() }
-    .map { it.name }.toSet()
-
-  // Existing module names keyed by their content root directory. In PyCharm each module is a Python module, and in another
-  // IDE the model keeps the module at the directory of an entry, see applyKeepingModules.
-  val existingPythonNames: Map<Path, String> =
-    currentSnapshot.entities<ModuleEntity>().mapNotNull { module ->
-      val moduleRootPath = module.contentRoots.singleOrNull()?.url?.toPath()
-      moduleRootPath?.let { it to module.name }
-    }.toMap()
-
-  val (entries, entriesTime) = measureTimedValue {
-    assignNames(projects, existingPythonNames, allModuleNames)
-  }
-
+private suspend fun writeProjectModel(project: Project, projects: List<DiscoveredPyProject>): BuildOutcome {
   var outcome = BuildOutcome.APPLIED
+  var entryCount = 0
+  var namesTime = Duration.ZERO
   var applyTime = Duration.ZERO
   var clashTime = Duration.ZERO
   val updateTime = measureTime {
     project.workspaceModel.update(PyProjectTomlBundle.message("action.PyProjectTomlSyncAction.description")) { projectStorage ->
-      val namesNow = projectStorage.entities<ModuleEntity>()
-        .filterNot { it.isStaleRegistration() }
-        .map { it.name }.toSet()
-      if (namesNow != allModuleNames && !lastAttempt) {
-        outcome = BuildOutcome.NOT_APPLIED
-        return@update
+      val (entries, assignTime) = measureTimedValue {
+        assignNames(projects, existingModuleNamesByRoot(projectStorage), reservedModuleNames(projectStorage))
       }
+      entryCount = entries.size
+      namesTime = assignTime
       preserveRootModule(project, projectStorage) {
         applyTime = measureTime { applyProjectModel(entries, project, projectStorage) }
         clashTime = measureTime { ensureNoSrcIntersectsWithOtherRoots(projectStorage) }
@@ -361,11 +315,26 @@ private suspend fun tryRebuildProjectModel(project: Project, projects: List<Disc
   }
   // The split answers "where does the apply spend its time?" (PY-91841).
   logger.debug {
-    "Model apply: ${entries.size} entries in $entriesTime, " +
-    "workspace update $updateTime (entities $applyTime, clash check $clashTime)"
+    "Model apply: $entryCount entries, workspace update $updateTime (names $namesTime, entities $applyTime, clash check $clashTime)"
   }
   return outcome
 }
+
+/**
+ * All module names, of Python and other modules, because a module name must be unique in the project. A stale registration
+ * reserves no name: `applyProjectModel` removes it (PY-91133).
+ */
+private fun reservedModuleNames(storage: EntityStorage): Set<String> =
+  storage.entities<ModuleEntity>().filterNot { it.isStaleRegistration() }.mapTo(HashSet()) { it.name }
+
+/**
+ * The module names by their only content root. In PyCharm each module is a Python module. In another IDE the model keeps
+ * the module at the directory of an entry, see `applyKeepingModules`.
+ */
+private fun existingModuleNamesByRoot(storage: EntityStorage): Map<Path, String> =
+  storage.entities<ModuleEntity>().mapNotNull { module ->
+    module.contentRoots.singleOrNull()?.url?.toPath()?.let { it to module.name }
+  }.toMap()
 
 /**
  * Whether the next build renames the module of one of [entries], see [assignNames]: the entry has a suffix, and its
@@ -397,9 +366,6 @@ internal fun <T : Any> findInnermost(path: Path, byPath: Map<Path, T>): T? {
   return null
 }
 
-
-/** How often a build may repeat when the platform changes the module set at the same time. */
-private const val MODEL_UPDATE_ATTEMPTS = 3
 
 /**
  * Apply the desired project model described by [entries] directly to [projectStorage].

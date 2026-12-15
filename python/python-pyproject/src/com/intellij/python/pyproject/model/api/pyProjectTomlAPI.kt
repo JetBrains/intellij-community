@@ -7,7 +7,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.python.pyproject.model.internal.getPyProjectTomlFileImpl
 import com.intellij.python.pyproject.model.internal.isPyProjectTomlBasedImpl
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PyProjectTomlDependencyTracker
-import com.intellij.python.pyproject.model.internal.workspaceBridge.cleanupPyProjectBasedModulesImpl
+import com.intellij.python.pyproject.model.internal.host.ModuleWriter
 import com.intellij.python.pyproject.model.internal.workspaceBridge.getPythonDependenciesImpl
 import com.jetbrains.python.project.PyProject
 import org.jetbrains.annotations.ApiStatus
@@ -35,7 +35,9 @@ suspend fun Module.getPyProjectTomlFile(): VirtualFile? = getPyProjectTomlFileIm
  * Call when the user turns off auto-configuration from `pyproject.toml` so the workspace reverts
  * to the user's manual module structure without losing per-folder settings.
  */
-suspend fun cleanupPyProjectBasedModules(project: Project): Unit = cleanupPyProjectBasedModulesImpl(project)
+suspend fun cleanupPyProjectBasedModules(project: Project) {
+  ModuleWriter(project).cleanup()
+}
 
 /**
  * The [PyProject]s this project depends on through its backing module's order entries, intersected

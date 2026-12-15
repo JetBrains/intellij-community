@@ -23,10 +23,11 @@ import com.intellij.project.stateStore
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.model.internal.discovery.HostInputReader
 import com.intellij.python.pyproject.model.internal.discovery.PyProjectDiscovery
+import com.intellij.python.pyproject.model.internal.host.HostWriter
+import com.intellij.python.pyproject.model.internal.host.ModuleWriter
 import com.intellij.python.pyproject.model.internal.modulesWithOtherTools
 import com.intellij.python.pyproject.model.internal.notifyModelRebuilt
 import com.intellij.python.pyproject.model.internal.toolsByModule
-import com.intellij.python.pyproject.model.internal.workspaceBridge.rebuildProjectModel
 import com.intellij.python.pyproject.model.spi.PyProjectStructureOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,8 @@ internal class PyProjectModelSyncService(private val project: Project, private v
   private var buildJob: Job? = null
 
   private val hostInputReader: HostInputReader = ModuleHostInputReader(project)
+
+  private val hostWriter: HostWriter = ModuleWriter(project)
 
   /**
    * The roots of the last rebuild. The VFS listener reads them to drop a change of another project.
@@ -162,8 +165,8 @@ internal class PyProjectModelSyncService(private val project: Project, private v
    * `UnindexedFilesScanner` calls them. A host that runs no scanning pass would otherwise build no model at
    * all, and [start] would still report the sync as started (PY-91841).
    *
-   * A build without the wait stays correct. [loadProjectRootsIntoVfs] loads the tree itself, and
-   * [rebuildProjectModel] repeats the build when the JPS load changes the module set at the same time.
+   * A build without the wait stays correct. [loadProjectRootsIntoVfs] loads the tree itself. The writer reads the module
+   * names in the same workspace update that it writes, and a module that the JPS load adds starts a new build.
    * The wait only saves the work of a build that a later build would repeat.
    */
   private suspend fun awaitOrWarn(what: String, wait: suspend () -> Unit) {
@@ -213,7 +216,7 @@ internal class PyProjectModelSyncService(private val project: Project, private v
     log.debug { "Projects found: ${projects.joinToString(", ") { it.root.toString() }}" }
 
     val toolsBefore = toolsByModule(project)
-    val applyTime = measureTime { rebuildProjectModel(project, projects) }
+    val applyTime = measureTime { hostWriter.write(projects) }
     log.debug { "Build $build applied the model of ${projects.size} pyproject.toml projects in $applyTime" }
     // Even though we have no entities, we still "rebuilt" the model, time to configure SDK
     notifyModelRebuilt(project, modulesWithOtherTools(project, toolsBefore))
