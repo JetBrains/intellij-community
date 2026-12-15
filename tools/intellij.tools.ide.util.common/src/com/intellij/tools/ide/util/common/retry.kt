@@ -21,10 +21,30 @@ suspend fun <T> withRetry(
   printFailuresMode: PrintFailuresMode = PrintFailuresMode.ALL_FAILURES,
   delay: Duration = 10.seconds,
   retryAction: suspend () -> T,
-): T? {
-  for (failureCount in 1..retries) {
+): T? = retry(messageOnFailure, retries, printFailuresMode, delay, retryAction).getOrNull()
+
+/** Works as [withRetry], but throws the failure of the last attempt instead of returning null. */
+suspend fun <T> withRetryOrThrow(
+  messageOnFailure: String,
+  retries: Long = 3,
+  printFailuresMode: PrintFailuresMode = PrintFailuresMode.ALL_FAILURES,
+  delay: Duration = 10.seconds,
+  retryAction: suspend () -> T,
+): T = retry(messageOnFailure, retries, printFailuresMode, delay, retryAction).getOrThrow()
+
+private suspend fun <T> retry(
+  messageOnFailure: String,
+  retries: Long,
+  printFailuresMode: PrintFailuresMode,
+  delay: Duration,
+  retryAction: suspend () -> T,
+): Result<T> {
+  if (retries <= 0) return Result.failure(IllegalArgumentException("No attempt runs with $retries retries"))
+  var failureCount = 0L
+  while (true) {
+    failureCount++
     try {
-      return retryAction()
+      return Result.success(retryAction())
     }
     catch (e: NoRetryException) {
       logOutput("NoRetryException caught: ${e.stackTraceToString()}")
@@ -42,14 +62,11 @@ suspend fun <T> withRetry(
         }
       }
 
-      if (failureCount < retries) {
-        logError("Retrying in ${delay} ...")
-        delay(delay)
-      }
+      if (failureCount == retries) return Result.failure(t)
+      logError("Retrying in ${delay} ...")
+      delay(delay)
     }
   }
-
-  return null
 }
 
 /**
@@ -67,6 +84,23 @@ fun <T> withRetryBlocking(
   retryAction: suspend () -> T
 ): T? = runBlocking(Dispatchers.IO) {
   withRetry(
+    messageOnFailure = messageOnFailure,
+    retries = retries,
+    printFailuresMode = printFailuresMode,
+    delay = delay
+  ) { retryAction() }
+}
+
+/** Works as [withRetryBlocking], but throws the failure of the last attempt instead of returning null. */
+@Suppress("RAW_RUN_BLOCKING")
+fun <T> withRetryOrThrowBlocking(
+  messageOnFailure: String,
+  retries: Long = 3,
+  printFailuresMode: PrintFailuresMode = PrintFailuresMode.ALL_FAILURES,
+  delay: Duration = 10.seconds,
+  retryAction: suspend () -> T,
+): T = runBlocking(Dispatchers.IO) {
+  withRetryOrThrow(
     messageOnFailure = messageOnFailure,
     retries = retries,
     printFailuresMode = printFailuresMode,

@@ -12,7 +12,9 @@ import com.intellij.ide.starter.project.NoProject
 import com.intellij.ide.starter.testContextCache.utils.ProjectFilesRestorer
 import com.intellij.ide.starter.utils.createInMemoryDirectory
 import com.intellij.tools.ide.performanceTesting.commands.SdkObject
+import com.intellij.tools.ide.util.common.PrintFailuresMode
 import com.intellij.tools.ide.util.common.logOutput
+import com.intellij.tools.ide.util.common.withRetryOrThrowBlocking
 import com.intellij.util.io.copyRecursively
 import org.jetbrains.annotations.ApiStatus
 import org.w3c.dom.Document
@@ -30,6 +32,7 @@ import kotlin.io.path.inputStream
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.outputStream
 import kotlin.io.path.relativeTo
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * One entry of [TestContextCache]: the test context of a prepared project.
@@ -204,7 +207,9 @@ private fun IDETestContext.copyIntoCurrentTestContext(contextDirName: String): I
     paths.configDir to newContext.paths.configDir,
     paths.pluginsDir to newContext.paths.pluginsDir
   ).forEach {
-    it.second.deleteRecursively()
+    withRetryOrThrowBlocking("Delete ${it.second}", retries = 11, printFailuresMode = PrintFailuresMode.ONLY_LAST_FAILURE, delay = 1.seconds) {
+      it.second.deleteRecursively()
+    }
     it.first.copyRecursively(it.second)
   }
   logOutput(

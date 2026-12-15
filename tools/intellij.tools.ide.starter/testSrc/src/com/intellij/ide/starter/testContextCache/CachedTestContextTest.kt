@@ -5,9 +5,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.w3c.dom.Element
+import java.io.FileOutputStream
 import java.nio.file.Path
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.concurrent.thread
 import kotlin.io.path.createDirectories
 import kotlin.io.path.div
 import kotlin.io.path.exists
@@ -128,6 +132,27 @@ class CachedTestContextTest {
       val currentB = cachedTestContext.createCurrentTestContext(currentTestHomeB.fileName.toString())
 
       assertFalse((currentB.paths.configDir / "options" / "jdk.table.xml").exists())
+    }
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  fun `the config of the current test home is replaced after a process releases a file in it`() {
+    withTestHomes("released") { cachedTestHome, currentTestHomeA, _ ->
+      val cachedTestContext = CachedTestContext(createDummyTestContext("CachedTestContextTest-cached-released", cachedTestHome))
+      val current = cachedTestContext.createCurrentTestContext(currentTestHomeA.fileName.toString())
+      val openFile = (current.paths.configDir / "resharper-host").createDirectories().resolve("LOCK")
+      // A java.io stream opens the file without FILE_SHARE_DELETE, so Windows refuses to delete it while the stream is open.
+      val stream = FileOutputStream(openFile.toFile())
+      val release = thread { Thread.sleep(2000); stream.close() }
+      try {
+        cachedTestContext.createCurrentTestContext(currentTestHomeA.fileName.toString())
+
+        assertFalse(openFile.exists())
+      }
+      finally {
+        release.join()
+      }
     }
   }
 
