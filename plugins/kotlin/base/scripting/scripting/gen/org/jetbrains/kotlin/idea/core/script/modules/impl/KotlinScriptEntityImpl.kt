@@ -120,8 +120,8 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
             updateChildToParentReferences(parents)
         }
 
-        override fun index() {
-            index(this, "virtualFileUrl", this.virtualFileUrl)
+        override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+            return setOf(this.virtualFileUrl)
         }
 
         override var virtualFileUrl: VirtualFileUrl
@@ -131,7 +131,7 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
                 getEntityData(true).virtualFileUrl = value
                 addChangedProperty("virtualFileUrl")
                 if (inDiff()) {
-                    index(this, "virtualFileUrl", value)
+                    index(this, collectVirtualFileUrls())
                 }
             }
         private val dependenciesUpdater: (value: List<KotlinScriptLibraryEntityId>) -> Unit = { value ->

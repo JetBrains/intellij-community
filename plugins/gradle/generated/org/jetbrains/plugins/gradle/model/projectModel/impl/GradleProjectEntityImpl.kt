@@ -266,6 +266,7 @@ internal class GradleProjectEntityData : WorkspaceEntityData<GradleProjectEntity
     if (this.identityPath != other.identityPath) return false
     if (this.url != other.url) return false
     if (this.linkedProjectId != other.linkedProjectId) return false
+    if (this.buildSymbolicId_Synthetic != other.buildSymbolicId_Synthetic) return false
     return true
   }
 
@@ -278,6 +279,7 @@ internal class GradleProjectEntityData : WorkspaceEntityData<GradleProjectEntity
     if (this.identityPath != other.identityPath) return false
     if (this.url != other.url) return false
     if (this.linkedProjectId != other.linkedProjectId) return false
+    if (this.buildSymbolicId_Synthetic != other.buildSymbolicId_Synthetic) return false
     return true
   }
 

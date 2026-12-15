@@ -210,6 +210,7 @@ internal class GradleBuildEntityData : WorkspaceEntityData<GradleBuildEntity>(),
     if (this.entitySource != other.entitySource) return false
     if (this.name != other.name) return false
     if (this.url != other.url) return false
+    if (this.externalProjectSymbolicId_Synthetic != other.externalProjectSymbolicId_Synthetic) return false
     return true
   }
 
@@ -219,6 +220,7 @@ internal class GradleBuildEntityData : WorkspaceEntityData<GradleBuildEntity>(),
     other as GradleBuildEntityData
     if (this.name != other.name) return false
     if (this.url != other.url) return false
+    if (this.externalProjectSymbolicId_Synthetic != other.externalProjectSymbolicId_Synthetic) return false
     return true
   }
 

@@ -85,10 +85,12 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "filePath", this.filePath)
-      index(this, "directoryPath", this.directoryPath)
-      index(this, "notNullRoots", this.notNullRoots)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      val result = HashSet<VirtualFileUrl>()
+      this.filePath?.let { result.add(it) }
+      result.add(this.directoryPath)
+      result.addAll(this.notNullRoots)
+      return result
     }
 
     override var data: String
@@ -105,7 +107,7 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
         getEntityData(true).filePath = value
         addChangedProperty("filePath")
         if (inDiff()) {
-          index(this, "filePath", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     override var directoryPath: VirtualFileUrl
@@ -115,12 +117,12 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
         getEntityData(true).directoryPath = value
         addChangedProperty("directoryPath")
         if (inDiff()) {
-          index(this, "directoryPath", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     private val notNullRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
       if (inDiff()) {
-        index(this, "notNullRoots", value)
+        index(this, collectVirtualFileUrls())
       }
       addChangedProperty("notNullRoots")
     }

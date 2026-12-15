@@ -76,14 +76,16 @@ internal class IndexingTestEntityImpl(private val dataSource: IndexingTestEntity
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "roots", this.roots)
-      index(this, "excludedRoots", this.excludedRoots)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      val result = HashSet<VirtualFileUrl>()
+      result.addAll(this.roots)
+      result.addAll(this.excludedRoots)
+      return result
     }
 
     private val rootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
       if (inDiff()) {
-        index(this, "roots", value)
+        index(this, collectVirtualFileUrls())
       }
       addChangedProperty("roots")
     }
@@ -106,7 +108,7 @@ internal class IndexingTestEntityImpl(private val dataSource: IndexingTestEntity
       }
     private val excludedRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
       if (inDiff()) {
-        index(this, "excludedRoots", value)
+        index(this, collectVirtualFileUrls())
       }
       addChangedProperty("excludedRoots")
     }

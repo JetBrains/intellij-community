@@ -71,8 +71,8 @@ internal class SetVFUEntityImpl(private val dataSource: SetVFUEntityData) : SetV
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "fileProperty", this.fileProperty)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return this.fileProperty.toSet()
     }
 
     override var data: String
@@ -84,7 +84,7 @@ internal class SetVFUEntityImpl(private val dataSource: SetVFUEntityData) : SetV
       }
     private val filePropertyUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
       if (inDiff()) {
-        index(this, "fileProperty", value)
+        index(this, collectVirtualFileUrls())
       }
       addChangedProperty("fileProperty")
     }

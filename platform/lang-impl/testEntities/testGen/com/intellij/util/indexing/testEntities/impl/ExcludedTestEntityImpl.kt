@@ -54,8 +54,8 @@ internal class ExcludedTestEntityImpl(private val dataSource: ExcludedTestEntity
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "root", this.root)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return setOf(this.root)
     }
 
     override var root: VirtualFileUrl
@@ -65,7 +65,7 @@ internal class ExcludedTestEntityImpl(private val dataSource: ExcludedTestEntity
         getEntityData(true).root = value
         addChangedProperty("root")
         if (inDiff()) {
-          index(this, "root", value)
+          index(this, collectVirtualFileUrls())
         }
       }
 

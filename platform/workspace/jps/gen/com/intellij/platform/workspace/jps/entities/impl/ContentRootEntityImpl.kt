@@ -104,8 +104,8 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "url", this.url)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return setOf(this.url)
     }
 
     override var url: VirtualFileUrl
@@ -115,7 +115,7 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
         getEntityData(true).url = value
         addChangedProperty("url")
         if (inDiff()) {
-          index(this, "url", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     private val excludedPatternsUpdater: (value: List<String>) -> Unit = { value ->

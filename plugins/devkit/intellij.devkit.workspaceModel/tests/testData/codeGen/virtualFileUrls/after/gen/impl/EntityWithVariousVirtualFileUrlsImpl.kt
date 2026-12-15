@@ -146,20 +146,22 @@ if (this.unindexedVfuCollection != dataSource.unindexedVfuCollection) this.unind
 if (this.unindexedDataClassWithVfu != dataSource.unindexedDataClassWithVfu) this.unindexedDataClassWithVfu = dataSource.unindexedDataClassWithVfu
 updateChildToParentReferences(parents)
 }
-override fun index(){
-index(this, "someUrl", this.someUrl)
-index(this, "nullableUrl", this.nullableUrl)
-index(this, "dataClassWithVfu.virtualFileUrl", this.dataClassWithVfu.virtualFileUrl)
-index(this, "dataClassWithDataClassWithVfu.dataclassWithVfu.virtualFileUrl", this.dataClassWithDataClassWithVfu.dataclassWithVfu.virtualFileUrl)
-index(this, "dataClassWithDataClassWithVfu.virtualFileUrl", this.dataClassWithDataClassWithVfu.virtualFileUrl)
-index(this, "dataClassWithVfuCollection.dataClassCollection.dataclassWithVfu.virtualFileUrl", this.dataClassWithVfuCollection.dataClassCollection.map { it.dataclassWithVfu.virtualFileUrl })
-index(this, "dataClassWithVfuCollection.dataClassCollection.virtualFileUrl", this.dataClassWithVfuCollection.dataClassCollection.map { it.virtualFileUrl })
-index(this, "dataClassWithVfuCollection.deepVfuListCollection.deepVfuList", this.dataClassWithVfuCollection.deepVfuListCollection.flatMap { it.deepVfuList })
-index(this, "dataClassWithVfuCollection.vfuCollection", this.dataClassWithVfuCollection.vfuCollection)
-index(this, "collectionOfVfuCollections.dataClassCollection.dataclassWithVfu.virtualFileUrl", this.collectionOfVfuCollections.flatMap { it.dataClassCollection.map { it.dataclassWithVfu.virtualFileUrl } })
-index(this, "collectionOfVfuCollections.dataClassCollection.virtualFileUrl", this.collectionOfVfuCollections.flatMap { it.dataClassCollection.map { it.virtualFileUrl } })
-index(this, "collectionOfVfuCollections.deepVfuListCollection.deepVfuList", this.collectionOfVfuCollections.flatMap { it.deepVfuListCollection.flatMap { it.deepVfuList } })
-index(this, "collectionOfVfuCollections.vfuCollection", this.collectionOfVfuCollections.flatMap { it.vfuCollection })
+override fun collectVirtualFileUrls(): Set<VirtualFileUrl>{
+val result = HashSet<VirtualFileUrl>()
+result.add(this.someUrl)
+this.nullableUrl?.let { result.add(it) }
+result.add(this.dataClassWithVfu.virtualFileUrl)
+result.add(this.dataClassWithDataClassWithVfu.dataclassWithVfu.virtualFileUrl)
+result.add(this.dataClassWithDataClassWithVfu.virtualFileUrl)
+result.addAll(this.dataClassWithVfuCollection.dataClassCollection.map { it.dataclassWithVfu.virtualFileUrl })
+result.addAll(this.dataClassWithVfuCollection.dataClassCollection.map { it.virtualFileUrl })
+result.addAll(this.dataClassWithVfuCollection.deepVfuListCollection.flatMap { it.deepVfuList })
+result.addAll(this.dataClassWithVfuCollection.vfuCollection)
+result.addAll(this.collectionOfVfuCollections.flatMap { it.dataClassCollection.map { it.dataclassWithVfu.virtualFileUrl } })
+result.addAll(this.collectionOfVfuCollections.flatMap { it.dataClassCollection.map { it.virtualFileUrl } })
+result.addAll(this.collectionOfVfuCollections.flatMap { it.deepVfuListCollection.flatMap { it.deepVfuList } })
+result.addAll(this.collectionOfVfuCollections.flatMap { it.vfuCollection })
+return result
 }
 override var name: String
 get() = getEntityData().name
@@ -182,7 +184,7 @@ checkModificationAllowed()
 getEntityData(true).someUrl = value
 addChangedProperty("someUrl")
 if (inDiff()){
-index(this, "someUrl", value)
+index(this, collectVirtualFileUrls())
 }
 }
 override var nullableUrl: VirtualFileUrl?
@@ -192,7 +194,7 @@ checkModificationAllowed()
 getEntityData(true).nullableUrl = value
 addChangedProperty("nullableUrl")
 if (inDiff()){
-index(this, "nullableUrl", value)
+index(this, collectVirtualFileUrls())
 }
 }
 override var dataClassWithVfu: DataClassWithVfu
@@ -202,7 +204,7 @@ checkModificationAllowed()
 getEntityData(true).dataClassWithVfu = value
 addChangedProperty("dataClassWithVfu")
 if (inDiff()){
-index(this, "dataClassWithVfu.virtualFileUrl", value.virtualFileUrl)
+index(this, collectVirtualFileUrls())
 }
 }
 override var dataClassWithDataClassWithVfu: DataClassWithDataClassWithVfu
@@ -212,8 +214,7 @@ checkModificationAllowed()
 getEntityData(true).dataClassWithDataClassWithVfu = value
 addChangedProperty("dataClassWithDataClassWithVfu")
 if (inDiff()){
-index(this, "dataClassWithDataClassWithVfu.dataclassWithVfu.virtualFileUrl", value.dataclassWithVfu.virtualFileUrl)
-index(this, "dataClassWithDataClassWithVfu.virtualFileUrl", value.virtualFileUrl)
+index(this, collectVirtualFileUrls())
 }
 }
 override var dataClassWithVfuCollection: DataClassWithVfuCollections
@@ -223,18 +224,12 @@ checkModificationAllowed()
 getEntityData(true).dataClassWithVfuCollection = value
 addChangedProperty("dataClassWithVfuCollection")
 if (inDiff()){
-index(this, "dataClassWithVfuCollection.dataClassCollection.dataclassWithVfu.virtualFileUrl", value.dataClassCollection.map { it.dataclassWithVfu.virtualFileUrl })
-index(this, "dataClassWithVfuCollection.dataClassCollection.virtualFileUrl", value.dataClassCollection.map { it.virtualFileUrl })
-index(this, "dataClassWithVfuCollection.deepVfuListCollection.deepVfuList", value.deepVfuListCollection.flatMap { it.deepVfuList })
-index(this, "dataClassWithVfuCollection.vfuCollection", value.vfuCollection)
+index(this, collectVirtualFileUrls())
 }
 }
 private val collectionOfVfuCollectionsUpdater: (value: List<DataClassWithVfuCollections>) -> Unit = { value ->
 if (inDiff()){
-index(this, "collectionOfVfuCollections.dataClassCollection.dataclassWithVfu.virtualFileUrl", value.flatMap { it.dataClassCollection.map { it.dataclassWithVfu.virtualFileUrl } })
-index(this, "collectionOfVfuCollections.dataClassCollection.virtualFileUrl", value.flatMap { it.dataClassCollection.map { it.virtualFileUrl } })
-index(this, "collectionOfVfuCollections.deepVfuListCollection.deepVfuList", value.flatMap { it.deepVfuListCollection.flatMap { it.deepVfuList } })
-index(this, "collectionOfVfuCollections.vfuCollection", value.flatMap { it.vfuCollection })
+index(this, collectVirtualFileUrls())
 }
 addChangedProperty("collectionOfVfuCollections")
 }

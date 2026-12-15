@@ -75,7 +75,6 @@ class EntityStorageSerializationTest {
   @Test
   fun `entity properties serialization`() {
     val builder = createEmptyBuilder()
-    mutableSetOf("c", "d")
     VirtualFileUrlManagerImpl()
     builder addEntity SampleEntity(false, stringProperty = "MyEntity",
                                    stringListProperty = mutableListOf("a", "b"),
@@ -500,6 +499,7 @@ private val expectedKryoRegistration = """
   com.intellij.platform.workspace.storage.impl.ChildEntityId
   com.intellij.platform.workspace.storage.impl.ParentEntityId
   it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
+  it.unimi.dsi.fastutil.objects.ObjectOpenCustomHashSet
   com.intellij.platform.workspace.storage.impl.indices.SymbolicIdInternalIndex
   com.intellij.platform.workspace.storage.impl.indices.EntityStorageInternalIndex
   com.intellij.platform.workspace.storage.impl.indices.ImmutableMultimapStorageIndex
@@ -549,7 +549,6 @@ private val expectedKryoRegistration = """
   com.intellij.platform.workspace.storage.impl.indices.VirtualFileIndex
   [I
   kotlin.Pair
-  com.intellij.platform.workspace.storage.impl.indices.TwoPropertiesVfu
   com.intellij.platform.workspace.storage.impl.serialization.SerializableEntityId
   com.intellij.platform.workspace.storage.impl.RefsTable
   com.intellij.platform.workspace.storage.impl.references.ImmutableOneToOneContainer

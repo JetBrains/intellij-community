@@ -14,12 +14,14 @@ public interface VirtualFileUrlIndex {
 
 public interface MutableVirtualFileUrlIndex : VirtualFileUrlIndex {
   /**
-   * Manual add association of certain entity with VFU. In the usual case, appropriate property delegates should be
-   * used e.g [VirtualFileUrlProperty]. But if it's needed to manually add an association for an entity to VFU it
-   * can be done via this method.
-   * @param entity which should be associated with this url
-   * @param propertyName name of the property which contains this VFU
-   * @param virtualFileUrl virtual file url which should be associated with the entity. Passing `null` as a value removes associated data from index
+   * Manual add association of certain `WorkspaceEntity` with `VirtualFileUrl`s.
+   * @param entity which should be associated with this `virtualFileUrl`
+   * @param virtualFileUrls virtual file urls which should be associated with the entity.
    */
-  public fun index(entity: WorkspaceEntity.Builder<out WorkspaceEntity>, propertyName: String, virtualFileUrl: VirtualFileUrl?)
+  public fun index(entity: WorkspaceEntity.Builder<out WorkspaceEntity>, virtualFileUrls: Set<VirtualFileUrl>)
+
+  @Deprecated("Use [index] method with [Set] of [VirtualFileUrl] and no [propertyName]", ReplaceWith("index(entity, setOfNotNull(virtualFileUrl))"))
+  public fun index(entity: WorkspaceEntity.Builder<out WorkspaceEntity>, propertyName: String, virtualFileUrl: VirtualFileUrl?) {
+    index(entity, setOfNotNull(virtualFileUrl))
+  }
 }

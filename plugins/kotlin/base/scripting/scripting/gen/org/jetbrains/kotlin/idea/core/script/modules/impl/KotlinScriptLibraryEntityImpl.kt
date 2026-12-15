@@ -95,10 +95,12 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
             updateChildToParentReferences(parents)
         }
 
-        override fun index() {
-            index(this, "classes", this.classes)
-            index(this, "usedInScripts", this.usedInScripts)
-            index(this, "sources", this.sources)
+        override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+            val result = HashSet<VirtualFileUrl>()
+            result.addAll(this.classes)
+            result.addAll(this.usedInScripts)
+            result.addAll(this.sources)
+            return result
         }
 
         override var scope: String
@@ -110,7 +112,7 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
             }
         private val classesUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
             if (inDiff()) {
-                index(this, "classes", value)
+                index(this, collectVirtualFileUrls())
             }
             addChangedProperty("classes")
         }
@@ -132,7 +134,7 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
             }
         private val usedInScriptsUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
             if (inDiff()) {
-                index(this, "usedInScripts", value)
+                index(this, collectVirtualFileUrls())
             }
             addChangedProperty("usedInScripts")
         }
@@ -154,7 +156,7 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
             }
         private val sourcesUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
             if (inDiff()) {
-                index(this, "sources", value)
+                index(this, collectVirtualFileUrls())
             }
             addChangedProperty("sources")
         }

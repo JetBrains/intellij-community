@@ -99,9 +99,11 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "compilerOutput", this.compilerOutput)
-      index(this, "compilerOutputForTests", this.compilerOutputForTests)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      val result = HashSet<VirtualFileUrl>()
+      this.compilerOutput?.let { result.add(it) }
+      this.compilerOutputForTests?.let { result.add(it) }
+      return result
     }
 
     override var module: ModuleEntityBuilder
@@ -131,7 +133,7 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
         getEntityData(true).compilerOutput = value
         addChangedProperty("compilerOutput")
         if (inDiff()) {
-          index(this, "compilerOutput", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     override var compilerOutputForTests: VirtualFileUrl?
@@ -141,7 +143,7 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
         getEntityData(true).compilerOutputForTests = value
         addChangedProperty("compilerOutputForTests")
         if (inDiff()) {
-          index(this, "compilerOutputForTests", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     override var languageLevelId: String?

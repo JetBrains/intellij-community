@@ -157,6 +157,7 @@ if (this.javaClass != other.javaClass) return false
 other as ChildEntityData
 if (this.entitySource != other.entitySource) return false
 if (this.name != other.name) return false
+if (this.parentEntitySymbolicId_Synthetic != other.parentEntitySymbolicId_Synthetic) return false
 return true
 }
 override fun equalsIgnoringEntitySource(other: Any?): Boolean{
@@ -164,6 +165,7 @@ if (other == null) return false
 if (this.javaClass != other.javaClass) return false
 other as ChildEntityData
 if (this.name != other.name) return false
+if (this.parentEntitySymbolicId_Synthetic != other.parentEntitySymbolicId_Synthetic) return false
 return true
 }
 override fun hashCode(): Int{

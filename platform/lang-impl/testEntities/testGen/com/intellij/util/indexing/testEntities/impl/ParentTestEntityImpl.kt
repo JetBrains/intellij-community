@@ -87,8 +87,8 @@ internal class ParentTestEntityImpl(private val dataSource: ParentTestEntityData
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "parentEntityRoot", this.parentEntityRoot)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return setOf(this.parentEntityRoot)
     }
 
     override var child: ChildTestEntityBuilder?
@@ -117,7 +117,7 @@ internal class ParentTestEntityImpl(private val dataSource: ParentTestEntityData
         getEntityData(true).parentEntityRoot = value
         addChangedProperty("parentEntityRoot")
         if (inDiff()) {
-          index(this, "parentEntityRoot", value)
+          index(this, collectVirtualFileUrls())
         }
       }
 

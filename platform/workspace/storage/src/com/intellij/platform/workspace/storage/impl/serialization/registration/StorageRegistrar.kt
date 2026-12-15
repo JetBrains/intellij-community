@@ -27,7 +27,6 @@ import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceS
 import com.intellij.platform.workspace.storage.impl.indices.EntityStorageInternalIndex
 import com.intellij.platform.workspace.storage.impl.indices.ImmutableMultimapStorageIndex
 import com.intellij.platform.workspace.storage.impl.indices.SymbolicIdInternalIndex
-import com.intellij.platform.workspace.storage.impl.indices.TwoPropertiesVfu
 import com.intellij.platform.workspace.storage.impl.indices.VirtualFileIndex
 import com.intellij.platform.workspace.storage.impl.references.ImmutableAbstractOneToOneContainer
 import com.intellij.platform.workspace.storage.impl.references.ImmutableOneToAbstractManyContainer
@@ -63,6 +62,7 @@ import com.intellij.util.containers.MultiMap
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenCustomHashMap
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
+import it.unimi.dsi.fastutil.objects.ObjectOpenCustomHashSet
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentHashSetOf
@@ -118,6 +118,7 @@ internal class StorageClassesRegistrar(
     kryo.register(ChildEntityId::class.java, serializerUtil.getChildEntityIdSerializer())
     kryo.register(ParentEntityId::class.java, serializerUtil.getParentEntityIdSerializer())
     kryo.register(ObjectOpenHashSet::class.java, ObjectOpenHashSetSerializer())
+    kryo.register(ObjectOpenCustomHashSet::class.java, serializerUtil.getVfuSetSerializer())
     kryo.register(SymbolicIdInternalIndex::class.java, serializerUtil.getSymbolicIdIndexSerializer())
     kryo.register(EntityStorageInternalIndex::class.java, serializerUtil.getEntityStorageIndexSerializer())
     kryo.register(ImmutableMultimapStorageIndex::class.java, serializerUtil.getMultimapStorageIndexSerializer())
@@ -135,7 +136,6 @@ internal class StorageClassesRegistrar(
     kryo.register(SymbolicIdInternalIndex::class.java)
     kryo.register(IntArray::class.java)
     kryo.register(Pair::class.java)
-    kryo.register(TwoPropertiesVfu::class.java)
     kryo.register(ImmutableMultimapStorageIndex::class.java)
     kryo.register(SerializableEntityId::class.java)
 

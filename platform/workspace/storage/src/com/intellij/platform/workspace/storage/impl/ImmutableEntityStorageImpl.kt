@@ -767,7 +767,7 @@ public class MutableEntityStorageImpl(
     indexes.virtualFileIndex.trackNewUrls()
   }
 
-  override fun getNewVirtualFileUrls(): List<VirtualFileUrl> = indexes.virtualFileIndex.getNewUrls()
+  override fun getNewVirtualFileUrls(): List<VirtualFileUrl> = indexes.virtualFileIndex.getNewUrls().toList()
 
   override fun applyChangesFrom(builder: MutableEntityStorage): Unit = applyChangesFromTimeMs.addMeasuredTime {
     try {

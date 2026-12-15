@@ -29,8 +29,6 @@ import com.intellij.platform.workspace.storage.impl.RefsTable
 import com.intellij.platform.workspace.storage.impl.assertConsistency
 import com.intellij.platform.workspace.storage.impl.containers.BidirectionalLongMultiMap
 import com.intellij.platform.workspace.storage.impl.containers.Object2IntWithDefaultMap
-import com.intellij.platform.workspace.storage.impl.containers.Object2LongWithDefaultMap
-import com.intellij.platform.workspace.storage.impl.indices.EntityIdWithProperty
 import com.intellij.platform.workspace.storage.impl.indices.EntityStorageInternalIndex
 import com.intellij.platform.workspace.storage.impl.indices.ImmutableMultimapStorageIndex
 import com.intellij.platform.workspace.storage.impl.indices.SymbolicIdInternalIndex
@@ -45,6 +43,7 @@ import com.intellij.platform.workspace.storage.url.UrlRelativizer
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import io.opentelemetry.api.metrics.Meter
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenCustomHashMap
 import kotlinx.collections.immutable.PersistentMap
 import org.jetbrains.annotations.ApiStatus
@@ -61,7 +60,7 @@ public class EntityStorageSerializerImpl(
   private val ijBuildVersion: String,
 ) : EntityStorageSerializer {
   public companion object {
-    public const val STORAGE_SERIALIZATION_VERSION: String = "version15"
+    public const val STORAGE_SERIALIZATION_VERSION: String = "version16"
 
     private val loadCacheMetadataFromFileTimeMs = MillisecondsMeasurer()
 
@@ -221,7 +220,7 @@ public class EntityStorageSerializerImpl(
         
         val entityId2VirtualFileUrlInfo = kryo.readObject(input, PersistentMap::class.java, storageSerializerUtil.getEntityId2VfuPersistentMapSerializer()) as PersistentMap<Long, Any>
         val vfu2VirtualFileUrlInfo = kryo.readObject(input,
-                                                     Object2ObjectOpenCustomHashMap::class.java) as Object2ObjectOpenCustomHashMap<VirtualFileUrl, Object2LongWithDefaultMap<EntityIdWithProperty>>
+                                                     Object2ObjectOpenCustomHashMap::class.java) as Object2ObjectOpenCustomHashMap<VirtualFileUrl, LongOpenHashSet>
         val entityId2JarDir = kryo.readObject(input, BidirectionalLongMultiMap::class.java) as BidirectionalLongMultiMap<VirtualFileUrl>
 
         val virtualFileIndex = VirtualFileIndex(entityId2VirtualFileUrlInfo, vfu2VirtualFileUrlInfo, entityId2JarDir)

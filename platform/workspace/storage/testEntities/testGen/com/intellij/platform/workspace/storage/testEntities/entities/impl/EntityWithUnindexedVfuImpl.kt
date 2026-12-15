@@ -82,10 +82,12 @@ internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnin
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "indexedVfu", this.indexedVfu)
-      index(this, "indexedDataClass.vfu", this.indexedDataClass.vfu)
-      index(this, "indexedDataClass.vfus", this.indexedDataClass.vfus)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      val result = HashSet<VirtualFileUrl>()
+      result.add(this.indexedVfu)
+      result.add(this.indexedDataClass.vfu)
+      result.addAll(this.indexedDataClass.vfus)
+      return result
     }
 
     override var indexedVfu: VirtualFileUrl
@@ -95,7 +97,7 @@ internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnin
         getEntityData(true).indexedVfu = value
         addChangedProperty("indexedVfu")
         if (inDiff()) {
-          index(this, "indexedVfu", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     override var unindexedVfu: VirtualFileUrl
@@ -112,8 +114,7 @@ internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnin
         getEntityData(true).indexedDataClass = value
         addChangedProperty("indexedDataClass")
         if (inDiff()) {
-          index(this, "indexedDataClass.vfu", value.vfu)
-          index(this, "indexedDataClass.vfus", value.vfus)
+          index(this, collectVirtualFileUrls())
         }
       }
     override var unindexedDataClass: DataClassWithVfus

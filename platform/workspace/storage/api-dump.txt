@@ -414,7 +414,8 @@ f:com.intellij.platform.workspace.storage.metadata.model.ValueTypeMetadata$Simpl
 - isNullable():Z
 com.intellij.platform.workspace.storage.url.MutableVirtualFileUrlIndex
 - com.intellij.platform.workspace.storage.url.VirtualFileUrlIndex
-- a:index(com.intellij.platform.workspace.storage.WorkspaceEntity$Builder,java.lang.String,com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
+- index(com.intellij.platform.workspace.storage.WorkspaceEntity$Builder,java.lang.String,com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
+- a:index(com.intellij.platform.workspace.storage.WorkspaceEntity$Builder,java.util.Set):V
 com.intellij.platform.workspace.storage.url.VirtualFileUrl
 - a:append(java.lang.String):com.intellij.platform.workspace.storage.url.VirtualFileUrl
 - a:getFileName():java.lang.String

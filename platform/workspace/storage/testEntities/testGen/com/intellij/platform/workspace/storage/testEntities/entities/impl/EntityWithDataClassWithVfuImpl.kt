@@ -19,6 +19,7 @@ import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.DataClassWithVfus
 import com.intellij.platform.workspace.storage.testEntities.entities.EntityWithDataClassWithVfu
 import com.intellij.platform.workspace.storage.testEntities.entities.EntityWithDataClassWithVfuBuilder
+import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 @GeneratedCodeImplVersion(7)
@@ -72,11 +73,13 @@ internal class EntityWithDataClassWithVfuImpl(private val dataSource: EntityWith
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "singleDataClass.vfu", this.singleDataClass.vfu)
-      index(this, "singleDataClass.vfus", this.singleDataClass.vfus)
-      index(this, "listOfDataClass.vfu", this.listOfDataClass.map { it.vfu })
-      index(this, "listOfDataClass.vfus", this.listOfDataClass.flatMap { it.vfus })
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      val result = HashSet<VirtualFileUrl>()
+      result.add(this.singleDataClass.vfu)
+      result.addAll(this.singleDataClass.vfus)
+      result.addAll(this.listOfDataClass.map { it.vfu })
+      result.addAll(this.listOfDataClass.flatMap { it.vfus })
+      return result
     }
 
     override var singleDataClass: DataClassWithVfus
@@ -86,14 +89,12 @@ internal class EntityWithDataClassWithVfuImpl(private val dataSource: EntityWith
         getEntityData(true).singleDataClass = value
         addChangedProperty("singleDataClass")
         if (inDiff()) {
-          index(this, "singleDataClass.vfu", value.vfu)
-          index(this, "singleDataClass.vfus", value.vfus)
+          index(this, collectVirtualFileUrls())
         }
       }
     private val listOfDataClassUpdater: (value: List<DataClassWithVfus>) -> Unit = { value ->
       if (inDiff()) {
-        index(this, "listOfDataClass.vfu", value.map { it.vfu })
-        index(this, "listOfDataClass.vfus", value.flatMap { it.vfus })
+        index(this, collectVirtualFileUrls())
       }
       addChangedProperty("listOfDataClass")
     }

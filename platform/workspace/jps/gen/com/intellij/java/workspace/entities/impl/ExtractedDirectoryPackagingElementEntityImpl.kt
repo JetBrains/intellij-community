@@ -85,8 +85,8 @@ internal class ExtractedDirectoryPackagingElementEntityImpl(private val dataSour
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "filePath", this.filePath)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return setOf(this.filePath)
     }
 
     override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
@@ -104,7 +104,7 @@ internal class ExtractedDirectoryPackagingElementEntityImpl(private val dataSour
         getEntityData(true).filePath = value
         addChangedProperty("filePath")
         if (inDiff()) {
-          index(this, "filePath", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     override var pathInArchive: String

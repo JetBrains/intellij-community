@@ -64,13 +64,11 @@ class StorageIndexesTest {
     val builder = MutableEntityStorage.create()
     val entity = builder addEntity VFUEntity2("VFUEntityData", directory, listOf(firstRoot, secondRoot), VFUEntitySource(sourceUrl))
 
-    val vfuInfo = (builder.getVirtualFileUrlIndex() as VirtualFileIndex).getVirtualFileUrlInfoByEntityId((entity as WorkspaceEntityBase).id)
-    assertEquals(2, vfuInfo.size)
-    assertEquals(2, vfuInfo[VFUEntity2::notNullRoots.name]?.size)
-    assertEquals(1, vfuInfo[VFUEntity2::directoryPath.name]?.size)
-    compareEntityByProperty(builder, entity, "directoryPath", directory) { it.directoryPath }
-    compareEntityByProperty(builder, entity, "notNullRoots", firstRoot) { it.notNullRoots[0] }
-    compareEntityByProperty(builder, entity, "notNullRoots", secondRoot) { it.notNullRoots[1] }
+    val vfuInfo = (builder.getVirtualFileUrlIndex() as VirtualFileIndex).getVirtualFiles((entity as WorkspaceEntityBase).id)
+    assertEquals(3, vfuInfo.size)
+    compareEntityByProperty(builder, entity, directory) { it.directoryPath }
+    compareEntityByProperty(builder, entity, firstRoot) { it.notNullRoots[0] }
+    compareEntityByProperty(builder, entity, secondRoot) { it.notNullRoots[1] }
   }
 
   @Test
@@ -101,16 +99,15 @@ class StorageIndexesTest {
 
   private fun compareEntityByProperty(
     builder: MutableEntityStorage, originEntity: VFUEntity2,
-    propertyName: String, virtualFileUrl: VirtualFileUrl,
+    virtualFileUrl: VirtualFileUrl,
     propertyExtractor: (VFUEntity2) -> VirtualFileUrl,
   ) {
-    val virtualFileUrlIndex = builder.getVirtualFileUrlIndex() as VirtualFileIndex
-    val entities = virtualFileUrlIndex.findEntitiesToPropertyNameByUrl(virtualFileUrl).toList()
+    val virtualFileUrlIndex = builder.getVirtualFileUrlIndex()
+    val entities = virtualFileUrlIndex.findEntitiesByUrl(virtualFileUrl).toList()
     assertEquals(1, entities.size)
-    val entity = entities[0]
-    assertEquals(propertyName, entity.second)
+    val entity = entities[0] as VFUEntity2
     val oldProperty = propertyExtractor.invoke(originEntity)
-    val newProperty = propertyExtractor.invoke(entity.first as VFUEntity2)
+    val newProperty = propertyExtractor.invoke(entity)
     assertEquals(oldProperty, newProperty)
   }
 

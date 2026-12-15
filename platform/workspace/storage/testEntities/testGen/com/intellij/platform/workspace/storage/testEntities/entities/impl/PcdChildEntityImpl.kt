@@ -215,6 +215,8 @@ internal class PcdChildEntityData : WorkspaceEntityData<PcdChildEntity>(), SoftL
     other as PcdChildEntityData
     if (this.entitySource != other.entitySource) return false
     if (this.data != other.data) return false
+    if (this.parent1SymbolicId_Synthetic != other.parent1SymbolicId_Synthetic) return false
+    if (this.parent2SymbolicId_Synthetic != other.parent2SymbolicId_Synthetic) return false
     return true
   }
 
@@ -223,6 +225,8 @@ internal class PcdChildEntityData : WorkspaceEntityData<PcdChildEntity>(), SoftL
     if (this.javaClass != other.javaClass) return false
     other as PcdChildEntityData
     if (this.data != other.data) return false
+    if (this.parent1SymbolicId_Synthetic != other.parent1SymbolicId_Synthetic) return false
+    if (this.parent2SymbolicId_Synthetic != other.parent2SymbolicId_Synthetic) return false
     return true
   }
 

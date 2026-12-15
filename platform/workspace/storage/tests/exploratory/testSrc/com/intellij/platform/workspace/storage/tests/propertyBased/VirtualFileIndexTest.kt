@@ -50,7 +50,7 @@ class VirtualFileIndexTest {
         files.add(env.generateValue(vfuGenerator, null))
       }
 
-      index.index(id, prop, files)
+      index.index(id, files)
       env.logMessage("Add pointer")
       index.assertConsistency()
     }
@@ -59,7 +59,7 @@ class VirtualFileIndexTest {
   private inner class RemoveValue(private val index: VirtualFileIndex.MutableVirtualFileIndex) : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
       val (_, id, prop) = generateData(env)
-      index.index(id, prop, null)
+      index.index(id, emptySet())
       env.logMessage("Remove pointer")
       index.assertConsistency()
     }
@@ -68,7 +68,7 @@ class VirtualFileIndexTest {
   private inner class AddEmpty(private val index: VirtualFileIndex.MutableVirtualFileIndex) : ImperativeCommand {
     override fun performCommand(env: ImperativeCommand.Environment) {
       val (_, id, prop) = generateData(env)
-      index.index(id, prop, emptySet())
+      index.index(id, emptySet())
       env.logMessage("Remove pointer")
       index.assertConsistency()
     }

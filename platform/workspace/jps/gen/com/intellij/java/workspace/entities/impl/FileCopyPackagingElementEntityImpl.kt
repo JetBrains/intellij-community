@@ -82,8 +82,8 @@ internal class FileCopyPackagingElementEntityImpl(private val dataSource: FileCo
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "filePath", this.filePath)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return setOf(this.filePath)
     }
 
     override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
@@ -101,7 +101,7 @@ internal class FileCopyPackagingElementEntityImpl(private val dataSource: FileCo
         getEntityData(true).filePath = value
         addChangedProperty("filePath")
         if (inDiff()) {
-          index(this, "filePath", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     override var renamedOutputFileName: String?

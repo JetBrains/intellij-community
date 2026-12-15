@@ -700,6 +700,7 @@ internal class KotlinSettingsEntityData : WorkspaceEntityData<KotlinSettingsEnti
         if (this.externalSystemRunTasks != other.externalSystemRunTasks) return false
         if (this.version != other.version) return false
         if (this.flushNeeded != other.flushNeeded) return false
+        if (this.moduleSymbolicId_Synthetic != other.moduleSymbolicId_Synthetic) return false
         return true
     }
 
@@ -728,6 +729,7 @@ internal class KotlinSettingsEntityData : WorkspaceEntityData<KotlinSettingsEnti
         if (this.externalSystemRunTasks != other.externalSystemRunTasks) return false
         if (this.version != other.version) return false
         if (this.flushNeeded != other.flushNeeded) return false
+        if (this.moduleSymbolicId_Synthetic != other.moduleSymbolicId_Synthetic) return false
         return true
     }
 

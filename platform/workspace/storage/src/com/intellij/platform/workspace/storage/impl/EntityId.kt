@@ -21,6 +21,7 @@ internal data class EntityId(val arrayId: Int, val clazz: Int) {
 
 private fun createPackedEntityId(arrayId: Int, clazz: Int) = arrayId.toLong() shl 32 or (clazz.toLong() and 0xffffffffL)
 
+/** Two packed Ints: entity class (family) id and entity array id (id in the family). */
 internal typealias EntityId = Long
 
 internal const val invalidEntityId: EntityId = -1

@@ -172,6 +172,7 @@ internal class PcdExtensionChildData : WorkspaceEntityData<PcdExtensionChild>(),
     other as PcdExtensionChildData
     if (this.entitySource != other.entitySource) return false
     if (this.data != other.data) return false
+    if (this.parentSymbolicId_Synthetic != other.parentSymbolicId_Synthetic) return false
     return true
   }
 
@@ -180,6 +181,7 @@ internal class PcdExtensionChildData : WorkspaceEntityData<PcdExtensionChild>(),
     if (this.javaClass != other.javaClass) return false
     other as PcdExtensionChildData
     if (this.data != other.data) return false
+    if (this.parentSymbolicId_Synthetic != other.parentSymbolicId_Synthetic) return false
     return true
   }
 

@@ -9108,7 +9108,6 @@ com.intellij.codeInsight.CodeInsightBundle
 com.intellij.configurationStore.Property
 com.intellij.diagnostic.ProgressIndicatorDumper
 com.intellij.openapi.editor.colors.TextAttributesKey
-com.intellij.platform.workspace.storage.impl.indices.EntityIdWithProperty
 com.intellij.codeInsight.daemon.impl.EditorTrackerListener
 com.intellij.codeInsight.daemon.impl.EditorTrackerListener$Companion
 com.intellij.configurationStore.schemeManager.SchemeChangeApplicator

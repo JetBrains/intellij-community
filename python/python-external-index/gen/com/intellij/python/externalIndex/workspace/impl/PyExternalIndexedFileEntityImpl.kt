@@ -55,8 +55,8 @@ internal class PyExternalIndexedFileEntityImpl(private val dataSource: PyExterna
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "file", this.file)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return setOf(this.file)
     }
 
     override var file: VirtualFileUrl
@@ -66,7 +66,7 @@ internal class PyExternalIndexedFileEntityImpl(private val dataSource: PyExterna
         getEntityData(true).file = value
         addChangedProperty("file")
         if (inDiff()) {
-          index(this, "file", value)
+          index(this, collectVirtualFileUrls())
         }
       }
 

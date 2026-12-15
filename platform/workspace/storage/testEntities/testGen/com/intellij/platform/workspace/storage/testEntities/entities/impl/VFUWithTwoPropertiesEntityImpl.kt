@@ -72,9 +72,11 @@ internal class VFUWithTwoPropertiesEntityImpl(private val dataSource: VFUWithTwo
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "fileProperty", this.fileProperty)
-      index(this, "secondFileProperty", this.secondFileProperty)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      val result = HashSet<VirtualFileUrl>()
+      result.add(this.fileProperty)
+      result.add(this.secondFileProperty)
+      return result
     }
 
     override var data: String
@@ -91,7 +93,7 @@ internal class VFUWithTwoPropertiesEntityImpl(private val dataSource: VFUWithTwo
         getEntityData(true).fileProperty = value
         addChangedProperty("fileProperty")
         if (inDiff()) {
-          index(this, "fileProperty", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     override var secondFileProperty: VirtualFileUrl
@@ -101,7 +103,7 @@ internal class VFUWithTwoPropertiesEntityImpl(private val dataSource: VFUWithTwo
         getEntityData(true).secondFileProperty = value
         addChangedProperty("secondFileProperty")
         if (inDiff()) {
-          index(this, "secondFileProperty", value)
+          index(this, collectVirtualFileUrls())
         }
       }
 

@@ -59,8 +59,8 @@ internal class NullableVFUEntityImpl(private val dataSource: NullableVFUEntityDa
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "fileProperty", this.fileProperty)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return setOfNotNull(this.fileProperty)
     }
 
     override var data: String
@@ -77,7 +77,7 @@ internal class NullableVFUEntityImpl(private val dataSource: NullableVFUEntityDa
         getEntityData(true).fileProperty = value
         addChangedProperty("fileProperty")
         if (inDiff()) {
-          index(this, "fileProperty", value)
+          index(this, collectVirtualFileUrls())
         }
       }
 

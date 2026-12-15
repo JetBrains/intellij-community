@@ -21,11 +21,9 @@ import com.intellij.platform.workspace.storage.impl.ParentEntityId
 import com.intellij.platform.workspace.storage.impl.arrayId
 import com.intellij.platform.workspace.storage.impl.clazz
 import com.intellij.platform.workspace.storage.impl.containers.Object2IntWithDefaultMap
-import com.intellij.platform.workspace.storage.impl.containers.Object2LongWithDefaultMap
 import com.intellij.platform.workspace.storage.impl.createEntityId
 import com.intellij.platform.workspace.storage.impl.findWorkspaceEntity
 import com.intellij.platform.workspace.storage.impl.indices.EntityId2JarDir
-import com.intellij.platform.workspace.storage.impl.indices.EntityIdWithProperty
 import com.intellij.platform.workspace.storage.impl.indices.EntityStorageInternalIndex
 import com.intellij.platform.workspace.storage.impl.indices.ImmutableMultimapStorageIndex
 import com.intellij.platform.workspace.storage.impl.indices.MutableMultimapStorageIndex
@@ -43,6 +41,8 @@ import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImp
 import com.intellij.platform.workspace.storage.url.UrlRelativizer
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet
+import it.unimi.dsi.fastutil.objects.ObjectOpenCustomHashSet
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toPersistentHashMap
 import java.util.function.BiConsumer
@@ -273,12 +273,8 @@ internal class StorageSerializerUtil(
       output.writeInt(vfu2EntityId.keys.size)
       vfu2EntityId.forEach { (key: VirtualFileUrl, value) ->
         kryo.writeObject(output, key)
-        output.writeInt(value.keys.size)
-        value.forEach { internalKey: EntityIdWithProperty, internalValue ->
-          kryo.writeObject(output, internalKey.entityId.toSerializableEntityId())
-          output.writeString(internalKey.propertyName)
-          kryo.writeObject(output, internalValue.toSerializableEntityId())
-        }
+        output.writeInt(value.size)
+        value.forEach { entityId -> kryo.writeObject(output, entityId.toSerializableEntityId()) }
       }
     }
 
@@ -288,14 +284,11 @@ internal class StorageSerializerUtil(
       repeat(vfu2EntityIdSize) {
         val file = kryo.readObject(input, VirtualFileUrl::class.java) as VirtualFileUrl
         val size = input.readInt()
-        val data = Object2LongWithDefaultMap<EntityIdWithProperty>(size)
+        val entityIds = LongOpenHashSet(size)
         repeat(size) {
-          val internalKeyEntityId = kryo.readObject(input, SerializableEntityId::class.java).toEntityId(classCache)
-          val internalKeyPropertyName = interner.intern(input.readString())
-          val entityId = kryo.readObject(input, SerializableEntityId::class.java).toEntityId(classCache)
-          data.put(EntityIdWithProperty(internalKeyEntityId, internalKeyPropertyName), entityId)
+          entityIds.add(kryo.readObject(input, SerializableEntityId::class.java).toEntityId(classCache))
         }
-        vfu2EntityId.put(file, data)
+        vfu2EntityId.put(file, entityIds)
       }
       return vfu2EntityId
     }
@@ -303,13 +296,32 @@ internal class StorageSerializerUtil(
 
   internal fun getEntityId2VfuPersistentMapSerializer(): Serializer<PersistentMap<Long, Any>> = object : Serializer<PersistentMap<Long, Any>>() {
     override fun write(kryo: Kryo, output: Output, entityId2VfuOld: PersistentMap<Long, Any>) {
-      kryo.writeClassAndObject(output, entityId2VfuOld.mapKeys { it.key.toSerializableEntityId() })
+      val serializableIndex = entityId2VfuOld.mapKeys { it.key.toSerializableEntityId() }
+      kryo.writeClassAndObject(output, serializableIndex)
     }
 
     @Suppress("UNCHECKED_CAST")
     override fun read(kryo: Kryo, input: Input, type: Class<out PersistentMap<Long, Any>>): PersistentMap<Long, Any> {
       val data = kryo.readClassAndObject(input) as Map<SerializableEntityId, Any>
       return data.mapKeys { it.key.toEntityId(classCache) }.toPersistentHashMap()
+    }
+  }
+  
+  internal fun getVfuSetSerializer(): Serializer<ObjectOpenCustomHashSet<VirtualFileUrl>> = object : Serializer<ObjectOpenCustomHashSet<VirtualFileUrl>>() {
+    override fun write(kryo: Kryo, output: Output, vfuSet: ObjectOpenCustomHashSet<VirtualFileUrl>) {
+      output.writeInt(vfuSet.size)
+      vfuSet.forEach { kryo.writeObject(output, it) }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun read(kryo: Kryo, input: Input, type: Class<out ObjectOpenCustomHashSet<VirtualFileUrl>>): ObjectOpenCustomHashSet<VirtualFileUrl> {
+      val vfuSetSize = input.readInt()
+      val result = ObjectOpenCustomHashSet(vfuSetSize, getHashingStrategy())
+      repeat(vfuSetSize) {
+        val vfu = kryo.readObject(input, VirtualFileUrl::class.java) as VirtualFileUrl
+        result.add(vfu)
+      }
+      return result
     }
   }
 

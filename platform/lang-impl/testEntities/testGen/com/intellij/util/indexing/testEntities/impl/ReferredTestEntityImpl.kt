@@ -65,8 +65,8 @@ internal class ReferredTestEntityImpl(private val dataSource: ReferredTestEntity
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "file", this.file)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return setOf(this.file)
     }
 
     override var name: String
@@ -83,7 +83,7 @@ internal class ReferredTestEntityImpl(private val dataSource: ReferredTestEntity
         getEntityData(true).file = value
         addChangedProperty("file")
         if (inDiff()) {
-          index(this, "file", value)
+          index(this, collectVirtualFileUrls())
         }
       }
 

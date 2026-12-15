@@ -533,7 +533,13 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     checkInitialization()
   }
 
-  protected open fun index() {}
+  protected open fun index() {
+    index(this, collectVirtualFileUrls())
+  }
+
+  public open fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+    return emptySet()
+  }
 
   public open fun afterModification() { }
 
@@ -636,16 +642,21 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
   }
 
   // For generated entities
-  public fun index(entity: WorkspaceEntity.Builder<out WorkspaceEntity>, propertyName: String, virtualFileUrl: VirtualFileUrl?) {
+  public fun index(entity: WorkspaceEntity.Builder<out WorkspaceEntity>, virtualFileUrls: Set<VirtualFileUrl>) {
     val builder = diff as MutableEntityStorageImpl
-    builder.getMutableVirtualFileUrlIndex().index(entity, propertyName, virtualFileUrl)
+    builder.getMutableVirtualFileUrlIndex().index(entity, virtualFileUrls)
   }
 
   // For generated entities
+  @Deprecated("Use the overload without [propertyName]", ReplaceWith("index(entity, setOfNotNull(virtualFileUrl))"))
+  public fun index(entity: WorkspaceEntity.Builder<out WorkspaceEntity>, propertyName: String, virtualFileUrl: VirtualFileUrl?) {
+    index(entity, setOfNotNull(virtualFileUrl))
+  }
+
+  // For generated entities
+  @Deprecated("Use the overload without [propertyName]", ReplaceWith("index(entity, virtualFileUrls.toSet())"))
   public fun index(entity: WorkspaceEntity.Builder<out WorkspaceEntity>, propertyName: String, virtualFileUrls: Collection<VirtualFileUrl>) {
-    val builder = diff as MutableEntityStorageImpl
-    (builder.getMutableVirtualFileUrlIndex() as VirtualFileIndex.MutableVirtualFileIndex).index(entity.asBase().id,
-                                                                                                propertyName, virtualFileUrls)
+    index(entity, virtualFileUrls.toSet())
   }
 
   // For generated entities

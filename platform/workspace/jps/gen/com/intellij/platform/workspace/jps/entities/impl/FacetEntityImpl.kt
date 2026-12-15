@@ -226,6 +226,7 @@ internal class FacetEntityData : WorkspaceEntityData<FacetEntity>(), SoftLinkabl
     if (this.name != other.name) return false
     if (this.typeId != other.typeId) return false
     if (this.configurationXmlTag != other.configurationXmlTag) return false
+    if (this.moduleSymbolicId_Synthetic != other.moduleSymbolicId_Synthetic) return false
     return true
   }
 
@@ -236,6 +237,7 @@ internal class FacetEntityData : WorkspaceEntityData<FacetEntity>(), SoftLinkabl
     if (this.name != other.name) return false
     if (this.typeId != other.typeId) return false
     if (this.configurationXmlTag != other.configurationXmlTag) return false
+    if (this.moduleSymbolicId_Synthetic != other.moduleSymbolicId_Synthetic) return false
     return true
   }
 

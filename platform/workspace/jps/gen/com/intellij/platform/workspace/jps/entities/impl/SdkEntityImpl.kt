@@ -102,9 +102,11 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "homePath", this.homePath)
-      index(this, "roots.url", this.roots.map { it.url })
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      val result = HashSet<VirtualFileUrl>()
+      this.homePath?.let { result.add(it) }
+      result.addAll(this.roots.map { it.url })
+      return result
     }
 
     override var name: String
@@ -135,12 +137,12 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
         getEntityData(true).homePath = value
         addChangedProperty("homePath")
         if (inDiff()) {
-          index(this, "homePath", value)
+          index(this, collectVirtualFileUrls())
         }
       }
     private val rootsUpdater: (value: List<SdkRoot>) -> Unit = { value ->
       if (inDiff()) {
-        index(this, "roots.url", value.map { it.url })
+        index(this, collectVirtualFileUrls())
       }
       addChangedProperty("roots")
     }

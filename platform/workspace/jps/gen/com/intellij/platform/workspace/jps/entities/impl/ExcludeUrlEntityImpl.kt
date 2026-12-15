@@ -52,8 +52,8 @@ internal class ExcludeUrlEntityImpl(private val dataSource: ExcludeUrlEntityData
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "url", this.url)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return setOf(this.url)
     }
 
     override var url: VirtualFileUrl
@@ -63,7 +63,7 @@ internal class ExcludeUrlEntityImpl(private val dataSource: ExcludeUrlEntityData
         getEntityData(true).url = value
         addChangedProperty("url")
         if (inDiff()) {
-          index(this, "url", value)
+          index(this, collectVirtualFileUrls())
         }
       }
 
