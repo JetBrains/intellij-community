@@ -12,14 +12,19 @@ import org.jetbrains.kotlin.idea.base.psi.getOrCreatePrimaryConstructor
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
 import org.jetbrains.kotlin.idea.quickfix.AddAnnotationFix.Kind
+import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtElement
+import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.jetbrains.kotlin.psi.KtValueArgument
+import org.jetbrains.kotlin.psi.psiUtil.getNextSiblingIgnoringWhitespaceAndComments
 import org.jetbrains.kotlin.renderer.render
 
 
@@ -125,14 +130,34 @@ class OptInFixes {
 }
 
 /**
- * Adds the class literal of [markerFqName] as the last argument of this `@OptIn` entry, and shortens the references of the added argument.
+ * Adds the class literal of [markerFqName] to this `@OptIn` entry, and shortens the references of the added class literal.
+ * When the entry has a named argument with an array literal, such as `markerClass = [A::class]`,
+ * the class literal goes to the end of the array.
+ * Otherwise, it becomes the last argument.
  */
 fun KtAnnotationEntry.addOptInMarker(markerFqName: FqName) {
     val annotationInnerText = markerFqName.asClassLiteral()
     val psiFactory = KtPsiFactory(project)
-    val added = valueArgumentList?.appendValueArgument(psiFactory.createArgument(annotationInnerText))
+    val namedArrayLiteral = valueArguments.firstNotNullOfOrNull { argument ->
+        (argument as? KtValueArgument)?.takeIf { it.isNamed() }?.getArgumentExpression() as? KtCollectionLiteralExpression
+    }
+    val added = namedArrayLiteral?.appendElement(psiFactory.createExpression(annotationInnerText))
+        ?: valueArgumentList?.appendValueArgument(psiFactory.createArgument(annotationInnerText))
         ?: addAfter(psiFactory.createCallArguments("($annotationInnerText)"), lastChild) as KtElement
     ShortenReferencesFacility.getInstance().shorten(added)
+}
+
+/**
+ * Adds [element] after the last element of this array literal, after a trailing comma if the array has one.
+ */
+private fun KtCollectionLiteralExpression.appendElement(element: KtExpression): KtElement? {
+    val lastElement = innerExpressions.lastOrNull() ?: return rightBracket?.let { addBefore(element, it) as KtElement }
+    val psiFactory = KtPsiFactory(project)
+    val comma = lastElement.getNextSiblingIgnoringWhitespaceAndComments()?.takeIf { it.node.elementType == KtTokens.COMMA }
+        ?: addAfter(psiFactory.createComma(), lastElement)
+    val added = addAfter(element, comma) as KtElement
+    addAfter(psiFactory.createWhiteSpace(" "), comma)
+    return added
 }
 
 private fun FqName.asClassLiteral(): String = "${render()}::class"

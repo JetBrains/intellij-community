@@ -23138,6 +23138,12 @@ abstract class HighLevelQuickFixTestGenerated {
             }
 
             @Test
+            @TestMetadata("existingNamedOptIn.kt")
+            fun testExistingNamedOptIn() {
+                runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/existingNamedOptIn.kt")
+            }
+
+            @Test
             @TestMetadata("existingOptIn.kt")
             fun testExistingOptIn() {
                 runTest("../../../idea/tests/testData/quickfix/willBecomeValue/cannotExtendIdentityClasses/existingOptIn.kt")
