@@ -21,6 +21,7 @@ import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.FileEditorProvider
 import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider
+import com.intellij.openapi.fileEditor.history.EditorHistoryManager
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -206,6 +207,9 @@ private inline fun createEditorCompositeModelImpl(
         project = project,
         file = file,
       )
+
+      // editor listener reads the history on EDT otherwise
+      EditorHistoryManager.preloadHistory(project)
 
       EditorCompositeModelManager(
         editorPropertyChangeListener = editorPropertyChangeListener,
