@@ -111,6 +111,7 @@ jvm_library(
         "//platform/external-system-impl:externalSystem-impl",
         "//platform/diagnostic/telemetry",
         "//libraries/opentelemetry",
+        "//platform/foldings",
     ],
 )
 ### auto-generated section `build intellij.compose.ide.plugin.resources` end
