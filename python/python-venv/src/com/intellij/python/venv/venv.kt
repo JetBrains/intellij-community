@@ -99,7 +99,12 @@ suspend fun createVenv(
   return Result.success(Unit)
 }
 
-// venv helper, update from https://bootstrap.pypa.io/virtualenv.pyz
+/**
+ * The virtualenv zipapp in the helpers. Its source is https://bootstrap.pypa.io/virtualenv/3.8/virtualenv.pyz, the last
+ * virtualenv that supports [MINIMUM_SUPPORTED_VENV_PYTHON_VERSION]. Add a new zipapp only through
+ * `community/python/helpersTests/patch_bundled_pip.py zipapp`. The script removes the distrusted root CAs from the pip
+ * wheels in the zipapp.
+ */
 @Internal
 const val VIRTUALENV_ZIPAPP_NAME: String = "virtualenv-py3.pyz"
 
