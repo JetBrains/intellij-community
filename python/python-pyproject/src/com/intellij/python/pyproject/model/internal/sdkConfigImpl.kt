@@ -1,5 +1,6 @@
 package com.intellij.python.pyproject.model.internal
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.python.pyproject.model.evolution.getInterpreter
 import com.intellij.python.pyproject.model.api.ModuleSdkState
 import com.intellij.python.pyproject.model.api.InterpreterConfigurationError
@@ -14,6 +15,7 @@ import com.intellij.python.pyproject.statistics.PyProjectTomlCollector
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.intellij.python.sdk.backend.pythonInterpreterAsync
 import com.jetbrains.python.Result
+import com.jetbrains.python.errorProcessing.MessageError
 import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfoWithInterpreterCreator
@@ -21,6 +23,9 @@ import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithToolBase
 import com.jetbrains.python.sdk.configuration.getInterpreterCreator
 import com.jetbrains.python.sdk.findPythonSdk
 import com.jetbrains.python.sdk.withSdkConfigurationLock
+import com.intellij.openapi.diagnostic.fileLogger
+
+private val logger = fileLogger()
 
 /**
  * Autoconfigures a Python SDK for the module.
@@ -109,6 +114,12 @@ private suspend fun <T : Any> SdkForModuleConfigInstruction.autoConfigureSdkImpl
         is CreateInterpreterInfoWithInterpreterCreator -> {
           // SDK needs to be created
           when (val sdkSetup = controller.onSdkSetupRequired(CreateSdkInfoWithToolBase(r, toolId))) {
+            // The files of an untrusted project can put any binary in the place of its environment, and the setup runs it.
+            is SdkSetupCallBack.Accepted if !TrustedProjects.isProjectTrusted(module.project) -> {
+              logger.info("Project ${module.project.name} is not trusted, so ${module.name} gets no interpreter automatically")
+              val error = MessageError(PyProjectTomlBundle.message("sdk.auto.config.project.not.trusted"))
+              ConfigOutcome.Failed(InterpreterConfigurationResult.NotConfigured(sdkSetup.sdkResultMapper(error)))
+            }
             is SdkSetupCallBack.Accepted -> {
               // Allowed by a controller
               when (val createSdk = r.getInterpreterCreator(module).createInterpreter()) {

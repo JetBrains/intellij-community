@@ -19,6 +19,8 @@ import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithToolBase
  * * [autoConfigureSdkCompletely]
  * * [autoConfigureSdkExistingOnly]
  * * [autoConfigureSdkDoNotCreateFiles]
+ *
+ * None of them creates an interpreter for an untrusted project: they return [InterpreterConfigurationResult.NotConfigured].
  */
 sealed class SdkForModuleConfigInstruction(val pyProject: PyProject) {
   abstract val toolId: ToolId
