@@ -24,10 +24,6 @@
   </dependencies>
   <!-- endregion -->
 
-  <extensions defaultExtensionNs="com.intellij">
-    <python.community.common.toolToIconMapper implementation="com.intellij.python.venv.PyReqToolIdToIconMapper"/>
-  </extensions>
-
   <extensions defaultExtensionNs="Pythonid">
     <pythonSdkFlavor implementation="com.intellij.python.venv.sdk.flavors.VirtualEnvSdkFlavor"/>
     <pythonEnvironmentProvider id="venv"

@@ -18,8 +18,6 @@
     <extensionPoint qualifiedName="Pythonid.frameworkPromoProvider"
                     interface="com.intellij.python.community.common.promotion.PyFrameworkPromoProvider"
                     dynamic="true"/>
-    <extensionPoint qualifiedName="com.intellij.python.community.common.toolToIconMapper" dynamic="false"
-                    interface="com.intellij.python.community.common.tools.spi.ToolIdToIconMapper"/>
   </extensionPoints>
   <extensions defaultExtensionNs="com.intellij">
     <platform.rpc.projectRemoteTopicListener implementation="com.intellij.python.community.common.sdk.PythonSdkAvailableTopicListener"
