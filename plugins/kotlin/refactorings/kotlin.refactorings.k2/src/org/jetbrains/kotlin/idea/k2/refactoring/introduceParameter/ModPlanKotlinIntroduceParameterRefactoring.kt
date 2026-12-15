@@ -2,6 +2,8 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.introduceParameter
 
 import com.intellij.CommonBundle
+import com.intellij.codeInspection.options.OptMultiSelector
+import com.intellij.codeInspection.options.OptPane
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
@@ -37,12 +39,16 @@ import com.intellij.refactoring.modplan.impl.ModPlanFlow
 import com.intellij.refactoring.modplan.impl.ModPlanFlowUi
 import com.intellij.refactoring.util.CommonRefactoringUtil
 import com.intellij.refactoring.util.RefactoringDescriptionLocation
+import com.intellij.util.containers.MultiMap
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
+import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.idea.base.psi.unifier.toRange
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.k2.refactoring.KotlinK2RefactoringsBundle
+import org.jetbrains.kotlin.idea.k2.refactoring.extractFunction.ExtractableCodeDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.introduceVariable.findStringTemplateFragment
 import org.jetbrains.kotlin.idea.k2.refactoring.overriddenDeclarations
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
@@ -62,6 +68,7 @@ import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
+import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.psiUtil.isIdentifier
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import java.util.concurrent.atomic.AtomicBoolean
@@ -90,6 +97,21 @@ object ModPlanKotlinIntroduceParameterOptions {
      */
     val OCCURRENCES: ModPlanOption<String> =
         ModPlanOption.text("occurrences", "", KotlinK2RefactoringsBundle.messagePointer("introduce.parameter.modplan.occurrences"))
+
+    /**
+     * Whether the parameter is a lambda, as `KotlinFirIntroduceLambdaParameterHandler` introduces it: the calls pass the selection as a
+     * lambda, and the selection becomes a call of the parameter. The type and the occurrences come from the extraction, not from options.
+     */
+    val LAMBDA: ModPlanOption<Boolean> =
+        ModPlanOption.bool("lambda", false, KotlinK2RefactoringsBundle.messagePointer("introduce.parameter.modplan.lambda"))
+
+    /**
+     * The duplicates of the selection in the body of the declaration that become calls of the lambda parameter too, as the legacy question
+     * "Process Duplicates" replaces them after the dialog; only for [LAMBDA]. The keys of the chosen duplicates, one per line, each the
+     * location of a duplicate in the format of `EXPRESSION`; none by default.
+     */
+    val DUPLICATES: ModPlanOption<String> =
+        ModPlanOption.text("duplicates", "", KotlinK2RefactoringsBundle.messagePointer("introduce.parameter.modplan.replace.duplicates"))
 
     /**
      * Whether the calls get the expression as the argument of the new parameter. The quick fix "Create parameter from usage" says no:
@@ -163,6 +185,7 @@ class ModPlanKotlinIntroduceParameterRefactoring : ModPlanRefactoring {
     private fun chainParameter(chainBuilder: ModPlanChainBuilder): ModPlanChain<ModPlanFinalStep<ModPlan>> {
         val request = chainBuilder.request
         val values = request.optionValues()
+        if (values.get(ModPlanKotlinIntroduceParameterOptions.LAMBDA)) return chainLambda(chainBuilder)
         if (isDialogAnswered(request)) {
             return chainBuilder.ask(findBaseDeclarationsQuestion(request)) { answered ->
                 answered.finish(ModPlanFinalStep { buildPlan(it, ModPlanOptionValues.EMPTY) })
@@ -183,7 +206,7 @@ class ModPlanKotlinIntroduceParameterRefactoring : ModPlanRefactoring {
                         ModPlan.RefusedPlan(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, it.subjects().first().element(), message)
                     })
                 }
-                is Introduction.Found -> findOptionValues(introduction.descriptor)
+                is Introduction.Found -> findOptionValues(introduction.descriptor, false)
             }
         } ?: return chainBuilder.finish(ModPlanFinalStep { refused(it.subjects().first().element()) })
         // The declaration of a selected variable is deleted, so "only the selected occurrence" would leave its references unresolved.
@@ -195,6 +218,79 @@ class ModPlanKotlinIntroduceParameterRefactoring : ModPlanRefactoring {
                 }
             }
         }
+    }
+
+    /**
+     * The chain of a lambda parameter, in the order of the legacy questions: the name (only for a request that does not answer the dialog,
+     * such as one of LSP), the list of the duplicates if the selection has some, and the question of `checkSuperMethods`. The selection is
+     * analyzed first, as the handler does before its dialog, see [analyzeLambdaExtraction]. The IDE
+     * flow answers the dialog after the handler showed its errors, and the user went on after a non-critical one; on LSP such an error is a
+     * refusal with its message, as the client cannot go on after it.
+     *
+     * For example, the selection `a + 1` of a request that answers only the expression, with the name `sum` and the duplicate chosen
+     * (`ModPlanKotlinIntroduceParameterTest.testLambdaParameterAsksTheNameAndTheDuplicates`), asks:
+     * ```
+     * Form: parameterName=i
+     * Form: duplicates=[x] (a + 1) (Test.kt:2)
+     * ```
+     */
+    private fun chainLambda(chainBuilder: ModPlanChainBuilder): ModPlanChain<ModPlanFinalStep<ModPlan>> {
+        val request = chainBuilder.request
+        val values = request.optionValues()
+        val isDialogAnswered = isDialogAnswered(request)
+        val callable = findCallable(request)
+        val range = callable?.let { parseLocation(it.project, values.get(ModPlanIntroduceParameterOptions.EXPRESSION))?.second }
+        val extraction = if (callable == null || range == null) {
+            LambdaExtraction.Refused(null)
+        }
+        else {
+            analyzeLambdaExtraction(callable, range, isDialogAnswered)
+        }
+        val descriptor = when (extraction) {
+            is LambdaExtraction.Refused -> {
+                val message = extraction.message
+                return chainBuilder.finish(ModPlanFinalStep {
+                    val element = it.subjects().first().element()
+                    if (message == null) {
+                        refused(element)
+                    }
+                    else {
+                        ModPlan.RefusedPlan(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, element, message)
+                    }
+                })
+            }
+            is LambdaExtraction.Found -> extraction.descriptor
+        }
+        val duplicateChoices = try {
+            findDuplicateChoices(descriptor)
+        }
+        finally {
+            Disposer.dispose(descriptor.extractionData)
+        }
+        val suggestedName = descriptor.suggestedNames.firstOrNull() ?: ""
+        val startValues = ModPlanOptionValues.EMPTY.with(ModPlanIntroduceParameterOptions.PARAMETER_NAME, suggestedName)
+        return chainBuilder.ask(if (isDialogAnswered) { null } else { createNameForm(startValues) }) { afterName ->
+            afterName.ask(createDuplicatesQuestion(duplicateChoices)) { afterDuplicates ->
+                afterDuplicates.ask(findBaseDeclarationsQuestion(afterDuplicates.request)) { answered ->
+                    answered.finish(ModPlanFinalStep { buildLambdaPlan(it, startValues) })
+                }
+            }
+        }
+    }
+
+    /**
+     * The list of the duplicates that the legacy `processDuplicates` asks about one by one after the dialog: each chosen duplicate becomes a
+     * call of the parameter; all start chosen, as the legacy replaces them all in a unit test. Null if the selection has no duplicates, as
+     * then nothing is asked.
+     */
+    private fun createDuplicatesQuestion(duplicateChoices: List<ModPlanQuestion.Choice>): ModPlanQuestion.Form? {
+        if (duplicateChoices.isEmpty()) return null
+        val option = ModPlanKotlinIntroduceParameterOptions.DUPLICATES
+        val selector = OptPane.multiSelector(option.id, duplicateChoices, OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY)
+        return ModPlanQuestion.Form(
+            OptPane.pane(OptPane.group(option.description.get(), selector)), listOf(option),
+            ModPlanQuestion.Storage.chooseAll(option, duplicateChoices.map { it.key }),
+        )
     }
 
     /** The checkbox "Replace all occurrences" of the dialog, which starts checked; null if there is one occurrence, as the dialog has no checkbox then. */
@@ -271,13 +367,55 @@ class ModPlanKotlinIntroduceParameterRefactoring : ModPlanRefactoring {
         val values = withMissing(request.optionValues(), startValues, DIALOG_OPTIONS)
         val name = findParameterName(values) ?: return refusedName(callable)
         val descriptor = createDescriptor(callable, values, name) ?: return refused(callable)
-        return createPlan(request.searchScope().get(), descriptor, values.get(ModPlanKotlinIntroduceParameterOptions.REFACTOR_BASE_DECLARATIONS))
+        return createPlan(request.searchScope().get(), descriptor, values.get(ModPlanKotlinIntroduceParameterOptions.REFACTOR_BASE_DECLARATIONS), null)
     }
 
+    /**
+     * The plan of a lambda parameter: the extraction runs again, as the dialog of the handler generates the function of the lambda only
+     * after its answers, and gives the type, the lambda and the calls that replace the selection and the duplicates.
+     *
+     * @param startValues the name that the dialog starts with, if the request does not answer it
+     */
+    private fun buildLambdaPlan(request: ModPlanRequest, startValues: ModPlanOptionValues): ModPlan {
+        val callable = findCallable(request) ?: return refused(null)
+        val values = withMissing(request.optionValues(), startValues, LAMBDA_DIALOG_OPTIONS)
+        val (file, range) = parseLocation(callable.project, values.get(ModPlanIntroduceParameterOptions.EXPRESSION)) ?: return refused(callable)
+        // The chain refused a non-critical error of the analysis already, unless the user went on after it in the IDE.
+        val name = findParameterName(values) ?: return refusedName(callable)
+        val extraction = analyzeLambdaExtraction(callable, range, true) as? LambdaExtraction.Found ?: return refused(callable)
+        val duplicateKeys = values.chosenKeys(ModPlanKotlinIntroduceParameterOptions.DUPLICATES)
+        val lambda = try {
+            createLambdaParameter(extraction.descriptor, name, duplicateKeys)
+        }
+        finally {
+            Disposer.dispose(extraction.descriptor.extractionData)
+        }
+        if (lambda == null) return refused(callable)
+        val occurrences = lambda.occurrenceCalls.map { (occurrenceRange, _) -> findOccurrenceAt(file, occurrenceRange)?.toRange() ?: return refused(callable) }
+        val descriptor = IntroduceParameterDescriptor(
+            originalRange = occurrences.first(),
+            callable = callable,
+            callableDescriptor = callable,
+            newParameterName = name,
+            newParameterTypeText = lambda.typeText,
+            argumentValue = KtPsiFactory(callable.project).createExpression(lambda.lambdaText),
+            withDefaultValue = values.get(ModPlanKotlinIntroduceParameterOptions.WITH_DEFAULT_VALUE),
+            parametersUsages = MultiMap.empty(),
+            occurrencesToReplace = occurrences,
+            parametersToRemove = emptyList(),
+        )
+        return createPlan(
+            request.searchScope().get(), descriptor, values.get(ModPlanKotlinIntroduceParameterOptions.REFACTOR_BASE_DECLARATIONS),
+            lambda.occurrenceCalls.map { it.second },
+        )
+    }
+
+    /** @param lambdaCalls the calls of a lambda parameter that replace the occurrences, see [createIntroduceParameterEdits] */
     private fun createPlan(
         searchScope: SearchScope,
         descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>,
         refactorBaseDeclarations: Boolean,
+        lambdaCalls: List<String>?,
     ): ModPlan {
         val callable = descriptor.callable
         val target = findTargetDeclaration(callable, refactorBaseDeclarations)
@@ -285,7 +423,7 @@ class ModPlanKotlinIntroduceParameterRefactoring : ModPlanRefactoring {
         if (!target.canRefactorElement()) {
             return ModPlan.RefusedPlan(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, callable, createCannotModifyMessage(target))
         }
-        val (edits, conflicts) = createIntroduceParameterEdits(descriptor, target, searchScope) ?: return refused(callable)
+        val (edits, conflicts) = createIntroduceParameterEdits(descriptor, target, searchScope, lambdaCalls) ?: return refused(callable)
         return ModPlan.createPlan(
             edits, conflicts, INTRODUCE_PARAMETER, REFACTORING_ID, callable, false, emptyList(), createWriteEvent(target),
         )
@@ -363,8 +501,18 @@ class ModPlanKotlinIntroduceParameterRefactoring : ModPlanRefactoring {
             ModPlanIntroduceParameterOptions.PARAMETERS_TO_REMOVE,
         )
 
+        /** The options that the dialog of the lambda handler answers: its type and its occurrences come from the extraction. */
+        private val LAMBDA_DIALOG_OPTIONS: List<ModPlanOption<*>> = listOf(
+            ModPlanKotlinIntroduceParameterOptions.WITH_DEFAULT_VALUE,
+            ModPlanIntroduceParameterOptions.PARAMETER_NAME,
+        )
+
         /** Whether [request] answers the dialog of the handler, as the one of the IDE flow does; one of LSP does not. */
-        private fun isDialogAnswered(request: ModPlanRequest): Boolean = DIALOG_OPTIONS.all { request.optionValues().has(it) }
+        private fun isDialogAnswered(request: ModPlanRequest): Boolean {
+            val values = request.optionValues()
+            val dialogOptions = if (values.get(ModPlanKotlinIntroduceParameterOptions.LAMBDA)) { LAMBDA_DIALOG_OPTIONS } else { DIALOG_OPTIONS }
+            return dialogOptions.all { values.has(it) }
+        }
 
         /**
          * [startValues] with the parameters to remove of the dialog for [answers]: none if the parameter gets a default value or one
@@ -424,13 +572,16 @@ object ModPlanKotlinIntroduceParameterFlow {
     }
 
     /**
-     * Runs the engine for the answers of [descriptor].
+     * Runs the engine for the answers of [descriptor]. For a lambda parameter, where the dialog of the lambda handler generates the
+     * function of the lambda, [lambdaExtractionDescriptor] is the analysis of the dialog; the engine asks what the legacy asks after it,
+     * the duplicates and the question of `checkSuperMethods`. In a unit test every duplicate is replaced, as the legacy question answers
+     * itself there.
      *
      * @return true if the engine handled the refactoring, also if the user cancelled it; false if the legacy refactoring has to run
      */
-    fun run(descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>): Boolean {
+    fun run(descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>, lambdaExtractionDescriptor: ExtractableCodeDescriptor? = null): Boolean {
         if (!Registry.`is`(REGISTRY_KEY)) return false
-        val request = runReadActionBlocking { createRequest(descriptor) }
+        val request = runReadActionBlocking { createRequest(descriptor, lambdaExtractionDescriptor) }
         val result = if (request == null) null else KotlinIntroduceParameterFlow().run(request, !isUnitTestMode()) {}
         if (result == null || result == ModPlanFlow.Result.LEGACY) {
             legacyRunsInTests?.set(true)
@@ -444,10 +595,22 @@ object ModPlanKotlinIntroduceParameterFlow {
      * secondary constructor or a class, a value that is neither the selection nor absent (`addParameter` passes none), an occurrence that
      * is not a plain expression or a part of a string template
      */
-    private fun createRequest(descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>): ModPlanRequest? {
+    @OptIn(KaAllowAnalysisOnEdt::class)
+    private fun createRequest(
+        descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>,
+        lambdaExtractionDescriptor: ExtractableCodeDescriptor?,
+    ): ModPlanRequest? {
         val callable = descriptor.callable.takeIf { isSupportedTarget(it) } ?: return null
-        val values = findOptionValues(descriptor) ?: return null
-        return ModPlanRequest(callable.project, listOf(SymbolPointer.of(callable)), values)
+        val values = findOptionValues(descriptor, lambdaExtractionDescriptor != null) ?: return null
+        val answeredValues = if (lambdaExtractionDescriptor != null && isUnitTestMode()) {
+            // The dialog runs the flow on the EDT; the duplicates of its analysis are searched when they are read first.
+            val keys = allowAnalysisOnEdt { findDuplicateChoices(lambdaExtractionDescriptor) }.map { it.key }
+            values.withChosenKeys(ModPlanKotlinIntroduceParameterOptions.DUPLICATES, keys, keys)
+        }
+        else {
+            values
+        }
+        return ModPlanRequest(callable.project, listOf(SymbolPointer.of(callable)), answeredValues)
     }
 }
 
@@ -462,11 +625,14 @@ private class KotlinIntroduceParameterFlow : ModPlanFlow(ModPlanKotlinIntroduceP
     }
 }
 
-/** @return the option values of the answers of [descriptor]; null if the engine does not support them, see `createRequest` */
-private fun findOptionValues(descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>): ModPlanOptionValues? {
+/**
+ * @param isLambda whether [descriptor] is that of the dialog of the lambda handler, whose value is a placeholder until the extraction
+ * @return the option values of the answers of [descriptor]; null if the engine does not support them, see `createRequest`
+ */
+private fun findOptionValues(descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>, isLambda: Boolean): ModPlanOptionValues? {
     val callable = descriptor.callable
     val expression = descriptor.originalRange.elements.singleOrNull() as? KtExpression ?: return null
-    if (descriptor.argumentValue != null && descriptor.argumentValue != expression) return null
+    if (!isLambda && descriptor.argumentValue != null && descriptor.argumentValue != expression) return null
     val project = callable.project
     val occurrences = descriptor.occurrencesToReplace.map { it.elements.singleOrNull() as? KtExpression ?: return null }
     val locations = (listOf(expression) + occurrences).map { occurrence ->
@@ -479,10 +645,11 @@ private fun findOptionValues(descriptor: IntroduceParameterDescriptor<KtNamedDec
         .with(ModPlanIntroduceParameterOptions.PARAMETER_NAME, descriptor.newParameterName)
         .with(ModPlanIntroduceParameterOptions.PARAMETER_TYPE, descriptor.newParameterTypeText)
         .with(ModPlanIntroduceParameterOptions.PARAMETERS_TO_REMOVE, parameterKeysToRemove.joinToString("\n"))
-        .with(ModPlanKotlinIntroduceParameterOptions.PASS_ARGUMENT, descriptor.argumentValue != null)
+        .with(ModPlanKotlinIntroduceParameterOptions.PASS_ARGUMENT, isLambda || descriptor.argumentValue != null)
         .with(ModPlanKotlinIntroduceParameterOptions.VAL_VAR, descriptor.valVar.keywordName)
         .with(ModPlanKotlinIntroduceParameterOptions.WITH_DEFAULT_VALUE, descriptor.withDefaultValue)
         .with(ModPlanKotlinIntroduceParameterOptions.OCCURRENCES, locations.drop(1).joinToString("\n"))
+        .with(ModPlanKotlinIntroduceParameterOptions.LAMBDA, isLambda)
 }
 
 /**
@@ -559,7 +726,7 @@ internal fun findOccurrence(project: Project, location: String): KtExpression? {
 }
 
 /** @return the expression at [range] of [file], or the part of a string template there, see [findOccurrence] */
-private fun findOccurrenceAt(file: KtFile, range: TextRange): KtExpression? =
+internal fun findOccurrenceAt(file: KtFile, range: TextRange): KtExpression? =
     PsiTreeUtil.findElementOfClassAtRange(file, range.startOffset, range.endOffset, KtExpression::class.java)
     ?: findStringTemplateFragment(file, range.startOffset, range.endOffset, ElementKind.EXPRESSION)
 

@@ -749,12 +749,8 @@ open class KotlinFirIntroduceLambdaParameterHandler(
     }
 
     override fun invoke(project: Project, editor: Editor, expression: KtExpression, targetParent: KtNamedDeclaration) {
-        val duplicateContainer =
-            when (targetParent) {
-                is KtFunction -> targetParent.bodyExpression
-                is KtClass -> targetParent.body
-                else -> null
-            } ?: throw AssertionError("Body element is not found: ${targetParent.getElementTextWithContext()}")
+        val duplicateContainer = findDuplicateContainer(targetParent)
+            ?: throw AssertionError("Body element is not found: ${targetParent.getElementTextWithContext()}")
         val extractionData = ActionUtil.underModalProgress(project, KotlinBundle.message("fix.change.signature.prepare")) {
             ExtractionData(
                 targetParent.containingKtFile,
@@ -775,3 +771,11 @@ open class KotlinFirIntroduceLambdaParameterHandler(
         engine.run(editor, extractionData)
     }
 }
+
+/** The body of [targetParent] where the lambda handler searches the duplicates of the selection; null if it has none. */
+internal fun findDuplicateContainer(targetParent: KtNamedDeclaration): PsiElement? =
+    when (targetParent) {
+        is KtFunction -> targetParent.bodyExpression
+        is KtClass -> targetParent.body
+        else -> null
+    }

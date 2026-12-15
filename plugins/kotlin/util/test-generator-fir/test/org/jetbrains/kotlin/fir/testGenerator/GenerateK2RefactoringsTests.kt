@@ -226,6 +226,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
 
         testClass<AbstractK2IntroduceParameterOnModPlanTest>(junit5 = Junit5Suite()) {
             model("introduceParameter", pattern = KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doIntroduceParameterTest")
+            model("introduceLambdaParameter", pattern = KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doIntroduceFunctionalParameterTest")
         }
 
         testClass<AbstractK2IntroduceJavaParameterOnModPlanTest>(junit5 = Junit5Suite()) {

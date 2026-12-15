@@ -1,12 +1,17 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.introduce
 
+import com.intellij.codeInspection.options.OptMultiSelector
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.progress.EmptyProgressIndicator
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.progress.impl.CoreProgressManager
+import com.intellij.openapi.progress.impl.ProgressManagerImpl
+import com.intellij.openapi.progress.util.ProgressIndicatorBase
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.search.GlobalSearchScope
@@ -18,6 +23,7 @@ import com.intellij.refactoring.modplan.ModPlanAnalysisResult
 import com.intellij.refactoring.modplan.ModPlanChainBuilder
 import com.intellij.refactoring.modplan.ModPlanExecutionResult
 import com.intellij.refactoring.modplan.ModPlanExecutor
+import com.intellij.refactoring.modplan.ModPlanOption
 import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanQuestion
 import com.intellij.refactoring.modplan.ModPlanRequest
@@ -26,8 +32,12 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
+import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.builtinTypes
+import org.jetbrains.kotlin.idea.k2.refactoring.extractFunction.targetKey
+import org.jetbrains.kotlin.idea.k2.refactoring.introduceParameter.KotlinFirIntroduceLambdaParameterHandler
 import org.jetbrains.kotlin.idea.k2.refactoring.introduceParameter.KotlinFirIntroduceParameterHandler
 import org.jetbrains.kotlin.idea.k2.refactoring.introduceParameter.ModPlanKotlinIntroduceParameterFlow
 import org.jetbrains.kotlin.idea.k2.refactoring.introduceParameter.ModPlanKotlinIntroduceParameterOptions
@@ -44,15 +54,18 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtReferenceExpression
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 /**
  * The behaviour of Introduce Parameter of Kotlin on the ModPlan engine that the data of the generated tests cannot express, because the
  * legacy refactoring answers its popup by itself in a unit test: the question about the base declarations and its answer "no", the
  * conflicts of the plan, which is accepted with them, a refusal that the legacy test framework cannot set up (an actual function), the
- * questions for a request that answers only the expression, as LSP sends it, and "Create
+ * questions for a request that answers only the expression, as LSP sends it, also for a lambda parameter, and "Create
  * parameter from usage", whose quick fix module the tests of this module do not see.
  */
 @TestApplication
@@ -386,7 +399,7 @@ class ModPlanKotlinIntroduceParameterTest {
             }
         """.trimIndent()
 
-        val askedQuestions = askAndIntroduce(source, emptyList())
+        val askedQuestions = askAndIntroduce(source, emptyList(), isLambda = false)
 
         assertEquals("Form: parameterName=i1, withDefaultValue=false", askedQuestions)
         assertEquals(
@@ -435,7 +448,9 @@ class ModPlanKotlinIntroduceParameterTest {
     /** A request with the expression only is asked about the base declarations after the name, as the legacy popup comes after the dialog. */
     @Test
     fun testRequestWithTheExpressionOnlyIsAskedAboutTheBaseDeclarations() {
-        val askedQuestions = askAndIntroduce(source, listOf("override fun f(a: Int)", "Introduce the parameter in function I.f(Int)"))
+        val askedQuestions = askAndIntroduce(
+            source, listOf("override fun f(a: Int)", "Introduce the parameter in function I.f(Int)"), isLambda = false,
+        )
 
         assertEquals(
             """
@@ -487,7 +502,7 @@ class ModPlanKotlinIntroduceParameterTest {
                 A().foo()
             }
             """.trimIndent(),
-            listOf("1 + 2", "class A"), createRequest = ::caretRequest,
+            listOf("1 + 2", "class A"), isLambda = false, createRequest = ::caretRequest,
         )
 
         assertEquals(
@@ -533,7 +548,7 @@ class ModPlanKotlinIntroduceParameterTest {
                 Foo().foo(2)
             }
             """.trimIndent(),
-            emptyList(),
+            emptyList(), isLambda = false,
         )
 
         assertEquals("Form: parameterName=i, withDefaultValue=false", askedQuestions)
@@ -737,6 +752,187 @@ class ModPlanKotlinIntroduceParameterTest {
         assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, (plan as? ModPlan.RefusedPlan)?.reason)
     }
 
+    private val sourceWithDuplicate = """
+        fun foo(a: Int, s: String): Int {
+            val t = (a + 1) * 2
+            return <selection>a + 1</selection> - t
+        }
+
+        fun test() {
+            foo(1, "2")
+        }
+    """.trimIndent()
+
+    /**
+     * A lambda parameter for a request with the expression only: the name, which starts with the suggested name, then the list of the
+     * duplicates that the legacy question "Process Duplicates" asks about, all chosen. A chosen duplicate becomes a call of the parameter
+     * too, as the legacy does; the call passes the lambda outside the parentheses.
+     */
+    @Test
+    fun testLambdaParameterAsksTheNameAndTheDuplicates() {
+        val askedQuestions = askAndIntroduce(sourceWithDuplicate, emptyList(), isLambda = true)
+
+        assertEquals(
+            """
+            Form: parameterName=i, withDefaultValue=false
+            Form: duplicates=[x] (a + 1) (Test.kt:2)
+            """.trimIndent(),
+            askedQuestions,
+        )
+        assertEquals(
+            """
+            fun foo(a: Int, s: String, sum: (Int) -> Int): Int {
+                val t = sum(a) * 2
+                return sum(a) - t
+            }
+
+            fun test() {
+                foo(1, "2") { a -> a + 1 }
+            }
+            """.trimIndent(),
+            text(),
+        )
+    }
+
+    /** A duplicate that is not chosen stays, as the answer no to "Process Duplicates" leaves it in the legacy. */
+    @Test
+    fun testLambdaParameterLeavesTheDuplicatesThatAreNotChosen() {
+        askAndIntroduce(sourceWithDuplicate, emptyList(), isLambda = true, replacesDuplicates = false)
+
+        assertEquals(
+            """
+            fun foo(a: Int, s: String, sum: (Int) -> Int): Int {
+                val t = (a + 1) * 2
+                return sum(a) - t
+            }
+
+            fun test() {
+                foo(1, "2") { a -> a + 1 }
+            }
+            """.trimIndent(),
+            text(),
+        )
+    }
+
+    private val sourceWithCall = """
+        fun bar(x: Int): Int = x
+
+        fun foo(a: Int): Int {
+            return <selection>bar(a)</selection>
+        }
+    """.trimIndent()
+
+    /** The selection `add` of `a add b` is an operation reference, which the legacy lambda handler refuses as having no type; no question comes first. */
+    @Test
+    fun testLambdaParameterOfOperationReferenceIsRefusedBeforeAnyQuestion() {
+        myFixture.configureByText(
+            "Test.kt",
+            """
+            infix fun Int.add(o: Int) = this + o
+
+            fun f(a: Int, b: Int) = a <selection>add</selection> b
+            """.trimIndent(),
+        )
+        val askedQuestions = ArrayList<ModPlanQuestion>()
+
+        val plan = inBackground {
+            val request = expressionOnlyRequest(isLambda = true)
+            ModPlanTestUtil.runAnswering(request, { chainBuilder: ModPlanChainBuilder ->
+                ModPlanKotlinIntroduceParameterRefactoring().chain(chainBuilder)
+            }) { question, values -> values.also { askedQuestions.add(question) } }.run(request)
+        }
+
+        assertEquals(emptyList<ModPlanQuestion>(), askedQuestions)
+        assertEquals("Expression has no type", (plan as ModPlan.RefusedPlan).message)
+    }
+
+    /** The analyses of the extraction of the engine mark `bar`, which the selection calls, and remove the mark when they are done. */
+    @Test
+    fun testLambdaParameterLeavesNoMarkOnTheCalledDeclaration() {
+        myFixture.configureByText("Test.kt", sourceWithCall)
+
+        val plan = inBackground {
+            val request = expressionOnlyRequest(isLambda = true)
+            val values = request.optionValues()
+                .with(ModPlanIntroduceParameterOptions.PARAMETER_NAME, "i")
+                .with(ModPlanKotlinIntroduceParameterOptions.WITH_DEFAULT_VALUE, false)
+            ModPlanKotlinIntroduceParameterRefactoring().plan(ModPlanRequest(request.project(), request.subjects(), values))
+        }
+
+        assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan)
+        assertEquals(null, findBarMark())
+    }
+
+    /** A cancellation during the analysis of the extraction of a lambda parameter removes the mark of the analysis on `bar` too. */
+    @Test
+    fun testLambdaParameterCancelledInTheAnalysisLeavesNoMark() {
+        myFixture.configureByText("Test.kt", sourceWithCall)
+        val request = runReadActionBlocking { expressionOnlyRequest(isLambda = true) }
+        val indicator = ProgressIndicatorBase()
+        val hook = CoreProgressManager.CheckCanceledHook {
+            val isInAnalysis = StackWalker.getInstance().walk { frames ->
+                frames.anyMatch { it.methodName == "performAnalysis" && it.className.endsWith("ExtractionDataAnalyzer") }
+            }
+            if (isInAnalysis && !indicator.isCanceled) {
+                indicator.cancel()
+                true
+            }
+            else {
+                false
+            }
+        }
+
+        assertThrows(ProcessCanceledException::class.java) {
+            (ProgressManager.getInstance() as ProgressManagerImpl).runWithHook(hook) {
+                ProgressManager.getInstance().runProcess(Runnable {
+                    runReadActionBlocking {
+                        val _ = ModPlanTestUtil.runAnswering(request, { chainBuilder: ModPlanChainBuilder ->
+                            ModPlanKotlinIntroduceParameterRefactoring().chain(chainBuilder)
+                        }) { _, values -> values }
+                    }
+                }, indicator)
+            }
+        }
+
+        assertEquals(null, findBarMark())
+    }
+
+    /** The legacy lambda handler removes the mark of its analysis on `bar` too, also as its dialog does not end the extraction engine. */
+    @OptIn(KaAllowAnalysisOnEdt::class)
+    @Test
+    fun testLegacyLambdaParameterLeavesNoMarkOnTheCalledDeclaration(@TestDisposable disposable: Disposable) {
+        Registry.get("refactoring.introduceParameter.modPlan").setValue(false, disposable)
+        myFixture.configureByText("Test.kt", sourceWithCall)
+
+        runInEdtAndWait {
+            val selection = myFixture.editor.selectionModel
+            val expression = PsiTreeUtil.findElementOfClassAtRange(myFixture.file, selection.selectionStart, selection.selectionEnd, KtExpression::class.java)!!
+            val function = PsiTreeUtil.getParentOfType(expression, KtNamedFunction::class.java)!!
+            allowAnalysisOnEdt {
+                KotlinFirIntroduceLambdaParameterHandler().invoke(myFixture.project, myFixture.editor, expression, function)
+            }
+            FileDocumentManager.getInstance().saveAllDocuments()
+        }
+
+        assertEquals(
+            """
+            fun bar(x: Int): Int = x
+
+            fun foo(a: Int, i: (Int) -> Int): Int {
+                return i(a)
+            }
+            """.trimIndent(),
+            text(),
+        )
+        assertEquals(null, findBarMark())
+    }
+
+    /** The mark of the analysis of the extraction on the function `bar` of [sourceWithCall]. */
+    private fun findBarMark(): KtReferenceExpression? = runReadActionBlocking {
+        val bar = PsiTreeUtil.findChildrenOfType(myFixture.file, KtNamedFunction::class.java).single { it.name == "bar" }
+        bar.getCopyableUserData(targetKey)
+    }
+
     /**
      * "Create parameter from usage" runs the handler without a value and with the answer whether the parameter is a property: the engine
      * adds `val foo: Int` to the class, which gets a primary constructor, and the reference stays.
@@ -807,20 +1003,24 @@ class ModPlanKotlinIntroduceParameterTest {
     private fun findIntType(): KaType = builtinTypes.int
 
     private fun askAndIntroduce(chosenAnswers: List<String>, withDefaultValue: Boolean = false): String =
-        askAndIntroduce(sourceWithTwoOccurrences, chosenAnswers, withDefaultValue = withDefaultValue)
+        askAndIntroduce(sourceWithTwoOccurrences, chosenAnswers, isLambda = false, withDefaultValue = withDefaultValue)
 
     /**
      * Runs the chain on [source] for a request with the expression only: each chooser takes the next of [chosenAnswers], a form takes
-     * its start values with the name `sum` and [withDefaultValue]; then the plan is executed.
+     * its start values with the name `sum` and [withDefaultValue], and without the duplicates unless [replacesDuplicates]; then the plan
+     * is executed.
      *
+     * @param isLambda whether the request is that of a lambda parameter
      * @param createRequest the request for the configured file, by default that of its selection
      * @return the asked questions, one per line, each chooser with its answers, the form with its start values
      */
     private fun askAndIntroduce(
         source: String,
         chosenAnswers: List<String>,
+        isLambda: Boolean,
+        replacesDuplicates: Boolean = true,
         withDefaultValue: Boolean = false,
-        createRequest: () -> ModPlanRequest = { expressionOnlyRequest() },
+        createRequest: () -> ModPlanRequest = { expressionOnlyRequest(isLambda) },
     ): String {
         myFixture.configureByText("Test.kt", source)
         val askedQuestions = ArrayList<String>()
@@ -834,8 +1034,11 @@ class ModPlanKotlinIntroduceParameterTest {
                 askedQuestions.add(render(question, values))
                 answers = when (question) {
                     is ModPlanQuestion.Chooser<*> -> choose(question, values, remainingAnswers.removeFirst())
-                    is ModPlanQuestion.Form -> question.storage()!!.load(values).with(ModPlanIntroduceParameterOptions.PARAMETER_NAME, "sum")
-                        .with(ModPlanKotlinIntroduceParameterOptions.WITH_DEFAULT_VALUE, withDefaultValue)
+                    is ModPlanQuestion.Form -> {
+                        val formAnswers = question.storage()!!.load(values).with(ModPlanIntroduceParameterOptions.PARAMETER_NAME, "sum")
+                            .with(ModPlanKotlinIntroduceParameterOptions.WITH_DEFAULT_VALUE, withDefaultValue)
+                        if (replacesDuplicates) { formAnswers } else { formAnswers.with(ModPlanKotlinIntroduceParameterOptions.DUPLICATES, "") }
+                    }
                     else -> error("unexpected question: $question")
                 }
                 answers
@@ -850,9 +1053,21 @@ class ModPlanKotlinIntroduceParameterTest {
         is ModPlanQuestion.Chooser<*> -> question.question() + question.answers().joinToString("") { "\n  " + it.text() }
         is ModPlanQuestion.Form -> {
             val startValues = question.storage()!!.load(values)
-            "Form: " + question.options().joinToString { "${it.id}=${startValues.get(it)}" }
+            "Form: " + question.options().joinToString { "${it.id}=${renderValue(question, it, startValues)}" }
         }
         else -> error("unexpected question: $question")
+    }
+
+    /** The value of [option] in [values], a multi-selector as its choices, each `[x]` if chosen, with its secondary text, such as `[x] a + 1 (Test.kt:2)`. */
+    private fun renderValue(form: ModPlanQuestion.Form, option: ModPlanOption<*>, values: ModPlanOptionValues): String {
+        val selector = form.pane().findControls(option.id).singleOrNull() as? OptMultiSelector ?: return values.get(option).toString()
+        @Suppress("UNCHECKED_CAST")
+        val chosenKeys = values.chosenKeys(option as ModPlanOption<String>)
+        return selector.elements().joinToString("; ") { element ->
+            val choice = element as ModPlanQuestion.Choice
+            val mark = if (choice.key in chosenKeys) { "[x]" } else { "[ ]" }
+            "$mark ${choice.text}" + (choice.secondaryText?.let { " ($it)" } ?: "")
+        }
     }
 
     private fun <T : Any> choose(chooser: ModPlanQuestion.Chooser<T>, values: ModPlanOptionValues, answerText: String): ModPlanOptionValues =
@@ -903,11 +1118,12 @@ class ModPlanKotlinIntroduceParameterTest {
         }
     }
 
-    /** The request of the selection that answers only the expression, as LSP sends it. */
-    private fun expressionOnlyRequest(): ModPlanRequest {
+    /** The request of the selection that answers only the expression, as LSP sends it, of a lambda parameter if [isLambda]. */
+    private fun expressionOnlyRequest(isLambda: Boolean = false): ModPlanRequest {
         val request = request(ModPlanOptionValues.EMPTY)
         val expression = request.optionValues().get(ModPlanIntroduceParameterOptions.EXPRESSION)
         val values = ModPlanOptionValues.EMPTY.with(ModPlanIntroduceParameterOptions.EXPRESSION, expression)
+            .with(ModPlanKotlinIntroduceParameterOptions.LAMBDA, isLambda)
         return ModPlanRequest(request.project(), request.subjects(), values)
     }
 
@@ -916,7 +1132,7 @@ class ModPlanKotlinIntroduceParameterTest {
 
     private fun findCaretRequest(): ModPlanRequest? = runReadActionBlocking {
         val offset = myFixture.caretOffset
-        createIntroduceParameterRequest(myFixture.file as KtFile, TextRange(offset, offset), offset)
+        createIntroduceParameterRequest(myFixture.file as KtFile, TextRange(offset, offset), offset, isLambda = false)
     }
 
     private fun text(): String = runReadActionBlocking { myFixture.file.text }

@@ -36,16 +36,17 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * expression at [offset], or the refactoring asks which one, see [findExpressionQuestion]. The refactoring asks the rest too, such as the
  * declaration to add the parameter to, see [findDeclarationQuestion].
  *
+ * @param isLambda whether the parameter is a lambda, see [ModPlanKotlinIntroduceParameterOptions.LAMBDA]
  * @return null if the handler does not accept the selection or the only expression at [offset], or the engine supports no declaration
- * around it
+ * around it; for a lambda parameter, also if the declaration has no body
  */
 @ApiStatus.Internal
-fun createIntroduceParameterRequest(file: KtFile, selection: TextRange, offset: Int): ModPlanRequest? {
+fun createIntroduceParameterRequest(file: KtFile, selection: TextRange, offset: Int, isLambda: Boolean): ModPlanRequest? {
     val elementAtCaret = file.findElementAt(offset) ?: return null
     if (elementAtCaret.getNonStrictParentOfType<KtAnnotationEntry>() != null || elementAtCaret.getNonStrictParentOfType<KtParameter>() != null) {
         return null
     }
-    val values = ModPlanOptionValues.EMPTY
+    val values = ModPlanOptionValues.EMPTY.with(ModPlanKotlinIntroduceParameterOptions.LAMBDA, isLambda)
     if (selection.isEmpty && findCaretExpressions(file, offset).size > 1) {
         val declaration = elementAtCaret.parents.firstOrNull { isSupportedTarget(it) } ?: return null
         val caret = ModPlanIntroduceParameterOptions.locationOf(file, TextRange(offset, offset))
@@ -56,7 +57,7 @@ fun createIntroduceParameterRequest(file: KtFile, selection: TextRange, offset: 
                    ?: findElementsToExtract(file, selection, elementKinds)
     val expression = ((elements.singleOrNull() as? KtBlockExpression)?.statements ?: elements).singleOrNull() as? KtExpression ?: return null
     if (findExpressionError(expression) != null) return null
-    val declaration = findDeclarations(expression).firstOrNull() ?: return null
+    val declaration = findDeclarations(expression, isLambda).firstOrNull() ?: return null
     val location = locateOccurrence(expression)?.takeIf { isLocated(file.project, it, expression) } ?: return null
     return ModPlanRequest(file.project, listOf(SymbolPointer.of(declaration)), values.with(ModPlanIntroduceParameterOptions.EXPRESSION, location))
 }
@@ -146,12 +147,12 @@ private fun findExpressionError(expression: KtExpression): @Nls String? {
 private fun findDeclarations(request: ModPlanRequest): List<KtNamedDeclaration> {
     val values = request.optionValues()
     val expression = findOccurrence(request.project(), values.get(ModPlanIntroduceParameterOptions.EXPRESSION)) ?: return emptyList()
-    return findDeclarations(expression)
+    return findDeclarations(expression, values.get(ModPlanKotlinIntroduceParameterOptions.LAMBDA))
 }
 
 /**
  * The declarations around [expression] that can get the parameter and that the engine supports, innermost first. A class is left out if a
- * call of its constructor cannot pass [expression], see [usesLocalDeclarationOfNestedFunction]. If
+ * call of its constructor cannot pass [expression], see [usesLocalDeclarationOfNestedFunction]; a lambda parameter has no such limit. If
  * no declaration is left, all stay, so that the refactoring refuses with its message.
  *
  * For example, `n + 1` gives only `fun foo` (`ModPlanKotlinIntroduceParameterTest.testClassIsNotOfferedForAParameterOfItsFunction`):
@@ -159,8 +160,9 @@ private fun findDeclarations(request: ModPlanRequest): List<KtNamedDeclaration> 
  * class Foo { fun foo(n: Int): Int { return n + 1 } }
  * ```
  */
-private fun findDeclarations(expression: KtExpression): List<KtNamedDeclaration> {
+private fun findDeclarations(expression: KtExpression, isLambda: Boolean): List<KtNamedDeclaration> {
     val physicalExpression = expression.substringContextOrThis
     val declarations = findParameterContainers(physicalExpression).filter { isSupportedTarget(it) }
+    if (isLambda) return declarations.filter { findDuplicateContainer(it) != null }
     return declarations.filterNot { usesLocalDeclarationOfNestedFunction(physicalExpression, it) }.ifEmpty { declarations }
 }

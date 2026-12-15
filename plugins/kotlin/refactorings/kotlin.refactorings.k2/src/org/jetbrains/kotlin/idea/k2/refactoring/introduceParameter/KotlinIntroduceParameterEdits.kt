@@ -139,6 +139,9 @@ import org.jetbrains.kotlin.util.OperatorNameConventions.UNARY_PLUS
  * @param target the declaration whose signature changes, see [findTargetDeclaration]; a Java method if it is a base declaration of the
  * function
  * @param searchScope where the usages of [target] are searched; for a Kotlin [target] within its use scope
+ * @param lambdaCalls for a lambda parameter, the calls of the parameter that replace the occurrences, one per occurrence: the value is
+ * then the lambda of the extraction, which uses no declaration of the function, as the extraction made its inputs the parameters of the
+ * lambda; null for another parameter, whose occurrences become its name
  * @return the edits and the conflicts of the legacy change signature; null if a part is not supported, so that the legacy refactoring
  * runs: a usage of a Java base declaration but an overrider, a reference that is neither a call nor what the legacy leaves as it is, a call that does not
  * resolve, an occurrence that is not a plain expression or a part of a string template, a removed receiver of a safe call, a variable for
@@ -148,13 +151,14 @@ internal fun createIntroduceParameterEdits(
     descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>,
     target: PsiElement,
     searchScope: SearchScope,
+    lambdaCalls: List<String>?,
 ): ModPlanAnalysisResult.Found? {
     val (edits, conflicts) = when (target) {
         is KtNamedDeclaration -> createSignatureEdits(descriptor, target, searchScope)
         is PsiMethod -> createJavaBaseEdits(descriptor, target, searchScope)
         else -> null
     } ?: return null
-    val occurrenceEdits = createOccurrenceEdits(descriptor) ?: return null
+    val occurrenceEdits = createOccurrenceEdits(descriptor, lambdaCalls) ?: return null
     return ModPlanAnalysisResult.Found(edits + occurrenceEdits, conflicts)
 }
 

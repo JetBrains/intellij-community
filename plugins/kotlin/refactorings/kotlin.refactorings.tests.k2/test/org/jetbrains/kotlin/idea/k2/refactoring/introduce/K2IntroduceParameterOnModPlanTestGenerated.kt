@@ -1015,4 +1015,227 @@ abstract class K2IntroduceParameterOnModPlanTestGenerated {
             }
         }
     }
+
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/refactorings/kotlin.refactorings.tests.k2")
+    @TestMetadata("testData/introduceLambdaParameter")
+    abstract class IntroduceLambdaParameter {
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/refactorings/kotlin.refactorings.tests.k2")
+        @TestMetadata("testData/introduceLambdaParameter/multiline")
+        class Multiline : AbstractK2IntroduceParameterOnModPlanTest() {
+            @Test
+            @TestMetadata("multilineBinaryExpression.kt")
+            fun testMultilineBinaryExpression() {
+                runTest("testData/introduceLambdaParameter/multiline/multilineBinaryExpression.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("multilineBinaryExpressionWithComments.kt")
+            fun testMultilineBinaryExpressionWithComments() {
+                runTest("testData/introduceLambdaParameter/multiline/multilineBinaryExpressionWithComments.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("multilineNestedBinaryExpression1.kt")
+            fun testMultilineNestedBinaryExpression1() {
+                runTest("testData/introduceLambdaParameter/multiline/multilineNestedBinaryExpression1.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("multilineNestedBinaryExpression2.kt")
+            fun testMultilineNestedBinaryExpression2() {
+                runTest("testData/introduceLambdaParameter/multiline/multilineNestedBinaryExpression2.kt", ::doIntroduceFunctionalParameterTest)
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/refactorings/kotlin.refactorings.tests.k2")
+        @TestMetadata("testData/introduceLambdaParameter/stringTemplates")
+        class StringTemplates : AbstractK2IntroduceParameterOnModPlanTest() {
+            @Test
+            @TestMetadata("brokenEntryWithBlockExpr.kt")
+            fun testBrokenEntryWithBlockExpr() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/brokenEntryWithBlockExpr.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("brokenEntryWithExpr.kt")
+            fun testBrokenEntryWithExpr() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/brokenEntryWithExpr.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("brokenEscapeEntry.kt")
+            fun testBrokenEscapeEntry() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/brokenEscapeEntry.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("extractFalse.kt")
+            fun testExtractFalse() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/extractFalse.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("extractIntegerLiteral.kt")
+            fun testExtractIntegerLiteral() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/extractIntegerLiteral.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("extractTrue.kt")
+            fun testExtractTrue() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/extractTrue.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("fullContent.kt")
+            fun testFullContent() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/fullContent.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("fullEntryWithBlockExpr.kt")
+            fun testFullEntryWithBlockExpr() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/fullEntryWithBlockExpr.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("fullEntryWithSimpleName.kt")
+            fun testFullEntryWithSimpleName() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/fullEntryWithSimpleName.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("multipleEntriesWithPrefix.kt")
+            fun testMultipleEntriesWithPrefix() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/multipleEntriesWithPrefix.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("multipleEntriesWithSubstring.kt")
+            fun testMultipleEntriesWithSubstring() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/multipleEntriesWithSubstring.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("multipleEntriesWithSuffix.kt")
+            fun testMultipleEntriesWithSuffix() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/multipleEntriesWithSuffix.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("rawTemplateWithSubstring.kt")
+            fun testRawTemplateWithSubstring() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/rawTemplateWithSubstring.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("singleEntryPrefix.kt")
+            fun testSingleEntryPrefix() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/singleEntryPrefix.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("singleEntrySubstring.kt")
+            fun testSingleEntrySubstring() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/singleEntrySubstring.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("singleEntrySuffix.kt")
+            fun testSingleEntrySuffix() {
+                runTest("testData/introduceLambdaParameter/stringTemplates/singleEntrySuffix.kt", ::doIntroduceFunctionalParameterTest)
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/refactorings/kotlin.refactorings.tests.k2")
+        @TestMetadata("testData/introduceLambdaParameter")
+        class Uncategorized : AbstractK2IntroduceParameterOnModPlanTest() {
+            @Test
+            @TestMetadata("lambdaArgument.kt")
+            fun testLambdaArgument() {
+                runTest("testData/introduceLambdaParameter/lambdaArgument.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("lambdaParamInPrimaryConstructor.kt")
+            fun testLambdaParamInPrimaryConstructor() {
+                runTest("testData/introduceLambdaParameter/lambdaParamInPrimaryConstructor.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("lambdaParamMultiline.kt")
+            fun testLambdaParamMultiline() {
+                runTest("testData/introduceLambdaParameter/lambdaParamMultiline.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("lambdaParamNoDefaultValue.kt")
+            fun testLambdaParamNoDefaultValue() {
+                runTest("testData/introduceLambdaParameter/lambdaParamNoDefaultValue.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("lambdaParamNoDefaultValueSecondLambda.kt")
+            fun testLambdaParamNoDefaultValueSecondLambda() {
+                runTest("testData/introduceLambdaParameter/lambdaParamNoDefaultValueSecondLambda.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("lambdaParamNoParams.kt")
+            fun testLambdaParamNoParams() {
+                runTest("testData/introduceLambdaParameter/lambdaParamNoParams.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("lambdaParamOfNothing.kt")
+            fun testLambdaParamOfNothing() {
+                runTest("testData/introduceLambdaParameter/lambdaParamOfNothing.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("lambdaParamOfUnit.kt")
+            fun testLambdaParamOfUnit() {
+                runTest("testData/introduceLambdaParameter/lambdaParamOfUnit.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("lambdaParamWithClsSuper.kt")
+            fun testLambdaParamWithClsSuper() {
+                runTest("testData/introduceLambdaParameter/lambdaParamWithClsSuper.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("lambdaParamWithDefaultValue.kt")
+            fun testLambdaParamWithDefaultValue() {
+                runTest("testData/introduceLambdaParameter/lambdaParamWithDefaultValue.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("noTypeParameters.kt")
+            fun testNoTypeParameters() {
+                runTest("testData/introduceLambdaParameter/noTypeParameters.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("operationReferenceInfix.kt")
+            fun testOperationReferenceInfix() {
+                runTest("testData/introduceLambdaParameter/operationReferenceInfix.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("operationReferenceUnary.kt")
+            fun testOperationReferenceUnary() {
+                runTest("testData/introduceLambdaParameter/operationReferenceUnary.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("suspendCalls.kt")
+            fun testSuspendCalls() {
+                runTest("testData/introduceLambdaParameter/suspendCalls.kt", ::doIntroduceFunctionalParameterTest)
+            }
+        }
+    }
 }

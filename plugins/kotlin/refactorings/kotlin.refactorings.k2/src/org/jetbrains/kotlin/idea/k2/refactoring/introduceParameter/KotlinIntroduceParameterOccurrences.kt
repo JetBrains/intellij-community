@@ -22,28 +22,29 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
 /**
- * The edits of the occurrences of the selection in the body of the declaration that the selection is in: each becomes the parameter;
- * null if an occurrence is not a plain expression or a part of a string template.
+ * The edits of the occurrences of the selection in the body of the declaration that the selection is in: each becomes the parameter, or
+ * the call of a lambda parameter of [lambdaCalls]; null if an occurrence is not a plain expression or a part of a string template.
  */
-internal fun createOccurrenceEdits(descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>): List<ModPlanEdit>? {
+internal fun createOccurrenceEdits(descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>, lambdaCalls: List<String>?): List<ModPlanEdit>? {
     val name = descriptor.newParameterName
-    return descriptor.occurrencesToReplace.map { occurrence ->
+    return descriptor.occurrencesToReplace.withIndex().map { (index, occurrence) ->
         val expression = occurrence.elements.singleOrNull() as? KtExpression ?: return null
         val substringInfo = expression.extractableSubstringInfo
+        val replacement = lambdaCalls?.get(index) ?: name
         val lambdaArgument = expression.parent as? KtLambdaArgument
         when {
-            substringInfo != null -> createSubstringEdit(substringInfo, name)
-            lambdaArgument != null -> createLambdaArgumentEdit(lambdaArgument, name)
-            expression is KtProperty -> ModPlanEdit.delete(expression)
+            substringInfo != null -> createSubstringEdit(substringInfo, replacement)
+            lambdaArgument != null -> createLambdaArgumentEdit(lambdaArgument, replacement)
+            expression is KtProperty && lambdaCalls == null -> ModPlanEdit.delete(expression)
             else -> ModPlanEdit.update(expression) { copy: KtExpression ->
-                copy.replaced(KtPsiFactory(copy.project).createExpression(name)).removeTemplateEntryBracesIfPossible()
+                copy.replaced(KtPsiFactory(copy.project).createExpression(replacement)).removeTemplateEntryBracesIfPossible()
             }
         }
     }
 }
 
 /**
- * The edit that replaces the part of a string template that [substringInfo] selects with [replacement], the parameter, as the
+ * The edit that replaces the part of a string template that [substringInfo] selects with [replacement], the parameter or its call, as the
  * legacy occurrence replacer does with [replaceWith]: the entries of the part are split at the prefix and the suffix, and `${name}` loses
  * its braces where the text after it allows it. The edit keeps the indices of the entries, not the entries.
  *

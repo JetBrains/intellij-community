@@ -199,18 +199,6 @@ internal class KotlinIntroduceParameterDialog(
         close(OK_EXIT_CODE)
 
         return project.executeCommand(commandName) {
-            fun createLambdaForArgument(function: KtFunction): KtExpression {
-                val statement = function.bodyBlockExpression!!.statements.single()
-                val space = if (statement.isMultiLine()) "\n" else " "
-                val parameters = function.valueParameters
-                val parametersText = if (parameters.isNotEmpty()) {
-                    " " + parameters.asSequence().map { it.name }.joinToString() + " ->"
-                } else ""
-                val text = "{$parametersText$space${statement.text}$space}"
-
-                return KtPsiFactory(myProject).createExpression(text)
-            }
-
             val chosenName = nameField.enteredName.quoteIfNeeded()
             var chosenType = typeField.enteredName
             var newArgumentValue = descriptor.newArgumentValue
@@ -219,10 +207,8 @@ internal class KotlinIntroduceParameterDialog(
             val startMarkAction = StartMarkAction.start(editor, myProject, this@KotlinIntroduceParameterDialog.commandName)
 
             if (lambdaExtractionDescriptor != null) {
-                val options = ExtractionGeneratorOptions.DEFAULT.copy(
-                    target = ExtractionTarget.FAKE_LAMBDALIKE_FUNCTION,
-                    allowExpressionBody = false
-                )
+                val answeredDescriptor = descriptor.copy(newParameterName = chosenName, withDefaultValue = defaultValueCheckBox!!.isSelected)
+                if (ModPlanKotlinIntroduceParameterFlow.run(helper.configure(answeredDescriptor), lambdaExtractionDescriptor)) return@executeCommand startMarkAction
 
                 var extractionResult: ExtractionResult? = null
                 if (!ApplicationManagerEx.getApplicationEx()
@@ -230,12 +216,7 @@ internal class KotlinIntroduceParameterDialog(
                             allowAnalysisOnEdt {
                                 allowAnalysisFromWriteAction {
                                     runWriteAction {
-                                        extractionResult = Generator.generateDeclaration(
-                                            ExtractionGeneratorConfiguration(
-                                                lambdaExtractionDescriptor.copy(suggestedNames = listOf(chosenName), typeParameters = emptyList()),
-                                                options
-                                            ), null
-                                        )
+                                        extractionResult = generateLambdaFunction(lambdaExtractionDescriptor, chosenName, true)
                                     }
                                 }
                             }
@@ -251,15 +232,7 @@ internal class KotlinIntroduceParameterDialog(
 
                 with(declaration) {
                     val function = declaration as KtFunction
-                    val receiverType = function.receiverTypeReference?.text
-                    val parameterTypes = function
-                        .valueParameters.joinToString { it.typeReference!!.text }
-                    val returnType = function.typeReference?.text ?: "Unit"
-
-                    chosenType = (receiverType?.let { "$it." } ?: "") + "($parameterTypes) -> $returnType"
-                    if (KtTokens.SUSPEND_KEYWORD in lambdaExtractionDescriptor.modifiers) {
-                        chosenType = "${KtTokens.SUSPEND_KEYWORD} $chosenType"
-                    }
+                    chosenType = createFunctionalType(function, lambdaExtractionDescriptor)
                     newArgumentValue = createLambdaForArgument(function)
                     newReplacer = { }
 
@@ -290,4 +263,47 @@ internal class KotlinIntroduceParameterDialog(
     }
 
     override fun hasHelpAction(): Boolean = false
+}
+
+/**
+ * Generates the function that stands for the lambda of [lambdaExtractionDescriptor], with the name [name], and replaces the selection with
+ * its call if [replacesSelection]. The function is in no file; the duplicates of the selection are replaced by the replacers of the result,
+ * and the selection too if not [replacesSelection].
+ */
+internal fun generateLambdaFunction(lambdaExtractionDescriptor: ExtractableCodeDescriptor, name: String, replacesSelection: Boolean): ExtractionResult {
+    val options = ExtractionGeneratorOptions.DEFAULT.copy(
+        target = ExtractionTarget.FAKE_LAMBDALIKE_FUNCTION,
+        allowExpressionBody = false,
+        delayInitialOccurrenceReplacement = !replacesSelection
+    )
+    return Generator.generateDeclaration(
+        ExtractionGeneratorConfiguration(
+            lambdaExtractionDescriptor.copy(suggestedNames = listOf(name), typeParameters = emptyList()),
+            options
+        ), null
+    )
+}
+
+/** The type of the lambda parameter that [function] of [generateLambdaFunction] stands for, such as `suspend Foo.(Int) -> Int`. */
+internal fun createFunctionalType(function: KtFunction, lambdaExtractionDescriptor: ExtractableCodeDescriptor): String {
+    val receiverType = function.receiverTypeReference?.text
+    val parameterTypes = function
+        .valueParameters.joinToString { it.typeReference!!.text }
+    val returnType = function.typeReference?.text ?: "Unit"
+
+    val type = (receiverType?.let { "$it." } ?: "") + "($parameterTypes) -> $returnType"
+    return if (KtTokens.SUSPEND_KEYWORD in lambdaExtractionDescriptor.modifiers) { "${KtTokens.SUSPEND_KEYWORD} $type" } else { type }
+}
+
+/** The lambda that the calls pass for [function] of [generateLambdaFunction], such as `{ a -> a + 1 }`. */
+internal fun createLambdaForArgument(function: KtFunction): KtExpression {
+    val statement = function.bodyBlockExpression!!.statements.single()
+    val space = if (statement.isMultiLine()) "\n" else " "
+    val parameters = function.valueParameters
+    val parametersText = if (parameters.isNotEmpty()) {
+        " " + parameters.asSequence().map { it.name }.joinToString() + " ->"
+    } else ""
+    val text = "{$parametersText$space${statement.text}$space}"
+
+    return KtPsiFactory(function.project).createExpression(text)
 }

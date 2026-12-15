@@ -1273,6 +1273,18 @@ abstract class K2IntroduceParameterTestGenerated {
             }
 
             @Test
+            @TestMetadata("operationReferenceInfix.kt")
+            fun testOperationReferenceInfix() {
+                runTest("testData/introduceLambdaParameter/operationReferenceInfix.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
+            @TestMetadata("operationReferenceUnary.kt")
+            fun testOperationReferenceUnary() {
+                runTest("testData/introduceLambdaParameter/operationReferenceUnary.kt", ::doIntroduceFunctionalParameterTest)
+            }
+
+            @Test
             @TestMetadata("suspendCalls.kt")
             fun testSuspendCalls() {
                 runTest("testData/introduceLambdaParameter/suspendCalls.kt", ::doIntroduceFunctionalParameterTest)
