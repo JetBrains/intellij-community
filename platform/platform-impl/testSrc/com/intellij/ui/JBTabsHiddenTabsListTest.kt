@@ -16,6 +16,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.ui.tabs.impl.JBTabsImpl
+import com.intellij.ui.tabs.impl.singleRow.ScrollableSingleRowLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
@@ -28,6 +29,26 @@ import javax.swing.JLabel
 class JBTabsHiddenTabsListTest {
   companion object {
     private val projectFixture = projectFixture()
+  }
+
+  @Test
+  fun `the selected tab stays visible when a row that fits grows beyond the window`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      withInterceptedPopups { disposable, _ ->
+        val tabs = object : JBTabsImpl(projectFixture.get(), disposable) {
+          override fun createRowLayout(): ScrollableSingleRowLayout = ScrollableSingleRowLayout(this)
+        }
+        tabs.setSize(300, 30)
+        val selected = tabs.addTab(TabInfo(JLabel()).setText("Selected"))
+        tabs.doLayout()
+        repeat(20) { tabs.addTab(TabInfo(JLabel()).setText("Tab $it"), 0) }
+        tabs.doLayout()
+        assertThat(tabs.selectedInfo).isSameAs(selected)
+        val label = checkNotNull(tabs.getTabLabel(selected))
+        assertThat(label.width).isPositive()
+        assertThat(label.x + label.width).isLessThanOrEqualTo(tabs.width)
+      }
+    }
   }
 
   @Test

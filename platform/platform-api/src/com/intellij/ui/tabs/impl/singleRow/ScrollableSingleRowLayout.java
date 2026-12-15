@@ -37,8 +37,12 @@ public final class ScrollableSingleRowLayout extends SingleRowLayout {
 
   @Override
   public void scroll(int units) {
-    myScrollOffset += units;
+    scrollWithoutClamping(units);
     clampScrollOffsetToBounds(lastSingRowLayout);
+  }
+
+  private void scrollWithoutClamping(int units) {
+    myScrollOffset += units;
   }
 
   @Override
@@ -74,7 +78,7 @@ public final class ScrollableSingleRowLayout extends SingleRowLayout {
       final int length = getRequiredLength(info);
       if (info == tabs.getSelectedInfo()) {
         if (offset < 0) {
-          scroll(offset);
+          scrollWithoutClamping(offset);
         }
         else {
           int maxLength = passInfo.toFitLength - getMoreRectAxisSize();
@@ -89,10 +93,10 @@ public final class ScrollableSingleRowLayout extends SingleRowLayout {
           if (offset + length > maxLength) {
             // a left side should always be visible
             if (length < maxLength) {
-              scroll(offset + length - maxLength);
+              scrollWithoutClamping(offset + length - maxLength);
             }
             else {
-              scroll(offset);
+              scrollWithoutClamping(offset);
             }
           }
         }
