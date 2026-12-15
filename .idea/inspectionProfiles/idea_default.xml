@@ -2072,6 +2072,34 @@
         <constraint name="runnable" nameOfExprType="java.lang.Runnable" exprTypeWithinHierarchy="true" within="" contains="" />
         <constraint name="__context__" within="" contains="" />
       </searchConfiguration>
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" description="Reports a JetBrains Apache copyright header in proprietary code. Remove the JetBrains Apache license header from proprietary files, and keep third-party license notices." suppressId="ApacheCopyrightInProprietaryCode" text="// $before$ Copyright $middle$ JetBrains $middle2$ Apache $after$" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="before" within="" contains="" />
+        <constraint name="middle" within="" contains="" />
+        <constraint name="middle2" within="" contains="" />
+        <constraint name="after" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" text="// $before$ Copyright $middle$ JetBrains $middle2$ Apache $after$" recursive="true" caseInsensitive="false" type="Kotlin" pattern_context="default" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="before" within="" contains="" />
+        <constraint name="middle" within="" contains="" />
+        <constraint name="middle2" within="" contains="" />
+        <constraint name="after" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" text="// $before$ Use of this source code is governed by the Apache 2.0 license $after$" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="before" within="" contains="" />
+        <constraint name="after" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" text="// $before$ Use of this source code is governed by the Apache 2.0 license $after$" recursive="true" caseInsensitive="false" type="Kotlin" pattern_context="default" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="before" within="" contains="" />
+        <constraint name="after" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" text="&lt;!-- $comment$ --&gt;" recursive="true" caseInsensitive="false" type="XML" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="comment" regexp=".*(?:\bCopyright\b.*\bJetBrains\b.*\bApache\b|\bUse of this source code is governed by the Apache 2\.0 license\b).*" within="" contains="" />
+      </searchConfiguration>
       <searchConfiguration name="ApiStatus.Internal is redundant on internal declarations" uuid="60116a3f-d0e5-3ea6-bf7a-7856244d8ffc" description="Prefer internal modifier in Kotlin to @ApiStatus.Internal annotation. &#10;&#10;There is no need for annotation if the internal modifier is already used." suppressId="ApiStatusInternalRedundantOnInternalDeclaration" text="@$Annotation$ internal class $Name$" recursive="true" caseInsensitive="false" type="Kotlin" pattern_context="default" search_injected="false">
         <constraint name="__context__" within="" contains="" />
         <constraint name="Annotation" regexp="Internal" target="true" within="" contains="" />
@@ -4281,6 +4309,7 @@
     <inspection_tool class="XsltTemplateInvocation" enabled="false" level="ERROR" enabled_by_default="false" />
     <inspection_tool class="XsltUnusedDeclaration" enabled="false" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="XsltVariableShadowing" enabled="false" level="WARNING" enabled_by_default="false" />
+    <inspection_tool class="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" enabled="false" level="Strong Warning" enabled_by_default="false" editorAttributes="Strong Warning" />
     <inspection_tool class="a8f5f167-f44f-3964-a6c9-98dee827110c" enabled="true" level="WARNING" enabled_by_default="false">
       <scope name="Python" level="WARNING" enabled="true" />
     </inspection_tool>

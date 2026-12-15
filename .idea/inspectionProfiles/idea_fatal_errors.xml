@@ -3395,6 +3395,34 @@
     <inspection_tool class="RuntimeExec" enabled="false" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="RuntimeExecWithNonConstantString" enabled="false" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="SSBasedInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" description="Reports a JetBrains Apache copyright header in proprietary code. Remove the JetBrains Apache license header from proprietary files, and keep third-party license notices." suppressId="ApacheCopyrightInProprietaryCode" text="// $before$ Copyright $middle$ JetBrains $middle2$ Apache $after$" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="before" within="" contains="" />
+        <constraint name="middle" within="" contains="" />
+        <constraint name="middle2" within="" contains="" />
+        <constraint name="after" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" text="// $before$ Copyright $middle$ JetBrains $middle2$ Apache $after$" recursive="true" caseInsensitive="false" type="Kotlin" pattern_context="default" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="before" within="" contains="" />
+        <constraint name="middle" within="" contains="" />
+        <constraint name="middle2" within="" contains="" />
+        <constraint name="after" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" text="// $before$ Use of this source code is governed by the Apache 2.0 license $after$" recursive="true" caseInsensitive="false" type="JAVA" pattern_context="default" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="before" within="" contains="" />
+        <constraint name="after" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" text="// $before$ Use of this source code is governed by the Apache 2.0 license $after$" recursive="true" caseInsensitive="false" type="Kotlin" pattern_context="default" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="before" within="" contains="" />
+        <constraint name="after" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="Apache copyright header in proprietary code" uuid="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" text="&lt;!-- $comment$ --&gt;" recursive="true" caseInsensitive="false" type="XML" search_injected="false">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="comment" regexp=".*(?:\bCopyright\b.*\bJetBrains\b.*\bApache\b|\bUse of this source code is governed by the Apache 2\.0 license\b).*" within="" contains="" />
+      </searchConfiguration>
       <searchConfiguration name="Specify return type explicitly on CLion's JUnit5 methods" uuid="b6c22af8-66a9-31b8-8509-2c9180ad1e3d" text="@$Annotation$&#10;fun $Name$($Param$): $Type$ = $Expr$" recursive="true" caseInsensitive="true" type="Kotlin" pattern_context="default">
         <constraint name="__context__" within="" contains="" />
         <constraint name="Name" target="true" within="" contains="" />
@@ -4324,6 +4352,20 @@
     <inspection_tool class="YAMLUnusedAnchor" enabled="false" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="YARDTagsInspection" enabled="false" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="ZeroLengthArrayInitialization" enabled="false" level="WARNING" enabled_by_default="false" />
+    <inspection_tool class="a4c8e210-7b3d-49f1-9c62-5e80d14f3b29" enabled="true" level="ERROR" enabled_by_default="true">
+      <scope name="Apache20OssPaths" level="ERROR" enabled="false" />
+      <scope name="Bazel" level="ERROR" enabled="false" />
+      <scope name="IJ Fleet" level="ERROR" enabled="false" />
+      <scope name="Icons Licensed for External Use" level="ERROR" enabled="false" />
+      <scope name="LSP API" level="ERROR" enabled="false" />
+      <scope name="MitOssPaths" level="ERROR" enabled="false" />
+      <scope name="community except testdata" level="ERROR" enabled="false" />
+      <scope name="contrib except testdata" level="ERROR" enabled="false" />
+      <scope name="go openapi" level="ERROR" enabled="false" />
+      <scope name="idea openapi" level="ERROR" enabled="false" />
+      <scope name="language-server/community" level="ERROR" enabled="false" />
+      <scope name="spring-api" level="ERROR" enabled="false" />
+    </inspection_tool>
     <inspection_tool class="b6c22af8-66a9-31b8-8509-2c9180ad1e3d" enabled="true" level="WARNING" enabled_by_default="false">
       <scope name="CLion Tests" level="WARNING" enabled="true" />
     </inspection_tool>

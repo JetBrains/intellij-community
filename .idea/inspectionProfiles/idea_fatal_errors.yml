@@ -9,3 +9,6 @@ inspections:
   - inspection: JComponentDataProviderInspection
   - inspection: UnresolvedPropertyKey
     enabled: false
+  - inspection: a4c8e210-7b3d-49f1-9c62-5e80d14f3b29
+    ignore:
+      - "**"
