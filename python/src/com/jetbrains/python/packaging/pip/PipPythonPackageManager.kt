@@ -133,6 +133,10 @@ class PipManagementInstaller(private val sdk: Sdk, private val manager: PythonPa
     manager.hasInstalledPackage(PyPackageUtil.SETUPTOOLS) ||
     manager.hasInstalledPackage(PyPackageUtil.DISTRIBUTE)
 
+  /**
+   * Add a new pip wheel only through `community/python/helpersTests/patch_bundled_pip.py wheel`. The script removes
+   * the distrusted root CAs from it.
+   */
   private object WheelFiles {
     const val SETUPTOOLS_WHEEL_NAME = "setuptools-44.1.1-py2.py3-none-any.whl"
     const val PIP_WHEEL_NAME = "pip-24.3.1-py2.py3-none-any.whl"

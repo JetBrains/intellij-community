@@ -20,6 +20,7 @@ tox
 ```
 
 - the tests are executed on all supported Python versions using `uv.lock` for reproducible builds
+- on Python 3.8, `run_tests.sh` runs only `tests/test_bundled_pip.py`
 - plus `latest` environment—with latest available dependencies (outside the aggregator)
 - no manual Python installation is required
 - to update the list of dependencies / supported Python versions—edit `pyproject.toml`
