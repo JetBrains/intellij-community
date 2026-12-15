@@ -32,9 +32,10 @@ Do these steps before each commit and each amend of a Terminal change.
 
 ## The commit message
 
-- The subject follows the `commits` skill, with the subsystem `terminal`. A change with a ticket has the subject
-  `[terminal] <ticket ID> <subject>`. A change that does not change the product, such as a test, docs or setup
-  change, has the subject `<label> terminal: <subject>`, with a label of the skill.
+- The subject follows the `commits` skill, with the subsystem `terminal`. A production change should always have a ticket.
+  Such change always has the subject `[terminal] <ticket ID> <subject>`. 
+  A non-production change without a ticket, such as a test, docs or setup change, has the subject `<label> terminal: <subject>`,
+  with a label of the skill.
 - The body follows the `commits` skill. It holds the story of the task, see [After a task](../openspec/README.md#after-a-task).
 - [The work of a task](../openspec/README.md#the-work-of-a-task) says which commit holds the archive of an OpenSpec
   change.
