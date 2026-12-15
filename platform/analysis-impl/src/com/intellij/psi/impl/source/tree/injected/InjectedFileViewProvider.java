@@ -8,8 +8,6 @@ import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.Segment;
-import com.intellij.openapi.util.TextRange;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.AbstractFileViewProvider;
 import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.MultiplePsiFilesPerDocumentFileViewProvider;
@@ -17,12 +15,17 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiLanguageInjectionHost;
+import com.intellij.psi.PsiLanguageInjectionHost.InjectedTextChange;
 import com.intellij.psi.impl.FreeThreadedFileViewProvider;
 import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.templateLanguages.TemplateLanguageFileViewProvider;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * @deprecated Use methods from {@link InjectedLanguageManager} instead
@@ -32,22 +35,36 @@ public interface InjectedFileViewProvider extends FileViewProvider, FreeThreaded
   default void rootChangedImpl(@NotNull PsiFile psiFile) {
     if (SingleRootInjectedFileViewProvider.disabledTemporarily.get()) return; // injected PSI change happened inside reparse; ignore
     if (getPatchingLeaves()) return;
+    if (!psiFile.isValid()) return;
 
     DocumentWindowImpl documentWindow = getDocument();
     List<PsiLanguageInjectionHost.Shred> shreds = documentWindow.getShreds();
     assert documentWindow.getHostRanges().length == shreds.size();
     String[] changes = documentWindow.calculateMinEditSequence(psiFile.getNode().getText());
     assert changes.length == shreds.size();
-    for (int i = 0; i < changes.length; i++) {
+    Map<PsiLanguageInjectionHost, List<InjectedTextChange>> hostChanges = new LinkedHashMap<>();
+    for (int i = changes.length - 1; i >= 0; i--) {
       String change = changes[i];
       if (change != null) {
         PsiLanguageInjectionHost.Shred shred = shreds.get(i);
-        PsiLanguageInjectionHost host = shred.getHost();
-        TextRange rangeInsideHost = shred.getRangeInsideHost();
-        String newHostText = StringUtil.replaceSubstring(host.getText(), rangeInsideHost, change);
-        //shred.host =
-          host.updateText(newHostText);
+        PsiLanguageInjectionHost host = Objects.requireNonNull(shred.getHost());
+        hostChanges.computeIfAbsent(host, _ -> new ArrayList<>()).add(new InjectedTextChange(shred, change));
       }
+    }
+    List<PsiLanguageInjectionHost> updatedHosts = new ArrayList<>();
+    for (List<InjectedTextChange> edits : hostChanges.values()) {
+      PsiLanguageInjectionHost host = Objects.requireNonNull(edits.getFirst().getShred().getHost());
+      PsiFile hostFile = host.getContainingFile();
+      PsiLanguageInjectionHost updatedHost = Objects.requireNonNull(host.updateInjectedText(edits),
+                                                                  "An injected update must return the updated host");
+      if (!updatedHost.isValid() || updatedHost.getContainingFile() != hostFile) {
+        throw new IllegalStateException("An injected update must return a valid host in the original file");
+      }
+      updatedHosts.add(updatedHost);
+    }
+    if (!updatedHosts.isEmpty() &&
+        InjectedLanguageManager.getInstance(psiFile.getProject()) instanceof InjectedLanguageManagerImpl manager) {
+      manager.refreshShreds(psiFile, updatedHosts);
     }
   }
 

@@ -130,7 +130,7 @@ object MarkdownCodeFenceUtils {
    */
   @JvmStatic
   fun getIndent(element: MarkdownCodeFence): String? {
-    val document = PsiDocumentManager.getInstance(element.project).getDocument(element.containingFile) ?: return null
+    val document = PsiDocumentManager.getInstance(element.project).getLastCommittedDocument(element.containingFile) ?: return null
     val opening = element.children.firstOrNull { it.elementType == MarkdownTokenTypes.CODE_FENCE_START }
                  ?: return ""
     val openingIndent = getIndentationInfo(opening.text)
@@ -141,17 +141,13 @@ object MarkdownCodeFenceUtils {
   /**
    * Get the indent of a content line of this code fence, aligned with the opening marker.
    *
-   * A top-level code fence gets an empty indent.
+   * It is the prefix of the opening line before the fence marker: the container prefix and the opening indent.
    */
   @JvmStatic
   fun getContentIndent(element: MarkdownCodeFence): String {
-    val indent = getIndent(element) ?: ""
-    val openingIndent = getOpeningIndent(element)
-    return when {
-      getIndentationInfo(openingIndent).columns >= 4 -> indent
-      indent.isEmpty() -> ""
-      else -> indent + openingIndent
-    }
+    val document = PsiDocumentManager.getInstance(element.project).getLastCommittedDocument(element.containingFile) ?: return ""
+    val opening = element.children.firstOrNull { it.elementType == MarkdownTokenTypes.CODE_FENCE_START } ?: return ""
+    return getIndent(document, opening.textOffset + getIndentationInfo(opening.text).length)
   }
 
   /** Get indentation between the active container and the opening marker. */
@@ -195,7 +191,7 @@ object MarkdownCodeFenceUtils {
     if (columns >= 4) {
       return columns
     }
-    val document = PsiDocumentManager.getInstance(element.project).getDocument(element.containingFile) ?: return 0
+    val document = PsiDocumentManager.getInstance(element.project).getLastCommittedDocument(element.containingFile) ?: return 0
     val openingLineStart = document.getLineStartOffset(document.getLineNumber(opening.textOffset))
     val openingStart = opening.textOffset + length
     val constraintsChars = findContainerConstraintsChars(element, document)

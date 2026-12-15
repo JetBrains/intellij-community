@@ -60,7 +60,7 @@ public final class DocumentWindowImpl extends UserDataHolderBase implements Disp
   private final int mySuffixLineCount;
   private final Object myLock = new Object();
 
-  private CachedText myCachedText;
+  private volatile CachedText myCachedText;
 
   DocumentWindowImpl(@NotNull DocumentEx delegate, @NotNull Place shreds) {
     myDelegate = delegate;
@@ -69,8 +69,8 @@ public final class DocumentWindowImpl extends UserDataHolderBase implements Disp
       myShreds = shreds;
       myShredsValidity = createShredsValidity(shreds, delegate);
     }
-    myPrefixLineCount = Math.max(1, 1 + StringUtil.countNewLines(shreds.get(0).getPrefix()));
-    mySuffixLineCount = Math.max(1, 1 + StringUtil.countNewLines(shreds.get(shreds.size()- 1).getSuffix()));
+    myPrefixLineCount = Math.max(1, 1 + StringUtil.countNewLines(shreds.getFirst().getPrefix()));
+    mySuffixLineCount = Math.max(1, 1 + StringUtil.countNewLines(shreds.getLast().getSuffix()));
   }
 
   @Nullable("null means we were unable to calculate")
@@ -166,9 +166,12 @@ public final class DocumentWindowImpl extends UserDataHolderBase implements Disp
   @Override
   public @NotNull String getText() {
     CachedText cachedText = myCachedText;
+    long modificationStamp = getModificationStamp();
 
-    if (cachedText == null || cachedText.modificationStamp() != getModificationStamp()) {
-      myCachedText = cachedText = new CachedText(calcText(), getModificationStamp());
+    if (cachedText == null || cachedText.modificationStamp() != modificationStamp) {
+      synchronized (myLock) {
+        myCachedText = cachedText = new CachedText(calcText(), modificationStamp);
+      }
     }
 
     return cachedText.text();
@@ -715,7 +718,7 @@ public final class DocumentWindowImpl extends UserDataHolderBase implements Disp
   public int injectedToHostLine(int line) {
     if (line < myPrefixLineCount) {
       synchronized (myLock) {
-        Segment hostRangeMarker = myShreds.get(0).getHostRangeMarker();
+        Segment hostRangeMarker = myShreds.getFirst().getHostRangeMarker();
         return hostRangeMarker == null ? 0 : myDelegate.getLineNumber(hostRangeMarker.getStartOffset());
       }
     }
@@ -832,7 +835,7 @@ public final class DocumentWindowImpl extends UserDataHolderBase implements Disp
               "Change: '" + newText + "', separator: '" + separator + "'");
           }
           result[i] = newText.substring(0, sep + suffix.length());
-          result[j] = newText.substring(sep + suffix.length() + prefix.length());
+          result[j] = newText.substring(sep + suffix.length());
           return;
         }
         String commonPrefix = StringUtil.commonPrefix(rangeText1, newText);
@@ -932,6 +935,12 @@ public final class DocumentWindowImpl extends UserDataHolderBase implements Disp
     return myOneLine;
   }
 
+  boolean hasSameLineMetadata(@NotNull DocumentWindowImpl other) {
+    return myOneLine == other.myOneLine &&
+           myPrefixLineCount == other.myPrefixLineCount &&
+           mySuffixLineCount == other.mySuffixLineCount;
+  }
+
   @Override
   public void dispose() {
     synchronized (myLock) {
@@ -945,6 +954,10 @@ public final class DocumentWindowImpl extends UserDataHolderBase implements Disp
       myShreds = shreds;
       myShredsValidity = createShredsValidity(shreds, myDelegate);
     }
+  }
+
+  void clearCachedText() {
+    myCachedText = null;
   }
 
   @NotNull

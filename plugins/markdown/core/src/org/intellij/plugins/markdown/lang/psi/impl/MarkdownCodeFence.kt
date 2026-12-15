@@ -16,7 +16,9 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.IncorrectOperationException
+import com.intellij.util.text.StringOperation
 import org.intellij.plugins.markdown.injection.MarkdownCodeFenceUtils
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
 import org.intellij.plugins.markdown.lang.psi.MarkdownElementVisitor
@@ -77,6 +79,38 @@ class MarkdownCodeFence(elementType: IElementType): MarkdownCodeFenceImpl(elemen
     return ElementManipulators.handleContentChange(this, text)
   }
 
+  override fun updateInjectedText(changes: List<PsiLanguageInjectionHost.InjectedTextChange>): PsiLanguageInjectionHost {
+    if (changes.isEmpty()) return this
+    val indent = MarkdownCodeFenceUtils.getContentIndent(this)
+    val edits = changes.map { change ->
+      val shred = change.shred
+      require(shred.host === this && shred.isValid) { "The fragment does not belong to this host or is invalid" }
+      val range = shred.rangeInsideHost
+      val content = change.replacement
+      val oldContent = range.substring(text)
+      val end = if (content.endsWith('\n') && oldContent.endsWith('\n')) content.length - 1 else content.length
+      val replacement = content.substring(0, end).replace("\n", "\n$indent") + content.substring(end)
+      StringOperation.replace(range, replacement)
+    }
+    val hostText = StringOperation.applyOperations(text, edits).toString()
+    if (hostText == text) return this
+    val fence = parseInContainer(hostText) ?: throw IncorrectOperationException("Cannot find the updated code fence")
+    node.replaceAllChildrenToChildrenOf(fence.node)
+    return this
+  }
+
+  /**
+   * Parse [hostText] in the place of this code fence in its top-level block.
+   *
+   * @return the code fence at the offset of this code fence, or `null`
+   */
+  private fun parseInContainer(hostText: String): MarkdownCodeFence? {
+    val context = PsiTreeUtil.findFirstParent(this, false) { it.parent is MarkdownFile } ?: this
+    val range = textRange.shiftLeft(context.textRange.startOffset)
+    val file = MarkdownPsiElementFactory.createFile(project, StringUtil.replaceSubstring(context.text, range, hostText))
+    return PsiTreeUtil.getParentOfType(file.findElementAt(range.startOffset), MarkdownCodeFence::class.java)
+  }
+
   override fun createLiteralTextEscaper(): LiteralTextEscaper<out PsiLanguageInjectionHost?> {
     return CodeFenceLiteralTextEscaper(this)
   }
@@ -125,16 +159,35 @@ class MarkdownCodeFence(elementType: IElementType): MarkdownCodeFenceImpl(elemen
         } else null
       }
       val contentRange = obtainContentTextRange(element)
-      val openingIndent = MarkdownCodeFenceUtils.getOpeningIndent(element)
       val contentIndent = MarkdownCodeFenceUtils.getContentIndent(element)
       val text = collectText(element)
       val updatedText = when {
         text.isNullOrEmpty() || range.startOffset < contentRange.startOffset -> appendIndent(content, contentIndent)
         else -> replaceWithIndent(text, content, range = createShiftedChangeRange(range, contentRange, text.length), contentIndent)
       }
-      val fenceElement = MarkdownPsiElementFactory.createCodeFence(
-        element.project, element.fenceLanguage, updatedText, contentIndent, openingIndent
-      )
+      // An empty last line gets the block quote prefix only. Whitespace after it would become one more injection fragment.
+      val contentText = if (StringUtil.endsWithLineBreak(updatedText)) updatedText + contentIndent.trimEnd() else updatedText
+      val originalText = element.text
+      val openingLine = originalText.substringBefore('\n')
+      val closingLine = if (element.node.findChildByType(MarkdownTokenTypes.CODE_FENCE_END) != null) {
+        originalText.substringAfterLast('\n')
+      }
+      else {
+        val delimiter = element.node.findChildByType(MarkdownTokenTypes.CODE_FENCE_START)?.text?.trim() ?: "```"
+        contentIndent + delimiter
+      }
+      val fenceText = "$openingLine\n$contentText\n$closingLine"
+      // The parse in the container gives the tokens of the line prefixes and of the closing fence.
+      // The parse of the fence alone can end the fence too early, because it has no container.
+      val fenceInContainer = element.parseInContainer(fenceText)
+      if (fenceInContainer != null && fenceInContainer.textMatches(fenceText)) {
+        element.node.replaceAllChildrenToChildrenOf(fenceInContainer.node)
+        return element
+      }
+      val openingIndent = MarkdownCodeFenceUtils.getOpeningIndent(element)
+      val openingPrefix = contentIndent.removeSuffix(openingIndent).takeIf { '>' in it }.orEmpty()
+      val file = MarkdownPsiElementFactory.createFile(element.project, openingPrefix + fenceText)
+      val fenceElement = requireNotNull(PsiTreeUtil.findChildOfType(file, MarkdownCodeFence::class.java))
       return element.replace(fenceElement) as MarkdownCodeFence
     }
 
@@ -147,9 +200,6 @@ class MarkdownCodeFence(elementType: IElementType): MarkdownCodeFenceImpl(elemen
     }
 
     private fun replaceWithIndent(text: String, content: String, range: TextRange, indent: String): String {
-      if (content.isEmpty()) {
-        return content
-      }
       val prefix = text.substring(0, range.startOffset)
       val suffix = text.substring(range.endOffset)
       val lines = StringUtil.splitByLinesKeepSeparators(content).asSequence()
@@ -162,10 +212,14 @@ class MarkdownCodeFence(elementType: IElementType): MarkdownCodeFenceImpl(elemen
         if (prefix.lastOrNull()?.let(StringUtil::isLineBreak) == true) {
           append(indent)
         }
-        append(lines.first())
+        append(lines.firstOrNull().orEmpty())
         for (line in lines.drop(1)) {
           append(indent)
           append(line)
+        }
+        val suffixStartsAtLineStart = range.endOffset == 0 || StringUtil.isLineBreak(text[range.endOffset - 1])
+        if (StringUtil.endsWithLineBreak(content) && suffix.isNotEmpty() && !suffixStartsAtLineStart) {
+          append(indent)
         }
         append(suffix)
       }

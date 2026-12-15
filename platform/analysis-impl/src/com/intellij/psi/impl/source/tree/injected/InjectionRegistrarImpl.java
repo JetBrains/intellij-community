@@ -43,6 +43,7 @@ import com.intellij.psi.impl.DiffLog;
 import com.intellij.psi.impl.PsiDocumentManagerBase;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.PsiManagerEx;
+import com.intellij.psi.impl.PsiToDocumentSynchronizer;
 import com.intellij.psi.impl.smartPointers.Identikit;
 import com.intellij.psi.impl.smartPointers.SelfElementInfo;
 import com.intellij.psi.impl.smartPointers.SmartPointerManagerEx;
@@ -73,6 +74,7 @@ import java.lang.ref.Reference;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @ApiStatus.Internal
@@ -110,7 +112,16 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
   @Nullable
   @ApiStatus.Internal
   public InjectionResult getInjectedResult() {
-    return resultFiles == null && resultReferences == null ? null : new InjectionResult(myHostPsiFile, resultFiles, resultReferences);
+    return resultFiles == null && resultReferences == null
+           ? null : new InjectionResult(myHostPsiFile, ContainerUtil.isEmpty(resultFiles) ? null : resultFiles, resultReferences);
+  }
+
+  @SuppressWarnings("deprecation")
+  private boolean isRefreshingShreds(@NotNull TextRange range) {
+    PsiToDocumentSynchronizer synchronizer = myDocumentManagerBase.getSynchronizer();
+    return ContainerUtil.exists(InjectedLanguageUtilBase.getCachedInjectedDocuments(myHostPsiFile),
+                                document -> synchronizer.isDocumentAffectedByTransactions(document) &&
+                                            ContainerUtil.exists(document.getHostRanges(), range::intersects));
   }
 
   @Override
@@ -300,6 +311,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
       hostPsiFile, hostVirtualFile, hostDocument, placeInfos, documentManager);
   }
 
+  @SuppressWarnings("removal")
   private void createAndRegisterInjected(Language forcedLanguage) {
     StringBuilder decodedChars = new StringBuilder();
     Place place = new Place(ContainerUtil.map(placeInfos, info -> {
@@ -310,11 +322,9 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     DocumentWindowImpl documentWindow = new DocumentWindowImpl(myHostDocument, place);
     String fileName = PathUtil.makeFileName(myHostVirtualFile.getName(), fileExtension);
 
-    ASTNode[] parsedNodes =
-      PsiVersioningService.createVersionedPsiElements(myHostPsiFile, () ->
-        parseFile(myLanguage, forcedLanguage, documentWindow, myHostVirtualFile, myHostDocument, myHostPsiFile, myProject,
-                  documentWindow.getText(),
-                  placeInfos, decodedChars, fileName, myDocumentManagerBase));
+    if (refreshShreds(place, documentWindow, decodedChars, fileName, forcedLanguage)) return;
+
+    ASTNode[] parsedNodes = parseFile(forcedLanguage, documentWindow, decodedChars, fileName);
     for (ASTNode node : parsedNodes) {
       PsiFile psiFile = (PsiFile)node.getPsi();
       InjectedFileViewProvider viewProvider = (InjectedFileViewProvider)psiFile.getViewProvider();
@@ -326,13 +336,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
         else {
           cacheEverything(place, documentWindow, viewProvider, psiFile);
         }
-        if (myUserData != null && !myUserData.isEmpty()) {
-          //noinspection rawtypes
-          for (Map.Entry<Key, Object> userData : myUserData.entrySet()) {
-            //noinspection unchecked
-            psiFile.putUserData(userData.getKey(), userData.getValue());
-          }
-        }
+        applyUserData(psiFile);
 
         DocumentWindowImpl retrieved = (DocumentWindowImpl)myDocumentManagerBase.getDocument(psiFile);
         assertEverythingIsAllright(myDocumentManagerBase, retrieved, psiFile);
@@ -340,6 +344,110 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     }
   }
 
+  private ASTNode @NotNull [] parseFile(@Nullable Language forcedLanguage,
+                                       @NotNull DocumentWindowImpl documentWindow,
+                                       @NotNull StringBuilder decodedChars,
+                                       @NotNull String fileName) {
+    return PsiVersioningService.createVersionedPsiElements(myHostPsiFile, () ->
+      parseFile(myLanguage, forcedLanguage, documentWindow, myHostVirtualFile, myHostDocument, myHostPsiFile, myProject,
+                documentWindow.getText(), placeInfos, decodedChars, fileName, myDocumentManagerBase));
+  }
+
+  @SuppressWarnings("removal")
+  private static boolean canReuseInjectedFile(@NotNull PsiFile injectedFile,
+                                              @NotNull DocumentWindowImpl newWindow,
+                                              @NotNull Language language,
+                                              @NotNull String fileName) {
+    InjectedFileViewProvider viewProvider = (InjectedFileViewProvider)injectedFile.getViewProvider();
+    DocumentWindowImpl oldWindow = viewProvider.getDocument();
+    VirtualFileWindowImpl virtualFile = (VirtualFileWindowImpl)viewProvider.getVirtualFile();
+    return oldWindow.getDelegate() == newWindow.getDelegate() && virtualFile.getLanguage() == language &&
+           virtualFile.getName().equals(fileName) && oldWindow.hasSameLineMetadata(newWindow) &&
+           intersect(oldWindow, newWindow);
+  }
+
+  /**
+   * Refreshes the shreds after an edit to injected PSI updates the hosts.
+   * A host can restore syntax, such as indentation, which changes fragment boundaries.
+   * Reuses the edited injected PSI and its document window when the new injection is compatible.
+   * Reparses and merges other language roots when needed.
+   *
+   * @return {@code true} if an overlapping window has an active transaction, including when reuse fails;
+   *         {@code false} otherwise. A {@code true} result tells the caller to skip normal injection creation.
+   */
+  @SuppressWarnings({"deprecation", "removal"})
+  private boolean refreshShreds(@NotNull Place place,
+                                @NotNull DocumentWindowImpl candidateWindow,
+                                @NotNull StringBuilder decodedChars,
+                                @NotNull String fileName,
+                                @Nullable Language forcedLanguage) {
+    boolean refreshing = false;
+    boolean installed = false;
+    try {
+      PsiToDocumentSynchronizer synchronizer = myDocumentManagerBase.getSynchronizer();
+      List<DocumentWindow> documents = List.copyOf(InjectedLanguageUtilBase.getCachedInjectedDocuments(myHostPsiFile));
+      for (DocumentWindow document : documents) {
+        DocumentWindowImpl window = (DocumentWindowImpl)document;
+        if (!synchronizer.isDocumentAffectedByTransactions(window) || !intersect(window, candidateWindow)) continue;
+        refreshing = true;
+        if (resultFiles == null) resultFiles = new SmartList<>();
+        VirtualFile virtualFile = FileDocumentManager.getInstance().getFile(window);
+        if (!(virtualFile instanceof VirtualFileWindowImpl fileWindow) ||
+            !(PsiManagerEx.getInstanceEx(myProject).getFileManager().findCachedViewProvider(virtualFile)
+              instanceof InjectedFileViewProvider viewProvider) ||
+            viewProvider.isDisposed() || fileWindow.getLanguage() != myLanguage || !fileWindow.getName().equals(fileName) ||
+            window.getDelegate() != myHostDocument || !window.hasSameLineMetadata(candidateWindow)) {
+          continue;
+        }
+        List<PsiFile> cachedFiles = ((AbstractFileViewProvider)viewProvider).getCachedPsiFiles();
+        PsiFile injectedFile = ContainerUtil.find(cachedFiles, file -> file.textMatches(candidateWindow.getText()) &&
+          StringUtil.equals(decodedChars, InjectedLanguageUtilBase.getUnescapedText(file, null, null)));
+        if (injectedFile == null) continue;
+        VirtualFileWindowImpl candidateFile =
+          new VirtualFileWindowImpl(fileName, myHostVirtualFile, candidateWindow, myLanguage, decodedChars);
+        InjectedFileViewProvider candidateProvider = createInjectedFileViewProvider(myLanguage, forcedLanguage, candidateFile, myProject);
+        Language language = candidateProvider.getBaseLanguage();
+        if (viewProvider.getBaseLanguage() != language || !viewProvider.getLanguages().equals(candidateProvider.getLanguages()) ||
+            fileWindow.getFileType() != candidateFile.getFileType()) {
+          continue;
+        }
+        ASTNode[] parsedNodes = ContainerUtil.exists(cachedFiles, file -> file != injectedFile && !file.textMatches(injectedFile))
+                                ? parseFile(forcedLanguage, candidateWindow, decodedChars, fileName)
+                                : ASTNode.EMPTY_ARRAY;
+        synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
+          installed = cacheEverything(place, window, viewProvider, injectedFile);
+          window.clearCachedText();
+          for (ASTNode node : parsedNodes) {
+            PsiFile parsedFile = (PsiFile)node.getPsi();
+            PsiFile cachedFile = ContainerUtil.find(cachedFiles, file -> file.getLanguage() == parsedFile.getLanguage());
+            if (cachedFile != null && cachedFile != injectedFile) {
+              mergePsi(cachedFile, cachedFile.getNode(), parsedFile, node);
+            }
+          }
+          for (PsiFile file : cachedFiles) {
+            applyUserData(file);
+          }
+          addFileToResults(Objects.requireNonNull(((AbstractFileViewProvider)viewProvider).getCachedPsi(viewProvider.getBaseLanguage())));
+        }
+        return true;
+      }
+      return refreshing;
+    }
+    finally {
+      if (refreshing && !installed) place.dispose();
+    }
+  }
+
+  private void applyUserData(@NotNull PsiFile file) {
+    if (myUserData == null) return;
+    //noinspection rawtypes
+    for (Map.Entry<Key, Object> userData : myUserData.entrySet()) {
+      //noinspection unchecked
+      file.putUserData(userData.getKey(), userData.getValue());
+    }
+  }
+
+  @SuppressWarnings({"deprecation", "removal"})
   private static @NotNull PsiFile createOrMergeInjectedFile(@NotNull PsiFile hostPsiFile,
                                                             @NotNull PsiDocumentManagerEx documentManager,
                                                             @NotNull Place place,
@@ -427,6 +535,11 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     currentThread = Thread.currentThread();
 
     addPlace(prefix, suffix, host, rangeInsideHost);
+    if (isRefreshingShreds(rangeInsideHost.shiftRight(host.getTextRange().getStartOffset()))) {
+      if (resultFiles == null) resultFiles = new SmartList<>();
+      clear();
+      return;
+    }
     StringBuilder decodedChars = new StringBuilder();
     ShredImpl shred = createShred(placeInfos.get(0), decodedChars, myHostPsiFile);
     Place place = new Place(List.of(shred));
@@ -435,6 +548,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
   }
 
   // returns true if shreds were set, false if old ones were reused
+  @SuppressWarnings("removal")
   private static boolean cacheEverything(@NotNull Place place,
                                          @NotNull DocumentWindowImpl documentWindow,
                                          @NotNull InjectedFileViewProvider viewProvider,
@@ -443,12 +557,14 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
 
     DebugUtil.performPsiModification("MultiHostRegistrar cacheEverything", () -> viewProvider.forceCachedPsi(psiFile));
 
-    SmartPsiElementPointer<PsiLanguageInjectionHost> pointer = ((ShredImpl)place.get(0)).getSmartPointer();
-    psiFile.putUserData(FileContextUtil.INJECTED_IN_ELEMENT, pointer);
-
     keepTreeFromChameleoningBack(psiFile);
 
-    return viewProvider.setShreds(place);
+    boolean installed = viewProvider.setShreds(place);
+    SmartPsiElementPointer<PsiLanguageInjectionHost> pointer = viewProvider.getShreds().getHostPointer();
+    for (PsiFile file : ((AbstractFileViewProvider)viewProvider).getCachedPsiFiles()) {
+      file.putUserData(FileContextUtil.INJECTED_IN_ELEMENT, pointer);
+    }
+    return installed;
   }
 
 
@@ -527,6 +643,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
 
 
   // under InjectedLanguageManagerImpl.ourInjectionPsiLock
+  @SuppressWarnings({"deprecation", "removal"})
   private static @NotNull PsiFile registerDocument(@NotNull DocumentWindowImpl newDocumentWindow,
                                                    @NotNull PsiFile newInjectedPsi,
                                                    @NotNull Place shreds,
@@ -552,7 +669,10 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
       ASTNode newInjectedNode = newInjectedPsi.getNode();
       ASTNode oldFileNode = oldFile.getNode();
       assert newInjectedNode != null : "New node is null";
-      if (oldDocument.areRangesEqual(newDocumentWindow)) {
+      VirtualFileWindowImpl virtualFile = (VirtualFileWindowImpl)newInjectedPsi.getVirtualFile();
+      if (oldDocument.areRangesEqual(newDocumentWindow) ||
+          canReuseInjectedFile(oldFile, newDocumentWindow, virtualFile.getLanguage(), virtualFile.getName()) &&
+          oldFile.textMatches(newInjectedPsi)) {
         if (oldFile.getFileType() != newInjectedPsi.getFileType() || oldFile.getLanguage() != newInjectedPsi.getLanguage()) {
           injected.remove(i);
           Disposer.dispose(oldDocument);
@@ -782,7 +902,17 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     }
   }
 
-  private static ASTNode @NotNull [] parseFile(@NotNull Language language, Language forcedLanguage,
+  @SuppressWarnings("removal")
+  private static @NotNull InjectedFileViewProvider createInjectedFileViewProvider(@NotNull Language language,
+                                                                                @Nullable Language forcedLanguage,
+                                                                                @NotNull VirtualFileWindowImpl virtualFile,
+                                                                                @NotNull Project project) {
+    Language finalLanguage =
+      forcedLanguage == null ? LanguageSubstitutors.getInstance().substituteLanguage(language, virtualFile, project) : forcedLanguage;
+    return InjectedFileViewProvider.create(PsiManagerEx.getInstanceEx(project), virtualFile, virtualFile.getDocumentWindow(), finalLanguage);
+  }
+
+  private static ASTNode @NotNull [] parseFile(@NotNull Language language, @Nullable Language forcedLanguage,
                                                @NotNull DocumentWindowImpl documentWindow,
                                                @NotNull VirtualFile hostVirtualFile,
                                                @NotNull DocumentEx hostDocument, @NotNull PsiFile hostPsiFile,
@@ -792,10 +922,8 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
                                                @NotNull StringBuilder decodedChars,
                                                @NotNull String fileName, @NotNull PsiDocumentManager documentManager) {
     VirtualFileWindowImpl virtualFile = new VirtualFileWindowImpl(fileName, hostVirtualFile, documentWindow, language, decodedChars);
-    Language finalLanguage =
-      forcedLanguage == null ? LanguageSubstitutors.getInstance().substituteLanguage(language, virtualFile, project) : forcedLanguage;
-    InjectedFileViewProvider viewProvider =
-      InjectedFileViewProvider.create(PsiManagerEx.getInstanceEx(project), virtualFile, documentWindow, finalLanguage);
+    InjectedFileViewProvider viewProvider = createInjectedFileViewProvider(language, forcedLanguage, virtualFile, project);
+    Language finalLanguage = viewProvider.getBaseLanguage();
     Set<Language> languages = viewProvider.getLanguages();
     ASTNode[] parsedNodes = new ASTNode[languages.size()];
 

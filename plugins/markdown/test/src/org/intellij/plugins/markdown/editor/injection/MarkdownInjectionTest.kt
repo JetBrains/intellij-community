@@ -24,8 +24,12 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.actionSystem.TypedAction
 import com.intellij.openapi.util.TextRange
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFileFactory
+import com.intellij.psi.PsiImportList
+import com.intellij.psi.PsiParserFacade
 import com.intellij.psi.codeStyle.CodeStyleManager
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.impl.source.PsiFileImpl
@@ -53,6 +57,7 @@ import org.intellij.plugins.markdown.settings.MarkdownSettings
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -417,6 +422,32 @@ class MarkdownInjectionTest {
   }
 
   @Test
+  fun testInjectedImportPreservesOpeningIndentInBlockQuote(): Unit = timeoutRunBlocking {
+    val text = ">   ```java\n>   class C {}\n>   ```"
+    val hostFile = myFixture.configureByText("test.md", text)
+    val project = myFixture.project
+
+    withContext(Dispatchers.EDT) {
+      val injectionManager = InjectedLanguageManager.getInstance(project)
+      val injectedElement = requireNotNull(injectionManager.findInjectedElementAt(hostFile, text.indexOf("class C")))
+      val importList = requireNotNull(PsiTreeUtil.findChildOfType(injectedElement.containingFile, PsiImportList::class.java))
+
+      WriteCommandAction.runWriteCommandAction(project) {
+        CodeStyleManager.getInstance(project).performActionWithFormatterDisabled {
+          val statement = JavaPsiFacade.getElementFactory(project).createImportStatementOnDemand("java.util")
+          val added = importList.add(statement)
+          val newline = PsiParserFacade.getInstance(project).createWhiteSpaceFromText("\n")
+          importList.addAfter(newline, added)
+        }
+      }
+    }
+
+    readAction {
+      assertEquals(">   ```java\n>   import java.util.*;\n>   class C {}\n>   ```", hostFile.text)
+    }
+  }
+
+  @Test
   fun `test updating indented fence in list preserves prefixes`(): Unit = timeoutRunBlocking {
     val text = "- item\n\n      ```java\n      class C {}\n      ```"
     myFixture.configureByText("test.md", text)
@@ -478,6 +509,121 @@ class MarkdownInjectionTest {
         """.trimIndent(),
         myFixture.file.text,
       )
+    }
+  }
+
+  @Test
+  fun testInjectedImportThenRenameInBlockQuoteCodeFence(): Unit = timeoutRunBlocking {
+    val prefix = "> "
+    myFixture.configureByText("test.md", "${prefix}```java\n${prefix}class C {}\n${prefix}```")
+
+    withContext(Dispatchers.EDT) {
+      val codeFence = requireNotNull(PsiTreeUtil.findChildOfType(myFixture.file, MarkdownCodeFence::class.java))
+      val injectionManager = InjectedLanguageManager.getInstance(myFixture.project)
+      val documentManager = PsiDocumentManager.getInstance(myFixture.project)
+      val injectedFile = injectionManager.findInjectedElementAt(myFixture.file, myFixture.file.text.indexOf("class C"))!!.containingFile
+      val importList = requireNotNull(PsiTreeUtil.findChildOfType(injectedFile, PsiImportList::class.java))
+      val classIdentifier = requireNotNull(injectedFile.findElementAt(injectedFile.text.indexOf("C")))
+      val injectedClass = classIdentifier.parent
+      val window = documentManager.getDocument(injectedFile) as DocumentWindow
+
+      fun checkCurrentInjection(expectedCode: String, className: String = "C") {
+        assertEquals("${prefix}```java\n$prefix${expectedCode.replace("\n", "\n$prefix")}\n${prefix}```", myFixture.file.text)
+        assertSame(codeFence, PsiTreeUtil.findChildOfType(myFixture.file, MarkdownCodeFence::class.java))
+        val currentInjectedFile = injectionManager.findInjectedElementAt(myFixture.file, myFixture.file.text.indexOf("class $className"))!!.containingFile
+        assertSame(injectedFile, currentInjectedFile)
+        assertSame(window, documentManager.getDocument(currentInjectedFile))
+        assertSame(importList, PsiTreeUtil.findChildOfType(currentInjectedFile, PsiImportList::class.java))
+        val currentClassIdentifier = requireNotNull(currentInjectedFile.findElementAt(currentInjectedFile.text.indexOf(className)))
+        assertSame(injectedClass, currentClassIdentifier.parent)
+        if (className == "C") {
+          assertSame(classIdentifier, currentClassIdentifier)
+        }
+        assertEquals(expectedCode, currentInjectedFile.text)
+        assertEquals(currentInjectedFile.text, window.text)
+        for (offset in expectedCode.indices) {
+          if (expectedCode[offset] == '\n') continue
+          val hostOffset = window.injectedToHost(TextRange.from(offset, 1)).startOffset
+          assertEquals(expectedCode[offset], myFixture.file.text[hostOffset])
+          val lineStart = myFixture.file.text.lastIndexOf('\n', hostOffset - 1) + 1
+          assertTrue(hostOffset >= lineStart + prefix.length)
+        }
+      }
+
+      WriteCommandAction.runWriteCommandAction(myFixture.project) {
+        CodeStyleManager.getInstance(myFixture.project).performActionWithFormatterDisabled {
+          val statement = JavaPsiFacade.getElementFactory(myFixture.project).createImportStatementOnDemand("java.util")
+          val added = importList.add(statement)
+          checkCurrentInjection("import java.util.*;class C {}")
+          importList.addAfter(PsiParserFacade.getInstance(myFixture.project).createWhiteSpaceFromText("\n"), added)
+          checkCurrentInjection("import java.util.*;\nclass C {}")
+          val replacementFile = PsiFileFactory.getInstance(myFixture.project).createFileFromText("dummy.java", injectedFile.language, "class D {}")
+          classIdentifier.replace(requireNotNull(replacementFile.findElementAt("class ".length)))
+        }
+      }
+      documentManager.commitAllDocuments()
+
+      checkCurrentInjection("import java.util.*;\nclass D {}", "D")
+    }
+  }
+
+  @Test
+  fun testInjectedEditsKeepIdenticalCodeFencesSeparate(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val fenceText = "> ```java\n> class C {}\n> ```"
+      myFixture.configureByText("test.md", "$fenceText\n\n$fenceText")
+      val injectionManager = InjectedLanguageManager.getInstance(myFixture.project)
+      val documentManager = PsiDocumentManager.getInstance(myFixture.project)
+      val fences = PsiTreeUtil.findChildrenOfType(myFixture.file, MarkdownCodeFence::class.java).toList()
+      val injectedFiles = fences.map { injectionManager.getInjectedPsiFiles(it)!!.first().first.containingFile }
+      val windows = injectedFiles.map { documentManager.getDocument(it) as DocumentWindow }
+      val importLists = injectedFiles.map { requireNotNull(PsiTreeUtil.findChildOfType(it, PsiImportList::class.java)) }
+      val identifiers = injectedFiles.map { requireNotNull(it.findElementAt(it.text.indexOf("C"))) }
+      val expectedCode = MutableList(2) { "class C {}" }
+      assertEquals(2, injectedFiles.size)
+      assertNotSame(injectedFiles[0], injectedFiles[1])
+      assertNotSame(windows[0], windows[1])
+
+      fun checkInjections() {
+        assertEquals(expectedCode.joinToString("\n\n") { "> ```java\n> ${it.replace("\n", "\n> ")}\n> ```" }, myFixture.file.text)
+        val currentFences = PsiTreeUtil.findChildrenOfType(myFixture.file, MarkdownCodeFence::class.java).toList()
+        assertEquals(2, currentFences.size)
+        for ((index, fence) in currentFences.withIndex()) {
+          val injectedFile = injectionManager.getInjectedPsiFiles(fence)!!.first().first.containingFile
+          val window = documentManager.getDocument(injectedFile) as DocumentWindow
+          assertSame(fences[index], fence)
+          assertSame(injectedFiles[index], injectedFile)
+          assertSame(windows[index], window)
+          assertSame(importLists[index], PsiTreeUtil.findChildOfType(injectedFile, PsiImportList::class.java))
+          assertSame(identifiers[index], injectedFile.findElementAt(injectedFile.text.indexOf("C")))
+          assertEquals(expectedCode[index], injectedFile.text)
+          assertEquals(injectedFile.text, window.text)
+          assertTrue(window.hostRanges.all { fence.textRange.contains(TextRange.create(it)) })
+          for (offset in injectedFile.text.indices) {
+            if (injectedFile.text[offset] == '\n') continue
+            val hostOffset = window.injectedToHost(TextRange.from(offset, 1)).startOffset
+            assertTrue(fence.textRange.contains(hostOffset))
+            assertEquals(injectedFile.text[offset], myFixture.file.text[hostOffset])
+          }
+        }
+      }
+
+      checkInjections()
+      for (index in injectedFiles.indices.reversed()) {
+        WriteCommandAction.runWriteCommandAction(myFixture.project) {
+          CodeStyleManager.getInstance(myFixture.project).performActionWithFormatterDisabled {
+            val statement = JavaPsiFacade.getElementFactory(myFixture.project).createImportStatementOnDemand("java.util")
+            val added = importLists[index].add(statement)
+            expectedCode[index] = "import java.util.*;class C {}"
+            checkInjections()
+            importLists[index].addAfter(PsiParserFacade.getInstance(myFixture.project).createWhiteSpaceFromText("\n"), added)
+            expectedCode[index] = "import java.util.*;\nclass C {}"
+            checkInjections()
+          }
+        }
+        documentManager.commitAllDocuments()
+        checkInjections()
+      }
     }
   }
 
@@ -833,6 +979,57 @@ class MarkdownInjectionTest {
       assertTrue(htmlTree.contains("MARKDOWN_OUTER_BLOCK"), htmlTree)
       assertFalse(htmlTree.contains("HtmlTag:b"), htmlTree)
       assertTrue(htmlTree.contains("HtmlTag:table"), htmlTree)
+    }
+  }
+
+  @Test
+  fun testInjectedHtmlEditKeepsMarkdownRootsAndWindow(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      myFixture.configureByText("test.md", "> ```markdown\n> <table>\n> <tr><td>one</td></tr>\n> </table>\n> ```")
+      val injectionManager = InjectedLanguageManager.getInstance(myFixture.project)
+      val documentManager = PsiDocumentManager.getInstance(myFixture.project)
+      val fence = requireNotNull(PsiTreeUtil.findChildOfType(myFixture.file, MarkdownCodeFence::class.java))
+      val markdownFile = injectionManager.getInjectedPsiFiles(fence)!!.first().first.containingFile
+      val htmlFile = requireNotNull(markdownFile.viewProvider.getPsi(HTMLLanguage.INSTANCE))
+      val window = documentManager.getDocument(markdownFile) as DocumentWindow
+      assertSame(MarkdownLanguage.INSTANCE, markdownFile.language)
+      assertSame(window, documentManager.getDocument(htmlFile))
+      val cell = PsiTreeUtil.findChildrenOfType(htmlFile, XmlTag::class.java).first { it.name == "td" }
+
+      WriteCommandAction.runWriteCommandAction(myFixture.project) {
+        CodeStyleManager.getInstance(myFixture.project).performActionWithFormatterDisabled {
+          cell.value.text = "changed"
+          val changedText = "<table>\n<tr><td>changed</td></tr>\n</table>"
+          assertEquals(changedText, markdownFile.text)
+          assertEquals(changedText, htmlFile.text)
+          assertEquals(changedText, window.text)
+          assertEquals("> ```markdown\n> <table>\n> <tr><td>changed</td></tr>\n> </table>\n> ```", myFixture.file.text)
+          assertEquals(3, window.hostRanges.size)
+          cell.value.text = "one\ntwo"
+        }
+      }
+      documentManager.commitAllDocuments()
+
+      val expectedText = "<table>\n<tr><td>one\ntwo</td></tr>\n</table>"
+      assertEquals(expectedText, markdownFile.text)
+      assertEquals(expectedText, htmlFile.text)
+      assertEquals(expectedText, window.text)
+      assertEquals(
+        "> ```markdown\n> <table>\n> <tr><td>one\n> two</td></tr>\n> </table>\n> ```",
+        myFixture.file.text,
+      )
+      val updatedFence = requireNotNull(PsiTreeUtil.findChildOfType(myFixture.file, MarkdownCodeFence::class.java))
+      val currentFile = injectionManager.getInjectedPsiFiles(updatedFence)!!.first().first.containingFile
+      assertSame(fence, updatedFence)
+      assertSame(markdownFile, currentFile)
+      assertSame(htmlFile, currentFile.viewProvider.getPsi(HTMLLanguage.INSTANCE))
+      assertSame(window, documentManager.getDocument(currentFile))
+      assertSame(window, documentManager.getDocument(htmlFile))
+      assertEquals(4, window.hostRanges.size)
+      for (offset in expectedText.indices) {
+        val hostOffset = window.injectedToHost(TextRange.from(offset, 1)).startOffset
+        assertEquals(expectedText[offset], myFixture.file.text[hostOffset])
+      }
     }
   }
 

@@ -91,6 +91,11 @@ public class MarkdownEnterHandlerTest {
   }
 
   @Test
+  public void testCodeFenceWithSmallIndent() {
+    doTest();
+  }
+
+  @Test
   public void testCodeFenceInListWithoutNewline() {
     doTest();
   }

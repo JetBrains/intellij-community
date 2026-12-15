@@ -62,12 +62,96 @@ class MarkdownFragmentEditorTest {
     )
   }
 
-  private fun doTest(before: String, after: String) {
+  @Test
+  fun `test new last line in block quote`() {
+    doTest(
+      """
+        > ```text
+        > one
+        > two<caret>
+        > ```
+      """.trimIndent(),
+      """
+        > ```text
+        > one
+        > two
+        > three
+        > ```
+      """.trimIndent()
+    )
+  }
+
+  @Test
+  fun `test new last line in block quote with opening indent`() {
+    doTest(
+      """
+        >   ```text
+        >   one
+        >   two<caret>
+        >   ```
+      """.trimIndent(),
+      """
+        >   ```text
+        >   one
+        >   two
+        >   three
+        >   ```
+      """.trimIndent()
+    )
+  }
+
+  @Test
+  fun `test new last line in top-level fence with opening indent`() {
+    doTest(
+      "  ```text\n  one\n  two<caret>\n  ```",
+      "  ```text\n  one\n  two\n  three\n  ```"
+    )
+  }
+
+  @Test
+  fun `test typing in block quote`() {
+    doTest(
+      """
+        > ```text
+        > one<caret>
+        > two
+        > ```
+      """.trimIndent(),
+      """
+        > ```text
+        > oneX
+        > two
+        > ```
+      """.trimIndent(),
+      typed = "X"
+    )
+  }
+
+  @Test
+  fun `test typing in block quote in list item in block quote`() {
+    doTest(
+      """
+        > - > ```text
+        >   > one
+        >   > two<caret>
+        >   > ```
+      """.trimIndent(),
+      """
+        > - > ```text
+        >   > one
+        >   > twoX
+        >   > ```
+      """.trimIndent(),
+      typed = "X"
+    )
+  }
+
+  private fun doTest(before: String, after: String, typed: String = "\nthree") {
     myFixture.configureByText("test.md", before)
     timeoutRunBlocking {
       withContext(Dispatchers.EDT) {
         val fragmentEditor = InjectionTestFixture(myFixture).openInFragmentEditor()
-        fragmentEditor.type("\nthree")
+        fragmentEditor.type(typed)
         PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
         myFixture.checkResult(after)
       }

@@ -33,7 +33,9 @@ import com.intellij.psi.PsiLanguageInjectionHost;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
+import com.intellij.psi.impl.PsiManagerEx;
 import com.intellij.psi.impl.source.resolve.FileContextUtil;
+import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.Processor;
@@ -49,6 +51,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -519,6 +522,48 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
     }
   }
 
+  @SuppressWarnings("removal")
+  void refreshShreds(@NotNull PsiFile injectedFile, @NotNull List<PsiLanguageInjectionHost> updatedHosts) {
+    Place shreds = InjectedLanguageUtilBase.getShreds(injectedFile);
+    if (shreds != null && textMatchesShreds(injectedFile, shreds)) return;
+    InjectedFileViewProvider viewProvider = (InjectedFileViewProvider)injectedFile.getViewProvider();
+    DocumentWindowImpl window = viewProvider.getDocument();
+    Set<PsiElement> visited = new HashSet<>();
+    for (PsiLanguageInjectionHost host : updatedHosts) {
+      if (!host.isValid()) continue;
+      PsiFile hostFile = host.getContainingFile();
+      synchronized (ourInjectionPsiLock) {
+        List<DocumentWindow> injected = InjectedLanguageUtilBase.getCachedInjectedDocuments(PsiUtilCore.getTemplateLanguageFile(hostFile));
+        injected.removeIf(document -> document == window);
+        injected.add(window);
+      }
+      for (PsiElement context = host; context != null && context != hostFile; context = context.getParent()) {
+        if (!visited.add(context)) break;
+        InjectionResult result = processInPlaceInjectorsFor(hostFile, context);
+        if (result != null) {
+          if (result.files != null &&
+              ContainerUtil.exists(result.files, file -> file.getViewProvider() == viewProvider)) return;
+          break;
+        }
+      }
+    }
+    InjectedLanguageUtilBase.removeCachedDocument(PsiManagerEx.getInstanceEx(myProject), (VirtualFileWindow)viewProvider.getVirtualFile());
+  }
+
+  private static boolean textMatchesShreds(@NotNull PsiFile injectedFile, @NotNull Place shreds) {
+    StringBuilder text = new StringBuilder();
+    for (PsiLanguageInjectionHost.Shred shred : shreds) {
+      if (!shred.isValid()) return false;
+      PsiLanguageInjectionHost host = shred.getHost();
+      if (host == null) return false;
+      String hostText = host.getText();
+      TextRange range = shred.getRangeInsideHost();
+      text.append(shred.getPrefix()).append(hostText, range.getStartOffset(), range.getEndOffset()).append(shred.getSuffix());
+    }
+    return injectedFile.textMatches(text);
+  }
+
+  @Nullable
   InjectionResult processInPlaceInjectorsFor(@NotNull PsiFile hostPsiFile, @NotNull PsiElement element) {
     MultiHostInjector[] infos = getInjectorMap().get(element.getClass());
     if (infos == null || infos.length == 0) {

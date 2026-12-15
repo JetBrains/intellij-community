@@ -2731,9 +2731,14 @@ com.intellij.psi.PsiLanguageInjectionHost
 - com.intellij.model.psi.PsiExternalReferenceHost
 - a:createLiteralTextEscaper():com.intellij.psi.LiteralTextEscaper
 - a:isValidHost():Z
-- a:updateText(java.lang.String):com.intellij.psi.PsiLanguageInjectionHost
+- updateInjectedText(java.util.List):com.intellij.psi.PsiLanguageInjectionHost
+- updateText(java.lang.String):com.intellij.psi.PsiLanguageInjectionHost
 com.intellij.psi.PsiLanguageInjectionHost$InjectedPsiVisitor
 - a:visit(com.intellij.psi.PsiFile,java.util.List):V
+f:com.intellij.psi.PsiLanguageInjectionHost$InjectedTextChange
+- <init>(com.intellij.psi.PsiLanguageInjectionHost$Shred,java.lang.String):V
+- getReplacement():java.lang.String
+- getShred():com.intellij.psi.PsiLanguageInjectionHost$Shred
 com.intellij.psi.PsiLanguageInjectionHost$Shred
 - a:dispose():V
 - a:getHost():com.intellij.psi.PsiLanguageInjectionHost

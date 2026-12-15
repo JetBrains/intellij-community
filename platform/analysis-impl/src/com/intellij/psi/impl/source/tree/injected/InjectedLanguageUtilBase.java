@@ -459,13 +459,17 @@ public class InjectedLanguageUtilBase {
 
     DebugUtil.performPsiModification("injected clearCaches", () ->
       psiManagerEx.getFileManager().setViewProvider(virtualFile, null));
+    removeCachedDocument(psiManagerEx, virtualFile);
+  }
 
+  static void removeCachedDocument(@NotNull PsiManagerEx psiManagerEx, @NotNull VirtualFileWindow virtualFile) {
     VirtualFile delegate = virtualFile.getDelegate();
     if (!delegate.isValid()) return;
 
     FileViewProvider viewProvider = psiManagerEx.getFileManager().findCachedViewProvider(delegate);
     if (viewProvider == null) return;
 
+    var documentWindow = virtualFile.getDocumentWindow();
     for (PsiFile hostFile : ((AbstractFileViewProvider)viewProvider).getCachedPsiFiles()) {
       // modification of cachedInjectedDocuments must be under InjectedLanguageManagerImpl.ourInjectionPsiLock
       synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
