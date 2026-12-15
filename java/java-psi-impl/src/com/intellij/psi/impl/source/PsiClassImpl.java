@@ -176,7 +176,15 @@ public class PsiClassImpl extends JavaStubPsiElement<PsiClassStub<?>> implements
   public String getQualifiedName() {
     PsiClassStub<?> stub = getGreenStub();
     if (stub != null) {
-      return stub.getQualifiedName();
+      String qualifiedName = stub.getQualifiedName();
+      if (qualifiedName != null) return qualifiedName;
+      StubElement<?> parentStub = stub.getParentStub();
+      if (!(parentStub instanceof PsiClassStub)) return null;
+      //it cannot be referenced outside ImplicitClass
+      if (((PsiClassStub<?>)parentStub).isImplicit()) return StringUtil.notNullize(stub.getName());
+      String parentQName = ((PsiClass)parentStub.getPsi()).getQualifiedName();
+      if (parentQName == null) return null;
+      return StringUtil.getQualifiedName(parentQName, StringUtil.notNullize(stub.getName()));
     }
 
     PsiElement parent = getParent();

@@ -6,6 +6,7 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.diagnostic.DefaultLogger
 import com.intellij.psi.CommonClassNames
 import com.intellij.psi.JavaPsiFacade
+import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiDeconstructionPattern
 import com.intellij.psi.PsiElementFactory
 import com.intellij.psi.PsiExpressionStatement
@@ -23,12 +24,14 @@ import com.intellij.psi.PsiType
 import com.intellij.psi.PsiTypeTestPattern
 import com.intellij.psi.PsiTypes
 import com.intellij.psi.impl.source.PsiClassReferenceType
+import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.PsiImmediateClassType
 import com.intellij.psi.javadoc.PsiDocComment
 import com.intellij.psi.javadoc.PsiDocTag
 import com.intellij.psi.javadoc.PsiSnippetDocTag
 import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.TypeConversionUtil
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -519,6 +522,48 @@ class B {}"""
       assertEquals(CommonClassNames.JAVA_LANG_OBJECT, implicitClass.superClass!!.qualifiedName)
       assertEquals("Object", implicitClass.superClassType!!.name)
       InheritanceUtil.isInheritor(implicitClass, CommonClassNames.JAVA_LANG_OBJECT)
+    }
+  }
+
+  @Test
+  fun testSuperClassSubstitutorOfClassInImplicitClassAfterStubTreeLoad(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
+    doTestSuperClassSubstitutorAfterStubTreeLoad(
+      """
+        void main() {}
+
+        class A<T> {
+          T field;
+        }
+      """.trimIndent()) { it.innerClasses.single() }
+  }
+
+  @Test
+  fun testSuperClassSubstitutorOfDeepClassInImplicitClassAfterStubTreeLoad(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
+    doTestSuperClassSubstitutorAfterStubTreeLoad(
+      """
+        void main() {}
+
+        class A {
+          class B<T> {
+            T field;
+          }
+        }
+      """.trimIndent()) { it.innerClasses.single().innerClasses.single() }
+  }
+
+  private suspend fun doTestSuperClassSubstitutorAfterStubTreeLoad(
+    @Language("JAVA") text: String,
+    findClass: (PsiImplicitClass) -> PsiClass,
+  ) {
+    val file = configureFile(text)
+    readAction {
+      val psiClass = findClass(file.classes.single() as PsiImplicitClass)
+      val astQualifiedName = psiClass.qualifiedName
+      TypeConversionUtil.getSuperClassSubstitutor(psiClass, psiClass, PsiSubstitutor.EMPTY)
+
+      (file as PsiFileImpl).calcStubTree()
+      TypeConversionUtil.getSuperClassSubstitutor(psiClass, psiClass, PsiSubstitutor.EMPTY)
+      assertEquals(astQualifiedName, psiClass.qualifiedName)
     }
   }
 
