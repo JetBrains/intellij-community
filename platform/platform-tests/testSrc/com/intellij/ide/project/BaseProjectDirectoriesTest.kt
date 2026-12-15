@@ -191,6 +191,10 @@ class BaseProjectDirectoriesTest {
     renameDirectory(root, "root_56")
     checkBaseDirectories(root)
     listener.assertNoEventsAfterLastChecking()
+
+    PsiTestUtil.removeContentEntry(module, root)
+    checkBaseDirectories()
+    listener.checkDiff(setOf(root), setOf())
   }
 
   @Test
@@ -203,6 +207,9 @@ class BaseProjectDirectoriesTest {
 
     renameDirectory(parent, "parent_56")
     checkBaseDirectories(root)
+
+    PsiTestUtil.removeContentEntry(module, root)
+    checkBaseDirectories()
   }
 
   @Test
@@ -215,6 +222,39 @@ class BaseProjectDirectoriesTest {
 
     moveDirectory(root, target)
     checkBaseDirectories(root)
+
+    PsiTestUtil.removeContentEntry(module, root)
+    checkBaseDirectories()
+  }
+
+  @Test
+  fun `move content root into another content root`() {
+    val module1 = projectModel.createModule(name = "module1")
+    val module2 = projectModel.createModule(name = "module2")
+    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
+    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
+    ModuleRootModificationUtil.addContentRoot(module1, root1)
+    ModuleRootModificationUtil.addContentRoot(module2, root2)
+    checkBaseDirectories(root1, root2)
+
+    moveDirectory(root2, root1)
+    checkBaseDirectories(root1)
+  }
+
+  @Test
+  fun `rename content root after another content root is deleted`() {
+    val module = projectModel.createModule()
+    val root1 = projectModel.baseProjectDir.newVirtualDirectory("root1")
+    val root2 = projectModel.baseProjectDir.newVirtualDirectory("root2")
+    ModuleRootModificationUtil.addContentRoot(module, root1)
+    ModuleRootModificationUtil.addContentRoot(module, root2)
+    checkBaseDirectories(root1, root2)
+
+    VfsTestUtil.deleteFile(root1)
+    renameDirectory(root2, "root2_56")
+    waitUntilChangesAreApplied(projectModel.project)
+
+    assertTrue(root2 in projectModel.project.getBaseDirectories())
   }
 
   private fun renameDirectory(dir: VirtualFile, newName: String) {
