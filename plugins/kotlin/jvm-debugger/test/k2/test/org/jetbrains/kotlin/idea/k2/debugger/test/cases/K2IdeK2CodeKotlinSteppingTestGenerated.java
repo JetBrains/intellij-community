@@ -1893,6 +1893,11 @@ public abstract class K2IdeK2CodeKotlinSteppingTestGenerated extends AbstractK2I
             runTest("../testData/stepping/custom/smartStepIntoMethodWithJvmNameAnnotation.kt");
         }
 
+        @TestMetadata("smartStepIntoMultilineDefaultParams.kt")
+        public void testSmartStepIntoMultilineDefaultParams() throws Exception {
+            runTest("../testData/stepping/custom/smartStepIntoMultilineDefaultParams.kt");
+        }
+
         @TestMetadata("smartStepIntoMultiplyInlinedLambdas.kt")
         public void testSmartStepIntoMultiplyInlinedLambdas() throws Exception {
             runTest("../testData/stepping/custom/smartStepIntoMultiplyInlinedLambdas.kt");
