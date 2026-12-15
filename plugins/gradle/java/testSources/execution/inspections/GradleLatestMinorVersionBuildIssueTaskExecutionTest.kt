@@ -82,9 +82,11 @@ class GradleLatestMinorVersionBuildIssueTaskExecutionTest : GradleExecutionTestC
       }
     }
 
-    internal fun shouldShowMinorGradleVersionWarning(gradleVersion: GradleVersion) =
-      !GradleJvmSupportMatrix.isGradleDeprecatedByIdea(gradleVersion) &&
-      gradleVersion < GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion)!!
+    internal fun shouldShowMinorGradleVersionWarning(gradleVersion: GradleVersion): Boolean {
+      if (GradleJvmSupportMatrix.isGradleDeprecatedByIdea(gradleVersion)) return false
+      val latestMinorGradleVersion = GradleJvmSupportMatrix.getLatestMinorGradleVersion(gradleVersion.majorVersion) ?: return false
+      return gradleVersion < latestMinorGradleVersion
+    }
 
     internal fun assertNewMinorGradleVersionNodeConsoleText(gradleVersion: GradleVersion, consoleText: String) {
       val oldVersion = gradleVersion.version
