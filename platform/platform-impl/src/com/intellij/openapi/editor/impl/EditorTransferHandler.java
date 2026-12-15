@@ -13,22 +13,35 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.EditorBundle;
 import com.intellij.openapi.editor.EditorDropHandler;
 import com.intellij.openapi.editor.ReadOnlyFragmentModificationException;
+import com.intellij.openapi.editor.SelectionModel;
 import com.intellij.openapi.editor.actionSystem.EditorActionManager;
 import com.intellij.openapi.editor.actions.CopyAction;
+import com.intellij.openapi.editor.impl.view.VisualLinesIterator;
 import com.intellij.openapi.editor.markup.GutterDraggableObject;
 import com.intellij.openapi.editor.registry.EditorRegistry;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.util.SystemInfo;
+import com.intellij.ui.JBColor;
 import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import javax.swing.JComponent;
 import javax.swing.TransferHandler;
+import java.awt.BasicStroke;
 import java.awt.Component;
+import java.awt.Graphics2D;
+import java.awt.GraphicsConfiguration;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.Transparency;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
+import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.lang.ref.WeakReference;
 
 
@@ -59,6 +72,8 @@ final class EditorTransferHandler extends TransferHandler {
     /* popupTrigger = */ false,
     /* button = */ 0
   );
+
+  private static final int OUTLINE_STROKE_WIDTH = 2;
 
   private WeakReference<JComponent> exportComponent = null;
   private int exportSelectionStart = -1;
@@ -112,6 +127,15 @@ final class EditorTransferHandler extends TransferHandler {
   }
 
   @Override
+  public void exportAsDrag(JComponent comp, InputEvent e, int action) {
+    // IJPL-265108 Without a drag image, macOS calls getCharacterBounds for each selected character to make a default image
+    if (SystemInfo.isMac && comp instanceof EditorComponentImpl component && e instanceof MouseEvent mouseEvent) {
+      setOutlineDragImage(component, mouseEvent.getPoint());
+    }
+    super.exportAsDrag(comp, e, action);
+  }
+
+  @Override
   protected @Nullable Transferable createTransferable(@NotNull JComponent c) {
     EditorImpl editor = getEditor(c);
     String s = editor.getSelectionModel().getSelectedText();
@@ -140,6 +164,7 @@ final class EditorTransferHandler extends TransferHandler {
     exportSelectionStart = -1;
     exportSelectionEnd = -1;
     exportCanRemove = true;
+    setDragImage(null);
 
     if (data == null) return;
 
@@ -174,6 +199,40 @@ final class EditorTransferHandler extends TransferHandler {
     }
   }
 
+  /**
+   * Returns the outline of the selected text in {@code visibleArea}, in the coordinates of the editor component.
+   * The cost depends on the number of visual lines in {@code visibleArea}, not on the length of the selection.
+   * Call it only when the editor has a selection.
+   */
+  @VisibleForTesting
+  static Rectangle visibleSelectionOutline(EditorImpl editor, Rectangle visibleArea) {
+    SelectionModel selectionModel = editor.getSelectionModel();
+    int selectionStart = selectionModel.getSelectionStart();
+    int selectionEnd = selectionModel.getSelectionEnd();
+    int lastVisibleY = visibleArea.y + visibleArea.height - 1;
+    int firstLine = Math.max(editor.offsetToVisualLine(selectionStart), editor.yToVisualLine(visibleArea.y));
+    int lastLine = Math.min(editor.offsetToVisualLine(selectionEnd - 1), editor.yToVisualLine(lastVisibleY));
+    Rectangle outline = new Rectangle(0, 0, -1, -1); // a negative size makes the first add take the added bounds
+    VisualLinesIterator line = new VisualLinesIterator(editor, firstLine);
+    while (!line.atEnd() && line.getVisualLine() <= lastLine) {
+      outline.add(selectedPartBounds(editor, line, selectionStart, selectionEnd));
+      line.advance();
+    }
+    return outline.intersection(visibleArea);
+  }
+
+  private void setOutlineDragImage(EditorComponentImpl component, Point dragOrigin) {
+    GraphicsConfiguration config = component.getGraphicsConfiguration();
+    EditorImpl editor = component.getEditor();
+    if (config == null || !editor.getSelectionModel().hasSelection()) {
+      return;
+    }
+    Rectangle outline = visibleSelectionOutline(editor, component.getVisibleRect());
+    BufferedImage image = createOutlineImage(config, outline);
+    setDragImage(image);
+    setDragImageOffset(new Point(outline.x - dragOrigin.x, outline.y - dragOrigin.y));
+  }
+
   private static void removeDraggedOutFragment(@NotNull EditorImpl editor) {
     if (!FileDocumentManager.getInstance().requestWriting(editor.getDocument(), editor.getProject())) {
       return;
@@ -206,5 +265,40 @@ final class EditorTransferHandler extends TransferHandler {
       return editorComponent.getEditor();
     }
     return ((EditorGutterComponentImpl)comp).getEditor();
+  }
+
+  private static Rectangle selectedPartBounds(
+    EditorImpl editor,
+    VisualLinesIterator line,
+    int selectionStart,
+    int selectionEnd
+  ) {
+    int start = Math.max(selectionStart, line.getVisualLineStartOffset());
+    int end = Math.min(selectionEnd, line.getVisualLineEndOffset());
+    int startX = editor.offsetToXY(start, false, false).x;
+    int endX = editor.offsetToXY(end, false, true).x;
+    int[] yRange = editor.visualLineToYRange(line.getVisualLine());
+    return new Rectangle(
+      Math.min(startX, endX),
+      yRange[0],
+      Math.abs(endX - startX),
+      yRange[1] - yRange[0]
+    );
+  }
+
+  private static BufferedImage createOutlineImage(GraphicsConfiguration config, Rectangle outline) {
+    int width = Math.max(1, outline.width);
+    int height = Math.max(1, outline.height);
+    int inset = OUTLINE_STROKE_WIDTH / 2;
+    BufferedImage image = config.createCompatibleImage(width, height, Transparency.TRANSLUCENT);
+    Graphics2D g = image.createGraphics();
+    try {
+      g.setPaint(JBColor.GRAY);
+      g.setStroke(new BasicStroke(OUTLINE_STROKE_WIDTH));
+      g.drawRect(inset, inset, width - OUTLINE_STROKE_WIDTH - 1, height - OUTLINE_STROKE_WIDTH - 1);
+    } finally {
+      g.dispose();
+    }
+    return image;
   }
 }
