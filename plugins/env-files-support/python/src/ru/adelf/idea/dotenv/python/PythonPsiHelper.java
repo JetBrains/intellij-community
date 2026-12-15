@@ -1,10 +1,10 @@
 package ru.adelf.idea.dotenv.python;
 
 import com.intellij.psi.util.QualifiedName;
-import com.jetbrains.python.psi.PyCallExpression;
-import com.jetbrains.python.psi.PyExpression;
-import com.jetbrains.python.psi.PyReferenceExpression;
-import com.jetbrains.python.psi.PySubscriptionExpression;
+import com.jetbrains.python.ast.PyAstCallExpression;
+import com.jetbrains.python.ast.PyAstExpression;
+import com.jetbrains.python.ast.PyAstReferenceExpression;
+import com.jetbrains.python.ast.PyAstSubscriptionExpression;
 
 final class PythonPsiHelper {
 
@@ -13,15 +13,15 @@ final class PythonPsiHelper {
      * @param callExpression checking element
      * @return true if
      */
-    static boolean checkGetMethodCall(PyCallExpression callExpression) {
+    static boolean checkGetMethodCall(PyAstCallExpression callExpression) {
 
-        PyExpression callee = callExpression.getCallee();
+        PyAstExpression callee = callExpression.getCallee();
 
-        if(!(callee instanceof PyReferenceExpression)) {
+        if(!(callee instanceof PyAstReferenceExpression)) {
             return false;
         }
 
-        QualifiedName qualifiedName = ((PyReferenceExpression) (callee)).asQualifiedName();
+        QualifiedName qualifiedName = ((PyAstReferenceExpression) (callee)).asQualifiedName();
 
         if(qualifiedName == null) {
             return false;
@@ -37,7 +37,7 @@ final class PythonPsiHelper {
      * @param subscription checking element
      * @return true if
      */
-    static boolean checkIndexCall(PySubscriptionExpression subscription) {
+    static boolean checkIndexCall(PyAstSubscriptionExpression subscription) {
         QualifiedName qualifiedName = subscription.asQualifiedName();
 
         if(qualifiedName == null) {

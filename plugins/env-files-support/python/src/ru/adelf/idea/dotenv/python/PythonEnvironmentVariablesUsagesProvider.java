@@ -3,7 +3,7 @@ package ru.adelf.idea.dotenv.python;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
 import com.jetbrains.python.PythonFileType;
-import com.jetbrains.python.psi.PyFile;
+import com.jetbrains.python.ast.PyAstFile;
 import org.jetbrains.annotations.NotNull;
 import ru.adelf.idea.dotenv.api.EnvironmentVariablesUsagesProvider;
 import ru.adelf.idea.dotenv.models.KeyUsagePsiElement;
@@ -19,7 +19,7 @@ final class PythonEnvironmentVariablesUsagesProvider implements EnvironmentVaria
 
     @Override
     public @NotNull Collection<KeyUsagePsiElement> getUsages(PsiFile psiFile) {
-        if(psiFile instanceof PyFile) {
+        if(psiFile instanceof PyAstFile) {
             PythonEnvironmentCallsVisitor visitor = new PythonEnvironmentCallsVisitor();
             psiFile.acceptChildren(visitor);
 

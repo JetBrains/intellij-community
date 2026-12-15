@@ -10,11 +10,11 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.patterns.PlatformPatterns;
 import com.intellij.psi.PsiElement;
 import com.intellij.util.ProcessingContext;
-import com.jetbrains.python.psi.PyAssignmentStatement;
-import com.jetbrains.python.psi.PyCallExpression;
-import com.jetbrains.python.psi.PyExpression;
-import com.jetbrains.python.psi.PyStringLiteralExpression;
-import com.jetbrains.python.psi.PySubscriptionExpression;
+import com.jetbrains.python.ast.PyAstAssignmentStatement;
+import com.jetbrains.python.ast.PyAstCallExpression;
+import com.jetbrains.python.ast.PyAstExpression;
+import com.jetbrains.python.ast.PyAstStringLiteralExpression;
+import com.jetbrains.python.ast.PyAstSubscriptionExpression;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.adelf.idea.dotenv.DotEnvSettings;
@@ -49,7 +49,7 @@ final class PythonEnvCompletionProvider extends BaseEnvCompletionProvider implem
             return PsiElement.EMPTY_ARRAY;
         }
 
-        PyStringLiteralExpression stringLiteral = getStringLiteral(psiElement);
+        PyAstStringLiteralExpression stringLiteral = getStringLiteral(psiElement);
 
         if (stringLiteral == null) {
             return PsiElement.EMPTY_ARRAY;
@@ -58,10 +58,10 @@ final class PythonEnvCompletionProvider extends BaseEnvCompletionProvider implem
         return EnvironmentVariablesApi.getKeyDeclarations(psiElement.getProject(), stringLiteral.getStringValue());
     }
 
-    private @Nullable PyStringLiteralExpression getStringLiteral(@NotNull PsiElement psiElement) {
+    private @Nullable PyAstStringLiteralExpression getStringLiteral(@NotNull PsiElement psiElement) {
         PsiElement parent = psiElement.getParent();
 
-        if (!(parent instanceof PyStringLiteralExpression)) {
+        if (!(parent instanceof PyAstStringLiteralExpression)) {
             return null;
         }
 
@@ -71,24 +71,24 @@ final class PythonEnvCompletionProvider extends BaseEnvCompletionProvider implem
 
         PsiElement candidate = parent.getParent().getParent();
 
-        if (candidate instanceof PyCallExpression) {
-            PyCallExpression callExpression = (PyCallExpression) candidate;
+        if (candidate instanceof PyAstCallExpression) {
+            PyAstCallExpression callExpression = (PyAstCallExpression) candidate;
             if (PythonPsiHelper.checkGetMethodCall(callExpression)
                 && callExpression.getArgumentList() != null
                 && callExpression.getArgumentList().getArguments().length > 0
                 && callExpression.getArgumentList().getArguments()[0].isEquivalentTo(parent)) {
 
-                return (PyStringLiteralExpression) parent;
+                return (PyAstStringLiteralExpression) parent;
             }
 
             return null;
         }
 
-        if (candidate instanceof PyAssignmentStatement) {
-            PyExpression assignedValue = ((PyAssignmentStatement) candidate).getAssignedValue();
-            if (assignedValue instanceof PySubscriptionExpression) {
-                if (PythonPsiHelper.checkIndexCall((PySubscriptionExpression) assignedValue)) {
-                    return (PyStringLiteralExpression) parent;
+        if (candidate instanceof PyAstAssignmentStatement) {
+            PyAstExpression assignedValue = ((PyAstAssignmentStatement) candidate).getAssignedValue();
+            if (assignedValue instanceof PyAstSubscriptionExpression) {
+                if (PythonPsiHelper.checkIndexCall((PyAstSubscriptionExpression) assignedValue)) {
+                    return (PyAstStringLiteralExpression) parent;
                 }
 
                 return null;
