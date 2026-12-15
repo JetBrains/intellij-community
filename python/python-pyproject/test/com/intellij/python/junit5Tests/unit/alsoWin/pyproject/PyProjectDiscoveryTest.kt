@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit.alsoWin.pyproject
 
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.common.FusId
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.PyProjectToml
 import com.intellij.python.pyproject.model.internal.DefaultPyProjectManager
@@ -129,7 +129,7 @@ internal class PyProjectDiscoveryTest {
     val entryOfApp = entries.single { it.root == app.root }
     assertThat(entryOfLib.name).isEqualTo(ProjectName("lib@1"))
     assertThat(entryOfApp.dependencies).containsExactly(ProjectName("lib@1"))
-    assertThat(entryOfApp.workspaceRoots).isEqualTo(mapOf(ToolId("uv") to ProjectName("lib@1")))
+    assertThat(entryOfApp.workspaceRoots).isEqualTo(mapOf(FusId("uv") to ProjectName("lib@1")))
   }
 
   @Test

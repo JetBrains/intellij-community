@@ -60,13 +60,13 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                           valueType = ValueTypeMetadata.ParameterizedType(generics = listOf(
                                                                             ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
                                                                                                                     typeMetadata = FinalClassMetadata.ClassMetadata(
-                                                                                                                      fqName = "com.intellij.python.community.common.tools.ToolId",
+                                                                                                                      fqName = "com.intellij.python.pytools.common.FusId",
                                                                                                                       properties = listOf(
                                                                                                                         OwnPropertyMetadata(
                                                                                                                           isComputable = false,
                                                                                                                           isKey = false,
                                                                                                                           isOpen = false,
-                                                                                                                          name = "id",
+                                                                                                                          name = "value",
                                                                                                                           valueType = primitiveTypeStringNotNullable,
                                                                                                                           withDefault = false)),
                                                                                                                       supertypes = listOf())),
@@ -151,8 +151,8 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
 
   override fun initializeMetadataHash() {
     addMetadataHash(typeFqn = "com.intellij.python.pyproject.model.internal.workspaceBridge.PyProjectTomlWorkspaceEntity",
-                    metadataHash = 2142325620)
-    addMetadataHash(typeFqn = "com.intellij.python.community.common.tools.ToolId", metadataHash = -1960368624)
+                    metadataHash = -2070499374)
+    addMetadataHash(typeFqn = "com.intellij.python.pytools.common.FusId", metadataHash = 367308338)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.jps.entities.ModuleId", metadataHash = 369441961)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.EntitySource", metadataHash = -1306802946)
     addMetadataHash(typeFqn = "com.intellij.python.pyproject.model.evolution.PyInterpreterLibraryEntitySource", metadataHash = -1522003732)

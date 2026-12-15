@@ -8,7 +8,8 @@ import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.platform.workspace.storage.entities
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.backend.PyTool
+import com.intellij.python.pytools.common.FusId
 import com.intellij.workspaceModel.ide.legacyBridge.findModule
 import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import com.jetbrains.python.project.PyProject
@@ -25,7 +26,7 @@ import org.jetbrains.annotations.ApiStatus
 @ConsistentCopyVisibility
 @ApiStatus.Internal
 data class ToolWorkspaceLayout internal constructor(
-  val tool: ToolId,
+  val tool: FusId,
   val rootModule: Module,
   val memberModules: List<Module>,
 ) {
@@ -39,24 +40,27 @@ data class ToolWorkspaceLayout internal constructor(
  * Returns null if the module doesn't participate in a workspace for this tool.
  */
 @ApiStatus.Internal
-fun Module.getToolWorkspaceLayout(toolId: ToolId): ToolWorkspaceLayout? =
-  getToolWorkspaceLayout(toolId, project.workspaceModel.currentSnapshot)
+fun Module.getToolWorkspaceLayout(tool: PyTool): ToolWorkspaceLayout? =
+  getToolWorkspaceLayout(tool, project.workspaceModel.currentSnapshot)
 
 /**
- * The Python projects of the [toolId] workspace that this project takes part in: the root first, then the members. A
+ * The Python projects of the [tool] workspace that this project takes part in: the root first, then the members. A
  * member without an interpreter is in the list as a candidate, see [asPyProjectOrCandidate]. `null` when
  * [getToolWorkspaceLayout] is `null`.
  */
 @ApiStatus.Internal
-suspend fun PyProject.getToolWorkspacePyProjects(toolId: ToolId): List<PyProject>? {
+suspend fun PyProject.getToolWorkspacePyProjects(tool: PyTool): List<PyProject>? {
   @Suppress("DEPRECATION") val module = residesOnModule
-  val layout = readAction { module.getToolWorkspaceLayout(toolId) } ?: return null
+  val layout = readAction { module.getToolWorkspaceLayout(tool) } ?: return null
   return layout.allModules.mapNotNull { it.asPyProjectOrCandidate() }
 }
 
 /** [getToolWorkspaceLayout], read from [storage]. */
 @ApiStatus.Internal
-fun Module.getToolWorkspaceLayout(toolId: ToolId, storage: EntityStorage): ToolWorkspaceLayout? {
+fun Module.getToolWorkspaceLayout(tool: PyTool, storage: EntityStorage): ToolWorkspaceLayout? =
+  layoutOf(tool.fusId, storage)
+
+private fun Module.layoutOf(toolId: FusId, storage: EntityStorage): ToolWorkspaceLayout? {
   val myModuleEntity = findModuleEntity(storage) ?: return null
   val myEntity = myModuleEntity.pyProjectTomlEntity ?: return null
 
@@ -109,5 +113,5 @@ fun Module.getWorkspaceLayout(): ToolWorkspaceLayout? = getWorkspaceLayout(proje
 @ApiStatus.Internal
 fun Module.getWorkspaceLayout(storage: EntityStorage): ToolWorkspaceLayout? {
   val entity = findModuleEntity(storage)?.pyProjectTomlEntity ?: return null
-  return entity.participatedTools.keys.firstNotNullOfOrNull { getToolWorkspaceLayout(it, storage) }
+  return entity.participatedTools.keys.firstNotNullOfOrNull { layoutOf(it, storage) }
 }

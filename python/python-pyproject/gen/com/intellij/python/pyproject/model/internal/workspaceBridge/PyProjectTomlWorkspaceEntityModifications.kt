@@ -12,12 +12,12 @@ import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pyproject.model.internal.workspaceBridge.impl.PyProjectTomlWorkspaceEntityImpl
+import com.intellij.python.pytools.common.FusId
 
 @GeneratedCodeApiVersion(3)
 internal interface PyProjectTomlWorkspaceEntityBuilder : WorkspaceEntityBuilder<PyProjectTomlWorkspaceEntity> {
-  var participatedTools: Map<ToolId, ModuleId?>
+  var participatedTools: Map<FusId, ModuleId?>
   var dirWithToml: VirtualFileUrl
   var dependencies: MutableList<String>
   var sourceRoots: MutableList<VirtualFileUrl>
@@ -29,7 +29,7 @@ internal object PyProjectTomlWorkspaceEntityType : EntityType<PyProjectTomlWorks
   override val entityImplClass: Class<*> get() = PyProjectTomlWorkspaceEntityImpl::class.java
   override val entityImplBuilderClass: Class<*> get() = PyProjectTomlWorkspaceEntityImpl.Builder::class.java
   operator fun invoke(
-    participatedTools: Map<ToolId, ModuleId?>,
+    participatedTools: Map<FusId, ModuleId?>,
     dirWithToml: VirtualFileUrl,
     dependencies: List<String>,
     sourceRoots: List<VirtualFileUrl>,
@@ -60,7 +60,7 @@ internal var ModuleEntityBuilder.pyProjectTomlEntity: PyProjectTomlWorkspaceEnti
 @JvmOverloads
 @JvmName("createPyProjectTomlWorkspaceEntity")
 internal fun PyProjectTomlWorkspaceEntity(
-  participatedTools: Map<ToolId, ModuleId?>,
+  participatedTools: Map<FusId, ModuleId?>,
   dirWithToml: VirtualFileUrl,
   dependencies: List<String>,
   sourceRoots: List<VirtualFileUrl>,

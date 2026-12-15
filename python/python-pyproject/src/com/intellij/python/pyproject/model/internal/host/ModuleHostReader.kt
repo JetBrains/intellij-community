@@ -31,7 +31,6 @@ import com.intellij.python.pyproject.model.internal.graph.ToolMembership
 import com.intellij.python.pyproject.model.internal.pyProject.baseDirOf
 import com.intellij.python.pyproject.model.internal.workspaceBridge.affectsWorkspaceLayout
 import com.intellij.python.pyproject.model.internal.workspaceBridge.pyProjectTomlEntity
-import com.intellij.python.pytools.common.FusId
 import com.intellij.workspaceModel.ide.legacyBridge.findModule
 import com.intellij.workspaceModel.ide.toPath
 import kotlinx.coroutines.channels.awaitClose
@@ -88,8 +87,7 @@ internal class ModuleHostReader(private val project: Project) : HostReader {
       sourceRoots = module.contentRoots.flatMap { root -> root.sourceRoots.filter { it.entitySource != PyInterpreterLibraryEntitySource } }.pathsOf { it.url },
       excludedRoots = module.contentRoots.flatMap { it.excludedUrls }.pathsOf { it.url },
       dependencies = (declared - module.name).mapTo(LinkedHashSet()) { NodeKey.Module(ModuleId(it)) },
-      // The entity names a tool by `ToolId`. Its value is the `FusId` of the tool.
-      tools = tomlEntity?.participatedTools.orEmpty().map { (tool, root) -> ToolMembership(FusId(tool.id), root?.let(NodeKey::Module)) },
+      tools = tomlEntity?.participatedTools.orEmpty().map { (tool, root) -> ToolMembership(tool, root?.let(NodeKey::Module)) },
       interpreter = project.storedInterpreterReferenceOf(module, storage),
     )
   }

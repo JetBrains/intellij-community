@@ -47,7 +47,7 @@ import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.project.stateStore
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.common.FusId
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.model.internal.PY_PROJECT_SYSTEM_ID
 import com.intellij.python.pyproject.model.internal.PyProjectTomlBundle
@@ -635,7 +635,7 @@ private fun addNewModule(
   }
 }
 
-internal fun buildParticipatedToolsMap(entry: PyProjectTomlBasedEntryImpl): Map<ToolId, ModuleId?> =
+internal fun buildParticipatedToolsMap(entry: PyProjectTomlBasedEntryImpl): Map<FusId, ModuleId?> =
   entry.workspaceRoots.mapValues { (_, workspaceRoot) -> workspaceRoot?.let { ModuleId(it.name) } }
 
 
@@ -895,8 +895,7 @@ internal fun assignNames(
       discovered = discovered,
       name = name,
       dependencies = discovered.allDependencies().mapTo(LinkedHashSet()) { names.getValue(it) },
-      // The entity still names a tool by `ToolId`. Its value is the `FusId` of the tool.
-      workspaceRoots = discovered.tools.associate { ToolId(it.tool.fusId.value) to it.workspaceRoot?.let { root -> names.getValue(root) } },
+      workspaceRoots = discovered.tools.associate { it.tool.fusId to it.workspaceRoot?.let { root -> names.getValue(root) } },
     )
   }
 }
@@ -913,7 +912,7 @@ internal class PyProjectTomlBasedEntryImpl(
   private val discovered: DiscoveredPyProject,
   val name: ProjectName,
   val dependencies: Set<ProjectName>,
-  val workspaceRoots: Map<ToolId, ProjectName?>,
+  val workspaceRoots: Map<FusId, ProjectName?>,
 ) {
   val root: Directory get() = discovered.root
   val tomlFile: Path get() = discovered.root.resolve(PY_PROJECT_TOML)

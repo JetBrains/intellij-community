@@ -23,7 +23,6 @@ import com.intellij.python.sdk.backend.detectPythonEnvironment
 import com.intellij.python.uv.backend.UvPyTool
 import com.intellij.python.pyproject.model.internal.workspaceBridge.getToolWorkspaceLayout
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.python.uv.common.UV_TOOL_ID
 import com.jetbrains.python.sdk.add.v2.toFileSystem
 import com.intellij.python.sdk.backend.resolveExecutable
 import com.jetbrains.python.sdk.uv.detectUvMode
@@ -109,4 +108,4 @@ private suspend fun uvEnvTarget(pyProject: PyProject, venvs: List<PythonBinary>)
  * `PyProjectSdkConfigurationExtension.isExclusiveFor`.
  */
 internal suspend fun uvOwnsSetupOf(pyProject: PyProject): Boolean =
-  readAction { pyProject.residesOnModule.getToolWorkspaceLayout(UV_TOOL_ID) } != null
+  readAction { pyProject.residesOnModule.getToolWorkspaceLayout(UvPyTool.getInstance()) } != null

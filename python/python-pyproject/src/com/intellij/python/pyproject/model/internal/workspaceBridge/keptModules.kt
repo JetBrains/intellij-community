@@ -18,7 +18,7 @@ import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.common.FusId
 import com.intellij.python.pyproject.model.spi.ProjectName
 import org.jetbrains.annotations.ApiStatus
 
@@ -87,7 +87,7 @@ internal fun applyKeepingModules(entries: Set<PyProjectTomlBasedEntryImpl>, proj
   val moduleNameOfEntry = entries.associate { entry -> entry.name.name to (matched[entry]?.name ?: entry.name.name) }
   fun moduleNameOf(name: ProjectName): String = moduleNameOfEntry[name.name] ?: name.name
   fun dependenciesOf(entry: PyProjectTomlBasedEntryImpl): List<String> = entry.dependencies.map(::moduleNameOf)
-  fun participatedToolsOf(entry: PyProjectTomlBasedEntryImpl): Map<ToolId, ModuleId?> =
+  fun participatedToolsOf(entry: PyProjectTomlBasedEntryImpl): Map<FusId, ModuleId?> =
     entry.workspaceRoots.mapValues { (_, workspaceRoot) -> workspaceRoot?.let { ModuleId(moduleNameOf(it)) } }
 
   for (module in tomlModules - matched.values.toSet()) detach(module, storage)
@@ -108,7 +108,7 @@ private fun keep(
   entry: PyProjectTomlBasedEntryImpl,
   module: ModuleEntity,
   entryDependencies: List<String>,
-  participatedTools: Map<ToolId, ModuleId?>,
+  participatedTools: Map<FusId, ModuleId?>,
   storage: MutableEntityStorage,
   urlManager: VirtualFileUrlManager,
 ) {
@@ -162,7 +162,7 @@ private fun keep(
 private fun addUserModule(
   entry: PyProjectTomlBasedEntryImpl,
   dependencies: List<String>,
-  participatedTools: Map<ToolId, ModuleId?>,
+  participatedTools: Map<FusId, ModuleId?>,
   project: Project,
   storage: MutableEntityStorage,
   urlManager: VirtualFileUrlManager,

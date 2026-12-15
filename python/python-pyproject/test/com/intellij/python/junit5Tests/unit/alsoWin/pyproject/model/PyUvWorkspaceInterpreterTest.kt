@@ -9,7 +9,7 @@ import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.evolution.setOnWorkspace
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PY_PROJECT_MODEL_OWNS_MODULES_KEY
 import com.intellij.python.pyproject.model.internal.workspaceBridge.getToolWorkspacePyProjects
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.sdk.backend.evolution.EvoWorkspace
 import com.intellij.python.sdk.backend.pyInterpreterDependency
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -93,7 +93,7 @@ internal abstract class PyUvWorkspaceInterpreterTest {
     val memberNames = createUvWorkspace()
     val member = awaitWorkspace().members.first { it.pyProject.name != ROOT }.pyProject
 
-    val names = member.getToolWorkspacePyProjects(ToolId("uv"))?.map { it.name }
+    val names = member.getToolWorkspacePyProjects(PyTool.findByPackageName("uv")!!)?.map { it.name }
 
     assertThat(names)
       .describedAs("a member finds the whole workspace, so the uv package manager reads every member without the modules")

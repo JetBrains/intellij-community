@@ -20,9 +20,9 @@ import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspac
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
-import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PyProjectTomlWorkspaceEntity
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PyProjectTomlWorkspaceEntityBuilder
+import com.intellij.python.pytools.common.FusId
 
 @GeneratedCodeApiVersion(3)
 @GeneratedCodeImplVersion(7)
@@ -35,7 +35,7 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
     private val connections = listOf<ConnectionId>(MODULE_CONNECTION_ID)
   }
 
-  override val participatedTools: Map<ToolId, ModuleId?>
+  override val participatedTools: Map<FusId, ModuleId?>
     get() {
       readField("participatedTools")
       return dataSource.participatedTools
@@ -131,7 +131,7 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
       updateChildToParentReferences(parents)
     }
 
-    override var participatedTools: Map<ToolId, ModuleId?>
+    override var participatedTools: Map<FusId, ModuleId?>
       get() = getEntityData().participatedTools
       set(value) {
         checkModificationAllowed()
@@ -218,7 +218,7 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
 
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class PyProjectTomlWorkspaceEntityData : WorkspaceEntityData<PyProjectTomlWorkspaceEntity>() {
-  lateinit var participatedTools: Map<ToolId, ModuleId?>
+  lateinit var participatedTools: Map<FusId, ModuleId?>
   lateinit var dirWithToml: VirtualFileUrl
   lateinit var dependencies: MutableList<String>
   lateinit var sourceRoots: MutableList<VirtualFileUrl>

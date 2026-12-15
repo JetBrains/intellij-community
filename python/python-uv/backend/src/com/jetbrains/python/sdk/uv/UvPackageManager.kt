@@ -13,7 +13,7 @@ import com.intellij.python.pyproject.model.evolution.evoPyProjects
 import com.intellij.python.pyproject.model.internal.workspaceBridge.getToolWorkspacePyProjects
 import com.intellij.python.pyproject.model.spi.ProjectName
 import com.intellij.python.uv.backend.PyUvBundle.message
-import com.intellij.python.uv.common.UV_TOOL_ID
+import com.intellij.python.uv.backend.UvPyTool
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.orLogException
 import com.jetbrains.python.packaging.PyPackageName
@@ -276,7 +276,7 @@ class UvPackageManager internal constructor(
     val root = readAction {
       project.pyProjects.firstOrNull { pyProject -> pyProject.contentRoots.any { it.toNioPath() == uvWorkingDirectory } }
     }
-    val members = root?.getToolWorkspacePyProjects(UV_TOOL_ID)?.drop(1).orEmpty()
+    val members = root?.getToolWorkspacePyProjects(UvPyTool.getInstance())?.drop(1).orEmpty()
     val memberFiles = members.mapNotNull { PyProjectToml.findPyProjectTomlFile(it) }
     return listOf(rootPyProjectToml) + memberFiles
   }
@@ -349,7 +349,7 @@ private class UvWorkspaceSupport(private val project: Project, private val inter
 
   /** The Python projects of the first uv workspace of the project, or else the Python project of [interpreter]. */
   private suspend fun getWorkspacePyProjects(): List<PyProject> {
-    val workspace = project.pyProjects.firstNotNullOfOrNull { it.getToolWorkspacePyProjects(UV_TOOL_ID) }
+    val workspace = project.pyProjects.firstNotNullOfOrNull { it.getToolWorkspacePyProjects(UvPyTool.getInstance()) }
     if (workspace != null) return workspace
     return listOfNotNull(project.evoPyProjects().firstOrNull { it.interpreter == interpreter }?.pyProject)
   }

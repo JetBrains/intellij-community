@@ -13,7 +13,7 @@ import com.intellij.platform.workspace.jps.entities.LibraryId
 import com.intellij.platform.workspace.jps.entities.LibraryTableId
 import com.intellij.platform.workspace.jps.entities.ModuleDependency
 import com.intellij.platform.workspace.jps.entities.ModuleId
-import com.intellij.python.community.common.tools.ToolId
+import com.intellij.python.pytools.common.FusId
 import com.intellij.python.junit5Tests.unit.alsoWin.pyproject.div
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PY_PROJECT_MODEL_OWNS_MODULES_KEY
 import com.intellij.python.pyproject.model.internal.workspaceBridge.PY_PROJECT_MODEL_WRITES_MODULE_DEPENDENCIES_KEY
@@ -75,7 +75,7 @@ internal class PyProjectTomlKeptModuleTest {
 
     val storage = f.project.workspaceModel.currentSnapshot
     for (member in members) {
-      val workspaceRoot = storage.resolve(ModuleId(member))!!.pyProjectTomlEntity!!.participatedTools[ToolId("uv")]
+      val workspaceRoot = storage.resolve(ModuleId(member))!!.pyProjectTomlEntity!!.participatedTools[FusId("uv")]
       assertThat(workspaceRoot).describedAs("The workspace root of $member").isEqualTo(ModuleId("user-root"))
       assertThat(storage.resolve(workspaceRoot!!)).describedAs("The workspace root of $member resolves").isNotNull
     }
