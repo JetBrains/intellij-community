@@ -45,11 +45,11 @@ interface TechnologyFilter {
   fun isLoaded(project: Project): Boolean = true
 
   /**
-   * Waits until the stored settings of [project] are loaded. Then returns a flow that tells whether [project] has an enabled
-   * technology that needs the backend. The flow always holds `true` when the product declares no technology, or when
-   * [project] can have no enabled technology.
+   * Returns a flow that tells whether [project] has an enabled technology that needs the backend.
+   * The flow holds `false` until the stored settings of [project] are loaded. The flow holds `true` when the product
+   * declares no technology, or when [project] can have no enabled technology.
    */
-  suspend fun hasBackendTechnology(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
+  fun hasBackendTechnology(project: Project): StateFlow<Boolean> = ALWAYS_TRUE
 
   companion object {
     /**
