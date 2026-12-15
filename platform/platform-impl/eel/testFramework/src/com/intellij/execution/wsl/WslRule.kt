@@ -17,6 +17,8 @@ import kotlin.io.path.exists
  * Given that the rule is rather slow to initialize, it makes sense to use it on a class level.
  *
  * Depends on the application, so make sure [com.intellij.testFramework.fixtures.TestFixtureRule] is initialized beforehand.
+ *
+ * The JUnit 6 form is [wslFixture].
  */
 class WslRule(private val assume: Boolean = true) : ExternalResource() {
   private lateinit var delegate: WslFixture

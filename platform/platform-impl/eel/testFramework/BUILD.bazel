@@ -23,6 +23,8 @@ jvm_library(
         "//platform/platform-impl/eel:ide-impl-wsl",
         "//platform/testFramework",
         "//platform/util",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
     ],
 )
 ### auto-generated section `build intellij.platform.ide.impl.wsl.testFramework` end

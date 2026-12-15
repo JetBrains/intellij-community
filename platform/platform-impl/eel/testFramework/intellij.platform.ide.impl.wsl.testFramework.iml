@@ -14,5 +14,7 @@
     <orderEntry type="module" module-name="intellij.platform.ide.impl.wsl" />
     <orderEntry type="module" module-name="intellij.platform.testFramework" />
     <orderEntry type="module" module-name="intellij.platform.util" />
+    <orderEntry type="module" module-name="intellij.libraries.junit6" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework.junit5" />
   </component>
 </module>

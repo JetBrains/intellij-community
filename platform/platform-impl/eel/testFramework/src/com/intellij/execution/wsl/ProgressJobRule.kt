@@ -9,6 +9,8 @@ import kotlin.time.Duration
 
 /**
  * Sets a [kotlinx.coroutines.Job] into [com.intellij.concurrency.currentThreadContext] for every test.
+ *
+ * The JUnit 6 form is [ProgressJobExtension].
  */
 class ProgressJobRule(private val coroutineTimeout: Duration) : TestRule {
   constructor() : this(Duration.INFINITE)
