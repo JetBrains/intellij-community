@@ -106,7 +106,6 @@ public abstract class VcsVFSListener implements Disposable {
   protected final VcsShowConfirmationOption myAddOption;
   protected final VcsShowConfirmationOption myRemoveOption;
   protected final StateProcessor myProcessor = new StateProcessor();
-  private final ProjectConfigurationFilesProcessorImpl myProjectConfigurationFilesProcessor;
   private final ExternallyAddedFilesProcessorImpl myExternalFilesProcessor;
   private final IgnoreFilesProcessorImpl myIgnoreFilesProcessor;
   private final List<VFileEvent> myEventsToProcess = new SmartList<>();
@@ -427,7 +426,6 @@ public abstract class VcsVFSListener implements Disposable {
     myAddOption = myVcsManager.getStandardConfirmation(VcsConfiguration.StandardConfirmation.ADD, vcs);
     myRemoveOption = myVcsManager.getStandardConfirmation(VcsConfiguration.StandardConfirmation.REMOVE, vcs);
 
-    myProjectConfigurationFilesProcessor = createProjectConfigurationFilesProcessor();
     myExternalFilesProcessor = createExternalFilesProcessor();
     myIgnoreFilesProcessor = createIgnoreFilesProcessor();
 
@@ -438,7 +436,6 @@ public abstract class VcsVFSListener implements Disposable {
     VirtualFileManager.getInstance().addAsyncFileListenerBackgroundable(new MyAsyncVfsListener(), this);
     myProject.getMessageBus().connect(coroutineScope).subscribe(CommandListener.TOPIC, new MyCommandAdapter());
 
-    myProjectConfigurationFilesProcessor.install();
     myExternalFilesProcessor.install(coroutineScope);
     myIgnoreFilesProcessor.install(coroutineScope);
   }
@@ -531,8 +528,6 @@ public abstract class VcsVFSListener implements Disposable {
     VcsShowConfirmationOption.Value addOption = myAddOption.getValue();
     LOG.debug("executeAdd. add-option: ", addOption, ", files to add: ", addedFiles);
     if (addOption == VcsShowConfirmationOption.Value.DO_NOTHING_SILENTLY) return;
-
-    addedFiles = myProjectConfigurationFilesProcessor.filterNotProjectConfigurationFiles(addedFiles);
 
     List<VirtualFile> filesToProcess = selectFilesToAdd(addedFiles);
     if (filesToProcess.isEmpty()) return;
@@ -724,17 +719,6 @@ public abstract class VcsVFSListener implements Disposable {
                                                  });
   }
 
-  @SuppressWarnings("unchecked")
-  private ProjectConfigurationFilesProcessorImpl createProjectConfigurationFilesProcessor() {
-    return new ProjectConfigurationFilesProcessorImpl(myProject,
-                                                      this,
-                                                      myVcs,
-                                                      (files) -> {
-                                                        performAdding((Collection<VirtualFile>)files, emptyMap());
-                                                        return Unit.INSTANCE;
-                                                      });
-  }
-
   private IgnoreFilesProcessorImpl createIgnoreFilesProcessor() {
     return new IgnoreFilesProcessorImpl(myProject, this, myVcs);
   }
@@ -848,7 +832,6 @@ public abstract class VcsVFSListener implements Disposable {
 
   @TestOnly
   protected final void waitForEventsProcessedInTestMode() {
-    myProjectConfigurationFilesProcessor.waitForEventsProcessedInTestMode();
     myIgnoreFilesProcessor.waitForEventsProcessedInTestMode();
   }
 }

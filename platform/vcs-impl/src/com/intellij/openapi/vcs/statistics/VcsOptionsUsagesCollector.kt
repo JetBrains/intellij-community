@@ -11,8 +11,6 @@ import com.intellij.internal.statistic.eventLog.events.EventFields
 import com.intellij.internal.statistic.eventLog.events.EventId1
 import com.intellij.internal.statistic.service.fus.collectors.ProjectUsagesCollector
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vcs.ASKED_SHARE_PROJECT_CONFIGURATION_FILES_PROPERTY
-import com.intellij.openapi.vcs.SHARE_PROJECT_CONFIGURATION_FILES_PROPERTY
 import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vcs.VcsShowConfirmationOption
 import com.intellij.openapi.vcs.ex.ProjectLevelVcsManagerEx
@@ -59,7 +57,6 @@ internal class VcsOptionsUsagesCollector : ProjectUsagesCollector() {
     addBoolIfDiffers(set, conf, confDefault, { it.INCLUDE_TEXT_INTO_SHELF }, INCLUDE_TEXT_INTO_SHELF)
     addBoolIfDiffers(set, conf, confDefault, { it.CHECK_LOCALLY_CHANGED_CONFLICTS_IN_BACKGROUND }, CHECK_CONFLICTS_IN_BACKGROUND)
 
-    addProjectConfigurationFilesActionsStatistics(project, set)
     addIgnoredToExcludeSynchronizerActionsStatistics(project, set)
 
     return set
@@ -67,18 +64,6 @@ internal class VcsOptionsUsagesCollector : ProjectUsagesCollector() {
 
   private fun addIgnoredToExcludeSynchronizerActionsStatistics(project: Project, set: HashSet<MetricEvent>) {
     addBooleanPropertyIfDiffers(project, set, ASKED_MARK_IGNORED_FILES_AS_EXCLUDED_PROPERTY, false, ASKED_ADD_EXTERNAL_FILES)
-  }
-
-  private fun addProjectConfigurationFilesActionsStatistics(project: Project, set: HashSet<MetricEvent>) {
-    //SHARE_PROJECT_CONFIGURATION_FILES_PROPERTY can be set automatically to true without ASKED_SHARE_PROJECT_CONFIGURATION_FILES_PROPERTY
-    //Such case should be filtered in order to check only a user manual interaction.
-    val askedToShare = booleanPropertyIfDiffers(project, ASKED_SHARE_PROJECT_CONFIGURATION_FILES_PROPERTY, false)
-    if (askedToShare != null) {
-      if (!addBooleanPropertyIfDiffers(project, set, SHARE_PROJECT_CONFIGURATION_FILES_PROPERTY, false,
-                                       SHARE_PROJECT_CONFIGURATION_FILES)) {
-        set.add(ASKED_SHARE_PROJECT_CONFIGURATION_FILES.metric(askedToShare))
-      }
-    }
   }
 
   private fun addBooleanPropertyIfDiffers(project: Project, set: HashSet<MetricEvent>,
@@ -96,7 +81,7 @@ internal class VcsOptionsUsagesCollector : ProjectUsagesCollector() {
     return if (value != defaultValue) value else null
   }
 
-  private val GROUP = EventLogGroup("vcs.settings", 8)
+  private val GROUP = EventLogGroup("vcs.settings", 9)
 
   private val CONFIRMATION_OPTION_FIELD = EventFields.Enum<ConfirmationOption>("value")
   private val STANDARD_CONFIRMATION_ADD = GROUP.registerEvent("standard.confirmation.for.add", CONFIRMATION_OPTION_FIELD)
@@ -118,8 +103,6 @@ internal class VcsOptionsUsagesCollector : ProjectUsagesCollector() {
   private val CHECK_CONFLICTS_IN_BACKGROUND = GROUP.registerVarargEvent("check.conflicts.in.background", EventFields.Enabled)
   private val ADD_EXTERNAL_FILES_SILENTLY = GROUP.registerVarargEvent("add.external.files.silently", EventFields.Enabled)
   private val ASKED_ADD_EXTERNAL_FILES = GROUP.registerEvent("asked.add.external.files", EventFields.Enabled)
-  private val SHARE_PROJECT_CONFIGURATION_FILES = GROUP.registerEvent("share.project.configuration.files", EventFields.Enabled)
-  private val ASKED_SHARE_PROJECT_CONFIGURATION_FILES = GROUP.registerEvent("asked.share.project.configuration.files", EventFields.Enabled)
 
   private fun <T> addConfirmationIfDiffers(set: MutableSet<in MetricEvent>,
                                            settingsBean: T,
