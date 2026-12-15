@@ -418,6 +418,11 @@ internal class TerminalOptionsConfigurable(private val project: Project) : Bound
             .bindSelected(optionsProvider::closeSessionOnLogout)
         }
         row {
+          checkBox(message("settings.open.new.tab.in.current.directory"))
+            .bindSelected(optionsProvider::openNewTabInCurrentDirectory)
+            .visibleIf(terminalEngineComboBox.selectedValueIs(TerminalEngine.REWORKED))
+        }
+        row {
           checkBox(message("settings.mouse.reporting"))
             .bindSelected(optionsProvider::mouseReporting)
         }

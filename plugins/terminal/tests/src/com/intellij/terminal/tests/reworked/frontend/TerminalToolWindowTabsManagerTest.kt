@@ -2,6 +2,9 @@
 package com.intellij.terminal.tests.reworked.frontend
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.PlatformDataKeys
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
@@ -11,6 +14,8 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.RegisterToolWindowTask
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.terminal.frontend.action.TerminalNewPredefinedSessionAction
+import com.intellij.terminal.frontend.action.TerminalNewTabAction
 import com.intellij.terminal.frontend.toolwindow.TerminalTabsManagerListener
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTab
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabBuilder
@@ -18,18 +23,25 @@ import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
 import com.intellij.terminal.frontend.toolwindow.getTerminalTab
 import com.intellij.terminal.frontend.toolwindow.impl.TerminalToolWindowTabsManagerImpl
 import com.intellij.terminal.frontend.toolwindow.impl.createTerminalTab
+import com.intellij.terminal.frontend.toolwindow.impl.getNewTabWorkingDirectory
+import com.intellij.terminal.frontend.toolwindow.impl.setPendingTerminalTab
 import com.intellij.terminal.frontend.toolwindow.impl.shouldUseReworkedTerminal
 import com.intellij.terminal.frontend.view.TerminalView
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.allowPersistentSessions
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.setTerminalEngineForTest
+import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.setValueInTest
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
+import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.content.ContentManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
@@ -37,13 +49,18 @@ import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
 import org.jetbrains.plugins.terminal.TerminalEngine
+import org.jetbrains.plugins.terminal.TerminalOptionsProvider
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
+import org.jetbrains.plugins.terminal.settings.impl.TerminalSessionPersistedTab
+import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Answers
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import javax.swing.JPanel
 
 /**
  * Tests the tool-window tab management behavior of [TerminalToolWindowTabsManager]:
@@ -275,14 +292,107 @@ internal class TerminalToolWindowTabsManagerTest {
     }
   }
 
+  @Test
+  fun `a new tab starts in the requested directory of the selected tab that did not start`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    withTerminalToolWindow { toolWindow, manager, _ ->
+      manager.createTestTab(name = "One", workingDirectory = "/tmp/one")
+      manager.createTestTab(name = "Two", workingDirectory = "/tmp/two")
+      toolWindow.contentManager.setSelectedContent(toolWindow.contentManager.contents[0])
+
+      assertThat(getNewTabWorkingDirectory(toolWindow.contentManager)).isEqualTo("/tmp/one")
+    }
+  }
+
+  @Test
+  fun `a new tab starts in the stored directory of the selected pending tab`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    withTerminalToolWindow { toolWindow, _, _ ->
+      val content = createPendingTabContent(workingDirectory = "/tmp/restored")
+      toolWindow.contentManager.addContent(content)
+      toolWindow.contentManager.setSelectedContent(content)
+
+      assertThat(getNewTabWorkingDirectory(toolWindow.contentManager)).isEqualTo("/tmp/restored")
+    }
+  }
+
+  @Test
+  fun `a new tab gets no directory when the option is off`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    TerminalOptionsProvider.instance::openNewTabInCurrentDirectory.setValueInTest(false, disposable)
+    withTerminalToolWindow { toolWindow, manager, _ ->
+      manager.createTestTab(name = "One", workingDirectory = "/tmp/one")
+
+      assertThat(getNewTabWorkingDirectory(toolWindow.contentManager)).isNull()
+    }
+  }
+
+  @Test
+  fun `a new tab gets no directory without a selected tab`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    withTerminalToolWindow { toolWindow, _, _ ->
+      assertThat(getNewTabWorkingDirectory(toolWindow.contentManager)).isNull()
+      assertThat(getNewTabWorkingDirectory(contentManager = null)).isNull()
+    }
+  }
+
+  @Test
+  fun `the + button and the predefined-session dropdown pass the directory of the selected tab`() {
+    setTerminalEngineForTest(TerminalEngine.REWORKED, disposable)
+    val requestedDirectories = Channel<String?>(Channel.UNLIMITED)
+    val builder = mock<TerminalToolWindowTabBuilder>(defaultAnswer = Answers.RETURNS_SELF)
+    // Mockito keeps the last call of each thread. A call of createTabAsync would keep its continuation, and the project leaks.
+    // So the tab creation ends at the requested directory.
+    whenever(builder.workingDirectory(anyOrNull())).thenAnswer {
+      requestedDirectories.trySend(it.getArgument(0))
+      throw CancellationException("The test needs only the requested directory")
+    }
+    val manager = mock<TerminalToolWindowTabsManager> {
+      on { createTabBuilder() } doReturn builder
+    }
+    project.replaceService(TerminalToolWindowTabsManager::class.java, manager, disposable)
+
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      val contentManager = ContentFactory.getInstance().createContentManager(false, project)
+      Disposer.register(disposable, contentManager)
+      val content = createPendingTabContent(workingDirectory = "/tmp/restored")
+      contentManager.addContent(content)
+      contentManager.setSelectedContent(content)
+      val dataContext = SimpleDataContext.builder()
+        .add(CommonDataKeys.PROJECT, project)
+        .add(PlatformDataKeys.TOOL_WINDOW_CONTENT_MANAGER, contentManager)
+        .build()
+      val actions = listOf(
+        TerminalNewTabAction(),
+        TerminalNewPredefinedSessionAction.OpenShellAction("zsh", listOf("/bin/zsh"), icon = null),
+      )
+
+      for (action in actions) {
+        action.actionPerformed(TestActionEvent.createTestEvent(action, dataContext))
+        assertThat(requestedDirectories.receive()).describedAs(action.toString()).isEqualTo("/tmp/restored")
+      }
+    }
+  }
+
+  private fun createPendingTabContent(workingDirectory: String): Content {
+    val content = ContentFactory.getInstance().createContent(JPanel(), "Restored", false)
+    content.setPendingTerminalTab(TerminalSessionPersistedTab(
+      name = "Restored",
+      isUserDefinedName = false,
+      shellCommand = null,
+      workingDirectory = workingDirectory,
+      envVariables = emptyMap(),
+      processType = TerminalProcessType.SHELL,
+    ))
+    return content
+  }
+
   private fun TerminalToolWindowTabsManager.createTestTab(
     name: String? = null,
     addToToolWindow: Boolean = true,
     contentManager: ContentManager? = null,
     emulatorType: TerminalEmulatorType? = null,
+    workingDirectory: String? = null,
   ): TerminalToolWindowTab {
     return createTabBuilder()
       .tabName(name)
+      .workingDirectory(workingDirectory)
       .requestFocus(false)  // Avoid tool window activation in the headless environment
       .deferSessionStartUntilUiShown(true)  // Do not start a real terminal process
       .contentManager(contentManager)

@@ -73,6 +73,9 @@ class TerminalOptionsProvider(internal val coroutineScope: CoroutineScope) : Per
     @ApiStatus.Internal
     var moveCursorOnClick: Boolean = true
 
+    @ApiStatus.Internal
+    var openNewTabInCurrentDirectory: Boolean = true
+
     var myTabName: @Nls String = defaultTabName()
     var myCloseSessionOnLogout: Boolean = true
     var myReportMouse: Boolean = true
@@ -200,6 +203,18 @@ class TerminalOptionsProvider(internal val coroutineScope: CoroutineScope) : Per
     set(value) {
       if (state.moveCursorOnClick != value) {
         state.moveCursorOnClick = value
+        fireSettingsChanged()
+      }
+    }
+
+  /** Whether a new tab of the tool window starts in the current directory of the selected tab. The Classic engine ignores it. */
+  @get:ApiStatus.Experimental
+  @set:ApiStatus.Experimental
+  var openNewTabInCurrentDirectory: Boolean
+    get() = state.openNewTabInCurrentDirectory
+    set(value) {
+      if (state.openNewTabInCurrentDirectory != value) {
+        state.openNewTabInCurrentDirectory = value
         fireSettingsChanged()
       }
     }

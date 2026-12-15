@@ -6,6 +6,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.PlatformDataKeys
+import com.intellij.terminal.frontend.toolwindow.impl.getNewTabWorkingDirectory
 import com.intellij.terminal.frontend.toolwindow.impl.requestOpenTerminalTab
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.terminal.TerminalBundle
@@ -33,9 +34,11 @@ open class TerminalNewTabAction : TerminalPromotedDumbAwareAction() {
 
   override fun actionPerformed(e: AnActionEvent) {
     val project = e.project ?: return
+    val contentManager = e.getData(PlatformDataKeys.TOOL_WINDOW_CONTENT_MANAGER)
     requestOpenTerminalTab(
       project,
-      contentManager = e.getData(PlatformDataKeys.TOOL_WINDOW_CONTENT_MANAGER),
+      workingDirectory = getNewTabWorkingDirectory(contentManager),
+      contentManager = contentManager,
       startupFusInfo = TerminalStartupFusInfo(
         TerminalTabOpeningWay.OPEN_NEW_TAB,
         startTimeMillis = e.inputEvent?.`when` ?: System.currentTimeMillis(),

@@ -3,7 +3,7 @@ package com.intellij.terminal.frontend.view.impl
 
 import com.intellij.openapi.project.Project
 import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
-import com.intellij.terminal.frontend.toolwindow.getTerminalTab
+import com.intellij.terminal.frontend.toolwindow.impl.getTerminalCurrentDirectory
 import com.intellij.terminal.frontend.toolwindow.impl.shouldUseReworkedTerminal
 import com.intellij.toolWindow.ToolWindowSplitContentProvider
 import com.intellij.ui.content.Content
@@ -35,11 +35,8 @@ internal fun createTerminalContentCopy(project: Project, content: Content, openi
 }
 
 private fun createReworkedTerminalContent(project: Project, content: Content, fusInfo: TerminalStartupFusInfo): Content {
-  val originalView = content.getTerminalTab()?.view
-  val currentDirectory = originalView?.workingDirectoryFlow?.value
-
   return TerminalToolWindowTabsManager.getInstance(project).createTabBuilder()
-    .workingDirectory(currentDirectory?.toString())
+    .workingDirectory(getTerminalCurrentDirectory(content))
     .shouldAddToToolWindow(false)
     .startupFusInfo(fusInfo)
     .createTab()
