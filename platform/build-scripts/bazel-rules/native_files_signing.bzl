@@ -13,8 +13,9 @@ the `all` platform before it writes them. The action `SignNativeFiles` keeps the
 signing options key it, and the credentials do not. A Linux tree stays unsigned, under its packing action. The exception
 is a Linux tree of async-profiler: it holds the agents of every platform, see `native_files_signing_for`.
 
-The tool signs a file without a signature and keeps a file with a signature of any signer, as the build scripts do. Each
-signing action also writes the list of the files that it signed. A validation action `CheckNativeFilesSignatures`,
+The Bazel tool signs a file without a valid signature and keeps a file with a valid signature from any signer. The legacy
+build may replace third-party signatures with JetBrains signatures for pre-signed libraries and Windows plugin binaries.
+Each signing action also writes the list of the files that it signed. A validation action `CheckNativeFilesSignatures`,
 which no cache keeps, checks each listed file against the pinned certificates of the signing options, and each other
 signable file for a signature. `native_files_signing_probe` signs a probe file of each OS at each build, so a new
 certificate of the signing service fails the build even when every signed output comes from a cache.

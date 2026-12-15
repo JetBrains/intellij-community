@@ -122,8 +122,8 @@ private fun signAndRepackZipIfMacSignaturesAreMissing(zip: Path, context: BuildC
  * `.dll` file below `lib` and `plugins`, see [signWindowsBinaries]. [signNativesInJar] signs the binaries inside the jars.
  *
  * A macOS home needs it too: a plugin can hold the Windows files of every platform, as async-profiler holds the agent of
- * each remote target. The Bazel export holds the natives as the libraries ship them. It signs the native files of a
- * library in a cached action when its signing setting is on, and [signWindowsBinaries] then keeps them.
+ * each remote target. The legacy Windows builder checks the OS distribution and `bin`, not the complete home. This check
+ * also finds `.exe` and `.dll` files under `lib` and `plugins`, including shared files that legacy can leave unsigned.
  */
 internal fun signWindowsBinariesOutsideBin(home: Path, context: BuildContext) {
   val files = ArrayList<Path>()
@@ -147,7 +147,8 @@ internal fun signWindowsBinariesOutsideBin(home: Path, context: BuildContext) {
 
 /**
  * Signs each Windows PE file of [files] without a valid signature, see [isUnsignedWindowsBinary], and returns the signed
- * files. A file with a valid signature of any signer stays as it is, as the legacy build keeps it outside `bin`.
+ * files. A valid signature from any signer stays as it is. The legacy build may replace third-party signatures for
+ * pre-signed libraries and Windows plugin binaries.
  */
 internal fun signWindowsBinaries(files: Collection<Path>, context: BuildContext): List<Path> {
   val unsigned = files.filter(::isUnsignedWindowsBinary)
