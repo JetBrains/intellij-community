@@ -477,6 +477,93 @@ internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<D
   }.removePrefix("\n")
 }
 
+/**
+ * The `dist_complex_plugin` calls of [calls] with each multi-line argument value that two or more calls state alike
+ * written once, as a private constant before the first call.
+ *
+ * The constant is `_<ARGUMENT>` when the calls share one value of the argument, and `_<ARGUMENT>_<n>` otherwise, with
+ * `n` counting the shared values of the argument from 1 in the order of their first call. A value that only one call
+ * states stays inline, so a call states inline only what differs from the other calls. Every other statement of
+ * [calls] stays as it is. [calls] is the text of [renderDistPluginExecutionCalls], and it must hold no such constant.
+ */
+internal fun shareComplexPluginArguments(calls: String): String {
+  val lines = calls.split('\n')
+  // Each call as the index of its line `dist_complex_plugin(`, and each of its arguments as the name, the value and its line range.
+  class Argument(val name: String, val value: String, val first: Int, val last: Int)
+
+  val parsedCalls = ArrayList<List<Argument>>()
+  var index = 0
+  while (index < lines.size) {
+    if (lines.get(index) != "dist_complex_plugin(") {
+      index++
+      continue
+    }
+    val arguments = ArrayList<Argument>()
+    index++
+    while (lines.get(index) != ")") {
+      val line = lines.get(index)
+      val match = requireNotNull(Regex("^ {4}([a-z_]+) = (.*)$").matchEntire(line)) { "Not an argument line of a call: '$line'" }
+      val name = match.groupValues.get(1)
+      val head = match.groupValues.get(2)
+      if (head.endsWith(",")) {
+        arguments.add(Argument(name, head.removeSuffix(","), index, index))
+        index++
+        continue
+      }
+      val closing = if (head.endsWith("[")) "    ]," else if (head.endsWith("{")) "    }," else error("Not an argument line of a call: '$line'")
+      val first = index
+      while (lines.get(index) != closing) index++
+      val value = (listOf(head) + lines.subList(first + 1, index + 1).map { it.removePrefix("    ") }).joinToString("\n").removeSuffix(",")
+      arguments.add(Argument(name, value, first, index))
+      index++
+    }
+    parsedCalls.add(arguments)
+    index++
+  }
+  // The shared values of each argument in the order of their first call, with the calls that state each one.
+  val owners = LinkedHashMap<String, LinkedHashMap<String, Int>>()
+  for (arguments in parsedCalls) {
+    for (argument in arguments) {
+      if ('\n' in argument.value) {
+        owners.computeIfAbsent(argument.name) { LinkedHashMap() }.merge(argument.value, 1, Int::plus)
+      }
+    }
+  }
+  val constants = LinkedHashMap<Pair<String, String>, String>()
+  for ((name, values) in owners) {
+    val shared = values.filterValues { it > 1 }.keys.toList()
+    for ((ordinal, value) in shared.withIndex()) {
+      constants.put(name to value, "_" + name.uppercase() + if (shared.size == 1) "" else "_${ordinal + 1}")
+    }
+  }
+  if (constants.isEmpty()) {
+    return calls
+  }
+  val replacements = HashMap<Int, Argument>()
+  for (argument in parsedCalls.flatten()) {
+    if (constants.containsKey(argument.name to argument.value)) {
+      replacements.put(argument.first, argument)
+    }
+  }
+  return buildString {
+    for ((key, name) in constants) {
+      append(name).append(" = ").append(key.second).append("\n\n")
+    }
+    var line = 0
+    while (line < lines.size) {
+      val argument = replacements.get(line)
+      if (argument == null) {
+        append(lines.get(line))
+        if (line < lines.size - 1) append('\n')
+        line++
+        continue
+      }
+      append("    ").append(argument.name).append(" = ").append(constants.getValue(argument.name to argument.value)).append(",\n")
+      line = argument.last + 1
+    }
+  }
+}
+
 /** One `dist_complex_plugin` call: its platforms, empty for a neutral chain, its arguments and whether its plan file is folded. */
 private data class RenderedCall(
   val platforms: List<String>,

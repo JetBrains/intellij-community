@@ -374,7 +374,8 @@ private fun renderCrossHalfPackage(
   }
   if (complexPluginCalls != null) {
     append("\n")
-    append(complexPluginCalls)
+    // One plugin per package, so a shared argument constant of the calls cannot clash with another plugin.
+    append(shareComplexPluginArguments(complexPluginCalls))
   }
 }
 
