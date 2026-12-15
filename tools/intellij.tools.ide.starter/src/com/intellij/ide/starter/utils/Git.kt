@@ -570,6 +570,14 @@ object Git {
   }
 
   fun init(workDir: Path, bare: Boolean = false) {
+    init(workDir, bare, objectFormat = "")
+  }
+
+  /**
+   * Creates a Git repository in [workDir]. [objectFormat] is the hash of the object names, such as `sha1` or `sha256`.
+   * An empty [objectFormat] keeps the default of git.
+   */
+  fun init(workDir: Path, bare: Boolean, objectFormat: String) {
     val stdout = ExecOutputRedirect.ToString()
     runGit(
       "git-init",
@@ -578,6 +586,7 @@ object Git {
         add("git")
         add("init")
         if (bare) add("--bare")
+        if (objectFormat.isNotEmpty()) add("--object-format=$objectFormat")
       },
       stdoutRedirect = stdout
     )
