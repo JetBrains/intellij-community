@@ -1,4 +1,4 @@
-// Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.editor.impl.softwrap;
 
 import com.intellij.ide.impl.OpenProjectTask;
@@ -6,6 +6,7 @@ import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.FoldRegion;
+import com.intellij.openapi.editor.Inlay;
 import com.intellij.openapi.editor.SoftWrap;
 import com.intellij.openapi.editor.colors.FontPreferences;
 import com.intellij.openapi.editor.colors.impl.FontPreferencesImpl;
@@ -15,6 +16,7 @@ import com.intellij.openapi.editor.impl.EditorModelFixture;
 import com.intellij.openapi.editor.impl.SoftWrapModelImpl;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.EditorTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -177,6 +179,25 @@ public class SoftWrapTest {
       WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> {
         document.deleteString(deletionStart, deletionStart + "cccc ".length());
         document.insertString(insertionOffset, "xxxx yyyy ");
+      });
+      assertSoftWrapsOfFullRecalculation(editor);
+    });
+  }
+
+  @Test
+  public void testInlayBatchGivesTheSoftWrapsOfAFullRecalculation() {
+    myFixture.runTest(() -> {
+      Editor editor = initWrappedText(WRAPPED_LINE.repeat(WRAPPED_LINE_COUNT), true, false);
+      softWrapOffsets(editor);
+      List<Inlay<?>> inlays = new ArrayList<>();
+      editor.getInlayModel().execute(true, () -> {
+        for (int line = 1; line < WRAPPED_LINE_COUNT; line += 3) {
+          inlays.add(EditorTestUtil.addInlay(editor, WRAPPED_LINE.length() * line + 2, false, 3 * CHAR_WIDTH));
+        }
+      });
+      assertSoftWrapsOfFullRecalculation(editor);
+      editor.getInlayModel().execute(true, () -> {
+        Disposer.dispose(inlays.get(1));
       });
       assertSoftWrapsOfFullRecalculation(editor);
     });

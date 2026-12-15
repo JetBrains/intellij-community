@@ -86,6 +86,8 @@ public final class SoftWrappingEnabledRecalculationManager extends SoftWrapRecal
 
   private boolean myAfterLineEndInlayUpdated;
   private boolean myInlayChangedInBatchMode;
+  private long myInlayBatchDocumentStamp; // the modification stamp of the document at the first inlay change of a batch
+  private final List<Segment> deferredInlays = new ArrayList<>(); // the ranges of the inlays that change in a batch
 
   @ApiStatus.Internal
   public SoftWrappingEnabledRecalculationManager(@NotNull EditorImpl editor,
@@ -123,6 +125,7 @@ public final class SoftWrappingEnabledRecalculationManager extends SoftWrapRecal
       myApplianceManager.reset();
       deferredFoldRegions.clear();
       deferredCustomWraps.clear();
+      deferredInlays.clear();
       myDirty = false;
     }
 
@@ -213,7 +216,11 @@ public final class SoftWrappingEnabledRecalculationManager extends SoftWrapRecal
       return;
     }
     if (myEditor.getInlayModel().isInBatchMode()) {
-      myInlayChangedInBatchMode = true;
+      if (!myInlayChangedInBatchMode) {
+        myInlayChangedInBatchMode = true;
+        myInlayBatchDocumentStamp = myDocument.getModificationStamp();
+      }
+      deferredInlays.add(getRecalculationRange(inlay));
       return;
     }
     if (myEditor.isPurePaintingMode()) {
@@ -227,11 +234,7 @@ public final class SoftWrappingEnabledRecalculationManager extends SoftWrapRecal
         }
         return;
       }
-      int offset = inlay.getOffset();
-      if (inlay.getPlacement() == Inlay.Placement.AFTER_LINE_END) {
-        offset = DocumentUtil.getLineEndOffset(offset, myDocument);
-      }
-      myApplianceManager.recalculate(Collections.singletonList(new TextRange(offset, offset)), "inlay updated");
+      myApplianceManager.recalculate(Collections.singletonList(getRecalculationRange(inlay)), "inlay updated");
     }
   }
 
@@ -277,10 +280,24 @@ public final class SoftWrappingEnabledRecalculationManager extends SoftWrapRecal
   @Override
   public void onBatchModeFinish(@NotNull Editor editor) {
     if (myBulkDocumentUpdateInProgress.getAsBoolean()) return;
-    if (myInlayChangedInBatchMode) {
-      myInlayChangedInBatchMode = false;
-      recalculate("inlay batch mode finished");
+    if (!myInlayChangedInBatchMode) {
+      return;
     }
+    boolean documentChanged = myDocument.getModificationStamp() != myInlayBatchDocumentStamp;
+    List<Segment> ranges = List.copyOf(deferredInlays);
+    if (documentChanged || myDirty || myDocumentUpdateInProgress) {
+      recalculate("inlay batch mode finished");
+    } else if (myEditor.isPurePaintingMode()) {
+      myDirty = true;
+    } else if (myFoldingUpdateInProgress) {
+      deferredFoldRegions.addAll(ranges);
+    } else if (myCustomWrapUpdateInProgress) {
+      deferredCustomWraps.addAll(ranges);
+    } else {
+      myApplianceManager.recalculate(ranges, "inlay batch mode finished");
+    }
+    myInlayChangedInBatchMode = false;
+    deferredInlays.clear();
   }
 
   @Override
@@ -295,6 +312,7 @@ public final class SoftWrappingEnabledRecalculationManager extends SoftWrapRecal
     myApplianceManager.reset();
     deferredFoldRegions.clear();
     deferredCustomWraps.clear();
+    deferredInlays.clear();
   }
 
   @Override
@@ -315,6 +333,7 @@ public final class SoftWrappingEnabledRecalculationManager extends SoftWrapRecal
   public void release() {
     deferredFoldRegions.clear();
     deferredCustomWraps.clear();
+    deferredInlays.clear();
   }
 
   @Override
@@ -329,6 +348,7 @@ public final class SoftWrappingEnabledRecalculationManager extends SoftWrapRecal
     mySoftWrapChangeNotifier.notifySoftWrapsChanged();
     deferredFoldRegions.clear();
     deferredCustomWraps.clear();
+    deferredInlays.clear();
     myApplianceManager.recalculateIfNecessary(reason + " (full recalc)");
   }
 
@@ -396,5 +416,13 @@ public final class SoftWrappingEnabledRecalculationManager extends SoftWrapRecal
     finally {
       deferredCustomWraps.clear();
     }
+  }
+
+  private TextRange getRecalculationRange(Inlay<?> inlay) {
+    int offset = inlay.getOffset();
+    if (inlay.getPlacement() == Inlay.Placement.AFTER_LINE_END) {
+      offset = DocumentUtil.getLineEndOffset(offset, myDocument);
+    }
+    return new TextRange(offset, offset);
   }
 }
