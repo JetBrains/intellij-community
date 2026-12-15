@@ -113,6 +113,7 @@ import org.jetbrains.annotations.NonNls
 import org.jetbrains.idea.maven.MavenVersionAwareSupportExtension
 import org.jetbrains.idea.maven.buildtool.MavenSyncConsole
 import org.jetbrains.idea.maven.dom.MavenDomUtil
+import org.jetbrains.idea.maven.dom.MavenSchemaFiles
 import org.jetbrains.idea.maven.execution.MavenRunnerSettings
 import org.jetbrains.idea.maven.execution.SyncBundle
 import org.jetbrains.idea.maven.model.MavenConstants
@@ -1743,11 +1744,7 @@ object MavenUtil {
     ApplicationInfoImpl.getShadowInstance().getMajorVersion() + "." + ApplicationInfoImpl.getShadowInstance().getMinorVersion()
 
   @JvmStatic
-  fun isPomFileName(fileName: String): Boolean {
-    return fileName == MavenConstants.POM_XML ||
-           fileName.endsWith(".pom") || fileName.startsWith("pom.") ||
-           fileName == MavenConstants.SUPER_POM_4_0_XML
-  }
+  fun isPomFileName(fileName: String): Boolean = MavenSchemaFiles.isPomFileName(fileName)
 
   @JvmStatic
   fun isPotentialPomFile(nameOrPath: String): Boolean {
@@ -2114,14 +2111,5 @@ object MavenUtil {
    * @return inferred modelVersion from xmlns, or null if not inferrable
    */
   @JvmStatic
-  fun inferModelVersionFromNamespace(xmlns: String?): String? {
-    if (xmlns == null) return null
-    val prefix = "http://maven.apache.org/POM/"
-    val prefixHttps = "https://maven.apache.org/POM/"
-    return when {
-      xmlns.startsWith(prefix) -> xmlns.removePrefix(prefix)
-      xmlns.startsWith(prefixHttps) -> xmlns.removePrefix(prefixHttps)
-      else -> null
-    }
-  }
+  fun inferModelVersionFromNamespace(xmlns: String?): String? = MavenSchemaFiles.inferModelVersionFromNamespace(xmlns)
 }

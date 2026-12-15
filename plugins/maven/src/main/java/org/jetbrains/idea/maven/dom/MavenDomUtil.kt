@@ -60,33 +60,13 @@ object MavenDomUtil {
 
   private val FILTERED_RESOURCES_ROOTS_KEY = Key.create<Pair<Long?, MutableSet<VirtualFile?>?>?>("MavenDomUtil.FILTERED_RESOURCES_ROOTS")
 
-  // see http://maven.apache.org/settings.html
-  private val SUBTAGS_IN_SETTINGS_FILE: MutableSet<String?> = ContainerUtil.newHashSet<String?>("localRepository", "interactiveMode",
-                                                                                                "usePluginRegistry", "offline",
-                                                                                                "pluginGroups",
-                                                                                                "servers", "mirrors", "proxies", "profiles",
-                                                                                                "activeProfiles")
   private val XML_TAG_NAME_PATTERN: Pattern = Pattern.compile("(\\S*)\\[(\\d*)\\]\\z")
 
   @JvmStatic
-  fun isMavenFile(file: PsiFile): Boolean {
-    return isProjectFile(file) || isProfilesFile(file) || isSettingsFile(file)
-  }
+  fun isMavenFile(file: PsiFile): Boolean = MavenSchemaFiles.isMavenFile(file)
 
   @JvmStatic
-  fun isProjectFile(file: PsiFile?): Boolean {
-    if (file !is XmlFile) return false
-
-    val rootTag = file.getRootTag()
-    if (rootTag == null || "project" != rootTag.getName()) return false
-
-    val xmlns = rootTag.getAttributeValue("xmlns")
-    if (xmlns != null && xmlns.startsWith("http://maven.apache.org/POM/")) {
-      return true
-    }
-
-    return isPomFileName(file.getName())
-  }
+  fun isProjectFile(file: PsiFile?): Boolean = MavenSchemaFiles.isProjectFile(file)
 
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   @JvmStatic
@@ -115,57 +95,16 @@ object MavenDomUtil {
 
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   @JvmStatic
-  fun getXmlProjectModelVersion(file: PsiFile?): @NlsSafe String? {
-    if (file !is XmlFile) return null
-
-    val rootTag = file.getRootTag()
-    if (rootTag == null || "project" != rootTag.getName()) return null
-
-    return rootTag.getSubTagText("modelVersion") ?: MavenUtil.inferModelVersionFromNamespace(rootTag.getAttributeValue("xmlns"))
-  }
+  fun getXmlProjectModelVersion(file: PsiFile?): @NlsSafe String? = MavenSchemaFiles.getXmlProjectModelVersion(file)
 
   @JvmStatic
-  fun isProfilesFile(file: PsiFile?): Boolean {
-    if (file !is XmlFile) return false
-
-    return MavenConstants.PROFILES_XML == file.getName()
-  }
+  fun isProfilesFile(file: PsiFile?): Boolean = MavenSchemaFiles.isProfilesFile(file)
 
   @JvmStatic
-  fun getXmlSettingsNameSpace(file: PsiFile?): @NlsSafe String? {
-    if (file !is XmlFile) return null
-
-    val rootTag = file.getRootTag()
-    if (rootTag == null || "settings" != rootTag.getName()) return null
-
-    return rootTag.getAttributeValue("xmlns")
-  }
+  fun getXmlSettingsNameSpace(file: PsiFile?): @NlsSafe String? = MavenSchemaFiles.getXmlSettingsNameSpace(file)
 
   @JvmStatic
-  fun isSettingsFile(file: PsiFile?): Boolean {
-    if (file !is XmlFile) return false
-
-    val rootTag = file.getRootTag()
-    if (rootTag == null || "settings" != rootTag.getName()) return false
-
-    val xmlns = rootTag.getAttributeValue("xmlns")
-    if (xmlns != null) {
-      return xmlns.contains("maven")
-    }
-
-    var hasTag = false
-
-    var e = rootTag.getFirstChild()
-    while (e != null) {
-      if (e is XmlTag) {
-        if (SUBTAGS_IN_SETTINGS_FILE.contains(e.getName())) return true
-        hasTag = true
-      }
-      e = e.getNextSibling()
-    }
-
-    return !hasTag
-  }
+  fun isSettingsFile(file: PsiFile?): Boolean = MavenSchemaFiles.isSettingsFile(file)
 
   @JvmStatic
   fun isMavenFile(element: PsiElement): Boolean {

@@ -25,10 +25,9 @@ import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.jetbrains.idea.maven.model.MavenConstants.MODEL_VERSION_4_1_0;
-
 @Service(Service.Level.PROJECT)
 public final class MavenDomElementDescriptorHolder {
+  private static final String MODEL_VERSION_4_1_0 = "4.1.0";
   private static final Logger LOG = Logger.getInstance(MavenDomElementDescriptorHolder.class);
 
   private enum FileKind {
@@ -131,20 +130,20 @@ public final class MavenDomElementDescriptorHolder {
   }
 
   private static @Nullable FileKind getFileKind(PsiFile file) {
-    if (MavenDomUtil.isProjectFile(file)) return getProjectFileKind(file);
-    if (MavenDomUtil.isProfilesFile(file)) return FileKind.PROFILES_FILE;
-    if (MavenDomUtil.isSettingsFile(file)) return getSettingsFileKind(file);
+    if (MavenSchemaFiles.isProjectFile(file)) return getProjectFileKind(file);
+    if (MavenSchemaFiles.isProfilesFile(file)) return FileKind.PROFILES_FILE;
+    if (MavenSchemaFiles.isSettingsFile(file)) return getSettingsFileKind(file);
     return null;
   }
 
   private static @NotNull FileKind getProjectFileKind(PsiFile file) {
-    String modelVersion = MavenDomUtil.getXmlProjectModelVersion(file);
+    String modelVersion = MavenSchemaFiles.getXmlProjectModelVersion(file);
     if (MODEL_VERSION_4_1_0.equals(modelVersion)) return FileKind.PROJECT_FILE_4_1;
     return FileKind.PROJECT_FILE_4_0;
   }
 
   private static @NotNull FileKind getSettingsFileKind(PsiFile file) {
-    String nameSpace = MavenDomUtil.getXmlSettingsNameSpace(file);
+    String nameSpace = MavenSchemaFiles.getXmlSettingsNameSpace(file);
     if (nameSpace == null) return FileKind.SETTINGS_FILE;
     if (nameSpace.contains("1.1.0")) return FileKind.SETTINGS_FILE_1_1;
     if (nameSpace.contains("1.2.0")) return FileKind.SETTINGS_FILE_1_2;
