@@ -3,6 +3,7 @@
 
 package com.intellij.notification.impl
 
+import com.intellij.ide.plugins.DynamicPluginListener
 import com.intellij.notification.impl.ui.NotificationsPanel
 import com.intellij.notification.impl.widget.IdeNotificationArea
 import com.intellij.openapi.Disposable
@@ -17,6 +18,7 @@ import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.ex.ToolWindowEx
 import com.intellij.openapi.wm.ex.ToolWindowManagerListener
+import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.ui.content.ContentFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -28,8 +30,14 @@ internal class NotificationsToolWindowFactory : ToolWindowFactory, DumbAware {
     const val ID: String = "Notifications"
   }
 
-  /** With the status bar popup on, the feed opens in a popup and the tool window has no stripe button. */
-  override fun shouldBeAvailable(project: Project): Boolean = !NotificationsLogPopup.isEnabled()
+  /**
+   * A light process shows a notification as a balloon only, and the tool window stays hidden.
+   * The move out of the light mode makes it available, see [manage]. With the status bar popup on,
+   * the feed opens in a popup and the tool window has no stripe button.
+   */
+  override fun shouldBeAvailable(project: Project): Boolean = available()
+
+  private fun available(): Boolean = !IdeProductMode.isLight && !NotificationsLogPopup.isEnabled()
 
   override suspend fun manage(toolWindow: ToolWindow, toolWindowManager: ToolWindowManager) {
     fun updateIcon() {
@@ -39,11 +47,20 @@ internal class NotificationsToolWindowFactory : ToolWindowFactory, DumbAware {
     }
 
     withContext(Dispatchers.EDT) {
-      ApplicationManager.getApplication().getMessageBus()
-        .connect(this)
-        .subscribe(ApplicationNotificationsModel.STATE_CHANGED, ApplicationNotificationsModel.StateEventListener {
-          updateIcon()
-        })
+      val connection = ApplicationManager.getApplication().getMessageBus().connect(this)
+      connection.subscribe(ApplicationNotificationsModel.STATE_CHANGED, ApplicationNotificationsModel.StateEventListener {
+        updateIcon()
+      })
+      // a move between the light mode and the smart mode is a plugin set change
+      connection.subscribe(DynamicPluginListener.TOPIC, object : DynamicPluginListener {
+        override fun pluginsLoaded() {
+          toolWindow.isAvailable = available()
+        }
+
+        override fun pluginsUnloaded() {
+          toolWindow.isAvailable = available()
+        }
+      })
       updateIcon()
       awaitCancellation()
     }
