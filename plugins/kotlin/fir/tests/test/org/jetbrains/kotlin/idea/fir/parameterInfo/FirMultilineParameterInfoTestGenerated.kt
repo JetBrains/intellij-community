@@ -910,6 +910,12 @@ abstract class FirMultilineParameterInfoTestGenerated {
         }
 
         @Test
+        @TestMetadata("BoundViolation.kt")
+        fun testBoundViolation() {
+            runTest("../../idea/tests/testData/parameterInfo/typeArguments/BoundViolation.kt")
+        }
+
+        @Test
         @TestMetadata("ConflictingWithArgument.kt")
         fun testConflictingWithArgument() {
             runTest("../../idea/tests/testData/parameterInfo/typeArguments/ConflictingWithArgument.kt")
