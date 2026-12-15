@@ -6,6 +6,7 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlImpl
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
+import com.intellij.util.containers.TreeNodeProcessingResult
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -13,6 +14,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 
 class VirtualFileUrlManagerTest {
@@ -139,6 +141,60 @@ class VirtualFileUrlManagerTest {
   }
 
   @Test
+  fun `process children recursively does not create virtual file urls 1`() {
+    val manager = CountingVirtualFileUrlManager()
+    val expectedUrls = listOf(
+      "file:///a",
+      "file:///a/b/c/d",
+    ).map(manager::storeAndGet)
+    val createCalls = manager.createdVirtualFileUrlCount
+    val registeredUrls = manager.getCachedVirtualFileUrls().size
+    assertEquals(expectedUrls.size, registeredUrls)
+    
+    val processedUrls = mutableListOf<VirtualFileUrl>()
+    assertTrue(
+      manager.processChildrenRecursively("file:///a") { url ->
+        processedUrls.add(url)
+        TreeNodeProcessingResult.CONTINUE
+      },
+    )
+    assertEquals(1, processedUrls.size)
+    assertEquals("file:///a/b/c/d", processedUrls.single().url)
+    assertEquals(createCalls, manager.createdVirtualFileUrlCount)
+    assertEquals(registeredUrls, manager.getCachedVirtualFileUrls().size)
+    assertNull(manager.get("file:///a/b"))
+    assertNull(manager.get("file:///a/b/c"))
+  }
+
+  @Test
+  fun `process children recursively does not create virtual file urls 2`() {
+    val manager = CountingVirtualFileUrlManager()
+    val expectedUrls = listOf(
+      "file:///a",
+      "file:///a/b",
+      "file:///a/b/c/d",
+    ).map(manager::storeAndGet)
+    val createCalls = manager.createdVirtualFileUrlCount
+    val registeredUrls = manager.getCachedVirtualFileUrls().size
+    assertEquals(expectedUrls.size, registeredUrls)
+
+    val processedUrls = mutableListOf<VirtualFileUrl>()
+    assertTrue(
+      manager.processChildrenRecursively("file:///a") { url ->
+        processedUrls.add(url)
+        TreeNodeProcessingResult.CONTINUE
+      },
+    )
+    assertEquals(2, processedUrls.size)
+    val processedUrlsSet = processedUrls.map { it.url }.toSet()
+    assertTrue("file:///a/b/c/d" in processedUrlsSet)
+    assertTrue("file:///a/b" in processedUrlsSet)
+    assertEquals(createCalls, manager.createdVirtualFileUrlCount)
+    assertEquals(registeredUrls, manager.getCachedVirtualFileUrls().size)
+    assertNull(manager.get("file:///a/b/c"))
+  }
+
+  @Test
   fun `different nodes can have the same url and must stay different`() {
     // The two empty segments of "/" both have the URL "/". Therefore, equality that uses only getUrl() is not correct.
     val slash = virtualFileManager.storeAndGet("/")
@@ -153,6 +209,16 @@ class VirtualFileUrlManagerTest {
   private class FactoryTrackingVirtualFileUrlManager : VirtualFileUrlManagerImpl() {
     override fun createVirtualFileUrl(name: String, manager: VirtualFileUrlManagerImpl, parent: VirtualFileUrl?): VirtualFileUrl {
       return FactoryTrackingVirtualFileUrl(name, manager, parent as VirtualFileUrlImpl?)
+    }
+  }
+
+  private class CountingVirtualFileUrlManager : VirtualFileUrlManagerImpl() {
+    var createdVirtualFileUrlCount = 0
+      private set
+
+    override fun createVirtualFileUrl(name: String, manager: VirtualFileUrlManagerImpl, parent: VirtualFileUrl?): VirtualFileUrl {
+      createdVirtualFileUrlCount++
+      return super.createVirtualFileUrl(name, manager, parent)
     }
   }
 
