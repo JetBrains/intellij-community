@@ -68,6 +68,45 @@ class Zip64ExtraFieldTest {
     }
   }
 
+  // a field shorter than three values holds only the values whose central directory counterparts are 0xFFFFFFFF
+  @Test
+  fun `central directory field with header offset only`() {
+    val entry = readCentralDirectoryEntry(size = 5, compressedSize = 3, headerOffset = 0xFFFFFFFFL, zip64Values = longs(4294967312))
+
+    assertEquals(5, entry.size)
+    assertEquals(3, entry.compressedSize)
+    assertEquals(4294967312, entry.headerOffset)
+  }
+
+  // IJPL-263802: org.aspectj:aspectjweaver:1.8.8 has 16-byte zip64 fields next to central directory values that do not overflow
+  @Test
+  fun `central directory field ignored when no central directory value overflows`() {
+    val entry = readCentralDirectoryEntry(size = 23384, compressedSize = 10057, headerOffset = 214637, zip64Values = longs(1, 2))
+
+    assertEquals(23384, entry.size)
+    assertEquals(10057, entry.compressedSize)
+    assertEquals(214637, entry.headerOffset)
+  }
+
+  // JBZipOutputStream writes all three values, while the central directory keeps the sizes and caps the header offset at 0xFFFFFFFF
+  @Test
+  fun `central directory field with all three values when only header offset overflows`() {
+    val entry = readCentralDirectoryEntry(size = 5, compressedSize = 3, headerOffset = 0xFFFFFFFFL, zip64Values = longs(5, 3, 4294967312))
+
+    assertEquals(5, entry.size)
+    assertEquals(3, entry.compressedSize)
+    assertEquals(4294967312, entry.headerOffset)
+  }
+
+  private fun readCentralDirectoryEntry(size: Long, compressedSize: Long, headerOffset: Long, zip64Values: ByteArray): JBZipEntry {
+    val entry = JBZipEntry(null)
+    entry.size = size
+    entry.compressedSize = compressedSize
+    entry.headerOffset = headerOffset
+    entry.readExtraFromCentralDirectoryBytes(le(4 + zip64Values.size).putShort(0x0001).putShort(zip64Values.size.toShort()).put(zip64Values).array())
+    return entry
+  }
+
   private fun le(size: Int): ByteBuffer = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
 
   private fun longs(vararg values: Long): ByteArray {

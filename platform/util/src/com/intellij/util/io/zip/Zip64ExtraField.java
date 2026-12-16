@@ -88,22 +88,35 @@ public final class Zip64ExtraField implements JBZipExtraField {
   public void parseFromCentralDirectoryData(final byte @NotNull [] buffer, int offset,
                                             final int length)
     throws ZipException {
-    // the field holds only the values whose central directory counterparts overflow, so it may be shorter than three values
+    parseFromCentralDirectoryData(buffer, offset, length, true, true, true);
+  }
+
+  /**
+   * Reads the values in the spec order: size, compressed size, header offset.
+   * A field with room for all three values holds them all (the spec case when all three overflow, and what {@link JBZipOutputStream} writes).
+   * A shorter field holds only the values whose central directory counterparts are {@code 0xFFFFFFFF}, as the {@code has*} flags tell.
+   */
+  void parseFromCentralDirectoryData(final byte @NotNull [] buffer, int offset, final int length,
+                                     boolean hasSize, boolean hasCompressedSize, boolean hasHeaderOffset) {
+    if (length >= 3 * DWORD) {
+      hasSize = hasCompressedSize = hasHeaderOffset = true;
+    }
     int remaining = length;
-    if (remaining >= DWORD) {
+    if (hasSize && remaining >= DWORD) {
       mySize = new ZipUInt64(buffer, offset);
       offset += DWORD;
       remaining -= DWORD;
     }
-    if (remaining >= DWORD) {
+    if (hasCompressedSize && remaining >= DWORD) {
       myCompressedSize = new ZipUInt64(buffer, offset);
       offset += DWORD;
       remaining -= DWORD;
     }
-    if (remaining >= DWORD) {
+    if (hasHeaderOffset && remaining >= DWORD) {
       myHeaderOffset = new ZipUInt64(buffer, offset);
     }
   }
+
   /**
    * The uncompressed size stored in this extra field.
    * @return The uncompressed size stored in this extra field.

@@ -39,6 +39,7 @@ public class JBZipEntry {
   private static final int PLATFORM_FAT = 0;
   private static final int SHORT_MASK = 0xFFFF;
   private static final int SHORT_SHIFT = 16;
+  private static final long ZIP64_MAGIC_VALUE = 0xFFFFFFFFL;
 
   private volatile long time = -1;     // modification time (in DOS time)
   private volatile long crc = -1;      // crc-32 of entry data
@@ -534,15 +535,20 @@ public class JBZipEntry {
     UnsyncByteArrayInputStream stream = new UnsyncByteArrayInputStream(extraBytes);
     while (stream.available() > 0) {
       ZipShort headerId = new ZipShort(stream.readShortLittleEndian());
+      int length = stream.readShortLittleEndian();
+      byte[] data = readNBytes(stream, length);
       JBZipExtraField field;
       if (headerId.equals(Zip64ExtraField.HEADER_ID)) {
-        field = new Zip64ExtraField();
+        Zip64ExtraField zip64ExtraField = new Zip64ExtraField();
+        // the zip64 field holds only the values whose central directory counterparts are 0xFFFFFFFF
+        zip64ExtraField.parseFromCentralDirectoryData(data, 0, length, size == ZIP64_MAGIC_VALUE, csize == ZIP64_MAGIC_VALUE,
+                                                      headerOffset == ZIP64_MAGIC_VALUE);
+        field = zip64ExtraField;
       }
       else {
         field = new UnrecognizedExtraField(headerId);
+        field.parseFromCentralDirectoryData(data, 0, length);
       }
-      int length = stream.readShortLittleEndian();
-      field.parseFromCentralDirectoryData(readNBytes(stream, length), 0, length);
       addExtra(field);
       if (field instanceof Zip64ExtraField) {
         Zip64ExtraField zip64ExtraField = (Zip64ExtraField)field;
