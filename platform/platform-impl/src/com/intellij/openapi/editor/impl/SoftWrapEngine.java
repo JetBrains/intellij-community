@@ -328,10 +328,10 @@ public final class SoftWrapEngine {
       if (lastSoftWrap == null) {
         if (nonWhitespaceStartOffset >= 0 && nonWhitespaceStartOffset < wrapOffset) {
           indentInColumns += myEditor.offsetToLogicalPosition(nonWhitespaceStartOffset).column;
-          indentInPixels += nonWhitespaceStartX;
+          indentInPixels += (int)nonWhitespaceStartX;
         }
         indentInColumns += myRelativeIndent;
-        indentInPixels += myRelativeIndent * myViewSnapshot.plainSpaceWidth();
+        indentInPixels += (int)(myRelativeIndent * myViewSnapshot.plainSpaceWidth());
       }
       else {
         indentInColumns = lastSoftWrap.getIndentInColumns();
