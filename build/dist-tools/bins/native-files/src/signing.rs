@@ -11,6 +11,7 @@ use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, bail};
@@ -262,10 +263,16 @@ struct Staging {
 impl Staging {
     /// Creates a new directory in the temporary directory of the system. An action that signs runs without the sandbox,
     /// so the directory stays outside the output tree of Bazel.
+    ///
+    /// The name holds the process, the time and a counter of the process. The clock of macOS counts microseconds, so the
+    /// counter keeps two directories of one process apart. The creation fails when the directory exists.
     fn create() -> anyhow::Result<Self> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_nanos());
-        let path = std::env::temp_dir().join(format!("native-files-sign-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&path).with_context(|| format!("cannot create {}", path.display()))?;
+        let index = NEXT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("native-files-sign-{}-{nanos}-{index}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        fs::create_dir(&path).with_context(|| format!("cannot create {}", path.display()))?;
         Ok(Self { path })
     }
 }
