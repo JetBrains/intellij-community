@@ -80,7 +80,6 @@ jvm_library(
         "//platform/util/jdom",
         "//platform/util-rt",
         "//platform/util:util-ui",
-        "//platform/vcs-api:vcs",
         "//platform/workspace/jps",
         "//platform/forms_rt:java-guiForms-rt",
         "//RegExpSupport:regexp",
