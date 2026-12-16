@@ -6,12 +6,16 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.DocumentListener;
 import com.intellij.openapi.editor.impl.event.DocumentEventImpl;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.StressTestApplication;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.Random;
 
-public class LineNumberBeforeUpdateStressTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@StressTestApplication
+public class LineNumberBeforeUpdateStressTest {
   private static final Logger LOG = Logger.getInstance(LineNumberBeforeUpdateStressTest.class);
 
   private static final int ITERATIONS = 10_000;
@@ -24,6 +28,7 @@ public class LineNumberBeforeUpdateStressTest extends LightPlatformTestCase {
     setSeed(mySeed = SEED_OVERRIDE == null ? nextLong() : SEED_OVERRIDE);
   }};
 
+  @Test
   public void testRandomUpdates() {
     LOG.debug("Seed is " + mySeed);
     int i = 0;
@@ -69,7 +74,7 @@ public class LineNumberBeforeUpdateStressTest extends LightPlatformTestCase {
     @Override
     public void documentChanged(@NotNull DocumentEvent event) {
       for (int i = 0; i < expectedResults.length; i++) {
-        assertEquals("Wrong result for offset " + i, expectedResults[i], ((DocumentEventImpl)event).getLineNumberBeforeUpdate(i));
+        assertEquals(expectedResults[i], ((DocumentEventImpl)event).getLineNumberBeforeUpdate(i), "Wrong result for offset " + i);
       }
     }
   }
