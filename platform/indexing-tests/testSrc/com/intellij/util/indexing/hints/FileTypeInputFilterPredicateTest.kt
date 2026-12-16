@@ -2,44 +2,41 @@ package com.intellij.util.indexing.hints
 
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.vfs.VfsUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.ThreeState
 import com.intellij.util.indexing.IndexedFileImpl
-import org.junit.Assert
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class FileTypeInputFilterPredicateTest {
 
-  @JvmField
-  @Rule
-  val tempDir = TemporaryDirectory()
+  private val tempDir = tempPathFixture()
 
   companion object {
-    @ClassRule
-    @JvmField
-    val p: ProjectRule = ProjectRule(true, false, null)
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
   @Test
   fun acceptNothing() {
     val hint = FileTypeInputFilterPredicate { false }
-    Assert.assertEquals(ThreeState.NO, hint.acceptFileType(PlainTextFileType.INSTANCE))
+    assertEquals(ThreeState.NO, hint.acceptFileType(PlainTextFileType.INSTANCE))
   }
 
   @Test
   fun acceptFileTypeConstructor() {
     val hint = FileTypeInputFilterPredicate(PlainTextFileType.INSTANCE)
-    Assert.assertEquals(ThreeState.YES, hint.acceptFileType(PlainTextFileType.INSTANCE))
-    Assert.assertEquals(ThreeState.NO, hint.acceptFileType(FakeFileType.INSTANCE))
+    assertEquals(ThreeState.YES, hint.acceptFileType(PlainTextFileType.INSTANCE))
+    assertEquals(ThreeState.NO, hint.acceptFileType(FakeFileType.INSTANCE))
   }
 
   @Test
   fun testHitFallbackForDirectory() {
     val hint = FileTypeInputFilterPredicate(PlainTextFileType.INSTANCE)
-    val someDir = VfsUtil.findFile(tempDir.createDir(), true)!!
-    Assert.assertFalse(hint.slowPathIfFileTypeHintUnsure(IndexedFileImpl(someDir, p.project)))
+    val someDir = VfsUtil.findFile(tempDir.get(), true)!!
+    assertFalse(hint.slowPathIfFileTypeHintUnsure(IndexedFileImpl(someDir, projectFixture.get())))
   }
 }
