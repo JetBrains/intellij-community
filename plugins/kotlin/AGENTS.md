@@ -1,5 +1,10 @@
 # Kotlin Plugin
 
+## Analysis API
+
+Before you write or change code that uses the Analysis API, read [Code insight: Deprecated Analysis API](docs/fir-ide/architecture/code-insights.md#deprecated-analysis-api).
+Do not add a call to a deprecated Analysis API.
+
 ## Inspections
 
 Before you write, change, or review an inspection, read [Code insight: Inspections](docs/fir-ide/architecture/code-insights.md#inspections).

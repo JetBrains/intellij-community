@@ -1,5 +1,13 @@
 # Code insight
 
+## Deprecated Analysis API
+
+These rules apply to each kind of code insight: intentions, inspections, quick fixes, completion, and shared utilities.
+
+- Do not add a call to a deprecated Analysis API. Use the replacement that the `@Deprecated` message names.
+- When you change code that has such a call, move it to the replacement in a separate commit.
+  Keep the old call when the replacement changes the behavior, and tell the reviewer the reason.
+
 ## Intentions
 
 Intentions are actions that a user can apply to change code, like specifying a variable type or adding an argument name, and so on.
