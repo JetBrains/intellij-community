@@ -5,6 +5,8 @@ package com.intellij.psi.impl.source.tree
 
 import com.intellij.lang.ASTFactory
 import com.intellij.lang.ASTNode
+import com.intellij.lexer.Lexer
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.tree.IReparseableLeafElementType
 import org.jetbrains.annotations.ApiStatus
 
@@ -103,4 +105,43 @@ fun reparseLeafWithLexerCheck(
   val suffix = nextTokenText(leaf, suffixLookahead, tokenNode)
   if (!check(previousTokens, suffix)) return null
   return copyLeafWithText(leaf, newText)
+}
+
+/**
+ * Checks that [lexer] reads the text of [node], with [newText] in place of [leaf], as the leaves of [node] up to the leaf,
+ * and [newText] as one token of the type of [leaf].
+ * The check compares the type and the end of each token with the leaf of the tree.
+ * It skips the comparison for a leaf that [skip] accepts, for example a whitespace leaf whose type differs from the token type of the lexer.
+ * The lexer reads one token for each leaf, also for a skipped leaf.
+ *
+ * Use this check for a lexer with a state, when the lexer starts in its initial state at the start of [node].
+ * The check does not lex the text after the leaf. So the tokens after the leaf must not depend on the text of the leaf.
+ * The cost of the check grows with the length of [node], so take the smallest such node.
+ */
+@JvmOverloads
+fun canReplaceLeafInNode(
+  lexer: Lexer,
+  node: ASTNode,
+  leaf: ASTNode,
+  newText: CharSequence,
+  skip: (ASTNode) -> Boolean = { false },
+): Boolean {
+  if (newText.isEmpty()) return false
+  val nodeStart = node.startOffset
+  val leafStart = leaf.startOffset - nodeStart
+  val text = StringUtil.replaceSubSequence(node.chars, leafStart, leafStart + leaf.textLength, newText)
+  lexer.start(text)
+  var current = TreeUtil.findFirstLeaf(node)
+  while (current != null) {
+    if (current === leaf) {
+      return lexer.tokenType === leaf.elementType && lexer.tokenEnd == leafStart + newText.length
+    }
+    if (!skip(current)) {
+      if (lexer.tokenType !== current.elementType) return false
+      if (lexer.tokenEnd != current.startOffset - nodeStart + current.textLength) return false
+    }
+    current = TreeUtil.nextLeaf(current)
+    lexer.advance()
+  }
+  return false
 }
