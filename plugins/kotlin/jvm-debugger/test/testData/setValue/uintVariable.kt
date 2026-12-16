@@ -6,3 +6,5 @@ fun main() {
     //Breakpoint!
     println(u)
 }
+
+// SHOW_KOTLIN_VARIABLES

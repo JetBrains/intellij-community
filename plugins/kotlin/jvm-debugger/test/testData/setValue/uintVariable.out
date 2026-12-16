@@ -2,9 +2,10 @@ LineBreakpoint created at uintVariable.kt:7
 Run Java
 Connected to the target VM
 uintVariable.kt:7
-no variable u
+Compile bytecode for (5u) as Any?
+SET_VALUE u = 5u: ok
 KotlinStackFrame (uintVariable.kt:7)
-    JavaValue[local] $v$c$kotlin$_UInt$$u: int = 1
+    JavaValue[local] u: kotlin.UInt = 5 (uintVariable.kt:5)
 Disconnected from the target VM
 
 Process finished with exit code 0
