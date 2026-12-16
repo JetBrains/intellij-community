@@ -22,7 +22,7 @@ interface IdeProductMode {
 
     /**
      * Returns `true` if this process is running in a frontend mode (JetBrains Client).
-     * It may be connected to either a remote development host or CodeWithMe session.
+     * It may be connected to a remote development host.
      * Use [com.intellij.platform.frontend.split.FrontendProcessInfo] to determine the actual connection type.
      */
     @JvmStatic
