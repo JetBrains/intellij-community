@@ -26,6 +26,7 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.psi.PsiFileFactory
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.fixtures.EditorHintFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.ComponentUtil
@@ -274,6 +275,8 @@ internal class CodeFloatingToolbarTest {
     // As in production, the toolbar coroutines do not run inside the EDT events that resume them.
     val toolbarScope = childScope("CodeFloatingToolbar", StandardTestDispatcher(scheduler))
     try {
+      // The fixture makes the hint manager see the shown hint as visible, because the hint popup does not show in a headless run.
+      EditorHintFixture(testDisposable)
       val actionGroupId = "Test.Floating.CodeToolbar"
       val extractGroup = RefactorDropdownActionGroup().apply {
         isPopup = true
