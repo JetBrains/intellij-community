@@ -86,6 +86,12 @@ class RuntimeVarsTypeRenderersTest(unittest.TestCase):
 
         self.assertTrue(variables["a"]["value"].startswith("Unable to evaluate: "), variables["a"]["value"])
 
+    def test_expression_with_backslashes_is_kept(self):
+        expression = "'%s\\\"' % (self,) + '\\n' + '-\\t-'"
+        runtime_vars.set_user_type_renderers(_renderer_message(("builtins.int", "builtins.int", "int", False, expression)))
+
+        self.assertEqual('42"\n-\t-', self.frame_variables()["a"]["value"])
+
     def test_evaluate_applies_the_renderer(self):
         runtime_vars.set_user_type_renderers(_renderer_message(("builtins.int", "builtins.int", "int", False, "hex(self)")))
 
