@@ -36,7 +36,8 @@ import java.awt.Component
  * selected tab becomes the active project of the frame. That change comes after the selection, not in the same call.
  *
  * When the tabs of two projects show the same title in one splitters, each tab with a project name gets the name of its
- * project before the title. A tab with no project name keeps its title.
+ * project before the title. A tab with no project name keeps its title. A product can show the name in another way, see
+ * [EditorTabQualifierPresentation].
  *
  * A tooltip names the project of a tab in a workspace with member projects, except for a hidden guest.
  *

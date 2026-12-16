@@ -55,6 +55,7 @@ import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManagerOf
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.fileEditor.workspace.impl.setBaseTabTitle
+import com.intellij.openapi.fileEditor.workspace.impl.setTabTextAttributes
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManagerListener
 import com.intellij.openapi.keymap.KeymapUtil
@@ -1930,10 +1931,7 @@ fun setupFileTab(
         StartupUiGate.awaitEditorsShown()
         val (foregroundColor, attributes) = tabColorTask.await()
         withContext(Dispatchers.EDT) {
-          tab.setDefaultForegroundAndAttributes(
-            foregroundColor = foregroundColor,
-            attributes = attributes,
-          )
+          setTabTextAttributes(tab = tab, foregroundColor = foregroundColor, attributes = attributes)
         }
       }
 

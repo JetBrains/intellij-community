@@ -1,70 +1,64 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor.impl
 
-import com.intellij.lang.LangBundle
-import com.intellij.openapi.fileEditor.workspace.impl.qualifyTabTitles
-import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.openapi.fileEditor.workspace.impl.tabTitleQualifiers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-@TestApplication
 internal class EditorTabTitleQualifierTest {
   @Test
-  fun `unique titles stay`() {
+  fun `unique titles get no qualifier`() {
     val tabs = listOf(Tab("Main.kt", "app"), Tab("Util.kt", "lib"))
 
-    assertThat(qualify(tabs)).containsExactly("Main.kt", "Util.kt")
+    assertThat(qualifiers(tabs)).containsExactly(null, null)
   }
 
   @Test
   fun `one title of two projects gives the project names`() {
     val tabs = listOf(Tab("Main.kt", "app"), Tab("Main.kt", "lib"))
 
-    assertThat(qualify(tabs)).containsExactly(qualified("app"), qualified("lib"))
+    assertThat(qualifiers(tabs)).containsExactly("app", "lib")
   }
 
   @Test
-  fun `a tab with no project name keeps its title when another project shares it`() {
+  fun `a tab with no project name gets no qualifier when another project shares its title`() {
     val tabs = listOf(Tab("Main.kt", "files", projectName = null), Tab("Main.kt", "app"))
 
-    assertThat(qualify(tabs)).containsExactly("Main.kt", qualified("app"))
+    assertThat(qualifiers(tabs)).containsExactly(null, "app")
   }
 
   @Test
-  fun `one title of one project stays`() {
+  fun `one title of one project gets no qualifier`() {
     val tabs = listOf(Tab("Main.kt", "app"), Tab("Main.kt", "app"))
 
-    assertThat(qualify(tabs)).containsExactly("Main.kt", "Main.kt")
+    assertThat(qualifiers(tabs)).containsExactly(null, null)
   }
 
   @Test
   fun `two tabs of one project and one of another project are all qualified`() {
     val tabs = listOf(Tab("Main.kt", "app"), Tab("Main.kt", "app"), Tab("Main.kt", "lib"))
 
-    assertThat(qualify(tabs)).containsExactly(qualified("app"), qualified("app"), qualified("lib"))
+    assertThat(qualifiers(tabs)).containsExactly("app", "app", "lib")
   }
 
   @Test
-  fun `the tabs keep the base title after the tab of the other project leaves`() {
+  fun `the tabs lose the qualifier after the tab of the other project leaves`() {
     val tabs = listOf(Tab("Main.kt", "app"), Tab("Main.kt", "app"), Tab("Main.kt", "lib"))
-    assertThat(qualify(tabs)).containsExactly(qualified("app"), qualified("app"), qualified("lib"))
+    assertThat(qualifiers(tabs)).containsExactly("app", "app", "lib")
 
-    assertThat(qualify(tabs.filter { it.project != "lib" })).containsExactly("Main.kt", "Main.kt")
+    assertThat(qualifiers(tabs.filter { it.project != "lib" })).containsExactly(null, null)
   }
 
   @Test
-  fun `the qualified text is the text of the bundle`() {
-    val tabs = listOf(Tab("Main.kt", "app"), Tab("Main.kt", "lib"))
+  fun `only the tabs of the shared title are qualified`() {
+    val tabs = listOf(Tab("Main.kt", "app"), Tab("Util.kt", "app"), Tab("Main.kt", "lib"))
 
-    assertThat(qualify(tabs).first()).isEqualTo(LangBundle.message("editor.tab.title.qualified", "app", "Main.kt"))
-    assertThat(qualify(tabs).first()).isEqualTo("app: Main.kt")
+    assertThat(qualifiers(tabs)).containsExactly("app", null, "lib")
   }
 
-  private fun qualified(project: String): String = LangBundle.message("editor.tab.title.qualified", project, "Main.kt")
-
-  private fun qualify(tabs: List<Tab>): List<String> {
-    val texts = qualifyTabTitles(tabs, baseTitle = { it.title }, projectKey = { it.project }, projectName = { it.projectName })
-    return tabs.map { texts.getValue(it) }
+  private fun qualifiers(tabs: List<Tab>): List<String?> {
+    val qualifiers = tabTitleQualifiers(tabs, baseTitle = { it.title }, projectKey = { it.project }, projectName = { it.projectName })
+    return tabs.map { qualifiers.getValue(it) }
   }
 
   /** A tab with no identity of a value, so two tabs with one title and one project stay two keys of the map. */

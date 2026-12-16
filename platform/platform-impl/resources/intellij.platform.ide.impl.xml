@@ -154,6 +154,9 @@
     <extensionPoint qualifiedName="com.intellij.editorTabPreCloseCheck"
                     interface="com.intellij.openapi.fileEditor.impl.EditorTabPreCloseCheck"
                     dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.editorTabQualifierPresentation"
+                    interface="com.intellij.openapi.fileEditor.workspace.EditorTabQualifierPresentation"
+                    dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.editorEmptyTextProvider"
                     interface="com.intellij.openapi.fileEditor.impl.EditorEmptyTextProvider"
                     dynamic="true"/>
