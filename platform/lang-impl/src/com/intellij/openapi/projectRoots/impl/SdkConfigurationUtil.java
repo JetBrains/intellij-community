@@ -7,7 +7,7 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder;
+import com.intellij.openapi.fileChooser.FileChooserBuilder;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.progress.ProcessCanceledException;
@@ -480,7 +480,7 @@ public final class SdkConfigurationUtil {
     catch (InterruptedException | ExecutionException | TimeoutException ignored) {
     }
 
-    var chooserBuilder = new NioFileChooserBuilder(sdkType.getHomeChooserDescriptor()).withEnvironmentRestricted(true);
+    var chooserBuilder = new FileChooserBuilder(sdkType.getHomeChooserDescriptor()).withEnvironmentRestricted(true);
     if (OS.CURRENT == OS.OHOS && suggestedSdkRoot != null) {
       chooserBuilder.withPathRoots(suggestedSdkRoot).withShowFileSystemRoots(false);
     }

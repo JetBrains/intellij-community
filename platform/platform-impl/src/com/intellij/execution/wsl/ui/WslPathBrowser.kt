@@ -5,7 +5,7 @@ import com.intellij.execution.wsl.WSLDistribution
 import com.intellij.ide.IdeBundle
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder
+import com.intellij.openapi.fileChooser.FileChooserBuilder
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.platform.eel.impl.local.listWindowsLocalDriveRoots
@@ -44,7 +44,7 @@ fun browseWslPath(
   val toSelect = runWithModalProgressBlocking(ModalTaskOwner.component(parent), IdeBundle.message("wsl.path.browser.progress")) {
     findNearestExistingWindowsPath(distro, linuxPathText) ?: distro.getUNCRootPath()
   }
-  val chosen = NioFileChooserBuilder(descriptor)
+  val chosen = FileChooserBuilder(descriptor)
     .withPathRoots(roots)
     .chooseFiles(ProjectManager.getInstance().defaultProject, toSelect, parent)
   val linuxPath = chosen.firstOrNull()?.let { distro.getWslPath(it) } ?: return

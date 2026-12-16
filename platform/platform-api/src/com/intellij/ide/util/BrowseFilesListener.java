@@ -3,7 +3,7 @@ package com.intellij.ide.util;
 
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder;
+import com.intellij.openapi.fileChooser.FileChooserBuilder;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -89,7 +89,7 @@ public class BrowseFilesListener implements ActionListener {
 
   @Override
   public void actionPerformed(ActionEvent e ) {
-    var builder = new NioFileChooserBuilder(myChooserDescriptor);
+    var builder = new FileChooserBuilder(myChooserDescriptor);
     if (myTitle != null) {
       builder.withTitle(myTitle);
     }

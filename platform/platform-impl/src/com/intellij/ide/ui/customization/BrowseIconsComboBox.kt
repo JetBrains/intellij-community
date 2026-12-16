@@ -11,7 +11,7 @@ import com.intellij.openapi.actionSystem.CustomShortcutSet
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.thisLogger
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder
+import com.intellij.openapi.fileChooser.FileChooserBuilder
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.ui.ComboBox
@@ -216,7 +216,7 @@ internal class BrowseIconsComboBox(private val customActionsSchema: CustomAction
     val toSelect = currentIconPath?.let { path ->
       runCatching { Path.of(path) }.getOrNull()?.takeIf { it.isAbsolute }
     }
-    val iconFile = NioFileChooserBuilder()
+    val iconFile = FileChooserBuilder()
       .withExtensionFilter(IdeBundle.message("icon.file.filter.label"), "svg", "png")
       .withEnvironmentRestricted(true)
       .withTitle(IdeBundle.message("title.browse.icon"))

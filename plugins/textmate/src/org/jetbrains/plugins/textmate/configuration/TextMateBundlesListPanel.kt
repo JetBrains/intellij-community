@@ -5,7 +5,7 @@ import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationNamesInfo
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder
+import com.intellij.openapi.fileChooser.FileChooserBuilder
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.ui.MessageDialogBuilder.Companion.yesNo
 import com.intellij.openapi.ui.Messages
@@ -96,7 +96,7 @@ class TextMateBundlesListPanel : Disposable {
               val pathToSelect = PropertiesComponent.getInstance().getValue(TEXTMATE_LAST_ADDED_BUNDLE)?.let { lastAddedBundlePath ->
                 NioFiles.toPath(lastAddedBundlePath)?.takeIf { Files.exists(it) }
               }
-              val bundleDirectories = NioFileChooserBuilder(FileChooserDescriptorFactory.createMultipleFoldersDescriptor())
+              val bundleDirectories = FileChooserBuilder(FileChooserDescriptorFactory.createMultipleFoldersDescriptor())
                 .chooseFiles(null, pathToSelect, myBundlesList)
               if (bundleDirectories.isNotEmpty()) {
                 var errorMessage: String? = null

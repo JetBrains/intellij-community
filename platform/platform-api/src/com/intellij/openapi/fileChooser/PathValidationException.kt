@@ -6,7 +6,7 @@ import org.jetbrains.annotations.Nls
 
 /**
  * Tells that a path validator rejects the chosen paths.
- * A validator of [NioFileChooserBuilder.withPathValidator] can throw this exception.
+ * A validator of [FileChooserBuilder.withPathValidator] can throw this exception.
  * The file chooser then shows [message] to the user and stays open.
  *
  * Use this exception for an expected rejection with a localised message.

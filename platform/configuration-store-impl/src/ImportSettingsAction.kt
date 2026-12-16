@@ -19,7 +19,7 @@ import com.intellij.openapi.application.CustomConfigMigrationOption
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.openapi.diagnostic.thisLogger
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder
+import com.intellij.openapi.fileChooser.FileChooserBuilder
 import com.intellij.openapi.fileChooser.PathValidationException
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.ui.Messages
@@ -55,7 +55,7 @@ open class ImportSettingsAction : AnAction(), ActionRemoteBehaviorSpecification.
   override fun actionPerformed(e: AnActionEvent) {
     val component = PlatformCoreDataKeys.CONTEXT_COMPONENT.getData(e.dataContext)
 
-    val chooser = NioFileChooserBuilder()
+    val chooser = FileChooserBuilder()
       .withChooseFolders(true)
       .withTitle(ConfigurationStoreBundle.message("title.import.file.location"))
       .withDescription(ConfigurationStoreBundle.message("prompt.choose.import.file.path"))

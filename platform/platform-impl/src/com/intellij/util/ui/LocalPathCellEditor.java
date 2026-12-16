@@ -3,7 +3,7 @@ package com.intellij.util.ui;
 
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder;
+import com.intellij.openapi.fileChooser.FileChooserBuilder;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.openapi.util.NlsContexts.DialogTitle;
@@ -79,7 +79,7 @@ public class LocalPathCellEditor extends AbstractTableCellEditor {
         }
         Path initialPath = StringUtil.isNotEmpty(initial) ? NioFiles.toPath(initial) : null;
         Path toSelect = initialPath != null && initialPath.isAbsolute() ? initialPath : null;
-        Path chosen = new NioFileChooserBuilder(getFileChooserDescriptor()).chooseFile(myProject, toSelect, table);
+        Path chosen = new FileChooserBuilder(getFileChooserDescriptor()).chooseFile(myProject, toSelect, table);
         if (chosen != null) {
           myComponent.getChildComponent().setText(chosen.toString());
         }

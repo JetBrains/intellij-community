@@ -10,7 +10,7 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder
+import com.intellij.openapi.fileChooser.FileChooserBuilder
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.projectRoots.Sdk
@@ -216,7 +216,7 @@ data class EelFileSystem(
       }
     }
 
-    val path = NioFileChooserBuilder(PythonSdkType.getInstance().homeChooserDescriptor)
+    val path = FileChooserBuilder(PythonSdkType.getInstance().homeChooserDescriptor)
       .withTitle(browseTitle)
       .withPathRoots(roots)
       .chooseFile(null, startDir, parentComponent)

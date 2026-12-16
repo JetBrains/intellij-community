@@ -5,7 +5,7 @@ import com.intellij.codeInspection.ui.StringValidatorWithSwingSelector;
 import com.intellij.java.JavaBundle;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder;
+import com.intellij.openapi.fileChooser.FileChooserBuilder;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.io.FileUtil;
@@ -30,7 +30,7 @@ public class LocalFolderValidator implements StringValidatorWithSwingSelector {
       // Unable to instantiate chooser in tests
       return null;
     }
-    Path newRoot = new NioFileChooserBuilder(FileChooserDescriptorFactory.singleDir())
+    Path newRoot = new FileChooserBuilder(FileChooserDescriptorFactory.singleDir())
       .withTitle(myTitle)
       .withUniversalFileChooser()
       .chooseFile(project, null);

@@ -6,7 +6,7 @@ import com.intellij.ide.util.ElementsChooser
 import com.intellij.ide.util.MultiStateElementsChooser
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.application.PathManager
-import com.intellij.openapi.fileChooser.NioFileChooserBuilder
+import com.intellij.openapi.fileChooser.FileChooserBuilder
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.VerticalFlowLayout
 import com.intellij.openapi.util.NlsContexts
@@ -76,7 +76,7 @@ private fun addToExistingListElement(item: ExportableItem,
  *
  * @return the path that the user chose, or `null` if the user cancelled the dialogue.
  */
-internal fun chooseSettingsFile(chooser: NioFileChooserBuilder, initialPath: String?, parent: Component?): Path? {
+internal fun chooseSettingsFile(chooser: FileChooserBuilder, initialPath: String?, parent: Component?): Path? {
   return chooser
     .withHideIgnored(false)
     .withExtensionFilter(BootstrapBundle.message("import.settings.filter"), "zip", "jar")
@@ -142,7 +142,7 @@ internal class ChooseComponentsToExportDialog(fileToComponents: Map<FileSpec, Li
   }
 
   private fun browse() {
-    val chooser = NioFileChooserBuilder()
+    val chooser = FileChooserBuilder()
       .withChooseFolders(true)
       .withTitle(ConfigurationStoreBundle.message("title.export.file.location"))
       .withDescription(ConfigurationStoreBundle.message("prompt.choose.export.settings.file.path"))

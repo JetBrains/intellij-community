@@ -34,7 +34,7 @@ import java.nio.file.Path
  */
 @Suppress("unused")
 @ApiStatus.Experimental
-class NioFileChooserBuilder {
+class FileChooserBuilder {
   private var descriptor: FileChooserDescriptor
   private var pathValidator: ThrowableConsumer<List<Path>, Exception>? = null
   private var forcedToUseIdeaFileChooser: Boolean = false
@@ -54,82 +54,82 @@ class NioFileChooserBuilder {
   }
 
   /** @see FileChooserDescriptor.isChooseFiles */
-  fun withChooseFiles(chooseFiles: Boolean): NioFileChooserBuilder = withKind(chooseFiles = chooseFiles)
+  fun withChooseFiles(chooseFiles: Boolean): FileChooserBuilder = withKind(chooseFiles = chooseFiles)
 
   /** @see FileChooserDescriptor.isChooseFolders */
-  fun withChooseFolders(chooseFolders: Boolean): NioFileChooserBuilder = withKind(chooseFolders = chooseFolders)
+  fun withChooseFolders(chooseFolders: Boolean): FileChooserBuilder = withKind(chooseFolders = chooseFolders)
 
   /** @see FileChooserDescriptor.isChooseJarContents */
-  fun withChooseJarContents(chooseJarContents: Boolean): NioFileChooserBuilder = withKind(chooseJarContents = chooseJarContents)
+  fun withChooseJarContents(chooseJarContents: Boolean): FileChooserBuilder = withKind(chooseJarContents = chooseJarContents)
 
   /** @see FileChooserDescriptor.isChooseMultiple */
-  fun withChooseMultiple(chooseMultiple: Boolean): NioFileChooserBuilder = withKind(chooseMultiple = chooseMultiple)
+  fun withChooseMultiple(chooseMultiple: Boolean): FileChooserBuilder = withKind(chooseMultiple = chooseMultiple)
 
   /** @see FileChooserDescriptor.withTitle */
-  fun withTitle(@NlsContexts.DialogTitle title: String?): NioFileChooserBuilder = apply { descriptor.withTitle(title) }
+  fun withTitle(@NlsContexts.DialogTitle title: String?): FileChooserBuilder = apply { descriptor.withTitle(title) }
 
   /** @see FileChooserDescriptor.withDescription */
-  fun withDescription(@NlsContexts.Label description: String?): NioFileChooserBuilder = apply { descriptor.withDescription(description) }
+  fun withDescription(@NlsContexts.Label description: String?): FileChooserBuilder = apply { descriptor.withDescription(description) }
 
   /** @see FileChooserDescriptor.withHideIgnored */
-  fun withHideIgnored(hideIgnored: Boolean): NioFileChooserBuilder = apply { descriptor.withHideIgnored(hideIgnored) }
+  fun withHideIgnored(hideIgnored: Boolean): FileChooserBuilder = apply { descriptor.withHideIgnored(hideIgnored) }
 
   /** @see FileChooserDescriptor.withPathRoots */
-  fun withPathRoots(vararg roots: Path): NioFileChooserBuilder = apply { descriptor.withPathRoots(*roots) }
+  fun withPathRoots(vararg roots: Path): FileChooserBuilder = apply { descriptor.withPathRoots(*roots) }
 
   /** @see FileChooserDescriptor.withPathRoots */
-  fun withPathRoots(roots: List<Path>): NioFileChooserBuilder = apply { descriptor.withPathRoots(roots) }
+  fun withPathRoots(roots: List<Path>): FileChooserBuilder = apply { descriptor.withPathRoots(roots) }
 
   /** @see FileChooserDescriptor.withShowFileSystemRoots */
-  fun withShowFileSystemRoots(showFileSystemRoots: Boolean): NioFileChooserBuilder = apply {
+  fun withShowFileSystemRoots(showFileSystemRoots: Boolean): FileChooserBuilder = apply {
     descriptor.withShowFileSystemRoots(showFileSystemRoots)
   }
 
   /** @see FileChooserDescriptor.withTreeRootVisible */
-  fun withTreeRootVisible(isTreeRootVisible: Boolean): NioFileChooserBuilder = apply { descriptor.withTreeRootVisible(isTreeRootVisible) }
+  fun withTreeRootVisible(isTreeRootVisible: Boolean): FileChooserBuilder = apply { descriptor.withTreeRootVisible(isTreeRootVisible) }
 
   /** @see FileChooserDescriptor.withShowHiddenFiles */
-  fun withShowHiddenFiles(showHiddenFiles: Boolean): NioFileChooserBuilder = apply { descriptor.withShowHiddenFiles(showHiddenFiles) }
+  fun withShowHiddenFiles(showHiddenFiles: Boolean): FileChooserBuilder = apply { descriptor.withShowHiddenFiles(showHiddenFiles) }
 
   /** @see FileChooserDescriptor.withPathFilter */
-  fun withPathFilter(filter: Condition<in Path>?): NioFileChooserBuilder = apply { descriptor.withPathFilter(filter) }
+  fun withPathFilter(filter: Condition<in Path>?): FileChooserBuilder = apply { descriptor.withPathFilter(filter) }
 
   /** @see FileChooserDescriptor.withExtensionFilter */
-  fun withExtensionFilter(type: FileType): NioFileChooserBuilder = apply { descriptor.withExtensionFilter(type) }
+  fun withExtensionFilter(type: FileType): FileChooserBuilder = apply { descriptor.withExtensionFilter(type) }
 
   /** @see FileChooserDescriptor.withExtensionFilter */
-  fun withExtensionFilter(@NlsContexts.Label label: String, vararg types: FileType): NioFileChooserBuilder = apply {
+  fun withExtensionFilter(@NlsContexts.Label label: String, vararg types: FileType): FileChooserBuilder = apply {
     descriptor.withExtensionFilter(label, *types)
   }
 
   /** @see FileChooserDescriptor.withExtensionFilter */
-  fun withExtensionFilter(extension: String): NioFileChooserBuilder = apply { descriptor.withExtensionFilter(extension) }
+  fun withExtensionFilter(extension: String): FileChooserBuilder = apply { descriptor.withExtensionFilter(extension) }
 
   /** @see FileChooserDescriptor.withExtensionFilter */
-  fun withExtensionFilter(@NlsContexts.Label label: String, vararg extensions: String): NioFileChooserBuilder = apply {
+  fun withExtensionFilter(@NlsContexts.Label label: String, vararg extensions: String): FileChooserBuilder = apply {
     descriptor.withExtensionFilter(label, *extensions)
   }
 
   /** @see FileChooserDescriptor.withoutExtensionFilter */
-  fun withoutExtensionFilter(): NioFileChooserBuilder = apply { descriptor.withoutExtensionFilter() }
+  fun withoutExtensionFilter(): FileChooserBuilder = apply { descriptor.withoutExtensionFilter() }
 
   /** @see FileChooserDescriptor.withEnvironmentRestricted */
-  fun withEnvironmentRestricted(environmentRestricted: Boolean): NioFileChooserBuilder = apply {
+  fun withEnvironmentRestricted(environmentRestricted: Boolean): FileChooserBuilder = apply {
     descriptor.withEnvironmentRestricted(environmentRestricted)
   }
 
   /** @see FileChooserDescriptor.withLocalFileSystem */
-  fun withLocalFileSystem(): NioFileChooserBuilder = apply { descriptor.withLocalFileSystem() }
+  fun withLocalFileSystem(): FileChooserBuilder = apply { descriptor.withLocalFileSystem() }
 
   /** @see FileChooserDescriptor.withLocalFileSystem */
-  fun withLocalFileSystem(localFileSystem: Boolean): NioFileChooserBuilder = apply { descriptor.withLocalFileSystem(localFileSystem) }
+  fun withLocalFileSystem(localFileSystem: Boolean): FileChooserBuilder = apply { descriptor.withLocalFileSystem(localFileSystem) }
 
   /**
    * When `true`, the builder shows the file chooser of the IDE and never a native file chooser.
    *
    * @see FileChooserDescriptor.isForcedToUseIdeaFileChooser
    */
-  fun withUniversalFileChooser(): NioFileChooserBuilder = apply {
+  fun withUniversalFileChooser(): FileChooserBuilder = apply {
     this.forcedToUseIdeaFileChooser = true
   }
 
@@ -144,7 +144,7 @@ class NioFileChooserBuilder {
    * @see PathValidationException
    * @see NioFileChooserDialog.setPathValidator
    */
-  fun withPathValidator(validator: ThrowableConsumer<List<Path>, Exception>): NioFileChooserBuilder = apply {
+  fun withPathValidator(validator: ThrowableConsumer<List<Path>, Exception>): FileChooserBuilder = apply {
     val previous = pathValidator
     pathValidator = if (previous == null) validator
     else ThrowableConsumer { paths ->
@@ -191,11 +191,11 @@ class NioFileChooserBuilder {
     chooseFolders: Boolean = descriptor.isChooseFolders,
     chooseJarContents: Boolean = descriptor.isChooseJarContents,
     chooseMultiple: Boolean = descriptor.isChooseMultiple,
-  ): NioFileChooserBuilder = apply {
+  ): FileChooserBuilder = apply {
     descriptor = FileChooserDescriptor(descriptor, chooseFiles, chooseFolders, chooseJarContents, chooseMultiple)
   }
 
   private companion object {
-    private val LOG = logger<NioFileChooserBuilder>()
+    private val LOG = logger<FileChooserBuilder>()
   }
 }
