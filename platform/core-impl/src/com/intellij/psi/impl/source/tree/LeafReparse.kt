@@ -68,6 +68,18 @@ fun nextTokenText(leaf: ASTNode, lookahead: Int, tokenNode: (ASTNode) -> ASTNode
 }
 
 /**
+ * Returns the text of the last token of [token], for an unparsed lazy node that ends with one of [closingBraces].
+ * The lexer reads the closing brace of such a node as one token, so the result is this brace.
+ * For each other node, the result is the full text.
+ * A caller gives it as `tokenText` of [previousTokenTexts], usually only for the node types that end with a brace.
+ */
+fun closingBraceOrText(token: ASTNode, closingBraces: String): CharSequence {
+  val chars = token.chars
+  if (chars.isEmpty() || !TreeUtil.isCollapsedChameleon(token)) return chars
+  return if (chars[chars.length - 1] in closingBraces) chars.subSequence(chars.length - 1, chars.length) else chars
+}
+
+/**
  * Returns a new leaf of the element type of [leaf] with [newText], or null if the new leaf has another class than [leaf].
  * The new leaf holds [newText] as a string, so a caller can give a view of a larger text.
  * See [IReparseableLeafElementType.reparseLeaf].
