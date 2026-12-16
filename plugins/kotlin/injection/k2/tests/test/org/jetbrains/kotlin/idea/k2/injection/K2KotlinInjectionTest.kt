@@ -45,6 +45,48 @@ class K2KotlinInjectionTest {
     private val myFixture by codeInsightFixture
     private val injection by kotlinInjectionTester(codeInsightFixture)
 
+    @Test
+    fun testSplitPropertyDeclarationInJavaHost(): Unit = timeoutRunBlocking {
+        myFixture.configureByText(
+            "JavaHost.java",
+            """
+                import org.intellij.lang.annotations.Language;
+
+                public class JavaHost {
+                    @Language("kotlin")
+                    static final String SPLIT = "fun f(a: Int, b: Int) { <caret>val v = a + b }";
+                }
+            """.trimIndent()
+        )
+
+        withContext(Dispatchers.EDT) {
+            myFixture.launchAction(myFixture.findSingleIntention("Split property declaration"))
+        }
+
+        val result = readAction { myFixture.file.text }
+        assertThat(result).contains("val v: Int", "v = a + b")
+    }
+
+    @Test
+    fun testSplitPropertyDeclarationInKotlinHost(): Unit = timeoutRunBlocking {
+        myFixture.configureByText(
+            "KotlinHost.kt",
+            """
+                import org.intellij.lang.annotations.Language
+
+                @Language("kotlin")
+                val SPLIT = "fun f(a: Int, b: Int) { <caret>val v = a + b }"
+            """.trimIndent()
+        )
+
+        withContext(Dispatchers.EDT) {
+            myFixture.launchAction(myFixture.findSingleIntention("Split property declaration"))
+        }
+
+        val result = readAction { myFixture.file.text }
+        assertThat(result).contains("val v: Int", "v = a + b")
+    }
+
     @AfterEach
     fun invalidateProjectCaches() {
         myFixture.project.invalidateCaches()

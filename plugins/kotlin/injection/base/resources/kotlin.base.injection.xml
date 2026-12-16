@@ -27,4 +27,8 @@
     <module name="intellij.platform.util.ex"/>
   </dependencies>
   <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <injectedFileCustomizer language="kotlin"
+                            implementationClass="org.jetbrains.kotlin.idea.base.injection.KotlinInjectedFileCustomizer"/>
+  </extensions>
 </idea-plugin>

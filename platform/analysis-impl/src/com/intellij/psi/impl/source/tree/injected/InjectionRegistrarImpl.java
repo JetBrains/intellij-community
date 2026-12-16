@@ -7,8 +7,10 @@ import com.intellij.injected.editor.VirtualFileWindow;
 import com.intellij.lang.ASTNode;
 import com.intellij.lang.FileASTNode;
 import com.intellij.lang.Language;
+import com.intellij.lang.LanguageExtension;
 import com.intellij.lang.LanguageParserDefinitions;
 import com.intellij.lang.ParserDefinition;
+import com.intellij.lang.injection.InjectedFileCustomizer;
 import com.intellij.lang.injection.MultiHostRegistrar;
 import com.intellij.openapi.diagnostic.Attachment;
 import com.intellij.openapi.diagnostic.RuntimeExceptionWithAttachments;
@@ -79,6 +81,9 @@ import java.util.Set;
 
 @ApiStatus.Internal
 public final class InjectionRegistrarImpl implements MultiHostRegistrar {
+  private static final LanguageExtension<InjectedFileCustomizer> INJECTED_FILE_CUSTOMIZERS =
+    new LanguageExtension<>("com.intellij.injectedFileCustomizer");
+
   private final PsiDocumentManagerEx myDocumentManagerBase;
   private List<PsiFile> resultFiles;
   private List<Pair<ReferenceInjector, Place>> resultReferences;
@@ -439,6 +444,9 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
   }
 
   private void applyUserData(@NotNull PsiFile file) {
+    for (var customizer : INJECTED_FILE_CUSTOMIZERS.allForLanguageOrAny(file.getLanguage())) {
+      customizer.customize(file);
+    }
     if (myUserData == null) return;
     //noinspection rawtypes
     for (Map.Entry<Key, Object> userData : myUserData.entrySet()) {
