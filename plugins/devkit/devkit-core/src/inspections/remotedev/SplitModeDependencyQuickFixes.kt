@@ -651,14 +651,9 @@ private fun shouldRemoveDependency(
   }
   val dependencyKind = resolveDependencyKindForQuickFix(project, dependencyName)
   return when (desiredModuleKind) {
-    SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> {
-      dependencyKind == SplitModeApiRestrictionsService.ModuleKind.BACKEND
-      || dependencyKind == SplitModeApiRestrictionsService.ModuleKind.MONOLITH
-    }
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND -> {
-      dependencyKind == SplitModeApiRestrictionsService.ModuleKind.FRONTEND
-      || dependencyKind == SplitModeApiRestrictionsService.ModuleKind.MONOLITH
-    }
+    SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND,
+      -> shouldRemoveResolvedDependency(dependencyKind, desiredModuleKind)
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH -> {
       dependencyName == getExplicitPlatformDependencyName(SplitModeApiRestrictionsService.ModuleKind.FRONTEND)
       || dependencyName == getExplicitPlatformDependencyName(SplitModeApiRestrictionsService.ModuleKind.BACKEND)
@@ -669,24 +664,60 @@ private fun shouldRemoveDependency(
   }
 }
 
+/**
+ * A frontend-only or a backend-only module keeps a dependency only when the dependency loads in the same split-mode process.
+ * A dependency of another kind keeps the module out of that process.
+ */
 private fun shouldRemoveResolvedDependency(
   dependencyKind: SplitModeApiRestrictionsService.ModuleKind?,
   desiredModuleKind: SplitModeApiRestrictionsService.ModuleKind,
 ): Boolean {
+  if (dependencyKind == null) {
+    return false
+  }
   return when (desiredModuleKind) {
-    SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> {
-      dependencyKind == SplitModeApiRestrictionsService.ModuleKind.BACKEND
-      || dependencyKind == SplitModeApiRestrictionsService.ModuleKind.MONOLITH
-      || dependencyKind == SplitModeApiRestrictionsService.ModuleKind.MIXED
-    }
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND -> {
-      dependencyKind == SplitModeApiRestrictionsService.ModuleKind.FRONTEND
-      || dependencyKind == SplitModeApiRestrictionsService.ModuleKind.MONOLITH
-      || dependencyKind == SplitModeApiRestrictionsService.ModuleKind.MIXED
-    }
-    else -> {
-      false
-    }
+    SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> !loadsInSplitFrontend(dependencyKind)
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND -> !loadsInSplitBackend(dependencyKind)
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
+    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
+    SplitModeApiRestrictionsService.ModuleKind.MIXED,
+    SplitModeApiRestrictionsService.ModuleKind.SHARED,
+    is SplitModeApiRestrictionsService.ModuleKind.Composite,
+      -> false
+  }
+}
+
+private fun loadsInSplitFrontend(kind: SplitModeApiRestrictionsService.ModuleKind): Boolean {
+  return when (kind) {
+    SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.SHARED,
+    is SplitModeApiRestrictionsService.ModuleKind.Composite,
+      -> true
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
+    SplitModeApiRestrictionsService.ModuleKind.MIXED,
+      -> false
+  }
+}
+
+private fun loadsInSplitBackend(kind: SplitModeApiRestrictionsService.ModuleKind): Boolean {
+  return when (kind) {
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+    SplitModeApiRestrictionsService.ModuleKind.SHARED,
+    is SplitModeApiRestrictionsService.ModuleKind.Composite,
+      -> true
+    SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
+    SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
+    SplitModeApiRestrictionsService.ModuleKind.MIXED,
+      -> false
   }
 }
 
