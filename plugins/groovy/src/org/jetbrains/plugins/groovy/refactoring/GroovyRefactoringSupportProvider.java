@@ -1,5 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.refactoring;
 
 import com.intellij.lang.refactoring.RefactoringSupportProvider;
@@ -45,17 +44,17 @@ public final class GroovyRefactoringSupportProvider extends RefactoringSupportPr
    * @return handler for introducing local variables in Groovy
    */
   @Override
-  public @Nullable RefactoringActionHandler getIntroduceVariableHandler() {
+  public @NotNull RefactoringActionHandler getIntroduceVariableHandler() {
     return new GrIntroduceVariableHandler();
   }
 
   @Override
-  public @Nullable RefactoringActionHandler getExtractMethodHandler() {
+  public @NotNull RefactoringActionHandler getExtractMethodHandler() {
     return new GroovyExtractMethodHandler();
   }
 
   @Override
-  public ChangeSignatureHandler getChangeSignatureHandler() {
+  public @NotNull ChangeSignatureHandler getChangeSignatureHandler() {
     return new GrChangeSignatureHandler();
   }
 
@@ -68,15 +67,14 @@ public final class GroovyRefactoringSupportProvider extends RefactoringSupportPr
       return false;
     }
     SearchScope useScope = PsiSearchHelper.getInstance(elementToRename.getProject()).getUseScope(elementToRename);
-    if (!(useScope instanceof LocalSearchScope)) return false;
-    PsiElement[] scopeElements = ((LocalSearchScope)useScope).getScope();
+    if (!(useScope instanceof LocalSearchScope scope)) return false;
+    PsiElement[] scopeElements = scope.getScope();
     if (scopeElements.length > 1) {
       return false;
     }
 
     PsiFile containingFile = elementToRename.getContainingFile();
     return PsiTreeUtil.isAncestor(containingFile, scopeElements[0], false);
-
   }
 
   @Override
@@ -91,10 +89,10 @@ public final class GroovyRefactoringSupportProvider extends RefactoringSupportPr
     PsiElement parent = context.getParent();
 
     //don't try to inplace rename aliased imported references
-    if (parent instanceof GrReferenceElement) {
-      GroovyResolveResult result = ((GrReferenceElement<?>)parent).advancedResolve();
+    if (parent instanceof GrReferenceElement<?> ref) {
+      GroovyResolveResult result = ref.advancedResolve();
       PsiElement fileResolveContext = result.getCurrentFileResolveContext();
-      if (fileResolveContext instanceof GrImportStatement && ((GrImportStatement)fileResolveContext).isAliasedImport()) {
+      if (fileResolveContext instanceof GrImportStatement statement && statement.isAliasedImport()) {
         return false;
       }
     }
@@ -102,22 +100,22 @@ public final class GroovyRefactoringSupportProvider extends RefactoringSupportPr
   }
 
   @Override
-  public RefactoringActionHandler getIntroduceFieldHandler() {
+  public @NotNull RefactoringActionHandler getIntroduceFieldHandler() {
     return new GrIntroduceFieldHandler();
   }
 
   @Override
-  public RefactoringActionHandler getIntroduceParameterHandler() {
+  public @NotNull RefactoringActionHandler getIntroduceParameterHandler() {
     return new GrIntroduceParameterHandler();
   }
 
   @Override
-  public RefactoringActionHandler getIntroduceConstantHandler() {
+  public @NotNull RefactoringActionHandler getIntroduceConstantHandler() {
     return new GrIntroduceConstantHandler();
   }
 
   @Override
-  public @Nullable RefactoringActionHandler getPullUpHandler() {
+  public @NotNull RefactoringActionHandler getPullUpHandler() {
     return new JavaPullUpHandler();
   }
 }
