@@ -537,6 +537,11 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     return new IntPair(maxWidth, largestLineNumber);
   }
 
+  /**
+   * Returns the width of the visual line of {@code visualLinesIterator}.
+   * With {@code allowQuickCalculation}, the width can be an estimate. Otherwise, it is exact.
+   * An exact width that replaces a different estimated width invalidates the stored maximum width.
+   */
   int getVisualLineWidth(VisualLinesIterator visualLinesIterator, boolean allowQuickCalculation) {
     assert !visualLinesIterator.atEnd();
     int visualLine = visualLinesIterator.getVisualLine();
@@ -553,7 +558,11 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
       allowQuickCalculation ? () -> evaluatedQuick.set(Boolean.TRUE) : null
     );
     if (useCache) {
+      int oldWidth = myLineWidths.getInt(visualLine);
       setLineWidth(visualLine, evaluatedQuick.get() ? -width : width);
+      if (oldWidth < 0 && -oldWidth != width) {
+        invalidateWidth(visualLine, visualLine);
+      }
     }
     return width;
   }
