@@ -7,7 +7,7 @@ Thread stack trace:
 		($completion, b, bParam)
 	CoroutinePreflightFrame a:!LINE_NUMBER!, SuspendFunWithInlineClassParametersKt (suspendFunWithInlineClassParameters)
 		($completion, $continuation, $result, a, aParam)
-	CoroutineStackFrame test1-U7H1xnA:!LINE_NUMBER!, SuspendFunWithInlineClassParametersKt (suspendFunWithInlineClassParameters)
+	CoroutineStackFrame test1:!LINE_NUMBER!, SuspendFunWithInlineClassParametersKt (suspendFunWithInlineClassParameters)
 		(bytes, i, inlineParam, nullableParam, test1)
 		JavaValue[continuation] inlineParam: A@uniqueID = A(s=x)
 		JavaValue[continuation] nullableParam: B@uniqueID = B(s=null)

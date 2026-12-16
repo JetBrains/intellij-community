@@ -1,0 +1,43 @@
+LineBreakpoint created at inlineClassMangling.kt:144
+Run Java
+Connected to the target VM
+member:5
+memberWithParameter:7
+method:11
+internalMethod$testInlineClassMangling:13
+onlyReturnType:16
+nullableReturnType:21
+getPropertyType:27
+dashed-return:32
+getProperty:39
+setProperty:43
+parameter:46
+nullableParameter:48
+unsigned:50
+receiver:52
+contextParameter:55 <- lambda 'with' in 'main':163
+typeParameter:57
+default$default:59
+lambda$lambda$0:62 <- run2:65 <- lambda:62
+outer$local:68 <- outer:69
+inlineFun:73
+lambda 'inlineWithLambda' in 'callInlineWithLambda':81 <- inlineWithLambda:77 <- callInlineWithLambda:81
+lambda 'inlineWithLambda' in 'callInlineWithMultilineLambda':86 <- inlineWithLambda:77 <- callInlineWithMultilineLambda:85
+dashed-name:91
+dashed-abcdefg:93
+dashed-lambda$lambda$0:95 <- run2:65 <- dashed-lambda:95
+plain-dashed:98
+plain-abcdefg:100
+plain-impl:102
+jvmName:106
+dashedJvmName:109
+sameName:112
+getJvmNameProperty:117
+jvmNameWithoutInlineClass:122
+dashed-source:125
+jvmNameLambda$lambda$0:128 <- run2:65 <- jvmNameLambda:128
+jvmNameDefault$default:131
+lambda 'jvmNameInline' in 'callJvmNameInline':139 <- jvmNameInline:135 <- callJvmNameInline:139
+Disconnected from the target VM
+
+Process finished with exit code 0

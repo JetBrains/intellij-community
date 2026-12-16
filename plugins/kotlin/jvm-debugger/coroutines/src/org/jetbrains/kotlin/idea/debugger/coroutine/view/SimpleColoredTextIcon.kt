@@ -115,16 +115,17 @@ internal class SimpleColoredTextIconPresentationRenderer {
 
     /**
      * Taken from #StackFrameDescriptorImpl.calcRepresentation
+     *
+     * [methodName] is the name to show for the method of [location].
      */
-    fun render(location: Location): SimpleColoredTextIcon {
+    fun render(location: Location, methodName: String?): SimpleColoredTextIcon {
         val label = SimpleColoredTextIcon(null, false)
         DebuggerUIUtil.getColorScheme(null)
-        if (location.method() != null) {
-            val myName = location.method().name()
+        if (methodName != null) {
             val methodDisplay = if (settings.SHOW_ARGUMENTS_TYPES)
-                DebuggerUtilsEx.methodNameWithArguments(location.method())
+                DebuggerUtilsEx.methodNameWithArguments(location.method(), methodName)
             else
-                myName
+                methodName
             label.appendValue(methodDisplay)
         }
         if (settings.SHOW_LINE_NUMBER) {

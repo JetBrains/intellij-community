@@ -4,7 +4,7 @@ Connected to the target VM
 frameInlineClassInlineMember.kt:9
 Compile bytecode for (this) as Any?
 Compile bytecode for a + x
-InlineStackFrame inlineMember-impl (frameInlineClassInlineMember.kt:9)
+InlineStackFrame inlineMember (frameInlineClassInlineMember.kt:9)
     JavaValue[local] this: frameInlineClassInlineMember.InlineClass = InlineClass(a=1)
         JavaValue[field] a: int = 1 (frameInlineClassInlineMember.kt:6)
     JavaValue[local] x: int = 2 (frameInlineClassInlineMember.kt:7)

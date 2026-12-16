@@ -41,6 +41,12 @@ open class KotlinStackFrame(
 ) : JavaStackFrame(stackFrameDescriptorImpl, true) {
     private val kotlinVariableViewService = ToggleKotlinVariablesState.getService()
 
+    init {
+        descriptor.method?.let { method ->
+            descriptor.setMethodName(toSourceMethodNames(method.name()) { descriptor.sourcePosition })
+        }
+    }
+
     constructor(frame: StackFrameProxyImpl, visibleVariables: List<LocalVariableProxyImpl>) :
             this(StackFrameDescriptorImpl(frame), visibleVariables)
 

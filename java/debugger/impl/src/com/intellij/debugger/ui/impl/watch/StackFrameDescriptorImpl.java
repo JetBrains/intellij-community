@@ -36,6 +36,7 @@ import com.sun.jdi.Location;
 import com.sun.jdi.Method;
 import com.sun.jdi.ObjectReference;
 import com.sun.jdi.ReferenceType;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,6 +52,7 @@ public class StackFrameDescriptorImpl extends NodeDescriptorImpl implements Stac
   private final StackFrameProxyImpl myFrame;
   private int myUiIndex;
   private String myName = null;
+  private @Nullable String myMethodName = null;
   private Location myLocation;
   private @Nullable Method myMethod;
   private @Nullable MethodsTracker.MethodOccurrence myMethodOccurrence;
@@ -227,6 +229,15 @@ public class StackFrameDescriptorImpl extends NodeDescriptorImpl implements Stac
     myName = name;
   }
 
+  /**
+   * Sets the name that the frame shows for its method, when the source language has a different name than {@link Method#name()}.
+   * Unlike {@link #setName}, it also applies when the frame shows the argument types.
+   */
+  @ApiStatus.Internal
+  public void setMethodName(@NotNull String methodName) {
+    myMethodName = methodName;
+  }
+
   @Override
   protected String calcRepresentation(EvaluationContextImpl context, DescriptorLabelListener descriptorLabelListener) throws EvaluateException {
     DebuggerManagerThreadImpl.assertIsManagerThread();
@@ -239,10 +250,11 @@ public class StackFrameDescriptorImpl extends NodeDescriptorImpl implements Stac
     ThreadsViewSettings settings = ThreadsViewSettings.getInstance();
     @NlsSafe StringBuilder label = new StringBuilder();
     if (myMethod != null) {
+      String methodName = myMethodName != null ? myMethodName : myMethod.name();
       if (myName == null) {
-        myName = myMethod.name();
+        myName = methodName;
       }
-      label.append(settings.SHOW_ARGUMENTS_TYPES ? DebuggerUtilsEx.methodNameWithArguments(myMethod) : myName);
+      label.append(settings.SHOW_ARGUMENTS_TYPES ? DebuggerUtilsEx.methodNameWithArguments(myMethod, methodName) : myName);
     }
     if (settings.SHOW_LINE_NUMBER) {
       label.append(':').append(DebuggerUtilsEx.getLineNumber(myLocation, false));
