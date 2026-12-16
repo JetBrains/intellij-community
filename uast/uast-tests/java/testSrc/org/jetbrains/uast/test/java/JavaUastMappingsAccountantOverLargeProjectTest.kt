@@ -2,13 +2,15 @@
 package org.jetbrains.uast.test.java
 
 import com.intellij.ide.highlighter.JavaFileType
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.platform.uast.testFramework.common.PsiClassToString
 import com.intellij.platform.uast.testFramework.common.UastMappingsAccountantSingleTestBase
 import com.intellij.platform.uast.testFramework.common.UastMappingsAccountantTest
 import com.intellij.platform.uast.testFramework.common.sourcesFromLargeProject
-import com.intellij.platform.uast.testFramework.env.AbstractLargeProjectTest
-import org.junit.Ignore
-import org.junit.Test
+import com.intellij.platform.uast.testFramework.env.largeProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
 
@@ -22,19 +24,25 @@ import java.nio.file.Path
  *
  * If you want to open the project (like Intellij Ultimate or Kotlin IDE)
  * with kotlin-facet required, you should add Kotlin as the library
- * via [AbstractLargeProjectTest.projectLibraries].
+ * via the `projectLibraries` parameter of [largeProjectFixture].
  */
-@Ignore("Very laborious task, should be invoked manually only")
-class JavaUastMappingsAccountantOverLargeProjectTest :
-  AbstractLargeProjectTest(), UastMappingsAccountantSingleTestBase {
+@TestApplication
+@Disabled("Very laborious task, should be invoked manually only")
+class JavaUastMappingsAccountantOverLargeProjectTest : UastMappingsAccountantSingleTestBase {
+  companion object {
+    private val LOG = logger<JavaUastMappingsAccountantOverLargeProjectTest>()
+  }
 
-  override val testProjectPath: Path = throw NotImplementedError("Must be specified manually")
+  private val testProjectPath: Path
+    get() = throw NotImplementedError("Must be specified manually")
+
+  private val projectFixture = largeProjectFixture(projectPath = { testProjectPath })
 
   private val sourcesToProcessLimit = 50000 // will require up to 4 hours to finish
 
   private val delegate by lazy(LazyThreadSafetyMode.NONE) {
     UastMappingsAccountantTest(
-      sources = sourcesFromLargeProject(JavaFileType.INSTANCE, project, sourcesToProcessLimit, LOG).asIterable(),
+      sources = sourcesFromLargeProject(JavaFileType.INSTANCE, projectFixture.get(), sourcesToProcessLimit, LOG).asIterable(),
       storeResultsTo = testProjectPath,
       resultsNamePrefix = "FULL-java-mappings",
       psiClassPrinter = PsiClassToString.asClosestInterface,

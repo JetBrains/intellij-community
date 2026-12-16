@@ -31,6 +31,7 @@ import kotlin.system.measureTimeMillis
 /**
  * Based on `com.intellij.codeInsight.LargeProjectPerformanceTest`.
  */
+@Deprecated("Use the JUnit 6 fixture largeProjectFixture with @TestApplication")
 abstract class AbstractLargeProjectTest : UsefulTestCase() {
 
   abstract val testProjectPath: Path
