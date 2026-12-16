@@ -9,6 +9,9 @@ import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.project.BaseProjectDirectories.Companion.getBaseDirectories
+import com.intellij.openapi.vfs.JarFileSystem
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.platform.lsp.api.LspBundle
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport
@@ -57,7 +60,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 
 @TestApplication
 internal class LspInlineTest {
@@ -680,6 +686,8 @@ internal class LspInlineTest {
   inner class WhileTheServerStarts {
     private val serverStartGate = CountDownLatch(1)
 
+    private val jarDir by tempPathFixture()
+
     private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
       lspCustomization = InlineAndExtractCustomization(),
       beforeServerStart = { serverStartGate.await() },
@@ -707,6 +715,42 @@ internal class LspInlineTest {
       finally {
         serverStartGate.countDown()
         edtWriteAction { PsiTestUtil.removeExcludedRoot(module, directory) }
+      }
+    }
+
+    @Test
+    @TestFor(issues = ["IJPL-258519"])
+    fun `inline in a file outside the local file system reports that the server is starting`(): Unit = timeoutRunBlocking {
+      val jarPath = jarDir.resolve("starting.jar")
+      withContext(Dispatchers.IO) {
+        JarOutputStream(Files.newOutputStream(jarPath)).use { jar ->
+          jar.putNextEntry(JarEntry("starting.txt"))
+          jar.write("foo bar".toByteArray())
+          jar.closeEntry()
+        }
+      }
+      val jarFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(jarPath)!!
+      val jarRoot = JarFileSystem.getInstance().getJarRootForLocalFile(jarFile)!!
+      val file = jarRoot.findChild("starting.txt")!!
+      assertFalse(file.isInLocalFileSystem)
+      edtWriteAction { PsiTestUtil.addContentRoot(module, jarRoot) }
+      try {
+        waitUntil("the jar must become a root of the client") { jarRoot in project.getBaseDirectories() }
+        codeInsightFixture.configureFromExistingVirtualFile(file)
+        val manager = LspClientManagerImpl.getInstanceImpl(project)
+        waitUntil("the client must be created") { manager.getClients(fakeLspIntegration.providerClass).isNotEmpty() }
+
+        val hint = withContext(Dispatchers.EDT) {
+          assertThrows<CommonRefactoringUtil.RefactoringErrorHintException> { codeInsightFixture.testAction(InlineAction()) }
+        }
+        assertEquals(LspBundle.message("lsp.refactoring.server.starting", "FakeLspServer"), hint.message)
+
+        serverStartGate.countDown()
+        fakeLspIntegration.serverSession()
+      }
+      finally {
+        serverStartGate.countDown()
+        edtWriteAction { PsiTestUtil.removeContentEntry(module, jarRoot) }
       }
     }
   }

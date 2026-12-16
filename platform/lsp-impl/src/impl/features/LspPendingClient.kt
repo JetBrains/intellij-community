@@ -27,11 +27,10 @@ internal fun findPendingLspClient(psiFile: PsiFile, optsIn: (LspClientImpl) -> B
 
 /**
  * True when the client is expected to handle [psiFile] once the file is open:
- * the file is a local file, the client roots cover it, and the descriptor supports it.
+ * the client roots cover the file, and the descriptor supports it.
  */
 private fun LspClientImpl.isExpectedToHandleFile(psiFile: PsiFile): Boolean {
   val file = psiFile.virtualFile ?: return false
-  if (!file.isInLocalFileSystem) return false
   return descriptor.roots.any { root -> VfsUtilCore.isAncestor(root, file, false) } &&
          descriptor.isSupportedFile(file)
 }
