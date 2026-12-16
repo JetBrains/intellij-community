@@ -45,7 +45,9 @@ class DocLinkChecker(
 ) {
   private val specDir = featureRoot.resolve(SPEC_DIR)
   private val adrDir = featureRoot.resolve(ADR_DIR)
-  private val adrIds: Set<String> by lazy { adrFolderFiles(adrDir).mapNotNullTo(HashSet()) { adrIdOf(it) } }
+  private val adrIds: Set<String> by lazy {
+    adrFolderFiles(adrDir).mapNotNullTo(HashSet()) { adrIdOf(it) }
+  }
 
   /** Returns every problem in the specs, the ADRs, the extra Markdown files and the sources, sorted by file and line. */
   fun findProblems(): List<DocProblem> {

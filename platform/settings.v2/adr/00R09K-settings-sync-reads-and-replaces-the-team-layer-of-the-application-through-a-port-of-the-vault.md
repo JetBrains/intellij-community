@@ -23,7 +23,7 @@ what the file watcher reports for that file. So the file is the wrong place for 
 The public key API is not sufficient either. A read through a key gives the value that the key reads, so it cannot
 tell a stored value from the default. A collect needs that difference. It sends each stored value as it is, also a
 value that equals the default, and a key with no stored value gets no entry
-([ADR 00R5XI](./00R5XI-settings-sync-carries-the-application-values-of-the-keys-with-a-sync-category.md)). A
+([ADR 00R5XI](../../settings-sync-core/adr/00R5XI-settings-sync-carries-the-application-values-of-the-keys-with-a-sync-category.md)). A
 listener of the key API watches one key, but Settings Sync must learn about each change of the whole layer.
 
 ## Decision

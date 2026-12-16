@@ -74,6 +74,7 @@
     <orderEntry type="module" module-name="intellij.platform.settings.v2" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.settings.v2.shared" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.settings.v2.settingsSync" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.settings.v2.docCheckers" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.settingsSync.core" />
 </module>

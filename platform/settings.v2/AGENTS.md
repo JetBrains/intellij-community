@@ -96,14 +96,15 @@ override it.
   path rooted at either repository breaks in the other one.
 - Override: there is no concept glossary yet. Use the terms of the existing specs and KDoc, and define a new term
   in the spec that introduces it.
-- `SettingsDocsTest` checks every link between the specs, the ADRs and the sources. A link that goes outside the
-  checked-out repository is skipped, so a run from `community/` does not check the links to the ultimate part. When
-  you move, rename or delete a file, update its old path in the same commit, and run the test.
+- The docs test checks links between this module's specs, ADRs, sources and agent instructions. A link that goes
+  outside the checked-out repository is skipped, so a run from `community/` does not check links to the ultimate part.
+  When you move, rename or delete a file, update its old path in the same commit, and run the test.
 
 ## Decision records
 
 - A new ADR is `adr/<ID>-<slug>.md`. Create it with `adr/new-adr.sh "<decision as a sentence>"`: the script computes
-  the id and writes the template. See
+  the id and writes the template. Pass a target folder as the second argument when another module that follows these
+  rules owns the ADR. See
   [ADR 00F5DT](adr/00F5DT-a-new-adr-takes-a-time-based-base-36-id-and-a-numbered-adr-keeps-its-number.md).
 - The id is the number of seconds from `2026-11-18T05:20:25Z` to the creation of the ADR. It is written in uppercase
   base 36 (`0-9`, then `A-Z`), padded with zeros to six characters: `00K3F9`. The title is `# <ID>. <Title>`.
@@ -140,8 +141,9 @@ override it.
 - A change to the decision is a new ADR that amends or supersedes it, and only the status of the old ADR changes.
 - A chain of amendments and supersessions holds at most 2 ADRs. `SettingsDocsTest` checks it. Merge a longer
   chain into one ADR, as [Merging an ADR chain](#merging-an-adr-chain) says.
-- A folded ADR has no file in `adr/`. A link or a mention of an ADR that is not in `adr/` points to a folded ADR.
-  Search `adr/` for `### <ID>,` to find the merged ADR. The old text is in the git history of `adr/`.
+- A folded ADR has no file in this module's `adr/`. A link or a mention of an ADR outside this module's `adr/`
+  points to a folded ADR, unless another module that follows these rules owns it. Search this module's `adr/` for
+  `### <ID>,` to find the merged ADR. The old text is in the git history of `adr/`.
 - One decision per ADR. An ADR links the spec that holds the resulting behavior.
 - An ADR here records a decision about settings v2 only. A decision about a module that settings v2 does not depend
   on, such as Settings Sync, is forbidden here, also when settings v2 is the reason for it. It goes to the records of

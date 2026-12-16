@@ -163,6 +163,7 @@ jvm_library(
         "//platform/settings.v2",
         "//platform/settings.v2/shared",
         "//platform/settings.v2/settingsSync",
+        "//platform/settings.v2/docCheckers:docCheckers_test_lib",
     ],
 )
 ### auto-generated section `build intellij.settingsSync.core.tests` end

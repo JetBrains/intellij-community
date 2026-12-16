@@ -10,8 +10,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Checks the specs, the ADRs and the sources of settings v2 with [DocLinkChecker], [AdrChainChecker],
- * [AdrIdChecker] and [ProposedAdrChecker]. Each check of [AdrIdChecker] is its own test.
+ * Checks the settings v2 docs with [DocLinkChecker], [AdrChainChecker], [AdrIdChecker] and [ProposedAdrChecker]. Each
+ * check of [AdrIdChecker] is its own test.
  *
  * The settings v2 modules outside `community/` live in `remote-dev/settings/v2`. A run from the community repository
  * has no such folder, and it skips the links that go there.
@@ -21,7 +21,6 @@ class SettingsDocsTest {
   private val featureRoot = Path.of(PlatformTestUtil.getCommunityPath(), "platform", "settings.v2").normalize()
   private val remoteDevRoot = repositoryRoot.resolve("remote-dev/settings/v2")
   private val adrDir = featureRoot.resolve(DocLinkChecker.ADR_DIR)
-  private val adrIdChecker = AdrIdChecker(adrDir, LAST_ADR_NUMBER)
 
   @Test
   fun `every link between the specs, the ADRs and the sources resolves`() {
@@ -39,28 +38,27 @@ class SettingsDocsTest {
 
   @Test
   fun `no ADR chain is longer than the limit`() {
-    val checker = AdrChainChecker(adrDir, MAX_ADR_CHAIN_LENGTH)
-    assertNoProblems(checker.findProblems())
+    assertNoProblems(AdrChainChecker(adrDir, MAX_ADR_CHAIN_LENGTH).findProblems())
   }
 
   @Test
   fun `each ADR file name starts with an ADR id`() {
-    assertNoProblems(adrIdChecker.shapeProblems())
+    assertNoProblems(AdrIdChecker(adrDir, LAST_ADR_NUMBER).shapeProblems())
   }
 
   @Test
   fun `no ADR takes a number above the last number`() {
-    assertNoProblems(adrIdChecker.newNumberProblems())
+    assertNoProblems(AdrIdChecker(adrDir, LAST_ADR_NUMBER).newNumberProblems())
   }
 
   @Test
   fun `each ADR id belongs to one ADR file or one fold entry`() {
-    assertNoProblems(adrIdChecker.duplicateProblems())
+    assertNoProblems(AdrIdChecker(adrDir, LAST_ADR_NUMBER).duplicateProblems())
   }
 
   @Test
   fun `each time-based ADR id matches the title and the date of its ADR`() {
-    assertNoProblems(adrIdChecker.recordProblems())
+    assertNoProblems(AdrIdChecker(adrDir, LAST_ADR_NUMBER).recordProblems())
   }
 
   @Test

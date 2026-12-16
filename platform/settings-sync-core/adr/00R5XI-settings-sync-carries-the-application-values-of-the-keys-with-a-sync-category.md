@@ -12,7 +12,7 @@ Settings Sync carries the XML files of `PersistentStateComponent` between the ID
 not see the values of the keys. So a setting that moves from a component to a key stops to sync.
 
 The application stores the shareable values of the keys in one file, `app.settings.json`
-([ADR 0149](./0149-the-application-layer-has-no-local-locality.md)). Settings Sync resolves a conflict in an ordinary
+([ADR 0149](../../settings.v2/adr/0149-the-application-layer-has-no-local-locality.md)). Settings Sync resolves a conflict in an ordinary
 file by taking the whole file of one side. One file holds every key, so that rule would discard all the changes of
 one device.
 
@@ -21,13 +21,13 @@ provider a three-way merge. An IDE that does not have a provider keeps the file 
 unchanged.
 
 A key declares its sync category
-([ADR 00R00Y](./00R00Y-a-key-declares-its-sync-category-and-a-key-with-no-category-does-not-sync.md)). The layer is
+([ADR 00R00Y](../../settings.v2/adr/00R00Y-a-key-declares-its-sync-category-and-a-key-with-no-category-does-not-sync.md)). The layer is
 reached through a port of the vault
-([ADR 00R09K](./00R09K-settings-sync-reads-and-replaces-the-team-layer-of-the-application-through-a-port-of-the-vault.md)).
+([ADR 00R09K](../../settings.v2/adr/00R09K-settings-sync-reads-and-replaces-the-team-layer-of-the-application-through-a-port-of-the-vault.md)).
 
 A plain write stores a value only when the key reads another value, and a write of the default removes the stored
 value
-([ADR 00OKD4](./00OKD4-a-write-stores-a-value-only-when-the-key-reads-another-value-and-a-separate-call-stores-a-value-in-any-case.md)).
+([ADR 00OKD4](../../settings.v2/adr/00OKD4-a-write-stores-a-value-only-when-the-key-reads-another-value-and-a-separate-call-stores-a-value-in-any-case.md)).
 So the layer holds a value that equals the default only in a special case, such as a value that the code pinned.
 
 ## Decision
@@ -87,7 +87,7 @@ entry per stored value, and it merges two states entry by entry.**
 - The provider cannot apply an entry of a key of a plugin that is not loaded. The entry waits in the state.
 - The provider keeps, in memory, the state that the settings log holds for this IDE. Each collect and each apply
   gives it again. It also keeps the paths that were active at the last collect.
-- The resulting behavior is in the [Settings Sync spec](../spec/settings-sync.spec.md).
+- The resulting behavior is in the [Settings Sync spec](../../settings.v2/spec/settings-sync.spec.md).
 
 ## Rejected alternatives
 
@@ -101,7 +101,7 @@ from another device can be lost.
 
 A key would sync with no declaration. But the group has no toggle, and a setting of a component with roaming off
 would start to sync. See
-[ADR 00R00Y](./00R00Y-a-key-declares-its-sync-category-and-a-key-with-no-category-does-not-sync.md).
+[ADR 00R00Y](../../settings.v2/adr/00R00Y-a-key-declares-its-sync-category-and-a-key-with-no-category-does-not-sync.md).
 
 ### The state leaves out a stored value that equals the default
 

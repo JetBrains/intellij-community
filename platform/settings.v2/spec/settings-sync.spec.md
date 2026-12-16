@@ -22,7 +22,8 @@ Date: 2026-12-02
 
 Settings Sync carries settings between the IDE instances of one account. This spec covers the values of the keys.
 A provider of Settings Sync gives it the values that the team layer of the application stores, for each key that
-declares a sync category. The provider reaches the layer through a port of the vault. See
+declares a sync category. The provider reaches the layer through a port of the vault. The core provider contract is in
+[Settings Sync Providers](../../settings-sync-core/spec/settings-providers.spec.md). See
 [Setting Keys](setting-keys.spec.md) for the sync category of a key.
 
 ## Goals
@@ -34,7 +35,7 @@ declares a sync category. The provider reaches the layer through a port of the v
 ## Non-goals
 
 - A sync between the XML storage and the key storage of one setting. See
-  [ADR 00R5XJ](../adr/00R5XJ-settings-sync-carries-no-value-between-the-xml-storage-and-the-key-storage-of-one-setting.md).
+  [ADR 00R5XJ](../../settings-sync-core/adr/00R5XJ-settings-sync-carries-no-value-between-the-xml-storage-and-the-key-storage-of-one-setting.md).
 - Project values, file values and environmental values.
 - The import of settings from another IDE or from a settings archive.
 - The import of the XML values of the account into the keys, when the sync starts with the settings of the account.
@@ -83,7 +84,7 @@ declares a sync category. The provider reaches the layer through a port of the v
 ### Synced state
 
 - The provider must have the id `settingsV2`, and its file must be `app.settings.jsonl`.
-  See [ADR 00R5XI](../adr/00R5XI-settings-sync-carries-the-application-values-of-the-keys-with-a-sync-category.md).
+  See [ADR 00R5XI](../../settings-sync-core/adr/00R5XI-settings-sync-carries-the-application-values-of-the-keys-with-a-sync-category.md).
   [@test] ../../settings-sync-core/tests/com/intellij/settingsSync/core/SettingsV2SyncTest.kt
 - The file must have one line per entry, in the order of the paths. A line must hold the path and the JSON value.
   [@test] ../test/src/com/intellij/platform/settings/v2/settingsSync/SyncedAppSettingsTest.kt
@@ -147,7 +148,7 @@ declares a sync category. The provider reaches the layer through a port of the v
 ### Merge
 
 - A merge must take, for each entry, the side that differs from the base. When both sides differ, the newer side
-  must win. Settings Sync gives the state of the IDE as the newer side.
+  must win. See [Settings Sync Providers](../../settings-sync-core/spec/settings-providers.spec.md) for the newer side.
   [@test] ../test/src/com/intellij/platform/settings/v2/settingsSync/SyncedAppSettingsTest.kt
 - A merge with no base must keep the entries of both sides.
   [@test] ../test/src/com/intellij/platform/settings/v2/settingsSync/SyncedAppSettingsTest.kt
@@ -159,9 +160,8 @@ declares a sync category. The provider reaches the layer through a port of the v
 - The provider must report a change of the layer to Settings Sync when the state differs from the state that
   Settings Sync has from this IDE. It must report only while Settings Sync is on.
   [@test] ../../settings-sync-core/tests/com/intellij/settingsSync/core/SettingsV2SyncTest.kt
-- A report must hold no state. Settings Sync must ask the provider for the state when it handles the report, after
-  each event that came before the report.
-  [@test] ../../settings-sync-core/tests/com/intellij/settingsSync/core/SettingsProviderTest.kt
+- A provider change report must hold no state. Settings Sync collects the provider state when it handles the report.
+  See [Settings Sync Providers](../../settings-sync-core/spec/settings-providers.spec.md) for event ordering.
 - A local change and a change of another key on the account must both stay, in each order in which Settings Sync
   gets the report and the change of the account.
   [@test] ../../settings-sync-core/tests/com/intellij/settingsSync/core/SettingsV2SyncTest.kt
@@ -199,4 +199,7 @@ declares a sync category. The provider reaches the layer through a port of the v
   is not known.
 - An entry of a key of a plugin that is not loaded is relayed and not applied. Whether the layer gets its value when
   the plugin loads later in the same session is not specified.
-- Settings Sync core still sends XML files and values from other providers on a remote-development host.
+- A setting can travel in the file of a roaming component and in the state of the keys at the same time, when a
+  writer of the key also writes the component. The two have different conflict rules: the later file wins as a
+  whole, and the keys merge per entry. So after two changes of one setting at the same time, the component and the
+  key of one device can hold different values. This follows from the two rules.

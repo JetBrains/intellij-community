@@ -16,9 +16,9 @@ All IDE versions of one product share one snapshot of the account. Nothing in Se
 of the IDE.
 
 A migration reads the old component and writes the keys. It never changes the old XML
-([ADR 0170](./0170-the-platform-runs-each-migration-once-per-scope-and-the-migration-ledger-records-each-success.md)),
+([ADR 0170](../../settings.v2/adr/0170-the-platform-runs-each-migration-once-per-scope-and-the-migration-ledger-records-each-success.md)),
 and the component stays
-([ADR 0176](./0176-the-stored-state-of-a-migrated-component-stays-in-its-persistent-state-component.md)).
+([ADR 0176](../../settings.v2/adr/0176-the-stored-state-of-a-migrated-component-stays-in-its-persistent-state-component.md)).
 
 ## Decision
 
@@ -28,7 +28,7 @@ syncs with the XML of a device, and the key values of the account sync with the 
 - The provider of the key values never reads and never writes a file of a component.
 - A migrated subsystem does not write its key values back into its old component to make them sync. A setting that
   must sync declares the sync category of its key
-  ([ADR 00R00Y](./00R00Y-a-key-declares-its-sync-category-and-a-key-with-no-category-does-not-sync.md)).
+  ([ADR 00R00Y](../../settings.v2/adr/00R00Y-a-key-declares-its-sync-category-and-a-key-with-no-category-does-not-sync.md)).
 - Settings Sync runs no migration when it gets XML from the account.
 
 ## Consequences
@@ -49,6 +49,7 @@ syncs with the XML of a device, and the key values of the account sync with the 
 - When the sync starts with the settings of an account that holds only XML, a newer IDE gets no value of a migrated
   setting. Its migration ran before the XML came. An import step would be necessary, and this decision does not
   cover it.
+- The resulting behavior is in the [Settings Sync spec](../../settings.v2/spec/settings-sync.spec.md).
 
 ## Rejected alternatives
 

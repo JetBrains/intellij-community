@@ -136,7 +136,7 @@ A setting that syncs today keeps its category, and no other setting starts to sy
 - A component can have a toggle of its own inside a category, as the editor font has inside `UI`. A key has no such
   toggle. Report such a setting to the user.
 - Settings Sync carries no value between the file of a component and a key
-  ([ADR 00R5XJ](../../../platform/settings.v2/adr/00R5XJ-settings-sync-carries-no-value-between-the-xml-storage-and-the-key-storage-of-one-setting.md)).
+  ([ADR 00R5XJ](../../../platform/settings-sync-core/adr/00R5XJ-settings-sync-carries-no-value-between-the-xml-storage-and-the-key-storage-of-one-setting.md)).
   So the setting does not sync between an IDE that stores it in the component and an IDE that stores it in the key.
 
 ### A value that depends on the OS
