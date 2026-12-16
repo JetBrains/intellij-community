@@ -1,26 +1,23 @@
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("//build/rust-tools:defs.bzl", "optimized_binary", "rust_tool_binary")
 
-# The runner of the `accio_duplicates_test`, `accio_unused_test` and `accio_check_test` rules of `defs.bzl`, and of
-# `community/tools/code-gates.cmd`. The targets are the binary, its unit test `code-gates_test` and its clippy test.
+# The runner of the `accio_unused_test` rule of `defs.bzl` and of `community/tools/code-gates.cmd`. The targets are the
+# binary, its unit test `code-gates_test` and its clippy test.
 rust_tool_binary(
     name = "code-gates",
     edition = "2024",
     lints = "//build/dist-tools:lints",
     test_deps = ["@dt//:tempfile"],
     deps = [
-        "//build/dist-tools/crates/checkout-files",
         "//build/dist-tools/crates/fscopy",
         "@dt//:libc",
-        "@dt//:regex",
         "@dt//:serde",
         "@dt//:serde_json",
         "@rules_rust//tools/runfiles",
     ],
 )
 
-# The runner that both rules run, always optimized: a debug build spends seconds in the path filter of the marker
-# case over the 30 000 files of a checkout.
+# The runner of the rule and of `code-gates.cmd`, always optimized, so the cache key of the wrapper names one build.
 optimized_binary(
     name = "runner",
     binary = ":code-gates",

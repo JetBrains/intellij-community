@@ -1,0 +1,8 @@
+# The rules of the accio check of the community Rust tool workspaces, over the `checkScopes` of `code-gates.json`:
+# `code-gates.cmd community/build/rust-tools --check`.
+
+[[rule]]
+id = "rust-test-file-length"
+message = "split the Rust test file by topic into <module>/tests/<topic>.rs, see the tests section of community/.agents/skills/code-style/references/rust/rust.md"
+scope = { paths = ["**/tests.rs", "**/tests/**/*.rs"], lang = "rust", code = "all" }
+lines = { max = 1500 }

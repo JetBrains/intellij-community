@@ -135,9 +135,6 @@
         "**/*.xml",
         "community/plugins/devkit/devkit-core/resources/remotedevInspectionData/ApiRestrictions.json5"
       ],
-      "//plugins/air:air-duplicate-code_test": [
-        "plugins/air/**"
-      ],
       "//plugins/air:air-plugin-tests_test": [
         "plugins/air/**",
         "plugins/code-findings/**",

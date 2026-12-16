@@ -14,6 +14,7 @@ fn a_missing_key_takes_its_default() {
     );
     assert_eq!(facts.unused_scopes, vec![".".to_owned()]);
     assert_eq!(facts.duplicate_scopes, vec![".".to_owned()]);
+    assert_eq!(facts.check_scopes, vec![".".to_owned()]);
     assert!(facts.unused_languages.is_empty(), "every language by default");
     assert!(facts.index.closure.is_empty(), "the index of the whole checkout by default");
 }
@@ -22,7 +23,7 @@ fn a_missing_key_takes_its_default() {
 fn every_key_is_read() {
     let facts = Facts::parse(
         r#"{"guide": "a", "duplicateScopes": [".", "!**/gen/**"], "duplicateLanguages": ["kotlin"], "unusedGuide": "b", "unusedScopes": ["../x", "!**/gen/**"], "unusedLanguages": ["kotlin", "rust"],
-            "checkGuide": "c", "checkLanguages": ["java", "rust"], "index": {"closure": "plugins/air/"}}"#,
+            "checkScopes": [".", "../y"], "checkLanguages": ["java", "rust"], "index": {"closure": "plugins/air/"}}"#,
     )
     .expect("facts");
     assert_eq!(
@@ -34,7 +35,7 @@ fn every_key_is_read() {
             unused_guide: "b".to_owned(),
             unused_scopes: vec!["../x".to_owned(), "!**/gen/**".to_owned()],
             unused_languages: vec!["kotlin".to_owned(), "rust".to_owned()],
-            check_guide: "c".to_owned(),
+            check_scopes: vec![".".to_owned(), "../y".to_owned()],
             check_languages: vec!["java".to_owned(), "rust".to_owned()],
             index: IndexFacts {
                 closure: "plugins/air/".to_owned(),

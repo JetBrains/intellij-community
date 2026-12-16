@@ -1,17 +1,17 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! The `--index` mode of the command line: `code-gates.cmd <system> --index` builds the accio index that the accio
-//! tests of the system read on CI.
+//! The `--index` mode of the command line: `code-gates.cmd <system> --index` builds the accio index that the gates of
+//! the system read on CI.
 //!
-//! A CI build runs the command once, before the Bazel step. The command needs `ACCIO_HOME`, the index home of the
+//! A CI build runs the command once, before the gates. The command needs `ACCIO_HOME`, the index home of the
 //! build, and it fails without it, so it never builds into the index home of the user. It sets `ACCIO_CLOSURE` to
 //! `index.closure` of the facts file and `ACCIO_GATE` to the gate of the facts, see `Facts::index_gate`, and runs
 //! `accio index` through `community/tools/accio.cmd` in the checkout, with `ACCIO_SEMANTIC=0`. The index then holds
-//! only the files that the queries of the accio tests read, and no documents or embeddings, which none of them ranks. The tests set the same two variables for each query, see the `accio` module. The
-//! rest of the environment, such as `CARGO_HOME` and `RUST_SRC_PATH`, goes to accio as it is. The Bazel step then runs
-//! the tests with the same `ACCIO_HOME`, `CARGO_HOME` and `RUST_SRC_PATH`, and with `ACCIO_GATE_INDEX=prebuilt`, see the
-//! `accio` module. accio opens an index with the library environment of its process, so the test must see the
-//! environment of the build.
+//! only the files that the queries of the gates read, and no documents or embeddings, which none of them ranks. The
+//! gates set the same two variables for each query, see the `accio` module. The rest of the environment, such as
+//! `CARGO_HOME` and `RUST_SRC_PATH`, goes to accio as it is. The CI step then runs the gates with the same
+//! `ACCIO_HOME`, `CARGO_HOME` and `RUST_SRC_PATH`, and with `ACCIO_GATE_INDEX=prebuilt`, see the `accio` module. accio
+//! opens an index with the library environment of its process, so a gate must see the environment of the build.
 //!
 //! The command measures the build: the wall time, the CPU time and the maximum resident set of the child processes, and
 //! the file count of the index from `accio stats`. It prints them on one line. When `TEAMCITY_VERSION` is set, it also
@@ -19,6 +19,7 @@
 //! time and no resident set.
 
 use crate::accio::{Accio, IndexSource};
+use crate::cli::TEAMCITY_ENV_VAR;
 use crate::facts::Facts;
 use serde::Deserialize;
 use std::env;
@@ -30,9 +31,6 @@ use std::time::{Duration, Instant};
 
 /// The index home of accio, which the command needs.
 pub(crate) const HOME_ENV_VAR: &str = "ACCIO_HOME";
-
-/// The variable that a TeamCity agent sets in a build.
-const TEAMCITY_ENV_VAR: &str = "TEAMCITY_VERSION";
 
 /// The prefix of the keys of the TeamCity statistics.
 const STATISTIC_PREFIX: &str = "accio.index.";

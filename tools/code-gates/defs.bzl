@@ -1,34 +1,19 @@
-"""The code gates of a system of the repository: `code_gates`, and the three tests that it declares.
+"""The Bazel code gate of a system of the repository: `code_gates`, and the `accio_unused_test` that it declares.
 
-- `accio_duplicates_test` fails on a copy-paste clone. It runs the binary of this package, which runs
-  `accio duplicates --match exact` through `community/tools/accio.cmd` of the checkout over the scope of the facts file,
-  and the binary writes a JUnit report with three cases of the class `copy_paste`. The second case fails on a clone
-  marker without a reason, and the third case fails on a Rust test file of more than 1500 lines.
-- `accio_unused_test` fails on a declaration that nothing uses. It runs the same binary, which runs `accio unused`,
-  and writes a JUnit report of the class `unused_code`: the case `answer_is_complete` fails when accio gives no
-  complete answer, and each declaration that accio lists is a failed case. The flag `//tools/code-gates:unused` turns
-  it on; it is off by default.
-- `accio_check_test` fails on each violation of the rules file of the system, `code-rules.toml` in its directory. It
-  runs the same binary, which runs `accio check --rules` over the directory of the system. It writes a JUnit report of the class
-  `code_rules`: the case `answer_is_complete` fails when accio gives no complete answer on a full index, and each file
-  and rule with violations is a failed case. It has the tag `manual`, so only its label or `code-gates.cmd` runs it.
+`accio_unused_test` fails on a declaration that nothing uses. It runs the binary of this package, which runs
+`accio unused` through `community/tools/accio.cmd` of the checkout, and writes a JUnit report of the class
+`unused_code`: the case `answer_is_complete` fails when accio gives no complete answer, and each declaration that accio
+lists is a failed case. The report has the form of a Rust test: the suite is the label of the target. The flag
+`//tools/code-gates:unused` turns it on; it is off by default.
 
-Each report has the form of a Rust test: the suite is the label of the target, and the class and the case names are
-fixed by the binary. A rule takes no class or case name.
+The test reads the facts file of the system, `code-gates.json` (`src/facts.rs`), which also marks the directory of the
+system. `community/tools/code-gates.cmd` runs the same binary on the command line with the same file, and with no
+Bazel. The copy-paste check and the accio check of a system have no Bazel target: the command line runs accio, and
+accio reports the TeamCity tests of each, see `src/cli.rs`.
 
-All read the facts file of the system, `code-gates.json` (`src/facts.rs`), which also marks the directory of the
-system: the guide sentences, the scopes and the languages of the copy-paste and the unused tests, and the closure and
-the gate of the CI index. `community/tools/code-gates.cmd` runs the same binary on the command line with the same file,
-and with no Bazel.
-
-An accio test reads the index home of the user by default. Without an index of the whole checkout there, the copy-paste
-test builds and reads an index of its scope alone. On CI, `code-gates.cmd <system> --index` first builds one index in
-the `ACCIO_HOME` of the build, and the Bazel step passes `--test_env=ACCIO_HOME=<home>` and
-`--test_env=ACCIO_GATE_INDEX=prebuilt`. The step also passes the `CARGO_HOME` and the `RUST_SRC_PATH` of the index
-build, because accio opens an index with the library environment of its process. The test then reads that index and
-builds none. The runner itself sets `ACCIO_CLOSURE`, `ACCIO_GATE` and `ACCIO_TRUST_CHECKOUT` for each accio command of
-that index, so the step passes none of them. The module documentation of `src/main.rs`, `src/unused.rs`, `src/check.rs`,
-`src/accio.rs`, `src/index.rs` and `src/cli.rs` describes the runs.
+The test reads the index home of the user by default. With `ACCIO_GATE_INDEX=prebuilt` in the test environment, it
+reads the index that `code-gates.cmd <system> --index` built in the same `ACCIO_HOME`, see `src/accio.rs` and
+`src/index.rs`.
 """
 
 # A `Label` resolves each target in the community module, so a caller of another module gets the same files.
@@ -126,53 +111,6 @@ _accio_unused_test = rule(
     attrs = _ACCIO_TEST_ATTRS,
 )
 
-def _accio_duplicates_test_impl(ctx):
-    return _accio_test(ctx, "ACCIO_DUPLICATES_TEST_")
-
-_accio_duplicates_test = rule(
-    implementation = _accio_duplicates_test_impl,
-    test = True,
-    attrs = _ACCIO_TEST_ATTRS,
-)
-
-def _accio_check_test_impl(ctx):
-    return _accio_test(ctx, "ACCIO_CHECK_TEST_")
-
-_accio_check_test = rule(
-    implementation = _accio_check_test_impl,
-    test = True,
-    attrs = _ACCIO_TEST_ATTRS,
-)
-
-def accio_duplicates_test(
-        name,
-        anchor,
-        tags = [],
-        **kwargs):
-    """Declares a test that fails when `accio duplicates --match exact` lists a clone in the scope of `anchor`, a clone
-    marker states no reason, or a Rust test file of the scope has more than 1500 lines.
-
-    The test reads the checkout that holds `anchor` and an accio index outside the sandbox, so it gets the tags
-    `external` and `no-sandbox`, and Bazel never caches it. It also sees the files of other sessions that a shared
-    checkout holds. There is no baseline, so each clone fails the test. On the index home of the user without an index
-    of the whole checkout, the test builds and reads an index of its scope alone.
-
-    Args:
-      name: the name of the test target.
-      anchor: the facts file of the system, `code-gates.json`: its `duplicateScopes` are the `--scope` entries,
-        relative to its directory or patterns of accio, its `duplicateLanguages` the languages, and its `guide` a
-        failure prints. The test finds the checkout through it.
-      tags: the tags of the test.
-      **kwargs: the common attributes of a test, such as `size`, `timeout` or `target_compatible_with`.
-    """
-    _accio_duplicates_test(
-        name = name,
-        anchor = anchor,
-        facts = anchor,
-        tags = _with_working_copy_tags(tags),
-        **kwargs
-    )
-
 def accio_unused_test(
         name,
         anchor,
@@ -209,83 +147,25 @@ def accio_unused_test(
         **kwargs
     )
 
-def accio_check_test(
-        name,
-        anchor,
-        facts = None,
-        tags = [],
-        **kwargs):
-    """Declares a test that fails on each violation that `accio check` finds under the directory of `anchor`, with the
-    rules file of the system, `code-rules.toml` in the directory of `anchor`. A system without the file fails the case
-    `answer_is_complete`.
-
-    The test reads the checkout that holds `anchor` and an accio index outside the sandbox, so it gets the tags
-    `external` and `no-sandbox`. The JUnit report has the form of a Rust test: the suite is the label of the target,
-    and every case has the class `code_rules`. Each file and rule with violations is a failed case named
-    `<path> <rule>`, and each file with marker faults is a failed case named `<path> marker-fault`. Each rule that
-    reads no file of the tree is a failed case named `<rule> rule-fault`. A name holds no line, so a CI history and a
-    mute stay with it. The case `answer_is_complete` fails when accio gives no complete
-    answer, or an answer from an index without full coverage. A site that accio did not decide fails no case.
-
-    The test reads the index home of the user by default. With `ACCIO_GATE_INDEX=prebuilt` in the test environment, it
-    reads the index that `code-gates.cmd <system> --index` built in the same `ACCIO_HOME`, and it builds no index.
-
-    The test also gets the tag `manual`, so `bazel test //...` and a broad run of `bt` skip it. A broad run has no
-    prebuilt index, and the test would build an index in the index home of the user. Run it by its label, or with
-    `code-gates.cmd <system> --check`.
-
-    Args:
-      name: the name of the test target.
-      anchor: a file of the directory of the system, such as its facts file; the test finds the checkout through it,
-        and checks the files under its directory.
-      facts: the facts file of the system, `code-gates.json`: its `checkGuide` a failure prints. Its `index.closure`
-        names the prebuilt index, and its `checkLanguages` and `unusedLanguages` give the gate of that index.
-      tags: the tags of the test.
-      **kwargs: the common attributes of a test, such as `size` or `timeout`.
-    """
-    _accio_check_test(
-        name = name,
-        anchor = anchor,
-        facts = facts,
-        tags = _with_working_copy_tags(tags) + ([] if "manual" in tags else ["manual"]),
-        **kwargs
-    )
-
 def code_gates(
         name,
         facts,
-        code_rules = False,
-        duplicate_code_name = None,
-        target_compatible_with = None,
         tags = [],
-        duplicate_code_tags = [],
         **kwargs):
-    """Declares the code gates of a system: `<name>-duplicate-code_test`, `<name>-unused-code_test`, and
-    `<name>-code-rules_test` when `code_rules` is true.
+    """Declares the Bazel code gate of a system: `<name>-unused-code_test`, an `accio_unused_test`.
 
-    The first is an `accio_duplicates_test`. The second is an `accio_unused_test`, off until the flag
-    `//tools/code-gates:unused` is on. The third is an `accio_check_test`, and it is `manual`. All read the checkout,
-    and all take `facts` as their anchor, which `code-gates.cmd` reads too.
+    The test is off until the flag `//tools/code-gates:unused` is on. It reads the checkout, and it takes `facts` as its
+    anchor, which `code-gates.cmd` reads too. The copy-paste check and the accio check of a system have no Bazel
+    target: a CI step runs `code-gates.cmd <system>` and `code-gates.cmd <system> --check`, and accio reports their
+    TeamCity tests.
 
     Args:
-      name: the name of the system, the prefix of the targets.
+      name: the name of the system, the prefix of the target.
       facts: the facts file of the system, `code-gates.json` in its directory: the guide sentences, the scopes and the
-        languages of the copy-paste and the unused tests, and the closure and the gate of the CI index.
-      code_rules: declare the accio check of the rules of `code-rules.toml` in the directory of the system.
-      duplicate_code_name: the name of the copy-paste test instead of `<name>-duplicate-code_test`, so an older
-        target keeps its name and its history.
-      target_compatible_with: the constraints of the copy-paste test.
-      tags: the tags of all tests.
-      duplicate_code_tags: the tags of the copy-paste test only, such as `manual` when a CI step runs it by its label.
-      **kwargs: the other common attributes of all tests.
+        languages of the gates, and the closure and the gate of the CI index.
+      tags: the tags of the test.
+      **kwargs: the other common attributes of the test.
     """
-    accio_duplicates_test(
-        name = duplicate_code_name or name + "-duplicate-code_test",
-        anchor = facts,
-        target_compatible_with = target_compatible_with,
-        tags = tags + duplicate_code_tags,
-        **kwargs
-    )
     accio_unused_test(
         name = name + "-unused-code_test",
         anchor = facts,
@@ -294,12 +174,3 @@ def code_gates(
         tags = tags,
         **kwargs
     )
-    if code_rules:
-        accio_check_test(
-            name = name + "-code-rules_test",
-            anchor = facts,
-            facts = facts,
-            timeout = "long",
-            tags = tags,
-            **kwargs
-        )

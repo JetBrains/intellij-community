@@ -1,7 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use super::{Gate, Request, parse, tools_dir};
+use super::{Format, Gate, Request, check_args, duplicates_args, parse, tools_dir};
+use crate::accio::IndexSource;
+use crate::facts::Facts;
+use crate::scope::Scope;
 use std::fs;
+use std::path::Path;
 
 fn args(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
@@ -61,6 +65,61 @@ fn a_wrong_command_line_answers_the_usage() {
         let error = parse(&args(wrong)).expect_err("a wrong command line");
         assert!(error.contains("usage: code-gates.cmd"), "{wrong:?}: {error}");
     }
+}
+
+fn facts(json: &str) -> Facts {
+    Facts::parse(json).expect("facts")
+}
+
+#[test]
+fn the_copy_paste_check_runs_accio_with_the_guide_and_the_format_of_the_build() {
+    let scope = Scope::of(
+        Path::new("/c/plugins/x"),
+        &facts(r#"{"duplicateScopes": [".", "!**/gen/**"], "duplicateLanguages": ["java"]}"#),
+    )
+    .expect("a scope");
+    let common = "duplicates --scope /c/plugins/x/ --scope !**/gen/** --scope *.java --lang java --match exact --no-baseline";
+    assert_eq!(
+        duplicates_args(&scope, "See the guide.", None, Format::TeamCity),
+        args(&[
+            "duplicates",
+            "--scope",
+            "/c/plugins/x/",
+            "--scope",
+            "!**/gen/**",
+            "--scope",
+            "*.java",
+            "--lang",
+            "java",
+            "--match",
+            "exact",
+            "--no-baseline",
+            "--guide",
+            "See the guide.",
+            "--format",
+            "teamcity"
+        ])
+    );
+    assert_eq!(
+        duplicates_args(&scope, "", Some("abc"), Format::Text).join(" "),
+        format!("{common} --changed --base abc --limit 100000 --format text --exit-code")
+    );
+}
+
+#[test]
+fn the_accio_check_reads_the_rules_of_the_system_and_needs_libraries_on_the_prebuilt_index() {
+    let system = Path::new("/c/build/rust-tools");
+    let facts = facts(r#"{"checkScopes": [".", "../dist-tools", "!**/testdata/**"]}"#);
+    let common = "check --rules /c/build/rust-tools/code-rules.toml --scope /c/build/rust-tools --scope /c/build/dist-tools \
+                  --scope !**/testdata/**";
+    assert_eq!(
+        check_args(system, &facts, IndexSource::Prebuilt, Format::TeamCity).join(" "),
+        format!("{common} --libraries required --format teamcity")
+    );
+    assert_eq!(
+        check_args(system, &facts, IndexSource::Shared, Format::Text).join(" "),
+        format!("{common} --limit 100000 --format text")
+    );
 }
 
 #[test]

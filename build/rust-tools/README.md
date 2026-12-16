@@ -80,14 +80,15 @@ equal to the sources.
    `closure.txt`. `rust_tool_crate` declares it with `closure = True`.
 9. A `README.md` with the crate map and the gates.
 10. An `API.md` for each crate under the subset rule, with a table of the input that the crate refuses.
-11. No copy-paste clone. `//build/rust-tools:duplicate-code_test`, an `accio_duplicates_test` of
-    `community/tools/code-gates`, runs `accio duplicates --match exact` over the Rust files of the `duplicateScopes` of
-    `code-gates.json`. Remove a clone by an extraction: a shared helper, a table test, a shared fake. A copy that must
+11. No copy-paste clone. `community/tools/code-gates.cmd community/build/rust-tools` runs
+    `accio duplicates --match exact` over the Rust files of the `duplicateScopes` of `code-gates.json`. No CI build runs
+    it yet, so run it before a commit. A Rust test file has at most 1500 lines: `code-gates.cmd community/build/rust-tools --check`
+    runs the rule of `code-rules.toml` over the `checkScopes`. Remove a clone by an extraction: a shared helper, a table test, a shared fake. A copy that must
     stay gets the clone markers, `// jscpd:ignore-start <reason>` and `// jscpd:ignore-end`, and the reason names the
     kept copy and why it stays, in three words or more. A layout change that only hides a clone below the threshold
     does not remove it.
 12. No dead code, off for now. `//build/rust-tools:rust-tools-unused-code_test`, the `accio_unused_test` that
-    `code_gates` declares beside item 11, runs `accio unused` over the same directories of the checkout, without the
+    `code_gates` declares, runs `accio unused` over the same directories of the checkout, without the
     generated libaom headers of `community/tools/vm/aom/config`. It fails on each declaration that nothing uses. Delete
     it, or keep it with `#[expect(dead_code, reason = "<why it stays>")]`, which accio leaves out. The test is
     incompatible until `--//tools/code-gates:unused` turns it on.
@@ -99,7 +100,7 @@ equal to the sources.
 | distribution tools | None. |
 | BT | None. BT has no Bazel action tool, so it has no closure test. |
 | Air UI-lane tooling | None. |
-| Air native supervisor | None. No crate is a Bazel action tool, so none has a closure test. `air-ide` is a `cdylib`, which `rust_tool_crate` does not declare, so `air_ide_crate` declares its library, test, clippy test and rustfmt test with the functions of the hub. Item 11 scans the community workspaces only, so the copy-paste gate of this workspace is `//plugins/air:air-duplicate-code_test`. |
+| Air native supervisor | None. No crate is a Bazel action tool, so none has a closure test. `air-ide` is a `cdylib`, which `rust_tool_crate` does not declare, so `air_ide_crate` declares its library, test, clippy test and rustfmt test with the functions of the hub. Item 11 scans the community workspaces only, so the copy-paste gate of this workspace is `code-gates.cmd plugins/air`. |
 | portal server | Items 4 to 8, and item 11, because the gate scans only the community workspaces. The portal Dockerfile builds the server with cargo, and Bazel does not build it. The gates are `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test` in its directory, and `sync.mjs --check`. |
 
 ## The Bazel macro core

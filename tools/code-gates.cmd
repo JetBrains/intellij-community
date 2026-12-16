@@ -6,11 +6,11 @@ GOTO :CMDSCRIPT
 # `code-gates.cmd <system> [--changed [--base <commit>] | --unused | --check | --index]` - the code gates of a system
 # with no lock of Bazel: the copy-paste check by default, the copy-paste check of the change of the checkout with
 # `--changed`, the unused check with `--unused`, and the accio check of the `code-rules.toml` of the system with
-# `--check`. `--index` builds the accio index that CI gives to the accio tests, in the `ACCIO_HOME` of the build.
+# `--check`. `--index` builds the accio index that CI gives to the gates, in the `ACCIO_HOME` of the build.
 # `<system>` is the directory of a `code-gates.json`, relative to the checkout root, such as `plugins/air`.
 #
-# It starts the runner of the Bazel tests of `code_gates` (`community/tools/code-gates`) on its command line, so the
-# cases and their failures are those of the tests on CI. The module documentation of `src/cli.rs` describes the run.
+# It starts the runner `community/tools/code-gates`. The runner runs the same accio command as the CI step of the
+# system: TeamCity tests under TeamCity, text otherwise. The module documentation of `src/cli.rs` describes the run.
 # The runner starts accio through `accio.cmd`, which needs no Bazel when its path is in the cache of the user.
 #
 # The runner comes from the `polyglot_cached_build` step of `polyglot-wrapper.sh`: the key is the content of every
@@ -38,11 +38,11 @@ polyglot_find_roots "$self_dir"
 # mode of a test, and the runfiles variables of an outer invocation would only mislead.
 export BUILD_WORKSPACE_DIRECTORY="$root"
 unset JAVA_RUNFILES RUNFILES_DIR RUNFILES_MANIFEST_FILE RUNFILES_MANIFEST_ONLY TEST_SRCDIR JSCPD_TEST_CONFIG \
-  ACCIO_UNUSED_TEST_ACCIO ACCIO_CHECK_TEST_ACCIO
+  ACCIO_UNUSED_TEST_ACCIO
 
 polyglot_exec_override code-gates CODE_GATES_BIN 78 "$@"
 polyglot_cached_build code-gates "${label_prefix}tools/code-gates:runner" 78 runner \
-  tools/code-gates build/dist-tools/crates/checkout-files build/dist-tools/crates/fscopy \
+  tools/code-gates build/dist-tools/crates/fscopy \
   build/dist-tools/Cargo.lock build/rust-tools
 exec "$resolved" "$@"
 
@@ -65,7 +65,6 @@ set "RUNFILES_MANIFEST_ONLY="
 set "TEST_SRCDIR="
 set "JSCPD_TEST_CONFIG="
 set "ACCIO_UNUSED_TEST_ACCIO="
-set "ACCIO_CHECK_TEST_ACCIO="
 
 REM `shift` does not rewrite %*, so the forwarded arguments are collected one at a time.
 set "ARGS="

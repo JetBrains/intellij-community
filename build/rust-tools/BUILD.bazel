@@ -5,7 +5,7 @@
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("//tools/code-gates:defs.bzl", "code_gates")
-load(":defs.bzl", "COMMUNITY_WORKSPACE_LINTS", "NOT_ON_WINDOWS", "rust_lints_equal_check")
+load(":defs.bzl", "COMMUNITY_WORKSPACE_LINTS", "rust_lints_equal_check")
 
 # `community/.bazelrc` gives `clippy.toml` to the Bazel clippy aspect as `@rules_rust//rust/settings:clippy.toml`.
 # `rust_fmt_test` of `defs.bzl` reads `rustfmt.toml`.
@@ -41,14 +41,11 @@ build_test(
     targets = [":lints_equal_check"],
 )
 
-# The code gates of the community Rust tool workspaces. The copy-paste gate `duplicate-code_test` fails on each clone
-# that `accio duplicates --match exact` finds in the Rust files of the scope of `code-gates.json`: the three crate hubs,
-# this directory and the runner of the gates. It reads the checkout, so Bazel does not cache it. The unused gate
-# `rust-tools-unused-code_test` reads the same directories, without the generated libaom headers, and it is off by
-# default (`//tools/code-gates:unused`).
+# The Bazel code gate of the community Rust tool workspaces: the unused gate `rust-tools-unused-code_test` reads the
+# directories of `code-gates.json`, without the generated libaom headers, and it is off by default
+# (`//tools/code-gates:unused`). The copy-paste gate and the accio check of `code-rules.toml` have no Bazel target:
+# `code-gates.cmd community/build/rust-tools` and its `--check` run them.
 code_gates(
     name = "rust-tools",
-    duplicate_code_name = "duplicate-code_test",
     facts = "code-gates.json",
-    target_compatible_with = NOT_ON_WINDOWS,
 )

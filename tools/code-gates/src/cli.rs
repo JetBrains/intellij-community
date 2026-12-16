@@ -4,27 +4,31 @@
 //! `code-gates.cmd <system> [--changed [--base <commit>] | --unused | --check | --index]`. `<system>` is the directory
 //! of a `code-gates.json`, relative to the checkout root.
 //!
-//! The command runs the same cases as the Bazel tests, with no Bazel: the copy-paste check by default, the unused check
-//! with `--unused`, and the accio check with `--check`. `--changed` limits the copy-paste check to the change of the
-//! checkout, see the `change` module: a clone fails it only when a line of the change is in one of its places, as
-//! `accio duplicates --changed` decides. So the
-//! check of a change stays green when only the clones of other work are in the checkout. `--base` names the commit that
-//! the change starts from. The accio checks read the index that `ACCIO_GATE_INDEX` selects, as the tests do, see the
-//! `accio` module. `--index` runs no check: it builds the accio index of the system for CI and prints its measures, see
-//! the `index` module. It always reads the checkout. It starts accio through `accio.cmd`, so accio needs no Bazel once
-//! its path is in the cache of the user. It prints the failure of each case, as the test does, and writes no JUnit report. The exit code is 0 when every case passes, 1 when a case fails,
-//! and [`INFRA_EXIT`] when the command could not run.
+//! The copy-paste check, the default, runs `accio duplicates --match exact` over the scope of the facts file, see the
+//! `scope` module, with the `guide` of the facts. `--check` runs `accio check` with the rules file of the system,
+//! `code-rules.toml` in its directory, over the `checkScopes` of the facts. accio decides each failure and prints it:
+//! TeamCity tests when `TEAMCITY_VERSION` is set, and text otherwise. The command passes the exit code of accio on.
+//! Under TeamCity, a violation fails a test and accio exits 0. In text, a violation exits 4 and an answer without a
+//! verdict exits 5. `--changed` limits the copy-paste check to the change of the checkout, as
+//! `accio duplicates --changed` decides: a clone fails it only when a line of the change is in one of its places.
+//! `--base` names the commit that the change starts from, see the `change` module.
+//!
+//! `--unused` runs the unused check, see the `unused` module, and prints the failure of each case. `--index` runs no
+//! check: it builds the accio index of the system for CI and prints its measures, see the `index` module. The accio
+//! checks read the index that `ACCIO_GATE_INDEX` selects, see the `accio` module. On the prebuilt index, `--check`
+//! also asks for a loaded library tier, `--libraries required`. The command starts accio through `accio.cmd`, so accio
+//! needs no Bazel once its path is in the cache of the user. A run that could not start accio exits [`INFRA_EXIT`].
 //!
 //! The wrapper sets `BUILD_WORKSPACE_DIRECTORY` to the checkout root, as `bt.cmd` does: the path of the binary is in a
 //! cache and says nothing about the checkout.
 
 use crate::accio::{Accio, IndexSource};
-use crate::change::Change;
-use crate::check::check_cases;
-use crate::facts::Facts;
+use crate::change;
+use crate::facts::{Facts, RULES_FILE_NAME};
+use crate::finish;
 use crate::index;
-use crate::unused::unused_cases;
-use crate::{Scan, copy_paste_cases, finish};
+use crate::scope::Scope;
+use crate::unused::{scope_args, unused_cases};
 use std::env;
 use std::error::Error;
 use std::io;
@@ -35,6 +39,13 @@ pub(crate) const INFRA_EXIT: i32 = 78;
 
 /// The variable that names the checkout root.
 const ROOT_ENV_VAR: &str = "BUILD_WORKSPACE_DIRECTORY";
+
+/// The variable that a TeamCity agent sets in a build.
+pub(crate) const TEAMCITY_ENV_VAR: &str = "TEAMCITY_VERSION";
+
+/// A limit above the clones and the violations of any scope of the repository, so a text answer lists each one. A
+/// TeamCity answer lists each one without a limit.
+const LIMIT: &str = "100000";
 
 const USAGE: &str = "usage: code-gates.cmd <directory of a code-gates.json, relative to the checkout root> \
                      [--changed [--base <commit>] | --unused | --check | --index]";
@@ -60,6 +71,34 @@ pub(crate) struct Request {
     /// The directory of the system, relative to the checkout root.
     pub(crate) system: String,
     pub(crate) gate: Gate,
+}
+
+/// The output of accio: TeamCity tests or text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Format {
+    TeamCity,
+    Text,
+}
+
+impl Format {
+    /// TeamCity tests when the variable of a TeamCity agent is set, text otherwise.
+    fn from_env() -> Self {
+        if env::var_os(TEAMCITY_ENV_VAR).is_some() {
+            Self::TeamCity
+        } else {
+            Self::Text
+        }
+    }
+
+    /// The arguments of the format: `--format teamcity`, or a text answer that lists each failure and exits with the
+    /// verdict of the gate.
+    fn args(self) -> Vec<String> {
+        let args: &[&str] = match self {
+            Self::TeamCity => &["--format", "teamcity"],
+            Self::Text => &["--limit", LIMIT, "--format", "text"],
+        };
+        args.iter().map(|&arg| arg.to_owned()).collect()
+    }
 }
 
 /// Reads the arguments: one system directory, and at most one of the flags `--changed`, `--unused`, `--check` and
@@ -98,8 +137,8 @@ pub(crate) fn parse(args: &[String]) -> Result<Request, String> {
     Ok(Request { system, gate })
 }
 
-/// Runs the check that `args` asks for, prints its failures, and answers whether every case passed.
-pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
+/// Runs the check that `args` asks for and answers the exit code of the command.
+pub(crate) fn run(args: &[String]) -> Result<i32, Box<dyn Error>> {
     let request = parse(args).map_err(io::Error::other)?;
     let root = PathBuf::from(env::var_os(ROOT_ENV_VAR).ok_or_else(|| {
         io::Error::other(format!(
@@ -109,32 +148,62 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
     let system = root.join(&request.system);
     let facts = Facts::of_system(&system)?;
     let wrapper = tools_dir(&root).join("accio.cmd");
-    let accio = || IndexSource::from_env().map(|index| Accio::of_system(&wrapper, &root, index, &facts));
-    let copy_paste = |change: Option<&Change>| -> Result<_, Box<dyn Error>> {
-        let scan = Scan {
-            root: &root,
-            system: &system,
-            facts: &facts,
-            index: IndexSource::from_env()?,
-            change,
-        };
-        copy_paste_cases(&wrapper, &scan)
+    let index = IndexSource::from_env()?;
+    let format = Format::from_env();
+    let duplicates = |base: Option<&str>| -> Result<i32, Box<dyn Error>> {
+        let scope = Scope::of(&system, &facts)?;
+        let accio = Accio::of_duplicates(&wrapper, &root, index, &facts, scope.closure(&root));
+        accio.run(&duplicates_args(&scope, &facts.guide, base, format))
     };
-    let cases = match &request.gate {
-        Gate::CopyPaste => copy_paste(None)?,
-        Gate::CopyPasteOfChange { base } => {
-            let change = Change::of_checkout(&root, &request.system, base.as_deref())?;
-            copy_paste(Some(&change))?
+    match &request.gate {
+        Gate::CopyPaste => duplicates(None),
+        Gate::CopyPasteOfChange { base } => duplicates(Some(&change::base(&root, base.as_deref())?)),
+        Gate::Check => Accio::of_system(&wrapper, &root, index, &facts).run(&check_args(&system, &facts, index, format)),
+        Gate::Unused => {
+            let cases = unused_cases(&Accio::of_system(&wrapper, &root, index, &facts), &system, &facts);
+            let passed = finish(&request.system, &request.system, &cases)?;
+            if passed {
+                println!("{}: {} checks passed", request.system, cases.len());
+            }
+            Ok(i32::from(!passed))
         }
-        Gate::Unused => unused_cases(&accio()?, &system, &facts),
-        Gate::Check => check_cases(&accio()?, &system, &facts.check_guide),
-        Gate::Index => return index::run(&wrapper, &root, &request.system, &facts),
-    };
-    let passed = finish(&request.system, &request.system, &cases)?;
-    if passed {
-        println!("{}: {} checks passed", request.system, cases.len());
+        Gate::Index => Ok(i32::from(!index::run(&wrapper, &root, &request.system, &facts)?)),
     }
-    Ok(passed)
+}
+
+/// The arguments of `accio duplicates` for the scope `scope`: exact clones without a baseline, the guide `guide` in
+/// each failure, and the change since `base` when there is one. A text answer exits 4 on a clone or a broken marker.
+pub(crate) fn duplicates_args(scope: &Scope, guide: &str, base: Option<&str>, format: Format) -> Vec<String> {
+    let mut args = vec!["duplicates".to_owned()];
+    args.extend(scope.args());
+    args.extend(["--match", "exact", "--no-baseline"].map(str::to_owned));
+    if !guide.is_empty() {
+        args.extend(["--guide".to_owned(), guide.to_owned()]);
+    }
+    if let Some(base) = base {
+        args.extend(["--changed".to_owned(), "--base".to_owned(), base.to_owned()]);
+    }
+    args.extend(format.args());
+    if format == Format::Text {
+        args.push("--exit-code".to_owned());
+    }
+    args
+}
+
+/// The arguments of `accio check` for the system in the directory `system`: its rules file and the `checkScopes` of
+/// its facts. The prebuilt index of CI needs its library tier, so an index without one gives no verdict.
+pub(crate) fn check_args(system: &Path, facts: &Facts, index: IndexSource, format: Format) -> Vec<String> {
+    let mut args = vec![
+        "check".to_owned(),
+        "--rules".to_owned(),
+        system.join(RULES_FILE_NAME).display().to_string(),
+    ];
+    args.extend(scope_args(system, &facts.check_scopes));
+    if index == IndexSource::Prebuilt {
+        args.extend(["--libraries", "required"].map(str::to_owned));
+    }
+    args.extend(format.args());
+    args
 }
 
 /// The directory of the polyglot wrappers: `community/tools` of an Ultimate checkout, `tools` of a Community one.

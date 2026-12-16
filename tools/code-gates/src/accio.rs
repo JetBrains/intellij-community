@@ -1,7 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 //! The input of an accio test, and a query of `community/tools/accio.cmd` in the checkout, which the checks of the
-//! runner share.
+//! runner share. A gate either asks a query and reads its JSON answer, see [`Accio::ask`], or runs accio and passes its
+//! output and its exit code on, see [`Accio::run`].
 //!
 //! A query reads one of two indexes, see [`IndexSource`]. By default it reads the index home of the user, and a query
 //! without an answer builds the index and asks again. With `ACCIO_GATE_INDEX=prebuilt`, it reads the index that
@@ -15,7 +16,7 @@ use crate::{env_var, resolve, root_of, rule_facts, wrapper_command};
 use runfiles::Runfiles;
 use std::env;
 use std::error::Error;
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -234,6 +235,27 @@ impl Accio {
             return Err(failed(&format!("accio {query}"), &second).into());
         }
         Ok(String::from_utf8(second.stdout)?)
+    }
+
+    /// Runs the gate `args`, prints its standard output and its standard error, and answers its exit code. With the
+    /// shared index, a gate without an index builds the index and runs again. With the prebuilt index, the exit code
+    /// of a gate without an index is the answer.
+    pub(crate) fn run(&self, args: &[String]) -> Result<i32, Box<dyn Error>> {
+        let mut output = self.command().args(args).output()?;
+        if self.index == IndexSource::Shared && output.status.code() == Some(NO_INDEX_EXIT) {
+            let index = self.command().arg("index").output()?;
+            if !index.status.success() {
+                return Err(failed("accio index", &index).into());
+            }
+            output = self.command().args(args).output()?;
+        }
+        io::stdout().write_all(&output.stdout)?;
+        io::stderr().write_all(&output.stderr)?;
+        let query = args.first().map_or("accio", String::as_str);
+        output
+            .status
+            .code()
+            .ok_or_else(|| io::Error::other(format!("accio {query} ended with {}", output.status)).into())
     }
 }
 

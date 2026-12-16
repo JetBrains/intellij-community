@@ -15,8 +15,8 @@
 //! resolves the link of the anchor in the runfiles to the checkout. It runs the `community/tools/accio.cmd` of that
 //! checkout, which runs the pinned accio or a newer one on the PATH. The test inherits the index home of the user, so a
 //! checkout with a ready index answers in seconds. A checkout without an index fails the first query, and the runner
-//! then builds the index and asks again. With `ACCIO_GATE_INDEX=prebuilt`, the test reads a prebuilt index instead, as
-//! the accio check does, see the `accio` module.
+//! then builds the index and asks again. With `ACCIO_GATE_INDEX=prebuilt`, the test reads a prebuilt index instead, see
+//! the `accio` module.
 
 use crate::accio::{Accio, RuleInput};
 use crate::facts::Facts;

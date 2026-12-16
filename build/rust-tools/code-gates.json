@@ -11,6 +11,16 @@
     "!**/testdata/**"
   ],
   "duplicateLanguages": ["rust"],
+  "checkScopes": [
+    "../../tools/bt",
+    "../../tools/vm",
+    "../dist-tools",
+    ".",
+    "../../tools/code-gates",
+    "!**/target/**",
+    "!**/out/**",
+    "!**/testdata/**"
+  ],
   "unusedGuide": "See the dead-code item of community/build/rust-tools/README.md.",
   "unusedScopes": [
     "../../tools/bt",

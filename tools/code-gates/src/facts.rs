@@ -1,13 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 //! The facts file of a system, `code-gates.json` in its directory: the texts and the scopes that the entries of the
-//! runner need. The Bazel rules pass the file to the runner, and the command line reads it from the directory of the
-//! system. The file marks the directory of a system, so each system has one.
+//! runner need. The Bazel rule of the unused test passes the file to the runner, and the command line reads it from
+//! the directory of the system. The file marks the directory of a system, so each system has one. The guide of the
+//! accio check is the `guide` of the rules file, [`RULES_FILE_NAME`], not a fact.
 //!
 //! ```json
 //! {"guide": "See …", "duplicateScopes": [".", "!**/gen/**"], "duplicateLanguages": ["kotlin", "rust"],
 //!  "unusedGuide": "See …", "unusedScopes": [".", "!**/generated/**"], "unusedLanguages": ["kotlin"],
-//!  "checkGuide": "See …", "checkLanguages": ["rust"], "index": {"closure": "plugins/air/"}}
+//!  "checkScopes": [".", "../other"], "checkLanguages": ["rust"], "index": {"closure": "plugins/air/"}}
 //! ```
 
 use serde::Deserialize;
@@ -27,7 +28,7 @@ pub(crate) const RULES_FILE_NAME: &str = "code-rules.toml";
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Facts {
-    /// One sentence that a failure of the copy-paste check prints, such as the guide to removing a clone.
+    /// One sentence that each failure of the copy-paste check prints, such as the guide to removing a clone.
     pub(crate) guide: String,
     /// The scope entries of the copy-paste check, relative to the directory of the system, or patterns of accio.
     pub(crate) duplicate_scopes: Vec<String>,
@@ -41,8 +42,8 @@ pub(crate) struct Facts {
     /// The languages whose declarations the unused check reads, as `accio unused --lang` names them. Empty: every
     /// language. The check reads the `.properties` keys and the image variants under any list.
     pub(crate) unused_languages: Vec<String>,
-    /// One sentence that a failure of the accio check prints, such as the guide to the rules of [`RULES_FILE_NAME`].
-    pub(crate) check_guide: String,
+    /// The scope entries of the accio check, relative to the directory of the system, or patterns of accio.
+    pub(crate) check_scopes: Vec<String>,
     /// The languages of the files that the rules of the accio check read under the system, as `accio unused --lang`
     /// names them. Empty: every language. Only the gate of the prebuilt index reads the list, see [`Self::index_gate`].
     pub(crate) check_languages: Vec<String>,
@@ -71,7 +72,7 @@ impl Default for Facts {
             unused_guide: String::new(),
             unused_scopes: vec![".".to_owned()],
             unused_languages: Vec::new(),
-            check_guide: String::new(),
+            check_scopes: vec![".".to_owned()],
             check_languages: Vec::new(),
             index: IndexFacts::default(),
         }

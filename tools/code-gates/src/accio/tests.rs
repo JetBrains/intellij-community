@@ -44,6 +44,15 @@ fn calls(root: &Path) -> Vec<String> {
         .collect()
 }
 
+/// The commands of the calls, without the variables that each call logs.
+#[cfg(unix)]
+fn commands(calls: &[String]) -> Vec<&str> {
+    calls
+        .iter()
+        .map(|call| call.split(" NO_BUILD=").next().unwrap_or_default())
+        .collect()
+}
+
 #[cfg(unix)]
 fn args(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
@@ -190,47 +199,42 @@ fn a_query_of_the_shared_index_without_an_answer_builds_the_index_and_asks_again
         .expect("an answer");
     assert_eq!(answer, "{\"answer\": 1}\n");
     let calls = calls(root.path());
-    let commands: Vec<&str> = calls
-        .iter()
-        .map(|call| call.split(" NO_BUILD=").next().unwrap_or_default())
-        .collect();
-    assert_eq!(commands, ["unused", "index", "unused"]);
+    assert_eq!(commands(&calls), ["unused", "index", "unused"]);
     assert!(calls.iter().all(|call| call.contains(" NO_BUILD= ")), "{calls:?}");
 }
 
 #[cfg(unix)]
 #[test]
-fn the_check_of_the_prebuilt_index_without_an_index_fails_the_case_of_the_answer() {
+fn a_gate_of_the_prebuilt_index_passes_the_exit_code_on_and_builds_no_index() {
     let root = tempfile::tempdir().expect("a checkout");
-    let system = root.path().join("plugins/air");
-    fs::create_dir_all(&system).expect("the system");
-    fs::write(system.join(crate::facts::RULES_FILE_NAME), "").expect("the rules file");
-    let cases = crate::check::check_cases(&accio(root.path(), IndexSource::Prebuilt), &system, "");
+    let code = accio(root.path(), IndexSource::Prebuilt)
+        .run(&args(&["check", "--format", "teamcity"]))
+        .expect("an exit code");
+    assert_eq!(code, 3);
     assert_eq!(
-        crate::tests::pairs(cases),
-        [crate::tests::failed(
-            "answer_is_complete",
-            "accio check has no answer: no index of this repository"
-        )]
+        calls(root.path()),
+        ["check --format teamcity NO_BUILD=1 CLOSURE=plugins/air/ GATE=check:rust unused:kotlin"]
     );
-    let rules = system.join("code-rules.toml");
-    let expected = format!("check --rules {} --scope {} ", rules.display(), system.display());
-    assert!(calls(root.path())[0].starts_with(&expected), "{:?}", calls(root.path()));
 }
 
 #[cfg(unix)]
 #[test]
-fn a_system_without_a_rules_file_fails_the_case_of_the_answer_and_asks_nothing() {
+fn a_gate_of_the_shared_index_without_an_index_builds_the_index_and_runs_again() {
     let root = tempfile::tempdir().expect("a checkout");
-    let system = root.path().join("plugins/air");
-    fs::create_dir_all(&system).expect("the system");
-    let cases = crate::check::check_cases(&accio(root.path(), IndexSource::Prebuilt), &system, "");
-    assert_eq!(
-        crate::tests::pairs(cases),
-        [crate::tests::failed(
-            "answer_is_complete",
-            "The system has no rules file plugins/air/code-rules.toml: the accio check reads the rules of the system there."
-        )]
-    );
-    assert!(!root.path().join("calls.log").exists());
+    let code = accio(root.path(), IndexSource::Shared)
+        .run(&args(&["duplicates"]))
+        .expect("an exit code");
+    assert_eq!(code, 0);
+    assert_eq!(commands(&calls(root.path())), ["duplicates", "index", "duplicates"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_gate_passes_its_exit_code_on() {
+    let root = tempfile::tempdir().expect("a checkout");
+    let code = accio(root.path(), IndexSource::Shared)
+        .run(&args(&["broken"]))
+        .expect("an exit code");
+    assert_eq!(code, 1);
+    assert_eq!(calls(root.path()).len(), 1);
 }
