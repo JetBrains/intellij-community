@@ -184,14 +184,14 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
       logger<Driver>().info("The IDE frame shows the welcome-screen project, skipping the project frame checks")
       return
     }
-    val requiredParts = requiredFrameParts(currentProject)
+    val (toolbarShown, statusBarShown) = shownFrameParts()
     fun List<List<UiComponent>>.describe(): String = joinToString { group -> group.joinToString(" or ") }
     waitFor(
       message = "IDE frame elements are rendered",
       timeout = readinessTimeout,
       errorMessage = { notRendered: List<List<UiComponent>> -> "IDE frame elements were not rendered: ${notRendered.describe()}" },
       getter = {
-        requiredParts.filterNot { group ->
+        requiredFrameParts(currentProject, toolbarShown, statusBarShown).filterNot { group ->
           group.any { component -> runCatching { component.present() }.getOrDefault(false) }
         }.also { notRendered ->
           if (notRendered.isNotEmpty()) {
@@ -216,7 +216,7 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
   }
 
   /** Distraction-free mode and Zen mode hide the toolbar. The status bar follows its UI setting. */
-  private fun requiredFrameParts(project: Project): List<List<UiComponent>> {
+  private fun shownFrameParts(): Pair<Boolean, Boolean> {
     val toolbarShown = !readOrDefault("The distraction-free mode state", false) {
       driver.utility(Registry::class).`is`(DISTRACTION_FREE_MODE_KEY)
     }
@@ -230,6 +230,10 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     if (skipped.isNotEmpty()) {
       logger<Driver>().info("Skipping the frame parts: ${skipped.joinToString()}")
     }
+    return Pair(toolbarShown, statusBarShown)
+  }
+
+  private fun requiredFrameParts(project: Project, toolbarShown: Boolean, statusBarShown: Boolean): List<List<UiComponent>> {
     return buildList {
       if (toolbarShown) {
         add(listOf(mainToolbar, toolbarHeader))
