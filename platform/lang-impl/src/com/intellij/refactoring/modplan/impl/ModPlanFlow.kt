@@ -42,6 +42,7 @@ import com.intellij.util.containers.MultiMap
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.VisibleForTesting
+import kotlin.time.measureTimedValue
 
 /**
  * The interactive flow of [refactoring] on the ModPlan engine, in the steps of the legacy flow: the questions, the search for usages, the
@@ -197,18 +198,24 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
     @RequiresEdt
     fun plan(answeredRequest: ModPlanRequest): PlannedRun? {
       val title = refactoring.title()
-      if (!interactive) {
-        val searchStart = System.currentTimeMillis()
-        val planned = inBackground(project, title) { planned(refactoring.plan(answeredRequest), request) }
-        RefactoringUsageCollector.USAGES_SEARCHED.log(refactoring.javaClass, planned == null, System.currentTimeMillis() - searchStart)
-        return PlannedRun(planned ?: return null, answeredRequest.optionValues(), ModPlanFinalStep { refactoring.plan(it) })
+      val answers: ModPlanOptionValues
+      val finalStep: ModPlanFinalStep<ModPlan>
+      val searchRequest: ModPlanRequest
+      if (interactive) {
+        val finished = ModPlanUiInterpreter.getInstance().interpret(title, answeredRequest, refactoring::chain) ?: return null
+        answers = finished.answers
+        finalStep = finished.value
+        searchRequest = ModPlanChain.withOptionValues(request, finished.answers)
       }
-      val finished = ModPlanUiInterpreter.getInstance().interpret(title, answeredRequest, refactoring::chain) ?: return null
+      else {
+        answers = answeredRequest.optionValues()
+        finalStep = ModPlanFinalStep { refactoring.plan(it) }
+        searchRequest = answeredRequest
+      }
       // The step of the plan runs here, after every question: the search and the edits that the user waits for.
-      val searchStart = System.currentTimeMillis()
-      val planned = inBackground(project, title) { planned(finished.value.run(ModPlanChain.withOptionValues(request, finished.answers)), request) }
-      RefactoringUsageCollector.USAGES_SEARCHED.log(refactoring.javaClass, planned == null, System.currentTimeMillis() - searchStart)
-      return PlannedRun(planned ?: return null, finished.answers, finished.value)
+      val (planned, searchDuration) = measureTimedValue { inBackground(project, title) { planned(finalStep.run(searchRequest), request) } }
+      RefactoringUsageCollector.USAGES_SEARCHED.log(refactoring.javaClass, planned == null, searchDuration.inWholeMilliseconds)
+      return PlannedRun(planned ?: return null, answers, finalStep)
     }
 
     /**
@@ -257,9 +264,10 @@ open class ModPlanFlow(protected val refactoring: ModPlanRefactoring) {
       val files = readyOutcome.files.filter { it !in askedFiles }
       if (files.isNotEmpty() && !ReadonlyStatusHandler.ensureFilesWritable(project, *files.toTypedArray())) return Result.CANCELLED
       // A file that changed since the plan makes the execution stale, and then nothing is written, as for a file that cannot be written.
-      val executeStart = System.currentTimeMillis()
-      val executionResult = ModPlanExecutor.execute(readyOutcome.plan.execution, isGlobalUndo(), readyOutcome.plan.writeEvents)
-      RefactoringUsageCollector.EXECUTED.log(refactoring.javaClass, System.currentTimeMillis() - executeStart)
+      val (executionResult, executeDuration) = measureTimedValue {
+        ModPlanExecutor.execute(readyOutcome.plan.execution, isGlobalUndo(), readyOutcome.plan.writeEvents)
+      }
+      RefactoringUsageCollector.EXECUTED.log(refactoring.javaClass, executeDuration.inWholeMilliseconds)
       return when (executionResult) {
         is ModPlanExecutionResult.Applied -> {
           onApplied()
