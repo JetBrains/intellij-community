@@ -1,7 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.refactoring.memberPullUp;
 
-import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.psi.JavaDirectoryService;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDirectory;
@@ -16,6 +15,7 @@ import com.intellij.refactoring.memberPullUp.PullUpConflictsUtil;
 import com.intellij.refactoring.memberPullUp.PullUpProcessor;
 import com.intellij.refactoring.util.DocCommentPolicy;
 import com.intellij.refactoring.util.classMembers.MemberInfo;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
@@ -221,6 +221,18 @@ public class GrPullUpTest {
   @Test
   public void testGroovyFieldToJava() {
     doMixedTest("GroovyFieldToJava.groovy", "GroovyFieldToJava.java", "f");
+  }
+
+  /** The Groovy method {@code int count() { 42 }} returns its last expression. The Java method must get {@code return 42;}. */
+  @Test
+  public void testGroovyMethodToJava() {
+    doMixedTest("GroovyMethodToJava.groovy", "GroovyMethodToJava.java", "count");
+  }
+
+  /** The Groovy method {@code def greet(String name) { "Hi $name" }} must become a Java method with {@code Object} and a concatenation. */
+  @Test
+  public void testGroovyDefMethodToJava() {
+    doMixedTest("GroovyDefMethodToJava.groovy", "GroovyDefMethodToJava.java", "greet");
   }
 
   @Test

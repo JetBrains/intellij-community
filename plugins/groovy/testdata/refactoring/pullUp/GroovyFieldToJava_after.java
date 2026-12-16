@@ -1,3 +1,3 @@
 class B {
-    private int f;
+    private int f = 1;
 }

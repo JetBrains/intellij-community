@@ -4,12 +4,14 @@ package org.jetbrains.plugins.groovy.refactoring.memberPullUp;
 import com.intellij.codeInsight.AnnotationUtil;
 import com.intellij.codeInsight.intention.AddAnnotationPsiFix;
 import com.intellij.lang.Language;
+import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import com.intellij.pom.java.JavaFeature;
 import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.JVMElementFactories;
+import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiClassType;
@@ -50,11 +52,13 @@ import org.jetbrains.plugins.groovy.lang.groovydoc.psi.api.GrDocComment;
 import org.jetbrains.plugins.groovy.lang.groovydoc.psi.api.GrDocCommentOwner;
 import org.jetbrains.plugins.groovy.lang.groovydoc.psi.impl.GrDocCommentUtil;
 import org.jetbrains.plugins.groovy.lang.psi.GrReferenceElement;
+import org.jetbrains.plugins.groovy.lang.psi.GroovyFile;
 import org.jetbrains.plugins.groovy.lang.psi.GroovyPsiElement;
 import org.jetbrains.plugins.groovy.lang.psi.GroovyPsiElementFactory;
 import org.jetbrains.plugins.groovy.lang.psi.GroovyRecursiveElementVisitor;
 import org.jetbrains.plugins.groovy.lang.psi.api.GroovyResolveResult;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.GrField;
+import org.jetbrains.plugins.groovy.lang.psi.api.statements.GrVariableDeclaration;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.expressions.GrExpression;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.expressions.GrReferenceExpression;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.GrExtendsClause;
@@ -66,6 +70,8 @@ import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.members.GrMe
 import org.jetbrains.plugins.groovy.lang.psi.api.types.GrCodeReferenceElement;
 import org.jetbrains.plugins.groovy.lang.psi.impl.PsiImplUtil;
 import org.jetbrains.plugins.groovy.refactoring.classMembers.GrClassMemberReferenceVisitor;
+import org.jetbrains.plugins.groovy.refactoring.convertToJava.ClassItemGeneratorImpl;
+import org.jetbrains.plugins.groovy.refactoring.convertToJava.ExpressionContext;
 import org.jetbrains.plugins.groovy.util.GroovyChangeContextUtil;
 
 import java.util.ArrayList;
@@ -305,6 +311,9 @@ public class GrPullUpHelper implements PullUpHelper<MemberInfo> {
                        : (PsiMethod)myTargetSuperClass.add(convertMethodToLanguage(methodCopy, language));
         myMembersAfterMove.add(movedElement);
       }
+      if (!(movedElement instanceof GrMethod)) {
+        JavaCodeStyleManager.getInstance(myProject).shortenClassReferences(movedElement);
+      }
 
       if (movedElement instanceof GrMethod) {
         GrDocCommentUtil.setDocComment((GrDocCommentOwner)movedElement, method.getDocComment());
@@ -518,6 +527,9 @@ public class GrPullUpHelper implements PullUpHelper<MemberInfo> {
       PsiUtil.setModifierProperty(field, PsiModifier.FINAL, false);
     }
     final PsiMember movedElement = (PsiMember)myTargetSuperClass.add(convertFieldToLanguage(field, myTargetSuperClass.getLanguage()));
+    if (!(movedElement instanceof GrField)) {
+      JavaCodeStyleManager.getInstance(myProject).shortenClassReferences(movedElement);
+    }
     myMembersAfterMove.add(movedElement);
     deleteMemberWithDocComment(field);
   }
@@ -541,16 +553,35 @@ public class GrPullUpHelper implements PullUpHelper<MemberInfo> {
     }
   }
 
-  private static PsiMethod convertMethodToLanguage(PsiMethod method, Language language) {
+  private PsiMethod convertMethodToLanguage(GrMethod method, Language language) {
     if (method.getLanguage().equals(language)) {
       return method;
+    }
+    if (language.is(JavaLanguage.INSTANCE)) {
+      // The generator infers a narrow type for a method without a declared type, and the overriders of the moved method can break.
+      if (method.getReturnTypeElementGroovy() == null && !org.jetbrains.plugins.groovy.lang.psi.util.PsiUtil.isVoidMethod(method)) {
+        method.setReturnType(PsiType.getJavaLangObject(PsiManager.getInstance(myProject), myTargetSuperClass.getResolveScope()));
+      }
+      StringBuilder text = new StringBuilder();
+      new ClassItemGeneratorImpl(new ExpressionContext(myProject, GroovyFile.EMPTY_ARRAY)).writeMethod(text, method);
+      return JavaPsiFacade.getElementFactory(myProject).createMethodFromText(text.toString(), myTargetSuperClass);
     }
     return JVMElementFactories.getFactory(language, method.getProject()).createMethodFromText(method.getText(), null);
   }
 
-  private static PsiField convertFieldToLanguage(PsiField field, Language language) {
+  private PsiField convertFieldToLanguage(GrField field, Language language) {
     if (field.getLanguage().equals(language)) {
       return field;
+    }
+    if (language.is(JavaLanguage.INSTANCE) && field.getParent() instanceof GrVariableDeclaration declaration) {
+      StringBuilder text = new StringBuilder();
+      new ClassItemGeneratorImpl(new ExpressionContext(myProject, GroovyFile.EMPTY_ARRAY)).writeVariableDeclarations(text, declaration);
+      try {
+        return JavaPsiFacade.getElementFactory(myProject).createFieldFromText(text.toString(), myTargetSuperClass);
+      }
+      catch (IncorrectOperationException e) {
+        // The initializer needs extra statements, so the generator writes an initializer block before the field.
+      }
     }
     return JVMElementFactories.getFactory(language, field.getProject()).createField(field.getName(), field.getType());
   }
