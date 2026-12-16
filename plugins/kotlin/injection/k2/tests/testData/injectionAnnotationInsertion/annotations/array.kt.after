@@ -1,0 +1,7 @@
+// INJECT_LANGUAGE: RegExp
+import org.intellij.lang.annotations.Language
+
+annotation class Ann(@Language("RegExp") vararg val value: String)
+
+@Ann(value = ["one|two", "three|four"])
+class Usage
