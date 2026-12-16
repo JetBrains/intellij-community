@@ -1,0 +1,9 @@
+// INJECT_LANGUAGE: RegExp
+import org.intellij.lang.annotations.Language
+
+@Language("RegExp")
+var value: String? = null
+
+fun usage() {
+    value = "one|two"
+}

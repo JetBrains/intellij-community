@@ -1,0 +1,8 @@
+// INJECT_LANGUAGE: RegExp
+import org.intellij.lang.annotations.Language
+
+fun consume(@Language("RegExp") value: String) {
+    consume("""
+        one|two
+    """.trimIndent())
+}

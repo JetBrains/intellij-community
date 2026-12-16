@@ -1,0 +1,7 @@
+// INJECT_LANGUAGE: RegExp
+import org.intellij.lang.annotations.Language
+
+fun usage() {
+    // language="RegExp"
+    println("one|two")
+}

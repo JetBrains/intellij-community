@@ -1,0 +1,10 @@
+// INJECT_LANGUAGE: RegExp
+import org.intellij.lang.annotations.Language
+
+fun consume(@Language("RegExp") value: String) {}
+fun consume(number: Int, plain: String) {}
+
+fun usage() {
+    consume("one|two")
+    consume(1, "plain")
+}

@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.fir.testGenerator
 
 import org.jetbrains.kotlin.idea.k2.injection.AbstractK2AnnotationInjectionTest
+import org.jetbrains.kotlin.idea.k2.injection.AbstractK2InjectionAnnotationInsertionTest
 import org.jetbrains.kotlin.idea.k2.injection.AbstractK2KotlinInMarkdownAnalysisTest
 import org.jetbrains.kotlin.idea.k2.injection.AbstractK2KotlinInMarkdownHighlightingTest
 import org.jetbrains.kotlin.testGenerator.generator.TestGenerator
@@ -76,6 +77,15 @@ internal fun MutableTWorkspace.generateK2InjectionTests() {
 
         testClass<AbstractK2KotlinInMarkdownAnalysisTest>(junit5 = Junit5Suite()) {
             model("kotlinInjectedInMarkdownHighlighting", pattern = Patterns.MD)
+        }
+
+        for (group in listOf("Calls", "Fallbacks")) {
+            testClass<AbstractK2InjectionAnnotationInsertionTest>(
+                generatedClassName = "org.jetbrains.kotlin.idea.k2.injection.K2InjectionAnnotationInsertion${group}TestGenerated",
+                junit5 = Junit5Suite()
+            ) {
+                model("injectionAnnotationInsertion/${group.lowercase()}", pattern = Patterns.KT.withPrecondition { it != "Declarations.kt" })
+            }
         }
     }
 }

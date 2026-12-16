@@ -18,7 +18,7 @@ import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
 abstract class AbstractK2AnnotationInjectionTest {
-    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
+    protected val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
     @AfterEach
     fun invalidateProjectCaches() {
@@ -48,7 +48,8 @@ abstract class AbstractK2AnnotationInjectionTest {
         try {
             myFixture.testDataPath = testDataFile.parent
             myFixture.configureByFiles(testDataFile.name, *dependencies.toTypedArray())
-            myFixture.checkHighlighting(false, false, false)
+            prepareFile(testDataFile)
+            checkHighlighting(testDataFile)
 
             val injections = readAction {
                 InjectionTestFixture(myFixture).getAllInjections()
@@ -60,6 +61,12 @@ abstract class AbstractK2AnnotationInjectionTest {
         } finally {
             configuration.replaceInjections(emptyList(), configuredInjections, true)
         }
+    }
+
+    protected open suspend fun prepareFile(testDataFile: File) {}
+
+    protected open fun checkHighlighting(testDataFile: File) {
+        myFixture.checkHighlighting(false, false, false)
     }
 
     companion object {
