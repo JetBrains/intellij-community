@@ -75,6 +75,7 @@ import org.jetbrains.kotlin.idea.debugger.base.util.safeVisibleVariableByName
 import org.jetbrains.kotlin.idea.debugger.core.KotlinMangledMemberContributor
 import org.jetbrains.kotlin.idea.debugger.coroutine.proxy.CoroutineStackFrameProxyImpl
 import org.jetbrains.kotlin.idea.debugger.evaluate.classLoading.GENERATED_CLASS_NAME
+import org.jetbrains.kotlin.idea.debugger.evaluate.classLoading.ShadedRelocationRewriter
 import org.jetbrains.kotlin.idea.debugger.evaluate.classLoading.isEvaluationEntryPoint
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CodeFragmentCodegenException
 import org.jetbrains.kotlin.idea.debugger.evaluate.compilation.CodeFragmentParameter
@@ -287,8 +288,10 @@ class KotlinEvaluator(val codeFragment: KtCodeFragment, private val sourcePositi
 
     private fun runEvaluation(
         context: ExecutionContext,
-        compiledData: CompiledCodeFragmentData
+        originalData: CompiledCodeFragmentData
     ): Value? {
+        // Both the compiled run and eval4j need de-relocated bytes (IDEA-388972).
+        val compiledData = ShadedRelocationRewriter.rewrite(context, originalData)
         val classLoadingResult = loadClassesSafely(context, compiledData.classes)
         val classLoaderRef = classLoadingResult.getOrNull()
 
