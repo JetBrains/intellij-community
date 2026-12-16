@@ -94,7 +94,7 @@ class CodeVisionPass(
                 emptyList()
               }
             }
-            CodeVisionFusCollector.reportCodeVisionProviderDuration(editor, file.language, duration, provider::class.java)
+            CodeVisionHistogramReporter.reportCodeVisionProviderDuration(editor, file.language, duration, provider::class.java)
             providerIdToLenses[provider.id] = DaemonBoundCodeVisionCacheService.CodeVisionWithStamp(results,
                                                                                                     modificationTracker.modificationCount)
           }

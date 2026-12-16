@@ -5,7 +5,7 @@ import com.intellij.codeInsight.codeVision.CodeVisionHost
 import com.intellij.codeInsight.codeVision.CodeVisionInitializer
 import com.intellij.codeInsight.codeVision.settings.CodeVisionSettings
 import com.intellij.codeInsight.hints.VcsCodeVisionProvider
-import com.intellij.codeInsight.hints.codeVision.CodeVisionFusCollector
+import com.intellij.codeInsight.hints.codeVision.CodeVisionHistogramReporter
 import com.intellij.ide.PowerSaveMode
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
@@ -83,7 +83,7 @@ internal class AnnotationsPreloader(private val project: Project, coroutineScope
       readAction {
         val psiFile = if (file.isValid) PsiManager.getInstance(project).findFile(file) else null
         if (psiFile != null) {
-          CodeVisionFusCollector.reportVcsAnnotationDuration(psiFile, durationMs)
+          CodeVisionHistogramReporter.reportVcsAnnotationDuration(psiFile, durationMs)
         }
       }
 
