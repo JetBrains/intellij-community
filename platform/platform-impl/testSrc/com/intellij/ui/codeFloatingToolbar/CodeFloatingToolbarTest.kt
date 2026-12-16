@@ -58,7 +58,7 @@ internal class CodeFloatingToolbarTest {
   }
 
   @Test
-  fun `hovering over popup group button without an open menu does not click it`(): Unit = timeoutRunBlocking {
+  fun `hovering over popup group button of newly shown toolbar does not click it`(): Unit = timeoutRunBlocking {
     val invocations = AtomicInteger(0)
     val trackedGroup = createTrackedDropdownGroup("Tracked", invocations)
 
@@ -70,13 +70,76 @@ internal class CodeFloatingToolbarTest {
       advanceHoverTime(scheduler, 500)
 
       assertThat(invocations.get())
-        .describedAs("Hovering over a dropdown button without an open menu must not open the menu")
+        .describedAs("Hovering over a dropdown button before any menu opens must not open the menu")
         .isEqualTo(0)
     }
   }
 
   @Test
-  fun `hovering over sibling popup group button switches menu after 40ms only while a popup remains open`(): Unit = timeoutRunBlocking {
+  fun `hovering over popup group button opens no menu after toolbar shows again`(): Unit = timeoutRunBlocking {
+    val invocations = AtomicInteger(0)
+    val trackedGroup = createTrackedDropdownGroup("Tracked", invocations)
+
+    withToolbarFixture(extraActions = listOf(trackedGroup)) { toolbar, scheduler, disposable ->
+      val extractButton = findButton(toolbar, "Extract")
+      val firstTrackedButton = findButton(toolbar, "Tracked")
+
+      val openPopup = FakePopup(disposable)
+      withContext(Dispatchers.EDT) {
+        toolbar.attachPopupToButton(extractButton, openPopup.popup)
+        openPopup.fireBeforeShown()
+        openPopup.popup.cancel()
+      }
+
+      // The hint requests wait 50ms before the toolbar hides.
+      toolbar.scheduleHide()
+      advanceHoverTime(scheduler, 50)
+      showToolbar(toolbar)
+      val trackedButton = findButton(toolbar, "Tracked")
+      assertThat(trackedButton).describedAs("The toolbar must create new buttons when it shows again").isNotSameAs(firstTrackedButton)
+
+      dispatchHover(trackedButton, MouseEvent.MOUSE_ENTERED)
+      advanceHoverTime(scheduler, 500)
+
+      assertThat(invocations.get())
+        .describedAs("A menu opened before the toolbar shows again must not make the hover open a menu")
+        .isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun `hovering over popup group button opens menu at 300ms threshold after menu closes`(): Unit = timeoutRunBlocking {
+    val invocations = AtomicInteger(0)
+    val trackedGroup = createTrackedDropdownGroup("Tracked", invocations)
+
+    withToolbarFixture(extraActions = listOf(trackedGroup, createCommentAction())) { toolbar, scheduler, disposable ->
+      val extractButton = findButton(toolbar, "Extract")
+      val commentButton = findButton(toolbar, "Comment")
+      val trackedButton = findButton(toolbar, "Tracked")
+
+      val openPopup = FakePopup(disposable)
+      withContext(Dispatchers.EDT) {
+        toolbar.attachPopupToButton(extractButton, openPopup.popup)
+        openPopup.fireBeforeShown()
+      }
+
+      // Hovering over a non-popup button closes the menu.
+      dispatchHover(commentButton, MouseEvent.MOUSE_ENTERED)
+      advanceHoverTime(scheduler, 300)
+      assertThat(openPopup.cancelled.get()).isTrue()
+
+      // With no open menu, hovering over a popup group button opens its menu at the 300ms threshold, not at 299ms.
+      dispatchHover(commentButton, MouseEvent.MOUSE_EXITED)
+      dispatchHover(trackedButton, MouseEvent.MOUSE_ENTERED)
+      advanceHoverTime(scheduler, 299)
+      assertThat(invocations.get()).isEqualTo(0)
+      advanceHoverTime(scheduler, 1)
+      assertThat(invocations.get()).isEqualTo(1)
+    }
+  }
+
+  @Test
+  fun `hovering over sibling popup group button switches menu after 40ms`(): Unit = timeoutRunBlocking {
     val extractInvocations = AtomicInteger(0)
     val surroundInvocations = AtomicInteger(0)
     val trackedExtractGroup = createTrackedDropdownGroup("TrackedExtract", extractInvocations)
@@ -105,28 +168,12 @@ internal class CodeFloatingToolbarTest {
       assertThat(surroundInvocations.get()).isEqualTo(0)
       advanceHoverTime(scheduler, 1)
       assertThat(surroundInvocations.get()).isEqualTo(1)
-
-      // If the active popup closes during the 40ms hover delay, the pending hover must not open a new popup.
-      dispatchHover(surroundButton, MouseEvent.MOUSE_EXITED)
-      dispatchHover(surroundButton, MouseEvent.MOUSE_ENTERED)
-      advanceHoverTime(scheduler, 20)
-      withContext(Dispatchers.EDT) {
-        openPopup.popup.cancel()
-      }
-      advanceHoverTime(scheduler, 50)
-      assertThat(surroundInvocations.get()).isEqualTo(1)
     }
   }
 
   @Test
   fun `hovering over non-popup button cancels active popup at 300ms threshold unless exited early`(): Unit = timeoutRunBlocking {
-    val regularAction = object : AnAction("Comment") {
-      override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
-
-      override fun actionPerformed(e: AnActionEvent) {}
-    }
-
-    withToolbarFixture(extraActions = listOf(regularAction)) { toolbar, scheduler, disposable ->
+    withToolbarFixture(extraActions = listOf(createCommentAction())) { toolbar, scheduler, disposable ->
       val extractButton = findButton(toolbar, "Extract")
       val commentButton = findButton(toolbar, "Comment")
 
@@ -170,6 +217,14 @@ internal class CodeFloatingToolbarTest {
     return group
   }
 
+  private fun createCommentAction(): AnAction {
+    return object : AnAction("Comment") {
+      override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
+
+      override fun actionPerformed(e: AnActionEvent) {}
+    }
+  }
+
   private suspend fun withToolbarFixture(
     extraActions: List<AnAction> = emptyList(),
     block: suspend (CodeFloatingToolbar, TestCoroutineScheduler, Disposable) -> Unit,
@@ -205,7 +260,6 @@ internal class CodeFloatingToolbarTest {
       ExtensionTestUtil.maskExtensions(epName, listOf(bean), testDisposable)
 
       val project = projectFixture.get()
-      val shown = CompletableDeferred<Unit>()
       val toolbar = withContext(Dispatchers.EDT) {
         val psiFile = PsiFileFactory.getInstance(project).createFileFromText("sample.txt", FileTypes.PLAIN_TEXT, "hello world")
         val document = checkNotNull(psiFile.viewProvider.document)
@@ -215,10 +269,9 @@ internal class CodeFloatingToolbarTest {
         editor.caretModel.moveToOffset(5)
         CodeFloatingToolbar(editor, toolbarScope).also {
           Disposer.register(testDisposable, it)
-          it.show { shown.complete(Unit) }
         }
       }
-      shown.await()
+      showToolbar(toolbar)
       val hintComponent = withContext(Dispatchers.EDT) { toolbar.hintComponent }
       assertThat(hintComponent).describedAs("CodeFloatingToolbar must show its hint for the selection").isNotNull()
 
@@ -233,6 +286,14 @@ internal class CodeFloatingToolbarTest {
       }
       toolbarScope.cancel()
     }
+  }
+
+  private suspend fun showToolbar(toolbar: CodeFloatingToolbar) {
+    val shown = CompletableDeferred<Unit>()
+    withContext(Dispatchers.EDT) {
+      toolbar.show { shown.complete(Unit) }
+    }
+    shown.await()
   }
 
   private suspend fun findButton(toolbar: CodeFloatingToolbar, text: String): ActionButton {
