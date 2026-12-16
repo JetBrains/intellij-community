@@ -174,6 +174,9 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
     cachedAttributes = null
     super.setParent(parent)
     cachedContainer = parent?.container
+    if (parent == null) {
+      _loader = null
+    }
   }
 
   override fun modelToView(pos: Int, a: Shape, b: Position.Bias?): Shape {

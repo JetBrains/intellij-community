@@ -25,6 +25,7 @@ import java.awt.image.ImageObserver
 import java.awt.image.ImageProducer
 import java.awt.image.MemoryImageSource
 import java.util.Hashtable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JComponent
 import javax.swing.JEditorPane
@@ -300,6 +301,18 @@ internal class ResizingHtmlImageViewTest {
     assertThat(regions).containsExactly(layout.image)
   }
 
+  @Test
+  fun `animation of an image stops when the image leaves the pane`(): Unit = timeoutRunBlocking {
+    val source = AnimatedImageSource(16, 16)
+    val layout = renderImage(Dimension(16, 16), image = Toolkit.getDefaultToolkit().createImage(source))
+
+    withContext(Dispatchers.UI) { layout.pane.text = "<html><body>no image</body></html>" }
+    // The frame updates block until the view handles them on the EDT.
+    withContext(Dispatchers.Default) { source.newPixels() }
+
+    assertThat(source.consumers).isEmpty()
+  }
+
   private suspend fun awaitFirstFrame(image: Image) {
     val frame = CompletableDeferred<Unit>()
     val toolkit = Toolkit.getDefaultToolkit()
@@ -390,4 +403,25 @@ internal class ResizingHtmlImageViewTest {
   private data class Layout(
     val pane: JEditorPane, val image: Rectangle, val imageRowTop: Int, val textBaselines: List<Int>, val textTops: List<Int>,
   )
+
+  /**
+   * An image animates while it consumes the frames of its source
+   */
+  private class AnimatedImageSource(width: Int, height: Int) : MemoryImageSource(width, height, IntArray(width * height), 0, width) {
+    val consumers: MutableSet<ImageConsumer> = ConcurrentHashMap.newKeySet()
+
+    init {
+      setAnimated(true)
+    }
+
+    override fun addConsumer(ic: ImageConsumer) {
+      consumers.add(ic)
+      super.addConsumer(ic)
+    }
+
+    override fun removeConsumer(ic: ImageConsumer) {
+      super.removeConsumer(ic)
+      consumers.remove(ic)
+    }
+  }
 }
