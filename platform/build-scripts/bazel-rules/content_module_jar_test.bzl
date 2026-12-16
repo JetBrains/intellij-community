@@ -1,7 +1,7 @@
 """Checks the one packing action of a content module jar: its flag file, its outputs and its provider."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
-load("@rules_java//java:defs.bzl", "JavaInfo", "java_common")
+load("@rules_java//java:defs.bzl", "JavaInfo", "java_common", "java_import")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//build:host_platforms.bzl", "HOST_PLATFORMS")
 load(
@@ -12,10 +12,16 @@ load(
     "content_module_jar_target_name",
     "dist_platform_jar",
 )
+load(":native_files_signing.bzl", "native_files_signing")
 load(":test_fixtures.bzl", "EMPTY_JAR", "fixture_file")
 
 _TRACE_SPANS = str(Label("//platform/build-scripts/bazel-rules:trace_spans"))
 _MERGE_KOTLIN_CLASSES = str(Label("//platform/build-scripts/bazel-rules:merge_kotlin_classes"))
+_SIGNING = str(Label("//platform/build-scripts/bazel-rules:native_files_signing"))
+_SIGNING_CREDENTIALS = str(Label("//platform/build-scripts/bazel-rules:native_files_signing_credentials"))
+
+# The signing of the overlay test. `config_settings` takes a fixed label, so the suite declares the target under this name.
+_SIGNING_FIXTURE = "content_module_jar_test_signing"
 
 def _fixture_module_impl(ctx):
     jar = ctx.outputs.jar
@@ -153,6 +159,40 @@ _natives_test = analysistest.make(
     config_settings = {_TRACE_SPANS: False},
 )
 
+def _overlay_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    info = target[ContentModuleJarInfo]
+    jar_action = [action for action in analysistest.target_actions(env) if info.jar in action.outputs.to_list()]
+    asserts.equals(env, 1, len(jar_action))
+    argv = jar_action[0].argv[1:]
+    inputs = jar_action[0].inputs.to_list()
+    checks = [file for file in target[OutputGroupInfo]._validation.to_list() if ".native_overlay/" in file.path]
+
+    # With signing on, an `overlay=` line follows the `library=` line of each library jar, and the overlay is an input.
+    # The jar of the native library of the natives mode takes no overlay: its native tree holds the signed files.
+    for jar in [jar for entry in info.library_jars for jar in entry.jars]:
+        index = argv.index("library=" + jar.path)
+        following = argv[index + 1] if index + 1 < len(argv) else ""
+        if jar.basename == ctx.attr.native_jar:
+            asserts.false(env, following.startswith("overlay="), str(argv))
+            continue
+        asserts.true(env, following.startswith("overlay=") and following.endswith(".native_overlay/%s.zip" % jar.basename), str(argv))
+        asserts.true(env, [file for file in inputs if file.path == following[len("overlay="):]], "the overlay %s is not an input" % following)
+        asserts.true(env, [file for file in checks if file.basename == jar.basename + ".signatures"], "no check of the overlay of %s" % jar.basename)
+    asserts.equals(env, len(info.library_jars) - 1, len(checks))
+    return analysistest.end(env)
+
+_overlay_test = analysistest.make(
+    _overlay_test_impl,
+    attrs = {"native_jar": attr.string(mandatory = True)},
+    config_settings = {
+        _TRACE_SPANS: False,
+        _SIGNING: str(Label("//platform/build-scripts/bazel-rules:" + _SIGNING_FIXTURE)),
+        _SIGNING_CREDENTIALS: "/credentials",
+    },
+)
+
 def _platform_jar_test_impl(ctx):
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
@@ -174,7 +214,11 @@ def _platform_jar_test_impl(ctx):
     # the module output.
     expected += ["patch=%s=%s" % (path, file.path) for file, path in zip(ctx.files.patch_files, ctx.attr.patch_paths)]
     expected += ["module=" + jar.path for jar in info.member_jars]
-    expected += ["library=" + jar.path for jar in ctx.files.library_jars]
+
+    # The rule takes the libraries in the configuration of `jvm_platform_transition`, so a generated fixture jar has
+    # another output path, and the short path finds it.
+    library_jars_by_path = {jar.short_path: jar for entry in info.library_jars for jar in entry.jars}
+    expected += ["library=" + library_jars_by_path[jar.short_path].path for jar in ctx.files.library_jars]
     asserts.equals(env, expected, action.argv[1:])
     asserts.equals(env, [info.jar, info.metadata], action.outputs.to_list())
     for file in ctx.files.patch_files:
@@ -391,6 +435,37 @@ def content_module_jar_test_suite(name):
         native_jar = "jna-5.14.0.jar",
     )
     tests.append(natives_owner + "_test")
+
+    # With signing on, each library jar gets an overlay of its signed native entries, except the native library of the
+    # natives mode. The aspect signs only the jars of a `jvm_import` or `java_import` target.
+    fixture_file(name = _SIGNING_FIXTURE + "_client", out = _SIGNING_FIXTURE + "/codesign-client", content = "", tags = ["manual"])
+    native_files_signing(
+        name = _SIGNING_FIXTURE,
+        client = ":" + _SIGNING_FIXTURE + "/codesign-client",
+        client_version = "1",
+        mac_certificate = "00",
+        mac_certificate_property = "mac",
+        mac_identity = "identity",
+        windows_certificate = "00",
+        windows_certificate_property = "windows",
+        tags = ["manual"],
+    )
+    overlay_owner = name + "_overlay"
+    java_import(name = overlay_owner + "_jna_import", jars = [":" + name + "_jna/jna-5.14.0.jar"], tags = ["manual"])
+    java_import(name = overlay_owner + "_first_import", jars = [":" + first + ".jar"], tags = ["manual"])
+    _fixture_module(name = overlay_owner, module_name = "intellij.libraries.overlay")
+    content_module_jar(
+        module = ":" + overlay_owner,
+        libraries = [":" + overlay_owner + "_jna_import", ":" + overlay_owner + "_first_import"],
+        native_lib = "jna",
+        native_lib_dir = "jna",
+    )
+    _overlay_test(
+        name = overlay_owner + "_test",
+        target_under_test = content_module_jar_target_name(overlay_owner),
+        native_jar = "jna-5.14.0.jar",
+    )
+    tests.append(overlay_owner + "_test")
 
     merge_owner = name + "_merge_kotlin"
     merge_before = name + "_merge_kotlin_before"

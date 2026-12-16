@@ -35,10 +35,11 @@ rule expands each to its jars, in the order the library declares them, and drops
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
+load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//build:host_platforms.bzl", "HOST_PLATFORMS")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
-load(":native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "add_signing_arguments", "check_native_files_signatures", "native_files_signing_for")
+load(":native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "add_signing_arguments", "check_native_files_signatures", "library_overlay_aspect", "library_overlays", "native_files_signing_for")
 
 ContentModuleJarInfo = provider(
     doc = """A packed `lib/<module>.jar` of the platform distribution, and what went into it.
@@ -197,7 +198,7 @@ def _packer_resources(os, _inputs_size):
     """One single-threaded packer process."""
     return {"cpu": 1, "memory": 192 if os == "windows" else 96}
 
-def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], metadata = None, library_rules = {}, main_jar_merge = None):
+def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], metadata = None, library_rules = {}, library_overlays = {}, main_jar_merge = None):
     """Runs the packer over one jar, for either of this file's two rules and for `dev_plugin.bzl`.
 
     The rules differ in the jar's identity - its path, its mnemonic and its provider - and in nothing the packer
@@ -221,7 +222,9 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
     `module=` line of that module, so the packer takes the patch and not the entry of the module output.
 
     `library_rules` maps the path of a library jar to its `rename=` and `skip=` lines, which follow the `library=` line
-    of that jar. `main_jar_merge` is the merge of a plugin main jar, `struct(layout, candidates, unused_inputs_list)`:
+    of that jar. `library_overlays` maps the path of a library jar to the overlay of its signed native entries, which
+    `library_overlay_aspect` writes. The `overlay=` line follows the rule lines of that jar, and the packer writes the
+    overlay entries in place of the jar entries. `main_jar_merge` is the merge of a plugin main jar, `struct(layout, candidates, unused_inputs_list)`:
     the layout file, the `struct(module, jar)` of each content module the jar can merge, and the unused inputs list.
     The packer reads the layout and merges the candidates it names, and the list gives Bazel the other candidates.
     """
@@ -270,10 +273,15 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
             for patch in patch_files:
                 args.add(patch.file, format = "patch=" + patch.path + "=%s")
         args.add(module_jar, format = "module=%s")
-    if library_rules:
+    overlay_files = []
+    if library_rules or library_overlays:
         for jar in library_jars:
             args.add(jar, format = "library=%s")
             args.add_all(list(library_rules.get(jar.path, ())))
+            overlay = library_overlays.get(jar.path)
+            if overlay != None:
+                args.add(overlay, format = "overlay=%s")
+                overlay_files.append(overlay)
     else:
         args.add_all(library_jars, format_each = "library=%s")
 
@@ -283,7 +291,7 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
         # the native files tool. So one override reaches all three. `common.bazelrc` adds `no-remote-cache` to `PackContentModuleJar` and to
         # `PackDevPluginJar`, so their outputs stay in the disk cache only. `build/openspec/specs/cache/spec.md` states the policy.
         mnemonic = mnemonic,
-        inputs = depset(library_jars + module_jars + [patch.file for patch in patch_files] + merge_inputs),
+        inputs = depset(library_jars + overlay_files + module_jars + [patch.file for patch in patch_files] + merge_inputs),
         outputs = outputs,
         unused_inputs_list = main_jar_merge.unused_inputs_list if main_jar_merge != None else None,
         executable = ctx.executable._packer,
@@ -456,6 +464,7 @@ def _content_module_jar_impl(ctx):
     library_entries = _library_entries(ctx)
     library_jars = _merge_order_jars(library_entries)
     natives = _natives(ctx)
+    overlays = library_overlays(ctx.label, ctx.attr.libraries, library_jars, _native_library(natives, library_jars) if natives else None)
 
     # The jar is written under its distribution name, so the packer checks a `Boot-Class-Path` against the file name. The
     # plan files and the plugin chain name the jar by the label of this target, whose `DefaultInfo` it is.
@@ -475,6 +484,7 @@ def _content_module_jar_impl(ctx):
         descriptor = ctx.file.descriptor,
         descriptor_module = module_name,
         descriptor_path = ctx.attr.descriptor_path,
+        library_overlays = overlays.files,
     )
     natives_result = _native_trees(ctx, natives, library_jars) if natives else struct(trees = {}, checks = [])
     native_trees = natives_result.trees
@@ -486,7 +496,7 @@ def _content_module_jar_impl(ctx):
         OutputGroupInfo(
             trace_spans = depset([spans] if spans else []),
             file_metadata = depset([metadata]),
-            _validation = depset(natives_result.checks),
+            _validation = depset(natives_result.checks + overlays.checks),
             **{
                 "native_tree_" + platform: depset([native.tree, native.metadata])
                 for platform, native in native_trees.items()
@@ -545,6 +555,10 @@ every `BUILD.bazel` that named one.
 The libraries precede every module output, and the order within decides which copy of an entry two libraries both carry
 ends up in the jar.""",
             providers = [[JavaInfo]],
+            # The jar is the same for each target platform, as in `packed_deps`. So each consumer reaches one
+            # configured library target, and one `SignNativeFiles` action signs the jar for all of them.
+            cfg = _jvm_platform_transition,
+            aspects = [library_overlay_aspect],
         ),
         "descriptor": attr.label(
             doc = "The product descriptor that replaces `META-INF/plugin.xml` in the owner module output.",
@@ -643,6 +657,8 @@ def _dist_platform_jar_impl(ctx):
     if not members and not libraries:
         fail("a platform jar merges at least one module or library", attr = "modules")
     patches = _patches(ctx, members)
+    library_jars = _merge_order_jars(libraries)
+    overlays = library_overlays(ctx.label, ctx.attr.libraries, library_jars)
     output = ctx.actions.declare_file(ctx.label.name + "/" + destination)
     spans = _declare_spans(ctx, ctx.label.name)
     metadata = _pack(
@@ -650,7 +666,7 @@ def _dist_platform_jar_impl(ctx):
         output = output,
         spans = spans,
         module_jars = [member.jar for member in members],
-        library_jars = _merge_order_jars(libraries),
+        library_jars = library_jars,
         merged_module_names = [member.name for member in members],
         mnemonic = "PackContentModuleJar",
         progress_message = "Packing the platform jar of %{label}",
@@ -660,10 +676,11 @@ def _dist_platform_jar_impl(ctx):
         extra_flags = ["merge-entities=true"] + (["reject-native-entries=true"] if members else []),
         descriptor_module = patches.module,
         patches = patches.patches,
+        library_overlays = overlays.files,
     )
     return [
         DefaultInfo(files = depset([output])),
-        OutputGroupInfo(trace_spans = depset([spans] if spans else []), file_metadata = depset([metadata])),
+        OutputGroupInfo(trace_spans = depset([spans] if spans else []), file_metadata = depset([metadata]), _validation = depset(overlays.checks)),
         DistPlatformJarInfo(
             jar = output,
             metadata = metadata,
@@ -685,7 +702,7 @@ stamped application info.""",
     attrs = {
         "relative_output_file": attr.string(mandatory = True),
         "modules": attr.label_list(providers = [_KtJvmInfo], doc = "The merged modules. Empty for a library-only jar."),
-        "libraries": attr.label_list(providers = [[JavaInfo]]),
+        "libraries": attr.label_list(providers = [[JavaInfo]], cfg = _jvm_platform_transition, aspects = [library_overlay_aspect]),
         "patches": attr.label_keyed_string_dict(
             allow_files = True,
             doc = "Files that replace entries of the module output, keyed by target and valued by the entry path.",

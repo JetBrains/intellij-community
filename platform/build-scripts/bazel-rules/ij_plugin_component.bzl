@@ -25,6 +25,7 @@ load(":dist_plugin_descriptor.bzl", "DistPublishStampsInfo", "dist_neutral_produ
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":ij_plugin_library_jars.bzl", _library_jars = "library_jars", _remove_version_from_jar = "remove_version")
 load(":ij_plugin_module.bzl", "PluginModuleInfo")
+load(":native_files_signing.bzl", "library_overlay_aspect", "library_overlays")
 
 # The modules whose presence in the production runtime closure of a module makes the module incompatible with a mode.
 # They are `ProductModeLoadingRules.getIncompatibleRootModules`, for the modes of `DIST_STATED_PRODUCT_MODES` of the
@@ -104,6 +105,8 @@ _IjPluginModuleInfo = provider(
         "jar": "The module output `File`. It holds the resources of the module, so the descriptor writer reads it.",
         "libraries": "tuple of struct(label, jars): each `packed_deps` target with its jars, in the order of the attribute.",
         "library_rules": "dict from the path of a library jar to the tuple of its `rename=` and `skip=` packer lines.",
+        "library_overlays": """struct(files, checks) of `library_overlays`: the overlay of the signed native entries of
+        each library jar, and the stamps of their checks. Empty without signing.""",
         "data": "tuple of struct(file, relative_path, mode): the `non_classpath_data` of the module.",
         "modes": "tuple of string: the modes that refuse the module, see `ij_plugin_mode_reach_aspect`.",
         "content_jar": """struct(jar, metadata, spans): the content module jar, with the module output first and the
@@ -181,6 +184,10 @@ def _module_info(target, ctx):
     if facts == None:
         return []
     library_rules = _library_rules(target.label, facts.name, facts.renamings)
+    library_jars = merge_order_jars(facts.libraries)
+
+    # The required `library_overlay_aspect` on the module target collects the overlays of its `packed_deps`.
+    overlays = library_overlays(target.label, [target], library_jars)
     stem = ctx.label.name + ".ij_plugin_module/"
     content_jar = struct(
         jar = ctx.actions.declare_file(stem + facts.name + ".jar"),
@@ -193,18 +200,20 @@ def _module_info(target, ctx):
         spans = content_jar.spans,
         metadata = content_jar.metadata,
         module_jars = [facts.jar],
-        library_jars = merge_order_jars(facts.libraries),
+        library_jars = library_jars,
         merged_module_names = [facts.name],
         mnemonic = "PackContentModuleJar",
         progress_message = "Packing the content module jar of %{label}",
         extra_flags = ["merge-entities=true"],
         library_rules = library_rules,
+        library_overlays = overlays.files,
     )
     return [_IjPluginModuleInfo(
         name = facts.name,
         jar = facts.jar,
         libraries = facts.libraries,
         library_rules = library_rules,
+        library_overlays = overlays,
         data = facts.data,
         modes = target[IjPluginModeReachInfo].modes,
         content_jar = content_jar,
@@ -327,6 +336,7 @@ def _plugin_jars(ctx, stem, descriptor_module, content_modules, written):
                 library_jars = [file],
                 merged_module_names = [],
                 library_rules = descriptor_module.library_rules,
+                library_overlays = {file.path: descriptor_module.library_overlays.files[file.path]} if file.path in descriptor_module.library_overlays.files else {},
             ))
     return jars
 
@@ -373,7 +383,7 @@ def _placement(plugin_directory, jars, content_jars, copies):
 def _content_jar_members(module):
     return [{"module": module.name}] + [{"library": library.label, "jars": [jar.path for jar in library.jars]} for library in module.libraries]
 
-def _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, content_modules, refused, copies):
+def _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, content_modules, refused, copies, signature_checks):
     """Declares `CollectDevPluginComponent` of one mode, and returns the component of that mode.
 
     The spec names every content module jar. The collector places each one where the layout puts it, and it drops the
@@ -453,6 +463,9 @@ def _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, cont
             dist_plugin_classpath = depset([classpath]),
             file_metadata = depset([jar.metadata for jar in all_jars]),
             trace_spans = depset(spans + [jar.spans for jar in all_jars if jar.spans != None]),
+            # The checks of the overlays of the signed native entries. An aspect gives no validation output of its own,
+            # so the composition takes this group as its validation.
+            native_files_signatures = signature_checks,
         ),
     )
 
@@ -486,11 +499,12 @@ def _plugin_component(ctx):
         refused = [module.name for module in content_modules if mode in module.modes]
         if refused:
             mode_refusals[mode] = refused
+    modules = [descriptor_module] + content_modules
+    signature_checks = depset([check for module in modules for check in module.library_overlays.checks])
     components = {}
     for mode in [""] + sorted(mode_refusals):
-        components[mode] = _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, content_modules, mode_refusals.get(mode, []), copies)
+        components[mode] = _collect(ctx, stem, mode, main_module, plugin_directory, written, jars, content_modules, mode_refusals.get(mode, []), copies, signature_checks)
 
-    modules = [descriptor_module] + content_modules
     return [IjPluginComponentInfo(
         main_module = main_module,
         mode_refusals = mode_refusals,
@@ -514,7 +528,7 @@ On an `ij_plugin` target it returns `IjPluginComponentInfo`. It reaches the modu
 `descriptor_module` and `content_modules`, and on such a module it packs the content module jar.""",
     implementation = _component_aspect_impl,
     attr_aspects = ["descriptor_module", "content_modules"],
-    requires = [ij_plugin_mode_reach_aspect],
+    requires = [ij_plugin_mode_reach_aspect, library_overlay_aspect],
     attrs = {
         "_collector": attr.label(default = "//platform/build-scripts/bazel-rules:dist_collector", executable = True, cfg = "exec"),
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),

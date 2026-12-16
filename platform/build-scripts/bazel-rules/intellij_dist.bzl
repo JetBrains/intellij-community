@@ -902,8 +902,9 @@ def _compose(ctx, component_views):
             # Every span file of this distribution in one request: the composition's own and each component's. This is the
             # group a measuring run asks for.
             trace_spans = _spans_output_group([spans], component_views),
-            # Each build of the export runs the class file check.
-            _validation = depset(_check_class_files(ctx, home)),
+            # Each build of the export runs the class file check, and the checks of the signed native entries of the
+            # `ij_plugin` components, which an aspect cannot state as its own validation.
+            _validation = depset(_check_class_files(ctx, home), transitive = [_side_output_group([], component_views, "native_files_signatures")]),
         ),
     ]
 
