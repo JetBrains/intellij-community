@@ -7,22 +7,18 @@ import com.intellij.python.pyproject.model.api.getModuleSdkState
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.python.pytools.backend.getCustomExecutablePath
 import com.intellij.python.sdk.backend.writeInterpreterEntryForTests
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.allure.Layers
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.python.hatch.HatchPyTool
 import com.intellij.python.junit5Tests.framework.entryKeyOf
 import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase
 import com.intellij.python.junit5Tests.framework.env.PythonBinaryPath
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.junit5Tests.framework.recreateEnvironmentFor
-import com.intellij.python.junit5Tests.framework.resolvePythonTool
 import com.intellij.python.pyproject.PY_PROJECT_TOML
-import com.intellij.python.pytools.backend.setCustomExecutablePath
 import com.intellij.python.sdk.backend.removeTestInterpreterFromOpenProjects
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -32,7 +28,6 @@ import com.jetbrains.python.project.name
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithTool
 import com.jetbrains.python.sdk.configuration.createInterpreter
-import com.jetbrains.python.venvReader.VirtualEnvReader
 import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
@@ -100,21 +95,6 @@ internal class HatchRecreateForEntryEnvTest {
       finally {
         removeTestInterpreterFromOpenProjects(interpreter)
       }
-    }
-  }
-
-  /** Runs [action] with the hatch of the environment of [python] as the hatch of the machine, and restores the old one. */
-  private suspend fun withHatchOf(python: PythonBinary, action: suspend () -> Unit) {
-    val hatch = VirtualEnvReader().resolvePythonHomeFromPythonBinary(python).resolvePythonTool("hatch")
-    val hatchTool = HatchPyTool.getInstance()
-    val eelDescriptor = hatch.getEelDescriptor()
-    val previousHatch = hatchTool.getCustomExecutablePath(eelDescriptor)
-    hatchTool.setCustomExecutablePath(eelDescriptor, hatch)
-    try {
-      action()
-    }
-    finally {
-      hatchTool.setCustomExecutablePath(eelDescriptor, previousHatch)
     }
   }
 

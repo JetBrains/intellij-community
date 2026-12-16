@@ -1,5 +1,6 @@
 package com.intellij.python.junit5Tests.env.tests.conda
 
+import com.intellij.python.community.junit5Tests.framework.conda.pinCondaPath
 import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
@@ -10,7 +11,6 @@ import com.intellij.util.io.delete
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.conda.savePythonCondaPath
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -50,12 +50,13 @@ internal class CondaEnvironmentYmlProjectSdkConfigurationTest {
       setExecutable(true)
     }
     Files.writeString(conda.toPath(), "#!/bin/sh\nexit 0\n")
-    savePythonCondaPath(conda.toPath())
+    pinCondaPath(conda.toPath()).use {
 
-    val createSdkInfo = PyProjectSdkConfigurationExtension.findAllSorted(pyProjectFixture.get()).first()
+      val createSdkInfo = PyProjectSdkConfigurationExtension.findAllSorted(pyProjectFixture.get()).first()
 
-    assertNotNull(createSdkInfo, "Expected conda SDK configuration extension to be found")
-    assertEquals(createSdkInfo.configurator.tool.fusId.value, "conda", "Expected to use Conda tool for sdk configuration")
+      assertNotNull(createSdkInfo, "Expected conda SDK configuration extension to be found")
+      assertEquals(createSdkInfo.configurator.tool.fusId.value, "conda", "Expected to use Conda tool for sdk configuration")
+    }
   }
 
   @Test
@@ -86,11 +87,12 @@ internal class CondaEnvironmentYmlProjectSdkConfigurationTest {
       setExecutable(true)
     }
     Files.writeString(conda.toPath(), "#!/bin/sh\nexit 0\n")
-    savePythonCondaPath(conda.toPath())
+    pinCondaPath(conda.toPath()).use {
 
-    val createSdkInfo = PyProjectSdkConfigurationExtension.findAllSorted(pyProjectFixture.get()).first()
+      val createSdkInfo = PyProjectSdkConfigurationExtension.findAllSorted(pyProjectFixture.get()).first()
 
-    assertNotNull(createSdkInfo, "Expected conda SDK configuration extension to be found after deleting .venv")
-    assertEquals(createSdkInfo.configurator.tool.fusId.value, "conda", "Expected to use Conda tool for sdk configuration after deleting .venv")
+      assertNotNull(createSdkInfo, "Expected conda SDK configuration extension to be found after deleting .venv")
+      assertEquals(createSdkInfo.configurator.tool.fusId.value, "conda", "Expected to use Conda tool for sdk configuration after deleting .venv")
+    }
   }
 }

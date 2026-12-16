@@ -17,7 +17,6 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
-import com.jetbrains.python.conda.savePythonCondaPath
 import com.jetbrains.python.getOrThrow
 import com.jetbrains.python.project.project
 import com.jetbrains.python.psi.LanguageLevel
@@ -31,7 +30,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
 
@@ -53,7 +51,6 @@ internal class CondaInterpreterByRefTest {
   @BeforeEach
   fun setUp(@CondaEnv baseEnv: PyCondaEnv) {
     conda = baseEnv.fullCondaPathOnTarget
-    savePythonCondaPath(Path.of(conda))
   }
 
   @AfterEach

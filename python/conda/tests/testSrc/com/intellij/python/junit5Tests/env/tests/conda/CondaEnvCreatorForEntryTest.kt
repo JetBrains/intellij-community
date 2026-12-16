@@ -3,6 +3,7 @@ package com.intellij.python.junit5Tests.env.tests.conda
 
 import com.intellij.python.community.impl.conda.CondaPyTool
 import com.intellij.python.community.impl.conda.PyCondaBundle
+import com.intellij.python.community.junit5Tests.framework.conda.PyEnvTestCaseWithConda
 import com.intellij.python.junit5Tests.framework.entryKeyOf
 import com.intellij.python.junit5Tests.framework.pyModuleFixture
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
@@ -10,7 +11,6 @@ import com.intellij.python.junit5Tests.framework.recreateIntentionOf
 import com.intellij.python.pytools.common.FusId
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKeyAppLevel
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.allure.Components
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test
 @Components.Conda
 @Layers.Functional
 @RegistryKeyAppLevel(key = "python.interpreter.library.entries", value = "true")
-@TestApplication
+@PyEnvTestCaseWithConda
 internal class CondaEnvCreatorForEntryTest {
   private val projectPath = tempPathFixture(prefix = "project")
   private val projectFixture = projectFixture(projectPath, openAfterCreation = true)
