@@ -22,6 +22,8 @@ jarpack.workspace = true
 # The kind and the signature state of a native file.
 nativesig.workspace = true
 platform.workspace = true
+# The content name of a signing candidate of a pool, see `pool.rs`.
+sha2.workspace = true
 # The archive of the `ij_plugin` rule: an uncompressed ustar.
 tar.workspace = true
 

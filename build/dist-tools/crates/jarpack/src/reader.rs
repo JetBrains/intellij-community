@@ -42,7 +42,6 @@ pub struct Jar {
 enum Contents {
     #[cfg(unix)]
     Mapped(memmap2::Mmap),
-    #[cfg(not(unix))]
     Heap(Vec<u8>),
 }
 
@@ -51,7 +50,6 @@ impl Contents {
         match self {
             #[cfg(unix)]
             Self::Mapped(map) => map,
-            #[cfg(not(unix))]
             Self::Heap(data) => data,
         }
     }
@@ -86,6 +84,14 @@ impl Jar {
     pub fn open(path: &Path) -> Result<Self> {
         let data = read_contents(path)?;
         let (names, entries) = parse(path, data.bytes())?;
+        Ok(Self { data, names, entries })
+    }
+
+    /// Reads the central directory of the jar bytes `data`, as [`Jar::open`] reads a file. `shown` names the jar in an
+    /// error.
+    pub fn from_bytes(shown: &Path, data: Vec<u8>) -> Result<Self> {
+        let data = Contents::Heap(data);
+        let (names, entries) = parse(shown, data.bytes())?;
         Ok(Self { data, names, entries })
     }
 
@@ -132,6 +138,33 @@ impl Jar {
                 let compressed = &bytes[start..start + entry.comp_size as usize];
                 let mut out = Vec::with_capacity(entry.size as usize);
                 flate2::bufread::DeflateDecoder::new(compressed)
+                    .read_to_end(&mut out)
+                    .map_err(|error| anyhow!("{}: inflating: {error}", entry.name))?;
+                Ok(Cow::Owned(out))
+            }
+            method => bail!("{}: unsupported compression method {method}", entry.name),
+        }
+    }
+
+    /// Returns the first `length` uncompressed bytes of an entry of this jar, or all of them for a shorter entry.
+    ///
+    /// A reader that selects a few entries of a large jar by their first bytes reads the head of each entry first, and
+    /// [`Jar::data`] only of a selected one. A DEFLATED entry inflates only as far as the head.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the tools run on 64-bit hosts, and a jar is below 4 GiB"
+    )]
+    pub fn head(&self, entry: &Entry<'_>, length: usize) -> Result<Cow<'_, [u8]>> {
+        let bytes = self.data.bytes();
+        let start = entry.data_at as usize;
+        let length = length.min(entry.size as usize);
+        match entry.method {
+            METHOD_STORED => Ok(Cow::Borrowed(&bytes[start..start + length])),
+            METHOD_DEFLATED => {
+                let compressed = &bytes[start..start + entry.comp_size as usize];
+                let mut out = Vec::with_capacity(length);
+                flate2::bufread::DeflateDecoder::new(compressed)
+                    .take(length as u64)
                     .read_to_end(&mut out)
                     .map_err(|error| anyhow!("{}: inflating: {error}", entry.name))?;
                 Ok(Cow::Owned(out))

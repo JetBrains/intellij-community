@@ -3,6 +3,7 @@
 //! The signing options of the tests and a signing client that records its arguments. The native files are in
 //! `testkit::native`.
 
+#[cfg(unix)]
 use std::fs;
 use std::path::Path;
 #[cfg(unix)]

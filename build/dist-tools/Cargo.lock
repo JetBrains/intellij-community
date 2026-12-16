@@ -704,6 +704,7 @@ dependencies = [
  "jarpack",
  "nativesig",
  "platform",
+ "sha2",
  "tar",
  "tempfile",
  "testkit",

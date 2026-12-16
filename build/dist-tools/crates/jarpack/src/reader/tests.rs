@@ -200,3 +200,38 @@ fn open_jar_keeps_two_records_of_one_name_and_the_merge_writes_the_first() {
     assert_eq!(duplicates, ["org/A.class"]);
     assert_eq!(read_entry(&data, "org/A.class"), "first");
 }
+
+#[test]
+fn head_reads_the_first_bytes_of_a_stored_and_a_deflated_entry() {
+    let scratch = Scratch::new();
+    let content = "a head and then the rest of the entry";
+    let deflated = write_zip_jar(&scratch, "deflated.jar", &[entry("a.bin", content), entry("b.bin", "ab")]);
+    let jar = Jar::open(&deflated).unwrap();
+    let entries: Vec<_> = jar.entries().collect();
+    assert_eq!(jar.head(&entries[0], 6).unwrap().as_ref(), b"a head");
+    assert_eq!(
+        jar.head(&entries[1], 6).unwrap().as_ref(),
+        b"ab",
+        "a shorter entry gives all of its bytes"
+    );
+
+    let stored = scratch.dir().join("stored.jar");
+    let mut writer = crate::Writer::new(fs::File::create(&stored).unwrap());
+    writer
+        .add("a.bin", content.as_bytes(), crc32fast::hash(content.as_bytes()), false)
+        .unwrap();
+    writer.close().unwrap();
+    let jar = Jar::open(&stored).unwrap();
+    let entries: Vec<_> = jar.entries().collect();
+    assert_eq!(jar.head(&entries[0], 6).unwrap().as_ref(), b"a head");
+}
+
+#[test]
+fn from_bytes_reads_the_jar_as_open_reads_the_file() {
+    let scratch = Scratch::new();
+    let path = write_zip_jar(&scratch, "bytes.jar", &[entry("a.bin", "a"), entry(INDEX_FILE_NAME, "stale")]);
+    let jar = Jar::from_bytes(&path, fs::read(&path).unwrap()).unwrap();
+    let entries: Vec<_> = jar.entries().collect();
+    assert_eq!(entries.iter().map(|entry| entry.name).collect::<Vec<_>>(), ["a.bin"]);
+    assert_eq!(jar.data(&entries[0]).unwrap().as_ref(), b"a");
+}
