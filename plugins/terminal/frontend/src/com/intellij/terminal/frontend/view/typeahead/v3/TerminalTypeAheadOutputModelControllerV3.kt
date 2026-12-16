@@ -54,12 +54,12 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       handleEnter()
     }
     else {
-      handleTyping(string)
+      handleOperation(TerminalTypeAheadOperation.Insert(string))
     }
   }
 
   override fun backspace() {
-    TODO("not implemented")
+    handleOperation(TerminalTypeAheadOperation.Backspace)
   }
 
   override fun updateContent(event: TerminalContentUpdatedEvent) {
@@ -304,7 +304,9 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     return displayEvent.replaceText(replaceStart, replaceEnd, replacementText, shownStyles)
   }
 
-  private fun handleTyping(string: String) {
+  private fun handleOperation(operation: TerminalTypeAheadOperation) {
+    if (isPredictionSuspended) return
+
     val state = getLastLogicalState()
     if (state == null) {
       recordPrediction(null)
@@ -312,7 +314,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     }
     val boundary = if (isAlternateBuffer) hardRightBorder?.copy(lineIndex = state.startPosition.lineIndex) else null
     val operations = TerminalTypeAheadOperations(state, boundary, isAlternateBuffer)
-    recordPrediction(operations.predict(TerminalTypeAheadOperation.Insert(string)))
+    recordPrediction(operations.predict(operation))
   }
 
   private fun handleEnter() {
