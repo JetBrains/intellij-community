@@ -2,7 +2,9 @@
 package org.jetbrains.intellij.build
 
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesConstants.INTELLIJ_DEPENDENCIES_URL
+import org.jetbrains.intellij.build.dependencies.BuildDependenciesCommunityRoot
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesDownloader
+import org.jetbrains.intellij.build.dependencies.DependenciesProperties
 import org.jetbrains.intellij.build.dependencies.TerminalLibGhosttyVtDownloader
 import org.jetbrains.intellij.build.dependencies.archiveCacheKey
 import org.jetbrains.intellij.build.dependencies.extractToCacheLocation
@@ -18,6 +20,7 @@ object NativeBinaryDownloader {
   private const val LAUNCHER_ID = "launcher"
   private const val RESTARTER_ID = "restarter"
   private const val LIBWEBP_ID = "libwebp"
+  private const val DIST_TOOLS_ID = "dist-tools"
   private const val PACKAGING = "tar.gz"
   private const val LICENSE_FILE_NAME = "xplat-launcher-third-party-licenses.html"
 
@@ -96,11 +99,42 @@ object NativeBinaryDownloader {
     return file
   }
 
+  /**
+   * Downloads and unpacks the dist-tools archive of `distToolsBuild` and returns the [baseName] binary for the host, such as
+   * `dist-installer`.
+   */
+  fun getDistTool(context: BuildContext, baseName: String): Path {
+    return getDistTool(context.paths.communityHomeDirRoot, baseName, context.dependenciesProperties, context.httpSession)
+  }
+
+  /** [getDistTool] of the checkout [BuildPaths.COMMUNITY_ROOT] for a caller without a [BuildContext], such as a test. */
+  fun getDistTool(baseName: String): Path {
+    val communityRoot = BuildPaths.COMMUNITY_ROOT
+    return getDistTool(communityRoot, baseName, DependenciesProperties(communityRoot), httpSession = null)
+  }
+
+  private fun getDistTool(
+    communityRoot: BuildDependenciesCommunityRoot,
+    baseName: String,
+    dependenciesProperties: DependenciesProperties,
+    httpSession: BuildHttpSession?,
+  ): Path {
+    val (archiveFile, unpackedDir) = downloadAndUnpack(communityRoot, dependenciesProperties.property("distToolsBuild"), DIST_TOOLS_ID, httpSession)
+    return findFile(archiveFile, unpackedDir, binName(OsFamily.currentOs, JvmArchitecture.currentJvmArch, baseName))
+  }
+
   private fun downloadAndUnpack(context: BuildContext, propertyName: String, artifactId: String): Pair<Path, Path> {
-    val communityRoot = context.paths.communityHomeDirRoot
-    val version = context.dependenciesProperties.property(propertyName)
+    return downloadAndUnpack(context.paths.communityHomeDirRoot, context.dependenciesProperties.property(propertyName), artifactId, context.httpSession)
+  }
+
+  private fun downloadAndUnpack(
+    communityRoot: BuildDependenciesCommunityRoot,
+    version: String,
+    artifactId: String,
+    httpSession: BuildHttpSession?,
+  ): Pair<Path, Path> {
     val uri = BuildDependenciesDownloader.getUriForMavenArtifact(INTELLIJ_DEPENDENCIES_URL, GROUP_ID, artifactId, version, PACKAGING)
-    val resolved = resolveFileForReading(uri.toString(), communityRoot, context.httpSession)
+    val resolved = resolveFileForReading(uri.toString(), communityRoot, httpSession)
     val unpackedDir = extractToCacheLocation(
       archiveFile = resolved.file,
       communityRoot = communityRoot,

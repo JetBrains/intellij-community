@@ -288,8 +288,8 @@ abstract class ProductProperties {
   }
 
   /**
-   * The rule files of the class file check of the distribution, read in order by
-   * [org.jetbrains.intellij.build.impl.readClassFileRules]. The check skips a product without rule files.
+   * The rule files of the class file check of the distribution, read in order by `dist-installer check-class-files`
+   * through [org.jetbrains.intellij.build.impl.checkClassFiles]. The check skips a product without rule files.
    * The Bazel validation of the distribution of the product reads the same files.
    */
   var classFileRules: List<Path> = emptyList()

@@ -15,7 +15,6 @@ jps_test(
     data = [
         ":testData",
         "//build:all_community_targets",
-        "//build/class-file-rules:testdata/cases.json",
         BAZEL_TARGETS_JSON,
     ],
     jvm_flags = [

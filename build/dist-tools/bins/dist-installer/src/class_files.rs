@@ -2,9 +2,8 @@
 
 //! The class file check of a distribution, the command `dist-installer check-class-files`.
 //!
-//! It is the port of `checkClassFiles` of `ClassFileChecker.kt` of the build scripts, and it reads the same rule files.
-//! The build scripts check a JPS distribution, and this command checks a Bazel distribution in a validation action. The
-//! tests of both run the cases of `community/build/class-file-rules/testdata/cases.json`, so the two give the same answers.
+//! A Bazel validation action runs it on a Bazel distribution, and `checkClassFiles` of the build scripts runs it on a JPS
+//! distribution. The tests run the cases of `community/build/class-file-rules/testdata/cases.json`.
 
 #[cfg(test)]
 mod tests;
@@ -21,8 +20,8 @@ use serde::Deserialize;
 use walkdir::WalkDir;
 use zip::ZipArchive;
 
-/// The form of one rule file. Each key is optional, and another key is an error. `readClassFileRules` of the build
-/// scripts documents the keys.
+/// The form of one rule file. Each key is optional, and another key is an error. `API.md` of this tool documents the
+/// keys.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct RuleFile {

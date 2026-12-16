@@ -35,7 +35,7 @@ internal object StandaloneMavenArtifactsBuildTarget {
       }
 
       val artifacts = builder.generateMavenArtifacts(moduleNamesToPublish = StandaloneMavenArtifacts.LAYERS, outputDir = outputDir.name)
-      StandaloneMavenArtifacts.validate(artifacts)
+      StandaloneMavenArtifacts.validate(context, artifacts)
       context.notifyArtifactBuilt(outputDir)
     }
   }

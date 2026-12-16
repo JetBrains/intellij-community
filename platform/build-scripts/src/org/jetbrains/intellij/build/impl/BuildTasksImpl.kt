@@ -10,7 +10,6 @@ import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
 import com.intellij.platform.buildScripts.concurrency.Joiner
 import com.intellij.platform.buildScripts.concurrency.taskScope
 import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials
-import com.intellij.util.containers.CollectionFactory
 import com.intellij.util.system.CpuArch
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
@@ -32,6 +31,7 @@ import org.jetbrains.intellij.build.LinuxLibcImpl
 import org.jetbrains.intellij.build.LocalDistFileContent
 import org.jetbrains.intellij.build.MacLibcImpl
 import org.jetbrains.intellij.build.ModuleOutputProvider
+import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OhosLibcImpl
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
@@ -84,7 +84,6 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.DosFileAttributeView
 import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermission
-import java.util.Collections
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
 import java.util.zip.Deflater
@@ -1012,9 +1011,8 @@ internal fun checkClassFiles(root: Path, isDistAll: Boolean, context: BuildConte
   context.executeStep(spanBuilder("checkClassFiles"), BuildOptions.VERIFY_CLASS_FILE_VERSIONS) { span ->
     val ruleFiles = context.productProperties.classFileRules
     span.setAttribute(AttributeKey.stringArrayKey("ruleFiles"), ruleFiles.map { it.toString() })
-    val rules = readClassFileRules(ruleFiles)
-    if (!rules.isEmpty) {
-      checkClassFiles(rules = rules, root = root)
+    if (ruleFiles.isNotEmpty()) {
+      checkClassFiles(tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"), ruleFiles = ruleFiles, root = root)
     }
   }
 }
@@ -1247,26 +1245,14 @@ private fun crossPlatformZip(
 }
 
 internal fun lookForJunkFiles(context: BuildContext, paths: List<Path>) {
-  val junk = CollectionFactory.createCaseInsensitiveStringSet(setOf("__MACOSX", ".DS_Store"))
-  val result = Collections.synchronizedSet(mutableSetOf<Path>())
-
+  val tool = NativeBinaryDownloader.getDistTool(context, "dist-installer")
   taskScope {
-    for (file in paths) {
-      fork("look for junk files in $file") {
-        Files.walk(file).use { stream ->
-          stream.forEach { path ->
-            if (path.fileName.toString() in junk) {
-              result.add(path)
-            }
-          }
-        }
+    for (path in paths) {
+      fork("look for junk files in $path") {
+        checkJunkFiles(tool = tool, root = path)
       }
     }
     join()
-  }
-
-  if (result.isNotEmpty()) {
-    context.messages.logErrorAndThrow(result.joinToString("\n", prefix = "Junk files:\n"))
   }
 }
 

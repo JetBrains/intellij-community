@@ -12,7 +12,7 @@ use zip::write::SimpleFileOptions;
 use super::{Problems, check, read_rules};
 use crate::commands::run_command;
 
-/// The shared cases of the Kotlin checker and of this command. Bazel sets `CLASS_FILE_CASES` relative to the start
+/// The cases of this command. Bazel sets `CLASS_FILE_CASES` relative to the start
 /// directory of the test. Under `cargo test`, the file is in the community checkout beside this workspace.
 fn cases_file() -> PathBuf {
     std::env::var_os("CLASS_FILE_CASES").map_or_else(

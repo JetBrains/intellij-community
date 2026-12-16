@@ -754,7 +754,7 @@ def _check_class_files(ctx, home):
     """The validation outputs of the class file check of the export `home`: one file, or none without rule files.
 
     The check runs `check-class-files` of the community installer tool over the home below `home_prefix`, with the rule
-    files of `class_file_rules`. `readClassFileRules` of the build scripts documents the rule files.
+    files of `class_file_rules`. `community/build/dist-tools/bins/dist-installer/API.md` documents the rule files.
     """
     rules = ctx.files.class_file_rules
     if not rules:
@@ -979,7 +979,7 @@ every product of one stamp class.""",
             allow_files = [".json"],
             doc = "The class file rule files of the export, read in order. With them, a validation action checks the class " +
                   "files of the home as `checkClassFiles` of the build scripts does: their versions and their forbidden " +
-                  "sub-paths. `readClassFileRules` of the build scripts documents the rule files. A local launch refuses " +
+                  "sub-paths. `community/build/dist-tools/bins/dist-installer/API.md` documents the rule files. A local launch refuses " +
                   "the attribute.",
         ),
         "class_file_checker": attr.label(

@@ -108,7 +108,7 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
     }
     mavenArtifacts.validate = { context, artifacts ->
       JewelMavenArtifacts.validate(context, artifacts)
-      StandaloneMavenArtifacts.validate(artifacts)
+      StandaloneMavenArtifacts.validate(context, artifacts)
     }
 
     classFileRules = ideaCommunityClassFileRules(communityHomeDir)

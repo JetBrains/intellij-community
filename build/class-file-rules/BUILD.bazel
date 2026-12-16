@@ -1,10 +1,10 @@
-# The class file rules of the distributions, see `readClassFileRules` of the build scripts. The build scripts read the
-# files from the checkout, and a distribution target names them in `class_file_rules`.
+# The class file rules of the distributions, see `dist-installer check-class-files`. The build scripts read the files
+# from the checkout, and a distribution target names them in `class_file_rules`.
 exports_files(
     [
         "idea-community.json",
         "platform.json",
-        # The shared cases of the build-script checker and of the community installer tool.
+        # The cases of the tests of `dist-installer check-class-files`.
         "testdata/cases.json",
     ],
     visibility = ["//visibility:public"],

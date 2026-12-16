@@ -50,7 +50,7 @@ object StandaloneMavenArtifacts {
     return runtimeClosure(layer).filter { it !in below && !isLayer(it) && !it.isLibraryModule() }
   }
 
-  fun validate(mavenArtifacts: Collection<GeneratedMavenArtifacts>) {
+  fun validate(context: BuildContext, mavenArtifacts: Collection<GeneratedMavenArtifacts>) {
     val layers = mavenArtifacts.filter { isLayer(it.module) }
     if (layers.isEmpty()) {
       return
@@ -62,6 +62,7 @@ object StandaloneMavenArtifacts {
     }
 
     val artifactsByModule = mavenArtifacts.associateBy { it.module.name }
+    val tool = NativeBinaryDownloader.getDistTool(context, "dist-installer")
     for ((layer, coordinates, files) in layers) {
       val pom = coordinates.getFileName(packaging = "pom")
       check(files.map { it.name } == listOf(pom)) {
@@ -72,7 +73,7 @@ object StandaloneMavenArtifacts {
           "No Maven artifact is generated for the module ${module.name} of the layer $coordinates"
         }
         val jar = artifact.files.single { it.name == artifact.coordinates.getFileName(packaging = "jar") }
-        checkClassFiles(rules = ClassFileRules(versions = mapOf("" to CLASS_FILE_VERSION)), root = jar)
+        checkClassFiles(tool = tool, rules = ClassFileRules(versions = mapOf("" to CLASS_FILE_VERSION)), root = jar)
       }
     }
   }
