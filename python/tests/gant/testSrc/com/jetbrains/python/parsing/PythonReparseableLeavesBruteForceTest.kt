@@ -39,8 +39,10 @@ class PythonReparseableLeavesBruteForceTest {
         "def foo(a, b=1):\n    return a + bar(b)  # c\n",
         "x = 'ab' + \"cd\"\nclass C(B): pass\n",
         "async def f():\n    await g(x, *y, **z)\n",
+        // An identifier next to a string: without its first char, "xr" is the prefix of a raw string.
+        "print(xr'a', xb\"c\")\n",
       )
-      val result = support.bruteForce(samples, chars = "a1 '\"#(:\n")
+      val result = support.bruteForce(samples, chars = "a1r '\"#(:\n")
       result.assertNoProblem()
       assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 100, "too few leaf reparses: ${result.kinds}")
     }
