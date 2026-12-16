@@ -1,0 +1,7 @@
+import java.util.Map;
+
+public class X {
+  Map<String, Integer> f() {
+    return <spot>Map.of("one", 1, "two", 2)</spot>;
+  }
+}

@@ -486,5 +486,11 @@
       <bundleName>messages.JavaBundle</bundleName>
       <categoryKey>intention.category.collections</categoryKey>
     </intentionAction>
+    <intentionAction>
+      <language>JAVA</language>
+      <className>com.siyeh.ipp.collections.ReplaceMapOfWithMapOfEntriesIntention</className>
+      <bundleName>messages.JavaBundle</bundleName>
+      <categoryKey>intention.category.collections</categoryKey>
+    </intentionAction>
   </extensions>
 </idea-plugin>
