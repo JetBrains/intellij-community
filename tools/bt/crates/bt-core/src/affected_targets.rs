@@ -49,9 +49,11 @@ const UNSANDBOXED_TAGS: [&str; 2] = ["no-sandbox", "local"];
 /// The tags of a test target that Bazel never takes from the cache.
 const UNCACHED_TAGS: [&str; 2] = ["external", "no-cache"];
 
-/// The file names of the Bazel configuration: the flags, the modules, the external repositories and the bazel wrapper.
-/// A lock file and a manifest that a module extension reads are configuration too: they declare an external repository.
-const BAZEL_CONFIGURATION_FILES: [&str; 17] = [
+/// The file names of the Bazel configuration: the flags, the modules and the external repositories. A lock file and a
+/// manifest that a module extension reads are configuration too: they declare an external repository. The bazel wrapper
+/// `bazel.cmd` is not configuration: it starts bazelisk, and `.bazelversion` names the Bazel version. A rule that reads
+/// the wrapper selects its targets by the query graph.
+const BAZEL_CONFIGURATION_FILES: [&str; 16] = [
     ".bazelignore",
     ".bazeliskrc",
     ".bazelrc",
@@ -62,7 +64,6 @@ const BAZEL_CONFIGURATION_FILES: [&str; 17] = [
     "WORKSPACE",
     "WORKSPACE.bazel",
     "WORKSPACE.bzlmod",
-    "bazel.cmd",
     "Cargo.lock",
     "Cargo.toml",
     "bun.lock",

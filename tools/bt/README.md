@@ -56,9 +56,10 @@ A path joins the selection by the first rule that answers:
 1. `bt.json`, the lane table, a file of the Bazel configuration, and a path at or under `affected.toolchainPaths` of the
    lane table select the whole lane. The configuration is `MODULE.bazel`, a `*.MODULE.bazel`, `MODULE.bazel.lock`, a
    `.bazelrc` or `*.bazelrc`, `.bazelversion`, `.bazelignore`, `.bazeliskrc`, `REPO.bazel`, a `WORKSPACE`, a `.bzl`,
-   `bazel.cmd`, and the manifests and lock files that a module extension reads: `Cargo.toml`, `Cargo.lock`,
-   `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `bun.lock`. A toolchain path holds the files that Bazel
-   reads through a toolchain, which the query graph does not show.
+   and the manifests and lock files that a module extension reads: `Cargo.toml`, `Cargo.lock`, `package.json`,
+   `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `bun.lock`. The bazel wrapper `bazel.cmd` is not configuration: it starts
+   bazelisk, and `.bazelversion` names the Bazel version. A toolchain path holds the files that Bazel reads through a
+   toolchain, which the query graph does not show.
 2. A path under a directory of the `.bazelignore` of its repository reaches no sandboxed test. The repositories are the
    main one and each `local_path_override` of the root `MODULE.bazel`, by its module name: `community/` is `@community`.
 3. A `BUILD.bazel` that came or went selects the whole lane, because files move between packages. A changed one gives

@@ -368,7 +368,14 @@ fn the_bazel_configuration_is_named_by_its_files() {
     ] {
         assert!(is_bazel_configuration(path), "{path}");
     }
-    for path in ["BUILD.bazel", "README.md", "a/bzl.kt", "MODULE.bazel.md"] {
+    for path in [
+        "BUILD.bazel",
+        "README.md",
+        "a/bzl.kt",
+        "MODULE.bazel.md",
+        "bazel.cmd",
+        "community/bazel.cmd",
+    ] {
         assert!(!is_bazel_configuration(path), "{path}");
     }
 }
