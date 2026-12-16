@@ -1,6 +1,7 @@
 package com.intellij.platform.lsp.impl
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
+import com.intellij.ide.TrustedFiles
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.readAction
@@ -198,7 +199,8 @@ class LspClientManagerImpl internal constructor(private val project: Project, in
 
         for (file in FileEditorManager.getInstance(project).openFiles) {
           ProgressManager.checkCanceled()
-          if (!ProjectFileIndex.getInstance(project).isInContent(file)) continue
+          // LSP servers are external processes: never start one for a file opened in the safe mode
+          if (!TrustedFiles.isTrusted(file, project)) continue
 
           if (!bulk && clients.any { client ->
               client.descriptor.roots.any { root -> VfsUtilCore.isAncestor(root, file, true) }

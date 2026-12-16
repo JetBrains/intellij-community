@@ -2,6 +2,8 @@ package com.intellij.platform.lsp
 
 import com.intellij.idea.TestFor
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
 import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.platform.lsp.api.LspClientManagerListener
@@ -10,9 +12,12 @@ import com.intellij.platform.lsp.common.FakeLspClientDescriptor
 import com.intellij.platform.lsp.common.FakeLspServer
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.impl.LspClientImpl
+import com.intellij.platform.lsp.impl.LspClientManagerImpl
 import com.intellij.platform.lsp.testFramework.awaitFileOpenedByLspServer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -32,9 +37,8 @@ internal class LspClientTest {
     private val tempDirFixture = tempPathFixture()
     private val projectFixture = projectFixture(tempDirFixture, openAfterCreation = true)
     private val project by projectFixture
-
-    @Suppress("unused")
     private val moduleFixture = projectFixture.moduleFixture(tempDirFixture, addPathToSourceRoot = true)
+    private val module by moduleFixture
   }
 
   private val codeInsightFixture by codeInsightFixture(projectFixture, tempDirFixture)
@@ -61,6 +65,29 @@ internal class LspClientTest {
     awaitFileOpenedByLspServer(project, codeInsightFixture.file.virtualFile)
     val descriptor = fakeLspIntegration.client.descriptor as FakeLspClientDescriptor
     Assertions.assertTrue(descriptor.server.initialized, "FakeServer should have received 'initialized' notification")
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-260514"])
+  fun `a restart starts the server again for an open file in an excluded folder`() = timeoutRunBlocking {
+    val file = codeInsightFixture.addFileToProject("excluded/inside.txt", "hello").virtualFile
+    val directory = file.parent
+    edtWriteAction { PsiTestUtil.addExcludedRoot(module, directory) }
+    try {
+      codeInsightFixture.configureFromExistingVirtualFile(file)
+      fakeLspIntegration.serverSession(file)
+      val stoppedClient = fakeLspIntegration.client
+      val manager = LspClientManagerImpl.getInstanceImpl(project)
+
+      manager.stopAndRestartClientsIfNeeded(fakeLspIntegration.providerClass)
+
+      waitUntil("a new client must open the file") {
+        manager.getClients(fakeLspIntegration.providerClass).any { it !== stoppedClient && readAction { it.isFileOpened(file) } }
+      }
+    }
+    finally {
+      edtWriteAction { PsiTestUtil.removeExcludedRoot(module, directory) }
+    }
   }
 
   @Test
