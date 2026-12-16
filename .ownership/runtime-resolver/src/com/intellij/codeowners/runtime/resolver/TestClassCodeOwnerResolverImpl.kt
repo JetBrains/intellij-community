@@ -28,9 +28,9 @@ class TestClassCodeOwnerResolverImpl {
     }
   }
 
-  fun getOwnerGroupName(testClass: Class<*>): String? {
+  fun getOwnerGroupName(classFqn: String): String? {
     val r = resolver ?: return null
-    return r.getOwner(testClass.name)
+    return r.getOwner(classFqn)
   }
 
   private fun createResolver(): TestOwnerResolver? {

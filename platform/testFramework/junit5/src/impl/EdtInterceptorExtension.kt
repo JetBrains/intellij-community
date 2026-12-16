@@ -1,6 +1,7 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.testFramework.junit5.impl
 
+import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.RunMethodInEdt
 import com.intellij.testFramework.junit5.RunMethodInEdt.WriteIntentMode
@@ -143,8 +144,10 @@ internal class EdtInterceptorExtension : InvocationInterceptor {
     }
 
     fun <T> intercept(invocation: Invocation<T>, writeIntent: Boolean): T {
+      // The current test class is thread-local, so the EDT gets the class of the calling thread.
+      val testClass = TestLoggerFactory.getCurrentTestClass()
       return runInEdtAndGet(writeIntent) {
-        invocation.proceed()
+        TestLoggerFactory.computeWithCurrentTestClass<T, Throwable>(testClass) { invocation.proceed() }
       }
     }
   }

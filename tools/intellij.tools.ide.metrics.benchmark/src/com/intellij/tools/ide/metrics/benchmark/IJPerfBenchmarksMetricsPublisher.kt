@@ -6,6 +6,7 @@ import com.intellij.openapi.util.BuildNumber
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.platform.diagnostic.telemetry.TelemetryManager
 import com.intellij.teamcity.TeamCityClient
+import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.tools.ide.metrics.collector.MetricsCollector
 import com.intellij.tools.ide.metrics.collector.metrics.PerformanceMetrics
 import com.intellij.tools.ide.metrics.collector.publishing.PerformanceMetricsDto
@@ -72,7 +73,7 @@ internal class IJPerfBenchmarksMetricsPublisher {
 
     @Suppress("TestOnlyProblems")
     private suspend fun prepareMetricsForPublishing(uniqueTestIdentifier: String,
-                                                    testClass: Class<*>?,
+                                                    owner: String,
                                                     vararg metricsCollectors: MetricsCollector): PerformanceMetricsDto {
       delay(1.seconds) // give some time to settle metrics (usually meters) that were published at the end of the test
 
@@ -109,18 +110,20 @@ internal class IJPerfBenchmarksMetricsPublisher {
         methodName = uniqueTestIdentifier,
         buildNumber = BuildNumber.currentVersion(),
         metrics = metrics,
-        owner = testClass?.let { codeOwnerGroupName(it) } ?: ""
+        owner = owner
       )
     }
 
+    /** Call this on the thread of the test: the running test class is thread-local. */
     fun publishSync(fullQualifiedTestMethodName: String, testClass: Class<*>?, vararg metricsCollectors: MetricsCollector) {
+      val owner = benchmarkOwnerGroupName(TestLoggerFactory.getCurrentTestClass(), testClass, fullQualifiedTestMethodName) ?: ""
       runBlocking {
-        publish(fullQualifiedTestMethodName, testClass, *metricsCollectors)
+        publish(fullQualifiedTestMethodName, owner, *metricsCollectors)
       }
     }
 
-    suspend fun publish(uniqueTestIdentifier: String, testClass: Class<*>?, vararg metricsCollectors: MetricsCollector) {
-      val metricsDto = prepareMetricsForPublishing(uniqueTestIdentifier, testClass, *metricsCollectors)
+    private suspend fun publish(uniqueTestIdentifier: String, owner: String, vararg metricsCollectors: MetricsCollector) {
+      val metricsDto = prepareMetricsForPublishing(uniqueTestIdentifier, owner, *metricsCollectors)
 
       withContext(Dispatchers.IO) {
         val artifactName = "metrics.performance.json"

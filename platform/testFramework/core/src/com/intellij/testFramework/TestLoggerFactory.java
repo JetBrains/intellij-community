@@ -10,6 +10,7 @@ import com.intellij.openapi.diagnostic.LogLevel;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.diagnostic.UnhandledException;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.LineTokenizer;
 import com.intellij.openapi.util.text.StringUtil;
@@ -305,12 +306,7 @@ public final class TestLoggerFactory implements Logger.Factory {
   }
 
   public static void onTestStarted(@Nullable Class<?> testClass) {
-    if (testClass == null) {
-      ourCurrentTestClass.remove();
-    }
-    else {
-      ourCurrentTestClass.set(testClass);
-    }
+    setCurrentTestClass(testClass);
     myRethrowErrorsNumber.set(0);
     var factory = getTestLoggerFactory();
     if (factory != null) {
@@ -328,6 +324,28 @@ public final class TestLoggerFactory implements Logger.Factory {
 
   public static @Nullable Class<?> getCurrentTestClass() {
     return ourCurrentTestClass.get();
+  }
+
+  /// The current test class is thread-local. Call this where the test framework moves a test to another thread.
+  public static <T, E extends Throwable> T computeWithCurrentTestClass(@Nullable Class<?> testClass,
+                                                                       @NotNull ThrowableComputable<T, E> action) throws E {
+    Class<?> previous = ourCurrentTestClass.get();
+    setCurrentTestClass(testClass);
+    try {
+      return action.compute();
+    }
+    finally {
+      setCurrentTestClass(previous);
+    }
+  }
+
+  private static void setCurrentTestClass(@Nullable Class<?> testClass) {
+    if (testClass == null) {
+      ourCurrentTestClass.remove();
+    }
+    else {
+      ourCurrentTestClass.set(testClass);
+    }
   }
 
   /// @see #onTestFinished(boolean, String)
