@@ -56,7 +56,7 @@ pub(crate) const CLASS: &str = "copy_paste";
 /// The three case names of the copy-paste report.
 const CLONE_CASE: &str = "no_copy_paste_clone";
 const MARKER_CASE: &str = "every_clone_marker_states_its_reason_and_ends";
-const TEST_FILE_CASE: &str = "every_rust_test_file_has_at_most_1500_lines";
+const TEST_FILE_CASE: &str = "no_rust_test_file_is_over_the_line_limit";
 
 /// A limit above the clones of any scope of the repository, so the answer lists each one.
 const LIMIT: &str = "100000";
