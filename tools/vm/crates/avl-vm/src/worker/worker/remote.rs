@@ -47,8 +47,8 @@ impl Manager {
         }
     }
 
-    /// The image of the remote containers, built under the pool-wide image lock, as [`Manager::ensure_docker_image`]
-    /// builds the worker image: the build context is pool-wide.
+    /// The image of the remote containers, pulled or built under the pool-wide image lock, as
+    /// [`Manager::ensure_docker_image`] makes the worker image: the build context and the logs are pool-wide.
     async fn ensure_docker_remote_image(&self, ctx: &Ctx, docker: &Docker) -> Result<String, Refusal> {
         let logs = format!(
             "the build log of the image of the remote containers is {}",

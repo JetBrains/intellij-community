@@ -1,14 +1,13 @@
 # The image of the remote container of a run with a remote project (`run --remote-project`). The lane controller
-# builds it; nobody builds it by hand.
+# pulls it or builds it; nobody builds it by hand.
 # The remote container is the machine of the project and of the agent. It runs an SSH server only, and the lane IDE
 # reaches it through Eel over SSH. So the image has no display, no Node and no library of the IDE.
 # The controller passes two build arguments. `AIR_BASE_IMAGE` is `DOCKER_BASE_IMAGE` from
 # `community/tools/vm/provision/versions.env`, the base of the worker image.
 # The image tag is a digest over this file, `air-remote` and the base image. A change to one of them gives a new tag,
-# and the controller then builds the image again. `AIR_IMAGE_REVISION` is that digest.
-# The image holds no SSH key, so two containers of the image have different keys. The package `openssh-server` makes
-# host keys at its install, and the build removes them. The entrypoint `air-remote` makes the keys of a container at
-# its first start.
+# and the controller then pulls or builds the image again. `AIR_IMAGE_REVISION` is that digest.
+# The image holds no SSH key, because a registry holds the image. The package `openssh-server` makes host keys at its
+# install, and the build removes them. The entrypoint `air-remote` makes the keys of a container at its first start.
 # `git` is here because the worktree and merge-conflict scenarios start it on the machine of the project.
 ARG AIR_BASE_IMAGE
 FROM ${AIR_BASE_IMAGE}

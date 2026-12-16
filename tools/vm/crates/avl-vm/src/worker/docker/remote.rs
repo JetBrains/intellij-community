@@ -5,8 +5,9 @@
 //! direct read of a file of the project, and a direct call of a port of the IDE, fail in a scenario.
 //!
 //! - **the image** is built from `community/tools/vm/docker/remote.Dockerfile` and its entrypoint `air-remote`, both
-//!   embedded here. The tag is a digest of them and of the base pin, as the tag of the worker image is. The
-//!   controller only builds the image: no registry and no file mirror holds it.
+//!   embedded here. The tag is a digest of them and of the base pin, as the tag of the worker image is. The image
+//!   takes the path of the worker image: present, else pulled from `AIR_VM_DOCKER_REGISTRY` by its tag, else built.
+//!   `AIR_VM_DOCKER_PUSH` builds it and publishes it.
 //! - **the container** has the name of its worker with the suffix [`REMOTE_SUFFIX`]. The first run with
 //!   `--remote-project` makes it, and its create arguments are recorded ([`CreateRecord`]) in
 //!   [`Config::docker_remote_record_path`](avl_base::Config::docker_remote_record_path). The record is the evidence
@@ -92,28 +93,49 @@ impl Docker {
         )
     }
 
-    /// `docker build` of the image of the remote container, with the pinned base and the tag digest as build
-    /// arguments.
-    pub(crate) fn remote_build_argv(&self, tag: &str, context: &std::path::Path) -> Vec<String> {
-        let mut argv = self.command(&["build", "--tag", tag]);
-        argv.extend([
+    /// The `--build-arg` pairs every build of the image of the remote container passes: the base pin and the tag
+    /// digest.
+    fn remote_build_arguments(&self, tag: &str) -> Vec<String> {
+        vec![
             "--build-arg".to_owned(),
             format!("{BASE_BUILD_ARG}={}", self.settings.docker_base_image),
             "--build-arg".to_owned(),
             format!("{REVISION_BUILD_ARG}={}", tag_digest(tag)),
-        ]);
+        ]
+    }
+
+    /// `docker build` of the image of the remote container, with the pinned base and the tag digest as build
+    /// arguments.
+    pub(crate) fn remote_build_argv(&self, tag: &str, context: &std::path::Path) -> Vec<String> {
+        let mut argv = self.command(&["build", "--tag", tag]);
+        argv.extend(self.remote_build_arguments(tag));
         argv.push(context.to_string_lossy().into_owned());
         argv
     }
 
-    /// Makes the image of the remote container available on the engine and answers its tag: present, else built.
+    /// Makes the image of the remote container available on the engine and answers its tag: present, else pulled,
+    /// else built, as [`Docker::ensure_image`] does for the worker image. A pull that fails, or an image whose
+    /// revision label is not the tag digest, is a note and a build.
+    ///
+    /// With `AIR_VM_DOCKER_PUSH` the controller builds the image whether or not the engine has the tag, never pulls,
+    /// and publishes the tag for every published platform after the build.
     ///
     /// The caller holds the pool-wide image lock, as for [`Docker::ensure_image`], because the build context and the
-    /// build log are pool-wide.
+    /// logs are pool-wide.
     pub(crate) async fn ensure_remote_image(&self, ctx: &Ctx) -> Result<String, Refusal> {
         let tag = self.remote_image_tag();
-        if self.image_present(ctx, &tag).await? {
-            return Ok(tag);
+        let registry = self.remote_reference(&tag);
+        if !self.settings.docker_push {
+            if self.image_present(ctx, &tag).await? {
+                return Ok(tag);
+            }
+            if let Some(reference) = &registry
+                && self
+                    .pull_from_registry(ctx, &tag, reference, &self.settings.docker_remote_pull_log_path())
+                    .await?
+            {
+                return Ok(tag);
+            }
         }
         let context = self.fresh_build_context(
             &tag,
@@ -129,6 +151,13 @@ impl Docker {
             ),
         );
         self.build_into_log(ctx, &self.remote_build_argv(&tag, &context), &log).await?;
+        if self.settings.docker_push
+            && let Some(reference) = &registry
+        {
+            let argv = self.publish_argv_of(reference, self.remote_build_arguments(&tag), &context);
+            self.publish_to_registry(ctx, reference, &argv, &self.settings.docker_remote_push_log_path())
+                .await?;
+        }
         Ok(tag)
     }
 

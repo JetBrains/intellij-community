@@ -13,7 +13,7 @@ that pool are shared, and they live longer than one build. A file in the home of
 build, and two builds of one machine write the same file. The build account cannot write `/etc`.
 
 The image of the first version held the host keys of its SSH server, because the package makes them at its install.
-So every container of that image had the same host keys.
+That image was local to one host. An image in a registry gives the same host keys to every container of every host.
 
 The contract is in [the lane-daemon verb](../../../../spec/lane-controller.spec.md#the-lane-daemon-verb).
 
@@ -41,7 +41,7 @@ guest agent makes the access usable for the IDE.**
    replaces the configuration of the account and of the machine. The configuration of the machine sends the locale
    variables, so the written one sends them too.
 6. **The remote container makes both keys at its first start.** Host keys in an image are the same in every
-   container of that image. A client key that the container makes needs no key tool
+   container, and a registry gives the image to every host. A client key that the container makes needs no key tool
    on the machine that starts it, and no write into the container. The key lives as long as the container. So a warm
    IDE keeps its connection between two runs.
 7. **The private key of the client leaves the remote container.** The remote container is a test machine with a
@@ -61,6 +61,9 @@ guest agent makes the access usable for the IDE.**
     warm. The files would name the container to the next run. A warm IDE can still have its project in the remote
     container, and the bridge moves the project back in that run. The connection of the IDE can need the access
     until then. So that run removes the name alone, and the next run removes the SSH files and the launcher.
+11. **The image takes the registry path of the worker image.** A TeamCity agent gets an image by a pull of a public
+    tag, and a build there costs minutes of each build. The pull, the label check and the publish of the worker
+    image take a reference and a log. So the second image needs no second pipeline.
 
 ## Alternatives rejected
 
@@ -74,7 +77,7 @@ guest agent makes the access usable for the IDE.**
   must reach the container before the first login. That is one more engine call at each run, and a key tool on each
   machine of an IDE.
 - **Host keys in the image.** The image then needs no entrypoint of its own. Every container of the image has the
-  same host keys.
+  same host keys, and the image is public.
 - **The controller writes the file that names the container.** That is the first version. A lane on TeamCity has no
   controller, so a second program would write the same file.
 
@@ -87,6 +90,8 @@ guest agent makes the access usable for the IDE.**
 - A remote container of the first version has an image of another tag. So the controller makes that container again.
 - `lane-run` sends no access yet. A later change gives it the Docker part, and the two programs then share that
   code.
+- With `AIR_VM_DOCKER_PUSH` each iteration with the flag builds and publishes the image of the remote container
+  again.
 - The tests prove that `ssh` reads the configuration through the launcher. Only a run on a Docker worker proves that
   the IDE takes the launcher.
 - No test runs the entrypoint of the image. A test holds its lines to the paths that the controller reads. Only a

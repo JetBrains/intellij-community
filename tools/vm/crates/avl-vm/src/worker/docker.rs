@@ -827,6 +827,11 @@ impl Docker {
     /// The Docker dialect only: the Apple dialect publishes the image archive to the file mirror
     /// ([`Docker::save_argv`], [`Docker::upload_argv`]).
     pub(crate) fn publish_argv(&self, tag: &str, remote: &str, context: &Path) -> Vec<String> {
+        self.publish_argv_of(remote, self.build_arguments(tag), context)
+    }
+
+    /// [`Docker::publish_argv`] of an image with the `--build-arg` pairs `build_arguments`.
+    fn publish_argv_of(&self, remote: &str, build_arguments: Vec<String>, context: &Path) -> Vec<String> {
         let platforms = PUBLISHED_PLATFORMS.join(",");
         let mut argv = self.command(&[
             "buildx",
@@ -838,7 +843,7 @@ impl Docker {
             "--tag",
             remote,
         ]);
-        argv.extend(self.build_arguments(tag));
+        argv.extend(build_arguments);
         argv.push(context.to_string_lossy().into_owned());
         argv
     }
@@ -855,13 +860,11 @@ impl Docker {
         ]
     }
 
-    /// The registry reference of the image tag, `<registry>/<repository>:<digest>`, or `None` when the registry
-    /// is off. The digest is the whole pin: the same tag names the same bytes at the registry and on the engine.
+    /// The registry reference of the image tag `<repository>:<digest>`, `<registry>/<repository>:<digest>`, or `None`
+    /// when the registry is off. The digest is the whole pin: the same tag names the same bytes at the registry and
+    /// on the engine.
     pub(crate) fn remote_reference(&self, tag: &str) -> Option<String> {
-        self.settings
-            .docker_registry
-            .as_ref()
-            .map(|registry| format!("{registry}/{}:{}", self.settings.docker_image, tag_digest(tag)))
+        self.settings.docker_registry.as_ref().map(|registry| format!("{registry}/{tag}"))
     }
 
     /// `docker pull` of a registry reference. The Docker dialect only: the Apple dialect pulls from the file mirror.
@@ -1092,7 +1095,10 @@ impl Docker {
     async fn pull(&self, ctx: &Ctx, tag: &str) -> Result<bool, Refusal> {
         match self.dialect() {
             Dialect::Docker => match self.remote_reference(tag) {
-                Some(remote) => self.pull_from_registry(ctx, tag, &remote).await,
+                Some(remote) => {
+                    self.pull_from_registry(ctx, tag, &remote, &self.settings.docker_pull_log_path())
+                        .await
+                }
                 None => Ok(false),
             },
             Dialect::AppleContainer => match self.mirror_url(tag) {
@@ -1102,17 +1108,16 @@ impl Docker {
         }
     }
 
-    /// Pulls `remote`, checks its revision label against the tag digest, and tags it with the local name. Answers
-    /// whether the engine now has the local tag.
+    /// Pulls `remote` with its output in `log`, checks its revision label against the tag digest, and tags it with
+    /// the local name. Answers whether the engine now has the local tag.
     ///
     /// `false` is a pull that failed, or an image that does not say the digest, and both leave a note: the failed
     /// pull names its log, and the mismatch (`docker_image_mismatch`) names both digests and is removed from the
     /// engine, so no later `image inspect` finds it. A refusal is a host problem, a missing CLI or an interrupt.
-    async fn pull_from_registry(&self, ctx: &Ctx, tag: &str, remote: &str) -> Result<bool, Refusal> {
-        let log = self.settings.docker_pull_log_path();
-        remove_if_present(&log)?;
+    async fn pull_from_registry(&self, ctx: &Ctx, tag: &str, remote: &str, log: &Path) -> Result<bool, Refusal> {
+        remove_if_present(log)?;
         self.note(None, format!("pulling the Docker image {remote} (log: {})", log.display()));
-        if !self.fetch_into_log(ctx, &self.pull_argv(remote), &log).await? {
+        if !self.fetch_into_log(ctx, &self.pull_argv(remote), log).await? {
             return Ok(false);
         }
         if !self.revision_matches(ctx, tag, remote, remote).await? {
@@ -1214,7 +1219,11 @@ impl Docker {
     async fn publish(&self, ctx: &Ctx, tag: &str, context: &Path) -> Result<(), Refusal> {
         match self.dialect() {
             Dialect::Docker => match self.remote_reference(tag) {
-                Some(remote) => self.publish_to_registry(ctx, tag, &remote, context).await,
+                Some(remote) => {
+                    let argv = self.publish_argv(tag, &remote, context);
+                    self.publish_to_registry(ctx, &remote, &argv, &self.settings.docker_push_log_path())
+                        .await
+                }
                 None => Ok(()),
             },
             Dialect::AppleContainer => match self.mirror_url(tag) {
@@ -1224,12 +1233,11 @@ impl Docker {
         }
     }
 
-    /// Builds the tag for every published platform and pushes the index as `remote`. A failure is
-    /// `docker_push_failed`: the operator asked for the publish, so a publish that did not happen is not a build
-    /// that succeeded.
-    async fn publish_to_registry(&self, ctx: &Ctx, tag: &str, remote: &str, context: &Path) -> Result<(), Refusal> {
-        let log = self.settings.docker_push_log_path();
-        remove_if_present(&log)?;
+    /// Runs the publish `argv`, which builds an image for every published platform and pushes the index as `remote`,
+    /// with its output in `log`. A failure is `docker_push_failed`: the operator asked for the publish, so a publish
+    /// that did not happen is not a build that succeeded.
+    async fn publish_to_registry(&self, ctx: &Ctx, remote: &str, argv: &[String], log: &Path) -> Result<(), Refusal> {
+        remove_if_present(log)?;
         self.note(
             None,
             format!(
@@ -1240,14 +1248,9 @@ impl Docker {
             ),
         );
         self.runner
-            .checked_to_file(
-                ctx,
-                &self.publish_argv(tag, remote, context),
-                &log,
-                &log_options(DOCKER_PUBLISH_TIMEOUT),
-            )
+            .checked_to_file(ctx, argv, log, &log_options(DOCKER_PUBLISH_TIMEOUT))
             .await
-            .map_err(|error| push_failed(error, &log))
+            .map_err(|error| push_failed(error, log))
             .map(drop)
     }
 

@@ -105,6 +105,38 @@ pub(crate) async fn assert_probe_unanswered<T: std::fmt::Debug>(fake: &Fake, ver
     }
 }
 
+/// Asserts that the fake engine got a build and then its publish under the registry `reference`, and no pull. The
+/// publish is for both platforms, with the build arguments and the context of the build. Answers the publish argv.
+pub(crate) fn assert_built_then_published(fake: &Fake, reference: &str) -> Vec<String> {
+    let argvs = fake.argvs();
+    let call = |verb: &str| {
+        argvs
+            .iter()
+            .position(|argv| argv.first().is_some_and(|word| word == verb))
+            .unwrap_or_else(|| panic!("no {verb:?} call in {argvs:#?}"))
+    };
+    assert!(!argvs.iter().any(|argv| argv.first().is_some_and(|word| word == "pull")));
+    assert!(call("build") < call("buildx"));
+    let publish = argvs[call("buildx")].clone();
+    let expected: Vec<String> = [
+        "buildx",
+        "build",
+        "--platform",
+        "linux/arm64,linux/amd64",
+        "--provenance=false",
+        "--push",
+        "--tag",
+        reference,
+    ]
+    .map(str::to_owned)
+    .into_iter()
+    // After `build --tag <tag>`: the build arguments and the context.
+    .chain(argvs[call("build")][3..].iter().cloned())
+    .collect();
+    assert_eq!(publish, expected);
+    publish
+}
+
 /// The index of the first of the hypervisor `calls` that starts with `prefix`. The test fails with the calls when none
 /// does.
 pub(crate) fn position(calls: &[String], prefix: &str) -> usize {

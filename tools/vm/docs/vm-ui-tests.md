@@ -261,13 +261,14 @@ SSH. `shard` and `flake` take the flag too.
 
 The image is `community/tools/vm/docker/remote.Dockerfile` with its entrypoint `air-remote`: the base of the worker
 image, an SSH server, `git` and the account `agent`. Its tag is `<AIR_VM_DOCKER_IMAGE>-remote:<12 hex digits>`, a
-digest over both files and the base image. The controller builds the image at the first run with the flag, and no
-registry holds it. The build log is `<runtime root>/docker-remote-build.log`.
+digest over both files and the base image. The image takes the path of the worker image. An image on the engine is
+used. Else the controller pulls `<AIR_VM_DOCKER_REGISTRY>/<AIR_VM_DOCKER_IMAGE>-remote:<digest>`, and builds the image
+when the registry does not hold it. `AIR_VM_DOCKER_PUSH=1` builds the image and publishes it, as it does for the worker
+image. The logs are `docker-remote-pull.log`, `docker-remote-build.log` and `docker-remote-push.log` of the runtime
+root.
 
-The image holds no SSH key, so two containers of the image have different keys. Each remote container makes its keys
-at its first
-start: the host keys of its SSH server, and the key pair of its client. The SSH server accepts that client key
-alone.
+The image holds no SSH key, because a registry holds the image. Each remote container makes its keys at its first
+start: the host keys of its SSH server, and the key pair of its client. The SSH server accepts that client key alone.
 
 Two parts make the access
 ([The guest agent writes the access to the remote container into the context of the IDE, with keys that the container made](../openspec/changes/archive/2026-12-16-the-guest-agent-writes-the-remote-access-into-the-context-of-the-ide/design.md)).

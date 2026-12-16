@@ -13,7 +13,7 @@ use pretty_assertions::assert_eq;
 
 use super::*;
 use crate::worker::hypervisor::is_unsupported;
-use crate::worker::testing::{Fixture, assert_probe_unanswered, ctx, docker};
+use crate::worker::testing::{Fixture, assert_built_then_published, assert_probe_unanswered, ctx, docker};
 
 fn strings(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()
@@ -749,34 +749,7 @@ async fn a_build_pushes_when_asked() {
     let backend = docker(&fixture);
     let tag = backend.ensure_image(&ctx()).await.unwrap();
     let remote = backend.remote_reference(&tag).unwrap();
-    let argvs = fixture.fake.argvs();
-    let position = |verb: &str| {
-        argvs
-            .iter()
-            .position(|argv| argv.first().is_some_and(|word| word == verb))
-            .unwrap_or_else(|| panic!("no {verb:?} call in {argvs:#?}"))
-    };
-    assert!(!argvs.iter().any(|argv| argv.first().is_some_and(|word| word == "pull")));
-    assert!(position("build") < position("buildx"));
-    let build = &argvs[position("build")];
-    let publish = &argvs[position("buildx")];
-    let context = build.last().unwrap();
-    let expected: Vec<String> = [
-        "buildx",
-        "build",
-        "--platform",
-        "linux/arm64,linux/amd64",
-        "--provenance=false",
-        "--push",
-        "--tag",
-        &remote,
-    ]
-    .map(str::to_owned)
-    .into_iter()
-    .chain(build[3..build.len() - 1].iter().cloned())
-    .chain(std::iter::once(context.clone()))
-    .collect();
-    assert_eq!(publish, &expected);
+    let publish = assert_built_then_published(&fixture.fake, &remote);
     assert!(
         publish
             .iter()

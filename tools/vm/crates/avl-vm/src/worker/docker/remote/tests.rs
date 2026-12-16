@@ -6,8 +6,8 @@ use avl_testkit::tartfake::Answer;
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::worker::docker::{DOCKERFILE, image_tag_for};
-use crate::worker::testing::{Fixture, ctx, docker};
+use crate::worker::docker::{DOCKERFILE, REVISION_LABEL, image_tag_for};
+use crate::worker::testing::{Fixture, assert_built_then_published, ctx, docker};
 
 const WORKER: &str = "air-docker-1";
 const REMOTE: &str = "air-docker-1-remote";
@@ -118,33 +118,125 @@ fn the_remote_create_argv_declares_the_name_and_the_image_alone() {
     );
 }
 
-/// The first `ensure_remote_image` builds from a context that holds the Dockerfile and the entrypoint, and pulls
-/// nothing. The next one finds the image and builds nothing.
+/// The first `ensure_remote_image` tries the registry, and when the pull fails it builds from a context that holds
+/// the Dockerfile and the entrypoint, and keeps both logs. The next one finds the image and neither pulls nor builds.
 #[tokio::test]
-async fn the_remote_image_is_built_once_and_never_pulled() {
+async fn the_remote_image_is_pulled_or_else_built_once() {
     let fixture = Fixture::docker();
     let backend = docker(&fixture);
     let tag = backend.ensure_remote_image(&ctx()).await.unwrap();
     assert_eq!(tag, backend.remote_image_tag());
+    let digest = tag.rsplit(':').next().unwrap();
+    let reference = format!("registry.jetbrains.team/p/ij/containers-public/air-ui-worker-remote:{digest}");
+    assert_eq!(backend.remote_reference(&tag).as_deref(), Some(reference.as_str()));
+    assert!(fixture.fake.saw_call_containing(&format!("pull {reference}")));
+    assert!(fixture.settings.docker_remote_pull_log_path().exists());
     assert_eq!(count(&fixture, "build "), 1);
     assert!(
         fixture
             .fake
             .saw_call_containing(&format!("build --tag {tag} --build-arg AIR_BASE_IMAGE="))
     );
-    let context = fixture
-        .settings
-        .runtime_root
-        .join("docker-context")
-        .join(tag.rsplit(':').next().unwrap());
+    let context = fixture.settings.runtime_root.join("docker-context").join(digest);
     assert_eq!(std::fs::read_to_string(context.join("Dockerfile")).unwrap(), REMOTE_DOCKERFILE);
     assert_eq!(std::fs::read_to_string(context.join("air-remote")).unwrap(), REMOTE_ENTRYPOINT);
     assert_eq!(std::fs::read_dir(&context).unwrap().count(), 2);
     assert!(fixture.settings.docker_remote_build_log_path().exists());
+    // The logs of the worker image are not the logs of this image.
+    assert!(!fixture.settings.docker_pull_log_path().exists());
+    assert!(!fixture.settings.docker_build_log_path().exists());
 
     assert_eq!(backend.ensure_remote_image(&ctx()).await.unwrap(), tag);
     assert_eq!(count(&fixture, "build "), 1, "a present image is built again");
-    assert_eq!(count(&fixture, "pull "), 0, "{:#?}", fixture.fake.calls());
+    assert_eq!(count(&fixture, "pull "), 1, "a present image is pulled again");
+    // Nothing is published unless the operator asks.
+    assert!(!fixture.fake.saw_call_containing("buildx "));
+}
+
+/// A registry that holds the tag serves the remote container: the pulled reference is checked against the tag digest
+/// through its revision label and tagged with the local name. Nothing is built.
+#[tokio::test]
+async fn a_registry_remote_image_that_says_the_digest_is_pulled_and_not_built() {
+    let fixture = Fixture::docker();
+    let backend = docker(&fixture);
+    let tag = backend.remote_image_tag();
+    let digest = tag.rsplit(':').next().unwrap().to_owned();
+    fixture.fake.answer(Answer::PullExit, "0");
+    fixture.fake.answer(Answer::ImageRevision, format!("{digest}\n"));
+    assert_eq!(backend.ensure_remote_image(&ctx()).await.unwrap(), tag);
+    let reference = backend.remote_reference(&tag).unwrap();
+    let calls = fixture.fake.calls();
+    assert!(calls.contains(&format!("pull {reference}")), "{calls:#?}");
+    assert!(
+        calls.contains(&format!(
+            "image inspect --format {{{{index .Config.Labels \"{REVISION_LABEL}\"}}}} {reference}"
+        )),
+        "{calls:#?}"
+    );
+    assert!(calls.contains(&format!("tag {reference} {tag}")), "{calls:#?}");
+    assert!(!calls.iter().any(|call| call.starts_with("build ")), "{calls:#?}");
+    assert!(backend.image_present(&ctx(), &tag).await.unwrap());
+    assert!(!fixture.settings.docker_remote_build_log_path().exists());
+}
+
+/// A pulled remote image whose revision label is not the tag digest is not trusted: the image is built.
+#[tokio::test]
+async fn a_pulled_remote_image_whose_label_is_not_the_digest_is_built() {
+    let fixture = Fixture::docker();
+    let backend = docker(&fixture);
+    let tag = backend.remote_image_tag();
+    fixture.fake.answer(Answer::PullExit, "0");
+    fixture.fake.answer(Answer::ImageRevision, "deadbeefcafe\n");
+    assert_eq!(backend.ensure_remote_image(&ctx()).await.unwrap(), tag);
+    let reference = backend.remote_reference(&tag).unwrap();
+    let calls = fixture.fake.calls();
+    assert!(calls.contains(&format!("image rm {reference}")), "{calls:#?}");
+    assert!(!calls.contains(&format!("tag {reference} {tag}")), "{calls:#?}");
+    assert_eq!(count(&fixture, "build "), 1);
+}
+
+/// `AIR_VM_DOCKER_PUSH` makes the controller build the remote image, even over a present tag, never pull, and publish
+/// the tag for both platforms under the registry reference, from the same context and build arguments. A publish
+/// that fails is the refusal of the operator, with the push log of this image named.
+#[tokio::test]
+async fn a_remote_image_build_pushes_when_asked() {
+    let fixture = Fixture::docker_builder().env("AIR_VM_DOCKER_PUSH", "1").build();
+    fixture.fake.answer(Answer::ImagePresent, "");
+    fixture.fake.answer(Answer::PullExit, "0");
+    let backend = docker(&fixture);
+    let tag = backend.ensure_remote_image(&ctx()).await.unwrap();
+    let reference = backend.remote_reference(&tag).unwrap();
+    let publish = assert_built_then_published(&fixture.fake, &reference);
+    assert!(
+        publish
+            .iter()
+            .any(|word| word == &format!("{REVISION_BUILD_ARG}={}", tag.rsplit(':').next().unwrap()))
+    );
+    assert!(fixture.settings.docker_remote_push_log_path().exists());
+    assert!(!fixture.settings.docker_push_log_path().exists());
+
+    fixture.fake.forget_calls();
+    fixture.fake.answer(Answer::PushExit, "1");
+    let refusal = docker(&fixture).ensure_remote_image(&ctx()).await.unwrap_err();
+    assert_eq!(refusal.code, "docker_push_failed");
+    assert!(
+        refusal
+            .message
+            .contains(&fixture.settings.docker_remote_push_log_path().display().to_string()),
+        "{}",
+        refusal.message
+    );
+}
+
+/// `AIR_VM_DOCKER_REGISTRY=off` is a controller that builds the remote image and never talks to a registry.
+#[tokio::test]
+async fn a_registry_of_off_pulls_no_remote_image() {
+    let fixture = Fixture::docker_builder().env("AIR_VM_DOCKER_REGISTRY", "off").build();
+    let backend = docker(&fixture);
+    backend.ensure_remote_image(&ctx()).await.unwrap();
+    assert_eq!(count(&fixture, "pull "), 0);
+    assert_eq!(count(&fixture, "build "), 1);
+    assert!(!fixture.settings.docker_remote_pull_log_path().exists());
 }
 
 /// A worker without a remote container: the remote container is created, recorded and started. The next call keeps

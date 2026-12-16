@@ -1871,9 +1871,19 @@ impl Config {
         self.runtime_root.join("docker-pull.log")
     }
 
+    /// Where the pull of the image of the remote containers writes its log.
+    pub fn docker_remote_pull_log_path(&self) -> PathBuf {
+        self.runtime_root.join("docker-remote-pull.log")
+    }
+
     /// Where the image push writes its log.
     pub fn docker_push_log_path(&self) -> PathBuf {
         self.runtime_root.join("docker-push.log")
+    }
+
+    /// Where the push of the image of the remote containers writes its log.
+    pub fn docker_remote_push_log_path(&self) -> PathBuf {
+        self.runtime_root.join("docker-remote-push.log")
     }
 
     /// The record of where the pool's image came from, pulled or built: pool-wide, like the image.
