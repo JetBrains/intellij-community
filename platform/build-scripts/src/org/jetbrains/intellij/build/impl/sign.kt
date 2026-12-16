@@ -163,21 +163,6 @@ internal fun signWindowsBinaries(files: Collection<Path>, context: BuildContext)
 private val WINDOWS_REPLACING_SIGN_OPTIONS: PersistentMap<String, String>
   get() = BuildOptions.WIN_SIGN_OPTIONS.putAll(mapOf("contentType" to "application/x-exe", "jsign_replace" to "true"))
 
-/** Returns `true` when an entry of [jar] has the name of a native binary that [signNativesInJar] signs. */
-internal fun hasNativeBinaryEntry(jar: Path): Boolean {
-  var found = false
-  readZipFile(jar) { name, _ ->
-    if (isMacLibrary(name) || isWindowsBinaryName(name)) {
-      found = true
-      ZipEntryProcessorResult.STOP
-    }
-    else {
-      ZipEntryProcessorResult.CONTINUE
-    }
-  }
-  return found
-}
-
 /**
  * Signs the native binaries inside [jar] and writes the jar again with the signed binaries. With [signMac], each unsigned
  * Mach-O entry gets a macOS signature. With [signWindows], each `.exe` and `.dll` entry without a valid signature gets an

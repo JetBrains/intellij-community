@@ -9,10 +9,7 @@ import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.OsFamily
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.nio.file.Files
 import java.nio.file.Path
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
 
@@ -53,20 +50,6 @@ class BazelDistInstallersTest {
                  """{"kind": "module", "name": "$PLUGIN_MODULE", "path": "plugins/my/lib/my.jar", "relativeOutputFile": "my.jar"}]}]}"""
     assertThatThrownBy { readBazelDistContent(writeLayout(tempDir.resolve("layout.json"), layout)) }
       .hasMessageContaining("is not the core plugin")
-  }
-
-  @Test
-  fun `jars group by content across homes`(@TempDir tempDir: Path) {
-    val linuxShared = writeJar(tempDir.resolve("linux/lib/lz4.jar"), "darwin/liblz4.dylib" to "mac binary")
-    val macShared = writeJar(tempDir.resolve("mac/lib/lz4.jar"), "darwin/liblz4.dylib" to "mac binary")
-    val macOwn = writeJar(tempDir.resolve("mac/plugins/air/lib/air.jar"), "darwin/libair.dylib" to "air")
-    val plain = writeJar(tempDir.resolve("mac/lib/app.jar"), "a/A.class" to "a")
-
-    assertThat(listHomeJars(tempDir.resolve("mac"))).containsExactly("lib/app.jar", "lib/lz4.jar", "plugins/air/lib/air.jar")
-    assertThat(hasNativeBinaryEntry(macShared)).isTrue()
-    assertThat(hasNativeBinaryEntry(plain)).isFalse()
-    assertThat(groupFilesByContent(listOf(linuxShared, macOwn, macShared)).values.toList())
-      .containsExactly(listOf(linuxShared, macShared), listOf(macOwn))
   }
 
   @Test
@@ -181,18 +164,5 @@ private val LAYOUT = """
 private fun writeLayout(file: Path, layout: String): Path {
   file.parent.createDirectories()
   file.writeText(layout)
-  return file
-}
-
-private fun writeJar(file: Path, vararg entries: Pair<String, String>): Path {
-  file.parent.createDirectories()
-  ZipOutputStream(Files.newOutputStream(file)).use { out ->
-    for ((name, content) in entries) {
-      // a fixed time, so the same entries give the same bytes
-      out.putNextEntry(ZipEntry(name).also { it.time = 0 })
-      out.write(content.encodeToByteArray())
-      out.closeEntry()
-    }
-  }
   return file
 }

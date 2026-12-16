@@ -44,22 +44,14 @@ import tools.jackson.jr.ob.JSON
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
-import java.nio.file.attribute.BasicFileAttributes
-import java.security.MessageDigest
-import java.util.HexFormat
 import java.util.TreeMap
-import java.util.TreeSet
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
-import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * The system property with the `$(rlocationpath)` of the manifest of the inputs, see [readBazelDistInstallerInputs] and
@@ -261,8 +253,6 @@ fun buildDistributionsFromBazelDist(
 
   val platformLayout = context.distributionState().platformLayout
 
-  signNativesInHomeJars(context = context, homes = homes)
-
   buildPublishedPlugins(context = context, inputs = inputs)
 
   taskScope {
@@ -343,85 +333,6 @@ private fun publishBazelArtifacts(context: BuildContext, artifacts: Path?) {
       context.notifyArtifactBuilt(file)
     }
   }
-}
-
-/**
- * Signs the native binaries inside the jars of [homes], as the build of the scripts signs them while it packs a jar: macOS
- * binaries with [BuildContext.isMacCodeSignEnabled], Windows binaries unless the build skips the Windows signing.
- *
- * Each jar content is signed once, and the signed jar replaces each jar of the same content in every home. So a shared jar
- * has the same signed bytes on each OS, as in the build of the scripts, and the sign service gets each binary once.
- */
-private fun signNativesInHomeJars(context: BuildContext, homes: List<StagedHome>) {
-  val signMac = context.isMacCodeSignEnabled
-  val signWindows = !context.isStepSkipped(BuildOptions.WIN_SIGN_STEP) &&
-                    context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.DISABLED
-  if (!signMac && !signWindows) {
-    Span.current().addEvent("skip the signing of the natives inside the jars: the build signs neither macOS nor Windows binaries")
-    return
-  }
-
-  spanBuilder("sign the natives inside the jars of the staged homes").use { span ->
-    val jars = homes.flatMap { home -> listHomeJars(home.home).map { home.home.resolve(it) } }.filter(::hasNativeBinaryEntry)
-    val groups = groupFilesByContent(jars)
-    span.setAttribute(AttributeKey.longKey("jarCount"), jars.size.toLong())
-    span.setAttribute(AttributeKey.longKey("contentCount"), groups.size.toLong())
-    taskScope {
-      for (files in groups.values) {
-        fork("sign the natives of ${files.first().fileName}") {
-          val signed = files.first()
-          if (signNativesInJar(jar = signed, signMac = signMac, signWindows = signWindows, context = context)) {
-            for (file in files.drop(1)) {
-              Files.copy(signed, file, StandardCopyOption.REPLACE_EXISTING)
-            }
-          }
-        }
-      }
-      join()
-    }
-  }
-}
-
-/** Groups [files] by the SHA-256 of their content, in the order of [files]. */
-internal fun groupFilesByContent(files: List<Path>): Map<String, List<Path>> {
-  val result = LinkedHashMap<String, MutableList<Path>>()
-  for (file in files) {
-    result.computeIfAbsent(sha256(file)) { ArrayList() }.add(file)
-  }
-  return result
-}
-
-/** The paths of the jars below `lib` and `plugins` of [home], relative to [home] with `/` as the separator, sorted. */
-internal fun listHomeJars(home: Path): List<String> {
-  val result = TreeSet<String>()
-  for (dirName in listOf(LIB_DIRECTORY, PLUGINS_DIRECTORY)) {
-    val dir = home.resolve(dirName)
-    if (!Files.isDirectory(dir)) {
-      continue
-    }
-    Files.walkFileTree(dir, object : SimpleFileVisitor<Path>() {
-      override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-        if (attrs.isRegularFile && file.fileName.toString().endsWith(".jar")) {
-          result.add(home.relativize(file).invariantSeparatorsPathString)
-        }
-        return FileVisitResult.CONTINUE
-      }
-    })
-  }
-  return result.toList()
-}
-
-private fun sha256(file: Path): String {
-  val digest = MessageDigest.getInstance("SHA-256")
-  FileChannel.open(file, StandardOpenOption.READ).use { channel ->
-    val buffer = ByteBuffer.allocate(1024 * 1024)
-    while (channel.read(buffer) >= 0) {
-      buffer.flip()
-      digest.update(buffer)
-      buffer.clear()
-    }
-  }
-  return HexFormat.of().formatHex(digest.digest())
 }
 
 /**
