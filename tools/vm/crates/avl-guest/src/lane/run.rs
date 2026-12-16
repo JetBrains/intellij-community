@@ -409,6 +409,8 @@ fn run_lane(args: &LaneRunArgs, variable: &dyn Fn(&str) -> Option<String>) -> Re
         lane_inputs: Some(lane_inputs),
         lane_classes: Vec::new(),
         session_logs: session_logs(&daemon, &root, variable)?,
+        // A `lane-run` starts no remote container.
+        remote_container: None,
     };
     if args.plan_only {
         let plan = plan(&daemon, &request, &split, &notes)?;

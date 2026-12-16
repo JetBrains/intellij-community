@@ -16,6 +16,7 @@ use avl_wire::daemon::{
     conflict,
 };
 use avl_wire::progress::Event;
+use avl_wire::remote_container::RemoteAccess;
 use bt_junit::simple_class_name_pattern;
 use futures::StreamExt as _;
 use http_body_util::BodyExt;
@@ -617,13 +618,15 @@ pub(crate) struct RunExecution {
 /// The lane daemon gets the lane, the digests of the lane inputs, `lane_classes`, the suites of the lane that the
 /// catalog names, and `session_logs`, the recorded sessions that the push stored. A run of no lane is refused here,
 /// before the request goes out, because the lane daemon cannot choose a lane IDE for it. The `lane` field selects the
-/// documents of the lane, and the filters of the selection narrow them.
+/// documents of the lane, and the filters of the selection narrow them. `remote` is the access to the remote
+/// container of the run, or `None` for a run without one.
 pub(crate) fn run_request(
     prep: &PreparedBuild,
     selection: &RunSelection,
     policy: WatchdogPolicy,
     lane_classes: Vec<LaneClass>,
     session_logs: &[SessionLog],
+    remote: Option<&RemoteAccess>,
 ) -> Result<RunRequest, Refusal> {
     let junit5_filters = selection.junit5_filters.clone();
     let Some(lane) = &selection.lane else {
@@ -669,6 +672,7 @@ pub(crate) fn run_request(
         lane_inputs: Some(lane_inputs),
         lane_classes,
         session_logs: session_logs.to_vec(),
+        remote_container: remote.cloned(),
     })
 }
 
@@ -689,13 +693,14 @@ impl Host {
         selection: &RunSelection,
         policy: WatchdogPolicy,
         session_logs: &[SessionLog],
+        remote: Option<&RemoteAccess>,
         observe: &mut (dyn FnMut(&RunEvent) + Send),
     ) -> Result<RunExecution, Refusal> {
         let lane_classes = match &selection.lane {
             Some(lane) => crate::lane::lane_classes(&self.settings, lane, &self.reporter)?,
             None => Vec::new(),
         };
-        let body = encode(&run_request(prep, selection, policy, lane_classes, session_logs)?)?;
+        let body = encode(&run_request(prep, selection, policy, lane_classes, session_logs, remote)?)?;
         let mut watchdog = TransportWatchdog::armed(policy.progress_gap + TRANSPORT_MARGIN);
         let run_failed = |message: String| Refusal::new("daemon_run_failed", Exit::SOFTWARE, message);
         let run = wire::RUN;

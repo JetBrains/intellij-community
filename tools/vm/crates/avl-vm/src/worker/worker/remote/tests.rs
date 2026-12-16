@@ -1,39 +1,10 @@
-use pretty_assertions::assert_eq;
-
-use super::*;
-
-/// The worker trusts the host key of the remote container at its address alone.
-#[test]
-fn known_hosts_names_the_host_key_at_the_address() {
-    assert_eq!(
-        known_hosts("172.17.0.3", "ssh-ed25519 AAAAC3Nza"),
-        "172.17.0.3 ssh-ed25519 AAAAC3Nza\n"
-    );
-}
-
-/// The configuration names the account and the key for the address of the remote container, and for no other host.
-#[test]
-fn the_ssh_config_names_the_account_and_the_key_for_the_address_alone() {
-    assert_eq!(
-        ssh_config("172.17.0.3"),
-        "Host 172.17.0.3\n    User agent\n    IdentityFile ~/.ssh/id_ed25519\n    IdentitiesOnly yes\n"
-    );
-}
-
-/// The login never prompts: a missing key or an unknown host key is an exit code.
-#[test]
-fn the_login_is_a_batch_login_at_the_address() {
-    assert_eq!(
-        login_argv("agent@172.17.0.3").join(" "),
-        "/usr/bin/ssh -o BatchMode=yes -o ConnectTimeout=5 agent@172.17.0.3 /bin/true"
-    );
-}
-
 /// Only the Docker engine of the host has a remote container. A Tart worker and a worker on the Apple `container`
 /// engine refuse before any engine call, so the run names the cause and starts no test.
 #[cfg(unix)]
 #[tokio::test]
 async fn a_worker_without_the_docker_engine_of_the_host_refuses_a_remote_container() {
+    use pretty_assertions::assert_eq;
+
     use crate::worker::hypervisor::is_unsupported;
     use crate::worker::testing::{Fixture, ctx};
 
@@ -46,23 +17,38 @@ async fn a_worker_without_the_docker_engine_of_the_host_refuses_a_remote_contain
     }
 }
 
-/// An iteration without the flag removes the file of a worker that has a remote container, and sends no guest
-/// command to a worker that has none.
+/// A cancellation during the wait for the keys of the remote container answers the refusal of an interrupted
+/// operation, not the refusal of a remote container that made no keys.
+#[cfg(unix)]
 #[tokio::test]
-async fn a_run_without_the_flag_removes_the_file_only_from_a_worker_with_a_remote_container() {
-    use crate::worker::testing::{Fixture, ctx};
+async fn a_cancelled_wait_for_the_keys_of_the_remote_container_is_an_interrupted_start() {
+    use std::time::Duration;
+
+    use avl_host_sys::Ctx;
+    use pretty_assertions::assert_eq;
+    use tokio_util::sync::CancellationToken;
+
+    use crate::worker::testing::Fixture;
 
     let fixture = Fixture::docker();
-    let worker = fixture.worker(0);
-    let lease = fixture.new_lease(worker, "token", "holder");
-    fixture.manager.forget_remote_container(&ctx(), &lease).await.unwrap();
-    assert_eq!(fixture.guest.lines(), Vec::<String>::new());
-
-    let record = fixture.settings.docker_remote_record_path(worker);
-    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
-    std::fs::write(&record, "{}").unwrap();
-    fixture.manager.forget_remote_container(&ctx(), &lease).await.unwrap();
-    let lines = fixture.guest.lines();
-    assert_eq!(lines.len(), 1, "{lines:#?}");
-    assert!(lines[0].ends_with("/bin/rm -f /etc/air-remote-container.json"), "{lines:#?}");
+    let lease = fixture.new_lease(fixture.worker(0), "token", "holder");
+    let token = CancellationToken::new();
+    let context = Ctx::new(token.clone());
+    let start = fixture.manager.ensure_remote_container(&context, &lease);
+    let cancel = async {
+        // The fake container makes no keys, so the first read of them starts the wait.
+        while !fixture.fake.saw_call_containing("/bin/cat /etc/air-remote/host_key.pub") {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        token.cancel();
+    };
+    let (access, ()) = tokio::join!(start, cancel);
+    let refusal = access.unwrap_err();
+    assert_eq!(
+        (&*refusal.code, refusal.message.as_str()),
+        (
+            "worker_interrupted",
+            "a cancellation interrupted the start of the remote container of air-docker-1"
+        )
+    );
 }

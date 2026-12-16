@@ -66,9 +66,9 @@
 //!   `<status>/<exit code>` such as `running/0`. An `inspect` without `--type container` exits 2, so a suite proves
 //!   the controller never asks for an object of another type. No such file is no container: exit 1, as
 //!   `docker inspect` of an unknown name exits. A format that asks for `.State.Running` gets `true` or `false`,
-//!   derived from the same file. A format that asks for `.Id` gets [`Answer::ContainerId`]. A failed read of the
-//!   state is named on stderr, and the exit stays 0, so the controller's refusal of an answer without a state
-//!   carries the reason.
+//!   derived from the same file. A format that asks for `.Id` gets [`Answer::ContainerId`], and a format that asks
+//!   for `.NetworkSettings` gets [`Answer::ContainerAddress`]. A failed read of the state is named on stderr, and
+//!   the exit stays 0, so the controller's refusal of an answer without a state carries the reason.
 //! - `create`, `start`, `stop` and `rm` are a state machine over that file, like the `prlctl` verbs: `create`
 //!   writes `created/0`, `start` writes `running/0`, `stop` writes `exited/0` and `rm` removes it. Each exits from
 //!   [`Answer::Exit`], and a nonzero exit changes nothing. A seeded [`Answer::StartedState`] is what `start` writes
@@ -291,6 +291,10 @@ pub enum Answer {
     /// The id of the one container, which `docker inspect --type container --format {{.Id}}` prints.
     /// `docker create` writes it.
     ContainerId,
+    /// What `docker inspect --type container --format <format>` prints for a format that asks for `.NetworkSettings`:
+    /// the network addresses of the one container. Unseeded, it prints nothing, as a container without a network
+    /// does.
+    ContainerAddress,
     /// Exit code of `docker pull`, default 1. A `0` makes the pulled reference present.
     PullExit,
     /// Exit code of `docker buildx build --push`, the publish, default 0, and of the upload of the fake `curl`.
@@ -364,6 +368,7 @@ impl Answer {
             Self::StartedState => "started-state.txt",
             Self::ImagePresent => "image-present.txt",
             Self::ContainerId => "container-id.txt",
+            Self::ContainerAddress => "container-address.txt",
             Self::PullExit => "pull-exit.txt",
             Self::PushExit => "push-exit.txt",
             Self::ImageRevision => "image-revision.txt",
@@ -648,6 +653,7 @@ else
         [ -f "$state" ] || { echo "Error: No such container: $6" >&2; exit 1; }
         case "$5" in
           *.Id*) cat "$dir/container-id.txt" 2>/dev/null ;;
+          *.NetworkSettings*) cat "$dir/container-address.txt" 2>/dev/null ;;
           *.State.Running*) case "$(cat "$state")" in running/*) echo true ;; *) echo false ;; esac ;;
           *) cat "$state" || echo "fake docker: cannot print the state, cat exited with $?" >&2 ;;
         esac

@@ -501,18 +501,24 @@ impl Host {
         }
 
         // After the gates, so the worker runs and declares the current image. The address of the remote container is
-        // new at each of its starts, so each iteration with the flag writes it into the worker again. An iteration
-        // without the flag removes it, so no scenario takes the remote container of an earlier run.
-        if remote_project {
+        // new at each of its starts, so each iteration with the flag reads the access again and sends it with the run.
+        // An iteration without the flag sends none, and the guest agent then takes the remote container of an earlier
+        // run out of the context of the IDE.
+        let remote = if remote_project {
             let (step, _phase) = ctx.begin("remote-container");
             let remote = self.manager.ensure_remote_container(&step, lease).await?;
             self.reporter.note(
-                format!("remote project: the container {} at {}", remote.host_name, remote.address),
+                format!(
+                    "remote project: the container {} at {}",
+                    remote.host_name,
+                    remote.container().address
+                ),
                 Some(&scope),
             );
+            Some(remote)
         } else {
-            self.manager.forget_remote_container(ctx, lease).await?;
-        }
+            None
+        };
 
         let run_started = Instant::now();
         let controller_started_at = stamp(Timestamp::now());
@@ -525,9 +531,19 @@ impl Host {
             async {
                 let _halt = stop.clone().drop_guard();
                 let execution = self
-                    .execute_run(ctx, worker, &state, prep, selection, policy, &session_logs, &mut |event| {
-                        traces.observe(event);
-                    })
+                    .execute_run(
+                        ctx,
+                        worker,
+                        &state,
+                        prep,
+                        selection,
+                        policy,
+                        &session_logs,
+                        remote.as_ref(),
+                        &mut |event| {
+                            traces.observe(event);
+                        },
+                    )
                     .await;
                 match &execution {
                     Err(refusal) => iteration.fail(refusal),

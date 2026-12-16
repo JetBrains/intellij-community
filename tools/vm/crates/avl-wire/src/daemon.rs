@@ -23,6 +23,8 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
+use crate::remote_container::RemoteAccess;
+
 #[cfg(test)]
 mod tests;
 
@@ -270,6 +272,11 @@ pub struct RunRequest {
     /// of the lane IDE, as [`crate::session_log`] states.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub session_logs: Vec<SessionLog>,
+    /// The remote container of the run, which the program that started it reached. The lane daemon names it in the
+    /// context of each IDE of the run. Absent for a run without one, and the lane daemon then removes its name from
+    /// the context.
+    #[serde(default, deserialize_with = "crate::json::non_null", skip_serializing_if = "Option::is_none")]
+    pub remote_container: Option<RemoteAccess>,
 }
 
 /// One recorded session of a run: its label and the digest that the push stored its zip under.

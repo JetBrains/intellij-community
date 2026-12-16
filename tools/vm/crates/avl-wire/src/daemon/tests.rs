@@ -250,6 +250,7 @@ fn the_run_request_names_the_lane_inputs_for_the_lane_daemon_only() {
         lane_inputs: None,
         lane_classes: Vec::new(),
         session_logs: Vec::new(),
+        remote_container: None,
     };
     assert_eq!(
         serde_json::to_string(&request).unwrap(),
@@ -293,6 +294,21 @@ fn the_run_request_names_the_lane_inputs_for_the_lane_daemon_only() {
     let encoded = serde_json::to_string(&request).unwrap();
     assert!(
         encoded.ends_with(r#""sessionLogs":[{"label":"thread-7","sha256":"z"}]}"#),
+        "{encoded}"
+    );
+    assert_eq!(serde_json::from_str::<RunRequest>(&encoded).unwrap(), request);
+    request.remote_container = Some(RemoteAccess {
+        user: "agent".to_owned(),
+        host: "172.17.0.3".to_owned(),
+        host_name: "air-docker-1-remote".to_owned(),
+        host_key: "ssh-ed25519 AAAAhost".to_owned(),
+        client_key: "key".to_owned(),
+    });
+    let encoded = serde_json::to_string(&request).unwrap();
+    assert!(
+        encoded.ends_with(
+            r#""remoteContainer":{"user":"agent","host":"172.17.0.3","hostName":"air-docker-1-remote","hostKey":"ssh-ed25519 AAAAhost","clientKey":"key"}}"#
+        ),
         "{encoded}"
     );
     assert_eq!(serde_json::from_str::<RunRequest>(&encoded).unwrap(), request);

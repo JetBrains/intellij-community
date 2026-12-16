@@ -131,6 +131,7 @@ async fn execute(fixture: &Fixture, prep: &PreparedBuild, state: &HostState, sel
             selection,
             POLICY,
             &[],
+            None,
             &mut |_| {},
         )
         .await
@@ -302,7 +303,7 @@ async fn the_lane_daemon_gets_the_lane_and_the_digests_of_the_lane_inputs() {
         lane: Some("ui".to_owned()),
         ..RunSelection::default()
     };
-    let verb = run_request(&prep, &selection, policy, Vec::new(), &[]).unwrap();
+    let verb = run_request(&prep, &selection, policy, Vec::new(), &[], None).unwrap();
     assert_eq!(verb.lane.as_deref(), Some("ui"));
     let digest = |field: &str| {
         prep.lane_inputs
@@ -322,7 +323,7 @@ async fn the_lane_daemon_gets_the_lane_and_the_digests_of_the_lane_inputs() {
             suite_documents: digest("suiteDocuments"),
         })
     );
-    let refused = run_request(&prep, &RunSelection::default(), policy, Vec::new(), &[]).unwrap_err();
+    let refused = run_request(&prep, &RunSelection::default(), policy, Vec::new(), &[], None).unwrap_err();
     assert_eq!((refused.code.as_ref(), refused.exit), ("lane_daemon_lane_unknown", Exit::USAGE));
 }
 
@@ -339,10 +340,29 @@ async fn the_lane_daemon_gets_the_recorded_sessions() {
         label: "thread-7".to_owned(),
         sha256: "z".to_owned(),
     }];
-    let verb = run_request(&prep, &selection, policy, Vec::new(), &logs).unwrap();
+    let verb = run_request(&prep, &selection, policy, Vec::new(), &logs, None).unwrap();
     assert_eq!(verb.session_logs, logs);
-    let without = run_request(&prep, &selection, policy, Vec::new(), &[]).unwrap();
+    let without = run_request(&prep, &selection, policy, Vec::new(), &[], None).unwrap();
     assert!(!serde_json::to_string(&without).unwrap().contains("sessionLogs"));
+}
+
+// The lane daemon gets the access to the remote container of the run, and a run without one sends no field. So the
+// guest agent takes the remote container of an earlier run out of the context of the IDE.
+#[tokio::test]
+async fn the_lane_daemon_gets_the_access_to_the_remote_container() {
+    let (fixture, prep, _) = executing().await;
+    let policy = fixture.host.watchdog_policy(None, None);
+    let access = RemoteAccess {
+        user: "agent".to_owned(),
+        host: "172.17.0.3".to_owned(),
+        host_name: "air-docker-1-remote".to_owned(),
+        host_key: "ssh-ed25519 AAAA".to_owned(),
+        client_key: "key".to_owned(),
+    };
+    let verb = run_request(&prep, &ui_selection(), policy, Vec::new(), &[], Some(&access)).unwrap();
+    assert_eq!(verb.remote_container.as_ref(), Some(&access));
+    let without = run_request(&prep, &ui_selection(), policy, Vec::new(), &[], None).unwrap();
+    assert!(!serde_json::to_string(&without).unwrap().contains("remoteContainer"));
 }
 
 // The lane field selects the documents of the lane, and the class filters of a suite go to the lane daemon as they are.
@@ -356,6 +376,6 @@ async fn the_lane_daemon_gets_the_class_filters_of_a_suite() {
         junit5_filters: vec![class.clone()],
         ..RunSelection::default()
     };
-    let verb = run_request(&prep, &selection, policy, Vec::new(), &[]).unwrap();
+    let verb = run_request(&prep, &selection, policy, Vec::new(), &[], None).unwrap();
     assert_eq!(verb.junit5_filters, [class]);
 }

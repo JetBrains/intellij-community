@@ -49,10 +49,11 @@ use avl_wire::daemon::{IdeExited, IdeLaunched as IdeLaunchedRecord, IdeReady, Ou
 use avl_wire::ide::{self as wire_ide, IdeContext, IdeLaunch, IdePrepared, LaunchRecord, ProjectSource};
 use avl_wire::program::lane::{Delivery, LaneDocument, LaunchHost};
 use avl_wire::progress::{Decision, Subject};
-use avl_wire::remote_container;
+use avl_wire::remote_container::{self, RemoteAccess};
 use avl_wire::supervisor::{Phase, RunState};
 
 use super::context::editors::clear_restored_editors;
+use super::context::remote::{self, Applied, Login, ProcessLogin};
 use super::context::{LaneContext, ServicePorts};
 use super::identity::{BRIDGE_PORT, BRIDGE_TOKEN_PURPOSE, LANE_SERVICES_PURPOSE, LaneIdentity};
 use super::inputs::LaunchInputs;
@@ -348,6 +349,8 @@ pub(crate) struct LaneLaunch<'a> {
     pub plugins: &'a [ContextPlugin],
     /// The live run of the iteration, for the live lane alone. The context writer seeds the lane home with it.
     pub live: Option<&'a super::live::LiveRun>,
+    /// The remote container of the run. The context of each IDE of the run names it, see [`remote`].
+    pub remote: Option<&'a RemoteAccess>,
 }
 
 /// The IDE that the owner holds.
@@ -522,6 +525,10 @@ impl IdeOwner {
         let decision = self.decide(launch, &key);
         records.decide(&decision);
         self.refresh_lane_inputs(&context, decision.action, records)?;
+        // A fresh launch names the remote container when it writes the other context files.
+        if let Some(held) = self.held.as_ref().filter(|_| decision.action != IdeAction::Fresh) {
+            name_remote_container(launch.remote, &held.paths, &held.key, &mut ProcessLogin::default(), records)?;
+        }
         let bridge = Bridge::new(BRIDGE_PORT, &launch.identity.secret(BRIDGE_TOKEN_PURPOSE))?;
         let decision = match decision.action {
             IdeAction::Reuse => decision,
@@ -788,6 +795,7 @@ impl IdeOwner {
         ));
         let paths = crate::ide::prepare::prepare(&LiveSystem, &fresh_context(&self.inputs, key, launch.document, false))?;
         context.write(&paths)?;
+        name_remote_container(launch.remote, &paths, key, &mut ProcessLogin::default(), records)?;
         let held = HeldIde {
             key: key.to_owned(),
             token: launch.identity.secret(BRIDGE_TOKEN_PURPOSE),
@@ -851,7 +859,7 @@ impl IdeOwner {
             exit_reported: false,
             ..previous
         };
-        let reopen_last_projects = should_reopen_last_projects(cause, Path::new(&held.paths.config_dir), Path::new(remote_container::FILE));
+        let reopen_last_projects = should_reopen_last_projects(cause, Path::new(&held.paths.config_dir));
         self.start_run(held, launch, reopen_last_projects, records)
     }
 
@@ -981,6 +989,7 @@ impl IdeOwner {
         // The bare IDE serves the token of the lane, so the bridge of the run reaches both IDEs.
         let token = launch.identity.secret(BRIDGE_TOKEN_PURPOSE);
         super::context::write_bare(&paths, &token)?;
+        name_remote_container(launch.remote, &paths, key, &mut ProcessLogin::default(), records)?;
         let held = HeldIde {
             key: key.to_owned(),
             token: token.clone(),
@@ -1240,8 +1249,33 @@ fn target(launch: &LaneLaunch<'_>, variant: Option<&str>) -> Result<(String, Ide
 /// Whether a relaunch of `cause` on `config` lets the IDE reopen its previous projects instead of passing the local
 /// context project on the command line. Only a mid-scenario `restart-ide` while the driven project lives in a remote
 /// container reopens last projects; every other launch opens the local project directory directly.
-fn should_reopen_last_projects(cause: Relaunch, config: &Path, remote_container_file: &Path) -> bool {
-    cause == Relaunch::Restart && is_file(remote_container_file) && is_file(&config.join(remote_container::DRIVEN_PROJECT_MARKER_FILE))
+fn should_reopen_last_projects(cause: Relaunch, config: &Path) -> bool {
+    cause == Relaunch::Restart
+        && is_file(&config.join(remote_container::FILE))
+        && is_file(&config.join(remote_container::DRIVEN_PROJECT_MARKER_FILE))
+}
+
+/// Makes the context `paths` of the IDE of `key` name the remote container of `access`, or no remote container when
+/// the run has no access, and notes a change. `records` gets no line for a context that needs no change.
+fn name_remote_container(
+    access: Option<&RemoteAccess>,
+    paths: &IdePrepared,
+    key: &str,
+    login: &mut dyn Login,
+    records: &mut Records<'_>,
+) -> Result<(), AgentRefusal> {
+    match (remote::apply(paths, access, login)?, access) {
+        (Applied::Installed, Some(access)) => records.note(format!(
+            "the context of '{key}' names the remote container {} at {}, and its launcher logged into it",
+            access.host_name,
+            access.container().address
+        )),
+        (Applied::Removed, _) => records.note(format!(
+            "the run has no remote container: removed files of an earlier one from the context of '{key}'"
+        )),
+        (Applied::Unchanged | Applied::Installed, _) => {}
+    }
+    Ok(())
 }
 
 /// What a relaunch of `cause` does to the context with the config directory `config` while no IDE runs on it. A cause

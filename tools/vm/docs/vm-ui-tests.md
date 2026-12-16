@@ -259,24 +259,45 @@ SSH. `shard` and `flake` take the flag too.
 ./community/tools/vm.cmd run remote-container-smoke --remote-project
 ```
 
-The image is `community/tools/vm/docker/remote.Dockerfile`: the base of the worker image, an SSH server, `git` and the
-account `agent`. Its tag is `<AIR_VM_DOCKER_IMAGE>-remote:<12 hex digits>`, a digest over that file and the base image.
-The controller builds the image at the first run with the flag, and no registry holds it. The build log is
-`<runtime root>/docker-remote-build.log`.
+The image is `community/tools/vm/docker/remote.Dockerfile` with its entrypoint `air-remote`: the base of the worker
+image, an SSH server, `git` and the account `agent`. Its tag is `<AIR_VM_DOCKER_IMAGE>-remote:<12 hex digits>`, a
+digest over both files and the base image. The controller builds the image at the first run with the flag, and no
+registry holds it. The build log is `<runtime root>/docker-remote-build.log`.
 
+The image holds no SSH key, so two containers of the image have different keys. Each remote container makes its keys
+at its first
+start: the host keys of its SSH server, and the key pair of its client. The SSH server accepts that client key
+alone.
+
+Two parts make the access
+([The guest agent writes the access to the remote container into the context of the IDE, with keys that the container made](../openspec/changes/archive/2026-12-16-the-guest-agent-writes-the-remote-access-into-the-context-of-the-ide/design.md)).
 Each iteration with the flag makes the access again, because the engine gives the remote container a new address at
-each start. The worker account gets a key pair in `/home/admin/.ssh` once, and the SSH server accepts that key alone.
-The files `known_hosts` and `config` of that directory name the host key and the account for the address of the remote
-container. The `ssh` program reads them from the home of the account. So the lane IDE finds them, although its `HOME`
-is the home of its context. The iteration then waits until the worker account logs in. A login that does not come is
-refused `remote_container_unreachable`, and the refusal names the `ssh` command to run in the worker.
+each start:
 
-The iteration then writes the file `/etc/air-remote-container.json` into the worker: the SSH address and the host name
-of the remote container, as one JSON document. A reader in the worker takes the remote container from that file. An
-iteration without the flag removes the file, so no scenario takes the remote container of an earlier run. The suite
-`remote-container-smoke` of the lane `ui` reads the file, and then reads `/etc/hostname` of the remote container
-through the path `/$ssh.ij-u$<address>/etc/hostname`, which the SSH Eel of the platform routes. Without the file the
-suite aborts its scenario, and the run counts the scenario as skipped.
+| Part | Where it runs | What it does |
+| --- | --- | --- |
+| The Docker part | the controller | Starts the remote container. Reads its address, its public host key and the private key of its client. Sends them to the lane daemon in the run request. |
+| The client part | the guest agent, on the machine of the IDE | Writes the access into the context of the IDE. Logs into the remote container. Names the remote container for the IDE. |
+
+The client part writes into the context of each IDE that it launches or reuses, and nowhere else. The directory
+`config/air-ui-test/remote-ssh` gets the private key, a `known_hosts` file and an `ssh` configuration for the address
+of the remote container. The directory `bin` gets the launcher `ssh`, which runs `/usr/bin/ssh` with that
+configuration. The IDE finds programs in `bin` of its context first, so the SSH Eel of the platform starts the
+launcher. The home of the account holds no SSH file, and the SSH configuration of the machine is not read.
+
+The guest agent then logs into the remote container through the launcher, as the IDE will. A login that does not come
+within 30 s is refused `remote_container_unreachable`, and the refusal names the command and the last error of `ssh`.
+The context then names no remote container.
+
+After the login the guest agent writes the file `air-ui-test/remote-container.json` into the config directory of the
+context: the SSH address and the host name of the remote container, as one JSON document. The bridge in the IDE takes
+the remote container from that file. A run without the flag removes the file from the context, so no scenario takes
+the remote container of an earlier run. It removes the launcher and the SSH files too. An IDE of an earlier run can
+still have its project in the remote container, and the bridge moves the project back in this run. Such a run keeps
+the launcher and the SSH files, and the next run removes them. The suite `remote-container-smoke` of the lane
+`ui` reads the file, and then reads `/etc/hostname` of the remote container through the path
+`/$ssh.ij-u$<address>/etc/hostname`, which the SSH Eel of the platform routes. Without the file the suite aborts its
+scenario, and the run counts the scenario as skipped.
 
 The remote container lives with the container of its worker. A stop of the worker stops it. A removal of the container
 of the worker removes it too: a recreate, `pool gc` and `pool recycle`. A run without the flag leaves it as it is.

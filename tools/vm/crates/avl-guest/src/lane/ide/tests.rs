@@ -268,6 +268,7 @@ fn a_restart_reports_each_part_that_it_ran_and_the_refusal_that_ended_one() {
         // No context plugin, so the install refuses the launch.
         plugins: &[],
         live: None,
+        remote: None,
     };
     let mut parts = RecordedParts::default();
     let refusal = owner
@@ -570,24 +571,31 @@ fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
 }
 
 // A restart reopens the previous projects only when both the remote container file and the remote driven project
-// marker exist. A recycle removes the marker so the replacement IDE boots on the local project and lets Reset switch
-// cleanly.
+// marker exist in the config directory of the context. A recycle removes the marker so the replacement IDE boots on the
+// local project and lets Reset switch cleanly.
 #[test]
 fn remote_restart_reopens_last_projects_and_recycle_clears_the_marker() {
     let root = TempDir::new().unwrap();
     let config = root.path().join("config");
-    let remote_file = root.path().join("air-remote-container.json");
+    let remote_file = config.join(remote_container::FILE);
     let marker = config.join(remote_container::DRIVEN_PROJECT_MARKER_FILE);
 
-    assert!(!should_reopen_last_projects(Relaunch::Restart, &config, &remote_file));
+    assert!(!should_reopen_last_projects(Relaunch::Restart, &config));
 
+    fs::create_dir_all(remote_file.parent().unwrap()).unwrap();
     fs::write(&remote_file, "{}\n").unwrap();
-    assert!(!should_reopen_last_projects(Relaunch::Restart, &config, &remote_file));
+    assert!(!should_reopen_last_projects(Relaunch::Restart, &config));
 
-    fs::create_dir_all(marker.parent().unwrap()).unwrap();
     fs::write(&marker, "{}\n").unwrap();
-    assert!(should_reopen_last_projects(Relaunch::Restart, &config, &remote_file));
-    assert!(!should_reopen_last_projects(Relaunch::Recycle, &config, &remote_file));
+    assert!(should_reopen_last_projects(Relaunch::Restart, &config));
+    assert!(!should_reopen_last_projects(Relaunch::Recycle, &config));
+
+    fs::remove_file(&remote_file).unwrap();
+    assert!(
+        !should_reopen_last_projects(Relaunch::Restart, &config),
+        "a marker alone reopens nothing"
+    );
+    fs::write(&remote_file, "{}\n").unwrap();
 
     before_relaunch(Relaunch::Restart, &config, &mut Records(&mut |_| {})).unwrap();
     assert!(marker.is_file(), "a restart keeps the remote driven project marker");
@@ -605,4 +613,57 @@ fn remote_restart_reopens_last_projects_and_recycle_clears_the_marker() {
     .unwrap();
     assert!(!marker.exists(), "a recycle removes the remote driven project marker");
     assert_eq!(lines, [format!("removed the remote driven project marker {}", marker.display())]);
+}
+
+/// A login that succeeds at once, and counts its attempts.
+struct Reached(usize);
+
+impl Login for Reached {
+    fn attempt(&mut self, _argv: &[String]) -> Result<(), remote::FailedLogin> {
+        self.0 += 1;
+        Ok(())
+    }
+}
+
+// The context of a held IDE names the remote container of a run after a login, and says so once. A run without a
+// remote container takes the name out again, logs in nowhere, and says so once.
+#[test]
+fn the_context_of_a_held_ide_follows_the_remote_container_of_each_run() {
+    let root = TempDir::new().unwrap();
+    let held = held_ide(&root.path().join("ide/air-ui-lane"), "start-mve37si6");
+    let remote_file = Path::new(&held.paths.config_dir).join(remote_container::FILE);
+    let launcher = Path::new(&held.paths.bin_dir).join("ssh");
+    let access = RemoteAccess {
+        user: "agent".to_owned(),
+        host: "172.17.0.3".to_owned(),
+        host_name: "air-docker-1-remote".to_owned(),
+        host_key: "ssh-ed25519 AAAAhost".to_owned(),
+        client_key: "key\n".to_owned(),
+    };
+    let mut login = Reached(0);
+    let mut lines = Vec::new();
+    for access in [Some(&access), Some(&access), None, None] {
+        name_remote_container(
+            access,
+            &held.paths,
+            &held.key,
+            &mut login,
+            &mut Records(&mut |record| {
+                if let RunEventKind::Output(output) = record {
+                    lines.push(output.text);
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!((remote_file.is_file(), launcher.is_file()), (access.is_some(), access.is_some()));
+    }
+    assert_eq!(login.0, 2, "one login for each run with a remote container");
+    assert_eq!(
+        lines,
+        [
+            "the context of 'air-ui-lane' names the remote container air-docker-1-remote at agent@172.17.0.3, and its launcher \
+             logged into it",
+            "the run has no remote container: removed files of an earlier one from the context of 'air-ui-lane'"
+        ]
+    );
 }

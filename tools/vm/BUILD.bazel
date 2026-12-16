@@ -114,6 +114,7 @@ exports_files(
     [
         "docker/Dockerfile",
         "docker/air-display",
+        "docker/air-remote",
         "docker/remote.Dockerfile",
     ],
     visibility = ["//tools/vm:__subpackages__"],

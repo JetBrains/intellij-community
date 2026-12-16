@@ -2100,17 +2100,40 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_create_argv_declares_the_name_and_the_image_alone`)
   [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_dockerfile_reads_the_build_arguments_and_makes_the_account`)
 
-- The image of the remote container has its own tag, a digest of its Dockerfile and the base pin. The controller
-  builds the image and pulls it from no registry.
-  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_tag_is_a_digest_of_its_dockerfile_and_the_base_pin`)
+- The image of the remote container has its own tag, a digest of its Dockerfile, its entrypoint and the base pin.
+  The controller builds the image and pulls it from no registry.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_tag_is_a_digest_of_its_dockerfile_its_entrypoint_and_the_base_pin`)
   [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_is_built_once_and_never_pulled`)
 
-- The worker account logs into the remote container with a key pair of the worker. The SSH server accepts that key
-  and no other. The worker trusts the host key of the remote container at its address.
-  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_key_of_the_worker_is_the_authorized_key_of_the_remote_account`)
-  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`known_hosts_names_the_host_key_at_the_address`)
-  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`the_ssh_config_names_the_account_and_the_key_for_the_address_alone`)
-  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`the_login_is_a_batch_login_at_the_address`)
+- The image holds no SSH key. A remote container makes the host keys of its SSH server and the key pair of its
+  client at its first start. The SSH server accepts that client key and no other.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_entrypoint_makes_the_keys_that_the_controller_reads`)
+
+- An iteration with the flag reads the access to the remote container. The access is the account, the network
+  address, the public host key and the private key of the client. The iteration sends the access to the lane daemon
+  in `remoteContainer` of the run request. An iteration without the flag sends no access. A remote container that
+  made no keys within 30 s is refused `remote_container_unreachable`. The refusal names the log of the container and
+  what the last read said. A cancellation of that wait is refused `worker_interrupted`.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_access_is_the_address_and_the_keys_that_the_container_made`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_read_of_the_keys_repeats_until_the_container_made_them`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`a_remote_container_without_keys_is_refused_with_its_log_named`)
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`a_cancelled_wait_for_the_keys_of_the_remote_container_is_an_interrupted_start`)
+  [@test] ../crates/avl-vm/src/daemon/run/tests/execution.rs (`the_lane_daemon_gets_the_access_to_the_remote_container`)
+  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`an_access_is_one_json_object_that_reads_back`)
+
+- The private key of the client appears in no text that the controller or the guest agent prints.
+  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_debug_text_of_an_access_leaves_the_client_key_out`)
+
+- For a run with an access, the guest agent writes the SSH files of the access. It writes them into the context of
+  each IDE that it launches or reuses. The files are the private key, a `known_hosts` file with the host key at the
+  address, and a configuration. The configuration names the account and both files for that address alone. Only the
+  account of the IDE reads the files. The `bin` directory of the context gets the launcher `ssh`, which runs the
+  `ssh` of the machine with that configuration. The home of the account gets no SSH file. The guest agent refuses
+  an access whose account or address is not a plain name, and it then writes no file.
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_run_with_a_remote_container_writes_the_access_and_names_the_container_after_the_login`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_path_of_the_configuration_is_quoted_and_a_path_that_ssh_cannot_read_is_refused`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`an_access_that_the_ssh_files_cannot_state_is_refused`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`the_ssh_of_the_machine_reads_the_configuration_through_the_launcher`)
 
 - The remote container stops with the container of its worker, and a removal of that container removes it too. A
   worker without a remote container costs no engine call.
@@ -2121,14 +2144,26 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   as `unsupported_backend_operation`.
   [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`a_worker_without_the_docker_engine_of_the_host_refuses_a_remote_container`)
 
-- An iteration with the flag writes the file `/etc/air-remote-container.json` into the worker, after the worker
-  account logged into the remote container. The file names the SSH address and the host name of the remote container.
+- The guest agent then logs into the remote container through the launcher. After the login it writes the file
+  `air-ui-test/remote-container.json` into the config directory of the context. The file names the SSH address and
+  the host name of the remote container. No other program writes that file. One login attempt ends after 15 s. A
+  login that does not come within 30 s is refused `remote_container_unreachable`. The guest agent then removes that
+  file, so the context names no remote container.
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_login_that_never_succeeds_is_refused_and_the_context_names_no_container`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`the_time_of_a_failed_attempt_counts_against_the_budget`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`the_process_login_answers_the_exit_and_the_stderr_of_the_command_and_kills_a_slow_one`)
   [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_is_one_json_line_with_the_address_and_the_host_name`)
-  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_is_outside_every_home`)
+  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_is_below_the_config_directory_of_the_ide`)
+  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_of_an_access_names_the_account_at_the_address`)
 
-- An iteration without the flag removes that file from a worker that has a remote container. A worker without a
-  remote container gets no guest command.
-  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`a_run_without_the_flag_removes_the_file_only_from_a_worker_with_a_remote_container`)
+- For a run without an access, the guest agent removes that file. It does so in the context of each IDE that it
+  launches or reuses. So no scenario takes the remote container of an earlier run. It removes the SSH files and the
+  launcher too. It keeps both while the config directory holds the file `air-ui-test/remote-driven-project.json` of
+  the bridge. That file says that the project of the IDE is still in the remote container. A later run without an
+  access removes both, after the bridge deleted that file.
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_run_without_a_remote_container_removes_the_access_and_keeps_the_other_bridge_files`)
+  [@test] ../crates/avl-guest/src/lane/context/remote/tests.rs (`a_run_without_a_remote_container_keeps_the_access_while_the_project_of_the_ide_is_remote`)
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`the_context_of_a_held_ide_follows_the_remote_container_of_each_run`)
 
 - After each part of an authored program, and before its `restart-ide` or `reload-air`, the verb lists the trace
   attachments that the IDE queued. It fetches each listed id at once. Each still, capture or file goes to the span of the instruction as a

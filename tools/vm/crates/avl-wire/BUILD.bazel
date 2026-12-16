@@ -3,3 +3,12 @@ load("//tools/vm:avl.bzl", "avl_crate")
 avl_crate(
     portable = True,
 )
+
+# The source with the names of the files that name the remote container of a run in the config directory of the IDE.
+# The Kotlin bridge test `AirRemoteContainerContractTest` holds them to the names that the bridge reads, so a rename
+# on one side fails the fast lane.
+filegroup(
+    name = "remote_container_contract_sources",
+    srcs = ["src/remote_container.rs"],
+    visibility = ["//visibility:public"],
+)

@@ -519,6 +519,7 @@ fn execute_selection(
         agent_files,
         plugins: &plugins,
         live,
+        remote: request.remote_container.as_ref(),
     };
     // Each suite of a bare IDE launches its own, so a run of such suites alone needs no IDE of the lane. A run with no
     // suite of the IDE of the lane starts the IDE of its first variant, so the runner switches to it at no cost.

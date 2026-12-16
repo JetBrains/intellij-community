@@ -237,6 +237,8 @@ fn docker(files: &Files<'_>, args: &[String], stdout: &mut dyn Write, stderr: &m
             let format = arg(args, 5);
             if format.contains(".Id") {
                 files.cat(Answer::ContainerId.file_name(), stdout)?;
+            } else if format.contains(".NetworkSettings") {
+                files.cat(Answer::ContainerAddress.file_name(), stdout)?;
             } else if format.contains(".State.Running") {
                 let running = files.text_or(state, "").starts_with("running/");
                 stdout.write_all(if running { "true\n" } else { "false\n" }.as_bytes())?;

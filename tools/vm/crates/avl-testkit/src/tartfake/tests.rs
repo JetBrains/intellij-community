@@ -155,6 +155,25 @@ fn docker_create_names_a_new_id_and_rm_without_force_spares_a_running_container(
     assert_eq!(stdout(&run(&fake, &id)), "fake-container-2\n");
 }
 
+/// A format that asks for the network settings gets the seeded addresses, and nothing when the suite seeded none.
+#[test]
+fn docker_inspect_answers_the_seeded_network_addresses() {
+    let fake = docker();
+    let addresses = [
+        "inspect",
+        "--type",
+        "container",
+        "--format",
+        "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}",
+        "w",
+    ];
+    run(&fake, &["create", "--name", "w", "image:tag"]);
+    let unseeded = run(&fake, &addresses);
+    assert_eq!((code(&unseeded), stdout(&unseeded).as_str()), (0, ""));
+    fake.answer(Answer::ContainerAddress, "172.17.0.3 \n");
+    assert_eq!(stdout(&run(&fake, &addresses)), "172.17.0.3 \n");
+}
+
 #[test]
 fn docker_build_makes_the_image_that_image_inspect_finds() {
     let fake = docker();

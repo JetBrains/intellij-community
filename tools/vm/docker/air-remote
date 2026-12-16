@@ -1,0 +1,28 @@
+#!/bin/sh
+# The entrypoint of the remote container of a run with a remote project, see `remote.Dockerfile`.
+# The controller creates the container with `--init`, so this script is the only child of Docker's init process.
+#
+# The image holds no SSH key. The first start of a container makes its keys, and then the script runs the SSH server
+# alone:
+# - the host keys of the SSH server, so two containers of one image have different host keys;
+# - the key pair of the client in `/etc/air-remote`, which only root reads. The server accepts its public key for
+#   the account `agent`, and no other key;
+# - `/etc/air-remote/host_key.pub`, a copy of the public host key. It comes last and by a rename, so a reader that
+#   finds it finds every key.
+# The program that started the container reads `host_key.pub` and `client_key`, and gives them to the machine of the
+# IDE. A later start of the same container keeps its keys.
+set -eu
+
+keys=/etc/air-remote
+
+ssh-keygen -A
+if [ ! -f "$keys/host_key.pub" ]; then
+  install -d -m 700 "$keys"
+  rm -f "$keys/client_key" "$keys/client_key.pub"
+  ssh-keygen -q -t ed25519 -N '' -C air-remote-client -f "$keys/client_key"
+  install -m 600 -o agent -g agent "$keys/client_key.pub" /home/agent/.ssh/authorized_keys
+  cp /etc/ssh/ssh_host_ed25519_key.pub "$keys/host_key.pub.new"
+  mv "$keys/host_key.pub.new" "$keys/host_key.pub"
+fi
+
+exec /usr/sbin/sshd -D -e

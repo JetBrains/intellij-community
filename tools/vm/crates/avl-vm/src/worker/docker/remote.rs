@@ -4,14 +4,18 @@
 //! port with it. It runs an SSH server only, and the lane IDE of the worker reaches it through Eel over SSH. So a
 //! direct read of a file of the project, and a direct call of a port of the IDE, fail in a scenario.
 //!
-//! - **the image** is built from `community/tools/vm/docker/remote.Dockerfile`, embedded here. The tag is a digest of
-//!   that file and of the base pin, as the tag of the worker image is. The controller only builds the image: no
-//!   registry and no file mirror holds it.
+//! - **the image** is built from `community/tools/vm/docker/remote.Dockerfile` and its entrypoint `air-remote`, both
+//!   embedded here. The tag is a digest of them and of the base pin, as the tag of the worker image is. The
+//!   controller only builds the image: no registry and no file mirror holds it.
 //! - **the container** has the name of its worker with the suffix [`REMOTE_SUFFIX`]. The first run with
 //!   `--remote-project` makes it, and its create arguments are recorded ([`CreateRecord`]) in
 //!   [`Config::docker_remote_record_path`](avl_base::Config::docker_remote_record_path). The record is the evidence
 //!   that the worker has a remote container: [`Docker::stop`] and the removals of the worker read it, so the remote
 //!   container stops and goes with its worker, and a worker without a record costs no engine call.
+//! - **the access** is what the machine of the IDE needs to log in ([`RemoteAccess`]): the address on the network of
+//!   the engine, the public host key of the SSH server, and the private key of the client. The entrypoint makes both
+//!   keys at the first start of the container, and [`Docker::remote_access`] reads them from it. So the image holds
+//!   no key, and no program outside the container makes one.
 //!
 //! The Docker dialect only. The Apple `container` engine gives each container a VM of its own, and nothing measured
 //! the network between two of them yet.
@@ -19,8 +23,9 @@
 use std::net::IpAddr;
 use std::time::Duration;
 
-use avl_base::{Exit, Refusal, SCHEMA_VERSION};
-use avl_host_sys::{Captured, Ctx, SpawnOptions};
+use avl_base::{Exit, Refusal, SCHEMA_VERSION, SystemClock};
+use avl_host_sys::{Backoff, Ctx, Poll, SpawnOptions};
+use avl_wire::remote_container::RemoteAccess;
 
 use super::{
     BASE_BUILD_ARG, ContainerState, CreateRecord, DOCKER_CREATE_TIMEOUT, DOCKER_REMOVE_TIMEOUT, DOCKER_START_TIMEOUT, DOCKER_STOP_TIMEOUT,
@@ -35,6 +40,13 @@ mod tests;
 /// `src`, `avl-vm`, `crates`) is the workspace root; Bazel names the file in `compile_data`.
 pub(crate) const REMOTE_DOCKERFILE: &str = include_str!("../../../../../docker/remote.Dockerfile");
 
+/// The entrypoint of the remote container, embedded: the script that makes the SSH keys of a container at its first
+/// start and then runs the SSH server.
+pub(crate) const REMOTE_ENTRYPOINT: &str = include_str!("../../../../../docker/air-remote");
+
+/// The name of [`REMOTE_ENTRYPOINT`] in the build context, which `remote.Dockerfile` copies.
+const REMOTE_ENTRYPOINT_NAME: &str = "air-remote";
+
 /// What the name of a remote container adds to the name of its worker, and the repository of its image to the
 /// repository of the worker image.
 pub(crate) const REMOTE_SUFFIX: &str = "-remote";
@@ -42,15 +54,26 @@ pub(crate) const REMOTE_SUFFIX: &str = "-remote";
 /// The account of the remote container that the SSH server accepts, which `remote.Dockerfile` creates.
 pub(crate) const REMOTE_USER: &str = "agent";
 
-/// The file of the remote container that holds the public keys the SSH server accepts for [`REMOTE_USER`].
-const AUTHORIZED_KEYS: &str = "/home/agent/.ssh/authorized_keys";
+/// The copy of the public host key of the SSH server of the remote container. The entrypoint makes it last, so a
+/// container that has it has every key.
+const HOST_KEY: &str = "/etc/air-remote/host_key.pub";
 
-/// The public host key of the SSH server of the remote container. The package of the server makes it at the build
-/// of the image.
-const HOST_KEY: &str = "/etc/ssh/ssh_host_ed25519_key.pub";
+/// The private key of the client, which the SSH server of the remote container accepts for [`REMOTE_USER`]. Only root
+/// of the container reads it.
+const CLIENT_KEY: &str = "/etc/air-remote/client_key";
 
-/// The timeout of a `docker exec` in the remote container. Each one reads or writes one small file.
+/// The first line of a private key file of OpenSSH.
+const CLIENT_KEY_HEADER: &str = "-----BEGIN OPENSSH PRIVATE KEY-----";
+
+/// The timeout of a `docker exec` in the remote container. It reads two small files.
 const REMOTE_EXEC_TIMEOUT: Duration = Duration::from_mins(1);
+
+/// How long the controller waits for the keys of a remote container after its start. The entrypoint makes them
+/// within a second.
+const KEYS_BUDGET: Duration = Duration::from_secs(30);
+
+/// The pause between two reads of the keys.
+const KEYS_POLL: Duration = Duration::from_millis(250);
 
 impl Docker {
     /// The name of the remote container of `worker`.
@@ -63,7 +86,7 @@ impl Docker {
         image_tag_for(
             &format!("{}{REMOTE_SUFFIX}", self.settings.docker_image),
             REMOTE_DOCKERFILE,
-            "",
+            REMOTE_ENTRYPOINT,
             &self.settings.docker_base_image,
             &[],
         )
@@ -92,7 +115,10 @@ impl Docker {
         if self.image_present(ctx, &tag).await? {
             return Ok(tag);
         }
-        let context = self.fresh_build_context(&tag, &[("Dockerfile", REMOTE_DOCKERFILE)])?;
+        let context = self.fresh_build_context(
+            &tag,
+            &[("Dockerfile", REMOTE_DOCKERFILE), (REMOTE_ENTRYPOINT_NAME, REMOTE_ENTRYPOINT)],
+        )?;
         let log = self.settings.docker_remote_build_log_path();
         remove_if_present(&log)?;
         self.note(
@@ -263,43 +289,56 @@ impl Docker {
         })
     }
 
-    /// Makes `public_key` the one key that the SSH server of the remote container of `worker` accepts.
-    pub(crate) async fn authorize_remote_key(&self, ctx: &Ctx, worker: &str, public_key: &str) -> Result<(), Refusal> {
-        let script = format!("umask 077 && cat > {AUTHORIZED_KEYS} && chown {REMOTE_USER}:{REMOTE_USER} {AUTHORIZED_KEYS}");
-        let mut content = public_key.trim().as_bytes().to_vec();
-        content.push(b'\n');
-        self.remote_exec(ctx, worker, &["/bin/sh", "-c", &script], Some(content))
-            .await
-            .map(drop)
-    }
-
-    /// The public host key of the SSH server of the remote container of `worker`, as `<type> <base64>`.
-    pub(crate) async fn remote_host_key(&self, ctx: &Ctx, worker: &str) -> Result<String, Refusal> {
-        let captured = self.remote_exec(ctx, worker, &["/bin/cat", HOST_KEY], None).await?;
-        host_key_of(&captured.stdout).ok_or_else(|| {
-            Refusal::new(
-                "remote_container_unreachable",
-                Exit::FAILURE,
-                format!("the remote container {} has no host key in {HOST_KEY}", Self::remote_name(worker)),
-            )
+    /// How the machine of the IDE reaches the running remote container of `worker`: its address, its public host
+    /// key and the private key of its client.
+    ///
+    /// The engine gives a container a new address at each start, so a caller reads the access after
+    /// [`Docker::ensure_remote_container`] and never keeps it.
+    pub(crate) async fn remote_access(&self, ctx: &Ctx, worker: &str) -> Result<RemoteAccess, Refusal> {
+        let (host_key, client_key) = self.remote_keys(ctx, worker, KEYS_BUDGET, KEYS_POLL).await?;
+        let address = self.remote_address(ctx, worker).await?;
+        Ok(RemoteAccess {
+            user: REMOTE_USER.to_owned(),
+            host: address.to_string(),
+            host_name: Self::remote_name(worker),
+            host_key,
+            client_key,
         })
     }
 
-    /// Runs `argv` as root in the remote container of `worker`, with `stdin` when there is one, and fails unless it
-    /// exited 0.
-    async fn remote_exec(&self, ctx: &Ctx, worker: &str, argv: &[&str], stdin: Option<Vec<u8>>) -> Result<Captured, Refusal> {
+    /// The public host key, as `<type> <base64>`, and the private key of the client of the remote container of
+    /// `worker`. One `docker exec` reads both as root.
+    ///
+    /// The entrypoint makes the keys at the first start of the container, so a read right after that start can come
+    /// before them. The read repeats each `poll` until `budget` ends, and the refusal then names the log of the
+    /// container.
+    async fn remote_keys(&self, ctx: &Ctx, worker: &str, budget: Duration, poll: Duration) -> Result<(String, String), Refusal> {
         let name = Self::remote_name(worker);
-        let mut arguments = vec!["exec"];
-        if stdin.is_some() {
-            arguments.push("-i");
+        let argv = self.command(&["exec", &name, "/bin/cat", HOST_KEY, CLIENT_KEY]);
+        let mut wait = Poll::start(&SystemClock, budget, Backoff::fixed(poll));
+        loop {
+            let read = self.runner.capture(ctx, &argv, &SpawnOptions::within(REMOTE_EXEC_TIMEOUT)).await?;
+            if read.exit_code == 0
+                && let Some(keys) = keys_of(&read.stdout)
+            {
+                return Ok(keys);
+            }
+            if !wait.pause(ctx).await {
+                let said = match read.stderr.trim() {
+                    "" => String::new(),
+                    said => format!("; the last read said: {said}"),
+                };
+                return Err(Refusal::new(
+                    "remote_container_unreachable",
+                    Exit::FAILURE,
+                    format!(
+                        "the remote container {name} made no SSH keys within {} s{said}; `{} logs {name}` shows its start",
+                        budget.as_secs(),
+                        self.program()
+                    ),
+                ));
+            }
         }
-        arguments.push(&name);
-        arguments.extend_from_slice(argv);
-        let options = SpawnOptions {
-            stdin,
-            ..SpawnOptions::within(REMOTE_EXEC_TIMEOUT)
-        };
-        Ok(self.runner.checked(ctx, &self.command(&arguments), &options).await?)
     }
 }
 
@@ -307,6 +346,15 @@ impl Docker {
 /// followed by a space. A network without an address answers an empty word.
 fn first_address(answer: &str) -> Option<IpAddr> {
     answer.split_whitespace().find_map(|word| word.parse().ok())
+}
+
+/// The keys in the text of the public host key file followed by the private key file of the client: the host key as
+/// `<type> <base64>`, and the text of the private key file. `None` for a text that does not hold both.
+fn keys_of(files: &str) -> Option<(String, String)> {
+    let (host_key, client_key) = files.split_once('\n')?;
+    client_key
+        .starts_with(CLIENT_KEY_HEADER)
+        .then(|| Some((host_key_of(host_key)?, client_key.to_owned())))?
 }
 
 /// The key of a public key file, `<type> <base64>`, without its comment.

@@ -29,30 +29,26 @@ The contract is in [the worker lease and the warm daemon](../../../../spec/lane-
    not like the worker. Its recipe is [remote.Dockerfile](../../../../docker/remote.Dockerfile).
 4. **The controller only builds that image.** A registry saves each host one short build. The publish needs a
    second pipeline of pull, verify and mirror, and the mode has one host now.
-5. **The link is SSH with a key of the worker.** SSH needs only a network between the two containers, so the same
-   contract holds for a container of another owner and for a real host. The worker account makes its key pair, and
-   the private key never leaves the worker. The steps are in
-   [remote.rs](../../../../crates/avl-vm/src/worker/worker/remote.rs).
-6. **The access files are in the home of the worker account.** The lane IDE has the home of its context as `HOME`.
-   The `ssh` program reads its configuration from the home of the account, so the IDE needs no change of its
-   environment.
-7. **The IDE uses the SSH Eel of the platform.** A path of the form `/$ssh.ij-u$<user>@<host>/<path>` opens the
+5. **The link is SSH with a key.** SSH needs only a network between the two containers, so the same contract holds
+   for a container of another owner and for a real host. The
+   [access decision](../2026-12-16-the-guest-agent-writes-the-remote-access-into-the-context-of-the-ide/design.md)
+   states who makes the key and where the access files are.
+6. **The IDE uses the SSH Eel of the platform.** A path of the form `/$ssh.ij-u$<user>@<host>/<path>` opens the
    machine, and the `ssh` program of the worker is its transport. A manual run on 2026-12-10 read a file of such a
    container in the lane IDE. So the worker image gets `openssh-client`, and the test plugin gets no Eel machine of
    its own.
-8. **The remote container lives with the container of its worker.** The lane IDE stays warm between two commands,
+7. **The remote container lives with the container of its worker.** The lane IDE stays warm between two commands,
    and its project is in the remote container. A remote container of one command would cost a restart of the IDE at
    each command. The state reset of the lane keeps two scenarios apart, as it does on one machine.
-9. **The record of the remote container is the evidence that the worker has one.** A stop and a removal of the
+8. **The record of the remote container is the evidence that the worker has one.** A stop and a removal of the
    worker read the record, so a worker without a remote container costs no engine call.
-10. **The address is in a file of the worker.** The engine gives the container a new address at each start, so each
-    iteration with the flag writes `/etc/air-remote-container.json` again. A file needs no field of the run request
-    and no value of the runner. So the lane daemon and the suite documents stay as they are. The path is outside
-    every home, because the lane IDE has the home of its context. The document is in
-    [remote_container.rs](../../../../crates/avl-wire/src/remote_container.rs).
-11. **An iteration without the flag removes the file.** The remote container outlives its run, and the file would
-    name it to the next run. A scenario of that run would then use a container that the run did not ask for.
-12. **The first scenario reads the host name.** The suite `remote-container-smoke` reads `/etc/hostname` through an
+9. **The address is in a file that the bridge reads.** The engine gives the container a new address at each start,
+   so each run with the flag writes the file again. A file needs no value of the runner, so the suite documents stay
+   as they are. The access decision states the place and the writer of the file. The document is in
+   [remote_container.rs](../../../../crates/avl-wire/src/remote_container.rs).
+10. **A run without the flag removes the file.** The remote container outlives its run, and the file would name it to
+   the next run. A scenario of that run would then use a container that the run did not ask for.
+11. **The first scenario reads the host name.** The suite `remote-container-smoke` reads `/etc/hostname` through an
     Eel path. The worker has that file too, with another text, so a read that does not go through Eel fails.
 
 ## Alternatives rejected

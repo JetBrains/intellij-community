@@ -482,6 +482,7 @@ fn a_selector_becomes_either_a_selection_or_a_class_name_filter() {
             lane_inputs: None,
             lane_classes: Vec::new(),
             session_logs: Vec::new(),
+            remote_container: None,
         })
         .unwrap();
         assert!(encoded["selectors"].is_array(), "{filter}: {encoded}");

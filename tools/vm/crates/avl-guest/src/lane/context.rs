@@ -29,7 +29,9 @@
 //! A bare IDE gets the option files, the files of [`BARE_OPTION_FILES`] and the token of the bridge only, see
 //! [`write_bare`].
 //!
-//! The directory `config/air-ui-test` and its three files are private to the account. The runtime in the IDE owns
+//! Each run also names its remote container in the context, or removes that name, see [`remote`].
+//!
+//! The directory `config/air-ui-test` and its files are private to the account. The runtime in the IDE owns
 //! [`NEXT_START_CONTROL_FILE`], so this writer never writes or deletes it.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -50,6 +52,7 @@ use super::services::codex;
 use crate::reply::{AgentRefusal, AgentRefusalExt};
 
 pub(crate) mod editors;
+pub(crate) mod remote;
 
 #[cfg(test)]
 mod tests;
@@ -705,18 +708,23 @@ fn git(directory: &Path, arguments: &[&str]) -> Result<(), AgentRefusal> {
 /// A launcher that exports `environment` and runs `command` with the arguments of the launcher, executable by the owner.
 /// The lane IDE inherits no variable, so a variable that a CLI needs is an export of its launcher.
 pub(super) fn write_launcher(file: &Path, command: &[String], environment: &BTreeMap<String, String>) -> Result<(), AgentRefusal> {
-    let quoted: Vec<String> = command.iter().map(|argument| shell_quote(argument)).collect();
-    let exports: String = environment
-        .iter()
-        .map(|(name, value)| format!("export {name}={}\n", shell_quote(value)))
-        .collect();
-    write_file(file, format!("#!/bin/sh\n{exports}exec {} \"$@\"\n", quoted.join(" ")).as_bytes())?;
+    write_file(file, launcher_text(command, environment).as_bytes())?;
     let mode = fs::metadata(file)
         .map_err(|error| write_failure(format!("cannot read {}: {error}", file.display())))?
         .permissions()
         .mode();
     fs::set_permissions(file, fs::Permissions::from_mode(mode | 0o100))
         .map_err(|error| write_failure(format!("cannot make {} executable: {error}", file.display())))
+}
+
+/// The text of the launcher that [`write_launcher`] writes for `command` and `environment`.
+fn launcher_text(command: &[String], environment: &BTreeMap<String, String>) -> String {
+    let quoted: Vec<String> = command.iter().map(|argument| shell_quote(argument)).collect();
+    let exports: String = environment
+        .iter()
+        .map(|(name, value)| format!("export {name}={}\n", shell_quote(value)))
+        .collect();
+    format!("#!/bin/sh\n{exports}exec {} \"$@\"\n", quoted.join(" "))
 }
 
 /// `text` as one word of a POSIX shell: in single quotes, with each single quote of it closed, quoted and reopened.
