@@ -1340,35 +1340,39 @@ object MavenUtil {
     }
   }
 
+  @Deprecated("Use getMirror. It also gives the id of the mirror.", ReplaceWith("getMirror(settingsFile, url, id)?.url ?: url"))
   fun getMirroredUrl(settingsFile: Path?, url: String, id: String?): String {
+    return getMirror(settingsFile, url, id)?.url ?: url
+  }
+
+  data class Mirror(val id: String?, val url: String)
+
+  /**
+   * Returns the mirror that the settings file sets for the repository, or `null` when no mirror applies.
+   * Maven reads the credentials of a mirror from the `server` element that has the mirror id.
+   */
+  fun getMirror(settingsFile: Path?, url: String, id: String?): Mirror? {
     try {
-      val mirrorParent: Element? = getElementWithRegardToNamespace(getDomRootElement(settingsFile), "mirrors", settingsListNamespaces)
-      if (mirrorParent == null) {
-        return url
-      }
+      val mirrorParent: Element = getElementWithRegardToNamespace(getDomRootElement(settingsFile), "mirrors", settingsListNamespaces) ?: return null
       val mirrors: MutableList<Element> = getElementsWithRegardToNamespace(mirrorParent, "mirror", settingsListNamespaces)
       for (el in mirrors) {
-        val mirrorOfElement: Element? = getElementWithRegardToNamespace(el, "mirrorOf", settingsListNamespaces)
-        val mirrorUrlElement: Element? = getElementWithRegardToNamespace(el, "url", settingsListNamespaces)
-        if (mirrorOfElement == null) continue
-        if (mirrorUrlElement == null) continue
+        val mirrorOfElement: Element = getElementWithRegardToNamespace(el, "mirrorOf", settingsListNamespaces) ?: continue
+        val mirrorUrlElement: Element = getElementWithRegardToNamespace(el, "url", settingsListNamespaces) ?: continue
 
-        val mirrorOf = mirrorOfElement.getTextTrim()
-        val mirrorUrl = mirrorUrlElement.getTextTrim()
+        val mirrorOf = mirrorOfElement.textTrim ?: continue
+        val mirrorUrl = mirrorUrlElement.textTrim ?: continue
 
-        if (StringUtil.isEmptyOrSpaces(mirrorOf) || StringUtil.isEmptyOrSpaces(mirrorUrl)) {
-          continue
-        }
+        if (mirrorOf.isBlank() || mirrorUrl.isBlank()) continue
 
-        if (isMirrorApplicable(mirrorOf!!, url, id)) {
-          return mirrorUrl
+        if (isMirrorApplicable(mirrorOf, url, id)) {
+          return Mirror(getElementWithRegardToNamespace(el, "id", settingsListNamespaces)?.textTrim?.ifEmpty { null }, mirrorUrl)
         }
       }
     }
-    catch (ignore: Exception) {
+    catch (_: Exception) {
     }
 
-    return url
+    return null
   }
 
   private fun isMirrorApplicable(mirrorOf: String, url: String, id: String?): Boolean {

@@ -1,4 +1,4 @@
-// Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.maven.importing
 
 import com.intellij.jarRepository.RemoteRepositoriesConfiguration
@@ -10,7 +10,6 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.idea.maven.project.MavenProject
 import org.jetbrains.idea.maven.project.MavenSettingsCache
 import org.jetbrains.idea.maven.utils.MavenUtil
-import java.nio.file.Path
 
 @ApiStatus.Internal
 class MavenRemoteRepositoriesConfigurator : MavenWorkspaceConfigurator {
@@ -32,7 +31,8 @@ class MavenRemoteRepositoriesConfigurator : MavenWorkspaceConfigurator {
 
     return mavenProjects.flatMap { mavenProject ->
       mavenProject.remoteRepositories.asSequence().map { repo ->
-        RemoteRepositoryDescription(repo.id, repo.name ?: repo.id, mirror(repo.id, repo.url, settingsFile)).also {
+        val mirror = MavenUtil.getMirror(settingsFile, repo.url, repo.id)
+        RemoteRepositoryDescription(mirror?.id ?: repo.id, repo.name ?: repo.id, mirror?.url ?: repo.url).also {
           LOG.trace("Imported remote repository from ${mavenProject.mavenId}: ${it.id}/${it.name} at ${it.url}")
         }
       }
@@ -43,10 +43,6 @@ class MavenRemoteRepositoriesConfigurator : MavenWorkspaceConfigurator {
     val repoConfig = RemoteRepositoriesConfiguration.getInstance(project)
     mavenRepositories.addAll(repoConfig.repositories)
     repoConfig.repositories = mavenRepositories.toList()
-  }
-
-  private fun mirror(id: String, url: String, settingsFile: Path?): String {
-    return MavenUtil.getMirroredUrl(settingsFile, url, id)
   }
 
   companion object {
