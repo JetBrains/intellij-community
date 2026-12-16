@@ -1,3 +1,7 @@
 load("//build/dist-tools:defs.bzl", "dist_rust_crate")
 
-dist_rust_crate(name = "testkit")
+# `native` embeds the CMS signatures of `signatures/` with `include_bytes!`, so a test of another crate reads them too.
+dist_rust_crate(
+    name = "testkit",
+    compile_data = glob(["signatures/*.p7"]),
+)

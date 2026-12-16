@@ -24,8 +24,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, bail};
-
-use crate::signature::Kind;
+use nativesig::Kind;
 
 /// The parsed signing options.
 #[derive(Debug)]

@@ -2,8 +2,10 @@
 
 use std::path::Path;
 
+use testkit::native::{MAC_FINGERPRINT, WINDOWS_FINGERPRINT};
+
 use crate::options::SignOptions;
-use crate::test_support::{MAC_FINGERPRINT, WINDOWS_FINGERPRINT, options_text};
+use crate::test_support::options_text;
 
 #[test]
 fn the_options_give_a_profile_for_each_kind() {

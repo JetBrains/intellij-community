@@ -6,13 +6,13 @@ use std::fs;
 use std::path::PathBuf;
 
 use testkit::TempDir;
+use testkit::native::{MH_DYLIB, MachOSignature, mac_signature, mach_o, pe, windows_other_signature, windows_signature};
 
 use super::{archive_entries_bytes, tree_files, write_jar};
+
 use crate::run;
 use crate::signing::base64;
-use crate::test_support::{
-    MH_DYLIB, MachOSignature, fake_client, mac_signature, mach_o, options_text, pe, windows_other_signature, windows_signature,
-};
+use crate::test_support::{fake_client, options_text};
 
 struct Fixture {
     dir: TempDir,

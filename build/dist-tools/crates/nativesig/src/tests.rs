@@ -1,10 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use crate::signature::{Kind, State, kind, signer_fingerprint, state};
-use crate::test_support::{
+use testkit::native::{
     MAC_FINGERPRINT, MH_DYLIB, MH_EXECUTE, MH_OBJECT, MachOSignature, WINDOWS_FINGERPRINT, mac_signature, mach_o, pe, universal,
     windows_signature,
 };
+
+use crate::{Kind, State, kind, signer_fingerprint, state};
 
 #[test]
 fn the_fingerprint_is_the_one_of_the_signer_certificate() {

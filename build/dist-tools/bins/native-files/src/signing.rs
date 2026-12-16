@@ -17,10 +17,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context as _, bail};
 use flate2::Compression;
 use flate2::write::GzEncoder;
+use nativesig::{Kind, State};
 
 use crate::PlannedFile;
 use crate::options::{ENTITLEMENTS_EXTENSION, Profile, SignOptions};
-use crate::signature::{self, Kind, State};
 
 /// The signing client, its options and the credentials file of one run, and the list file of the signed files.
 #[derive(Debug)]
@@ -108,10 +108,10 @@ pub(crate) fn sign(files: &mut [PlannedFile<'_>], signing: &Signing) -> anyhow::
     for (index, planned) in files.iter().enumerate() {
         let path = &planned.file.relative_path;
         let name = path.rsplit('/').next().unwrap_or(path);
-        let Some(kind) = signature::kind(name, &planned.data).with_context(|| path.clone())? else {
+        let Some(kind) = nativesig::kind(name, &planned.data).with_context(|| path.clone())? else {
             continue;
         };
-        if signature::state(kind, &planned.data).with_context(|| path.clone())? == State::Unsigned {
+        if nativesig::state(kind, &planned.data).with_context(|| path.clone())? == State::Unsigned {
             selected.push((index, kind));
         }
     }

@@ -701,12 +701,21 @@ dependencies = [
  "flate2",
  "fscopy",
  "jarpack",
+ "nativesig",
  "platform",
- "sha2",
  "tar",
  "tempfile",
  "testkit",
  "zip",
+]
+
+[[package]]
+name = "nativesig"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "sha2",
+ "testkit",
 ]
 
 [[package]]

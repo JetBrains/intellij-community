@@ -3,12 +3,12 @@
 use std::fs;
 
 use testkit::TempDir;
+use testkit::native::{
+    MAC_FINGERPRINT, MH_DYLIB, MachOSignature, WINDOWS_FINGERPRINT, mac_signature, mach_o, pe, windows_other_signature, windows_signature,
+};
 
 use crate::run;
-use crate::test_support::{
-    MAC_FINGERPRINT, MH_DYLIB, MachOSignature, WINDOWS_FINGERPRINT, mac_signature, mach_o, options_text, pe, windows_other_signature,
-    windows_signature,
-};
+use crate::test_support::options_text;
 
 struct Fixture {
     dir: TempDir,

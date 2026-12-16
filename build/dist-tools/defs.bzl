@@ -26,7 +26,7 @@ _HUB = rust_tool_hub(
     workspace_lints = "@dt//:workspace_cargo_lints",
 )
 
-def dist_rust_crate(name, test_data = [], test_env = {}, closure = False):
+def dist_rust_crate(name, compile_data = [], test_data = [], test_env = {}, closure = False):
     """Declares the crate `<name>` of this workspace with `rust_tool_crate` of `community/build/rust-tools/defs.bzl`.
 
     The targets are the library or the binary, `<name>_test`, a test `<name>_<stem>_test` per `tests/<stem>.rs` of a
@@ -36,6 +36,7 @@ def dist_rust_crate(name, test_data = [], test_env = {}, closure = False):
 
     Args:
       name: the directory name. `@dt` names a local crate by its package label.
+      compile_data: the files that the crate reads at compile time (`include_bytes!`).
       test_data: more run-time data of the unit test, such as the `<name>_testdata` filegroup of another crate.
       test_env: extra environment variables of the unit test.
       closure: pins the crate closure of an action tool in `closure.txt`. The README states how to regenerate it.
@@ -45,6 +46,7 @@ def dist_rust_crate(name, test_data = [], test_env = {}, closure = False):
         hub = _HUB,
         lints = _LINTS,
         bins_prefix = "build/dist-tools/bins/",
+        compile_data = compile_data,
         test_data = test_data,
         testdata_env = "DT_TESTDATA_DIR",
         closure = closure,

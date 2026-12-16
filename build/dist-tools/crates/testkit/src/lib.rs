@@ -1,6 +1,8 @@
 //! The helpers that the tests of the distribution tools share. Only `[dev-dependencies]` name this crate, so no tool links
 //! it, and a change here reruns no Bazel action of a tool.
 
+pub mod native;
+
 use std::ffi::{OsStr, OsString};
 use std::fmt::{Debug, Display};
 use std::fs;

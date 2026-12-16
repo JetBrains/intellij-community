@@ -29,7 +29,6 @@ mod archive;
 mod check;
 mod options;
 mod overlay;
-mod signature;
 mod signing;
 mod skipped;
 mod tree;

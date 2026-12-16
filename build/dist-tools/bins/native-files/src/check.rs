@@ -13,9 +13,9 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, bail};
+use nativesig::State;
 
 use crate::options::SignOptions;
-use crate::signature::{self, State};
 
 /// Checks each signable file of each tree, `.tar` archive or `.zip` overlay of `signed`, and writes each checked file into `stamp`.
 ///
@@ -34,11 +34,11 @@ pub(crate) fn check(options: &Path, signed: &[(PathBuf, PathBuf)], stamp: &Path)
         for (relative_path, data) in files(output)? {
             let shown = format!("{}/{relative_path}", output.display());
             let name = relative_path.rsplit('/').next().unwrap_or(&relative_path);
-            let Some(kind) = signature::kind(name, &data).with_context(|| shown.clone())? else {
+            let Some(kind) = nativesig::kind(name, &data).with_context(|| shown.clone())? else {
                 continue;
             };
             let pin = &options.profile(kind).certificate;
-            let State::Signed(signatures) = signature::state(kind, &data).with_context(|| shown.clone())? else {
+            let State::Signed(signatures) = nativesig::state(kind, &data).with_context(|| shown.clone())? else {
                 failures.push(format!("{shown}: no signature"));
                 continue;
             };
@@ -47,7 +47,7 @@ pub(crate) fn check(options: &Path, signed: &[(PathBuf, PathBuf)], stamp: &Path)
                 continue;
             }
             for cms in signatures {
-                let fingerprint = signature::signer_fingerprint(cms).with_context(|| shown.clone())?;
+                let fingerprint = nativesig::signer_fingerprint(cms).with_context(|| shown.clone())?;
                 if fingerprint == pin.fingerprint {
                     checked.push_str(&format!("{shown} {fingerprint}\n"));
                 } else {

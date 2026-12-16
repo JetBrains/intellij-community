@@ -7,13 +7,15 @@
 //! `LC_CODE_SIGNATURE` names. A Windows file is a PE file. Its signature is the PKCS #7 `SignedData` of the certificate
 //! table, the security directory of the optional header. Both are CMS `SignedData`. The signer certificate is the one
 //! whose issuer and serial number the first signer info names. Its fingerprint is the SHA-256 digest of its DER bytes.
+//!
+//! The native files tool signs and checks its outputs with this crate.
 
 use anyhow::{Context as _, bail};
 use sha2::{Digest as _, Sha256};
 
 /// The file kinds that a signing client signs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Kind {
+pub enum Kind {
     /// A Mach-O executable, dynamic library or bundle. Only these types carry a code signature.
     Mac,
     /// A `.exe` or `.dll` file.
@@ -22,7 +24,7 @@ pub(crate) enum Kind {
 
 /// The signature state of a file that [`kind`] accepts.
 #[derive(Debug, Eq, PartialEq)]
-pub(crate) enum State<'a> {
+pub enum State<'a> {
     /// The file carries no CMS signature. An ad hoc signature of a Mach-O binary has none.
     Unsigned,
     /// The CMS `SignedData` of each architecture of a Mach-O binary, or the one of a PE file.
@@ -33,7 +35,7 @@ pub(crate) enum State<'a> {
 ///
 /// The content decides a macOS file, as the build scripts decide it: a Mach-O object file is not one. The name decides a
 /// Windows file, as the build scripts select the files of a Windows distribution by their extension.
-pub(crate) fn kind(name: &str, data: &[u8]) -> anyhow::Result<Option<Kind>> {
+pub fn kind(name: &str, data: &[u8]) -> anyhow::Result<Option<Kind>> {
     if let Some(slices) = mach_o_slices(data)? {
         let signable = slices.iter().any(|slice| slice.signable);
         return Ok(signable.then_some(Kind::Mac));
@@ -44,7 +46,7 @@ pub(crate) fn kind(name: &str, data: &[u8]) -> anyhow::Result<Option<Kind>> {
 /// The signature state of a file of the kind `kind`.
 ///
 /// A Mach-O binary is signed only when each architecture carries a CMS signature. A Windows file must be a PE file.
-pub(crate) fn state(kind: Kind, data: &[u8]) -> anyhow::Result<State<'_>> {
+pub fn state(kind: Kind, data: &[u8]) -> anyhow::Result<State<'_>> {
     let signatures = match kind {
         Kind::Mac => {
             let slices = mach_o_slices(data)?.context("the file is not a Mach-O binary")?;
@@ -66,7 +68,7 @@ pub(crate) fn state(kind: Kind, data: &[u8]) -> anyhow::Result<State<'_>> {
 }
 
 /// The lowercase hex SHA-256 fingerprint of the certificate that signed the CMS `SignedData` `cms`.
-pub(crate) fn signer_fingerprint(cms: &[u8]) -> anyhow::Result<String> {
+pub fn signer_fingerprint(cms: &[u8]) -> anyhow::Result<String> {
     let certificate = signer_certificate(cms).context("cannot read the CMS signature")?;
     Ok(hex(&Sha256::digest(certificate)))
 }
