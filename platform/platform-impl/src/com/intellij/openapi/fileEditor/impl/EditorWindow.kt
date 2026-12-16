@@ -474,7 +474,7 @@ class EditorWindow internal constructor(
 
     updateTabsVisibility()
     owner.updateEmptyStateComponent()
-    owner.validate()
+    if (!owner.deferTabLayout) owner.validate()
   }
 
   internal fun watchForTabActions(composite: EditorComposite, tab: TabInfo) {

@@ -1,6 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor
 
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
@@ -12,9 +16,11 @@ import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.inputEventTabPlace
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.options.advanced.AdvancedSettingsImpl
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +32,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import javax.swing.JRootPane
 import javax.swing.SwingConstants
 
 /**
@@ -35,6 +42,43 @@ import javax.swing.SwingConstants
 @TestApplication
 class EditorOpenPlaceTest : FileEditorManagerTestBase() {
   enum class OpenForm { OPEN, OPEN_NO_WAIT, OPEN_BLOCKING, OPEN_BLOCKING_NO_WAIT }
+
+  @Test
+  fun `background opens update the actions of the selected tab once for the whole row`(): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      val selected = openSourceFile("1.txt")
+      val window = currentWindow()
+      val tabs = window.tabbedPane.editorTabs
+      val root = if (tabs.rootPane == null) JRootPane().apply { contentPane.add(window.owner) } else null
+      try {
+        val updated = CompletableDeferred<Unit>()
+        val sizes = mutableListOf<Int>()
+        val action = object : DumbAwareAction() {
+          override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+          override fun actionPerformed(e: AnActionEvent) {}
+          override fun update(e: AnActionEvent) {
+            sizes.add(tabs.tabCount)
+            if (tabs.tabCount == 3) updated.complete(Unit)
+          }
+        }
+        tabs.getTabAt(0).setTabLabelActions(DefaultActionGroup(action), ActionPlaces.EDITOR_TAB)
+        tabs.updateTabActions(true)
+        assertThat(sizes).contains(1)
+        sizes.clear()
+        val before = getSourceFile("2.txt")
+        val after = getSourceFile("3.txt")
+        manager.openBlocking(EditorOpenRequest(before, EditorTabActivation.BACKGROUND, window.tabPlace(0), waitForAvailability = false))
+        manager.openBlocking(EditorOpenRequest(after, EditorTabActivation.BACKGROUND, window.tabPlace(2), waitForAvailability = false))
+        assertThat(sizes).isEmpty()
+        assertThat(window.selectedFile).isEqualTo(selected)
+        assertThat(window.fileList).containsExactly(before, selected, after)
+        updated.await()
+        assertThat(sizes).containsExactly(3)
+      }
+      finally {
+        root?.contentPane?.remove(window.owner)
+      }
+    }
 
   @ParameterizedTest
   @EnumSource(OpenForm::class)

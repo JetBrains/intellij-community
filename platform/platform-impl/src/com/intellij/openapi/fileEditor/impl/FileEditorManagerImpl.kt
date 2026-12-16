@@ -2666,9 +2666,9 @@ fun getOpenMode(event: AWTEvent): FileEditorManagerImpl.OpenMode {
   return FileEditorManagerImpl.OpenMode.DEFAULT
 }
 
-internal inline fun <T> runBulkTabChange(splitters: EditorsSplitters, task: () -> T): T {
+internal inline fun <T> runBulkTabChange(splitters: EditorsSplitters, deferLayout: Boolean = false, task: () -> T): T {
   if (EDT.isCurrentThreadEdt()) {
-    return runBulkTabChangeInEdt(splitters, task)
+    return runBulkTabChangeInEdt(splitters, deferLayout, task)
   }
   else {
     return task()
@@ -2676,17 +2676,20 @@ internal inline fun <T> runBulkTabChange(splitters: EditorsSplitters, task: () -
 }
 
 @RequiresEdt
-private inline fun <T> runBulkTabChangeInEdt(splitters: EditorsSplitters, task: () -> T): T {
+private inline fun <T> runBulkTabChangeInEdt(splitters: EditorsSplitters, deferLayout: Boolean = false, task: () -> T): T {
+  val previous = splitters.deferTabLayout
+  splitters.deferTabLayout = deferLayout
   splitters.insideChange++
   try {
     return task()
   }
   finally {
     splitters.insideChange--
+    splitters.deferTabLayout = previous
     if (!splitters.isInsideChange) {
-      splitters.validate()
+      if (deferLayout) splitters.revalidate() else splitters.validate()
       for (window in splitters.windows()) {
-        window.tabbedPane.editorTabs.revalidateAndRepaint()
+        window.tabbedPane.editorTabs.revalidateAndRepaint(layoutNow = !deferLayout)
       }
     }
   }

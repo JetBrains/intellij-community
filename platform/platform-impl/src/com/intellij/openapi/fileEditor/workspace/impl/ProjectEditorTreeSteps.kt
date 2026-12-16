@@ -90,8 +90,9 @@ private fun ProjectEditorTree.showTabInWindow(
   if (FileEditorManagerImpl.forbidSplitFor(file) && window.getComposite(project, file) == null) {
     closeTabsOf(project, EditorCloseRequest.File(file, EditorClosePurpose.PROGRAM, moveFocus = true))
   }
-  return runBulkTabChange(window.owner) {
-    val existing = window.composites().firstOrNull { it.project === project && it.file == file }
+  val existing = window.composites().firstOrNull { it.project === project && it.file == file }
+  val deferLayout = existing == null && request.activation == EditorTabActivation.BACKGROUND && !request.waitForAvailability
+  return runBulkTabChange(window.owner, deferLayout) {
     val composite = existing ?: createComposite(window.owner.coroutineScope, request.fileEntry) ?: return null
     val isNewEditor = existing == null
     try {

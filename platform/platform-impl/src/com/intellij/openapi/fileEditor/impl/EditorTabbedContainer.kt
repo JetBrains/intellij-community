@@ -326,6 +326,9 @@ class EditorTabbedContainer internal constructor(
     tab.setDragOutDelegate(dragOutDelegate)
 
     editorTabs.addTabSilently(info = tab, index = indexToInsert)
+    if (window.owner.deferTabLayout && !editorTabs.isHideTabs) {
+      editorTabs.getTabLabel(tab)?.updateTabActions()
+    }
     return tab
   }
 
@@ -893,6 +896,21 @@ open class EditorTabs(
       }
     }
     return super.getToSelectOnRemoveOf(tab)
+  }
+
+  private var tabActionUpdatePending = false
+
+  override fun updateTabActions(validateNow: Boolean) {
+    if (validateNow || !isInitialized || !window.owner.deferTabLayout) {
+      tabActionUpdatePending = false
+      super.updateTabActions(validateNow)
+      return
+    }
+    if (tabActionUpdatePending) return
+    tabActionUpdatePending = true
+    window.coroutineScope.launch(Dispatchers.EDT + ModalityState.current().asContextElement()) {
+      if (tabActionUpdatePending) updateTabActions(validateNow = true)
+    }
   }
 
   override fun revalidateAndRepaint(layoutNow: Boolean) {

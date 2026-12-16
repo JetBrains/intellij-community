@@ -369,6 +369,9 @@ open class EditorsSplitters internal constructor(
   @JvmField
   internal var insideChange: Int = 0
 
+  /** During a background open, update the new label immediately and let Swing lay out the row before the next paint. */
+  internal var deferTabLayout: Boolean = false
+
   internal val currentFile: VirtualFile?
     get() = currentCompositeFlow.value?.file
 
