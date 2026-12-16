@@ -64,7 +64,7 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/lang-api:lang",
         "//platform/statistics",
-        "//libraries/junit4",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.testng.rt.tests` end
