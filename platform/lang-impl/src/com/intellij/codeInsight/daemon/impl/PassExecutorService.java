@@ -39,6 +39,7 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Segment;
 import com.intellij.openapi.util.text.StringUtil;
@@ -84,6 +85,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class PassExecutorService implements Disposable {
   @VisibleForTesting
   public static final Logger LOG = Logger.getInstance(PassExecutorService.class);
+  static final Key<Boolean> SKIPPED_EDITOR_BOUND_PASS = Key.create("daemon.skipped.editor.bound.pass");
   private static final boolean CHECK_CONSISTENCY = ApplicationManager.getApplication() != null && ApplicationManager.getApplication().isUnitTestMode();
 
   private final AtomicReference<@NotNull Map<ScheduledPass, Job>> mySubmittedPasses = new AtomicReference<>(new ConcurrentHashMap<>());
@@ -570,6 +572,9 @@ public final class PassExecutorService implements Disposable {
               text.markUpToDateIfStillValid(updateProgress);
             }
             log(updateProgress, pass, " Applied");
+          }
+          else if (pass instanceof EditorBoundHighlightingPass) {
+            updateProgress.putUserData(SKIPPED_EDITOR_BOUND_PASS, true);
           }
         }
         catch (ProcessCanceledException e) {

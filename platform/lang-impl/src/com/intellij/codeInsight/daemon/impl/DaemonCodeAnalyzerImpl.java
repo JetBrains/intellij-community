@@ -95,6 +95,7 @@ import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.storage.HeavyProcessLatch;
+import com.intellij.util.ui.UIUtil;
 import io.opentelemetry.context.Context;
 import kotlinx.coroutines.CoroutineScope;
 import org.jdom.Element;
@@ -846,7 +847,10 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
    * reset {@link #myScheduledUpdateTimestamp} always, but re-schedule {@link #myUpdateRunnable} only rarely because of thread scheduling overhead
    */
   private synchronized void scheduleIfNotRunning() {
-    long delayMs = myAutoReparseDelayEnabled ? mySettings.getEffectiveAutoReparseDelay() : 0;
+    scheduleIfNotRunning(myAutoReparseDelayEnabled ? mySettings.getEffectiveAutoReparseDelay() : 0);
+  }
+
+  private synchronized void scheduleIfNotRunning(long delayMs) {
     long previousTimestamp = myScheduledUpdateTimestamp;
     myScheduledUpdateTimestamp = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delayMs);
     // optimization: this check is to avoid too many re-schedules in case of thousands of event spikes
@@ -934,10 +938,15 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     return true;
   }
 
-  private synchronized void removeIndicatorFromMap(@NotNull FileEditor fileEditor, @NotNull DaemonProgressIndicator indicator) {
-    myUpdateProgress.remove(fileEditor, indicator);
+  private synchronized void removeIndicatorFromMap(@NotNull FileEditor fileEditor,
+                                                  @NotNull DaemonProgressIndicator indicator,
+                                                  boolean retrySkippedPass) {
+    boolean removed = myUpdateProgress.remove(fileEditor, indicator);
     synchronized (myActiveDocumentPasses) {
       myActiveDocumentPasses.values().removeIf(pass -> pass.isOwnedBy(indicator));
+    }
+    if (removed && retrySkippedPass && !myDisposed) {
+      scheduleIfNotRunning(0);
     }
   }
 
@@ -1667,7 +1676,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
 
     @Override
     public void onCancelled(@NotNull String reason) {
-      removeIndicatorFromMap(myFileEditor, this);
+      removeIndicatorFromMap(myFileEditor, this, false);
       myDaemonListenerPublisher.daemonCanceled(reason, List.of(myFileEditor));
     }
 
@@ -1676,7 +1685,9 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
       if (isPassOfOpenFile(myFileEditor)) {
         myAutoReparseDelayEnabled = true;
       }
-      removeIndicatorFromMap(myFileEditor, this);
+      boolean retrySkippedPass = getUserData(PassExecutorService.SKIPPED_EDITOR_BOUND_PASS) != null &&
+                                 myFileEditor.isValid() && UIUtil.isShowing(myFileEditor.getComponent());
+      removeIndicatorFromMap(myFileEditor, this, retrySkippedPass);
       myDaemonListenerPublisher.daemonFinished(List.of(myFileEditor));
       HighlightingSessionImpl.clearAllHighlightingSessions(this);
       completeEssentialHighlightingRequested = false;

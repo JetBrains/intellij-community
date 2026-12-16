@@ -19,6 +19,7 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.TextEditor;
+import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
@@ -33,14 +34,18 @@ import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.UITestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.ui.ComponentUtil;
 import com.intellij.util.LocalTimeCounter;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.containers.ContainerUtil;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JComponent;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -496,5 +501,118 @@ public class DaemonFirstPassDelayTest {
         TimeoutUtil.sleep(10);
       }
     },false);
+  }
+
+  @Test
+  public void testSkippedEditorBoundPassRerunsWhenEditorBecomesShowingDuringUnfinishedFirstPass() {
+    ProductionDaemonAnalyzerFixture fixture = daemonFixture.get();
+    fixture.runTest(() -> UITestUtil.runWithHeadlessProperty(false, () ->
+      TestDaemonCodeAnalyzerImpl.runWithReparseDelay(REPARSE_DELAY_MS, () -> {
+        Project project = fixture.getProject();
+        List<FileEditor> canceled = new CopyOnWriteArrayList<>();
+        List<FileEditor> finished = new CopyOnWriteArrayList<>();
+        project.getMessageBus().connect(fixture.getTestRootDisposable()).subscribe(
+          DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC,
+          new DaemonCodeAnalyzer.DaemonListener() {
+            @Override
+            public void daemonCanceled(@NotNull String reason, @NotNull Collection<? extends FileEditor> fileEditors) {
+              canceled.addAll(fileEditors);
+            }
+
+            @Override
+            public void daemonFinished(@NotNull Collection<? extends FileEditor> fileEditors) {
+              finished.addAll(fileEditors);
+            }
+          });
+
+        AtomicInteger fastPassCollected = new AtomicInteger();
+        CompletableFuture<Boolean> appliedAfterFirstPass = new CompletableFuture<>();
+        AtomicInteger slowPassEntries = new AtomicInteger();
+        CompletableFuture<Void> releaseSlowPass = new CompletableFuture<>();
+        AtomicReference<JComponent> editorComponentRef = new AtomicReference<>();
+
+        TextEditorHighlightingPassRegistrar registrar = TextEditorHighlightingPassRegistrar.getInstance(project);
+        int fastPassId = registrar.registerTextEditorHighlightingPass((psiFile, editor) -> {
+          if (editor != fixture.getEditor()) {
+            return null;
+          }
+          return new EditorBoundHighlightingPass(editor, psiFile, false) {
+            @Override
+            public void doCollectInformation(@NotNull ProgressIndicator progress) {
+              fastPassCollected.incrementAndGet();
+            }
+
+            @Override
+            public void doApplyInformationToEditor() {
+              appliedAfterFirstPass.complete(isForEditor(finished, editor));
+            }
+          };
+        }, null, null, false, -1);
+
+        registrar.registerTextEditorHighlightingPass((psiFile, editor) -> {
+          if (editor != fixture.getEditor()) {
+            return null;
+          }
+          Document document = editor.getDocument();
+          return new ProgressableTextEditorHighlightingPass(
+            project, document, "Slow test pass", psiFile, editor, new TextRange(0, document.getTextLength()), false, null) {
+            @Override
+            protected void collectInformationWithProgress(@NotNull ProgressIndicator progress) {
+              slowPassEntries.incrementAndGet();
+              ProgressIndicatorUtils.awaitWithCheckCanceled(releaseSlowPass);
+            }
+
+            @Override
+            protected void applyInformationWithProgress() {
+            }
+          };
+        }, new int[]{fastPassId}, null, false, -1);
+
+        try {
+          // The daemon skips the fast pass at the apply step while the editor is hidden.
+          EdtTestUtil.runInEdtAndWait(() -> {
+            fixture.configureByText(PlainTextFileType.INSTANCE, "text");
+            fixture.setActiveEditors();
+            JComponent editorComponent = TextEditorProvider.getInstance().getTextEditor(fixture.getEditor()).getComponent();
+            editorComponentRef.set(editorComponent);
+            ComponentUtil.forceMarkAsShowing(editorComponent, false);
+            assertFalse(UIUtil.isShowing(editorComponent), "test precondition: the editor must not be showing yet");
+            assertEquals(0, fastPassCollected.get(), "test precondition: the pass must not start before the active editors are cleared");
+          });
+          waitUntil(() -> slowPassEntries.get() > 0,
+                    "The slow pass must start after the visibility check for the fast pass");
+          assertEquals(1, fastPassCollected.get());
+          assertFalse(appliedAfterFirstPass.isDone(), "The fast pass must not apply while the editor is hidden");
+
+          // Wait for the queued update to process the probe before the first pass finishes.
+          Editor editor = fixture.getEditor();
+          Editor probeEditor = createEmbeddedEditor(fixture);
+          JComponent editorComponent = editorComponentRef.get();
+          EdtTestUtil.runInEdtAndWait(() -> {
+            ComponentUtil.forceMarkAsShowing(editorComponent, true);
+            assertTrue(UIUtil.isShowing(editorComponent), "test precondition: the editor must be showing now");
+            fixture.setActiveEditors(editor, probeEditor);
+          }, false);
+          waitUntil(() -> isForEditor(finished, probeEditor),
+                    "The queued update after the active editor change must run and process the probe editor");
+          assertEquals(1, fastPassCollected.get(), "The first pass must finish before the fast pass runs again");
+          assertEquals(1, slowPassEntries.get(), "The active editor change must keep the unfinished first pass");
+          assertFalse(isForEditor(canceled, editor), "The active editor change must not cancel the running pass");
+
+          // The skipped pass must run again without the autoreparse delay.
+          releaseSlowPass.complete(null);
+          waitUntil(appliedAfterFirstPass::isDone, "The fast pass must apply when the editor is visible");
+          assertTrue(appliedAfterFirstPass.join(), "The fast pass must apply after the first pass finishes");
+          assertEquals(2, fastPassCollected.get(), "The fast pass must collect again for the visible editor");
+          assertFalse(isForEditor(canceled, editor), "The first pass must not be canceled");
+        }
+        finally {
+          releaseSlowPass.complete(null);
+          JComponent editorComponent = editorComponentRef.get();
+          if (editorComponent != null) {
+            EdtTestUtil.runInEdtAndWait(() -> ComponentUtil.forceMarkAsShowing(editorComponent, false), false);
+          }
+        }
+      })));
   }
 }
