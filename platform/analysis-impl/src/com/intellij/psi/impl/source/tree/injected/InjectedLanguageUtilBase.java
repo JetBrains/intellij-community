@@ -492,6 +492,35 @@ public class InjectedLanguageUtilBase {
   }
 
   /**
+   * Removes {@code documentWindow}, whose reparse at a commit of {@code hostPsiFile} failed, from the cached injected documents,
+   * and keeps it as a replaced window (see {@link #addReplacedInjectedDocument}).
+   * So no lookup returns the stale tree of {@code injectedFile}, and the next lookup computes the injection again.
+   */
+  static void replaceFailedInjectedDocument(@NotNull PsiFile hostPsiFile, @NotNull DocumentWindow documentWindow, @NotNull PsiFile injectedFile) {
+    synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
+      removeCachedInjectedDocument(hostPsiFile, documentWindow);
+      addReplacedInjectedDocument(hostPsiFile, documentWindow, injectedFile);
+    }
+  }
+
+  /**
+   * Removes {@code documentWindow} from the cached and the detached injected documents of {@code hostPsiFile}.
+   * Call under {@link InjectedLanguageManagerImpl#ourInjectionPsiLock}.
+   */
+  private static void removeCachedInjectedDocument(@NotNull PsiFile hostPsiFile, @NotNull DocumentWindow documentWindow) {
+    List<DocumentWindow> injected = getCachedInjectedDocumentsIfAny(hostPsiFile);
+    for (int i = injected.size() - 1; i >= 0; i--) {
+      if (injected.get(i) == documentWindow) {
+        injected.remove(i);
+      }
+    }
+    Set<DocumentWindow> detached = hostPsiFile.getUserData(DETACHED_DOCS_KEY);
+    if (detached != null) {
+      detached.remove(documentWindow);
+    }
+  }
+
+  /**
    * Returns {@code true} when a new overlapping injection replaced {@code injectedFile}.
    * Such a file stays valid for its current readers, but a new injection lookup must not return it.
    */
@@ -580,17 +609,7 @@ public class InjectedLanguageUtilBase {
       for (PsiFile hostFile : ((AbstractFileViewProvider)viewProvider).getCachedPsiFiles()) {
         // modification of cachedInjectedDocuments must be under InjectedLanguageManagerImpl.ourInjectionPsiLock
         synchronized (InjectedLanguageManagerImpl.ourInjectionPsiLock) {
-          List<DocumentWindow> cachedInjectedDocuments = getCachedInjectedDocumentsIfAny(hostFile);
-          for (int i = cachedInjectedDocuments.size() - 1; i >= 0; i--) {
-            DocumentWindow cachedInjectedDocument = cachedInjectedDocuments.get(i);
-            if (cachedInjectedDocument == documentWindow) {
-              cachedInjectedDocuments.remove(i);
-            }
-          }
-          Set<DocumentWindow> detached = hostFile.getUserData(DETACHED_DOCS_KEY);
-          if (detached != null) {
-            detached.remove(documentWindow);
-          }
+          removeCachedInjectedDocument(hostFile, documentWindow);
         }
       }
     }
