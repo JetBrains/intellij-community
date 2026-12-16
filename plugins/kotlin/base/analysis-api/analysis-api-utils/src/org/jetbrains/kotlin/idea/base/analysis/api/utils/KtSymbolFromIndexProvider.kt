@@ -419,6 +419,9 @@ class KtSymbolFromIndexProvider(
         .filterIsInstance<KaCallableSymbol>() +
             resolveExtensionScopeWithTopLevelDeclarations.callables(nameFilter)
 
+    /**
+     * Important: currently, this function returns both regular extensions and companion extensions (like `companion fun Foo.bar() { ... }`).
+     */
     context(_: KaSession)
     fun getExtensionCallableSymbolsByName(
         name: Name,

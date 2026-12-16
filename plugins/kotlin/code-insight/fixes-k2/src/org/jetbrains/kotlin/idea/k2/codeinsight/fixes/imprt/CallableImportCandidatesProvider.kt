@@ -102,6 +102,8 @@ internal class CallableImportCandidatesProvider(
                     val receiverTypes = importContext.receiverTypes()
                     yieldAll(
                         indexProvider.getExtensionCallableSymbolsByName(name, receiverTypes) { acceptsKotlinCallable(it) }
+                            // a companion extension is not callable on a receiver value
+                            .filterNot { it.isCompanion }
                             .map { CallableImportCandidate.create(it) }
                     )
 

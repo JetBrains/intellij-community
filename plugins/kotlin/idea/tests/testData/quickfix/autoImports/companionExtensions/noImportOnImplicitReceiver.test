@@ -1,0 +1,20 @@
+// FILE: main.before.kt
+// "Import extension function 'Some.foo'" "false"
+// COMPILER_ARGUMENTS: -XXLanguage:+CompanionBlocks -XXLanguage:+CompanionExtensions
+// K2_ERROR: UNRESOLVED_REFERENCE
+// K2_AFTER_ERROR: UNRESOLVED_REFERENCE
+package test
+
+import dependency.Some
+
+fun Some.test() {
+    <caret>foo()
+}
+
+
+// FILE: dependency.kt
+package dependency
+
+class Some
+
+companion fun Some.foo() {}

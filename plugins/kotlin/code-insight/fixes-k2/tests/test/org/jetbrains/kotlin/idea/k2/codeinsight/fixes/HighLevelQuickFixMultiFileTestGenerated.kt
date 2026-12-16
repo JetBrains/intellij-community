@@ -160,6 +160,29 @@ abstract class HighLevelQuickFixMultiFileTestGenerated {
             }
         }
 
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+        @TestMetadata("../../../idea/tests/testData/quickfix/autoImports/companionExtensions")
+        class CompanionExtensions : AbstractHighLevelQuickFixMultiFileTest() {
+            @Test
+            @TestMetadata("noImportOnCallableReferenceToInstance.test")
+            fun testNoImportOnCallableReferenceToInstance() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/companionExtensions/noImportOnCallableReferenceToInstance.test")
+            }
+
+            @Test
+            @TestMetadata("noImportOnImplicitReceiver.test")
+            fun testNoImportOnImplicitReceiver() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/companionExtensions/noImportOnImplicitReceiver.test")
+            }
+
+            @Test
+            @TestMetadata("noImportOnInstance.test")
+            fun testNoImportOnInstance() {
+                runTest("../../../idea/tests/testData/quickfix/autoImports/companionExtensions/noImportOnInstance.test")
+            }
+        }
+
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
         @TestMetadata("../../../idea/tests/testData/quickfix/autoImports/innerClass")
         abstract class InnerClass {
