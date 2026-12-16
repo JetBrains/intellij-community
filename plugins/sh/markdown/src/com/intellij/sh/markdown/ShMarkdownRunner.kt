@@ -9,6 +9,7 @@ import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.utils.EelPathUtils
 import com.intellij.sh.ShBundle
 import com.intellij.sh.ShLanguage
+import com.intellij.sh.run.ShCommandShell
 import com.intellij.sh.run.ShCommandTitleUtil
 import com.intellij.sh.run.ShSelectedTerminalRunner
 import com.intellij.util.PathUtil
@@ -28,7 +29,7 @@ internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
     val fenceLanguage = context.fenceLanguage?.let(CodeFenceLanguageGuesser::languageOf)
     context.withWorkingDirectory(project) { directory ->
       project.service<ShMarkdownRunConfigurations>().edit(
-        command, toTerminalWorkingDirectory(project, directory), configurationName(context.sourceFileUrl, fenceLanguage), shellOf(fenceLanguage),
+        command, toTerminalWorkingDirectory(project, directory), configurationName(context.sourceFileUrl, fenceLanguage), ShCommandShell.of(fenceLanguage),
       )
     }
   }
@@ -39,7 +40,7 @@ internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
       val title = ShCommandTitleUtil.getTitle(command)
       val sourceFileUrl = context.sourceFileUrl
       val fenceLanguage = context.fenceLanguage?.let(CodeFenceLanguageGuesser::languageOf)
-      val shell = shellOf(fenceLanguage)
+      val shell = ShCommandShell.of(fenceLanguage)
       fun addConfiguration(workingDirectory: String) {
         project.service<ShMarkdownRunConfigurations>().add(command, workingDirectory, configurationName(sourceFileUrl, fenceLanguage), shell)
       }
@@ -73,9 +74,6 @@ internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
   }
 
   override fun title(): String = ShBundle.message("sh.markdown.runner.title")
-
-  /** A `bash`, `sh` or `zsh` code block runs in that shell. Another code block runs in the default shell. */
-  private fun shellOf(fenceLanguage: String?): String? = fenceLanguage?.lowercase()?.takeIf { it == "bash" || it == "sh" || it == "zsh" }
 
   private fun configurationName(sourceFileUrl: String, fenceLanguage: String?): @NlsSafe String {
     val fileName = PathUtil.getFileName(sourceFileUrl)
