@@ -262,7 +262,9 @@ abstract class FileEditorManagerEx : FileEditorManager(), ProjectFileEditorManag
   private fun requestOpen(request: EditorOpenRequest): CompletableFuture<FileEditorComposite> {
     return EditorOpenTracker.getInstance(project).launchEditorOpenFuture(submitContext()) {
       val composite = withContext(Dispatchers.EDT) {
-        require(request.file.isValid) { "file is not valid: ${request.file}" }
+        if (!request.file.isValid) {
+          return@withContext FileEditorComposite.EMPTY
+        }
         openBlocking(request.copy(waitForAvailability = false))
       }
       if (composite is EditorComposite) {
