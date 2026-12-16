@@ -7,6 +7,7 @@ import com.intellij.lang.ASTFactory
 import com.intellij.lang.ASTNode
 import com.intellij.lexer.Lexer
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IReparseableLeafElementType
 import org.jetbrains.annotations.ApiStatus
 
@@ -86,7 +87,7 @@ fun copyLeafWithText(leaf: ASTNode, newText: CharSequence): ASTNode? {
  * see [previousTokenTexts] and [nextTokenText].
  * If [check] accepts them, the result is [copyLeafWithText].
  *
- * A [check] is usually `canReplaceToken` of the syntax library with the rules of the language.
+ * A [check] is usually [canReplaceToken] with the rules of the language.
  * [suffixLookahead] must hold the chars that the lexer reads to find the end of the new token.
  */
 fun reparseLeafWithLexerCheck(
@@ -105,6 +106,41 @@ fun reparseLeafWithLexerCheck(
   val suffix = nextTokenText(leaf, suffixLookahead, tokenNode)
   if (!check(previousTokens, suffix)) return null
   return copyLeafWithText(leaf, newText)
+}
+
+/**
+ * Checks that [lexer] reads [newText] as one token of [tokenType] after the [previousTokens] and before the text [suffix].
+ * This is the check of [com.intellij.platform.syntax.util.lexer.canReplaceToken] for a lexer of the PSI API.
+ * See that function for the condition on the lexer and for the parameters.
+ * The two lexer APIs have no common type, so each has its own copy of this loop.
+ */
+fun canReplaceToken(
+  lexer: Lexer,
+  tokenType: IElementType,
+  previousTokens: List<CharSequence>,
+  newText: CharSequence,
+  suffix: CharSequence,
+): Boolean {
+  if (newText.isEmpty()) return false
+  val text = StringBuilder()
+  val previousStarts = IntArray(previousTokens.size)
+  for ((index, token) in previousTokens.withIndex()) {
+    previousStarts[index] = text.length
+    text.append(token)
+  }
+  val start = text.length
+  val end = start + newText.length
+  text.append(newText).append(suffix)
+  lexer.start(text)
+  while (true) {
+    val type = lexer.tokenType ?: return false
+    val tokenStart = lexer.tokenStart
+    val tokenEnd = lexer.tokenEnd
+    if (tokenStart > start) return false
+    if (previousStarts.any { tokenStart < it && tokenEnd > it }) return false
+    if (tokenStart == start) return type === tokenType && tokenEnd == end
+    lexer.advance()
+  }
 }
 
 /**
