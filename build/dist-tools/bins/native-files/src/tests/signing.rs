@@ -223,3 +223,67 @@ fn the_signing_options_come_together() {
     args[3] = format!("--signed-files={}", fixture.dir.join("darwin_aarch64.tar"));
     fixture.run("darwin_aarch64", &args).assert_error("is named twice");
 }
+
+/// The overlay holds the signed native entries of the jar under their names in the jar, and no other entry: no class, no
+/// Linux file, and no file with a signature of any signer.
+#[test]
+fn the_overlay_holds_the_signed_entries_of_the_jar() {
+    let fixture = Fixture::new(false);
+    let mut args = vec![
+        format!("--library={}", fixture.dir.join("jna-5.14.0.jar")),
+        format!("--overlay={}", fixture.dir.join("jna.overlay.zip")),
+    ];
+    args.extend(fixture.sign_args());
+    testkit::run_tool(run, &args).assert_success();
+
+    let with_suffix = |data: &[u8]| {
+        let mut signed = data.to_vec();
+        signed.extend(b" signed");
+        signed
+    };
+    let overlay = jarpack::Jar::open(&fixture.path("jna.overlay.zip")).unwrap();
+    let entries: Vec<(String, Vec<u8>)> = overlay
+        .entries()
+        .map(|entry| (entry.name.to_owned(), overlay.data(&entry).unwrap().into_owned()))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            (
+                "com/sun/jna/darwin-aarch64/libjnidispatch.jnilib".to_owned(),
+                with_suffix(&fixture.unsigned)
+            ),
+            (
+                "com/sun/jna/win32-x86-64/jnidispatch.dll".to_owned(),
+                with_suffix(&fixture.windows.unsigned)
+            ),
+        ]
+    );
+    assert_eq!(
+        fixture.signed_files(),
+        "com/sun/jna/darwin-aarch64/libjnidispatch.jnilib\ncom/sun/jna/win32-x86-64/jnidispatch.dll\n"
+    );
+    assert_eq!(fixture.client_runs().len(), 2);
+}
+
+/// A jar without a native entry to sign gives an empty overlay and an empty list, and the client does not run.
+#[test]
+fn a_jar_without_an_unsigned_native_entry_gives_an_empty_overlay() {
+    let fixture = Fixture::new(false);
+    write_jar(&fixture.path("plain-1.0.jar"), &[("org/plain/Plain.class", b"class")]);
+    let mut args = vec![
+        format!("--library={}", fixture.dir.join("plain-1.0.jar")),
+        format!("--overlay={}", fixture.dir.join("plain.overlay.zip")),
+    ];
+    args.extend(fixture.sign_args());
+    testkit::run_tool(run, &args).assert_success();
+    assert_eq!(jarpack::Jar::open(&fixture.path("plain.overlay.zip")).unwrap().entries().len(), 0);
+    assert_eq!(fixture.signed_files(), "");
+    assert_eq!(fixture.client_runs(), Vec::<String>::new());
+
+    let args = [
+        format!("--library={}", fixture.dir.join("plain-1.0.jar")),
+        format!("--overlay={}", fixture.dir.join("plain.overlay.zip")),
+    ];
+    testkit::run_tool(run, &args).assert_error("--sign-client");
+}

@@ -11,12 +11,15 @@
 //! native-files --library=<jar> --native-lib=<name> --platform=<HOST_PLATFORMS token>|all
 //!              [--tree=<dir> --metadata-file=<json>] [--archive=<tar>] [--skipped-file=<path>]
 //!              [--sign-client=<exe> --sign-options=<file> --sign-credentials=<file> --signed-files=<list>]
-//! native-files --check-signatures=<stamp> --sign-options=<file> (--signed=<tree or tar> --signed-files=<list>)...
+//! native-files --library=<jar> --overlay=<zip>
+//!              --sign-client=<exe> --sign-options=<file> --sign-credentials=<file> --signed-files=<list>
+//! native-files --check-signatures=<stamp> --sign-options=<file> (--signed=<tree, tar or zip> --signed-files=<list>)...
 //! ```
 //!
 //! With the four signing options, the tool signs the macOS and the Windows files of the selection that carry no
 //! signature with the signing client before it writes the outputs, so the tree, the inventory and the archive hold the
-//! signed bytes, see [`signing`]. The list names each file that it signed. The second form checks that each file of a
+//! signed bytes, see [`signing`]. The list names each file that it signed. The second form signs the native entries
+//! of a library jar that stay in the jar, and writes them into an overlay, see [`overlay`]. The third form checks that each file of a
 //! list carries a signature of the pinned certificate, and that each other signable file carries a signature, see
 //! [`check`].
 //!
@@ -25,6 +28,7 @@
 mod archive;
 mod check;
 mod options;
+mod overlay;
 mod signature;
 mod signing;
 mod skipped;
@@ -71,10 +75,19 @@ struct CheckRequest {
     signed: Vec<(PathBuf, PathBuf)>,
 }
 
-/// The two forms of the command line.
+/// The overlay of the signed native entries of a library jar.
+#[derive(Debug)]
+struct OverlayRequest {
+    library: PathBuf,
+    overlay: PathBuf,
+    signing: Signing,
+}
+
+/// The three forms of the command line.
 #[derive(Debug)]
 enum Mode {
     Write(Box<Request>),
+    Overlay(OverlayRequest),
     Check(CheckRequest),
 }
 
@@ -82,6 +95,7 @@ enum Mode {
 fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
     let result = parse_options(args).and_then(|mode| match mode {
         Mode::Write(request) => execute(&request),
+        Mode::Overlay(request) => overlay::write(&request.library, &request.overlay, &request.signing),
         Mode::Check(request) => check::check(&request.options, &request.signed, &request.stamp),
     });
     cli::exit_code(errors, result, 1)
@@ -115,6 +129,26 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mod
         }));
     }
     let library = PathBuf::from(options.require("--library")?);
+    if let Some(overlay) = options.take("--overlay")? {
+        let overlay = PathBuf::from(overlay);
+        let signing = Signing {
+            client: PathBuf::from(options.require("--sign-client")?),
+            options: PathBuf::from(options.require("--sign-options")?),
+            credentials: PathBuf::from(options.require("--sign-credentials")?),
+            signed_files: PathBuf::from(options.require("--signed-files")?),
+        };
+        options.finish()?;
+        let inputs = [&library, &signing.client, &signing.options, &signing.credentials];
+        for output in [&overlay, &signing.signed_files] {
+            if inputs.contains(&output) {
+                bail!("the output {} is an input", output.display());
+            }
+        }
+        if overlay == signing.signed_files {
+            bail!("the output {} is named twice", overlay.display());
+        }
+        return Ok(Mode::Overlay(OverlayRequest { library, overlay, signing }));
+    }
     let native_lib = options.require("--native-lib")?;
     let platform = options.require("--platform")?;
     let tree = options.take("--tree")?.map(PathBuf::from);

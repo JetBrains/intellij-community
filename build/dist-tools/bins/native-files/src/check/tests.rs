@@ -124,3 +124,35 @@ fn the_check_reads_an_archive_and_needs_an_output() {
     ];
     testkit::run_tool(run, &args).assert_error("one --signed-files list for each --signed output");
 }
+
+#[test]
+fn the_check_reads_an_overlay() {
+    let fixture = Fixture::new();
+    let overlay = fixture.dir.path().join("sqlite.overlay.zip");
+    let mut writer = jarpack::Writer::new(fs::File::create(&overlay).unwrap());
+    let signed = mach_o(MH_DYLIB, &MachOSignature::Cms(&mac_signature()));
+    writer
+        .add(
+            "org/sqlite/Mac/aarch64/libsqlitejdbc.dylib",
+            &signed,
+            crc32fast::hash(&signed),
+            false,
+        )
+        .unwrap();
+    let unsigned = pe(None);
+    writer
+        .add(
+            "org/sqlite/Windows/x86_64/sqlitejdbc.dll",
+            &unsigned,
+            crc32fast::hash(&unsigned),
+            false,
+        )
+        .unwrap();
+    writer.close().unwrap();
+    fixture
+        .check(&[("sqlite.overlay.zip", &["org/sqlite/Mac/aarch64/libsqlitejdbc.dylib"])])
+        .assert_error(&format!(
+            "{}/org/sqlite/Windows/x86_64/sqlitejdbc.dll: no signature",
+            fixture.dir.join("sqlite.overlay.zip")
+        ));
+}

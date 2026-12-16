@@ -385,6 +385,21 @@ fn parse_flag_file_reads_the_entry_rules_of_a_library_source() {
 }
 
 #[test]
+fn parse_flag_file_reads_the_overlay_of_a_library_source() {
+    let scratch = Scratch::new();
+    let spec = parse_recipe(
+        &scratch,
+        "output=out/a.jar\nlibrary=lib/b.jar\nskip=1=META-INF/B.SF\noverlay=sign/b.zip\nlibrary=lib/c.jar\nmodule=mod/a.jar\n",
+    )
+    .unwrap();
+    assert_eq!(spec.library_overlays.len(), 1);
+    assert_eq!(spec.library_overlays[0].source, 0);
+    assert!(spec.library_overlays[0].path.ends_with("sign/b.zip"));
+    let error = parse_recipe(&scratch, "output=out/a.jar\nmodule=mod/a.jar\noverlay=sign/b.zip\n").unwrap_err();
+    assert!(error.to_string().contains("must follow a `library=` line"), "{error}");
+}
+
+#[test]
 fn parse_flag_file_refuses_an_entry_rule_without_its_library() {
     let scratch = Scratch::new();
     for (name, lines, want) in [

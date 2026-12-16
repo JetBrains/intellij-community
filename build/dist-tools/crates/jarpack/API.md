@@ -110,6 +110,14 @@ A rule of a group of jars has one `id` on each jar of the group. The merge refus
 group has, as `LibraryEntryRenaming.checkAllRulesApplied` does. A group spans the jars of one recipe, so a rule on the
 separate `packed_deps` jars of a descriptor module must find its entry in each jar. That is stricter than `ij_plugin`.
 
+## Library overlays
+
+A `LibraryOverlay` of `MergeSpec::library_overlays` is the archive of the signed native entries of one library source,
+which the native files tool writes in the action `SignNativeFiles`. Each overlay entry replaces the bytes of the entry of
+the same name of that library jar. The entry keeps its place and the rules of its source. The merge refuses an overlay
+entry that the library jar does not hold, an overlay of a module output, two overlays of one source, and an
+overlay of the native library of the natives mode, whose native tree holds the signed files.
+
 ## Main jars
 
 `FlagFile::main_jar` states the merge of the main jar of a plugin. The candidates are no sources of the spec. The packer

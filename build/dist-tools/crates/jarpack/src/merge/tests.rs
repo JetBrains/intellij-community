@@ -9,7 +9,7 @@ use crate::tests::testjar::{
     module_source_with_manifest, module_source_with_manifest_text, pack, pack_error, raw, read_entry, rule_manifest, write_raw_jar,
     write_zip_jar,
 };
-use crate::{EntryFilter, EntryRule, MANIFEST_ENTRY_NAME, ManifestMode, MergeSpec, Source, duplicate_line};
+use crate::{EntryFilter, EntryRule, LibraryOverlay, MANIFEST_ENTRY_NAME, ManifestMode, MergeSpec, NativeSpec, Source, duplicate_line};
 
 fn spec(output: &str, sources: Vec<Source>) -> MergeSpec {
     MergeSpec {
@@ -960,4 +960,96 @@ fn an_entry_rule_that_cannot_apply_is_refused() {
         let error = pack_error(&refused);
         assert!(error.contains(want), "{name}: {error}");
     }
+}
+
+/// An overlay replaces the bytes of the entries of its library source, and only of that source. The entry keeps its
+/// place and the rules of its source.
+#[test]
+fn an_overlay_replaces_the_entries_of_its_library() {
+    let scratch = Scratch::new();
+    let library = write_zip_jar(
+        &scratch,
+        "sqlite.jar",
+        &[
+            entry("org/sqlite/Mac/libsqlitejdbc.dylib", "unsigned"),
+            entry("org/sqlite/JDBC.class", "class"),
+        ],
+    );
+    let other = write_zip_jar(&scratch, "other.jar", &[entry("org/sqlite/Mac/libsqlitejdbc.dylib", "other")]);
+    let overlay = write_zip_jar(
+        &scratch,
+        "sqlite.overlay.zip",
+        &[entry("org/sqlite/Mac/libsqlitejdbc.dylib", "signed")],
+    );
+    let (data, duplicates) = pack(
+        &scratch,
+        MergeSpec {
+            library_overlays: vec![LibraryOverlay { source: 0, path: overlay }],
+            ..spec("sqlite-out.jar", vec![Source::library(&library), Source::library(&other)])
+        },
+    );
+    assert_eq!(read_entry(&data, "org/sqlite/Mac/libsqlitejdbc.dylib"), "signed");
+    assert_eq!(read_entry(&data, "org/sqlite/JDBC.class"), "class");
+    assert_eq!(
+        duplicates,
+        ["org/sqlite/Mac/libsqlitejdbc.dylib"],
+        "the overlay changes no duplicate"
+    );
+    let plain = write_zip_jar(
+        &scratch,
+        "plain.jar",
+        &[
+            entry("org/sqlite/Mac/libsqlitejdbc.dylib", "unsigned"),
+            entry("org/sqlite/JDBC.class", "class"),
+        ],
+    );
+    let (expected, _) = pack(&scratch, spec("plain-out.jar", vec![Source::library(&plain)]));
+    let empty = write_zip_jar(&scratch, "empty.overlay.zip", &[]);
+    let (with_empty, _) = pack(
+        &scratch,
+        MergeSpec {
+            library_overlays: vec![LibraryOverlay { source: 0, path: empty }],
+            ..spec("empty-out.jar", vec![Source::library(&plain)])
+        },
+    );
+    assert_eq!(digest(&with_empty), digest(&expected), "an empty overlay changes no byte");
+}
+
+/// An overlay entry that its library jar does not hold fails the merge, and so does an overlay of the native library.
+#[test]
+fn an_overlay_that_cannot_apply_is_refused() {
+    let scratch = Scratch::new();
+    let library = write_zip_jar(&scratch, "lz4.jar", &[entry("net/jpountz/darwin/liblz4-java.dylib", "unsigned")]);
+    let stale = write_zip_jar(&scratch, "stale.zip", &[entry("net/jpountz/win32/liblz4-java.dll", "signed")]);
+    let error = pack_error(&MergeSpec {
+        library_overlays: vec![LibraryOverlay { source: 0, path: stale }],
+        ..spec(scratch.dir().join("stale.jar").to_str().unwrap(), vec![Source::library(&library)])
+    });
+    assert!(error.contains("liblz4-java.dll") && error.contains("has no entry"), "{error}");
+
+    let module = module_source(&scratch, "module.jar");
+    let overlay = write_zip_jar(&scratch, "module.zip", &[]);
+    let error = pack_error(&MergeSpec {
+        library_overlays: vec![LibraryOverlay { source: 0, path: overlay }],
+        ..spec(
+            scratch.dir().join("module-out.jar").to_str().unwrap(),
+            vec![Source::module(&module)],
+        )
+    });
+    assert!(error.contains("names no library source"), "{error}");
+
+    let jna = write_zip_jar(
+        &scratch,
+        "jna-5.jar",
+        &[entry("com/sun/jna/darwin-aarch64/libjnidispatch.jnilib", "native")],
+    );
+    let overlay = write_zip_jar(&scratch, "jna.zip", &[]);
+    let error = pack_error(&MergeSpec {
+        native: Some(NativeSpec {
+            lib_name: "jna".to_owned(),
+        }),
+        library_overlays: vec![LibraryOverlay { source: 0, path: overlay }],
+        ..spec(scratch.dir().join("jna-out.jar").to_str().unwrap(), vec![Source::library(&jna)])
+    });
+    assert!(error.contains("takes no overlay"), "{error}");
 }

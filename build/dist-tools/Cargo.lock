@@ -696,6 +696,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "cli",
+ "crc32fast",
  "filemeta",
  "flate2",
  "fscopy",

@@ -22,7 +22,7 @@ mod tests;
 
 pub use filters::{EntryFilter, MANIFEST_ENTRY_NAME, library_name_filter, module_output_name_filter};
 pub use flagfile::{FlagFile, MainJarMerge, MergeCandidate, parse_flag_file, resolve_path};
-pub use merge::{EntryRule, ManifestMode, MergeReport, MergeSpec, Source};
+pub use merge::{EntryRule, LibraryOverlay, ManifestMode, MergeReport, MergeSpec, Source};
 pub use natives::{NativeFile, NativeSpec, Target, native_entries, plan};
 pub use pack::duplicate_line;
 pub use reader::{Entry, Jar};

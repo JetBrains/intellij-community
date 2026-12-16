@@ -17,7 +17,7 @@ use anyhow::{Context as _, bail};
 use crate::options::SignOptions;
 use crate::signature::{self, State};
 
-/// Checks each signable file of each tree or `.tar` archive of `signed`, and writes each checked file into `stamp`.
+/// Checks each signable file of each tree, `.tar` archive or `.zip` overlay of `signed`, and writes each checked file into `stamp`.
 ///
 /// Each output comes with the list of the files that its run signed, see [`crate::signing::sign`]. A listed file must
 /// carry a signature of the pin of the options file `options`, and the stamp names the fingerprint. Each other signable
@@ -88,11 +88,17 @@ pub(crate) fn check(options: &Path, signed: &[(PathBuf, PathBuf)], stamp: &Path)
     fs::write(stamp, checked).with_context(|| stamp.display().to_string())
 }
 
-/// The regular files of a tree or of a `.tar` archive, each with its slash path, in path order.
+/// The regular files of a tree, of a `.tar` archive or of a `.zip` overlay, each with its slash path, in path order.
 fn files(output: &Path) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
     let mut files = Vec::new();
     if output.is_dir() {
         collect_tree(output, "", &mut files)?;
+    } else if output.extension().is_some_and(|extension| extension == "zip") {
+        let jar = jarpack::Jar::open(output)?;
+        for entry in jar.entries() {
+            let data = jar.data(&entry).with_context(|| output.display().to_string())?;
+            files.push((entry.name.to_owned(), data.into_owned()));
+        }
     } else {
         let at_output = || output.display().to_string();
         let mut archive = tar::Archive::new(File::open(output).with_context(at_output)?);

@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 cli.workspace = true
+# The CRC of an overlay entry, see `overlay.rs`.
+crc32fast.workspace = true
 filemeta.workspace = true
 flate2.workspace = true
 fscopy.workspace = true

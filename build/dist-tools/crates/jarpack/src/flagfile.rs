@@ -5,7 +5,7 @@ use std::path::{self, Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 
-use crate::merge::{EntryRule, MergeSpec, Source};
+use crate::merge::{EntryRule, LibraryOverlay, MergeSpec, Source};
 use crate::natives::NativeSpec;
 
 /// A parsed flag file: the jar to pack, and the span file of the run.
@@ -64,6 +64,9 @@ pub struct MergeCandidate {
 /// an [`EntryRule`] to that library source. The cut is at each `=`, so no part holds one. A `skip=` entry that ends
 /// with `/` skips each entry under that directory.
 ///
+/// `overlay=<path>` follows a `library=` line or a rule line of it, and states the [`LibraryOverlay`] of that library
+/// source.
+///
 /// `main-jar-layout=`, `merge-candidate=` and `unused-inputs-list=` state a [`MainJarMerge`].
 ///
 /// The parser takes only the forms that the Starlark rules and the recipe replay write:
@@ -107,6 +110,19 @@ pub fn parse_flag_file(path: &Path, base_dir: &Path) -> Result<FlagFile> {
         let Some(spec) = current.as_mut() else {
             bail!("`{line}` before any `output=`");
         };
+        if option == "overlay" {
+            let Some(source) = rule_source else {
+                bail!("`overlay=` must follow a `library=` line, got {line:?}");
+            };
+            if value.is_empty() {
+                bail!("`overlay=` states an empty path in {line:?}");
+            }
+            spec.library_overlays.push(LibraryOverlay {
+                source,
+                path: resolve(value)?,
+            });
+            continue;
+        }
         if option == "rename" || option == "skip" {
             let Some(source) = rule_source else {
                 bail!("`{option}=` must follow a `library=` line, got {line:?}");

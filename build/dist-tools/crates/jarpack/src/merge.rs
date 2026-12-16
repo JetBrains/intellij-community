@@ -168,6 +168,22 @@ pub struct MergeSpec {
     pub native: Option<NativeSpec>,
     /// The rules that rename or skip entries of the library sources, in recipe order. See [`EntryRule`].
     pub entry_rules: Vec<EntryRule>,
+    /// The overlays of the library sources, at most one per source. See [`LibraryOverlay`].
+    pub library_overlays: Vec<LibraryOverlay>,
+}
+
+/// The signed native entries of one library source: an archive whose entries replace the entries of the same name of
+/// that library jar. The native files tool writes it in the action `SignNativeFiles`.
+///
+/// The overlay changes the bytes of an entry and nothing else. The entry keeps its name, its place and its rules of the
+/// library source: a rule can rename or skip it, and an earlier source can win it. The merge refuses an overlay entry
+/// that the library jar does not hold, so a stale overlay fails.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LibraryOverlay {
+    /// The index of the library source in [`MergeSpec::sources`].
+    pub source: usize,
+    /// The archive of the signed entries.
+    pub path: PathBuf,
 }
 
 /// One rule of `packed_deps_entry_renaming` of `ij_plugin_module` on one library source: it renames the entry `entry`
@@ -286,6 +302,7 @@ impl MergeSpec {
             }
         }
         let mut applied: HashSet<&str> = HashSet::new();
+        let overlays = self.open_overlays()?;
 
         for (i, source) in self.sources.iter().enumerate() {
             let keep_manifest = source.keeps_manifest(self);
@@ -353,6 +370,10 @@ impl MergeSpec {
                 .map(|natives| &natives.reserved);
             let source_rules = rules.get(&i);
             let source_directory_rules = directory_rules.get(&i);
+            let overlay = overlays.get(&i);
+            if let Some(overlay) = overlay {
+                overlay.check_names(jar, path, output)?;
+            }
             for entry in jar.entries() {
                 // The filter judges the name in the source jar. A rule renames or skips the entry before every other
                 // check, so each other check reads the new name.
@@ -429,6 +450,13 @@ impl MergeSpec {
                     continue;
                 }
 
+                if let Some(overlay) = overlay
+                    && let Some(replacement) = overlay.entry(entry.name)
+                {
+                    let data = overlay.jar.data(&replacement).with_context(|| overlay.path.display().to_string())?;
+                    at_output(writer.add(name, &data, replacement.crc, true), output)?;
+                    continue;
+                }
                 let data = match manifest {
                     Some(data) => data,
                     None => jar.data(&entry)?,
@@ -508,6 +536,53 @@ impl MergeSpec {
 }
 
 impl MergeSpec {
+    /// Opens the archive of each [`LibraryOverlay`], with its entries by name, by the index of its library source.
+    fn open_overlays(&self) -> Result<HashMap<usize, OpenOverlay<'_>>> {
+        let mut result = HashMap::new();
+        for overlay in &self.library_overlays {
+            let Some(Source::Jar {
+                path: source,
+                filter: EntryFilter::Library,
+                ..
+            }) = self.sources.get(overlay.source)
+            else {
+                bail!(
+                    "{}: the overlay {} names no library source",
+                    self.output.display(),
+                    overlay.path.display()
+                );
+            };
+            if let Some(native) = &self.native
+                && self.native_source_index(native)? == overlay.source
+            {
+                bail!(
+                    "{}: the native library {} takes no overlay; its native tree holds the signed files",
+                    self.output.display(),
+                    source.display()
+                );
+            }
+            let jar = Jar::open(&overlay.path)?;
+            let names: HashMap<String, usize> = jar
+                .entries()
+                .enumerate()
+                .map(|(index, entry)| (entry.name.to_owned(), index))
+                .collect();
+            let opened = OpenOverlay {
+                path: &overlay.path,
+                jar,
+                names,
+            };
+            if result.insert(overlay.source, opened).is_some() {
+                bail!(
+                    "{}: two overlays for the library source {}",
+                    self.output.display(),
+                    source.display()
+                );
+            }
+        }
+        Ok(result)
+    }
+
     /// Refuses an entry rule that names no library source, renames an entry to its own name, renames a directory, or
     /// names an entry that another rule of the source names. A directory rule names each entry under its directory.
     /// A natives jar takes no rule, because its native names are reserved by name.
@@ -576,6 +651,35 @@ impl MergeSpec {
             }
         }
         Ok(())
+    }
+}
+
+/// An opened [`LibraryOverlay`]: its archive and the index of each entry by its name.
+struct OpenOverlay<'a> {
+    path: &'a Path,
+    jar: Jar,
+    names: HashMap<String, usize>,
+}
+
+impl OpenOverlay<'_> {
+    /// Refuses an overlay entry that the library jar `jar` at `path` does not hold, so a stale overlay fails.
+    fn check_names(&self, jar: &Jar, path: &Path, output: &Path) -> Result<()> {
+        let names: HashSet<&str> = jar.entries().map(|entry| entry.name).collect();
+        if let Some(first) = self.names.keys().filter(|name| !names.contains(name.as_str())).min() {
+            bail!(
+                "{}: the overlay {} holds {first}, and the library jar {} has no entry of that name",
+                output.display(),
+                self.path.display(),
+                path.display()
+            );
+        }
+        Ok(())
+    }
+
+    /// The overlay entry `name`, or `None`.
+    fn entry(&self, name: &str) -> Option<crate::reader::Entry<'_>> {
+        let index = *self.names.get(name)?;
+        self.jar.entries().nth(index)
     }
 }
 
