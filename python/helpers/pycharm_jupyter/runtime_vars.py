@@ -33,6 +33,10 @@ from debugpy._vendored.pydevd._pydevd_bundle.pydevd_constants import (
 from pycharm_tables.pydevd_tables import exec_image_table_command
 
 _GROUP_EXPRESSION_PREFIX = "__jupyter_debug_group__:"
+_TYPE_RENDERER_ID_PREFIX = "typeRendererId: "
+_USER_TYPE_RENDERERS_ATTR = "pycharm_user_type_renderers"
+_RENDERER_NEW_LINE = "@_@NEW_LINE_CHAR@_@"
+_RENDERER_TAB = "@_@TAB_CHAR@_@"
 _HIDDEN_TYPES = ("function", "type", "classobj", "module", "typing")
 _VARIABLE_PRESENTATION = {
     DAPGrouper.SCOPE_SPECIAL_VARS: "group",
@@ -158,6 +162,117 @@ def image_load_chunk_table_command(command_text):
         pass
 
 
+def set_user_type_renderers(message):
+    """Store the user type renderers of the IDE (the SetUserTypeRenderersCommand message) in the IPython shell."""
+    try:
+        setattr(get_ipython(), _USER_TYPE_RENDERERS_ATTR, _parse_user_type_renderers(message))
+    except Exception:
+        pass
+
+
+class _UserTypeRenderer(object):
+    def __init__(self, to_type, type_canonical_import_path, type_qualified_name, type_src_file,
+                 module_root_has_one_type_with_same_name, is_default_value, expression):
+        self.to_type = to_type
+        self.type_canonical_import_path = type_canonical_import_path
+        self.type_qualified_name = type_qualified_name
+        self.type_src_file = type_src_file
+        self.module_root_has_one_type_with_same_name = module_root_has_one_type_with_same_name
+        self.is_default_value = is_default_value
+        self.expression = expression if expression != "" else '""'
+
+    def render_value(self, val):
+        """Return the string of the renderer expression for `self` = `val`, or None for the default value."""
+        if self.is_default_value:
+            return None
+        try:
+            result = eval(self.expression, {"self": val}, {"self": val})
+        except Exception as e:
+            return "Unable to evaluate: %s" % (e,)
+        try:
+            return str(result)
+        except Exception:
+            try:
+                return repr(result)
+            except Exception:
+                return "Unable to get repr for %s" % (result.__class__,)
+
+
+def _convert_renderer_expression(expression):
+    return expression.replace(_RENDERER_NEW_LINE, "\n").replace(_RENDERER_TAB, "\t").strip()
+
+
+def _parse_user_type_renderers(message):
+    """
+    Parse the message of SetUserTypeRenderersCommand: a header, then for each renderer its field count and fields.
+    Return a dict from the simple type name to its renderers, as pydevd does.
+    """
+    sequence = message.split("\t")[1:]
+    renderers = {}
+    index = 0
+    while index < len(sequence):
+        size = int(sequence[index])
+        index += 1
+        fields = sequence[index:index + size]
+        index += size
+
+        renderer = _UserTypeRenderer(
+            to_type=_convert_renderer_expression(fields[0]),
+            type_canonical_import_path=_convert_renderer_expression(fields[1]),
+            type_qualified_name=_convert_renderer_expression(fields[2]),
+            type_src_file=_convert_renderer_expression(fields[3]),
+            module_root_has_one_type_with_same_name=bool(int(fields[4])),
+            is_default_value=bool(int(fields[5])),
+            expression=_convert_renderer_expression(fields[6]),
+        )
+        type_components = renderer.type_canonical_import_path.split(".")
+        if len(type_components) >= 2:
+            renderers.setdefault(type_components[-1], []).append(renderer)
+    return renderers
+
+
+def _find_user_type_renderer(val):
+    """Return the renderer for the class of `val` with the matching order of pydevd, or None."""
+    try:
+        renderers = getattr(get_ipython(), _USER_TYPE_RENDERERS_ATTR, None)
+        if not renderers:
+            return None
+        cls = val.__class__
+        candidates = renderers.get(cls.__name__)
+        if not candidates:
+            return None
+
+        module_name = cls.__module__
+        qualified_name = module_name + "." + cls.__name__
+        if module_name == int.__module__:
+            for renderer in candidates:
+                if renderer.type_canonical_import_path == qualified_name:
+                    return renderer
+            return None
+
+        try:
+            src_file = inspect.getfile(cls)
+        except Exception:
+            src_file = None
+        if src_file:
+            for renderer in candidates:
+                if renderer.type_src_file == src_file:
+                    return renderer
+
+        for renderer in candidates:
+            if renderer.type_qualified_name == qualified_name:
+                return renderer
+
+        module_root = module_name.split(".")[0]
+        for renderer in candidates:
+            if renderer.module_root_has_one_type_with_same_name and \
+                    renderer.type_canonical_import_path.split(".")[0] == module_root:
+                return renderer
+    except Exception:
+        pass
+    return None
+
+
 def _convert_variable_to_dap_dict(val, name, evaluate_full_value=True, context=None):
     """
     Convert a Python value to a DAP Variable dict.
@@ -187,6 +302,14 @@ def _convert_variable_to_dap_dict(val, name, evaluate_full_value=True, context=N
 
     # Add shape/dtype attributes (mirrors pydevd_suspended_frames.py:70-82)
     attributes = []
+
+    renderer = _find_user_type_renderer(val)
+    if renderer is not None:
+        rendered_value = renderer.render_value(val)
+        if rendered_value is not None:
+            var_data["value"] = rendered_value
+        # The IDE takes the custom children and the "Configure" link of the renderer from this id.
+        attributes.append(_TYPE_RENDERER_ID_PREFIX + renderer.to_type)
 
     is_raw_string = type_name in ("str", "bytes", "bytearray")
     if is_raw_string:
