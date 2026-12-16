@@ -22,6 +22,7 @@ import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.isFocusAncestor
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.ide.productMode.IdeProductMode
@@ -51,6 +52,7 @@ import com.intellij.terminal.frontend.view.impl.dnd.TerminalViewDropHandler
 import com.intellij.terminal.frontend.view.inlineCompletion.TerminalInlineCompletionController
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAhead
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAheadOutputModelControllerV2
+import com.intellij.terminal.frontend.view.typeahead.v3.TerminalTypeAheadOutputModelControllerV3
 import com.intellij.terminal.refreshVfsOnFocusChange
 import com.intellij.ui.components.JBLayeredPane
 import com.intellij.ui.components.panels.ListLayout
@@ -563,8 +565,10 @@ class TerminalViewImpl(
     shellIntegrationDeferred: Deferred<TerminalShellIntegration>,
     coroutineScope: CoroutineScope,
   ): TerminalOutputModelController {
-    // Type-ahead is disabled in the monolith, so the plain controller is enough there.
-    return if (IdeProductMode.isMonolith) {
+    return if (RegistryManager.getInstance().get("terminal.type.ahead.v3").asBoolean()) {
+      TerminalTypeAheadOutputModelControllerV3(project, outputModel, coroutineScope)
+    }
+    else if (IdeProductMode.isMonolith) {
       TerminalOutputModelControllerImpl(project, outputModel)
     }
     else {

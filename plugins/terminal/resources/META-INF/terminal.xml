@@ -62,8 +62,8 @@
                   May not work 100% reliably as it uses heuristics to determine when command is finished."/>
     <registryKey key="terminal.new.ui.completion.popup" defaultValue="true"
                  description="Whether popup-based command completion feature is enabled in the Reworked Terminal"/>
-    <registryKey key="terminal.type.ahead.v2" defaultValue="true"
-                 description="Whether to use the new experimental terminal type-ahead implementation"/>
+    <registryKey key="terminal.type.ahead.v3" defaultValue="false"
+                 description="Use the experimental V3 type-ahead implementation in new terminal tabs"/>
     <registryKey key="terminal.generic.hyperlinks" defaultValue="true"
                  description="Show generic file hyperlinks in the reworked terminal. Such hyperlinks are highlighted on mouse hover.
                   Open a new terminal after enabling this option to take effect."/>
