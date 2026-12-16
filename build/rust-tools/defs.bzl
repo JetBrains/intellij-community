@@ -837,12 +837,21 @@ def _rust_tool_targets(
 
 _COMPILATION_MODE = "//command_line_option:compilation_mode"
 _EXTRA_RUSTC_FLAGS = str(Label("@rules_rust//rust/settings:extra_rustc_flags"))
+_FEATURES = "//command_line_option:features"
+
+# The features of the cc toolchain that select the static MSVC C runtime for a configuration. The patch of rules_rust
+# `rules_rust-msvc-crt-transition.patch` then gives each crate of it `-Ctarget-feature=+crt-static`.
+_STATIC_MSVC_CRT_FEATURES = ["static_link_msvcrt", "-dynamic_link_msvcrt"]
 
 def _optimized_transition_impl(settings, attr):
+    features = settings[_FEATURES]
+    if attr.static_msvc_crt and attr.platform and attr.platform.name.endswith("-windows-msvc"):
+        features = features + [feature for feature in _STATIC_MSVC_CRT_FEATURES if feature not in features]
     return {
         _COMPILATION_MODE: "opt",
         _PLATFORMS: [str(attr.platform)] if attr.platform else settings[_PLATFORMS],
         _EXTRA_RUSTC_FLAGS: without_optimized_test_rustc_flags(settings[_EXTRA_RUSTC_FLAGS]),
+        _FEATURES: features,
     }
 
 # A shipped binary is always optimized. `bazel run` and a lane's runfiles build in fastbuild, which for Rust is
@@ -851,8 +860,8 @@ def _optimized_transition_impl(settings, attr):
 # flags of that test, so it builds as it does outside the test.
 _optimized_transition = transition(
     implementation = _optimized_transition_impl,
-    inputs = [_PLATFORMS, _EXTRA_RUSTC_FLAGS],
-    outputs = [_COMPILATION_MODE, _PLATFORMS, _EXTRA_RUSTC_FLAGS],
+    inputs = [_PLATFORMS, _EXTRA_RUSTC_FLAGS, _FEATURES],
+    outputs = [_COMPILATION_MODE, _PLATFORMS, _EXTRA_RUSTC_FLAGS, _FEATURES],
 )
 
 def _optimized_binary_impl(ctx):
@@ -885,6 +894,10 @@ optimized_binary = rule(
                   "so that a wrapper runs the binary under its own name. When unset, the file is `<name>`.",
         ),
         "platform": attr.label(doc = "The platform to build for; the host's when unset."),
+        "static_msvc_crt": attr.bool(
+            doc = "Links the MSVC C runtime statically when `platform` is a Windows MSVC platform, so the binary needs " +
+                  "no Visual C++ Redistributable on the machine that runs it.",
+        ),
         "_allowlist_function_transition": attr.label(
             default = "@bazel_tools//tools/allowlists/function_transition_allowlist",
         ),
