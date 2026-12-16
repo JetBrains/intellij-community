@@ -3,12 +3,17 @@ package com.intellij.java.structuralsearch.inspection;
 
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.codeHighlighting.HighlightDisplayLevel;
+import com.intellij.codeInsight.daemon.HighlightDisplayKey;
 import com.intellij.codeInsight.daemon.impl.DaemonProgressIndicator;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.InspectionEngine;
+import com.intellij.codeInspection.InspectionProfile;
+import com.intellij.codeInspection.ProblemDescriptor;
 import com.intellij.codeInspection.RedundantSuppressInspection;
 import com.intellij.codeInspection.ex.GlobalInspectionToolWrapper;
 import com.intellij.codeInspection.ex.InspectionProfileImpl;
+import com.intellij.codeInspection.ex.InspectionProfileKt;
+import com.intellij.codeInspection.ex.InspectionProfileWrapper;
 import com.intellij.codeInspection.ex.InspectionToolWrapper;
 import com.intellij.codeInspection.ex.LocalInspectionToolWrapper;
 import com.intellij.codeInspection.ex.ToolsImpl;
@@ -43,12 +48,15 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static com.intellij.java.structuralsearch.inspection.SsBasedInspectionFixtureKt.ssBasedInspectionFixture;
 import static com.intellij.java.structuralsearch.inspection.SsBasedInspectionFixtureKt.ssBasedInspectionProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @TestApplication
@@ -135,6 +143,74 @@ public class SSBasedInspectionTest {
   @Test
   public void testDeclaration() {
     doTest("int i;", "int declaration");
+  }
+
+  @Test
+  public void testCustomProfileOfFile() {
+    LightJavaCodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
+    Project project = myFixture.getProject();
+    SearchConfiguration configuration = createIntDeclarationConfiguration();
+    InspectionProfileImpl customProfile = InspectionsKt.runInInitMode(
+      () -> InspectionProfileKt.createSimple("custom", project, List.of(new LocalInspectionToolWrapper(new SSBasedInspection()))));
+    try {
+      StructuralSearchProfileActionProvider.createNewInspection(configuration, project, customProfile);
+      SSBasedInspection inspection = SSBasedInspection.getStructuralSearchInspection(customProfile);
+      PsiFile file = myFixture.configureByText("CustomProfileOfFile.java", "class CustomProfileOfFile { int i; }");
+
+      assertEquals(List.of(), findProblems(inspection, file));
+      InspectionProfileWrapper.runWithCustomInspectionWrapper(
+        file, profile -> new InspectionProfileWrapper(customProfile),
+        () -> assertEquals(List.of("int declaration"), findProblems(inspection, file)));
+    }
+    finally {
+      customProfile.cleanup(project);
+      HighlightDisplayKey.unregister(configuration.getUuid());
+    }
+  }
+
+  @Test
+  public void testCustomProfileOfFileOfOtherKind() {
+    LightJavaCodeInsightTestFixture myFixture = inspectionFixture.get().getFixture();
+    Project project = myFixture.getProject();
+    SearchConfiguration configuration = createIntDeclarationConfiguration();
+    InspectionProfileImpl projectProfile = InspectionProfileManager.getInstance(project).getCurrentProfile();
+    StructuralSearchProfileActionProvider.createNewInspection(configuration, project, projectProfile);
+    SSBasedInspection inspection = SSBasedInspection.getStructuralSearchInspection(projectProfile);
+    PsiFile file = myFixture.configureByText("CustomProfileOfFileOfOtherKind.java", "class CustomProfileOfFileOfOtherKind { int i; }");
+    InspectionProfile otherProfile = (InspectionProfile)Proxy.newProxyInstance(
+      InspectionProfile.class.getClassLoader(), new Class<?>[]{InspectionProfile.class}, (proxy, method, args) -> {
+        throw new UnsupportedOperationException(method.getName());
+      });
+
+    InspectionProfileWrapper.runWithCustomInspectionWrapper(
+      file, profile -> new InspectionProfileWrapper(otherProfile, InspectionProfileManager.getInstance(project)),
+      () -> assertEquals(List.of("int declaration"), findProblems(inspection, file)));
+  }
+
+  private static SearchConfiguration createIntDeclarationConfiguration() {
+    SearchConfiguration configuration = new SearchConfiguration();
+    configuration.setName("int declaration");
+    MatchOptions matchOptions = configuration.getMatchOptions();
+    matchOptions.setFileType(JavaFileType.INSTANCE);
+    matchOptions.fillSearchCriteria("int i;");
+    return configuration;
+  }
+
+  private static List<String> findProblems(SSBasedInspection inspection, PsiFile file) {
+    List<LocalInspectionToolWrapper> wrappers = new ArrayList<>();
+    wrappers.add(new LocalInspectionToolWrapper(inspection));
+    wrappers.addAll(inspection.getChildren());
+    Map<LocalInspectionToolWrapper, List<ProblemDescriptor>> problems = ProgressManager.getInstance().runProcess(
+      () -> ReadAction.computeBlocking(() -> InspectionEngine.inspectEx(
+        wrappers, file, file.getTextRange(), file.getTextRange(), true, false, true, PairProcessor.alwaysTrue())),
+      new DaemonProgressIndicator());
+    List<String> descriptions = new ArrayList<>();
+    for (List<ProblemDescriptor> descriptors : problems.values()) {
+      for (ProblemDescriptor descriptor : descriptors) {
+        descriptions.add(descriptor.getDescriptionTemplate());
+      }
+    }
+    return descriptions;
   }
 
   @Test
