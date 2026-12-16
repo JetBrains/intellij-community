@@ -9,6 +9,7 @@ scrambling require both component layouts in one process.
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@community//build:project_model_manifest.bzl", "write_project_model_manifest")
 load("//build:host_platforms.bzl", "platform_parts")
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":dist_archive_tree.bzl", "DistArchiveTreeInfo")
 load(":dist_content.bzl", "DistPlatformPayloadInfo")
 load(":dist_plugin_descriptor.bzl", "dist_stamp_class_consumer_transition")
@@ -778,6 +779,8 @@ def _check_class_files(ctx, home):
         outputs = [checked],
         mnemonic = "DistCheckClassFiles",
         progress_message = "Checking the class files of %{label}",
+        # The home holds the identity files of the product, and they state the installer stamps.
+        execution_requirements = installer_stamps_execution_requirements(ctx),
     )
     return [checked]
 
@@ -994,5 +997,5 @@ every product of one stamp class.""",
                   "A tree can be empty, and a link in a tree fails. A destination can have one replacement only. A local " +
                   "launch refuses the attribute.",
         ),
-    } | _TRACE_SPANS_ATTR,
+    } | _TRACE_SPANS_ATTR | INSTALLER_STAMPS_ATTRS,
 )
