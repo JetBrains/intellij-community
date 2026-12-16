@@ -7,6 +7,7 @@ import com.intellij.ide.plugins.newui.PluginModelAsyncOperationsExecutor
 import com.intellij.ide.plugins.newui.getListPluginComponentCustomizer
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.impl.ActionButton
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.ui.ComponentUtil
@@ -54,10 +55,6 @@ internal class UnifiedPluginRowEventHandler(
         }
         showPopup(row, event)
         event.consume()
-      }
-      else if (onRowActivated != null && SwingUtilities.isLeftMouseButton(event) &&
-               !event.isShiftDown && !isPluginRowToggleSelectionEvent(event)) {
-        occurrences[row]?.let(onRowActivated)
       }
     }
 
@@ -451,7 +448,7 @@ internal fun isPluginRowToggleSelectionEvent(event: MouseEvent, isMac: Boolean =
 }
 
 internal fun isPluginRowActionControl(component: Component): Boolean {
-  return component is AbstractButton || ComponentUtil.getParentOfType(AbstractButton::class.java, component) != null
+  return component is ActionButton || component is AbstractButton || ComponentUtil.getParentOfType(AbstractButton::class.java, component) != null
 }
 
 private val LOG = logger<UnifiedPluginRowEventHandler>()

@@ -154,6 +154,7 @@ class ListPluginComponent private constructor(
   private val myPluginIconScale: Float,
   private val myUseUnifiedRowLayout: Boolean,
   private val myUseCompactUnifiedRowLayout: Boolean,
+  leadingAction: JComponent?,
   @Suppress("UNUSED_PARAMETER") constructorMarker: Unit,
 ) : SelectablePanel() {
   internal constructor(
@@ -192,6 +193,7 @@ class ListPluginComponent private constructor(
     pluginIconScale,
     unifiedRowLayout,
     compactUnifiedRowLayout,
+    null,
     Unit,
   )
 
@@ -214,6 +216,7 @@ class ListPluginComponent private constructor(
     pluginIconScale: Float = 1.0f,
     unifiedRowLayout: Boolean = false,
     compactUnifiedRowLayout: Boolean = false,
+    leadingAction: JComponent? = null,
   ) : this(
     pluginModelFacade,
     pluginUiModel,
@@ -233,6 +236,7 @@ class ListPluginComponent private constructor(
     pluginIconScale,
     unifiedRowLayout,
     compactUnifiedRowLayout,
+    leadingAction,
     Unit,
   )
 
@@ -344,6 +348,7 @@ class ListPluginComponent private constructor(
     myLayout.setNameComponent(myNameComponent)
 
     createTag()
+    leadingAction?.let(myLayout::addButtonComponent)
 
     if (myIsAvailable) {
       createButtons(listModel.installedModels.get(pluginId), pluginInstallationState)

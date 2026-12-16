@@ -327,7 +327,7 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
         LegacyPluginRowFactory(
           host, listModel, searchListener,
           onSelectionChanged = {},
-          onRowActivated = { occurrenceId -> view.openBundleMemberDetails(occurrenceId) },
+          onRowActivated = { occurrenceId, fromMouse -> view.openBundleMemberDetails(occurrenceId, fromMouse) },
         )
       },
     )

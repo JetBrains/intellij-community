@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.plugins.unified
 
+import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.plugins.ListPluginModel
 import com.intellij.ide.plugins.PluginsGroupType
@@ -11,9 +12,20 @@ import com.intellij.ide.plugins.newui.PluginProgressState
 import com.intellij.ide.plugins.newui.PluginRowInput
 import com.intellij.ide.plugins.newui.PluginRowRenderKey
 import com.intellij.ide.plugins.newui.PluginsGroup
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionToolbar
+import com.intellij.openapi.actionSystem.impl.ActionButton
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.ui.components.labels.LinkListener
+import com.intellij.ui.hover.HoverListener
 import com.intellij.util.concurrency.annotations.RequiresEdt
+import com.intellij.util.ui.EmptyIcon
+import com.intellij.util.ui.JBUI
 import org.jetbrains.annotations.Nls
+import java.awt.Component
+import java.awt.event.FocusAdapter
+import java.awt.event.FocusEvent
+import java.awt.event.MouseEvent
 import javax.swing.JComponent
 
 internal class LegacyPluginRowFactory @RequiresEdt constructor(
@@ -24,7 +36,7 @@ internal class LegacyPluginRowFactory @RequiresEdt constructor(
   onKeyboardNavigation: ((PluginOccurrenceId) -> Unit)? = null,
   onSelectAllRequested: ((PluginOccurrenceId) -> Unit)? = null,
   onKeyboardControlFocus: ((JComponent) -> Unit)? = null,
-  onRowActivated: ((PluginOccurrenceId) -> Unit)? = null,
+  private val onRowActivated: ((occurrenceId: PluginOccurrenceId, fromMouse: Boolean) -> Unit)? = null,
 ) : PluginRowFactory {
   private val sectionContexts = HashMap<PluginSectionId, SectionContext>()
   private val eventHandler = UnifiedPluginRowEventHandler(
@@ -32,7 +44,7 @@ internal class LegacyPluginRowFactory @RequiresEdt constructor(
     onKeyboardNavigation,
     onSelectAllRequested,
     onKeyboardControlFocus,
-    onRowActivated,
+    onRowActivated?.let { openDetails -> { occurrenceId -> openDetails(occurrenceId, false) } },
   )
 
   @RequiresEdt
@@ -55,6 +67,18 @@ internal class LegacyPluginRowFactory @RequiresEdt constructor(
       "Section ${occurrenceId.sectionId} must be prepared before creating rows"
     }
     val model = requireNotNull(item.modelHandle) { "Plugin ${item.pluginId} has no model handle" }.model
+    val detailsButton = onRowActivated?.let { openDetails ->
+      val label = IdeBundle.message("plugin.bundles.member.view.details", model.name ?: model.pluginId.idString)
+      val action = DumbAwareAction.create(label, EmptyIcon.ICON_16) { event ->
+        val fromMouse = (event.inputEvent as? MouseEvent)?.id == MouseEvent.MOUSE_RELEASED
+        openDetails(occurrenceId, fromMouse)
+      }
+      ActionButton(action, null, ActionPlaces.UNKNOWN, ActionToolbar.DEFAULT_MINIMUM_BUTTON_SIZE).apply {
+        isFocusable = true
+        isRequestFocusEnabled = false
+        accessibleContext.accessibleName = label
+      }
+    }
     val component = host.createRow(
       model,
       context.group,
@@ -63,7 +87,9 @@ internal class LegacyPluginRowFactory @RequiresEdt constructor(
       context.presentation.marketplace,
       renderKey as PluginRowRenderKey,
       registerInstallingWithoutGroup = occurrenceId.sectionId == PluginSectionId.Installing,
+      leadingAction = detailsButton,
     )
+    detailsButton?.let { showDetailsButtonOnHover(component, it) }
     component.isFocusable = true
     try {
       eventHandler.register(occurrenceId, component)
@@ -73,6 +99,44 @@ internal class LegacyPluginRowFactory @RequiresEdt constructor(
       throw t
     }
     return LegacyPluginRow(component, eventHandler, host)
+  }
+
+  private fun showDetailsButtonOnHover(row: ListPluginComponent, button: ActionButton) {
+    val emptyBorder = JBUI.Borders.empty()
+    val focusBorder = createUnifiedPluginFocusBorder(button, emptyBorder, JBUI.emptyInsets(), JBUI.scale(8))
+    var hovered = false
+    var focused = false
+
+    fun updatePresentation() {
+      button.presentation.icon = if (hovered || focused) AllIcons.Actions.Show else EmptyIcon.ICON_16
+      button.border = if (focused) focusBorder else emptyBorder
+    }
+
+    object : HoverListener() {
+      override fun mouseEntered(component: Component, x: Int, y: Int) {
+        hovered = true
+        updatePresentation()
+      }
+
+      override fun mouseMoved(component: Component, x: Int, y: Int) = Unit
+
+      override fun mouseExited(component: Component) {
+        hovered = false
+        updatePresentation()
+      }
+    }.addTo(row)
+    button.addFocusListener(object : FocusAdapter() {
+      override fun focusGained(event: FocusEvent) {
+        focused = true
+        updatePresentation()
+      }
+
+      override fun focusLost(event: FocusEvent) {
+        focused = false
+        updatePresentation()
+      }
+    })
+    updatePresentation()
   }
 
   @RequiresEdt

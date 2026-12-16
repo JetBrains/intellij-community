@@ -105,7 +105,9 @@ import com.intellij.ui.ComponentUtil
 import com.intellij.ui.SearchTextField
 import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.SearchFieldWithExtension
+import com.intellij.ui.hover.HoverListener
 import com.intellij.ui.popup.list.SelectablePanel
+import com.intellij.util.ui.EmptyIcon
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.withForcedRespectIsShowingClientProperty
@@ -142,6 +144,7 @@ import java.awt.Window
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
 import java.awt.event.FocusEvent
+import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
@@ -2016,9 +2019,6 @@ internal class UnifiedPluginsPageSessionTest {
       cards.doLayout()
       overview.doLayout()
       overview.viewport.doLayout()
-      overview.viewport.viewPosition = Point(0, JBUI.scale(28))
-      val position = overview.viewport.viewPosition
-      assertThat(position.y).isPositive()
 
       fun backLink() = componentsOfType(cards, ActionLink::class.java).single { it.text == "Back to Navigation bundle" }
       suspend fun assertPluginDetails(id: PluginId) {
@@ -2030,20 +2030,80 @@ internal class UnifiedPluginsPageSessionTest {
         }
       }
 
+      val press = MouseEvent(includedRow, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON1)
+      includedRow.mouseListeners.forEach { it.mousePressed(press) }
       val click = MouseEvent(includedRow, MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON1)
       includedRow.mouseListeners.forEach { it.mouseClicked(click) }
+      assertThat(includedRow.getSelection()).isEqualTo(SelectionType.SELECTION)
+      assertThat(overview.isVisible).isTrue()
+
+      fun detailsButton(row: ListPluginComponent) = componentsOfType(row, ActionButton::class.java).single()
+      val includedDetails = detailsButton(includedRow)
+      assertThat(includedDetails.isFocusable).isTrue()
+      assertThat(includedDetails.isOpaque).isFalse()
+      assertThat(includedDetails.accessibleContext.accessibleName).isEqualTo("View details for Included Plugin")
+      val recommendedDetails = detailsButton(recommendedRow)
+      assertThat(recommendedDetails.accessibleContext.accessibleName).isEqualTo("View details for Recommended Plugin")
+      val buttonSize = includedDetails.preferredSize
+      val idleBorder = includedDetails.border
+      assertThat(includedDetails.presentation.icon).isSameAs(EmptyIcon.ICON_16)
+      val hover = HoverListener.getAll(includedRow).single()
+      hover.mouseEntered(includedRow, 1, 1)
+      assertThat(includedDetails.presentation.icon).isSameAs(AllIcons.Actions.Show)
+      assertThat(includedDetails.preferredSize).isEqualTo(buttonSize)
+      assertThat(recommendedDetails.presentation.icon).isSameAs(EmptyIcon.ICON_16)
+      hover.mouseExited(includedRow)
+      assertThat(includedDetails.presentation.icon).isSameAs(EmptyIcon.ICON_16)
+      val gained = FocusEvent(includedDetails, FocusEvent.FOCUS_GAINED, false, null, FocusEvent.Cause.TRAVERSAL_FORWARD)
+      includedDetails.focusListeners.forEach { it.focusGained(gained) }
+      assertThat(includedDetails.presentation.icon).isSameAs(AllIcons.Actions.Show)
+      assertThat(includedDetails.border).isNotSameAs(idleBorder)
+      val lost = FocusEvent(includedDetails, FocusEvent.FOCUS_LOST)
+      includedDetails.focusListeners.forEach { it.focusLost(lost) }
+      assertThat(includedDetails.presentation.icon).isSameAs(EmptyIcon.ICON_16)
+      assertThat(includedDetails.border).isSameAs(idleBorder)
+
+      hover.mouseEntered(includedRow, 1, 1)
+      includedDetails.size = buttonSize
+      includedDetails.dispatchEvent(MouseEvent(includedDetails, MouseEvent.MOUSE_ENTERED, 0, 0, 1, 1, 0, false))
+      val buttonImage = BufferedImage(buttonSize.width, buttonSize.height, BufferedImage.TYPE_INT_ARGB)
+      val buttonGraphics = buttonImage.createGraphics()
+      try {
+        includedDetails.paint(buttonGraphics)
+      }
+      finally {
+        buttonGraphics.dispose()
+      }
+      val fillAlpha = Color(buttonImage.getRGB(buttonSize.width / 2, JBUI.scale(2)), true).alpha
+      assertThat(fillAlpha).isPositive()
+      assertThat(Color(buttonImage.getRGB(0, 0), true).alpha).isLessThan(fillAlpha)
+      overview.viewport.viewPosition = Point(0, JBUI.scale(28))
+      val position = overview.viewport.viewPosition
+      assertThat(position.y).isPositive()
+      includedDetails.dispatchEvent(MouseEvent(includedDetails, MouseEvent.MOUSE_PRESSED, 0, InputEvent.BUTTON1_DOWN_MASK,
+                                               1, 1, 1, false, MouseEvent.BUTTON1))
+      includedDetails.dispatchEvent(MouseEvent(includedDetails, MouseEvent.MOUSE_RELEASED, 0, 0, 1, 1, 1, false, MouseEvent.BUTTON1))
       assertThat(backLink().isFocusable).isTrue()
-      assertThat(focusManager.requestedComponents.last()).isSameAs(backLink())
+      assertThat(focusManager.requestedComponents.last()).isSameAs(bundleRow)
       assertPluginDetails(included.model.pluginId)
       backLink().doClick()
       assertThat(overview.isVisible).isTrue()
       assertThat(overview.viewport.viewPosition).isEqualTo(position)
       assertThat(focusManager.requestedComponents.last()).isSameAs(includedRow)
 
+      val space = KeyEvent(recommendedDetails, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_SPACE, ' ')
+      recommendedDetails.keyListeners.forEach { it.keyReleased(space) }
+      assertPluginDetails(recommended.model.pluginId)
+      assertThat(focusManager.requestedComponents.last()).isSameAs(backLink())
+      backLink().doClick()
+      assertThat(overview.isVisible).isTrue()
+      assertThat(focusManager.requestedComponents.last()).isSameAs(recommendedRow)
+
       val enter = KeyEvent(recommendedRow, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ENTER, KeyEvent.CHAR_UNDEFINED)
       recommendedRow.keyListeners.forEach { it.keyPressed(enter) }
       assertThat(enter.isConsumed).isTrue()
       assertPluginDetails(recommended.model.pluginId)
+      assertThat(focusManager.requestedComponents.last()).isSameAs(backLink())
       bundleRow.doClick()
       assertThat(bundleRow.isSelected).isTrue()
       assertThat(overview.isVisible).isTrue()

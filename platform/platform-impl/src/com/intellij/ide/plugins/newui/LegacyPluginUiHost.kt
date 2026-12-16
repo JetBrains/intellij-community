@@ -387,6 +387,7 @@ class LegacyPluginUiHost @RequiresEdt constructor(
     marketplace: Boolean,
     renderKey: PluginRowRenderKey,
     registerInstallingWithoutGroup: Boolean,
+    leadingAction: JComponent? = null,
   ): ListPluginComponent {
     lifecycle.checkActive()
     return ListPluginComponent(
@@ -408,6 +409,7 @@ class LegacyPluginUiHost @RequiresEdt constructor(
       pluginIconScale = pluginIconScale,
       unifiedRowLayout = true,
       compactUnifiedRowLayout = compactRows,
+      leadingAction = leadingAction,
     ).also(rows::add)
   }
 

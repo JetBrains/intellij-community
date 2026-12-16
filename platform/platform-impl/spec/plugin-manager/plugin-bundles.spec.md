@@ -210,11 +210,16 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
     `shows Marketplace bundles alongside configured repository bundles`
   )
 
-- Click an included or recommended plugin row, or press Enter on it, to show standard plugin details in the same pane.
+- Click the eye button on an included or recommended plugin card to show its details in the same pane. A click on the card selects it.
+- Show the eye when the pointer is over its card or the eye button has keyboard focus. Keep its position as the pointer moves.
+- Use a toolbar button for the eye. Show a rounded fill when the pointer is over the button.
+- Keep the eye button in the focus order. Press Enter on a focused card to open its details.
 - Keep the bundle selected in the list. Use the selected member's plugin model and source for the plugin details and actions.
+- Focus the selected bundle after a click on the eye. Focus the Back link after keyboard activation.
 - Show a Back link with the bundle name. Back restores the member list, its scroll position, and focus on the selected member.
 - Keep row controls available for direct actions. Entries without a plugin model show their ID and status.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`bundle members open plugin details in the same pane and return to the list`)
+
 
 ## First Install Preview
 
