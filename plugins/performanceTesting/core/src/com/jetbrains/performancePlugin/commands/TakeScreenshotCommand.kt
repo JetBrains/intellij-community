@@ -40,6 +40,15 @@ private val LOG: Logger
 private val screenshotSequence = AtomicInteger(1)
 
 /**
+ * The system property that selects the desktop portal as the way to take a screenshot of the whole screen of a Wayland session.
+ * Without the property, `java.awt.Robot` takes the screenshot, and [takeFullScreenshot] takes none in a Wayland session.
+ *
+ * The backend of the portal takes the screenshot and does not ask the user, see [savePortalScreenshot].
+ * Thus only the test infrastructure sets the property, and only on a CI server, see `com.intellij.ide.starter.runner.TestContainer`.
+ */
+private const val PORTAL_SCREENSHOT_PROPERTY = "ide.performance.screenshot.wayland.portal"
+
+/**
  * Command takes screenshot.
  * Takes JPG screenshot of current screen to subfolder
  * (or if empty parameter is specified, the file will be stored under the LOG dir).
@@ -66,6 +75,34 @@ class TakeScreenshotCommand(text: String, line: Int) : PlaybackCommandCoroutineA
     runBlocking { takeScreenshotOfAllWindows(childFolder) }
   }
 }
+
+/**
+ * Takes a screenshot of the whole screen, and writes it to [fullPathToFile].
+ *
+ * `java.awt.Robot` takes the screenshot, unless [PORTAL_SCREENSHOT_PROPERTY] selects the desktop portal for a Wayland session.
+ * The portal gives a PNG file, so [formatName] has no effect then.
+ */
+fun takeScreenshotOfScreen(fullPathToFile: String, formatName: String = "jpg") {
+  if (isWaylandPortalScreenshotEnabled()) {
+    takeScreenshotWithPortal(File(fullPathToFile))
+  }
+  else {
+    takeScreenshotWithAwtRobot(fullPathToFile, formatName)
+  }
+}
+
+private fun takeScreenshotWithPortal(file: File) {
+  try {
+    savePortalScreenshot(file.toPath())
+    LOG.info("Screenshot saved: ${file.absolutePath}")
+  }
+  catch (e: Exception) {
+    LOG.warn("Cannot take a screenshot through the desktop portal", e)
+  }
+}
+
+private fun isWaylandPortalScreenshotEnabled(): Boolean =
+  StartupUiUtil.isWayland && System.getProperty(PORTAL_SCREENSHOT_PROPERTY).toBoolean()
 
 fun takeScreenshotWithAwtRobot(fullPathToFile: String, formatName: String = "jpg") {
   val image = captureScreenWithAwtRobot() ?: return
@@ -203,16 +240,22 @@ internal fun takeScreenshotOfAllWindowsBlocking(childFolder: String? = null) {
 internal fun takeFullScreenshot(childFolder: String? = null): String? {
   // don't try to take a screenshot when IDE in a headless mode
   if (ApplicationManager.getApplication().isHeadlessEnvironment) return null
-  // On Wayland it triggers system dialog about granting permissions each time, and it can't be disabled.
-  if (StartupUiUtil.isWayland) return null
+  val usePortal = isWaylandPortalScreenshotEnabled()
+  // On Wayland, `java.awt.Robot` triggers system dialog about granting permissions each time, and it can't be disabled.
+  if (StartupUiUtil.isWayland && !usePortal) return null
 
   var screenshotPath = LogDirHandler.currentLogDir().resolve("screenshots").resolve(childFolder ?: "default").toFile()
   screenshotPath = getNextFolder(screenshotPath)
   val screenshotPathWithFile = screenshotPath.resolve("full_screen.png")
-  val screenCapture = captureScreenWithAwtRobot() ?: return null
-  // the screen capture is black when the IDE runs on a desktop that is not on the screen, such as a hidden Windows desktop
-  val image = if (isBlack(screenCapture)) paintShowingWindows(screenCapture.width, screenCapture.height) else screenCapture
-  writeScreenshot(image, "png", screenshotPathWithFile)
+  if (usePortal) {
+    takeScreenshotWithPortal(screenshotPathWithFile)
+  }
+  else {
+    val screenCapture = captureScreenWithAwtRobot() ?: return null
+    // the screen capture is black when the IDE runs on a desktop that is not on the screen, such as a hidden Windows desktop
+    val image = if (isBlack(screenCapture)) paintShowingWindows(screenCapture.width, screenCapture.height) else screenCapture
+    writeScreenshot(image, "png", screenshotPathWithFile)
+  }
   if (screenshotPathWithFile.exists()) {
     return screenshotPathWithFile.absolutePath
   }

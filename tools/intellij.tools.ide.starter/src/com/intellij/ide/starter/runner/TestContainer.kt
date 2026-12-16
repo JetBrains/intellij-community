@@ -96,6 +96,11 @@ interface TestContainer {
           .applyVMOptionsPatch {
             overrideDirectories(context.paths)
             addSystemProperty("ide.default.smooth.caret.enabled", true)
+            if (CIServer.instance.isBuildRunningOnCI) {
+              // The IDE then takes a screenshot of a Wayland session through the desktop portal.
+              // That way asks no user, so a local run does not get the property.
+              addSystemProperty("ide.performance.screenshot.wayland.portal", true)
+            }
             if (isUnderDebug()) {
               debug(PortUtil.getAvailablePort(proposedPort = 5010), suspend = false)
             }
