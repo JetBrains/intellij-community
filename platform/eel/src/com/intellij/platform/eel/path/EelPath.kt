@@ -189,4 +189,5 @@ sealed interface EelPath {
 operator fun EelPath.div(part: String): EelPath = resolve(part)
 
 @ApiStatus.Experimental
-class EelPathException(val raw: String, val reason: String) : RuntimeException("`$raw`: $reason")
+@ApiStatus.NonExtendable
+open class EelPathException(val raw: String, val reason: String) : RuntimeException("`$raw`: $reason")

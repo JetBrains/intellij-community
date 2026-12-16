@@ -75,6 +75,7 @@ fun EelPath.asNioPath(): Path {
  * ```
  *
  * @throws EelPathException if the passed path is not an absolute path.
+ * @throws NoEelRootException if the machine of the path has no root, or its root does not contain the path.
  */
 @Throws(EelPathException::class)
 @ApiStatus.Experimental
@@ -90,10 +91,19 @@ fun Path.asEelPath(): EelPath {
   }
 
   if (descriptor !is EelPathBoundDescriptor) {
-    throw NoSuchElementException("Cannot find a root for $this")
+    throw NoEelRootException(toString(), "the descriptor $descriptor has no file-system root")
   }
 
-  val relative = descriptor.rootPath.relativize(this)
+  val relative = try {
+    descriptor.rootPath.relativize(this)
+  }
+  catch (_: IllegalArgumentException) {
+    // `Path.relativize` needs the two paths to have the same root. On Windows they can differ: the root of a WSL, Docker or
+    // remote descriptor is a UNC root such as `\\wsl.localhost\Ubuntu`, while a path of the default file system carries a
+    // drive root such as `C:\`. Two different drive letters are another case. POSIX has only the `/` root, so a POSIX path
+    // and its root always share one root.
+    throw NoEelRootException(toString(), "${descriptor.rootPath} does not contain this path")
+  }
   val (eelRoot, rest) = when (descriptor.osFamily) {
     EelOsFamily.Posix -> {
       "/" to relative
