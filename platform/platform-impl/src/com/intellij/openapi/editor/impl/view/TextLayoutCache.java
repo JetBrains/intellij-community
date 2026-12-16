@@ -6,6 +6,7 @@ import com.intellij.openapi.diagnostic.Attachment;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.ex.DocumentText;
+import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.util.text.CharArrayUtil;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import org.jetbrains.annotations.NotNull;
@@ -55,7 +56,8 @@ final class TextLayoutCache implements Disposable {
 
   /**
    * Creates an empty cache of {@code document}, the document text of the view snapshot.
-   * With {@code sticky}, the cache keeps the layouts of the sticky lines panel, see {@link LineChunk#ensureLayout}.
+   * With {@code sticky}, the cache keeps the layouts of the sticky lines panel, see {@link LineChunk#layOut}.
+   * They do not describe the lines of the editor, so the size manager does not hear about them.
    * Such a cache keeps only the lines that it knows something about, see {@link DocumentLineStates.Sparse}.
    */
   TextLayoutCache(
@@ -129,7 +131,11 @@ final class TextLayoutCache implements Disposable {
   }
 
   /**
-   * Returns the fragments of {@code chunk} in logical order, and lays the chunk out when it has none, see {@link LineChunk#ensureLayout}.
+   * Returns the fragments of {@code chunk} of the logical line {@code line} in logical order.
+   * A chunk without fragments gets a new layout of the document text of {@code viewSnapshot}, see {@link LineChunk#layOut}.
+   * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
+   * The array never changes, so the caller can keep reading it after the cache drops the layout of the chunk.
+   * The caller must not write to it.
    * The call counts as a use of a real chunk. Over its chunk limit, the cache drops the fragments of the least recently used chunk.
    * A cache of the sticky lines panel lays out the chunk as a sticky layout, see the constructor.
    */
@@ -142,10 +148,11 @@ final class TextLayoutCache implements Disposable {
     if (chunk.isReal()) {
       onChunkAccess(chunk);
     }
-    if (!chunk.isLaidOut()) {
-      checkLayoutInputs(viewSnapshot.textLayoutInputs());
+    LineFragment[] known = chunk.getFragments();
+    if (known != null) {
+      return known;
     }
-    return chunk.ensureLayout(myView, viewSnapshot, line, level, myStickyLayout);
+    return layOut(chunk, viewSnapshot, line, level);
   }
 
   /**
@@ -284,6 +291,34 @@ final class TextLayoutCache implements Disposable {
       case DocumentLineState.LeftToRightText _ -> true;
       case null -> false;
     };
+  }
+
+  /**
+   * Lays out {@code chunk} of the logical line {@code line}, and passes on what the layout found.
+   * The editor resolves the font keys that the layout met unresolved. The size manager hears about a new layout of an editor line.
+   */
+  private LineFragment[] layOut(
+    LineChunk chunk,
+    EditorViewSnapshot viewSnapshot,
+    int line,
+    byte level
+  ) {
+    checkLayoutInputs(viewSnapshot.textLayoutInputs());
+    EditorImpl editor = myView.getEditor();
+    int lineStartOffset = viewSnapshot.document().lineStartOffset(line);
+    int start = lineStartOffset + chunk.getStartOffset();
+    int end = lineStartOffset + chunk.getEndOffset();
+    if (LOG.isDebugEnabled()) {
+      LOG.debug("Text layout for " + editor.getVirtualFile() + " (" + start + "-" + end + ")");
+    }
+    LineChunk.Layout layout = chunk.layOut(editor, viewSnapshot, lineStartOffset, level, myStickyLayout);
+    for (TextFontsKey key : layout.unresolvedKeys()) {
+      editor.recordUnresolvedTextFonts(key, start, end);
+    }
+    if (!myStickyLayout) {
+      myView.getSizeManager().textLayoutPerformed(line, start, end);
+    }
+    return layout.fragments();
   }
 
   private void onChunkAccess(@NotNull LineChunk chunk) {

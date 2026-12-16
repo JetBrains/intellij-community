@@ -21,7 +21,7 @@ private const val WRAP_COLUMNS = 15
 
 /**
  * Checks that a paint of the sticky lines panel keeps the soft wraps and the line widths of the editor.
- * The panel lays out its lines at the editor font size in a cache of its own, see [LineChunk.ensureLayout].
+ * The panel lays out its lines at the editor font size in a cache of its own, see [LineChunk.layOut].
  */
 @TestApplication
 internal class EditorStickyLineLayoutTest {
