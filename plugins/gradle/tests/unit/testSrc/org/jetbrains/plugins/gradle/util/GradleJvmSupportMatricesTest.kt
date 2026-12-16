@@ -22,6 +22,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @TestApplication
 class GradleJvmSupportMatricesTest {
@@ -33,6 +35,7 @@ class GradleJvmSupportMatricesTest {
     private const val BUNDLED_GRADLE_VERSION = "9.9.0"
     private const val LATEST_GRADLE_VERSION = "9.9.4"
     private const val LATEST_GRADLE_MAJOR_VERSION = 9
+    private const val FIRST_UNMATCHED_IDE_VERSION = "2027.1"
 
     private val IDE_VERSION_PATTERN = """"ideVersion"\s*:\s*"([^"-]+)""".toRegex()
 
@@ -215,6 +218,24 @@ class GradleJvmSupportMatricesTest {
       finally {
         Disposer.dispose(testDisposable)
       }
+    }
+  }
+
+  /**
+   * Android Studio puts a code name before the version in [ApplicationInfo.getFullVersion], for example `Narwhal | 2025.1.1 Patch 1`.
+   * Android Studio versions should not match any block of compatibility info and are expected to fallback to built-in data.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = [
+    "Meerkat | 2024.3.1 Canary 9",
+    "Otter 2 Feature Drop | 2025.2.2",
+    "Rabbit 2 | 2026.2.2",
+  ])
+  fun `test compatibility info does not apply to an Android Studio versions`(ideVersion: String) {
+    val compatibilityJson = javaClass.classLoader.getResource("compatibility/compatibility.json")!!.readText()
+    val state = GradleCompatibilityDataParser.parseVersionedJson(compatibilityJson, ideVersion)
+    assertNull(state) {
+      "The Android Studio \"$ideVersion\" selects $state. It should fallback to built-in data."
     }
   }
 
