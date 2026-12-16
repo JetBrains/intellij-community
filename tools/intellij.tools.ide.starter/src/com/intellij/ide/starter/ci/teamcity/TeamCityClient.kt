@@ -117,6 +117,7 @@ object TeamCityClient {
    * @param tag the optional build tag used to filter the builds.
    * @param number the optional build number used to filter the builds.
    * @param count the maximum number of builds to return.
+   * @param branch the optional TeamCity branch locator, for example `default:any` for the builds of all branches.
    * @param additionalRequestActions the action that modifies the TeamCity request before it is sent.
    * @return pairs of build IDs and build numbers
    */
@@ -125,12 +126,14 @@ object TeamCityClient {
     tag: String? = null,
     number: String? = null,
     count: Int = 10,
+    branch: String? = null,
     additionalRequestActions: (HttpRequest) -> HttpRequest = { it },
   ): List<Pair<String, String?>> {
     val tagFilter = if (!tag.isNullOrBlank()) "tag:$tag," else ""
     val numberFilter = if (!number.isNullOrBlank()) "number:$number," else ""
+    val branchFilter = if (!branch.isNullOrBlank()) "branch:($branch)," else ""
     val fullUrl = guestAuthUri
-      .resolve("builds?locator=buildType:$buildType,${tagFilter}${numberFilter}status:SUCCESS,state:(finished:true),count:$count,history:false")
+      .resolve("builds?locator=buildType:$buildType,${tagFilter}${numberFilter}${branchFilter}status:SUCCESS,state:(finished:true),count:$count,history:false")
 
     return get(fullUrl, additionalRequestActions)
       .flatten()

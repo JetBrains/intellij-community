@@ -188,7 +188,8 @@ class IdeContainer(val config: ContainerConfig) {
       config.filesToCopy.forEach { withCopyFileToContainer(MountableFile.forHostPath(it.local), it.pathInContainer) }
       ConfigurationStorage.additionDockerBinds().forEach { addFileSystemBind(it.source, it.target, it.getMode(), SelinuxContext.NONE) }
 
-      portBindings = effectivePorts.map { port -> "$hostLoopbackAddress:$port:$port" }
+      val additionalPorts = ConfigurationStorage.additionDockerPorts().filter { it !in effectivePorts }
+      portBindings = (effectivePorts + additionalPorts).map { port -> "$hostLoopbackAddress:$port:$port" }
       waitingFor(Wait.forHealthcheck())
       withEnv(config.env)
 

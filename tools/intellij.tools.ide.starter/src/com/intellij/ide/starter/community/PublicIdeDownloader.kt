@@ -79,7 +79,7 @@ open class PublicIdeDownloader : IdeDownloader {
     if (releaseInfoMap.size != 1) throw RuntimeException("Only one product can be downloaded at once. Found ${releaseInfoMap.keys}")
     val possibleBuild: ReleaseInfo = findSpecificRelease(releaseInfoMap, params)
 
-    val rawDownloadLink: String = when (OS.CURRENT) {
+    val rawDownloadLink: String = when (ideInfo.installerOs) {
       OS.Linux -> {
         if (CpuArch.CURRENT == CpuArch.ARM64) {
           possibleBuild.downloads.linuxArm?.link ?: error("LinuxARM download link is not specified")
@@ -101,7 +101,7 @@ open class PublicIdeDownloader : IdeDownloader {
         CpuArch.CURRENT == CpuArch.ARM64 -> possibleBuild.downloads.windowsArm?.link ?: error("Windows ARM download link is not specified")
         else -> possibleBuild.downloads.windowsZip?.link ?: error("Windows download link is not specified")
       }
-      else -> throw RuntimeException("Unsupported OS ${OS.CURRENT}")
+      else -> throw RuntimeException("Unsupported OS ${ideInfo.installerOs}")
     }
 
     val mappedDownloadLink = mapDownloadLink(rawDownloadLink)
