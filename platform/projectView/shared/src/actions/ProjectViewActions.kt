@@ -25,6 +25,7 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsActions
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.projectView.pane.ProjectViewPaneKind
 import com.intellij.platform.projectView.settings.ProjectViewOptionStateDTO
@@ -156,7 +157,7 @@ private fun optionSupplier(
       optionSupplier(event)
     }
     else {
-      legacyActionSupplier().optionSupplier.apply(ProjectViewImpl.getViewProject(event))
+      legacyActionSupplier().optionSupplier.apply(IdeFrameGuests.frameOwnerOf(event))
     }
   }
 }

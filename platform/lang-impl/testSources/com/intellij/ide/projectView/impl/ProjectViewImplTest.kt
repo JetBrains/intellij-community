@@ -2,21 +2,11 @@
 package com.intellij.ide.projectView.impl
 
 import com.intellij.icons.AllIcons
-import com.intellij.ide.DataManager
 import com.intellij.ide.SelectInContext
 import com.intellij.ide.SelectInTarget
 import com.intellij.ide.dnd.aware.DnDAwareTree
-import com.intellij.ide.impl.HeadlessDataManager
-import com.intellij.ide.projectView.NodeSortKey
 import com.intellij.ide.projectView.ProjectView
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.actionSystem.ActionPlaces
-import com.intellij.openapi.actionSystem.ActionUiKind
-import com.intellij.openapi.actionSystem.AnAction
-import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.actionSystem.CommonDataKeys
-import com.intellij.openapi.actionSystem.CustomizedDataContext
-import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.extensions.impl.ExtensionPointImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.impl.getOrCreateFrameContentPaintedDeferred
@@ -41,7 +31,6 @@ import javax.swing.tree.DefaultTreeModel
 @TestApplication
 class ProjectViewImplTest {
   private val project by projectFixture()
-  private val otherProject by projectFixture()
 
   @TestDisposable
   private lateinit var disposable: Disposable
@@ -99,48 +88,6 @@ class ProjectViewImplTest {
       assertThat(projectView.paneIds).containsExactlyInAnyOrder(DEFAULT_PANE_ID, OTHER_PANE_ID)
     }
   }
-
-  @Test
-  fun viewActionsChangeTheViewOfTheirEventWhenAPaneNamesAnotherProject() {
-    // The data manager of a test gives no data of a component by default.
-    HeadlessDataManager.fallbackToProductionDataManager(disposable)
-    runInEdtAndWait {
-      ProjectViewTestUtil.setupImpl(project, false)
-      val projectView = ProjectView.getInstance(project) as ProjectViewImpl
-      val viewContext = DataManager.getInstance().getDataContext(projectView.component)
-      assertThat(viewContext.getData(ProjectViewImpl.VIEW_PROJECT)).isSameAs(project)
-      // A pane can name the project of its selected nodes as the project of the event.
-      val context = CustomizedDataContext.withSnapshot(viewContext) { sink -> sink[CommonDataKeys.PROJECT] = otherProject }
-
-      val sortByType = ProjectViewImpl.Action.SortByType()
-      val autoscrollToSource = ProjectViewImpl.Action.AutoscrollToSource()
-      val wasSelected = autoscrollToSource.isSelected(eventOf(autoscrollToSource, context))
-      val defaultSortKey = ProjectViewState.getDefaultInstance().sortKey
-      val sharedSortKey = ProjectViewSharedSettings.instance.sortKey
-      val defaultAutoscrollToSource = ProjectViewState.getDefaultInstance().autoscrollToSource
-      val sharedAutoscrollToSource = ProjectViewSharedSettings.instance.autoscrollToSource
-      try {
-        sortByType.setSelected(eventOf(sortByType, context), true)
-        autoscrollToSource.setSelected(eventOf(autoscrollToSource, context), !wasSelected)
-
-        assertThat(ProjectViewState.getInstance(project).sortKey).isEqualTo(NodeSortKey.BY_TYPE)
-        assertThat(ProjectViewState.getInstance(otherProject).sortKey).isEqualTo(NodeSortKey.BY_NAME)
-        assertThat(ProjectViewState.getInstance(project).autoscrollToSource).isEqualTo(!wasSelected)
-        assertThat(ProjectViewState.getInstance(otherProject).autoscrollToSource).isEqualTo(wasSelected)
-      }
-      finally {
-        // The options also write the default state and the settings that all projects share.
-        autoscrollToSource.setSelected(eventOf(autoscrollToSource, context), wasSelected)
-        ProjectViewState.getDefaultInstance().sortKey = defaultSortKey
-        ProjectViewSharedSettings.instance.sortKey = sharedSortKey
-        ProjectViewState.getDefaultInstance().autoscrollToSource = defaultAutoscrollToSource
-        ProjectViewSharedSettings.instance.autoscrollToSource = sharedAutoscrollToSource
-      }
-    }
-  }
-
-  private fun eventOf(action: AnAction, context: DataContext): AnActionEvent =
-    AnActionEvent.createEvent(action, context, null, ActionPlaces.TOOLWINDOW_TITLE, ActionUiKind.TOOLBAR, null)
 
   private fun maskWelcomeProjectPanes() {
     ExtensionTestUtil.maskExtensions(ProjectFrameCapabilitiesService.EP_NAME, listOf(WelcomeCapabilitiesProvider()), disposable,

@@ -3,6 +3,14 @@ package com.intellij.ide.projectView.impl
 
 import com.intellij.ide.OpenProjectImplOptions
 import com.intellij.ide.impl.OpenProjectTask
+import com.intellij.ide.projectView.NodeSortKey
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
@@ -10,6 +18,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.ProjectViewTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
@@ -24,10 +33,13 @@ import org.junit.jupiter.api.Timeout
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 
-/** The related files of a frame guest follow the nesting option of the Project View of its frame owner. */
+/**
+ * A frame guest has no Project View. The Project View of its frame owner shows its files, takes the options of an action
+ * event with the guest as its project, and gives the nesting option of the related files of the guest.
+ */
 @TestApplication
 @Timeout(120)
-internal class NestingTreeStructureProviderFrameGuestTest {
+internal class ProjectViewFrameGuestTest {
   private val directoryFixture = tempPathFixture()
 
   private val projects = ArrayList<Project>()
@@ -75,6 +87,45 @@ internal class NestingTreeStructureProviderFrameGuestTest {
 
     assertThat(nestedNamesOf(project, parent)).containsExactly("b.txt.bak")
   }
+
+  @Test
+  fun `an option action of an event of a frame guest changes the view of its frame owner`(): Unit = timeoutRunBlocking {
+    val owner = open("owner", frameOwner = null)
+    val guest = open("guest", frameOwner = owner)
+
+    withContext(Dispatchers.EDT) {
+      ProjectViewTestUtil.setupImpl(owner, false)
+      // A pane, Find Action or an editor of the guest gives the guest as the project of the event.
+      val context = SimpleDataContext.getProjectContext(guest)
+      val sortByType = ProjectViewImpl.Action.SortByType()
+      val autoscrollToSource = ProjectViewImpl.Action.AutoscrollToSource()
+      val wasSelected = autoscrollToSource.isSelected(eventOf(autoscrollToSource, context))
+      val defaultSortKey = ProjectViewState.getDefaultInstance().sortKey
+      val sharedSortKey = ProjectViewSharedSettings.instance.sortKey
+      val defaultAutoscrollToSource = ProjectViewState.getDefaultInstance().autoscrollToSource
+      val sharedAutoscrollToSource = ProjectViewSharedSettings.instance.autoscrollToSource
+      try {
+        sortByType.setSelected(eventOf(sortByType, context), true)
+        autoscrollToSource.setSelected(eventOf(autoscrollToSource, context), !wasSelected)
+
+        assertThat(ProjectViewState.getInstance(owner).sortKey).isEqualTo(NodeSortKey.BY_TYPE)
+        assertThat(ProjectViewState.getInstance(guest).sortKey).isEqualTo(NodeSortKey.BY_NAME)
+        assertThat(ProjectViewState.getInstance(owner).autoscrollToSource).isEqualTo(!wasSelected)
+        assertThat(ProjectViewState.getInstance(guest).autoscrollToSource).isEqualTo(wasSelected)
+      }
+      finally {
+        // The options also write the default state and the settings that all projects share.
+        autoscrollToSource.setSelected(eventOf(autoscrollToSource, context), wasSelected)
+        ProjectViewState.getDefaultInstance().sortKey = defaultSortKey
+        ProjectViewSharedSettings.instance.sortKey = sharedSortKey
+        ProjectViewState.getDefaultInstance().autoscrollToSource = defaultAutoscrollToSource
+        ProjectViewSharedSettings.instance.autoscrollToSource = sharedAutoscrollToSource
+      }
+    }
+  }
+
+  private fun eventOf(action: AnAction, context: DataContext): AnActionEvent =
+    AnActionEvent.createEvent(action, context, null, ActionPlaces.TOOLWINDOW_TITLE, ActionUiKind.TOOLBAR, null)
 
   private suspend fun nestedNamesOf(project: Project, parent: VirtualFile): List<String> = readAction {
     NestingTreeStructureProvider.getFilesShownAsChildrenInProjectView(project, parent).map { it.file.name }
