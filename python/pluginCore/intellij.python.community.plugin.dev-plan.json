@@ -327,9 +327,6 @@
             "module": "intellij.python.lsp.core"
         },
         {
-            "module": "intellij.python.lsp.impl.frontend"
-        },
-        {
             "module": "intellij.python.ty"
         },
         {

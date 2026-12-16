@@ -2172,7 +2172,6 @@ python/python-hatch/tests intellij.python.hatch.tests
 python/python-lsp-core intellij.python.lsp.core
 python/python-lsp-core/common intellij.python.lsp.core.common
 python/python-lsp-core/frontend intellij.python.lsp.core.frontend
-python/python-lsp-impl/frontend intellij.python.lsp.impl.frontend
 python/python-markdown intellij.python.markdown intellij.python.markdown.tests
 python/python-minimap intellij.python.minimap
 python/python-navigation intellij.python.navigation
