@@ -6,6 +6,8 @@ import com.intellij.codeInsight.intention.CustomizableIntentionAction
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.codeInsight.intention.IntentionActionDelegate
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.idea.TestFor
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
@@ -23,6 +25,7 @@ import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.testFramework.awaitFileOpenedByLspServer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.junit5.TestApplication
@@ -64,9 +67,8 @@ class LspCodeActionsTest {
     private val tempDirFixture = tempPathFixture()
     private val projectFixture = projectFixture(tempDirFixture, openAfterCreation = true)
     private val project by projectFixture
-
-    @Suppress("unused")
     private val moduleFixture = projectFixture.moduleFixture(tempDirFixture, addPathToSourceRoot = true)
+    private val module by moduleFixture
   }
 
   private val codeInsightFixture by codeInsightFixture(projectFixture, tempDirFixture)
@@ -220,6 +222,35 @@ class LspCodeActionsTest {
 
       assertEquals("Fix the problem", text.await())
       serverSession.awaitExpected()
+    }
+
+    @Test
+    @TestFor(issues = ["IJPL-260514"])
+    fun `an intention action edits a file in an excluded folder`() = timeoutRunBlocking {
+      val excludedFile = codeInsightFixture.addFileToProject("excluded/target.txt", "hello").virtualFile
+      val excludedDir = excludedFile.parent
+      edtWriteAction { PsiTestUtil.addExcludedRoot(module, excludedDir) }
+      try {
+        val virtualFile = codeInsightFixture.configureByText("editsExcluded.txt", "hello world").virtualFile
+        awaitFileOpenedByLspServer(project, virtualFile)
+        val serverSession = fakeLspIntegration.serverSession(virtualFile)
+        val fileUri = serverSession.fileUri(virtualFile)
+        val excludedFileUri = serverSession.fileUri(excludedFile)
+
+        serverSession.expectRequest(serverSession.CODE_ACTION, { it.textDocument.uri == fileUri }) {
+          listOf(Either.forRight(CodeAction().apply {
+            title = "Edit the excluded file"
+            edit = WorkspaceEdit(mapOf(excludedFileUri to listOf(TextEdit(Range(Position(0, 0), Position(0, 5)), "bye"))))
+          }))
+        }
+
+        codeInsightFixture.launchAction("Edit the excluded file")
+        serverSession.awaitExpected()
+        assertEquals("bye", readAction { FileDocumentManager.getInstance().getDocument(excludedFile)!!.text })
+      }
+      finally {
+        edtWriteAction { PsiTestUtil.removeExcludedRoot(module, excludedDir) }
+      }
     }
   }
 

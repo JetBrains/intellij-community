@@ -13,7 +13,6 @@ import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
@@ -360,11 +359,6 @@ open class LspIntentionAction(protected val lspClient: LspClient, private val in
     val file = lspClient.descriptor.findFileByUri(documentUri)
     if (file == null) {
       thisLogger().warn("File not found: $documentUri")
-      return null
-    }
-
-    if (!ProjectFileIndex.getInstance(lspClient.project).isInContent(file)) {
-      thisLogger().warn("File is not within the project content: $documentUri")
       return null
     }
 
