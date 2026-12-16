@@ -60,14 +60,3 @@ Hooks change their models on the EDT, because [GridMutationModel](../core-impl/s
 Register the grid under the host's disposable, and keep the hook reference until the grid is disposed.
 [GridHookUpRegistry](../core-impl/src/datagrid/GridHookUpRegistry.kt) shares hooks through [ids](../core-impl/src/datagrid/GridHookUpId.kt).
 `acquire(id, parent)` ties a shared hook to the parent's lifetime and disposes it with the last reference.
-
-## Tests
-
-Grid tests live in two modules. The dev run rules select the module.
-- `intellij.database.connectivity.tests` contains the tests that depend on the classpath or on extension points, or that hack them. These tests are the dev run candidates.
-- `intellij.database.grid.tests` contains the other grid tests.
-
-Both modules keep the tests in `src/grid` and `src/run/ui/table`.
-CI runs them through the group `DATABASE_TESTS_IN_TEAMCITY` of `intellij.database.tests.aggregator`. A run by hand uses `DatabaseTestSuites.GridTestSuite`.
-Register each new class in the group and in `GridTestSuite`. `DatabaseTestSuiteGroupTest` fails when the two lists differ, except for the classes in its exception lists.
-Run them with `./tests.cmd --module intellij.database.connectivity.tests --test '<class>'` or `./tests.cmd --module intellij.database.grid.tests --test '<class>'`.
