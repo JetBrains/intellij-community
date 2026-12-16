@@ -2,8 +2,14 @@
 package git4idea.remote
 
 import com.intellij.idea.IJIgnore
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.progress.EmptyProgressIndicator
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.vcs.test.assertErrorNotification
 import com.intellij.util.UriUtil
 import com.intellij.util.io.URLUtil
 import git4idea.checkout.GitCheckoutProvider
@@ -12,17 +18,30 @@ import git4idea.commands.GitHttpAuthenticator
 import git4idea.commands.GitShallowCloneOptions
 import git4idea.config.GitVersion
 import git4idea.test.GitHttpAuthTestService
-import git4idea.test.GitPlatformTest
+import git4idea.test.GitPlatformTestContext
+import git4idea.test.gitPlatformContextFixture
 import git4idea.test.registerRepo
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.annotations.Nls
-import org.junit.Ignore
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 
-@Ignore
+@TestApplication
+@Disabled("no server")
 @IJIgnore(issue = "no server")
-class GitRemoteTest : GitPlatformTest() {
+class GitRemoteTest {
+  private val fixture = gitPlatformContextFixture(hasRemoteGitOperation = true)
+  private val context: GitPlatformTestContext get() = fixture.get()
+
+  private val asyncTasks = mutableListOf<AsyncTask>()
+  private lateinit var testName: String
 
   private lateinit var authenticator: TestAuthenticator
   private lateinit var authTestService: GitHttpAuthTestService
@@ -30,8 +49,9 @@ class GitRemoteTest : GitPlatformTest() {
   private lateinit var host: String
   private lateinit var token: String
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = testInfo.testMethod.get().name
 
     host = System.getenv("idea_test_github_host") ?: System.getenv("idea.test.github.host")
     token = System.getenv("idea_test_github_token1") ?: System.getenv("idea.test.github.token1")
@@ -53,20 +73,19 @@ class GitRemoteTest : GitPlatformTest() {
     }
   }
 
-  override fun tearDown() {
+  @AfterEach
+  fun tearDown() {
     try {
-      authTestService.cleanup()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
+      waitForPendingTasks()
     }
     finally {
-      super.tearDown()
+      if (::authTestService.isInitialized) {
+        authTestService.cleanup()
+      }
     }
   }
 
-  override fun hasRemoteGitOperation() = true
-
+  @Test
   fun `test clone from http with username`() {
     val cloneWaiter = cloneOnPooledThread(makeUrlWithUsername())
 
@@ -76,6 +95,7 @@ class GitRemoteTest : GitPlatformTest() {
     assertCloneSuccessful(cloneWaiter)
   }
 
+  @Test
   fun `test clone from http without username`() {
     val cloneWaiter = cloneOnPooledThread(makeUrl())
 
@@ -87,6 +107,7 @@ class GitRemoteTest : GitPlatformTest() {
     assertCloneSuccessful(cloneWaiter)
   }
 
+  @Test
   fun `test shallow clone`() {
     val cloneWaiter = cloneOnPooledThread(makeUrlWithUsername(), GitShallowCloneOptions(depth = 1))
 
@@ -95,10 +116,11 @@ class GitRemoteTest : GitPlatformTest() {
 
     assertCloneSuccessful(cloneWaiter)
 
-    val repo = registerRepo(project, testNioRoot)
+    val repo = registerRepo(context.project, context.testNioRoot)
     assertTrue(repo.info.isShallow)
   }
 
+  @Test
   fun `test clone fails if incorrect password`() {
     val url = makeUrlWithUsername()
 
@@ -107,10 +129,10 @@ class GitRemoteTest : GitPlatformTest() {
     assertPasswordAsked()
     authenticator.supplyPassword("incorrect")
 
-    assertTrue("Clone didn't complete during the reasonable period of time", cloneWaiter.await(30, TimeUnit.SECONDS))
-    assertThat(testNioRoot.resolve(PROJECT_NAME)).describedAs("Repository directory shouldn't be created").doesNotExist()
+    assertTrue(cloneWaiter.await(30, TimeUnit.SECONDS), "Clone didn't complete during the reasonable period of time")
+    assertThat(context.testNioRoot.resolve(PROJECT_NAME)).describedAs("Repository directory shouldn't be created").doesNotExist()
 
-    val gitVersion = vcs.version
+    val gitVersion = context.vcs.version
     val expectedAuthFailureMessage = when {
       gitVersion.isLaterOrEqual(GitVersion(2, 22, 0, 0)) -> {
         StringUtil.escapeXmlEntities("Authentication failed for '${makeUrl()}/'")
@@ -122,32 +144,52 @@ class GitRemoteTest : GitPlatformTest() {
         "Authentication failed"
       }
     }
-    assertErrorNotification("Clone failed", expectedAuthFailureMessage)
+    context.assertErrorNotification("Clone failed", expectedAuthFailureMessage)
   }
 
   private fun cloneOnPooledThread(url: String, shallowCloneOptions: GitShallowCloneOptions? = null): CountDownLatch {
     val cloneWaiter = CountDownLatch(1)
     executeOnPooledThread {
       val projectName = url.substring(url.lastIndexOf('/') + 1).replace(".git", "")
-      GitCheckoutProvider.doClone(project, git, projectName, testNioRoot.toString(), url, shallowCloneOptions)
+      GitCheckoutProvider.doClone(context.project, context.git, projectName, context.testNioRoot.toString(), url, shallowCloneOptions)
       cloneWaiter.countDown()
     }
     return cloneWaiter
   }
 
+  private fun executeOnPooledThread(runnable: () -> Unit) {
+    val indicator = EmptyProgressIndicator()
+    val future = ApplicationManager.getApplication().executeOnPooledThread {
+      ProgressManager.getInstance().executeProcessUnderProgress({ runnable() }, indicator)
+    }
+    asyncTasks.add(AsyncTask(testName, indicator, future))
+  }
+
+  private fun waitForPendingTasks() {
+    for ((name, indicator, future) in asyncTasks) {
+      if (!future.isDone) {
+        logger<GitRemoteTest>().error("Task $name didn't finish within the test")
+        indicator.cancel()
+        future.get(10, TimeUnit.SECONDS)
+      }
+    }
+  }
+
+  private data class AsyncTask(val name: String, val indicator: EmptyProgressIndicator, val future: Future<*>)
+
   private fun assertCloneSuccessful(cloneCompleted: CountDownLatch) {
-    assertTrue("Clone didn't complete during the reasonable period of time", cloneCompleted.await(30, TimeUnit.SECONDS))
-    assertThat(testNioRoot.resolve(PROJECT_NAME)).describedAs("Repository directory was not found").exists()
+    assertTrue(cloneCompleted.await(30, TimeUnit.SECONDS), "Clone didn't complete during the reasonable period of time")
+    assertThat(context.testNioRoot.resolve(PROJECT_NAME)).describedAs("Repository directory was not found").exists()
   }
 
   private fun assertPasswordAsked() {
     authenticator.waitUntilPasswordIsAsked()
-    assertTrue("Password was not requested", authenticator.wasPasswordAsked())
+    assertTrue(authenticator.wasPasswordAsked(), "Password was not requested")
   }
 
   private fun assertUsernameAsked() {
     authenticator.waitUntilUsernameIsAsked()
-    assertTrue("Username was not requested", authenticator.wasUsernameAsked())
+    assertTrue(authenticator.wasUsernameAsked(), "Username was not requested")
   }
 
   private class TestAuthenticator : GitHttpAuthenticator {
@@ -171,16 +213,16 @@ class GitRemoteTest : GitPlatformTest() {
     override fun askPassword(url: String): String {
       passwordAsked = true
       passwordAskedWaiter.countDown()
-      assertTrue("Password was not supplied during the reasonable period of time",
-                 passwordSuppliedWaiter.await(TIMEOUT.toLong(), TimeUnit.SECONDS))
+      assertTrue(passwordSuppliedWaiter.await(TIMEOUT.toLong(), TimeUnit.SECONDS),
+                 "Password was not supplied during the reasonable period of time")
       return password
     }
 
     override fun askUsername(url: String): String {
       usernameAsked = true
       usernameAskedWaiter.countDown()
-      assertTrue("Password was not supplied during the reasonable period of time",
-                 usernameSuppliedWaiter.await(TIMEOUT.toLong(), TimeUnit.SECONDS))
+      assertTrue(usernameSuppliedWaiter.await(TIMEOUT.toLong(), TimeUnit.SECONDS),
+                 "Password was not supplied during the reasonable period of time")
       return username
     }
 
@@ -196,13 +238,13 @@ class GitRemoteTest : GitPlatformTest() {
     }
 
     internal fun waitUntilPasswordIsAsked() {
-      assertTrue("Password was not asked during the reasonable period of time",
-                 passwordAskedWaiter.await(TIMEOUT.toLong(), TimeUnit.SECONDS))
+      assertTrue(passwordAskedWaiter.await(TIMEOUT.toLong(), TimeUnit.SECONDS),
+                 "Password was not asked during the reasonable period of time")
     }
 
     internal fun waitUntilUsernameIsAsked() {
-      assertTrue("Username was not asked during the reasonable period of time",
-                 usernameAskedWaiter.await(TIMEOUT.toLong(), TimeUnit.SECONDS))
+      assertTrue(usernameAskedWaiter.await(TIMEOUT.toLong(), TimeUnit.SECONDS),
+                 "Username was not asked during the reasonable period of time")
     }
 
     override fun saveAuthData() {}
