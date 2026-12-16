@@ -52,6 +52,10 @@ interface EditorTabTitleProvider : DumbAware {
     return HtmlChunk.raw(text)
   }
 
+  /** Returns `true` when this provider's tooltip already names its project. */
+  @Internal
+  fun hasProjectNameInEditorTabTooltip(project: Project, virtualFile: VirtualFile): Boolean = false
+
   @Deprecated("Use getEditorTabTooltipHtml instead to avoid accidental HTML injections")
   fun getEditorTabTooltipText(project: Project, virtualFile: VirtualFile): @NlsContexts.Tooltip String? = null
 }

@@ -774,10 +774,13 @@ open class FileEditorManagerImpl(
     }
     else HtmlChunk.empty()
 
-    val tooltip = EditorTabPresentationUtil.getCustomEditorTabTooltipHtml(project, file)
-    val content = tooltip ?: HtmlChunk.text(FileUtil.getLocationRelativeToUserHome(file.presentableUrl))
+    val tooltip = EditorTabPresentationUtil.getCustomEditorTabTooltip(project, file)
+    val content = tooltip?.html ?: HtmlChunk.text(FileUtil.getLocationRelativeToUserHome(file.presentableUrl))
     val projectName = tabProjectName(project) ?: return prefix + content
-    return prefix + content + HtmlChunk.raw("<br>") + HtmlChunk.text(projectName)
+    if (tooltip?.containsProjectName == true) return prefix + content
+    val projectTooltip = HtmlChunk.text(LangBundle.message("editor.tab.tooltip.project", projectName))
+      .wrapWith(HtmlChunk.div())
+    return prefix + content + projectTooltip
   }
 
   internal final fun getFileTooltipHtml(file: VirtualFile, composite: EditorComposite?): HtmlChunk =

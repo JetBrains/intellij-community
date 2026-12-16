@@ -15,6 +15,9 @@ import org.jetbrains.annotations.ApiStatus.Internal
 import java.awt.Color
 import java.util.concurrent.CancellationException
 
+@Internal
+data class EditorTabTooltip(val html: HtmlChunk, val containsProjectName: Boolean)
+
 object EditorTabPresentationUtil {
   @JvmStatic
   fun getEditorTabTitle(project: Project, file: VirtualFile): @NlsContexts.TabTitle String {
@@ -113,11 +116,16 @@ object EditorTabPresentationUtil {
   }
 
   @Internal
-  fun getCustomEditorTabTooltipHtml(project: Project, file: VirtualFile): HtmlChunk? {
+  fun getCustomEditorTabTooltipHtml(project: Project, file: VirtualFile): HtmlChunk? =
+    getCustomEditorTabTooltip(project, file)?.html
+
+  @Internal
+  fun getCustomEditorTabTooltip(project: Project, file: VirtualFile): EditorTabTooltip? {
     for (extension in EditorTabTitleProvider.EP_NAME.filterableLazySequence()) {
       val provider = extension.instance ?: continue
       val result = try {
-        provider.getEditorTabTooltipHtml(project, file) ?: continue
+        val html = provider.getEditorTabTooltipHtml(project, file) ?: continue
+        EditorTabTooltip(html, provider.hasProjectNameInEditorTabTooltip(project, file))
       }
       catch (_: IndexNotReadyException) {
         continue

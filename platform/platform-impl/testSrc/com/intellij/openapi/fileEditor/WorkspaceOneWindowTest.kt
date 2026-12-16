@@ -14,9 +14,11 @@ import com.intellij.openapi.actionSystem.DataSnapshotProvider
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.UiWithModelAccess
+import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.EditorComposite
+import com.intellij.openapi.fileEditor.impl.EditorTabTitleProvider
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.workspace.EditorClosePurpose
 import com.intellij.openapi.fileEditor.workspace.EditorCloseRequest
@@ -27,6 +29,7 @@ import com.intellij.openapi.fileEditor.workspace.EditorTabPreview
 import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManagerImpl
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.testFramework.TestActionEvent
@@ -291,14 +294,38 @@ internal class WorkspaceOneWindowTest {
 
     val hostTooltip = setup.hostManager.getFileTooltipHtml(hostTab.file, hostTab).toString()
     assertThat(hostTooltip).startsWith("<html>").endsWith("</html>")
-    assertThat(hostTooltip).doesNotContain("<br>${setup.hostProject.name}")
+    assertThat(hostTooltip).doesNotContain("Project: ${setup.hostProject.name}")
 
     val memberTooltip = setup.memberManager.getFileTooltipHtml(memberTab.file, memberTab).toString()
     assertThat(memberTooltip).startsWith("<html>").endsWith("</html>")
-    assertThat(memberTooltip).contains("<br>${setup.memberProject.name}")
+    assertThat(memberTooltip)
+      .contains("<div>Project: ${setup.memberProject.name}</div>")
+      .doesNotContain("<br>")
     assertThat(memberTooltip.indexOf("<html>")).isEqualTo(memberTooltip.lastIndexOf("<html>"))
     assertThat(memberTooltip.indexOf("</html>")).isEqualTo(memberTooltip.lastIndexOf("</html>"))
   }
+
+  @Test
+  fun tooltipDoesNotRepeatProjectNamedByProvider(@TestDisposable disposable: Disposable): Unit =
+    timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+      val setup = fixture.get()
+      val (_, memberTab) = openOneTabInEachProject(setup)
+      val provider = object : EditorTabTitleProvider {
+        override fun getEditorTabTitle(project: Project, file: VirtualFile): String? = null
+
+        override fun getEditorTabTooltipHtml(project: Project, virtualFile: VirtualFile): HtmlChunk? =
+          if (virtualFile === memberTab.file) HtmlChunk.text("Source project: source") else null
+
+        override fun hasProjectNameInEditorTabTooltip(project: Project, virtualFile: VirtualFile): Boolean =
+          virtualFile === memberTab.file
+      }
+      EditorTabTitleProvider.EP_NAME.point.registerExtension(provider, LoadingOrder.FIRST, disposable)
+
+      val tooltip = setup.memberManager.getFileTooltipHtml(memberTab.file, memberTab).toString()
+      assertThat(tooltip)
+        .contains("Source project: source")
+        .doesNotContain("Project: ${setup.memberProject.name}")
+    }
 
   @Test
   fun tabRowProjectIsTheProjectOfTheSelectedTab(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
