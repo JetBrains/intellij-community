@@ -37,6 +37,7 @@ import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.fileTypes.PlainTextLanguage;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.ProperTextRange;
 import com.intellij.openapi.util.TextRange;
@@ -70,6 +71,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.awt.Dimension;
 import java.awt.Point;
@@ -586,7 +589,6 @@ public class DaemonAnnotatorsRespondToChangesTest {
                     "\n" +
                     "blah blah\n".repeat(1000);
       fixture.configureByText(PlainTextFileType.INSTANCE, text);
-      TestDaemonCodeAnalyzerImpl testDaemonCodeAnalyzer = fixture.getTestDaemonCodeAnalyzer();
       EdtTestUtil.runInEdtAndWait(() -> {
         EditorImpl editor = (EditorImpl)fixture.getEditor();
         editor.getScrollPane().getViewport().setSize(1000, 1000);
@@ -598,19 +600,21 @@ public class DaemonAnnotatorsRespondToChangesTest {
         editor.getScrollPane().getViewport().setExtentSize(new Dimension(100, editor.getPreferredHeight() - (int)caretVisualPoint.getY()));
         ProperTextRange visibleRange = editor.calculateVisibleRange();
         assertTrue(visibleRange.getStartOffset() > 0, visibleRange.toString());
-        fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
-        expectedVisibleRange = visibleRange;
-        useAnnotatorsIn(PlainTextLanguage.INSTANCE, new MyRecordingAnnotator[]{new CheckVisibleRangeAnnotator()}, ()-> assertThat(
-          testDaemonCodeAnalyzer.waitHighlighting(fixture.getFile(), HighlightSeverity.INFORMATION)).isEmpty());
-      },false);
+        checkVisibleRange(fixture, visibleRange);
+      }, false);
       EdtTestUtil.runInEdtAndWait(() -> {
         EditorImpl editor = (EditorImpl)fixture.getEditor();
         DaemonRespondToChangesTest.makeWholeEditorWindowVisible(editor);
-        fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
-        expectedVisibleRange = new TextRange(0, editor.getDocument().getTextLength());
-        useAnnotatorsIn(PlainTextLanguage.INSTANCE, new MyRecordingAnnotator[]{new CheckVisibleRangeAnnotator()}, ()-> assertThat(
-          testDaemonCodeAnalyzer.waitHighlighting(fixture.getFile(), HighlightSeverity.INFORMATION)).isEmpty());
-      },false);
+        checkVisibleRange(fixture, new TextRange(0, editor.getDocument().getTextLength()));
+      }, false);
+    });
+  }
+
+  private static void checkVisibleRange(DaemonRespondToChangesFixture fixture, TextRange range) {
+    expectedVisibleRange = range;
+    useAnnotatorsIn(PlainTextLanguage.INSTANCE, new MyRecordingAnnotator[]{new CheckVisibleRangeAnnotator()}, () -> {
+      fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
+      assertThat(fixture.getTestDaemonCodeAnalyzer().waitHighlighting(fixture.getFile(), HighlightSeverity.INFORMATION)).isEmpty();
     });
   }
 
@@ -730,47 +734,28 @@ public class DaemonAnnotatorsRespondToChangesTest {
     });
   }
 
-  // highlight all "xxx" comments
-  static class MyComment1Annotator extends MyRecordingAnnotator {
-    static final AtomicBoolean stall = new AtomicBoolean();
-    static final String comment1Text = "comment1Text";
+  private abstract static class MyCommentAnnotator extends MyRecordingAnnotator {
+    private static volatile Class<? extends MyCommentAnnotator> stalled;
 
     @Override
     public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
-      while (stall.get()) {
-        Thread.yield();
-        //ProgressManager.checkCanceled();
+      while (getClass() == stalled) {
+        ProgressManager.checkCanceled();
+        TimeoutUtil.sleep(10);
       }
-      if (element instanceof PsiComment) {
-        if (element.getText().contains("xxx")) {
-          holder.newAnnotation(HighlightSeverity.WARNING, comment1Text).range(element).create();
-          iDidIt();
-          //stall1.set(true); // stall right after producing annotation
-        }
-      }
-    }
-  }
-  static class MyComment2Annotator extends MyRecordingAnnotator {
-    static final AtomicBoolean stall = new AtomicBoolean();
-    static final String comment2Text = "comment2Text";
-
-    @Override
-    public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
-      while (stall.get()) {
-        Thread.yield();
-        //ProgressManager.checkCanceled();
-      }
-      if (element instanceof PsiComment) {
-        if (element.getText().contains("xxx")) {
-          holder.newAnnotation(HighlightSeverity.WARNING, comment2Text).range(element).create();
-          iDidIt();
-        }
+      if (element instanceof PsiComment && element.getText().contains("xxx")) {
+        holder.newAnnotation(HighlightSeverity.WARNING, getClass().getSimpleName()).create();
+        iDidIt();
       }
     }
   }
 
-  @Test
-  public void testAnnotatorsMustNotWaitForEachOther() {
+  static class MyComment1Annotator extends MyCommentAnnotator {}
+  static class MyComment2Annotator extends MyCommentAnnotator {}
+
+  @ParameterizedTest
+  @ValueSource(classes = {MyComment1Annotator.class, MyComment2Annotator.class})
+  public void testAnnotatorsMustNotWaitForEachOther(Class<? extends MyCommentAnnotator> stalled) {
     DaemonRespondToChangesFixture fixture = daemonFixture.get();
     fixture.runTest(() -> {
       @Language("JAVA")
@@ -779,59 +764,33 @@ public class DaemonAnnotatorsRespondToChangesTest {
             // xxx
             int f;
         }""";
-      fixture.configureByText(JavaFileType.INSTANCE, text);
-      Project project = fixture.getProject();
-      PsiFile psiFile = fixture.getFile();
-      Editor editor = fixture.getEditor();
-      TestDaemonCodeAnalyzerImpl testDaemonCodeAnalyzer = fixture.getTestDaemonCodeAnalyzer();
-      MarkupModelEx model = EdtTestUtil.runInEdtAndGet(() -> {
-        DaemonRespondToChangesTest.makeWholeEditorWindowVisible((EditorImpl)editor); // get "visible area first" optimization out of the way
-        UIUtil.markAsFocused(editor.getContentComponent(), true); // to make ShowIntentionPass call its collectInformation()
-        return (MarkupModelEx)DocumentMarkupModel.forDocument(editor.getDocument(), project, true);
-      });
-
-      Map<com.intellij.lang.Language, MyRecordingAnnotator @NotNull []> annotatorsByLanguage = new HashMap<>();
-      annotatorsByLanguage.put(JavaLanguage.INSTANCE, new MyRecordingAnnotator[]{new MyComment1Annotator(), new MyComment2Annotator()});
-
-      // both annos should produce their results
-      EdtTestUtil.runInEdtAndWait(() -> DaemonRespondToChangesTest.makeWholeEditorWindowVisible((EditorImpl)editor)); // get "visible area first" optimization out of the way
-      useAnnotatorsIn(annotatorsByLanguage, () -> {
-        MyComment1Annotator.stall.set(true);
-        MyComment2Annotator.stall.set(false);
-        AtomicBoolean tool1AnnoFound = new AtomicBoolean();
-        AtomicBoolean tool2AnnoFound = new AtomicBoolean();
-        fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
-        EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitForDaemonToFinish(psiFile, ()->{
-          tool1AnnoFound.set(ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
-                                                                   editor.getDocument().getTextLength(),
-                                                                   info -> !MyComment1Annotator.comment1Text.equals(info.getDescription()))));
-          tool2AnnoFound.set(ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
-                                                                   editor.getDocument().getTextLength(),
-                                                                   info -> !MyComment2Annotator.comment2Text.equals(info.getDescription()))));
-          // we must have Annotator2 results eventually, even though the Annotator1 was stalled
-          if (tool2AnnoFound.get()) {
-            MyComment1Annotator.stall.set(false);
-          }
-        }),false);
-
-        // repeat in the other order in case it matters
-        MyComment1Annotator.stall.set(false);
-        MyComment2Annotator.stall.set(true);
-        tool1AnnoFound.set(false);
-        tool2AnnoFound.set(false);
-        fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
-        EdtTestUtil.runInEdtAndWait(() -> testDaemonCodeAnalyzer.waitForDaemonToFinish(psiFile, ()->{
-          tool1AnnoFound.set(ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
-                                                                   editor.getDocument().getTextLength(),
-                                                                   info -> !MyComment1Annotator.comment1Text.equals(info.getDescription()))));
-          tool2AnnoFound.set(ReadAction.computeBlocking(()->!DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0,
-                                                                   editor.getDocument().getTextLength(),
-                                                                   info -> !MyComment2Annotator.comment2Text.equals(info.getDescription()))));
-          // we must have Annotator1 results eventually, even though the Annotator2 was stalled
-          if (tool1AnnoFound.get()) {
-            MyComment2Annotator.stall.set(false);
-          }
-        }),false);
+      String expected = (stalled == MyComment1Annotator.class ? MyComment2Annotator.class : MyComment1Annotator.class).getSimpleName();
+      MyRecordingAnnotator[] annotators = {new MyComment1Annotator(), new MyComment2Annotator()};
+      useAnnotatorsIn(JavaLanguage.INSTANCE, annotators, () -> {
+        MyCommentAnnotator.stalled = stalled;
+        try {
+          EdtTestUtil.runInEdtAndWait(() -> {
+            fixture.configureByText(JavaFileType.INSTANCE, text);
+            EditorImpl editor = (EditorImpl)fixture.getEditor();
+            DaemonRespondToChangesTest.makeWholeEditorWindowVisible(editor);
+            UIUtil.markAsFocused(editor.getContentComponent(), true);
+            Project project = fixture.getProject();
+            Document document = editor.getDocument();
+            MarkupModelEx model = (MarkupModelEx)DocumentMarkupModel.forDocument(document, project, true);
+            fixture.getTestDaemonCodeAnalyzer().waitForDaemonToFinish(fixture.getFile(), () -> {
+              boolean found = ReadAction.computeBlocking(() ->
+                !DaemonCodeAnalyzerEx.processHighlights(model, project, HighlightSeverity.WARNING, 0, document.getTextLength(),
+                                                       info -> !expected.equals(info.getDescription())));
+              if (found) {
+                MyCommentAnnotator.stalled = null;
+              }
+            });
+          }, false);
+          assertThat(MyCommentAnnotator.stalled).as("The daemon must show the warning from " + expected).isNull();
+        }
+        finally {
+          MyCommentAnnotator.stalled = null;
+        }
       });
     });
   }

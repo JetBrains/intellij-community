@@ -169,7 +169,6 @@ import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.storage.HeavyProcessLatch;
 import com.intellij.util.ref.GCWatcher;
-import com.intellij.util.ui.UIUtil;
 import com.intellij.xml.util.CheckDtdReferencesInspection;
 import kotlin.Unit;
 import kotlinx.coroutines.BuildersKt;
@@ -507,68 +506,59 @@ public class DaemonRespondToChangesTest {
   }
 
   public static class MyWaitingAnnotator extends DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator {
-    private static final AtomicBoolean wait = new AtomicBoolean();
-    private static volatile CountDownLatch inside = new CountDownLatch(1);
+    private static final AtomicBoolean inside = new AtomicBoolean();
+    private static volatile CountDownLatch release = new CountDownLatch(0);
 
     @Override
     public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
-      long start = System.currentTimeMillis();
-      inside.countDown();
-      while (wait.get()) {
-        Thread.onSpinWait();
+      CountDownLatch latch = release;
+      inside.set(true);
+      try {
+        assertTrue(latch.await(30, TimeUnit.SECONDS), "The test must release the annotator");
+      }
+      catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new RuntimeException(e);
       }
       iDidIt();
-      LOG.debug(getClass().getSimpleName()+".annotate("+element+") = "+didIDoIt()+" ("+(System.currentTimeMillis()-start)+"ms)");
+    }
+
+    private static void runWhenStarted(Runnable startHighlighting, Runnable action) {
+      inside.set(false);
+      release = new CountDownLatch(1);
+      try {
+        startHighlighting.run();
+        EdtTestUtil.runInEdtAndWait(() -> {
+          PlatformTestUtil.waitWithEventsDispatching("The annotator must start", inside::get, 10);
+          action.run();
+        }, false);
+      }
+      finally {
+        release.countDown();
+      }
     }
   }
+
   @Test
   public void testDaemonMustRestartOnLoneWriteAction() {
-    DaemonRespondToChangesFixture fixture = daemonFixture.get();
-    fixture.runTest(() -> {
-      @Language("JAVA")
-      String text = """
-          class AClass<caret> {
-
-          }
-        """;
-      MyWaitingAnnotator.wait.set(true);
-      MyWaitingAnnotator.inside = new CountDownLatch(1);
-      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), new DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator[]{new MyWaitingAnnotator()}, ()-> {
-        fixture.configureByText(JavaFileType.INSTANCE, text);
-        while (!MyWaitingAnnotator.inside.await(1, TimeUnit.SECONDS)) {
-          EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents(), false);
-        }
-        EdtTestUtil.runInEdtAndWait(() -> {
-              MyWaitingAnnotator.wait.set(false);
-              WriteAction.run(()->{});
-            }, false);
-        fixture.waitHighlighting(HighlightSeverity.ERROR);
-      });
-    });
+    checkActionDuringHighlighting(() -> WriteAction.run(() -> {}));
   }
+
   @Test
   public void testDaemonMustNotHangOnLoneCommandExecution() {
+    checkActionDuringHighlighting(() -> CommandProcessor.getInstance().executeCommand(daemonFixture.get().getProject(),
+                                                                                     () -> {}, "EditorChange", null));
+  }
+
+  private void checkActionDuringHighlighting(Runnable action) {
     DaemonRespondToChangesFixture fixture = daemonFixture.get();
     fixture.runTest(() -> {
-      @Language("JAVA")
-      String text = """
-          class AClass<caret> {
-
-          }
-        """;
-      MyWaitingAnnotator.wait.set(true);
-      MyWaitingAnnotator.inside = new CountDownLatch(1);
-      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), new DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator[]{new MyWaitingAnnotator()}, ()-> {
-        fixture.configureByText(JavaFileType.INSTANCE, text);
-        while (!MyWaitingAnnotator.inside.await(1, TimeUnit.SECONDS)) {
-          EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents(), false);
-        }
-        EdtTestUtil.runInEdtAndWait(() -> {
-              MyWaitingAnnotator.wait.set(false);
-              CommandProcessor.getInstance().executeCommand(fixture.getProject(), ()->{
-              }, "EditorChange", null);
-            }, false);
-
+      MyWaitingAnnotator[] annotators = {new MyWaitingAnnotator()};
+      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), annotators, () -> {
+        MyWaitingAnnotator.runWhenStarted(() -> fixture.configureByText(JavaFileType.INSTANCE, "class AClass<caret> {\n\n}"), () -> {
+          MyWaitingAnnotator.release.countDown();
+          action.run();
+        });
         fixture.waitHighlighting(HighlightSeverity.ERROR);
       });
     });
@@ -578,37 +568,23 @@ public class DaemonRespondToChangesTest {
   public void testDaemonMustRestartOnlyOnceOnTyping() {
     DaemonRespondToChangesFixture fixture = daemonFixture.get();
     fixture.runTest(() -> {
-      @Language("JAVA")
-      String text = """
-          class AClass<caret> {
-
-          }
-        """;
-
-      // make sure the highlighting is running, then type something, make sure it cancels only once
       List<String> restarts = ContainerUtil.createConcurrentList();
-      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), new DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator[]{new MyWaitingAnnotator()}, ()-> {
-        MyWaitingAnnotator.wait.set(false);
-        MyWaitingAnnotator.inside = new CountDownLatch(1);
-        fixture.configureByText(JavaFileType.INSTANCE, text);
+      MyWaitingAnnotator[] annotators = {new MyWaitingAnnotator()};
+      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), annotators, () -> {
+        fixture.configureByText(JavaFileType.INSTANCE, "class AClass<caret> {\n\n}");
         fixture.waitHighlighting(HighlightSeverity.ERROR);
 
-        MyWaitingAnnotator.inside = new CountDownLatch(1);
-        MyWaitingAnnotator.wait.set(true);
-        fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false));
-        while (!MyWaitingAnnotator.inside.await(1, TimeUnit.SECONDS)) {
-          EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents(), false);
-        }
-        fixture.getProject().getMessageBus().connect(fixture.getTestRootDisposable()).subscribe(DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC, new DaemonCodeAnalyzer.DaemonListener() {
-          @Override
-          public void daemonCancelEventOccurred(@NotNull String reason) {
-            restarts.add(ExceptionUtil.getThrowableText(new Throwable(reason)));
-          }
+        MyWaitingAnnotator.runWhenStarted(() -> fixture.getDaemonCodeAnalyzer().restart(fixture.getTestName(false)), () -> {
+          fixture.getProject().getMessageBus().connect(fixture.getTestRootDisposable()).subscribe(
+            DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC, new DaemonCodeAnalyzer.DaemonListener() {
+              @Override
+              public void daemonCancelEventOccurred(@NotNull String reason) {
+                restarts.add(ExceptionUtil.getThrowableText(new Throwable(reason)));
+              }
+            });
+          MyWaitingAnnotator.release.countDown();
+          fixture.type('X');
         });
-        EdtTestUtil.runInEdtAndWait(() -> {
-              MyWaitingAnnotator.wait.set(false);
-              fixture.type('X');
-            }, false);
         fixture.waitHighlighting(HighlightSeverity.ERROR);
       });
       assertThat(restarts).hasSize(1);

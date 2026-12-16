@@ -50,12 +50,11 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
 
 import static com.intellij.codeInsight.daemon.DaemonAnalyzerFixture.daemonAnalyzerFixture;
 import static com.intellij.openapi.fileEditor.impl.OverrideFileEditorManagerImplementationKt.overrideFileEditorManagerImplementation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -81,15 +80,11 @@ public class HighlightingMarkupGraveTest {
     daemonFixture.get().setTestLineMarkers(true);
   }
 
-  public static class MyStoppableAnnotator extends DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator {
+  public static class MySwearingAnnotator extends DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator {
     private static final String SWEARING = "No swearing";
-    private final AtomicBoolean allowToRun = new AtomicBoolean(true);
 
     @Override
     public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
-      while (!allowToRun.get()) {
-        Thread.yield();
-      }
       if (element instanceof PsiComment && element.getText().equals("//XXX")) {
         holder.newAnnotation(HighlightSeverity.ERROR, SWEARING).range(element).create();
         iDidIt();
@@ -99,64 +94,70 @@ public class HighlightingMarkupGraveTest {
 
   @Test
   public void testSymbolSeverityHighlightersAreAppliedOnFileReload() {
+    checkRestoredMarkup("""
+      class ClassName {
+       //XXX
+       int fieldName;
+       void methodName(ClassName paramName) {}
+      }""", (document, markupModel) -> {
+      List<String> symbolHighlighters =
+        Arrays.stream(markupModel.getAllHighlighters())
+          .filter(h -> h.isValid())
+          .filter(h -> h.getTextAttributesKey() != null)
+          .filter(h -> h.getLayer() == HighlighterLayer.ADDITIONAL_SYNTAX)
+          .filter(h -> HighlightingNecromancer.isZombieMarkup(h))
+          .sorted(RangeMarker.BY_START_OFFSET)
+          .map(h -> h.getTextRange().substring(document.getText()))
+          .toList();
+      assertEquals(List.of("ClassName", "fieldName", "methodName", "ClassName", "paramName"), symbolHighlighters);
+    });
+  }
+
+  @Test
+  public void testStoredHighlightersAreAppliedImmediatelyOnFileReload() {
+    checkRestoredMarkup("""
+      class X {
+       //XXX
+      }""", (document, markupModel) -> {
+      RangeHighlighter errorHighlighter = ContainerUtil.find(
+        markupModel.getAllHighlighters(), h -> h.isValid() && CodeInsightColors.ERRORS_ATTRIBUTES.equals(h.getTextAttributesKey()));
+      assertNotNull(errorHighlighter);
+      assertEquals("//XXX", errorHighlighter.getTextRange().substring(document.getText()));
+      assertTrue(HighlightingNecromancer.isZombieMarkup(errorHighlighter));
+    });
+  }
+
+  private void checkRestoredMarkup(@Language("JAVA") String text, BiConsumer<Document, MarkupModel> check) {
     HighlightingNecromancer.runInEnabled(() -> {
-      MyStoppableAnnotator annotator = new MyStoppableAnnotator();
-      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), new MyStoppableAnnotator[]{annotator}, () -> {
-        @Language("JAVA")
-        String text = """
-          class ClassName {
-           //XXX
-           int fieldName;
-           void methodName(ClassName paramName) {}
-          }""";
-        DaemonAnalyzerFixture fixture = daemonFixture.get();
-        Project myProject = fixture.getProject();
+      DaemonAnalyzerFixture fixture = daemonFixture.get();
+      Project project = fixture.getProject();
+      MySwearingAnnotator[] annotators = {new MySwearingAnnotator()};
+      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), annotators, () -> {
         fixture.configureByText(JavaFileType.INSTANCE, text);
         assertSwearingIsHighlighted(fixture);
+      });
 
-        VirtualFile virtualFile = fixture.getFile().getVirtualFile();
-        closeEditorAndEnsureTheDocumentMarkupIsGced(virtualFile);
-
-        annotator.allowToRun.set(false);
-
-        // reload file editor, and check the stored highlighters are reloaded back and applied, before the highlighting (MyStoppableAnnotator in particular) is run
-        try {
-          EdtTestUtil.runInEdtAndWait(() -> {
-            TextEditor textEditor = openTextEditorForDaemonTest(myProject, virtualFile);
-            assertNotNull(textEditor);
-            Document document = textEditor.getEditor().getDocument();
-            MarkupModel markupModel = DocumentMarkupModel.forDocument(document, myProject, true);
-
-            CoroutineKt.executeSomeCoroutineTasksAndDispatchAllInvocationEvents(myProject);
-
-            List<String> symbolHighlighters =
-              Arrays.stream(markupModel.getAllHighlighters())
-                .filter(h -> h.isValid())
-                .filter(h -> h.getTextAttributesKey() != null)
-                .filter(h -> h.getLayer() == HighlighterLayer.ADDITIONAL_SYNTAX)
-                .filter(h -> HighlightingNecromancer.isZombieMarkup(h))
-                .sorted(RangeMarker.BY_START_OFFSET)
-                .map(h -> h.getTextRange().substring(document.getText()))
-                .toList();
-            assertFalse(symbolHighlighters.isEmpty());
-
-            assertEquals("[ClassName, fieldName, methodName, ClassName, paramName]", symbolHighlighters.toString());
-          });
-        }
-        finally {
-          annotator.allowToRun.set(true);
-        }
+      VirtualFile virtualFile = fixture.getFile().getVirtualFile();
+      closeEditorAndEnsureTheDocumentMarkupIsGced(virtualFile);
+      EdtTestUtil.runInEdtAndWait(() -> {
+        fixture.getDaemonCodeAnalyzer().disableUpdateByTimer(fixture.getTestRootDisposable());
+        TextEditor textEditor = openTextEditorForDaemonTest(project, virtualFile);
+        assertNotNull(textEditor);
+        Document document = textEditor.getEditor().getDocument();
+        MarkupModel markupModel = DocumentMarkupModel.forDocument(document, project, true);
+        CoroutineKt.executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project);
+        check.accept(document, markupModel);
       });
     });
   }
 
   /**
-   * Checks the one error of {@link MyStoppableAnnotator}. The highlight infos stay in this frame only, so the document can be collected later.
+   * Keeps the highlight infos in this frame so the garbage collector can reclaim the document.
    */
   private static void assertSwearingIsHighlighted(DaemonAnalyzerFixture fixture) {
     List<HighlightInfo> errors = fixture.highlightErrors();
     assertEquals(1, errors.size());
-    assertEquals(MyStoppableAnnotator.SWEARING, errors.getFirst().getDescription());
+    assertEquals(MySwearingAnnotator.SWEARING, errors.getFirst().getDescription());
     errors = fixture.highlightErrors();
     assertEquals(1, errors.size());
     String text = ReadAction.computeBlocking(() -> fixture.getFile().getText());
@@ -189,48 +190,6 @@ public class HighlightingMarkupGraveTest {
         LeakHunter.checkLeak(LeakHunter.allRoots(), DocumentImpl.class, doc -> FileDocumentManager.getInstance().getFile(doc) == virtualFile);
         throw e;
       }
-    });
-  }
-
-  @Test
-  public void testStoredHighlightersAreAppliedImmediatelyOnFileReload() {
-    HighlightingNecromancer.runInEnabled(() -> {
-      MyStoppableAnnotator annotator = new MyStoppableAnnotator();
-      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(JavaFileType.INSTANCE.getLanguage(), new MyStoppableAnnotator[]{annotator}, () -> {
-        @Language("JAVA")
-        String text = """
-          class X {
-           //XXX
-          }""";
-        DaemonAnalyzerFixture fixture = daemonFixture.get();
-        Project myProject = fixture.getProject();
-        fixture.configureByText(JavaFileType.INSTANCE, text);
-        assertSwearingIsHighlighted(fixture);
-
-        VirtualFile virtualFile = fixture.getFile().getVirtualFile();
-        closeEditorAndEnsureTheDocumentMarkupIsGced(virtualFile);
-
-        annotator.allowToRun.set(false);
-
-        // reload file editor, and check the stored highlighters are reloaded back and applied, before the highlighting (MyStoppableAnnotator in particular) is run
-        try {
-          EdtTestUtil.runInEdtAndWait(() -> {
-            TextEditor textEditor = openTextEditorForDaemonTest(myProject, virtualFile);
-            assertNotNull(textEditor);
-            Document document = textEditor.getEditor().getDocument();
-            MarkupModel markupModel = DocumentMarkupModel.forDocument(document, myProject, true);
-            CoroutineKt.executeSomeCoroutineTasksAndDispatchAllInvocationEvents(myProject);
-
-            RangeHighlighter errorHighlighter = ContainerUtil.find(markupModel.getAllHighlighters(), h -> h.isValid() && CodeInsightColors.ERRORS_ATTRIBUTES.equals(h.getTextAttributesKey()));
-            assertNotNull(errorHighlighter);
-            assertEquals("//XXX", errorHighlighter.getTextRange().substring(document.getText()));
-            assertTrue(HighlightingNecromancer.isZombieMarkup(errorHighlighter));
-          });
-        }
-        finally {
-          annotator.allowToRun.set(true);
-        }
-      });
     });
   }
 

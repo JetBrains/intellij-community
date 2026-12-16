@@ -626,24 +626,26 @@ public class LightAnnotatorHighlightingTest {
     LightDaemonAnalyzerFixture daemon = daemonFixture.get();
     LightJavaCodeInsightTestFixture myFixture = daemon.getFixture();
     daemon.runTest(() -> {
-    GlobalInspectionTool tool = new HighlightVisitorBasedInspection().setRunAnnotators(true);
-    myFixture.enableInspections(tool);
-    assertNotNull(HighlightDisplayKey.find(tool.getShortName()));
-    daemon.configureFromFileText("foo.txt", "hello<caret>");
-    DisabledQuickFixAnnotator.FIX_ENABLED = true;
-    assertEmpty(daemon.doHighlighting());
-    daemon.getDaemonCodeAnalyzer().restart(myFixture.getTestName(false));
-    DisabledQuickFixAnnotator.FIX_ENABLED = false;
-    DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(PlainTextLanguage.INSTANCE, new DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator[]{new DisabledQuickFixAnnotator()}, ()-> {
-      assertOneElement(daemon.highlightErrors());
-      assertEmpty(CodeInsightTestFixtureImpl.getAvailableIntentions(myFixture.getEditor(), myFixture.getFile())
-                    .stream()
-                    .filter(i -> IntentionActionDelegate.unwrap(i) instanceof EmptyIntentionAction)
-                    .toList()); // nothing, not even EmptyIntentionAction
-      daemon.getDaemonCodeAnalyzer().restart(myFixture.getTestName(false));
-      DisabledQuickFixAnnotator.FIX_ENABLED = true;
-      assertFalse(CodeInsightTestFixtureImpl.getAvailableIntentions(myFixture.getEditor(), myFixture.getFile()).isEmpty()); // maybe a lot of CleanupIntentionAction, FixAllIntention etc
-    });
+      GlobalInspectionTool tool = new HighlightVisitorBasedInspection().setRunAnnotators(true);
+      myFixture.enableInspections(tool);
+      assertNotNull(HighlightDisplayKey.find(tool.getShortName()));
+      daemon.configureFromFileText("foo.txt", "hello<caret>");
+      assertEmpty(daemon.doHighlighting());
+
+      DisabledQuickFixAnnotator.FIX_ENABLED = false;
+      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(
+        PlainTextLanguage.INSTANCE, new DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator[]{new DisabledQuickFixAnnotator()}, () -> {
+          daemon.getDaemonCodeAnalyzer().restart(myFixture.getTestName(false));
+          assertOneElement(daemon.highlightErrors());
+          assertEmpty(CodeInsightTestFixtureImpl.getAvailableIntentions(myFixture.getEditor(), myFixture.getFile())
+                        .stream()
+                        .filter(i -> IntentionActionDelegate.unwrap(i) instanceof EmptyIntentionAction)
+                        .toList());
+
+          DisabledQuickFixAnnotator.FIX_ENABLED = true;
+          daemon.getDaemonCodeAnalyzer().restart(myFixture.getTestName(false));
+          assertFalse(daemon.getAvailableActions().isEmpty());
+        });
     });
   }
 

@@ -48,6 +48,7 @@ import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressIndicatorProvider;
 import com.intellij.openapi.project.DumbAware;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.TextRange;
@@ -555,18 +556,17 @@ public class LightBulbTest {
 
     }
   }
-  public static class MyDumbAnnotator extends DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator {
+  public static class MyDumbAnnotator extends DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator implements DumbAware {
     static final String ERR_MSG = "w13";
+    static final String DUMB_MODE_ERR_MSG = "w13 in dumb mode";
 
-    public MyDumbAnnotator() {
-      iDidIt(); // is not supposed to ever do anything
-    }
     @Override
     public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
       if (element instanceof PsiComment) {
+        String message = DumbService.isDumb(element.getProject()) ? DUMB_MODE_ERR_MSG : ERR_MSG;
         ProblemDescriptor descriptor = InspectionManager.getInstance(element.getProject())
-          .createProblemDescriptor(element, ERR_MSG, true, ProblemHighlightType.ERROR, true);
-        holder.newAnnotation(HighlightSeverity.ERROR, ERR_MSG).newLocalQuickFix(new MyDumbFix(), descriptor).registerFix().create();
+          .createProblemDescriptor(element, message, true, ProblemHighlightType.ERROR, true);
+        holder.newAnnotation(HighlightSeverity.ERROR, message).newLocalQuickFix(new MyDumbFix(), descriptor).registerFix().create();
         iDidIt();
       }
       LOG.debug(getClass()+".annotate("+element+") = "+didIDoIt());
@@ -604,7 +604,7 @@ public class LightBulbTest {
             daemon.restart(testName);
             List<HighlightInfo> infos2 = testDaemon.waitHighlightingSurviveCancellations(file, HighlightSeverity.ERROR);
             assertThat(infos2).hasSize(1);
-            assertEquals(MyDumbAnnotator.ERR_MSG, infos2.getFirst().getDescription());
+            assertEquals(MyDumbAnnotator.DUMB_MODE_ERR_MSG, infos2.getFirst().getDescription());
 
             assertLastHintHasAction(daemon, MyDumbFix.fixText);
           },false);
