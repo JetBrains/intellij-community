@@ -9,6 +9,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildLifetime
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.JvmArchitecture
+import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.ProductProperties
@@ -16,6 +17,7 @@ import org.jetbrains.intellij.build.classPath.launchBootClassPathJarNames
 import org.jetbrains.intellij.build.classPath.splitDistributionCoreClassPathJarNames
 import org.jetbrains.intellij.build.impl.MAC_APP_TEMPLATE_PATH
 import org.jetbrains.intellij.build.impl.createPlatformLayout
+import org.jetbrains.intellij.build.impl.getOsDistributionBuilder
 import org.jetbrains.intellij.build.impl.macAppIcnsFileName
 import org.jetbrains.intellij.build.impl.macAppIcons
 import org.jetbrains.intellij.build.impl.macDocTypes
@@ -55,6 +57,7 @@ fun buildProductInProcess(request: BuildRequest): DevBuildResult {
 /**
  * What the production writers write for the `platform_resources` component of one product: [files] for each platform,
  * keyed by the path in the distribution, and the [model] the plan generator computes for the product.
+ * [productInfoWithoutRuntime] is `product-info.json` of each platform for an artifact without the bundled runtime.
  *
  * [coreClassPathJarNames] is the core classpath of the split distribution, see [splitDistributionCoreClassPathJarNames].
  * It is `null` for a modular-loader product, whose launch does not read it.
@@ -68,6 +71,7 @@ fun buildProductInProcess(request: BuildRequest): DevBuildResult {
 class SplitPlatformResources(
   @JvmField val model: ProductLaunchModel,
   @JvmField val files: Map<Pair<OsFamily, JvmArchitecture>, Map<String, String>>,
+  @JvmField val productInfoWithoutRuntime: Map<Pair<OsFamily, JvmArchitecture>, String>,
   @JvmField val coreClassPathJarNames: List<String>?,
   @JvmField val macBundleFiles: Map<Pair<OsFamily, JvmArchitecture>, Map<String, String>>,
   @JvmField val macAppIcons: Map<String, Path>,
@@ -125,9 +129,14 @@ fun renderSplitPlatformResources(
         skipNioFs = isMultiRoutingFileSystemEnabledForProduct(context.productProperties.platformPrefix),
       )
     }
+    val productInfoWithoutRuntime = LinkedHashMap<Pair<OsFamily, JvmArchitecture>, String>()
     val files = platforms.associateWith { (os, arch) ->
       configureTargetPlatform(context.options, request.copy(os = os, arch = arch))
       val runDir = Files.createDirectories(scratchDir.resolve("${os.osId}-${arch.name}"))
+      getOsDistributionBuilder(os = os, libcImpl = LibcImpl.current(os), context = context)?.let { builder ->
+        val dir = Files.createDirectories(scratchDir.resolve("${os.osId}-${arch.name}-without-runtime"))
+        productInfoWithoutRuntime.put(os to arch, Files.readString(builder.writeProductInfoFile(dir, arch, withRuntime = false)))
+      }
       writePlatformResourceFiles(context, os, arch, runDir).associate { runDir.relativize(it).invariantSeparatorsPathString to Files.readString(it) }
     }
     // A dev build context has an empty macOS customizer, so the customizer comes from the product, as a release build
@@ -192,6 +201,7 @@ fun renderSplitPlatformResources(
     return SplitPlatformResources(
       model = model,
       files = files,
+      productInfoWithoutRuntime = productInfoWithoutRuntime,
       coreClassPathJarNames = coreClassPathJarNames,
       macBundleFiles = macBundleFiles,
       macAppIcons = macAppIcons,

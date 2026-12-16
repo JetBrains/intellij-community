@@ -166,7 +166,7 @@ internal class WindowsDistributionBuilder(
     )
   }
 
-  override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture) {
+  override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture, productInfoWithoutRuntime: Path) {
     checkBuildNumber()
     signWindowsBinaries(home)
     val homeContent = WinContent(directories = listOf(home), productJsonFile = home.resolve(PRODUCT_INFO_FILE_NAME))
@@ -179,7 +179,7 @@ internal class WindowsDistributionBuilder(
         }
         else {
           val stage = context.paths.tempDir.resolve("win.home-without-runtime${zipNameSuffix}")
-          stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, stage, context.options.buildDateInSeconds)
+          stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, productInfoWithoutRuntime, stage, context.options.buildDateInSeconds)
           WinContent(directories = listOf(stage), productJsonFile = stage.resolve(PRODUCT_INFO_FILE_NAME))
         }
       },
@@ -268,7 +268,9 @@ internal class WindowsDistributionBuilder(
     }
   }
 
-  override fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture): Path = writeProductJsonFile(targetDir, arch, withRuntime = true, context)
+  override fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture, withRuntime: Boolean): Path {
+    return writeProductJsonFile(targetDir, arch, withRuntime, context)
+  }
 
   override fun writeVmOptions(distBinDir: Path): Path = writeWindowsVmOptions(distBinDir, context)
 

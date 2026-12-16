@@ -4,7 +4,8 @@
 //! vmoptions file, `product-info.json` and, for a product with an embedded frontend, the vmoptions file of the frontend.
 //! On macOS, a product whose model states a `macBundle` also gets `Info.plist` and the `InfoPlist.strings` files of its app.
 //! On Windows, the tool also writes the launchers that the caller names, patched with the version info and the icon of the
-//! product. With the Marketplace list of broken plugins, the tool also writes `bin/brokenPlugins.db` for the build.
+//! product. With the Marketplace list of broken plugins, the tool also writes `bin/brokenPlugins.db` for the build. An
+//! installer also gets `product-info.json` of the home without the bundled runtime, whose launch has no `javaExecutablePath`.
 //!
 //! The input is the launch model that the distribution plan generator writes for the product (`ProductLaunchModel`
 //! in `community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/productInfo`). The model states the facts
@@ -53,6 +54,8 @@ struct Options {
     idea_properties_out: PathBuf,
     vm_options_out: PathBuf,
     product_info_out: PathBuf,
+    /// `product-info.json` of the home without the bundled runtime, for the installer artifacts without a runtime.
+    product_info_without_runtime_out: Option<PathBuf>,
     /// The vmoptions file of the embedded frontend. It is required when the model states `frontendVmOptions`, and refused
     /// otherwise.
     frontend_vm_options_out: Option<PathBuf>,
@@ -204,6 +207,10 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let idea_properties_out = options.require("--idea-properties-out")?.into();
     let vm_options_out = options.require("--vmoptions-out")?.into();
     let product_info_out = options.require("--product-info-out")?.into();
+    let product_info_without_runtime_out = match options.take("--product-info-without-runtime-out")? {
+        Some(value) if value.is_empty() => anyhow::bail!("--product-info-without-runtime-out must not be empty"),
+        value => value.map(PathBuf::from),
+    };
     let frontend_vm_options_out = match options.take("--frontend-vmoptions-out")? {
         Some(value) if value.is_empty() => anyhow::bail!("--frontend-vmoptions-out must not be empty"),
         value => value.map(PathBuf::from),
@@ -340,6 +347,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         idea_properties_out,
         vm_options_out,
         product_info_out,
+        product_info_without_runtime_out,
         frontend_vm_options_out,
         host_application_info,
         core_class_path_jar_names,
@@ -459,6 +467,9 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         (&options.vm_options_out, &files.vm_options),
         (&options.product_info_out, &files.product_info),
     ];
+    if let Some(path) = &options.product_info_without_runtime_out {
+        outputs.push((path, &files.product_info_without_runtime));
+    }
     match (&options.frontend_vm_options_out, &files.frontend_vm_options) {
         (Some(path), Some(content)) => outputs.push((path, content)),
         (None, None) => {}

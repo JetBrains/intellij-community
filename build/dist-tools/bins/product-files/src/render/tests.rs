@@ -212,6 +212,36 @@ fn product_info_matches_the_recorded_bytes_on_every_platform() {
     }
 }
 
+/// The file without the runtime is the golden without its `javaExecutablePath` line, as the production writers write
+/// it for a launch without a Java executable. `DistProductLaunchModelTest` checks it against those writers.
+#[test]
+fn product_info_without_runtime_drops_only_the_java_executable_path() {
+    let opened = read_text(testdata("opened-packages.txt"));
+    for (fixture, golden_dir) in [(IDEA, "product-info"), (SERVER, "full-product-info")] {
+        let model = test_model(fixture.model);
+        for platform in HOST_PLATFORMS {
+            let files = fixture.render(&model, platform, &opened, "a=@@settings_dir@@\n").unwrap();
+            let golden = read_text(testdata(&format!("{golden_dir}/{platform}.json")));
+            let lines: Vec<&str> = golden.strip_suffix('\n').unwrap_or(&golden).split('\n').collect();
+            let java_lines = lines
+                .iter()
+                .filter(|line| line.trim_start().starts_with("\"javaExecutablePath\": "))
+                .count();
+            assert_eq!(java_lines, 1, "{} on {platform} states one Java executable", fixture.model);
+            let expected: Vec<&str> = lines
+                .into_iter()
+                .filter(|line| !line.trim_start().starts_with("\"javaExecutablePath\": "))
+                .collect();
+            assert_eq!(
+                files.product_info_without_runtime,
+                expected.join("\n"),
+                "{} on {platform}",
+                fixture.model
+            );
+        }
+    }
+}
+
 /// Renders `product-info.json` of the IDEA model on Linux, with a custom property, a flavor and `builtin_modules`.
 fn product_info_with(builtin_modules: Option<&str>) -> String {
     let mut model: Value = serde_json::from_str(&read_text(testdata(IDEA.model))).unwrap();
@@ -231,7 +261,7 @@ fn product_info_with(builtin_modules: Option<&str>) -> String {
         plugin_repository_artifacts_url: None,
         builtin_modules: builtin_modules.as_ref(),
     };
-    render_product_info(&product, parse_platform("linux_x64").unwrap(), &[]).unwrap()
+    render_product_info(&product, parse_platform("linux_x64").unwrap(), &[], true).unwrap()
 }
 
 /// `productInfoJsonWithBuiltinModules` puts `bundledPlugins`, `modules` and `fileExtensions` after `customProperties`

@@ -17,7 +17,6 @@ import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.dependencies.TeamCityHelper
 import org.jetbrains.intellij.build.executeStep
-import org.jetbrains.intellij.build.impl.productInfo.productInfoJsonWithoutRuntime
 import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
@@ -148,12 +147,19 @@ interface OsSpecificDistributionBuilder {
    *
    * `dist stage-home` gives [home] the modes of the export, and [home] keeps every runtime file. The method changes [home] in
    * place: it sets the file times. A Windows or a macOS build also signs the binaries of [home].
+   *
+   * [productInfoWithoutRuntime] is `product-info.json` of [home] without the runtime, which the product files action of
+   * Bazel writes. The artifacts without a runtime hold it.
    */
-  fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture) {
+  fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture, productInfoWithoutRuntime: Path) {
     throw UnsupportedOperationException("${targetOs.osName} has no artifacts from an IDE home")
   }
 
-  fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture): Path
+  /**
+   * Writes `product-info.json` of this OS and [arch] below [targetDir] and returns it. Without [withRuntime], the launch names
+   * no Java executable, as in an artifact without the bundled runtime.
+   */
+  fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture, withRuntime: Boolean = true): Path
 
   fun generateExecutableFilesPatterns(includeRuntime: Boolean, arch: JvmArchitecture, libc: LibcImpl): Sequence<String> = emptySequence()
 
@@ -240,12 +246,18 @@ internal const val HOME_RUNTIME_DIR_NAME: String = "jbr"
  * Stages [home] without the runtime into [targetDir], for an artifact without a runtime, and returns [targetDir].
  *
  * The stage holds a hard link to each file of [home], or a copy when the file system cannot link. It keeps each symbolic link.
- * It has no [HOME_RUNTIME_DIR_NAME] directory. In place of the file [productInfoPath] of [home], the stage gets a new file with
- * the content of [productInfoJsonWithoutRuntime]. Thus, a change in the stage does not change [home].
+ * It has no [HOME_RUNTIME_DIR_NAME] directory. In place of the file [productInfoPath] of [home], the stage gets a copy of
+ * [productInfoWithoutRuntime], which the product files action of Bazel writes. Thus, a change in the stage does not change [home].
  *
  * Call it after the last change of [home]: a file that a later step replaces keeps its old content in the stage.
  */
-internal fun stageHomeWithoutRuntime(home: Path, productInfoPath: String, targetDir: Path, buildDateInSeconds: Long): Path {
+internal fun stageHomeWithoutRuntime(
+  home: Path,
+  productInfoPath: String,
+  productInfoWithoutRuntime: Path,
+  targetDir: Path,
+  buildDateInSeconds: Long,
+): Path {
   val runtimeDir = home.resolve(HOME_RUNTIME_DIR_NAME)
   val productInfoFile = home.resolve(productInfoPath)
   NioFiles.deleteRecursively(targetDir)
@@ -270,7 +282,7 @@ internal fun stageHomeWithoutRuntime(home: Path, productInfoPath: String, target
   })
   val productInfoCopy = targetDir.resolve(productInfoPath)
   Files.createDirectories(productInfoCopy.parent)
-  Files.writeString(productInfoCopy, productInfoJsonWithoutRuntime(Files.readString(productInfoFile)))
+  Files.copy(productInfoWithoutRuntime, productInfoCopy)
   Files.setLastModifiedTime(productInfoCopy, FileTime.from(buildDateInSeconds, TimeUnit.SECONDS))
   return targetDir
 }

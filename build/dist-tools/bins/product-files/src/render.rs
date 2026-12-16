@@ -41,6 +41,8 @@ pub(crate) struct LaunchFiles {
     /// The vmoptions file of the embedded frontend, when the model states `frontendVmOptions`.
     pub frontend_vm_options: Option<String>,
     pub product_info: String,
+    /// `product-info.json` of the same home without the bundled runtime: the launch has no `javaExecutablePath`.
+    pub product_info_without_runtime: String,
 }
 
 /// What the launch files of one product derive from: the launch model, the application info, the build number and the
@@ -111,7 +113,9 @@ pub(crate) fn render_launch_files(
         )?),
         None => None,
     };
-    let product_info = render_product_info(product, target, &opened_packages(opened_packages_file, target.os)?)?;
+    let opened_packages = opened_packages(opened_packages_file, target.os)?;
+    let product_info = render_product_info(product, target, &opened_packages, true)?;
+    let product_info_without_runtime = render_product_info(product, target, &opened_packages, false)?;
     Ok(LaunchFiles {
         build_txt: format!("{}-{}", model.product_code, product.build_number),
         idea_properties: render_os_idea_properties(
@@ -128,6 +132,7 @@ pub(crate) fn render_launch_files(
         vm_options,
         frontend_vm_options,
         product_info,
+        product_info_without_runtime,
     })
 }
 
@@ -402,7 +407,7 @@ pub(crate) struct LaunchNames<'a> {
     pub data_directory_name: &'a str,
 }
 
-/// `ProductInfoData` of `ProductInfoGenerator.kt` for a launch that bundles a runtime.
+/// `ProductInfoData` of `ProductInfoGenerator.kt`.
 ///
 /// The fields keep the declaration order of the Kotlin class. A field that kotlinx leaves out at its default value
 /// skips serialization at that value. `productInfoJsonWithBuiltinModules` also leaves out an empty list of the built-in
@@ -449,7 +454,9 @@ struct Launch<'a> {
     os: &'static str,
     arch: &'static str,
     launcher_path: String,
-    java_executable_path: String,
+    /// The `java` of the bundled runtime. A home without the runtime has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    java_executable_path: Option<String>,
     vm_options_file_path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     startup_wm_class: Option<String>,
@@ -501,9 +508,12 @@ struct Flavor<'a> {
 /// The lists of the built-in modules come from the file of `listBundledPlugins`, as `productInfoJsonWithBuiltinModules`
 /// merges them.
 ///
+/// With `with_runtime`, the launch names the `java` of the bundled runtime. Without it, the file is the file of the same
+/// home without the runtime, as the production writers write it with no `javaExecutablePath`.
+///
 /// `serde_json::to_string_pretty` indents by two spaces and escapes as kotlinx does: the quote, the backslash and the
 /// control characters, with lowercase hex digits.
-fn render_product_info(product: &Product<'_>, target: Platform, opened_packages: &[String]) -> anyhow::Result<String> {
+fn render_product_info(product: &Product<'_>, target: Platform, opened_packages: &[String], with_runtime: bool) -> anyhow::Result<String> {
     let model = product.model;
     let application_info = product.application_info;
     let data_directory_name = data_directory_name(product);
@@ -532,7 +542,7 @@ fn render_product_info(product: &Product<'_>, target: Platform, opened_packages:
         os: target.os,
         arch: target.arch,
         launcher_path,
-        java_executable_path,
+        java_executable_path: with_runtime.then_some(java_executable_path),
         vm_options_file_path: vm_options_file_path(target.os, &model.base_file_name, model.language_server),
         startup_wm_class: (target.os == OS_LINUX).then(|| linux_frame_class(&application_info.product_name_with_edition())),
         additional_jvm_arguments: launch_jvm_arguments,

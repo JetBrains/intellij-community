@@ -548,6 +548,10 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
     # installer export. `product_files_component` fills it.
     installer_product_info = {}
 
+    # `product-info.json` of the installer export without the bundled runtime, as one label, for the installer
+    # artifacts without a runtime. `product_files_component` fills it.
+    installer_product_info_without_runtime = []
+
     def per_platform(value_of):
         # `value_of` the target platform, or a `select` of it over the host platforms when the set has no target platform.
         if target_platform:
@@ -772,6 +776,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 idea_properties_out = files + "/idea.properties",
                 vmoptions = files + "/vmoptions",
                 product_info = files + "/product-info.json",
+                product_info_without_runtime = files + "/product-info-without-runtime.json" if installer else None,
                 frontend_vmoptions = files + "/frontend.vmoptions" if frontend_vmoptions else None,
                 platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
                 runtime_module_repository = installer,
@@ -817,6 +822,10 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             dist_product_files(name = installer_files, builtin_modules = builtin_modules, **product_files_attrs(installer_files))
             destination = _launch_destinations(plan, platform_parts(target_platform).os).product_info
             installer_product_info[destination] = ":%s/product-info.json" % installer_files
+        if installer:
+            # The file of the target whose `product-info.json` the installer export holds.
+            export_files = installer_files if builtin_modules else files
+            installer_product_info_without_runtime.append(":%s/product-info-without-runtime.json" % export_files)
 
         def placed(platform):
             destinations = _launch_destinations(plan, platform_parts(platform).os)
@@ -965,6 +974,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         component_names = [entry.component_name for entry in layout],
         runtime_module_repository = repository_component,
         installer_product_info = installer_product_info,
+        installer_product_info_without_runtime = installer_product_info_without_runtime[0] if installer_product_info_without_runtime else None,
     )
 
 def _declare_components_dist(
@@ -1395,6 +1405,8 @@ def intellij_dist_declarations(tables):
         `builtin_modules`, for an installer set only, is the output of `listBundledPlugins`. The set then declares a
         second `product-info.json` with its lists, and `installer_product_info` of the result maps the destination of
         `product-info.json` to it. The installer export takes it in `replacement_files`.
+        `installer_product_info_without_runtime` of the result is `product-info.json` of that export without the
+        bundled runtime, for an installer set only, else `None`.
         """
         return _platform_set(tables, product, name, target_platform, visibility, installer, builtin_modules)
 

@@ -790,6 +790,40 @@ impl ToolRun {
     }
 }
 
+/// With `--product-info-without-runtime-out`, the tool also writes `product-info.json` of the home without the runtime.
+/// Without the option, it writes no such file.
+#[test]
+fn the_tool_writes_the_product_info_without_the_runtime_when_asked() {
+    let tool = ToolRun::new();
+    let without_runtime = tool.out("product-info-without-runtime.json");
+    let with_runtime = tool.product_info_of(&[
+        format!("--application-info={}", testdata("application-info/idea.xml").display()),
+        format!("--product-info-without-runtime-out={without_runtime}"),
+    ]);
+    let without: Value = serde_json::from_str(&std::fs::read_to_string(&without_runtime).unwrap()).unwrap();
+    assert_eq!(with_runtime["launch"][0]["javaExecutablePath"], "jbr/bin/java");
+    let mut expected = with_runtime;
+    expected["launch"][0].as_object_mut().unwrap().remove("javaExecutablePath");
+    assert_eq!(without, expected);
+
+    std::fs::remove_file(&without_runtime).unwrap();
+    tool.product_info_of(&[format!("--application-info={}", testdata("application-info/idea.xml").display())]);
+    assert!(
+        !std::path::Path::new(&without_runtime).exists(),
+        "a run without the option writes no file without the runtime"
+    );
+
+    let result = tool.run(&[
+        format!("--application-info={}", testdata("application-info/idea.xml").display()),
+        "--product-info-without-runtime-out=".to_owned(),
+    ]);
+    assert_eq!(
+        (result.code, result.errors.as_str()),
+        (2, "ERROR: --product-info-without-runtime-out must not be empty\n"),
+        "a wrong option fails with exit code 2"
+    );
+}
+
 /// A frontend takes the names, the version and the release date of its host. A part that the host does not state
 /// comes from the frontend.
 #[test]

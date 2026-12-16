@@ -75,8 +75,9 @@ private const val MAC_HOME_DIR_NAME = "Contents"
  *
  * [export] is the export directory `<name>.dist`. [layout] is `local-layout.json` of the local launch `<name>_launch` of the
  * same distribution. It holds the modes and the links of the files of the export. [content] is the runtime module repository
- * layout of the export, see [readBazelDistContent]. [linuxArchive] is the `.tar.gz` of a Linux export, which Bazel writes, or
- * `null` for another OS.
+ * layout of the export, see [readBazelDistContent]. [productInfoWithoutRuntime] is `product-info.json` of the export without
+ * the bundled runtime, which the product files action writes. [linuxArchive] is the `.tar.gz` of a Linux export, which Bazel
+ * writes, or `null` for another OS.
  */
 @ApiStatus.Internal
 class BazelDistExport(
@@ -86,6 +87,7 @@ class BazelDistExport(
   @JvmField val export: Path,
   @JvmField val layout: Path,
   @JvmField val content: Path,
+  @JvmField val productInfoWithoutRuntime: Path,
   @JvmField val linuxArchive: Path? = null,
 )
 
@@ -137,8 +139,8 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
  * Reads the [BazelDistInstallerInputs] from the inputs manifest [manifest] that `ide_installer_inputs` writes. [resolve] gives
  * the file of a `$(rlocationpath)`.
  *
- * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its export, launch metadata and content, and for
- * Linux its archive. The published plugins, the plugin index, the plugin bundles and the artifact directory are optional,
+ * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its export, launch metadata, content and
+ * `product-info.json` without the runtime, and for Linux its archive. The published plugins, the plugin index, the plugin bundles and the artifact directory are optional,
  * and the published plugins need the plugin index.
  */
 internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> Path): BazelDistInstallerInputs {
@@ -163,6 +165,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
       export = resolve(required(export, "export", owner)),
       layout = localLayoutFile(resolve(required(export, "launch", owner))),
       content = resolve(required(export, "content", owner)),
+      productInfoWithoutRuntime = resolve(required(export, "productInfoWithoutRuntime", owner)),
       linuxArchive = if (os == OsFamily.LINUX) resolve(required(export, "linuxArchive", owner)) else null,
     )
   }
@@ -738,7 +741,7 @@ private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHom
             builder.publishBazelArchive(archive = archive, home = home.home, arch = home.arch)
           }
           else {
-            builder.buildArtifactsFromHome(home.home, home.arch)
+            builder.buildArtifactsFromHome(home = home.home, arch = home.arch, productInfoWithoutRuntime = home.export.productInfoWithoutRuntime)
           }
           // the home, not `Contents` of the app on macOS: the software bill of materials names each file relative to it
           DistributionForOsTaskResult(builder = builder, arch = home.arch, libc = home.export.libc, outDir = home.home)

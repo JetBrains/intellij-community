@@ -122,8 +122,8 @@ class BazelDistInstallersTest {
         "distTool": "_main/build/dist-tools/bins/dist/dist_opt",
         "artifacts": "_main/build/light_installer_artifacts",
         "exports": [
-          {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json"},
-          {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "linuxArchive": "_main/build/linux.tar.gz"}
+          {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json"},
+          {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz"}
         ],
         "publishedPlugins": "_main/build/light_installer_published_plugins",
         "pluginIndex": "_main/build/plugin-index/index.tsv"
@@ -136,6 +136,7 @@ class BazelDistInstallersTest {
     val (mac, linux) = inputs.exports
     assertThat(mac.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_darwin_aarch64.metadata/Contents/local-layout.json"))
     assertThat(mac.linuxArchive).isNull()
+    assertThat(mac.productInfoWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-product-info.json"))
     assertThat(linux.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata/local-layout.json"))
     assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
     assertThat(inputs.distTool).isEqualTo(runfiles.resolve("_main/build/dist-tools/bins/dist/dist_opt"))
@@ -144,6 +145,9 @@ class BazelDistInstallersTest {
     assertThat(inputs.pluginBundles).isNull()
 
     manifest.writeText("""{"distTool": "_main/dist", "exports": [{"platform": "linux_x64", "export": "a", "launch": "b", "content": "c"}]}""")
+    assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'productInfoWithoutRuntime'")
+
+    manifest.writeText("""{"distTool": "_main/dist", "exports": [{"platform": "linux_x64", "export": "a", "launch": "b", "content": "c", "productInfoWithoutRuntime": "d"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'linuxArchive'")
 
     manifest.writeText("""{"distTool": "_main/dist", "exports": [], "publishedPlugins": "_main/published"}""")

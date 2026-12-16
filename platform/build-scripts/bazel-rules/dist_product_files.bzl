@@ -304,6 +304,9 @@ def _dist_product_files_impl(ctx):
     args.add("--idea-properties-out=" + ctx.outputs.idea_properties_out.path)
     args.add("--vmoptions-out=" + ctx.outputs.vmoptions.path)
     args.add("--product-info-out=" + ctx.outputs.product_info.path)
+    if ctx.outputs.product_info_without_runtime:
+        args.add("--product-info-without-runtime-out=" + ctx.outputs.product_info_without_runtime.path)
+        outputs.append(ctx.outputs.product_info_without_runtime)
     if ctx.outputs.frontend_vmoptions:
         args.add("--frontend-vmoptions-out=" + ctx.outputs.frontend_vmoptions.path)
         outputs.append(ctx.outputs.frontend_vmoptions)
@@ -335,6 +338,9 @@ dist_product_files = rule(
     doc = """Renders `build.txt`, `bin/idea.properties`, the vmoptions file and `product-info.json` of a product.
 
     A product with an embedded frontend also gets the vmoptions file of the frontend, so the rule has five outputs.
+    With `product_info_without_runtime`, the rule also writes `product-info.json` of the home without the bundled
+    runtime. The production writers write that file with no `javaExecutablePath`, and the installer artifacts without a
+    runtime take it.
     The outputs have fixed names, because the vmoptions file names depend on the OS and a `select` cannot name an
     output. The component that places them maps each one to its path in the distribution. `product_info_destination`
     and `build_txt_destination` state the paths of `product-info.json` and `build.txt`. The action reads the launch
@@ -417,6 +423,10 @@ dist_product_files = rule(
         "idea_properties_out": attr.output(mandatory = True),
         "vmoptions": attr.output(mandatory = True),
         "product_info": attr.output(mandatory = True),
+        "product_info_without_runtime": attr.output(
+            doc = "`product-info.json` of the home without the bundled runtime: the launch has no `javaExecutablePath`. " +
+                  "The installer artifacts without a runtime take it.",
+        ),
         "third_party_libraries": attr.label(
             allow_single_file = [".json"],
             doc = "The table of the third-party libraries that the plan generator writes for an installer product: the keys " +

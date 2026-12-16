@@ -109,7 +109,8 @@ internal class OhosDistributionBuilder(
 
   private fun getTarGzPath(arch: JvmArchitecture): Path = getOhosAppDirectory(context, arch).let { it.resolveSibling("${it.fileName}.tar.gz") }
 
-  override fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture): Path {
+  // `withRuntime` changes nothing: the host application provides the runtime, so the launch names no Java executable
+  override fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture, withRuntime: Boolean): Path {
     val json = generateProductInfoJson(
       relativePathToBin = "bin",
       builtinModules = context.builtinModules(),

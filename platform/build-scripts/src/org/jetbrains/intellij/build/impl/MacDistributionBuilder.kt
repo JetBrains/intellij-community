@@ -29,7 +29,6 @@ import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateIjLightLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
-import org.jetbrains.intellij.build.impl.productInfo.productInfoJsonWithoutRuntime
 import org.jetbrains.intellij.build.impl.productInfo.resolveProductInfoJsonSibling
 import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
 import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
@@ -161,7 +160,7 @@ class MacDistributionBuilder(
     }
   }
 
-  override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture) {
+  override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture, productInfoWithoutRuntime: Path) {
     context.executeStep(spanBuilder("build macOS artifacts").setAttribute("arch", arch.name), BuildOptions.MAC_ARTIFACTS_STEP) {
       setLastModifiedTime(home, context)
 
@@ -174,11 +173,11 @@ class MacDistributionBuilder(
       buildMacArchives(
         arch = arch,
         productJson = productJson,
-        productJsonWithoutRuntime = productInfoJsonWithoutRuntime(productJson),
+        productJsonWithoutRuntime = Files.readString(productInfoWithoutRuntime),
         directories = listOf(home),
         directoriesWithoutRuntime = {
           val stage = context.paths.tempDir.resolve("mac.home-without-runtime.${arch.name}")
-          listOf(stageHomeWithoutRuntime(home, productInfoPath, stage, context.options.buildDateInSeconds))
+          listOf(stageHomeWithoutRuntime(home, productInfoPath, productInfoWithoutRuntime, stage, context.options.buildDateInSeconds))
         },
         extraFiles = emptyList(),
         fromHome = true,
@@ -238,8 +237,8 @@ class MacDistributionBuilder(
     }
   }
 
-  override fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture): Path {
-    val json = generateProductJson(arch, withRuntime = true, context)
+  override fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture, withRuntime: Boolean): Path {
+    val json = generateProductJson(arch, withRuntime, context)
     val file = targetDir.resolve("${productInfoPathPrefix}${PRODUCT_INFO_FILE_NAME}")
     writeProductInfoJson(file, json, context)
     return file

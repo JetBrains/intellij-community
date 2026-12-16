@@ -23,21 +23,23 @@ private const val ROOT_DIR = "unified-ide-271.1"
 
 class HomeArtifactsTest {
   @Test
-  fun `the stage without the runtime links each file of the home and holds a new product-info json`(@TempDir tempDir: Path) {
+  fun `the stage without the runtime links each file of the home and holds a copy of the product-info json without the runtime`(@TempDir tempDir: Path) {
     val home = fakeLinuxHome(tempDir.resolve("home"))
     val productInfo = home.resolve(PRODUCT_INFO_FILE_NAME).readText()
+    val productInfoWithoutRuntime = productInfoWithoutRuntime(tempDir)
 
-    val stage = stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, tempDir.resolve("stage"), BUILD_DATE_IN_SECONDS)
+    val stage = stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, productInfoWithoutRuntime, tempDir.resolve("stage"), BUILD_DATE_IN_SECONDS)
 
     assertThat(stage.resolve(HOME_RUNTIME_DIR_NAME)).doesNotExist()
     assertThat(stage.resolve("lib/app.jar")).hasContent("jar")
     assertThat(fileKey(stage.resolve("lib/app.jar"))).isEqualTo(fileKey(home.resolve("lib/app.jar")))
     assertThat(Files.isSymbolicLink(stage.resolve("bin/idea.link"))).isTrue()
     assertThat(Files.readSymbolicLink(stage.resolve("bin/idea.link"))).isEqualTo(Path.of("idea"))
-    assertThat(stage.resolve(PRODUCT_INFO_FILE_NAME).readText()).doesNotContain("javaExecutablePath").contains("\"launcherPath\": \"bin/idea\"")
+    assertThat(stage.resolve(PRODUCT_INFO_FILE_NAME).readText()).isEqualTo(productInfoWithoutRuntime.readText())
     assertThat(Files.getLastModifiedTime(stage.resolve(PRODUCT_INFO_FILE_NAME)).toMillis()).isEqualTo(BUILD_DATE_IN_SECONDS * 1000)
     assertThat(home.resolve(PRODUCT_INFO_FILE_NAME).readText()).isEqualTo(productInfo)
     assertThat(fileKey(stage.resolve(PRODUCT_INFO_FILE_NAME))).isNotEqualTo(fileKey(home.resolve(PRODUCT_INFO_FILE_NAME)))
+    assertThat(fileKey(stage.resolve(PRODUCT_INFO_FILE_NAME))).isNotEqualTo(fileKey(productInfoWithoutRuntime))
   }
 
   @Test
@@ -46,7 +48,7 @@ class HomeArtifactsTest {
     val stageDir = tempDir.resolve("stage")
     stageDir.resolve("stale").createDirectories().resolve("file.txt").writeText("stale")
 
-    stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, stageDir, BUILD_DATE_IN_SECONDS)
+    stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, productInfoWithoutRuntime(tempDir), stageDir, BUILD_DATE_IN_SECONDS)
 
     assertThat(stageDir.resolve("stale")).doesNotExist()
     assertThat(stageDir.resolve("bin/idea")).exists()
@@ -55,7 +57,7 @@ class HomeArtifactsTest {
   @Test
   fun `a Linux tar of the home and of its stage keep the root directory, the modes and the runtime split`(@TempDir tempDir: Path) {
     val home = fakeLinuxHome(tempDir.resolve("home"))
-    val stage = stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, tempDir.resolve("stage"), BUILD_DATE_IN_SECONDS)
+    val stage = stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, productInfoWithoutRuntime(tempDir), tempDir.resolve("stage"), BUILD_DATE_IN_SECONDS)
     val matchers = listOf("bin/*.sh", "jbr/bin/*").map { FileSystems.getDefault().getPathMatcher("glob:$it") }
     val withRuntime = tempDir.resolve("with-runtime.tar.gz")
     val withoutRuntime = tempDir.resolve("without-runtime.tar.gz")
@@ -117,6 +119,27 @@ private fun fakeLinuxHome(home: Path): Path {
     """.trimMargin()
   )
   return home
+}
+
+/** `product-info.json` of the home of [fakeLinuxHome] without the runtime, as the product files action of Bazel writes it. */
+private fun productInfoWithoutRuntime(dir: Path): Path {
+  val file = dir.resolve("product-info-without-runtime.json")
+  file.writeText(
+    """
+    |{
+    |  "name": "IDE",
+    |  "launch": [
+    |    {
+    |      "os": "Linux",
+    |      "arch": "amd64",
+    |      "launcherPath": "bin/idea",
+    |      "vmOptionsFilePath": "bin/idea64.vmoptions"
+    |    }
+    |  ]
+    |}
+    """.trimMargin()
+  )
+  return file
 }
 
 private class TarEntry(@JvmField val isExecutable: Boolean, @JvmField val symlinkTarget: String?, @JvmField val content: String)
