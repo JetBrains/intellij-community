@@ -78,7 +78,6 @@ jvm_library(
         "//platform/diff-impl/tests:tests_test_lib",
         "//platform/execution",
         "//platform/vcs-impl/shared:vcs-impl-shared-tests_test_lib",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/kotlinx/serialization/core",
         "//libraries/kotlinx/serialization/json",

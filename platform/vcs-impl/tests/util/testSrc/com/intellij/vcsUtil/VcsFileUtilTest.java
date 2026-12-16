@@ -5,38 +5,36 @@ import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.ApplicationRule;
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.ClassRule;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.Charset;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+@TestApplication
 public class VcsFileUtilTest {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
-
   @Test
   public void unescape_cyrillic() {
     String charsetMessage = " Default charset: " + Charset.defaultCharset();
-    assertEquals("Cyrillic folder was unescaped incorrectly." + charsetMessage,
-                 "папка/file.txt",
-                 VcsFileUtil.unescapeGitPath("\\320\\277\\320\\260\\320\\277\\320\\272\\320\\260/file.txt"));
-    assertEquals("Cyrillic folder with file name were unescaped incorrectly." + charsetMessage,
-                 "папка/документ",
+    assertEquals("папка/file.txt",
+                 VcsFileUtil.unescapeGitPath("\\320\\277\\320\\260\\320\\277\\320\\272\\320\\260/file.txt"),
+                 "Cyrillic folder was unescaped incorrectly." + charsetMessage);
+    assertEquals("папка/документ",
                  VcsFileUtil.unescapeGitPath(
-                   "\\320\\277\\320\\260\\320\\277\\320\\272\\320\\260/\\320\\264\\320\\276\\320\\272\\321\\203\\320\\274\\320\\265\\320\\275\\321\\202"));
+                   "\\320\\277\\320\\260\\320\\277\\320\\272\\320\\260/\\320\\264\\320\\276\\320\\272\\321\\203\\320\\274\\320\\265\\320\\275\\321\\202"),
+                 "Cyrillic folder with file name were unescaped incorrectly." + charsetMessage);
   }
 
   @Test
   public void testWindowsFilePaths() {
-    Assume.assumeTrue(SystemInfo.isWindows);
+    assumeTrue(SystemInfo.isWindows);
 
     VirtualFile file = StandardFileSystems.local().findFileByPath("C:/");
-    Assert.assertNotNull(file);
+    assertNotNull(file);
 
     assertEquals("C:/", VcsUtil.getFilePath(file).getPath());
     assertEquals("C:/", VcsUtil.getFilePath("C:/", true).getPath());
@@ -58,10 +56,10 @@ public class VcsFileUtilTest {
 
   @Test
   public void testLinuxFilePaths() {
-    Assume.assumeTrue(SystemInfo.isUnix);
+    assumeTrue(SystemInfo.isUnix);
 
     VirtualFile file = StandardFileSystems.local().findFileByPath("/");
-    Assert.assertNotNull(file);
+    assertNotNull(file);
 
     assertEquals("/", VcsUtil.getFilePath(file).getPath());
     assertEquals("/", VcsUtil.getFilePath("/", true).getPath());
