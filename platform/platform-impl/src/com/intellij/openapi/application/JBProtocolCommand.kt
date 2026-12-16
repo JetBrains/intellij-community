@@ -28,11 +28,24 @@ abstract class JBProtocolCommand(private val command: String) {
 
     private val EP_NAME = ExtensionPointName<JBProtocolCommand>("com.intellij.jbProtocolCommand")
 
-    /** Whether this IDE has the command of [query], a `jetbrains://` URI without its scheme. */
+    /**
+     * Whether this IDE runs [query], a `jetbrains://` URI without its scheme.
+     * Routers select the target by tool or command. A link that names no IDE needs a registered command.
+     */
     @ApiStatus.Internal
-    fun hasCommand(query: String): Boolean {
+    fun runsInThisIde(query: String): Boolean {
       val request = parse(query) ?: return false
-      return EP_NAME.lazySequence().any { it.command == request.commandName }
+      for (router in JBProtocolCommandRouter.EP_NAME.lazySequence()) {
+        when (router.getTarget(request.toolName, request.commandName)) {
+          JBProtocolCommandRouter.Target.THIS_IDE -> return true
+          JBProtocolCommandRouter.Target.EXTERNAL -> return false
+          null -> Unit
+        }
+      }
+      return when (request.toolName) {
+        "open", "tool" -> EP_NAME.lazySequence().any { it.command == request.commandName }
+        else -> false
+      }
     }
 
     @ApiStatus.Internal
@@ -56,6 +69,7 @@ abstract class JBProtocolCommand(private val command: String) {
       }
       val fragmentStart = query.lastIndexOf('#')
       return Request(
+        toolName = parts[0],
         commandName = parts[1],
         target = parts.getOrNull(2),
         parameters = parameters,
@@ -64,7 +78,7 @@ abstract class JBProtocolCommand(private val command: String) {
     }
   }
 
-  private class Request(val commandName: String, val target: String?, val parameters: Map<String, String>, val fragment: String?)
+  private class Request(val toolName: String, val commandName: String, val target: String?, val parameters: Map<String, String>, val fragment: String?)
 
   @Suppress("unused")
   @Deprecated("please implement `perform(String, Map, String)`} instead", ReplaceWith("perform(String, Map, String)"))

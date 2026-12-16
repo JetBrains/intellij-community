@@ -319,6 +319,7 @@
                     interface="com.intellij.openapi.actionSystem.AnActionExtensionProvider"
                     dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.jbProtocolCommand" interface="com.intellij.openapi.application.JBProtocolCommand" dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.jbProtocolCommandRouter" interface="com.intellij.openapi.application.JBProtocolCommandRouter" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.notification.group" beanClass="com.intellij.notification.impl.NotificationGroupBean" dynamic="false"/>
     <extensionPoint qualifiedName="com.intellij.notificationSound" beanClass="com.intellij.notification.impl.NotificationSoundEP" dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.troubleInfoCollector" interface="com.intellij.troubleshooting.TroubleInfoCollector" dynamic="true"/>
@@ -651,6 +652,7 @@
     <appStarter id="listBundledPlugins" implementation="com.intellij.ide.plugins.BundledPluginsLister" internal="true"/>
     <appStarter id="generateEnvironmentKeysFile" implementation="com.intellij.ide.environment.impl.EnvironmentKeyStubGenerator" internal="true"/>
     <protocolHandler implementation="com.intellij.openapi.application.JBProtocolHandler"/>
+    <jbProtocolCommandRouter implementation="com.intellij.openapi.application.ToolboxProtocolCommandRouter" order="first"/>
     <applicationService serviceInterface="com.intellij.openapi.application.ApplicationInfo"
                         serviceImplementation="com.intellij.openapi.application.impl.ApplicationInfoServiceDelegate"/>
     <groupConfigurable id="appearance" weight="70"

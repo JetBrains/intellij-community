@@ -658,6 +658,7 @@
     <applicationActivity implementation="com.intellij.codeInsight.editorActions.TypedHandlerPreloader"/>
     <search.projectOptionsTopHitProvider implementation="com.intellij.ui.tabs.FileColorsOptionsTopHitProvider"/>
     <jbProtocolCommand implementation="com.intellij.navigation.JBProtocolNavigateCommand"/>
+    <jbProtocolCommandRouter implementation="com.intellij.ide.actions.CopyTBXReferenceAction$ProtocolCommandRouter" order="last"/>
     <intentionAction>
       <language/>
       <className>com.intellij.openapi.editor.actions.FlipCommaIntention</className>

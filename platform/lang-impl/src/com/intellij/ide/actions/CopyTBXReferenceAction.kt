@@ -7,6 +7,7 @@ import com.intellij.navigation.PROJECT_NAME_KEY
 import com.intellij.navigation.REFERENCE_TARGET
 import com.intellij.navigation.SELECTION
 import com.intellij.openapi.application.JBProtocolCommand
+import com.intellij.openapi.application.JBProtocolCommandRouter
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.Caret
 import com.intellij.openapi.editor.Editor
@@ -100,6 +101,11 @@ internal object CopyTBXReferenceAction {
   }
 
   private fun isFile(element: PsiElement): Boolean = element is PsiFileSystemItem && FqnUtil.getQualifiedNameFromProviders(element) == null
+
+  class ProtocolCommandRouter : JBProtocolCommandRouter {
+    override fun getTarget(toolName: String, commandName: String): JBProtocolCommandRouter.Target? =
+      JBProtocolCommandRouter.Target.THIS_IDE.takeIf { toolName == IDE_TAGS[getPlatformPrefix()] }
+  }
 
   private fun parameterIndex(index: Int, size: Int): String = if (size == 1) "" else "${index + 1}"
 
