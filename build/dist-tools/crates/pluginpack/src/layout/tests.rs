@@ -2,7 +2,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use planfile::contract::{Artifact, Asset, Catalogue, LayoutAsset, LayoutAssets, LayoutTransform, Recipe, Reference, VERSION};
+use planfile::contract::{Artifact, Asset, Catalogue, LayoutAsset, LayoutAssets, LayoutTransform, Recipe, Reference};
 use testkit::require_case_error;
 
 use crate::layout_archive::{EntryKind, LayoutArchive};

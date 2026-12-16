@@ -27,7 +27,6 @@ fn prepared_component_expands_owned_trees_without_payloads() {
 fn prepared_component_expands_the_plugin_root_tree_after_the_claimed_assets() {
     let _directory = WorkingDirectory::enter();
     let mut fixture = Prepared::new();
-    fixture.spec["version"] = json!(2);
     fixture.assets.push(excluded_asset("", "tree"));
     fixture.remainder.extend([
         directory_entry("languageService", 0o755),
@@ -47,7 +46,6 @@ fn prepared_component_expands_the_plugin_root_tree_after_the_claimed_assets() {
 fn prepared_component_assigns_nested_trees_by_specificity() {
     let _directory = WorkingDirectory::enter();
     let mut fixture = Prepared::new();
-    fixture.spec["version"] = json!(2);
     fixture
         .assets
         .extend([excluded_asset("resources", "tree"), excluded_asset("resources/nested", "tree")]);
@@ -70,7 +68,6 @@ fn prepared_component_assigns_nested_trees_by_specificity() {
 fn prepared_component_accepts_an_empty_owned_tree() {
     let _directory = WorkingDirectory::enter();
     let mut fixture = Prepared::new();
-    fixture.spec["version"] = json!(2);
     fixture.assets.push(excluded_asset("optional", "tree"));
     fixture.write();
     run_collector(&plugin_component_args()).assert_success();
@@ -103,8 +100,7 @@ fn prepared_component_allows_remainder_files_below_a_tree() {
 #[test]
 fn prepared_component_refuses_a_stale_tree_inventory() {
     type Change = fn(&mut Prepared);
-    let scenarios: [(&str, Change); 13] = [
-        ("version 1", |fixture| fixture.spec["version"] = json!(1)),
+    let scenarios: [(&str, Change); 12] = [
         ("classpath", |fixture| {
             fixture.assets[5].as_object_mut().unwrap().remove("classPath");
         }),
@@ -272,13 +268,12 @@ fn prepared_component_uses_only_metadata() {
     }
 }
 
-/// A reused natives jar of version 2 places its tree for the platform of the component below the plugin directory.
+/// A reused natives jar places its tree for the platform of the component below the plugin directory.
 #[cfg(unix)]
 #[test]
 fn prepared_component_places_the_native_tree_of_a_reused_jar() {
     let _directory = WorkingDirectory::enter();
     let mut fixture = Prepared::new();
-    fixture.spec["version"] = json!(2);
     fixture.spec["independent"][0]["nativeTree"] = json!({"source": "payload/jna/native", "metadata": "metadata/jna-native.json"});
     fixture.assets.push(json!({
         "destination": "lib/jna", "producer": "independent", "artifact": "shared", "kind": "tree", "classPath": false,
@@ -300,19 +295,6 @@ fn prepared_component_places_the_native_tree_of_a_reused_jar() {
     assert_eq!(entries["plugins/demo/lib/jna"]["type"], "directory");
     assert_eq!(entries["plugins/demo/lib/jna/aarch64"]["type"], "directory");
     assert!(!entries.contains_key("lib/jna"), "the native tree is at the distribution root");
-
-    // The retired version 3 is unsupported, and version 1 has no tree.
-    let mut retired = Prepared {
-        spec: fixture.spec.clone(),
-        assets: fixture.assets.clone(),
-        remainder: fixture.remainder.clone(),
-    };
-    retired.spec["version"] = json!(3);
-    retired.write();
-    run_collector(&plugin_component_args()).assert_error("unsupported plugin component version: 3");
-    retired.spec["version"] = json!(1);
-    retired.write();
-    run_collector(&plugin_component_args()).assert_error(r#"tree "lib/jna" requires version 2,"#);
 
     // A tree that no asset places is stale, and so is a tree that is not named `native`.
     let mut unused = fixture.spec["independent"][0].clone();
@@ -341,7 +323,11 @@ fn prepared_component_places_the_native_tree_of_a_reused_jar() {
 fn prepared_component_refuses_a_stale_ownership() {
     type Change = fn(&mut Prepared);
     let scenarios: [(&str, Change, &str); 19] = [
-        ("version", |fixture| fixture.spec["version"] = json!(3), "version"),
+        (
+            "the former tree version",
+            |fixture| fixture.spec["version"] = json!(2),
+            "unsupported plugin component version: 2",
+        ),
         (
             "plugin escape",
             |fixture| fixture.spec["pluginDirectory"] = json!("plugins/../outside"),

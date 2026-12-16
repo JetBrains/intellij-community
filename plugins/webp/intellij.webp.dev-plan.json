@@ -1,5 +1,4 @@
 {
-    "version": 2,
     "plugin": "intellij.webp",
     "variant": "{platform}",
     "assets": [

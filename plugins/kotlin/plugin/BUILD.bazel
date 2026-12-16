@@ -212,7 +212,6 @@ dist_complex_plugin(
         "kotlinc/bin/kotlinc-js",
         "kotlinc/bin/kotlinc-jvm",
     ],
-    execution_version = 2,
     independent_artifacts = [
         "//plugins/kotlin/formatter:formatter_content_module_jar",
         "//plugins/kotlin/base/project-model:project-model_content_module_jar",

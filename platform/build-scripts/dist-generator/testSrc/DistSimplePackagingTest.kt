@@ -19,7 +19,6 @@ import org.jetbrains.intellij.build.dist.JarWriterRecipe
 import org.jetbrains.intellij.build.dist.PluginPackingAsset
 import org.jetbrains.intellij.build.dist.PluginPackingProjection
 import org.jetbrains.intellij.build.dist.ReusableJarArtifact
-import org.jetbrains.intellij.build.dist.pluginPackingExecutionVersion
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
@@ -127,7 +126,6 @@ class DistSimplePackagingTest {
     val moduleLabel = if (plugin == communityPlugin) "@community//plugins/c:c" else "//plugins/x:x"
     val plan = object : DistPluginBuildPlan {
       override val projection = PluginPackingProjection(
-        version = pluginPackingExecutionVersion(assets),
         plugin = plugin,
         variant = "",
         assets = assets,

@@ -17,7 +17,6 @@ dist_complex_plugin(
         "//plugins/laf/macos:macos.jar": "intellij.laf.macos",
     },
     descriptor = "//plugins/laf/macos:intellij.laf.macos_darwin_dev_descriptor",
-    execution_version = 1,
     main_module = "intellij.laf.macos",
     platforms = [
         "darwin_x64",

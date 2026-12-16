@@ -12,7 +12,7 @@ them. The table lists the refused shapes.
 
 | Refused input | Error |
 | --- | --- |
-| a recipe of the retired version 3, or of a version other than 1 and 2 | `the recipe must use version 1 or 2` |
+| a catalogue of a version other than 1 | `unsupported artifact catalogue version` |
 | a jar or copy mode other than 0644 and 0755, also mode zero | `unsupported file mode` |
 | a layout archive named `.tgz`, or any name other than `.zip`, `.jar`, `.zip.zst` and `.tar.gz` | `unsupported layout archive` |
 | a `.zip.zst` with data after its one zstd frame | `the archive holds data after its zstd frame` |

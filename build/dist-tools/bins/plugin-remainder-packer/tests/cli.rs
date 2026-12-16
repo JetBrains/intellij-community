@@ -69,23 +69,21 @@ fn jar(entries: &[(&str, &str)]) -> Vec<u8> {
 /// Writes the plan file and the input catalogue of one plugin under `contracts`. The plan copies `source` as the tree
 /// `resources`, or as the file `lib/raw.jar`. The result is the argument list of the packer without its three outputs.
 fn projection_contracts(contracts: &Path, tree: bool, source: &Path) -> Vec<String> {
-    let (version, kind, asset) = if tree {
+    let (kind, asset) = if tree {
         (
-            2,
             "directory",
             r#"{"destination": "resources", "inputs": ["raw"], "kind": "tree", "classPath": false}"#,
         )
     } else {
-        (1, "file", r#"{"destination": "lib/raw.jar", "inputs": ["raw"]}"#)
+        ("file", r#"{"destination": "lib/raw.jar", "inputs": ["raw"]}"#)
     };
-    let plan = format!(r#"{{"version": {version}, "plugin": "test.plugin", "variant": "default", "assets": [{asset}]}}"#);
+    let plan = format!(r#"{{"plugin": "test.plugin", "variant": "default", "assets": [{asset}]}}"#);
     let catalogue = serde_json::json!({"version": 1, "artifacts": [{"id": "raw", "kind": kind, "root": source}]});
     write_file(contracts.join("plan.json"), plan.as_bytes());
     write_file(contracts.join("catalogue.json"), serde_json::to_vec(&catalogue).unwrap());
     vec![
         format!("--projection={}", contracts.join("plan.json").display()),
         format!("--input-catalogue={}", contracts.join("catalogue.json").display()),
-        format!("--execution-version={version}"),
     ]
 }
 

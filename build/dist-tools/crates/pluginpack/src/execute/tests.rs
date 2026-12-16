@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use planfile::contract::{ArtifactKind, Asset, AssetKind, Filter, Manifest, Operation, Recipe, Reference, Source, VERSION};
+use planfile::contract::{ArtifactKind, Asset, AssetKind, Filter, Manifest, Operation, Recipe, Reference, Source};
 
 use crate::plan;
 use crate::tests::*;

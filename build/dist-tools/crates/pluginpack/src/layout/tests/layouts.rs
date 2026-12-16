@@ -346,11 +346,8 @@ fn layout_plan_rejects_invalid_payloads() {
     let plain_copy = |input: &str| layout(&[Reference::artifact(input)], vec![layout_asset("copy", &[0], None)]);
     let mut file_asset = layout_tree_recipe("payload", plain_copy("tree"));
     file_asset.assets[0] = Asset::remainder("payload");
-    let mut version_one = layout_tree_recipe("payload", plain_copy("tree"));
-    version_one.version = VERSION;
     let tests: Vec<(&str, Recipe, Catalogue, &str)> = vec![
         ("layout-tree on a file asset", file_asset, directory(), "stale asset kind"),
-        ("layout-tree in version 1", version_one, directory(), "requires version 2"),
         (
             "archive-tree on a directory",
             layout_tree_recipe(

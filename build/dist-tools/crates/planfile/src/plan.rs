@@ -22,7 +22,6 @@ pub const EXECUTABLE_MODE: u32 = 0o755;
 /// modules to the packer, and the plan states no label for them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlanFile {
-    pub version: u32,
     pub plugin: String,
     pub assets: Vec<Asset>,
     pub operations: Vec<Operation>,
@@ -124,7 +123,6 @@ pub enum LayoutFormat {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct RawFile {
-    version: u32,
     plugin: String,
     #[serde(rename = "variant")]
     _variant: String,
@@ -217,7 +215,6 @@ impl RawFile {
             .map(|(index, operation)| operation.decode().with_context(|| format!("operation {index}")))
             .collect::<Result<_>>()?;
         Ok(PlanFile {
-            version: self.version,
             plugin: self.plugin,
             assets,
             operations,

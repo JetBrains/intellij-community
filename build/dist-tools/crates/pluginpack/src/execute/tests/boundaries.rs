@@ -5,7 +5,6 @@ use super::*;
 fn boundary_execution(source: &Path, tree: bool) -> crate::Execution {
     let (mut recipe, catalogue) = tree_plan(source);
     if !tree {
-        recipe.version = VERSION;
         recipe.assets[0].kind = AssetKind::File;
         recipe.assets[0].class_path = None;
         recipe.operations[0] = Operation::Copy {

@@ -9,7 +9,7 @@ use javaglob::JavaGlob;
 use planfile::LayoutFormat;
 use planfile::contract::{
     Artifact, ArtifactKind, AssetKind, Catalogue, Filter, LayoutAsset, LayoutAssets, LayoutMapping, LayoutTransformKind, Operation,
-    Producer, Recipe, Reference, Source, TREE_VERSION, VERSION,
+    Producer, Recipe, Reference, Source, VERSION,
 };
 use planfile::validate::{validate_link_graph, validated_assets};
 
@@ -31,14 +31,14 @@ pub(crate) enum InputKind {
 
 /// Validates the recipe against the catalogue. The catalogue artifacts, in their order, become the execution inputs.
 pub fn plan(recipe: &Recipe, catalogue: &Catalogue) -> Result<Execution> {
-    if !(VERSION..=TREE_VERSION).contains(&recipe.version) || catalogue.version != VERSION {
-        bail!("unsupported contract version; the recipe must use version 1 or 2, the catalogue version 1");
+    if catalogue.version != VERSION {
+        bail!("unsupported artifact catalogue version {}", catalogue.version);
     }
     if !valid_id(&recipe.plugin) {
         bail!("invalid plugin identity");
     }
     let has_trees = recipe.assets.iter().any(|asset| asset.kind == AssetKind::Tree);
-    let assets = validated_assets(recipe.version, &recipe.assets, has_trees)?;
+    let assets = validated_assets(&recipe.assets, has_trees)?;
     // The artifact of an independent asset is the module name of its reused jar. The module output can be a catalogue
     // input of the same chain under that name, so the two namespaces are not compared.
     for asset in &recipe.assets {
@@ -134,15 +134,10 @@ fn clean_root(root: &str) -> bool {
 impl Execution {
     fn validate_operation(&self, operation: &Operation, used: &mut HashSet<String>) -> Result<()> {
         match operation {
-            Operation::LayoutTree { layout, .. } => {
-                if self.recipe.version < TREE_VERSION {
-                    bail!("layout-tree requires version 2");
-                }
-                self.validate_layout(layout, LayoutFormat::Tree, used)
-            }
+            Operation::LayoutTree { layout, .. } => self.validate_layout(layout, LayoutFormat::Tree, used),
             Operation::CopyTree { input, .. } => {
-                if self.recipe.version < TREE_VERSION || !input.path.is_empty() {
-                    bail!("copy-tree requires version 2 and one directory root");
+                if !input.path.is_empty() {
+                    bail!("copy-tree requires one directory root");
                 }
                 match self.artifacts.get(&input.artifact) {
                     Some(artifact) if artifact.kind == ArtifactKind::Directory => {

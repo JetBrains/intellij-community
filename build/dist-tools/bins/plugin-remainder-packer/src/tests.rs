@@ -29,17 +29,16 @@ fn assert_refused_before_any_write(name: &str, root: &Path, run: &Run, code: u8,
     }
 }
 
-const ALL: [&str; 6] = [
+const ALL: [&str; 5] = [
     "--projection=plan.json",
     "--input-catalogue=catalogue.json",
-    "--execution-version=1",
     "--output-dir=out",
     "--inventory=inventory.json",
     "--assets=assets.json",
 ];
 
-/// Refuses an unknown option, a malformed option, a repeated option, a missing option, an empty independent module,
-/// and a version outside the range.
+/// Refuses an unknown option, a malformed option, a repeated option, a missing option, and an empty independent
+/// module.
 #[test]
 fn arguments_are_refused_with_the_usage_code() {
     let with = |extra: &'static str| {
@@ -47,8 +46,6 @@ fn arguments_are_refused_with_the_usage_code() {
         values.push(extra);
         values
     };
-    let mut version_four = ALL.to_vec();
-    version_four[2] = "--execution-version=4";
     let cases: Vec<Vec<&str>> = vec![
         vec![],
         vec!["--unknown=value"],
@@ -61,7 +58,6 @@ fn arguments_are_refused_with_the_usage_code() {
         with("--unknown=value"),
         with("positional"),
         vec!["--projection", "plan.json"],
-        version_four,
     ];
     for case in cases {
         let Run { code, errors } = run_captured(&case);
@@ -75,7 +71,7 @@ fn arguments_are_refused_with_the_usage_code() {
 /// A plan file with one remainder jar, one module jar that the chain reuses, and one raw file copy. The chain names the
 /// reused module with `--independent-module`, and the plan states it as a module asset only.
 const PROJECTION_PLAN: &str = r#"{
-  "version": 1, "plugin": "example", "variant": "",
+  "plugin": "example", "variant": "",
   "assets": [
     {"destination": "lib/example.jar", "recipe": {"sources": [{"input": "example.main", "kind": "module", "filter": "module-v1"}], "writer": {"mergeEntities": true}}},
     {"module": "example.content"},
@@ -106,7 +102,6 @@ fn write_projection_fixture(root: &Path, plan: &str) -> Vec<String> {
     vec![
         format!("--projection={}", path("plan.json")),
         format!("--input-catalogue={}", path("catalogue.json")),
-        "--execution-version=1".to_owned(),
         format!("--output-dir={}", path("payload")),
         format!("--inventory={}", path("inventory.json")),
         format!("--assets={}", path("assets.json")),

@@ -1,7 +1,5 @@
 package org.jetbrains.intellij.build.dist
 
-import kotlinx.serialization.EncodeDefault
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.dev.DevPluginPreparationOperation
@@ -18,10 +16,8 @@ import org.jetbrains.intellij.build.dev.DevPluginPreparationOperation
  * operation kind or transform outside the packer-executed set.
  */
 @ApiStatus.Internal
-@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class PluginPackingProjection(
-  @EncodeDefault(EncodeDefault.Mode.ALWAYS) @JvmField val version: Int = 1,
   @JvmField val plugin: String,
   @JvmField val variant: String,
   /** Encoded in the compact form; see `PluginPackingProjectionEncoding.kt`. */
@@ -34,10 +30,6 @@ data class PluginPackingProjection(
    * asset by recipe and mode, and a module may occur once.
    */
   fun plan(reusableArtifacts: Collection<ReusableJarArtifact> = emptyList()): PluginPackingPlan {
-    val executionVersion = pluginPackingExecutionVersion(assets)
-    require(version == executionVersion) {
-      "Unsupported plugin projection version: $version. These assets require version $executionVersion."
-    }
     val result = planPluginPacking(
       plugin = plugin,
       variant = variant,

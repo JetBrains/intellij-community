@@ -111,7 +111,6 @@ def _graph_test_impl(ctx):
     target = analysistest.target_under_test(env)
     graph = target[DevPluginGraphInfo]
     asserts.equals(env, ctx.file.projection, graph.projection)
-    asserts.equals(env, ctx.attr.execution_version, graph.execution_version)
     asserts.equals(env, {}, graph.source_trees)
     asserts.equals(env, [ctx.file.projection], target[DefaultInfo].files.to_list())
     asserts.equals(env, [], analysistest.target_actions(env))
@@ -121,7 +120,6 @@ _graph_test = analysistest.make(
     _graph_test_impl,
     attrs = {
         "projection": attr.label(mandatory = True, allow_single_file = True),
-        "execution_version": attr.int(mandatory = True),
     },
 )
 
@@ -135,7 +133,6 @@ def _graph_resolution_test_impl(ctx):
     resolved = graph.projection
     asserts.false(env, resolved.is_source)
     asserts.equals(env, target.label.name + ".plan.json", resolved.basename)
-    asserts.equals(env, ctx.attr.execution_version, graph.execution_version)
     asserts.equals(env, {}, graph.source_trees)
     asserts.equals(env, [resolved], target[DefaultInfo].files.to_list())
     actions = analysistest.target_actions(env)
@@ -159,7 +156,6 @@ _graph_resolution_test = analysistest.make(
         "projection": attr.label(mandatory = True, allow_single_file = True, doc = "The source plan file."),
         "platform": attr.string(mandatory = True),
         "platform_values": attr.string_dict(),
-        "execution_version": attr.int(mandatory = True),
         "consumer": attr.label(mandatory = True, cfg = dist_stamp_class_consumer_transition, doc = "The from-plan remainder target of the chain."),
     } | _PRODUCT_ATTRS,
 )
@@ -502,7 +498,6 @@ def _remainder_from_plan_test_impl(ctx):
     asserts.equals(env, ["PackDevPluginRemainder", "DistRuntimeLayoutPart"], [action.mnemonic for action in actions])
     action = actions[0]
     asserts.equals(env, ctx.attr.graph[0].label, remainder.graph.label)
-    asserts.equals(env, graph.execution_version, remainder.execution_version)
     asserts.equals(env, ["lib/test.jar"], remainder.outputs.keys())
     asserts.false(env, remainder.outputs["lib/test.jar"].is_directory)
     asserts.equals(env, remainder.metadata.dirname + "/" + target.label.name + ".plugin", remainder.root)
@@ -521,7 +516,6 @@ def _remainder_from_plan_test_impl(ctx):
     asserts.equals(env, [
         "--projection=" + input_by_short_path[graph.projection.short_path].path,
         "--input-catalogue=" + input_by_short_path[catalogue.catalogue.short_path].path,
-        "--execution-version=%d" % graph.execution_version,
         "--output-dir=" + remainder.root,
         "--inventory=" + remainder.metadata.path,
         "--assets=" + remainder.assets.path,
@@ -925,14 +919,12 @@ def dev_plugin_remainder_test_suite(name):
     dev_plugin_file_graph(
         name = graph,
         projection = ":" + projection,
-        execution_version = 1,
     )
     graph_test = graph + "_test"
     _graph_test(
         name = graph_test,
         target_under_test = ":" + graph,
         projection = ":" + projection,
-        execution_version = 1,
     )
 
     source_files = name + "_source_files"
@@ -943,7 +935,6 @@ def dev_plugin_remainder_test_suite(name):
     dev_plugin_file_graph(
         name = source_tree_graph,
         projection = ":" + projection,
-        execution_version = 2,
         source_tree_targets = {"source-tree": ":" + resources},
         source_tree_prefixes = {"source-tree": native.package_name() + "/" + source_files + ".source-root"},
     )
@@ -960,7 +951,6 @@ def dev_plugin_remainder_test_suite(name):
     dev_plugin_file_graph(
         name = root_source_tree_graph,
         projection = ":" + projection,
-        execution_version = 2,
         source_tree_targets = {"root-source-tree": ":" + resources},
         source_tree_prefixes = {"root-source-tree": ""},
     )
@@ -979,7 +969,6 @@ def dev_plugin_remainder_test_suite(name):
     dev_plugin_file_graph(
         name = shared_source_tree_graph,
         projection = ":" + projection,
-        execution_version = 2,
         source_tree_targets = {
             "shared-source-tree-first": ":" + resources,
             "shared-source-tree-second": ":" + resources,
@@ -1073,7 +1062,6 @@ def dev_plugin_remainder_test_suite(name):
         dev_plugin_file_graph(
             name = optional_graph,
             projection = ":" + projection,
-            execution_version = 2,
             source_tree_targets = {"optional-tree": ":" + resources},
             source_tree_prefixes = {"optional-tree": prefix},
             optional_source_trees = ["optional-tree"],
@@ -1109,7 +1097,6 @@ def dev_plugin_remainder_test_suite(name):
         dev_plugin_file_graph(
             name = refused_source_tree_graph,
             projection = ":" + projection,
-            execution_version = 2,
             source_tree_targets = {"optional-tree": ":" + resources},
             source_tree_prefixes = {"optional-tree": prefix},
             optional_source_trees = optional_source_trees,
@@ -1127,7 +1114,6 @@ def dev_plugin_remainder_test_suite(name):
     dev_plugin_file_graph(
         name = unsafe_source_tree_graph,
         projection = ":" + projection,
-        execution_version = 2,
         source_tree_targets = {"source-tree": ":" + resources},
         source_tree_prefixes = {"source-tree": "../unsafe"},
         tags = ["manual"],
@@ -1146,7 +1132,6 @@ def dev_plugin_remainder_test_suite(name):
     dev_plugin_file_graph(
         name = plan_graph,
         projection = ":" + plan_file,
-        execution_version = 1,
     )
     remainders = {}
     remainder_tests = []
@@ -1346,7 +1331,6 @@ def dev_plugin_remainder_test_suite(name):
     dist_complex_plugin_variant(
         name = complex,
         projection = ":" + projection,
-        execution_version = 1,
         descriptor = ":" + normal_descriptor,
         plugin_directory = "plugins/test",
         component_name = "plugin-test",
@@ -1367,7 +1351,6 @@ def dev_plugin_remainder_test_suite(name):
         target_under_test = ":" + complex + "_graph",
         projection = ":" + projection,
         platform = "linux_x64",
-        execution_version = 1,
         consumer = ":" + complex + "_remainder",
     )
     complex_component_test = complex + "_component_test"
@@ -1409,7 +1392,6 @@ def dev_plugin_remainder_test_suite(name):
         dist_complex_plugin_variant(
             name = placement_chain,
             projection = ":" + projection,
-            execution_version = 2,
             descriptor = ":" + normal_descriptor,
             plugin_directory = "plugins/test",
             component_name = "plugin-test",
@@ -1440,7 +1422,6 @@ def dev_plugin_remainder_test_suite(name):
     dist_complex_plugin_variant(
         name = archive_chain,
         projection = ":" + plan_file,
-        execution_version = 1,
         descriptor = ":" + normal_descriptor,
         plugin_directory = "plugins/test",
         component_name = "plugin-test",
@@ -1468,7 +1449,6 @@ def dev_plugin_remainder_test_suite(name):
     dist_complex_plugin_variant(
         name = plan_chain,
         projection = ":" + plan_file,
-        execution_version = 1,
         descriptor = ":" + normal_descriptor,
         plugin_directory = "plugins/test",
         component_name = "plugin-test",
@@ -1487,7 +1467,6 @@ def dev_plugin_remainder_test_suite(name):
         target_under_test = ":" + plan_chain + "_graph",
         projection = ":" + plan_file,
         platform = "linux_x64",
-        execution_version = 1,
         consumer = ":" + plan_chain + "_remainder",
     )
     plan_chain_remainder_test = plan_chain + "_remainder_test"
@@ -1512,7 +1491,6 @@ def dev_plugin_remainder_test_suite(name):
     dist_complex_plugin_variant(
         name = split_chain,
         projection = ":" + plan_file,
-        execution_version = 1,
         descriptor = ":" + normal_descriptor,
         plugin_directory = "plugins/test",
         component_name = "plugin-test",
@@ -1547,7 +1525,6 @@ def dev_plugin_remainder_test_suite(name):
         dist_complex_plugin_variant(
             name = refusing_chain,
             projection = ":" + plan_file,
-            execution_version = 1,
             descriptor = ":" + descriptor,
             plugin_directory = "plugins/test",
             component_name = "plugin-test",
@@ -1583,7 +1560,6 @@ def dev_plugin_remainder_test_suite(name):
     dist_complex_plugin_variant(
         name = omitting_chain,
         projection = ":" + plan_file,
-        execution_version = 1,
         descriptor = ":" + refusing_descriptor,
         plugin_directory = "plugins/test",
         component_name = "test.refused",
@@ -1615,7 +1591,6 @@ def dev_plugin_remainder_test_suite(name):
     dist_complex_plugin(
         main_module = derived_module,
         descriptor = ":" + normal_descriptor,
-        execution_version = 1,
         platforms = derived_platforms,
         platform_plans = True,
         resource_inputs = {":" + name + "_derived_raw_{platform}": "raw"},
@@ -1644,7 +1619,6 @@ def dev_plugin_remainder_test_suite(name):
             target_under_test = ":" + stem + "_graph",
             projection = ":" + derived_module + "." + platform + ".dev-plan.json",
             platform = platform,
-            execution_version = 1,
             consumer = ":" + stem + "_remainder",
         )
         derived_tests.append(derived_graph_test)
@@ -1660,7 +1634,6 @@ def dev_plugin_remainder_test_suite(name):
         main_module = plan_home_module,
         plan_package = plan_home_package,
         descriptor = ":" + normal_descriptor,
-        execution_version = 1,
         platforms = ["linux_x64"],
         platform_plans = True,
         resource_inputs = {":" + plan_home_raw: "raw"},
@@ -1674,7 +1647,6 @@ def dev_plugin_remainder_test_suite(name):
         target_under_test = ":" + plan_home_stem + "_graph",
         projection = plan_home_projection,
         platform = "linux_x64",
-        execution_version = 1,
         consumer = ":" + plan_home_stem + "_remainder",
     )
 
@@ -1694,7 +1666,6 @@ def dev_plugin_remainder_test_suite(name):
     dist_complex_plugin(
         main_module = folded_module,
         descriptor = ":" + normal_descriptor,
-        execution_version = 1,
         platforms = folded_platforms,
         platform_values = folded_values,
         resource_inputs = {":" + name + "_folded_raw_{platform}": "raw"},
@@ -1711,7 +1682,6 @@ def dev_plugin_remainder_test_suite(name):
             projection = ":" + folded_projection,
             platform = platform,
             platform_values = folded_values[platform],
-            execution_version = 1,
             consumer = ":" + stem + "_remainder",
         )
         folded_tests.append(folded_test)
@@ -1726,7 +1696,6 @@ def dev_plugin_remainder_test_suite(name):
     dist_complex_plugin(
         main_module = zero_slot_module,
         descriptor = ":" + normal_descriptor,
-        execution_version = 1,
         platforms = folded_platforms,
         resource_inputs = {":" + name + "_zero_slot_raw_{platform}": "raw"},
         tags = ["manual"],
@@ -1740,7 +1709,6 @@ def dev_plugin_remainder_test_suite(name):
             target_under_test = ":" + stem + "_graph",
             projection = ":" + zero_slot_projection,
             platform = platform,
-            execution_version = 1,
             consumer = ":" + stem + "_remainder",
         )
         folded_tests.append(zero_slot_test)
@@ -1757,7 +1725,6 @@ def dev_plugin_remainder_test_suite(name):
         main_module = class_module,
         plan_class = "Light",
         descriptor = ":" + normal_descriptor,
-        execution_version = 1,
         platforms = class_platforms,
         platform_plans = True,
         resource_inputs = {":" + name + "_plan_class_raw_{platform}": "raw"},
@@ -1773,7 +1740,6 @@ def dev_plugin_remainder_test_suite(name):
             target_under_test = ":" + stem + "_graph",
             projection = ":" + class_module + ".Light." + platform + ".dev-plan.json",
             platform = platform,
-            execution_version = 1,
             consumer = ":" + stem + "_remainder",
         )
         class_tests.append(class_graph_test)
@@ -1796,7 +1762,6 @@ def dev_plugin_remainder_test_suite(name):
         main_module = class_folded_module,
         plan_class = "Light",
         descriptor = ":" + normal_descriptor,
-        execution_version = 1,
         platforms = class_platforms,
         platform_values = folded_values,
         resource_inputs = {":" + name + "_plan_class_folded_raw_{platform}": "raw"},
@@ -1812,7 +1777,6 @@ def dev_plugin_remainder_test_suite(name):
             projection = ":" + class_folded_projection,
             platform = platform,
             platform_values = folded_values[platform],
-            execution_version = 1,
             consumer = ":" + stem + "_remainder",
         )
         class_tests.append(class_folded_test)
@@ -1828,7 +1792,6 @@ def dev_plugin_remainder_test_suite(name):
         main_module = chain_class_module,
         chain_class = "Light",
         descriptor = ":" + normal_descriptor,
-        execution_version = 1,
         platforms = chain_class_platforms,
         platform_plans = True,
         resource_inputs = {":" + name + "_chain_class_raw_{platform}": "raw"},
@@ -1843,7 +1806,6 @@ def dev_plugin_remainder_test_suite(name):
             target_under_test = ":" + stem + "_graph",
             projection = ":" + chain_class_module + "." + platform + ".dev-plan.json",
             platform = platform,
-            execution_version = 1,
             consumer = ":" + stem + "_remainder",
         )
         class_tests.append(chain_class_graph_test)
@@ -1868,7 +1830,6 @@ def dev_plugin_remainder_test_suite(name):
         dev_plugin_file_graph(
             name = refused_graph,
             projection = ":" + projection,
-            execution_version = 1,
             platform = platform,
             platform_values = platform_values,
             tags = ["manual"],

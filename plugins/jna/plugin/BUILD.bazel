@@ -26,7 +26,6 @@ dist_complex_plugin(
         "//plugins/jna/plugin:plugin.jar": "intellij.jna.plugin",
     },
     descriptor = "//plugins/jna/plugin:intellij.jna.plugin_{platform}_dev_descriptor",
-    execution_version = 2,
     independent_artifacts = ["//libraries/jna:jna_content_module_jar"],
     independent_destinations = {
         "native-tree:intellij.libraries.jna": "lib/jna",

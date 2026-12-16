@@ -17,7 +17,6 @@ dist_complex_plugin(
         "//plugins/laf/win10:win10.jar": "intellij.laf.win10",
     },
     descriptor = "//plugins/laf/win10:intellij.laf.win10_windows_dev_descriptor",
-    execution_version = 1,
     main_module = "intellij.laf.win10",
     platforms = [
         "windows_x64",

@@ -11,7 +11,6 @@ import org.jetbrains.intellij.build.dist.NATIVE_TREE_INPUT_PREFIX
 import org.jetbrains.intellij.build.dist.PluginPackingAsset
 import org.jetbrains.intellij.build.dist.PluginPackingProjection
 import org.jetbrains.intellij.build.dist.ReusableJarArtifact
-import org.jetbrains.intellij.build.dist.pluginPackingExecutionVersion
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.productLayout.JNA_NATIVE_DIR
 import org.jetbrains.intellij.build.productLayout.JNA_PLUGIN_MODULE
@@ -36,7 +35,6 @@ class DistPluginNativeTreesTest {
   private fun planEntry(plugin: String, assets: List<PluginPackingAsset>, product: String = "idea"): DistPluginPlanEntry {
     val plan = object : DistPluginBuildPlan {
       override val projection = PluginPackingProjection(
-        version = pluginPackingExecutionVersion(assets),
         plugin = plugin,
         variant = "",
         assets = assets,

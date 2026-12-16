@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use planfile::contract::{Catalogue, LayoutAsset, LayoutAssets, Operation, Recipe, Reference, TREE_VERSION};
+use planfile::contract::{Catalogue, LayoutAsset, LayoutAssets, Operation, Recipe, Reference};
 
 use super::*;
 
@@ -192,7 +192,6 @@ fn layout_materialization_matches_the_record() {
         let inputs = temp();
         let fixture = build(inputs.path());
         let recipe = Recipe {
-            version: TREE_VERSION,
             plugin: "layout-plugin".to_owned(),
             assets: vec![tree_asset(fixture.root)],
             operations: vec![Operation::LayoutTree {

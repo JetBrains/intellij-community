@@ -5,7 +5,6 @@ package com.intellij.platform.buildScripts.distGenerator
 import kotlinx.serialization.json.Json
 import org.jetbrains.intellij.build.dev.devBuildPathIdentity
 import org.jetbrains.intellij.build.dist.PluginPackingProjection
-import org.jetbrains.intellij.build.dist.pluginPackingExecutionVersion
 import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.intellij.build.productLayout.model.error.FileDiff
 import org.jetbrains.intellij.build.productLayout.stats.DistPlanFileResult
@@ -24,8 +23,8 @@ internal const val PLAN_FILE_SUFFIX: String = ".dev-plan.json"
 private val PROJECTION_FILE_NAME = Regex("[A-Za-z0-9._-]+\\.dev-plan\\.json")
 
 /**
- * The encoding of a plan file. A default value is omitted, and every reader restores it. `version` is encoded always,
- * because every reader checks it. The operation tree has nullable fields without a default, so a null stays explicit.
+ * The encoding of a plan file. A default value is omitted, and every reader restores it. The operation tree has
+ * nullable fields without a default, so a null stays explicit.
  * The plan owner compares the operations as this text.
  */
 internal val PLAN_JSON = Json {
@@ -588,10 +587,6 @@ private fun validateRecord(key: DistPluginPlanKey, record: DistPluginPlanRecord)
   val projection = plan.projection
   require(key.plugin == projection.plugin && key.variant == projection.variant && key.variant == record.variant.id) {
     "Plugin plan key does not match its record: $key"
-  }
-  val executionVersion = pluginPackingExecutionVersion(projection.assets)
-  require(projection.version == executionVersion) {
-    "Unsupported plugin projection version: ${projection.version}; expected $executionVersion for its assets"
   }
   val reused = plan.reusedModules
   require(reused.distinct().size == reused.size && reused.none(String::isBlank)) {

@@ -1,5 +1,4 @@
 {
-    "version": 2,
     "plugin": "intellij.kotlin.jsr223.plugin",
     "variant": "",
     "assets": [

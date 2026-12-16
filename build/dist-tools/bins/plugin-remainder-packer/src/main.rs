@@ -27,7 +27,7 @@ use std::process::ExitCode;
 use std::collections::HashSet;
 
 use anyhow::{Context as _, bail};
-use planfile::contract::{Catalogue, LayoutAssets, Operation, Producer, Recipe, Source, TREE_VERSION, VERSION};
+use planfile::contract::{Catalogue, LayoutAssets, Operation, Producer, Recipe, Source};
 
 /// The first argument that selects the gzip resources mode.
 const GZIP_RESOURCES_MODE: &str = "gzip-resources";
@@ -64,8 +64,6 @@ struct Options {
     projection: PathBuf,
     /// `--input-catalogue`: the Starlark input catalogue.
     input_catalogue: PathBuf,
-    /// `--execution-version`: the contract version of the recipe, 1 or 2.
-    execution_version: u32,
     /// `--output-dir`: the plugin directory that the packer writes.
     output_dir: PathBuf,
     /// `--inventory`: the inventory of the plugin directory.
@@ -90,8 +88,7 @@ struct Options {
 }
 
 impl Options {
-    /// Reads the options. Every option except the module lists is required. The version check comes after the check of
-    /// the option forms.
+    /// Reads the options. Every option except the module lists is required.
     fn parse(arguments: impl IntoIterator<Item = OsString>) -> anyhow::Result<Self> {
         let mut options = cli::parse(arguments)?;
         let independent_modules = modules(&mut options, "--independent-module")?;
@@ -106,7 +103,6 @@ impl Options {
         };
         let projection = PathBuf::from(options.require("--projection")?);
         let input_catalogue = PathBuf::from(options.require("--input-catalogue")?);
-        let execution_version = options.require("--execution-version")?;
         let output_dir = PathBuf::from(options.require("--output-dir")?);
         let inventory = PathBuf::from(options.require("--inventory")?);
         let rows = options.take_all("--rows")?;
@@ -140,14 +136,9 @@ impl Options {
         if part.is_some() == descriptor_assets.is_empty() {
             bail!("--part and --descriptor-asset are stated together");
         }
-        let execution_version = match execution_version.parse::<u32>() {
-            Ok(version) if (VERSION..=TREE_VERSION).contains(&version) => version,
-            _ => bail!("--execution-version must be 1 or 2"),
-        };
         Ok(Self {
             projection,
             input_catalogue,
-            execution_version,
             output_dir,
             inventory,
             assets,
@@ -263,7 +254,7 @@ fn project(options: &Options) -> anyhow::Result<()> {
     }
     if options.part == Some(Part::Neutral) {
         let (neutral, catalogue) = planfile::without_assets(&file, &catalogue, &options.descriptor_assets)?;
-        let derivation = planfile::derive(&neutral, &catalogue, options.execution_version, &options.independent_modules, &[])?;
+        let derivation = planfile::derive(&neutral, &catalogue, &options.independent_modules, &[])?;
         let execution = pluginpack::plan(&derivation.recipe, &derivation.catalogue)?;
         execution.write(&options.output_dir, &options.inventory)?;
         return Ok(());
@@ -271,13 +262,7 @@ fn project(options: &Options) -> anyhow::Result<()> {
     if options.part == Some(Part::Descriptor) {
         return project_descriptor_part(options, &file, &catalogue);
     }
-    let derivation = planfile::derive(
-        &file,
-        &catalogue,
-        options.execution_version,
-        &options.independent_modules,
-        &options.refused_modules,
-    )?;
+    let derivation = planfile::derive(&file, &catalogue, &options.independent_modules, &options.refused_modules)?;
     let execution = pluginpack::plan(&derivation.recipe, &derivation.catalogue)?;
     let assets = serde_json::to_vec(&derivation.assets)?;
     execution.write(&options.output_dir, &options.inventory)?;
@@ -292,15 +277,7 @@ fn project(options: &Options) -> anyhow::Result<()> {
 /// A refusal omits only a whole asset, see `planfile::omitted_assets`. So a descriptor asset that no mode omits has the
 /// same bytes in every mode. A mode that omits one is refused, because the collector places every descriptor asset.
 fn project_descriptor_part(options: &Options, file: &planfile::PlanFile, catalogue: &Catalogue) -> anyhow::Result<()> {
-    let derive = |refused_modules: &[String]| {
-        planfile::derive(
-            file,
-            catalogue,
-            options.execution_version,
-            &options.independent_modules,
-            refused_modules,
-        )
-    };
+    let derive = |refused_modules: &[String]| planfile::derive(file, catalogue, &options.independent_modules, refused_modules);
     let whole = derive(&[])?;
     let (recipe, packed_catalogue) = only_assets(&whole.recipe, &whole.catalogue, &options.descriptor_assets);
     let execution = pluginpack::plan(&recipe, &packed_catalogue)?;
@@ -340,7 +317,6 @@ fn only_assets(recipe: &Recipe, catalogue: &Catalogue, destinations: &[String]) 
         operation_artifacts(operation, &mut read);
     }
     let recipe = Recipe {
-        version: recipe.version,
         plugin: recipe.plugin.clone(),
         assets: recipe
             .assets

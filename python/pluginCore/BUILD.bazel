@@ -193,7 +193,6 @@ dist_complex_plugin(
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
-    execution_version = 2,
     independent_artifacts = [
         "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
@@ -385,7 +384,6 @@ dist_complex_plugin(
     },
     descriptor = "//python/pluginCore:intellij.python.community.plugin_dev_descriptor",
     directory_name = "python-ce",
-    execution_version = 2,
     independent_artifacts = [
         "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
@@ -594,7 +592,6 @@ dist_complex_plugin(
             "helpers/pydev/pydevd_attach_to_process/linux_and_mac/compile_*.sh",
         ],
     },
-    execution_version = 2,
     independent_artifacts = [
         "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
@@ -803,7 +800,6 @@ dist_complex_plugin(
             "helpers/pydev/pydevd_attach_to_process/linux_and_mac/compile_*.sh",
         ],
     },
-    execution_version = 2,
     independent_artifacts = [
         "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
@@ -1012,7 +1008,6 @@ dist_complex_plugin(
             "helpers/pydev/pydevd_attach_to_process/linux_and_mac/compile_*.sh",
         ],
     },
-    execution_version = 2,
     independent_artifacts = [
         "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",
@@ -1221,7 +1216,6 @@ dist_complex_plugin(
             "helpers/pydev/pydevd_attach_to_process/linux_and_mac/compile_*.sh",
         ],
     },
-    execution_version = 2,
     independent_artifacts = [
         "//python/basic-plugin/technology:technology_content_module_jar",
         "//python/common:common_content_module_jar",

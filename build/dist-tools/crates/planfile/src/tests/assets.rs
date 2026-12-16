@@ -30,10 +30,9 @@ fn derive_omits_an_asset_whose_every_module_is_refused() {
         id: "@lib//:demo-lib".to_owned(),
         files: vec![Reference::artifact("@lib//:demo-lib/a.jar")],
     }];
-    let text = plan_text(1, &assets, &[ENTRIES_SECTION]);
+    let text = plan_text(&assets, &[ENTRIES_SECTION]);
     let refused = ["demo.backend", "demo.only", "demo.content"];
-    let derivation =
-        derive_refusing(&text, &inputs, 1, &["demo.content", "demo.shared"], &refused).unwrap_or_else(|error| panic!("{error}"));
+    let derivation = derive_refusing(&text, &inputs, &["demo.content", "demo.shared"], &refused).unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(
         derivation.assets,
         [
@@ -60,7 +59,7 @@ fn derive_omits_an_asset_whose_every_module_is_refused() {
     );
 
     // Without a refusal the same plan derives every asset, so the refused list alone changes the derivation.
-    let complete = derive_plan(&text, &inputs, 1, &["demo.content", "demo.shared"]).unwrap_or_else(|error| panic!("{error}"));
+    let complete = derive_plan(&text, &inputs, &["demo.content", "demo.shared"]).unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(complete.assets.len(), 6);
     assert_eq!(complete.catalogue.artifacts.len(), 5);
 
@@ -78,13 +77,13 @@ fn derive_omits_an_asset_whose_every_module_is_refused() {
             ),
             ("an empty module", &[""], "a refused module requires a name"),
         ],
-        |refused| derive_refusing(&text, &inputs, 1, &["demo.content", "demo.shared"], refused),
+        |refused| derive_refusing(&text, &inputs, &["demo.content", "demo.shared"], refused),
     );
 }
 
 /// A plan whose main jar patches the produced descriptor, beside a program and a library jar.
 const DESCRIPTOR_PLAN: &str = r#"{
-  "version": 1, "plugin": "example", "variant": "",
+  "plugin": "example", "variant": "",
   "assets": [
     {"destination": "lib/example.jar", "recipe": {"sources": [
       {"input": "descriptor:example", "kind": "file", "filter": "none", "entry": "META-INF/plugin.xml", "options": ["patch"]},

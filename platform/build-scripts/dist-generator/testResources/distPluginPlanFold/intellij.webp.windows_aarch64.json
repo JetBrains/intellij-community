@@ -1,5 +1,4 @@
 {
-    "version": 2,
     "plugin": "intellij.webp",
     "variant": "windows_aarch64",
     "assets": [

@@ -11,7 +11,6 @@ import org.jetbrains.intellij.build.dist.PluginPackingProjection
 import org.jetbrains.intellij.build.dist.ReusableJarArtifact
 import org.jetbrains.intellij.build.dist.moduleJarAsset
 import org.jetbrains.intellij.build.dist.moduleJarRecipe
-import org.jetbrains.intellij.build.dist.pluginPackingExecutionVersion
 import org.junit.jupiter.api.Test
 
 class DistRemainderOutputsTest {
@@ -48,7 +47,7 @@ class DistRemainderOutputsTest {
   )
 
   private fun plan(assets: List<PluginPackingAsset>, reused: List<ReusableJarArtifact>) =
-    PluginPackingProjection(version = pluginPackingExecutionVersion(assets), plugin = "intellij.sample", variant = "", assets = assets).plan(reused)
+    PluginPackingProjection(plugin = "intellij.sample", variant = "", assets = assets).plan(reused)
 
   @Test
   fun `the remainder states each asset that the packer writes and the destination of each reused jar outside lib modules`() {

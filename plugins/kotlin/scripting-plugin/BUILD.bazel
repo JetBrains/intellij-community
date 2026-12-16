@@ -56,7 +56,6 @@ dist_complex_plugin(
     },
     descriptor = "//plugins/kotlin/scripting-plugin:intellij.kotlin.jsr223.plugin_dev_descriptor",
     directory_name = "KotlinScripting",
-    execution_version = 2,
     independent_artifacts = [
         "//plugins/kotlin/jsr223:jsr223_content_module_jar",
         "//plugins/kotlin/ide-kotlinc:ide-kotlinc_content_module_jar",

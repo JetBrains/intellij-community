@@ -26,7 +26,6 @@ dist_complex_plugin(
         "//plugins/pty4j/plugin:plugin.jar": "intellij.pty4j.plugin",
     },
     descriptor = "//plugins/pty4j/plugin:intellij.pty4j.plugin_{platform}_dev_descriptor",
-    execution_version = 2,
     independent_artifacts = ["//libraries/pty4j:pty4j_content_module_jar"],
     independent_destinations = {
         "native-tree:intellij.libraries.pty4j": "lib/pty4j",

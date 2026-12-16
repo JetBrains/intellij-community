@@ -6,7 +6,6 @@ import org.jetbrains.intellij.build.dev.devBuildPathIdentity
 import org.jetbrains.intellij.build.dist.NATIVE_TREE_INPUT_PREFIX
 import org.jetbrains.intellij.build.dist.PluginPackingPlan
 import org.jetbrains.intellij.build.dist.isNativeTreeAsset
-import org.jetbrains.intellij.build.dist.pluginPackingExecutionVersion
 import org.jetbrains.intellij.build.impl.SUPPORTED_DISTRIBUTIONS
 
 /**
@@ -112,8 +111,6 @@ internal fun renderDistPluginExecutionTargets(
   requireNotNull(record.preparationRecipe) { "The execution record is incomplete: no preparation recipe" }
   val selected = plan.selectedPlan()
   val executables = pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset })
-  val version = pluginPackingExecutionVersion(plan.projection.assets)
-  require(plan.projection.version == version) { "The execution record has a stale execution version" }
   files.checkExecutionGraph(key, record, configuration.graph)
 
   val raw = LinkedHashMap<String, DistPluginRawInput>()
@@ -279,7 +276,6 @@ internal fun renderDistPluginExecutionTargets(
   val arguments = listOf(
     "main_module" to executionQuote(entry.mainModule),
     "descriptor" to executionQuote(label(descriptorLabel)),
-    "execution_version" to version.toString(),
     "directory_name" to executionQuote(directoryName),
     "plan_class" to executionQuote(planClass),
     "chain_class" to executionQuote(chainClass),

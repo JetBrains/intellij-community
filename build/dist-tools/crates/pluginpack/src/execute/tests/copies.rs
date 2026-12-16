@@ -4,7 +4,6 @@ use super::*;
 
 fn copy_recipe(mode: u32) -> Recipe {
     Recipe {
-        version: VERSION,
         plugin: "resource".to_owned(),
         assets: vec![Asset::remainder("resource.txt")],
         operations: vec![Operation::Copy {

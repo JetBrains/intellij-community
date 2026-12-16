@@ -27,7 +27,6 @@ const TEST_TARGETS: &str = r#"{
 }"#;
 
 const TEST_PLAN: &str = r#"{
-  "version": 2,
   "plugin": "p.main",
   "variant": "",
   "assets": [

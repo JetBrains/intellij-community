@@ -97,33 +97,6 @@ fn plugin_native_tree_collides_with_remainder_tree_entries() {
     }
 }
 
-/// The Go test wrote a distribution-scope copy beside a plugin copy of the same destination. The distribution scope and
-/// its version 3 are retired, so the plan refuses a recipe of version 3.
-#[test]
-fn version_three_is_refused() {
-    let root = temp();
-    let input = root.path().join("input");
-    write_file(&input, b"distribution");
-    let recipe = Recipe {
-        version: 3,
-        plugin: "scoped".to_owned(),
-        assets: vec![Asset {
-            class_path: Some(false),
-            ..Asset::remainder("lib/native.bin")
-        }],
-        operations: vec![Operation::Copy {
-            destination: "lib/native.bin".to_owned(),
-            mode: 0o644,
-            input: Reference::artifact("input"),
-        }],
-    };
-    expect_plan_error(
-        &recipe,
-        &catalogue(vec![file_artifact("input", &input)]),
-        "the recipe must use version 1 or 2",
-    );
-}
-
 /// The Go test also packed prepared `file` entries and a link. The plan files state neither, so the typed recipe has
 /// no such source or operation.
 #[test]
@@ -422,7 +395,6 @@ fn module_output_name_filter_agrees_with_common_module_excludes() {
 #[test]
 fn default_field_recipe_plans_and_writes() {
     let recipe = Recipe {
-        version: VERSION,
         plugin: "example".to_owned(),
         assets: vec![Asset::remainder("lib/plugin.jar")],
         operations: vec![jar("lib/plugin.jar", Vec::new())],

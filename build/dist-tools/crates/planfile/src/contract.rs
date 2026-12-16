@@ -8,16 +8,13 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The execution version of a plan with files only.
+/// The format version of the artifact catalogue and of the plugin component spec.
 pub const VERSION: u32 = 1;
-/// The execution version of a plan with a tree. The native tree of a reused natives jar is such a tree.
-pub const TREE_VERSION: u32 = 2;
 
 /// The remainder recipe of one plugin. It keeps the complete asset order and the producer of each asset. It holds the
 /// operations of the remainder assets in plan order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
-    pub version: u32,
     pub plugin: String,
     pub assets: Vec<Asset>,
     pub operations: Vec<Operation>,

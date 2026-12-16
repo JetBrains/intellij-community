@@ -5,7 +5,6 @@ use super::*;
 #[test]
 fn read_expands_the_compact_forms() {
     let file = must_read_plan(&plan_text(
-        2,
         r#"{"module": "demo.content"},
     {"destination": "lib/demo.jar", "recipe": {"sources": [{"input": "demo.main", "kind": "module", "filter": "module-v1"}], "writer": {"mergeEntities": true}}},
     {"destination": "bin/tool", "inputs": ["native"], "mode": 493, "classPath": false},
@@ -50,24 +49,22 @@ fn read_expands_the_compact_forms() {
 #[test]
 fn read_refuses_malformed_forms() {
     let one_module = r#"{"module": "m"}"#;
-    let asset = |text: &str| plan_text(1, text, &[]);
+    let asset = |text: &str| plan_text(text, &[]);
     let source = |text: &str| {
         plan_text(
-            1,
             &format!(r#"{{"destination": "lib/x.jar", "recipe": {{"sources": [{text}]}}}}"#),
             &[],
         )
     };
     let writer = |text: &str| {
         plan_text(
-            1,
             &format!(
                 r#"{{"destination": "lib/x.jar", "recipe": {{"sources": [{{"input": "m", "kind": "module", "filter": "module-v1"}}], "writer": {text}}}}}"#
             ),
             &[],
         )
     };
-    let operation = |text: &str| plan_text(1, one_module, &[&format!(r#""operations": [{text}]"#)]);
+    let operation = |text: &str| plan_text(one_module, &[&format!(r#""operations": [{text}]"#)]);
     for (name, text, message) in [
         (
             "a module asset with another field",
@@ -133,12 +130,12 @@ fn read_refuses_malformed_forms() {
         ),
         (
             "a reusable artifact",
-            plan_text(1, one_module, &[r#""reusableArtifacts": [{"label": "l", "module": "m"}]"#]),
+            plan_text(one_module, &[r#""reusableArtifacts": [{"label": "l", "module": "m"}]"#]),
             "unknown field `reusableArtifacts`",
         ),
         (
             "preparation roots",
-            plan_text(1, one_module, &[r#""preparationRoots": ["x"]"#]),
+            plan_text(one_module, &[r#""preparationRoots": ["x"]"#]),
             "unknown field `preparationRoots`",
         ),
         (
@@ -276,23 +273,23 @@ fn read_refuses_malformed_forms() {
         ),
         (
             "preparations",
-            plan_text(1, one_module, &[r#""preparations": []"#]),
+            plan_text(one_module, &[r#""preparations": []"#]),
             "unknown field `preparations`",
         ),
         (
             "a layout signature",
-            r#"{"version": 1, "plugin": "demo", "variant": "", "layoutSignature": "s", "assets": []}"#.to_owned(),
+            r#"{"plugin": "demo", "variant": "", "layoutSignature": "s", "assets": []}"#.to_owned(),
             "unknown field `layoutSignature`",
         ),
         (
-            "no version",
-            r#"{"plugin": "demo", "variant": "", "assets": []}"#.to_owned(),
-            "missing field `version`",
+            "a version",
+            r#"{"version": 1, "plugin": "demo", "variant": "", "assets": []}"#.to_owned(),
+            "unknown field `version`",
         ),
         (
             "a duplicate key",
-            r#"{"version": 1, "version": 1, "plugin": "demo", "variant": "", "assets": []}"#.to_owned(),
-            "duplicate field `version`",
+            r#"{"plugin": "demo", "plugin": "demo", "variant": "", "assets": []}"#.to_owned(),
+            "duplicate field `plugin`",
         ),
         (
             "a nested duplicate key",
@@ -301,12 +298,12 @@ fn read_refuses_malformed_forms() {
         ),
         (
             "a second document",
-            format!("{} {{}}", plan_text(1, one_module, &[])),
+            format!("{} {{}}", plan_text(one_module, &[])),
             "trailing characters",
         ),
         (
             "null for a list",
-            plan_text(1, one_module, &[r#""operations": null"#]),
+            plan_text(one_module, &[r#""operations": null"#]),
             "invalid type: null, expected a sequence",
         ),
     ] {
@@ -317,7 +314,6 @@ fn read_refuses_malformed_forms() {
 #[test]
 fn read_names_the_file_and_the_operation() {
     let error = read_plan(&plan_text(
-        1,
         r#"{"module": "m"}"#,
         &[r#""operations": [{"id": "n", "kind": "native-presigned", "inputs": [{"artifact": "a"}], "output": "o", "manifest": "keep"}]"#],
     ))
@@ -332,7 +328,6 @@ fn read_names_the_file_and_the_operation() {
 #[test]
 fn read_treats_null_as_absent_for_an_optional_field() {
     let file = must_read_plan(&plan_text(
-        1,
         r#"{"module": null, "destination": "bin/tool", "inputs": null,
       "recipe": {"sources": [{"input": "x", "kind": "module", "filter": "module-v1", "entry": null}], "writer": null},
       "mode": null, "kind": null, "classPath": null},

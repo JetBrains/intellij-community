@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use planfile::contract::{
     Artifact, ArtifactKind, Asset, AssetKind, Catalogue, Filter, LayoutAsset, LayoutAssets, LayoutMapping, LayoutTransform,
-    LayoutTransformKind, Manifest, Operation, Recipe, Reference, Source, TREE_VERSION, VERSION,
+    LayoutTransformKind, Manifest, Operation, Recipe, Reference, Source, VERSION,
 };
 use sha2::Digest;
 use testkit::require_case_error;
@@ -150,7 +150,6 @@ pub(crate) fn layout(inputs: &[Reference], assets: Vec<LayoutAsset>) -> LayoutAs
 /// One layout-tree operation with one tree asset.
 pub(crate) fn layout_tree_recipe(destination: &str, layout: LayoutAssets) -> Recipe {
     Recipe {
-        version: TREE_VERSION,
         plugin: "layout".to_owned(),
         assets: vec![tree_asset(destination)],
         operations: vec![Operation::LayoutTree {
@@ -163,7 +162,6 @@ pub(crate) fn layout_tree_recipe(destination: &str, layout: LayoutAssets) -> Rec
 /// One jar from one layout source.
 pub(crate) fn layout_jar_recipe(layout: LayoutAssets) -> Recipe {
     Recipe {
-        version: VERSION,
         plugin: "layout".to_owned(),
         assets: vec![Asset::remainder("lib/layout.jar")],
         operations: vec![jar("lib/layout.jar", vec![Source::Layout(layout)])],
@@ -174,7 +172,6 @@ pub(crate) fn layout_jar_recipe(layout: LayoutAssets) -> Recipe {
 
 pub(crate) fn sample_plan(root: &Path) -> (Recipe, Catalogue) {
     let recipe = Recipe {
-        version: VERSION,
         plugin: "example".to_owned(),
         assets: vec![
             Asset::independent("lib/modules/separate.jar", "packed-separate"),
@@ -249,7 +246,6 @@ pub(crate) fn expect_case_write_failure(case: &str, recipe: &Recipe, catalogue: 
 /// A tree recipe of the plugin `plugin` that copies the directory `tree` to `destination`, and its catalogue.
 pub(crate) fn copy_tree_plan(plugin: &str, destination: &str, assets: Vec<Asset>, tree: &Path) -> (Recipe, Catalogue) {
     let recipe = Recipe {
-        version: TREE_VERSION,
         plugin: plugin.to_owned(),
         assets,
         operations: vec![Operation::CopyTree {

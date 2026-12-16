@@ -92,8 +92,6 @@ data class ReusableJarArtifact(
 /**
  * A tree reserves its root and all descendants. It uses one directory input and never contributes to the classpath.
  * Preparation resolves its entries, modes, and links. The default asset mode does not override the source modes.
- * Tree projections, execution recipes, and collector specifications require version 2.
- * Version 1 retains its file and empty-directory semantics. Catalogues and inventories still use version 1.
  * Every asset is below the plugin directory. The plan has no asset scope.
  */
 @ApiStatus.Internal
@@ -123,12 +121,6 @@ const val NATIVE_TREE_INPUT_PREFIX: String = "native-tree:"
 @ApiStatus.Internal
 fun isNativeTreeAsset(asset: PluginPackingAsset): Boolean {
   return asset.kind == "tree" && asset.inputs.singleOrNull()?.startsWith(NATIVE_TREE_INPUT_PREFIX) == true
-}
-
-/** The execution version of a plan: 2 with a tree, else 1. A native tree is a tree. */
-@ApiStatus.Internal
-fun pluginPackingExecutionVersion(assets: List<PluginPackingAsset>): Int {
-  return if (assets.any { it.kind == "tree" }) 2 else 1
 }
 
 @ApiStatus.Internal

@@ -43,7 +43,6 @@ dist_complex_plugin(
         "//platform/compose/plugin:plugin.jar": "intellij.platform.compose.plugin",
     },
     descriptor = "//platform/compose/plugin:intellij.platform.compose.plugin_{platform}_dev_descriptor",
-    execution_version = 2,
     independent_artifacts = [
         "//libraries/skiko:skiko_content_module_jar",
         "//libraries/compose-foundation-desktop:compose-foundation-desktop_content_module_jar",

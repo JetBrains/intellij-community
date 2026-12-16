@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::contract::VERSION;
 
 fn tree(asset: Asset) -> Asset {
     Asset {
@@ -35,76 +34,61 @@ fn validate_assets_accepts_files_and_owned_trees() {
         tree(Asset::remainder("kotlinc")),
         tree(Asset::remainder("")),
     ];
-    let validated = validated_assets(TREE_VERSION, &assets, true).unwrap();
+    let validated = validated_assets(&assets, true).unwrap();
     assert_eq!(
         validated.keys().map(String::as_str).collect::<Vec<_>>(),
         ["", "kotlinc", "lib/modules/demo.natives.jar", "lib/native", "lib/plugin.jar"]
     );
-    validate_assets(VERSION, &assets[..2], true).unwrap();
+    validate_assets(&assets[..2], true).unwrap();
 }
 
 #[test]
 fn validate_assets_refuses_each_broken_rule() {
     let jar = Asset::independent("lib/modules/demo.natives.jar", "demo.natives");
     let native_tree = tree(Asset::independent("lib/native", "demo.natives"));
-    for (name, version, assets, message) in [
+    for (name, assets, message) in [
         (
             "a file at the plugin root",
-            VERSION,
             vec![Asset::remainder("")],
             "only a declared tree can target the plugin root",
         ),
         (
             "an unsafe destination",
-            VERSION,
             vec![Asset::remainder("../lib/a.jar")],
             "unsafe relative path",
         ),
         (
             "a reserved component",
-            VERSION,
             vec![Asset::remainder("lib/con.jar")],
             "reserved path component",
         ),
         (
             "a non-ASCII destination",
-            VERSION,
             vec![Asset::remainder("lib/caf\u{e9}.jar")],
             "unsupported character",
         ),
         (
             "one destination twice",
-            VERSION,
             vec![Asset::remainder("lib/a.jar"), Asset::independent("lib/a.jar", "a")],
             r#"destination collision at "lib/a.jar""#,
         ),
         (
             "a case alias",
-            VERSION,
             vec![Asset::remainder("lib/a.jar"), Asset::remainder("lib/A.jar")],
             r#"destination collision at "lib/A.jar""#,
         ),
         (
-            "a tree in version 1",
-            VERSION,
-            vec![jar.clone(), native_tree.clone()],
-            r#"tree "lib/native" requires version 2,"#,
-        ),
-        (
             "an independent tree without its jar",
-            TREE_VERSION,
             vec![native_tree.clone()],
             "remainder or native tree ownership",
         ),
         (
             "an independent tree of another jar",
-            TREE_VERSION,
             vec![Asset::independent("lib/modules/other.jar", "other"), native_tree.clone()],
             "remainder or native tree ownership",
         ),
         (
             "a tree on the classpath",
-            TREE_VERSION,
             vec![
                 jar,
                 Asset {
@@ -115,7 +99,7 @@ fn validate_assets_refuses_each_broken_rule() {
             "and classPath false",
         ),
     ] {
-        let error = validate_assets(version, &assets, true).unwrap_err();
+        let error = validate_assets(&assets, true).unwrap_err();
         assert!(format!("{error:#}").contains(message), "{name}: {error}, want {message}");
     }
 }
@@ -123,9 +107,9 @@ fn validate_assets_refuses_each_broken_rule() {
 #[test]
 fn directory_spellings_are_checked_on_request() {
     let assets = [Asset::remainder("Lib/a.jar"), Asset::remainder("lib/b.jar")];
-    let error = validate_assets(VERSION, &assets, true).unwrap_err();
+    let error = validate_assets(&assets, true).unwrap_err();
     assert_eq!(format!("{error:#}"), r#"conflicting directory spellings "Lib" and "lib""#);
-    validate_assets(VERSION, &assets, false).unwrap();
+    validate_assets(&assets, false).unwrap();
 }
 
 /// The two link checks of the collector. `distpath::validate_links` refuses a target that resolves through another

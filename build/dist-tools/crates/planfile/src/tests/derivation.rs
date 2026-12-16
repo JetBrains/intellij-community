@@ -13,7 +13,7 @@ fn derive_reuses_a_module_jar_that_merges_libraries() {
     {{"destination": "lib/rt-first.jar", "recipe": {{"sources": [{library}, {module}], "writer": {{"mergeEntities": true}}}}}},
     {{"destination": "lib/rt-kept.jar", "recipe": {{"sources": [{module}, {library}], "writer": {{"manifest": "keep", "mergeEntities": true}}}}}}"#
     );
-    let derivation = must_derive(&plan_text(1, &assets, &[]), &reused_library_catalogue(), 1, &["demo.rt"]);
+    let derivation = must_derive(&plan_text(&assets, &[]), &reused_library_catalogue(), &["demo.rt"]);
     assert_eq!(
         derivation.assets,
         [
@@ -45,9 +45,8 @@ fn derive_matches_ownership_by_recipe_and_mode() {
     {{"destination": "lib/rt-kept.jar", "recipe": {{"sources": [{{"input": "demo.rt", "kind": "module", "filter": "module-v1"}}], "writer": {{"manifest": "keep", "mergeEntities": true}}}}}}"#
     );
     let derivation = must_derive(
-        &plan_text(1, &assets, &[]),
+        &plan_text(&assets, &[]),
         &catalogue(vec![file_artifact("demo.rt")]),
-        1,
         &["demo.content", "demo.rt"],
     );
     let want = [
@@ -73,10 +72,10 @@ fn derive_matches_ownership_by_recipe_and_mode() {
     let inputs = catalogue(vec![file_artifact("demo.rt")]);
     require_case_error(
         "a module at another mode",
-        derive_plan(&plan_text(1, &module_at_another_mode, &[]), &inputs, 1, &["demo.rt"]),
+        derive_plan(&plan_text(&module_at_another_mode, &[]), &inputs, &["demo.rt"]),
         no_rt_jar,
     );
-    let text = plan_text(1, r#"{"module": "demo.content"}"#, &[]);
+    let text = plan_text(r#"{"module": "demo.content"}"#, &[]);
     require_module_list_errors(
         &[
             ("a module without an asset", &["demo.rt"], no_rt_jar),
@@ -87,57 +86,15 @@ fn derive_matches_ownership_by_recipe_and_mode() {
             ),
             ("an empty module", &[""], "an independent module requires a name"),
         ],
-        |modules| derive_plan(&text, &inputs, 1, modules),
+        |modules| derive_plan(&text, &inputs, modules),
     );
 }
 
+/// The native tree of a reused natives jar is independent, so the remainder writes no native file. A tree next to a
+/// reused jar without a native library is no native tree.
 #[test]
-fn derive_requires_the_execution_version_of_the_assets() {
-    let excluded_tree = r#"{"destination": "lib/tree", "inputs": ["tree"], "kind": "tree", "classPath": false}"#;
-    for (name, text, inputs, version, independent) in [
-        (
-            "files",
-            plan_text(1, r#"{"destination": "bin/tool", "inputs": ["tool"]}"#, &[]),
-            catalogue(vec![file_artifact("tool")]),
-            1,
-            &[][..],
-        ),
-        (
-            "a tree",
-            plan_text(2, excluded_tree, &[]),
-            catalogue(vec![directory_artifact("tree")]),
-            2,
-            &[][..],
-        ),
-        (
-            "a native tree",
-            plan_text(2, NATIVES, &[]),
-            catalogue(Vec::new()),
-            2,
-            &["demo.natives"][..],
-        ),
-    ] {
-        assert_eq!(must_derive(&text, &inputs, version, independent).recipe.version, version, "{name}");
-        for wrong in [1, 2, 3].into_iter().filter(|wrong| *wrong != version) {
-            expect_error(derive_plan(&text, &inputs, wrong, independent), "stale execution version");
-        }
-    }
-    expect_error(
-        derive_plan(
-            &plan_text(2, r#"{"destination": "bin/tool", "inputs": ["tool"]}"#, &[]),
-            &catalogue(vec![file_artifact("tool")]),
-            2,
-            &[],
-        ),
-        "stale execution version",
-    );
-    // Version 3 is retired. A plan file of version 3 and a chain that declares it are stale.
-    expect_error(
-        derive_plan(&plan_text(3, NATIVES, &[]), &catalogue(Vec::new()), 3, &["demo.natives"]),
-        "stale execution version: file=3 declared=3 required=2",
-    );
-
-    let derivation = must_derive(&plan_text(2, NATIVES, &[]), &catalogue(Vec::new()), 2, &["demo.natives"]);
+fn derive_places_the_native_tree_of_a_reused_natives_jar() {
+    let derivation = must_derive(&plan_text(NATIVES, &[]), &catalogue(Vec::new()), &["demo.natives"]);
     assert_eq!(
         derivation.assets,
         [
@@ -147,13 +104,12 @@ fn derive_requires_the_execution_version_of_the_assets() {
     );
     assert!(derivation.recipe.operations.is_empty(), "the remainder writes no native file");
 
-    // The tree names a reused jar without a native library, so it is not a native tree.
     let not_native = format!(
         r#"{{"destination": "lib/rt.jar", "recipe": {RT_RECIPE}}},
   {{"destination": "lib/native", "inputs": ["native-tree:demo.rt"], "kind": "tree", "classPath": false}}"#
     );
     expect_error(
-        derive_plan(&plan_text(2, &not_native, &[]), &catalogue(Vec::new()), 2, &["demo.rt"]),
+        derive_plan(&plan_text(&not_native, &[]), &catalogue(Vec::new()), &["demo.rt"]),
         r#"lib/native: the native tree of "demo.rt" requires its reused natives jar"#,
     );
 }
@@ -200,7 +156,7 @@ fn derive_counts_meaningful_sources_for_the_manifest() {
     {{"destination": "lib/patched.jar", "recipe": {{"sources": [{main}, {patch}]}}}},
     {{"destination": "lib/kept.jar", "recipe": {{"sources": [{main}, {two}], "writer": {{"manifest": "keep"}}}}}}"#
     );
-    let derivation = must_derive(&plan_text(1, &assets, &[]), &inputs, 1, &[]);
+    let derivation = must_derive(&plan_text(&assets, &[]), &inputs, &[]);
     for (destination, want) in [
         ("lib/one.jar", &[Manifest::Keep][..]),
         ("lib/library.jar", &[Manifest::Drop, Manifest::Drop][..]),
@@ -276,7 +232,7 @@ fn derive_resolves_a_library_input_to_its_members() {
     ] {
         let mut catalogue = library_catalogue(&[("@lib//:one", members)]);
         catalogue.artifacts.push(file_artifact("raw"));
-        let derivation = must_derive(&plan_text(1, jar_asset, &[entries]), &catalogue, 1, &[]);
+        let derivation = must_derive(&plan_text(jar_asset, &[entries]), &catalogue, &[]);
         let want = vec![jar(
             "lib/x.jar",
             vec![layout_source(
@@ -307,7 +263,6 @@ fn derive_compiles_every_operation_kind() {
     let operations = format!(r#""operations": [{ENTRIES_OPERATION}, {tree}, {entries}]"#);
     let derivation = must_derive(
         &plan_text(
-            2,
             r#"{"destination": "lib/main.jar", "recipe": {"sources": [{"input": "filtered", "kind": "prepared", "filter": "prepared"},
         {"input": "descriptor", "kind": "file", "filter": "none", "entry": "META-INF/plugin.xml", "options": ["patch"]}], "writer": {"manifest": "drop"}}},
       {"destination": "lib/l10n.jar", "recipe": {"sources": [{"input": "entries:output", "kind": "prepared", "filter": "prepared"}], "writer": {"manifest": "keep"}}},
@@ -317,7 +272,6 @@ fn derive_compiles_every_operation_kind() {
             &[&operations],
         ),
         &inputs,
-        2,
         &[],
     );
     let plain_copy = LayoutAsset {
@@ -389,7 +343,6 @@ fn derive_states_the_class_path_flag_in_the_rows() {
     let inputs = catalogue(vec![file_artifact("demo.main"), file_artifact("run")]);
     let derivation = must_derive(
         &plan_text(
-            1,
             r#"{"destination": "lib/util.jar", "recipe": {"sources": [{"input": "demo.main", "kind": "module", "filter": "module-v1"}]}},
       {"destination": "lib/demo.jar", "recipe": {"sources": [{"input": "demo.main", "kind": "module", "filter": "module-v1"}]}},
       {"destination": "lib/modules/demo.main.jar", "recipe": {"sources": [{"input": "demo.main", "kind": "module", "filter": "module-v1"}]}},
@@ -399,7 +352,6 @@ fn derive_states_the_class_path_flag_in_the_rows() {
             &[],
         ),
         &inputs,
-        1,
         &["demo.content"],
     );
     // The collector writes the record from the rows: a jar directly under `lib/` without `classPath: false`.
@@ -415,38 +367,37 @@ fn derive_refuses_what_the_packer_does_not_execute() {
     let scenarios = [
         (
             "a prepared source without a producer",
-            plan_text(1, FILTERED_JAR, &[]),
+            plan_text(FILTERED_JAR, &[]),
             filter_inputs(),
             "has no producer in the plan file",
         ),
         (
             "a copy of a Go-executed output",
-            plan_text(1, r#"{"destination": "lib/x.jar", "inputs": ["filtered"]}"#, &[ENTRIES_SECTION]),
+            plan_text(r#"{"destination": "lib/x.jar", "inputs": ["filtered"]}"#, &[ENTRIES_SECTION]),
             filter_inputs(),
             "requires a prepared jar source",
         ),
         (
             "an operation no asset needs",
-            plan_text(1, r#"{"destination": "bin/tool", "inputs": ["raw"]}"#, &[ENTRIES_SECTION]),
+            plan_text(r#"{"destination": "bin/tool", "inputs": ["raw"]}"#, &[ENTRIES_SECTION]),
             filter_inputs(),
             "unexpected operation",
         ),
         (
             "stale preparation inputs",
-            plan_text(1, FILTERED_JAR, &[ENTRIES_SECTION]),
+            plan_text(FILTERED_JAR, &[ENTRIES_SECTION]),
             catalogue(vec![file_artifact("raw"), file_artifact("extra")]),
             "stale preparation inputs",
         ),
         (
             "a missing catalogue input",
-            plan_text(1, FILTERED_JAR, &[ENTRIES_SECTION]),
+            plan_text(FILTERED_JAR, &[ENTRIES_SECTION]),
             catalogue(Vec::new()),
             "stale preparation inputs",
         ),
         (
             "a tree with another root",
             plan_text(
-                2,
                 r#"{"destination": "other", "inputs": ["layout:output"], "kind": "tree", "classPath": false}"#,
                 &[
                     r#""operations": [{"id": "layout", "kind": "layout-assets", "inputs": [{"artifact": "source"}], "output": "layout:output", "manifest": "keep",
@@ -459,7 +410,6 @@ fn derive_refuses_what_the_packer_does_not_execute() {
         (
             "a tree of a file input",
             plan_text(
-                2,
                 r#"{"destination": "tree", "inputs": ["source"], "kind": "tree", "classPath": false}"#,
                 &[],
             ),
@@ -469,7 +419,6 @@ fn derive_refuses_what_the_packer_does_not_execute() {
         (
             "a prepared source under the default manifest",
             plan_text(
-                1,
                 r#"{"destination": "lib/main.jar", "recipe": {"sources": [{"input": "filtered", "kind": "prepared", "filter": "prepared"}]}}"#,
                 &[ENTRIES_SECTION],
             ),
@@ -479,7 +428,6 @@ fn derive_refuses_what_the_packer_does_not_execute() {
         (
             "a tree at another mode",
             plan_text(
-                2,
                 r#"{"destination": "tree", "inputs": ["source"], "kind": "tree", "classPath": false, "mode": 493}"#,
                 &[],
             ),
@@ -490,7 +438,6 @@ fn derive_refuses_what_the_packer_does_not_execute() {
         (
             "a layout input the operation lacks",
             plan_text(
-                1,
                 layout_jar,
                 &[
                     r#""operations": [{"id": "layout", "kind": "layout-assets", "inputs": [{"artifact": "source"}], "output": "layout:output", "manifest": "keep",
@@ -503,7 +450,6 @@ fn derive_refuses_what_the_packer_does_not_execute() {
         (
             "a native library outside a reused jar",
             plan_text(
-                1,
                 r#"{"destination": "lib/x.jar", "recipe": {"sources": [{"input": "raw", "kind": "module", "filter": "module-v1"}], "writer": {"mergeEntities": true, "nativeLib": "libx.so"}}}"#,
                 &[],
             ),
@@ -513,7 +459,6 @@ fn derive_refuses_what_the_packer_does_not_execute() {
         (
             "an operation chain",
             plan_text(
-                1,
                 FILTERED_JAR,
                 &[
                     r#""operations": [{"id": "filter", "kind": "layout-assets", "inputs": [{"artifact": "filtered"}], "output": "filtered", "manifest": "keep", "layoutAssets": {"format": "entries", "assets": [{"destination": "raw.txt", "sources": [0]}]}}]"#,
@@ -525,7 +470,6 @@ fn derive_refuses_what_the_packer_does_not_execute() {
         (
             "a repeated operation",
             plan_text(
-                1,
                 FILTERED_JAR,
                 &[&format!(r#""operations": [{ENTRIES_OPERATION}, {ENTRIES_OPERATION}]"#)],
             ),
@@ -535,7 +479,6 @@ fn derive_refuses_what_the_packer_does_not_execute() {
         (
             "a conflicting operation output",
             plan_text(
-                1,
                 FILTERED_JAR,
                 &[&format!(
                     r#""operations": [{ENTRIES_OPERATION}, {}]"#,
@@ -547,13 +490,12 @@ fn derive_refuses_what_the_packer_does_not_execute() {
         ),
         (
             "a native tree without its jar",
-            plan_text(2, &format!("{native_tree}}}"), &[]),
+            plan_text(&format!("{native_tree}}}"), &[]),
             catalogue(Vec::new()),
             "requires its reused natives jar",
         ),
     ];
     for (name, text, inputs, message) in scenarios {
-        let version = must_read_plan(&text).version;
-        require_case_error(name, derive_plan(&text, &inputs, version, &[]), message);
+        require_case_error(name, derive_plan(&text, &inputs, &[]), message);
     }
 }

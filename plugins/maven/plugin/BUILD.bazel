@@ -49,7 +49,6 @@ dist_complex_plugin(
         "//plugins/maven-server-api:maven-server.jar": "intellij.maven.server",
     },
     descriptor = "//build/dist-descriptors/intellij.maven.plugin:intellij.maven.plugin_dev_descriptor",
-    execution_version = 2,
     independent_artifacts = [
         "//plugins/maven/model:model_content_module_jar",
         "//plugins/maven/proofreading:proofreading_content_module_jar",

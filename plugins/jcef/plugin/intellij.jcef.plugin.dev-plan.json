@@ -1,5 +1,4 @@
 {
-    "version": 2,
     "plugin": "intellij.jcef.plugin",
     "variant": "{platform}",
     "assets": [

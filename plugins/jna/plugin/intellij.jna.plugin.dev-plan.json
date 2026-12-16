@@ -1,5 +1,4 @@
 {
-    "version": 2,
     "plugin": "intellij.jna.plugin",
     "variant": "{platform}",
     "assets": [

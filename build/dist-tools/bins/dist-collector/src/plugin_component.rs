@@ -43,7 +43,7 @@ use std::path::Path;
 use anyhow::{Context, bail};
 use filemeta::{Entry, EntryType};
 use javaglob::JavaGlob;
-use planfile::contract::{self, Asset, AssetKind, Producer, TREE_VERSION};
+use planfile::contract::{self, Asset, AssetKind, Producer};
 use pluginlayout::{Layout, Placement};
 use serde::{Deserialize, Serialize};
 
@@ -220,7 +220,6 @@ impl Executables {
 
 #[derive(Debug)]
 pub(crate) struct PreparedSpec {
-    pub(crate) version: u32,
     pub(crate) plugin_directory: String,
     pub(crate) remainder: Remainder,
     /// The part of a split remainder that holds the assets which read the descriptor.
@@ -343,10 +342,9 @@ impl PluginComponentSpec {
     }
 
     fn prepared(file: &str, spec: SpecFile, outputs: &Outputs<'_>) -> anyhow::Result<Self> {
-        let version = match u32::try_from(spec.version) {
-            Ok(version) if (contract::VERSION..=TREE_VERSION).contains(&version) => version,
-            _ => bail!("unsupported plugin component version: {}", spec.version),
-        };
+        if spec.version != i64::from(contract::VERSION) {
+            bail!("unsupported plugin component version: {}", spec.version);
+        }
         validate_plugin_directory(&spec.plugin_directory)?;
         if spec.files.is_some() || spec.layout.is_some() {
             bail!("a prepared plugin component names no copied files and no layout");
@@ -361,7 +359,6 @@ impl PluginComponentSpec {
         let mut independent = spec.independent.unwrap_or_default();
         independent.retain(|artifact| !refused.contains(artifact.artifact.as_str()));
         let spec = PreparedSpec {
-            version,
             plugin_directory: spec.plugin_directory,
             remainder: spec.remainder.unwrap_or_default(),
             descriptor_remainder: spec.descriptor_remainder,
@@ -835,8 +832,8 @@ fn tree_inventory(root: &str, inventory: &[Entry]) -> anyhow::Result<Vec<Entry>>
 
 /// Applies the shared asset rules and two rules that only the collector holds. Only a tree of the producer
 /// `independent` names an artifact. No tree lies at or below a file asset.
-pub(crate) fn validate_assets(version: u32, assets: &[Asset]) -> anyhow::Result<()> {
-    planfile::validate::validate_assets(version, assets, true)?;
+pub(crate) fn validate_assets(assets: &[Asset]) -> anyhow::Result<()> {
+    planfile::validate::validate_assets(assets, true)?;
     for asset in assets {
         if asset.kind == AssetKind::Tree && !asset.artifact.is_empty() && asset.producer != Producer::Independent {
             bail!("tree {} must not name an independent artifact", asset.destination);
@@ -874,7 +871,7 @@ fn stated_entry_count(metadata: &str) -> anyhow::Result<usize> {
 /// The files of a prepared plugin from the metadata alone. The collector reads no payload.
 fn collect_prepared(spec: &PreparedSpec) -> anyhow::Result<Vec<SourcedFile>> {
     let assets: Vec<Asset> = planfile::json::read(Path::new(&spec.assets))?;
-    validate_assets(spec.version, &assets)?;
+    validate_assets(&assets)?;
     // The entries of each remainder part with the directory that holds them. The parts of a split remainder write
     // disjoint assets, so an entry that both state is a conflict.
     let mut remainder: Vec<(Entry, &str)> = Vec::new();

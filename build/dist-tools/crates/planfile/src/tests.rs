@@ -73,28 +73,21 @@ const RT_RECIPE: &str =
 const NATIVES: &str = r#"{"destination": "lib/modules/demo.natives.jar", "recipe": {"sources": [{"input": "demo.natives", "kind": "module", "filter": "module-v1"}], "writer": {"mergeEntities": true, "nativeLib": "native"}}},
   {"destination": "lib/native", "inputs": ["native-tree:demo.natives"], "kind": "tree", "classPath": false}"#;
 
-fn derive_plan(text: &str, inputs: &Catalogue, version: u32, independent_modules: &[&str]) -> anyhow::Result<Derivation> {
-    derive_refusing(text, inputs, version, independent_modules, &[])
+fn derive_plan(text: &str, inputs: &Catalogue, independent_modules: &[&str]) -> anyhow::Result<Derivation> {
+    derive_refusing(text, inputs, independent_modules, &[])
 }
 
-fn derive_refusing(
-    text: &str,
-    inputs: &Catalogue,
-    version: u32,
-    independent_modules: &[&str],
-    refused_modules: &[&str],
-) -> anyhow::Result<Derivation> {
+fn derive_refusing(text: &str, inputs: &Catalogue, independent_modules: &[&str], refused_modules: &[&str]) -> anyhow::Result<Derivation> {
     derive(
         &must_read_plan(text),
         inputs,
-        version,
         &strings(independent_modules),
         &strings(refused_modules),
     )
 }
 
-fn must_derive(text: &str, inputs: &Catalogue, version: u32, independent_modules: &[&str]) -> Derivation {
-    derive_plan(text, inputs, version, independent_modules).unwrap_or_else(|error| panic!("{error}"))
+fn must_derive(text: &str, inputs: &Catalogue, independent_modules: &[&str]) -> Derivation {
+    derive_plan(text, inputs, independent_modules).unwrap_or_else(|error| panic!("{error}"))
 }
 
 fn expect_error(result: anyhow::Result<Derivation>, message: &str) {

@@ -9,7 +9,6 @@ import org.jetbrains.intellij.build.dist.NATIVE_TREE_INPUT_PREFIX
 import org.jetbrains.intellij.build.dist.PluginPackingAsset
 import org.jetbrains.intellij.build.dist.PluginPackingProjection
 import org.jetbrains.intellij.build.dist.planPluginPacking
-import org.jetbrains.intellij.build.dist.pluginPackingExecutionVersion
 import org.junit.jupiter.api.Test
 
 internal class DevPluginNativeTreeAssetTest {
@@ -22,11 +21,9 @@ internal class DevPluginNativeTreeAssetTest {
   )
 
   @Test
-  fun `native tree in the plugin requires execution version two`() {
+  fun `native tree is planned next to its jar`() {
     val assets = listOf(jar, nativeTree)
 
-    assertThat(pluginPackingExecutionVersion(assets)).isEqualTo(2)
-    assertThat(pluginPackingExecutionVersion(listOf(jar))).isEqualTo(1)
     val plan = planPluginPacking(
       plugin = "intellij.jna.plugin",
       variant = "linux_x64",
@@ -39,31 +36,9 @@ internal class DevPluginNativeTreeAssetTest {
   }
 
   @Test
-  fun `retired execution version three is refused`() {
-    val plan = planPluginPacking(
-      plugin = "intellij.jna.plugin",
-      variant = "linux_x64",
-      assets = listOf(jar, nativeTree),
-      operations = emptyList(),
-      preparationRoots = emptyList(),
-      artifacts = emptyList(),
-    )
-    val projection = PluginPackingProjection(
-      version = 3,
-      plugin = plan.plugin,
-      variant = plan.variant,
-      assets = listOf(jar, nativeTree),
-    )
-
-    assertThatThrownBy { projection.plan() }
-      .isInstanceOf(IllegalArgumentException::class.java)
-      .hasMessageContaining("Unsupported plugin projection version: 3")
-  }
-
-  @Test
   fun `plan file asset with a scope is refused`() {
     val text = """
-      {"version": 2, "plugin": "intellij.jna.plugin", "variant": "linux_x64", "assets": [
+      {"plugin": "intellij.jna.plugin", "variant": "linux_x64", "assets": [
         {"destination": "lib/jna", "inputs": ["native-tree:intellij.libraries.jna"], "kind": "tree", "classPath": false, "scope": "distribution"}
       ]}
     """.trimIndent()

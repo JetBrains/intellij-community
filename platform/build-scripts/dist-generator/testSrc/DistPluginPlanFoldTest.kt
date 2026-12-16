@@ -152,7 +152,6 @@ class DistPluginPlanFoldTest {
   /** A text in the plan file form: pretty-printed, string leaves, a string array, a number and a boolean. */
   private fun planText(variant: String, destination: String, pattern: String): String = """
     {
-        "version": 2,
         "plugin": "intellij.sample",
         "variant": "$variant",
         "assets": [

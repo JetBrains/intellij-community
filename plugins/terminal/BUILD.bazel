@@ -39,7 +39,6 @@ dist_complex_plugin(
         "//plugins/terminal:terminal.jar": "intellij.terminal",
     },
     descriptor = "//build/dist-descriptors/intellij.terminal:intellij.terminal_dev_descriptor",
-    execution_version = 2,
     independent_artifacts = [
         "//plugins/terminal/backend:backend_content_module_jar",
         "//plugins/terminal/emulator:emulator_content_module_jar",

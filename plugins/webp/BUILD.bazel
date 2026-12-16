@@ -27,7 +27,6 @@ dist_complex_plugin(
         "//plugins/webp:webp.jar": "intellij.webp",
     },
     descriptor = "//plugins/webp:intellij.webp_{platform}_dev_descriptor",
-    execution_version = 2,
     libraries = {
         "//plugins/webp/lib:webp-libwebp": "//plugins/webp/lib:webp-libwebp",
     },

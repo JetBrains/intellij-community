@@ -31,7 +31,7 @@ the operation itself. `preparations` is an unknown key.
 | an asset with `symlinkTarget`, `normalizeTreeModes` or `scope`, or of the kind `directory` | unknown field, or the kind |
 | an asset mode other than 0644 and 0755 | the mode |
 | a recipe asset that also states `inputs` | inputs and a recipe |
-| a plan file of the retired version 3, or a version other than the one of its assets | stale execution version |
+| a plan file with a top-level `version`, because a plan file carries no version | unknown field |
 | a tree `native-tree:<module>` whose module has no reused natives jar | requires its reused natives jar |
 | a jar source of the kind `zip`, or a kind with another filter than its one filter | the kind, or the filter |
 | a source option other than `patch`, and a `file` source without `patch` and an entry | the entry and the options |
@@ -77,7 +77,6 @@ the link.
 
 | Refused input | Error |
 | --- | --- |
-| a tree in a table of version 1 | `requires version 2` |
 | an independent tree without an independent jar of the same artifact | `remainder or native tree ownership` |
 | a tree with a `classPath` other than `false` | `and classPath false` |
 | a file asset at the plugin root | `only a declared tree can target the plugin root` |

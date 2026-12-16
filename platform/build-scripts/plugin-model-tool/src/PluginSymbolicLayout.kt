@@ -12,7 +12,6 @@ import org.jetbrains.intellij.build.dist.PluginPackingAsset
 import org.jetbrains.intellij.build.dist.PluginPackingProjection
 import org.jetbrains.intellij.build.dist.ReusableJarArtifact
 import org.jetbrains.intellij.build.dist.planPluginPacking
-import org.jetbrains.intellij.build.dist.pluginPackingExecutionVersion
 import org.jetbrains.intellij.build.impl.SupportedDistribution
 import org.jetbrains.intellij.build.impl.assembleOrderedJarSources
 
@@ -159,7 +158,6 @@ class PluginSymbolicLayout internal constructor(
       artifacts = artifacts,
     )
     val projection = PluginPackingProjection(
-      version = pluginPackingExecutionVersion(assets),
       plugin = plugin,
       variant = variant,
       assets = assets,

@@ -1,5 +1,4 @@
 {
-    "version": 2,
     "plugin": "intellij.pty4j.plugin",
     "variant": "{platform}",
     "assets": [

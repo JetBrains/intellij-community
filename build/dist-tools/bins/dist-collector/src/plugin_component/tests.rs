@@ -85,10 +85,9 @@ impl Prepared {
         fixture
     }
 
-    /// The tree fixture: version 2 with the owned trees `kotlinc` and `lib/resources.jar`.
+    /// The tree fixture: the owned trees `kotlinc` and `lib/resources.jar`.
     fn with_trees() -> Self {
         let mut fixture = Self::new();
-        fixture.spec["version"] = json!(2);
         fixture
             .assets
             .extend([excluded_asset("kotlinc", "tree"), excluded_asset("lib/resources.jar", "tree")]);

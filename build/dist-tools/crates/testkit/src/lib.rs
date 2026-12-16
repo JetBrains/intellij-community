@@ -199,8 +199,8 @@ pub fn directory_symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) {
 
 /// The text of a plan file of the plugin `demo` with the default variant. `assets` is the text of the asset list, and
 /// each of `sections` is one more top-level member, such as `"operations": []`.
-pub fn plan_text(version: u32, assets: &str, sections: &[&str]) -> String {
-    let mut text = format!(r#"{{"version": {version}, "plugin": "demo", "variant": "", "assets": [{assets}]"#);
+pub fn plan_text(assets: &str, sections: &[&str]) -> String {
+    let mut text = format!(r#"{{"plugin": "demo", "variant": "", "assets": [{assets}]"#);
     for section in sections {
         text.push_str(", ");
         text.push_str(section);

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{Result, bail};
 
-use crate::contract::{Asset, AssetKind, Producer, TREE_VERSION};
+use crate::contract::{Asset, AssetKind, Producer};
 
 /// The identity of a destination: `distpath::path_identity`. It refuses a path that the inventory cannot hold, so a
 /// refused name fails before any write.
@@ -15,18 +15,18 @@ fn identity(path: &str) -> Result<String> {
     distpath::path_identity(path)
 }
 
-/// Applies the shared asset rules to one asset table. The rules cover the version, the plugin root target, and the
-/// relative path. They also cover the trees and the destination collisions. Every asset is below the plugin
-/// directory. The directory-spellings check runs only when `check_directory_spellings` is true.
+/// Applies the shared asset rules to one asset table. The rules cover the plugin root target and the relative path.
+/// They also cover the trees and the destination collisions. Every asset is below the plugin directory. The
+/// directory-spellings check runs only when `check_directory_spellings` is true.
 ///
 /// The packer calls it in its plan step before it writes. The collector calls it again on the produced table in a
 /// second process, because the collector does not trust the producer.
-pub fn validate_assets(version: u32, assets: &[Asset], check_directory_spellings: bool) -> Result<()> {
-    validated_assets(version, assets, check_directory_spellings).map(|_| ())
+pub fn validate_assets(assets: &[Asset], check_directory_spellings: bool) -> Result<()> {
+    validated_assets(assets, check_directory_spellings).map(|_| ())
 }
 
 /// [`validate_assets`] with the result: each asset keyed by the identity of its destination.
-pub fn validated_assets(version: u32, assets: &[Asset], check_directory_spellings: bool) -> Result<BTreeMap<String, &Asset>> {
+pub fn validated_assets(assets: &[Asset], check_directory_spellings: bool) -> Result<BTreeMap<String, &Asset>> {
     let mut validated = BTreeMap::new();
     let mut spellings: HashMap<String, String> = HashMap::new();
     // The modules of the reused jars. An independent tree is the native tree of one of them.
@@ -49,9 +49,9 @@ pub fn validated_assets(version: u32, assets: &[Asset], check_directory_spelling
             Producer::Remainder => true,
             Producer::Independent => reused_jars.contains(asset.artifact.as_str()),
         };
-        if asset.kind == AssetKind::Tree && (version < TREE_VERSION || !owned_tree || asset.class_path != Some(false)) {
+        if asset.kind == AssetKind::Tree && (!owned_tree || asset.class_path != Some(false)) {
             bail!(
-                "tree {:?} requires version 2, remainder or native tree ownership, and classPath false",
+                "tree {:?} requires remainder or native tree ownership, and classPath false",
                 asset.destination
             );
         }

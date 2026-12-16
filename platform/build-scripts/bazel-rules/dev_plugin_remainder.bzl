@@ -17,10 +17,9 @@ def _graph_info_init(**_kwargs):
     fail("DevPluginGraphInfo must come from dev_plugin_file_graph")
 
 DevPluginGraphInfo, _new_graph_info = provider(
-    doc = "The plan file, its execution version and the normalized source trees. The packer checks them.",
+    doc = "The plan file and the normalized source trees. The packer checks them.",
     fields = {
         "projection": "Immutable File: the plan file of the plugin, resolved for the chain's platform.",
-        "execution_version": "Version derived from the projection assets.",
         "source_trees": "Dictionary from stable artifact IDs to normalized directory Files made from declared source Files.",
     },
     init = _graph_info_init,
@@ -35,7 +34,6 @@ DevPluginRemainderInfo, _new_remainder_info = provider(
     `dev_plugin_remainder_from_plan` writes all of them in the packing action.""",
     fields = {
         "graph": "The graph target of the chain.",
-        "execution_version": "The execution version of the graph.",
         "root": "The path of the plugin directory that the packer writes, `<name>.plugin`. No artifact is at this path.",
         "outputs": """Dictionary from a destination below the plugin directory to its declared `File`. A file asset is a
         file, and a tree asset is a directory that holds every asset below it.""",
@@ -390,7 +388,6 @@ def _dev_plugin_file_graph_impl(ctx):
         DefaultInfo(files = depset([projection] + source_trees.values())),
         _new_graph_info(
             projection = projection,
-            execution_version = ctx.attr.execution_version,
             source_trees = source_trees,
         ),
     ]
@@ -407,7 +404,6 @@ dev_plugin_file_graph = rule(
         "platform_values": attr.string_dict(
             doc = "The value of each `{platform:<name>}` slot of the plan file for this chain's platform, keyed by name. Empty for a chain that serves every platform.",
         ),
-        "execution_version": attr.int(mandatory = True, values = [1, 2], doc = "Derived execution_version from the private owner record. The packer checks it against the plan file."),
         "source_tree_targets": attr.string_keyed_label_dict(
             allow_files = True,
             doc = "Declared source targets keyed by the stable artifact ID of each normalized directory. One target may serve two IDs with different prefixes.",
@@ -426,17 +422,6 @@ dev_plugin_file_graph = rule(
         ),
     },
 )
-
-def _execution_version(info, name):
-    version = getattr(info, "execution_version", None)
-    if type(version) != "int" or version not in [1, 2]:
-        fail("%s has an invalid execution version: %r" % (name, version))
-    graph = getattr(info, "graph", None)
-    if type(graph) != "Target" or DevPluginGraphInfo not in graph:
-        fail("%s.graph must provide DevPluginGraphInfo" % name)
-    if version != graph[DevPluginGraphInfo].execution_version:
-        fail("%s has a stale execution version" % name)
-    return version
 
 def _overlapping_artifacts(first, second):
     return (
@@ -704,7 +689,7 @@ def _catalogue_binding(ctx, artifact_catalogue, reused_jars):
                 fail("catalogue artifact %s overlaps independent artifact %s" % (identifier, independent.path))
     return binding
 
-def _remainder_providers(ctx, graph, execution_version, packed, metadata, assets, classpath_descriptor, independent_artifacts, content, refused_modules, descriptor, neutral = None):
+def _remainder_providers(ctx, graph, packed, metadata, assets, classpath_descriptor, independent_artifacts, content, refused_modules, descriptor, neutral = None):
     """The providers of a packed remainder. The component reads this one contract."""
     files = packed.outputs.values()
     return [
@@ -715,7 +700,6 @@ def _remainder_providers(ctx, graph, execution_version, packed, metadata, assets
         content,
         _new_remainder_info(
             graph = graph,
-            execution_version = execution_version,
             root = packed.root,
             outputs = packed.outputs,
             executables = packed.executables,
@@ -807,21 +791,20 @@ _PACKER = attr.label(
     cfg = "exec",
 )
 
-def _remainder_packer_arguments(ctx, projection, catalogue, execution_version, root, metadata, reused_jars):
+def _remainder_packer_arguments(ctx, projection, catalogue, root, metadata, reused_jars):
     """The arguments that every action of the packer takes except a neutral part, for a chain or its descriptor part."""
     arguments = ctx.actions.args()
     arguments.add(projection, format = "--projection=%s")
     arguments.add(catalogue, format = "--input-catalogue=%s")
-    arguments.add(execution_version, format = "--execution-version=%s")
     arguments.add(root, format = "--output-dir=%s")
     arguments.add(metadata, format = "--inventory=%s")
     arguments.add_all(reused_jars.keys(), format_each = "--independent-module=%s")
     arguments.add_all(ctx.attr.omitted_assets, format_each = "--omitted-asset=%s")
     return arguments
 
-def _pack_whole_remainder(ctx, projection, binding, execution_version, packed, metadata, assets, reused_jars, refused_modules, inputs):
+def _pack_whole_remainder(ctx, projection, binding, packed, metadata, assets, reused_jars, refused_modules, inputs):
     """Packs every asset of an unsplit chain in one action, with its rows."""
-    arguments = _remainder_packer_arguments(ctx, projection, binding.catalogue, execution_version, packed.root, metadata, reused_jars)
+    arguments = _remainder_packer_arguments(ctx, projection, binding.catalogue, packed.root, metadata, reused_jars)
     arguments.add(assets, format = "--assets=%s")
     arguments.add_all(refused_modules, format_each = "--refused-module=%s")
     ctx.actions.run(
@@ -837,7 +820,6 @@ def _pack_whole_remainder(ctx, projection, binding, execution_version, packed, m
 def _dev_plugin_remainder_from_plan_impl(ctx):
     graph = ctx.attr.graph[DevPluginGraphInfo]
     projection = graph.projection
-    execution_version = graph.execution_version
     artifact_catalogue = ctx.attr.artifact_catalogue
     descriptor_target = ctx.attr.descriptor
     reused_jars = _reused_jars(ctx)
@@ -909,7 +891,7 @@ def _dev_plugin_remainder_from_plan_impl(ctx):
         placed = _declare_remainder_outputs(ctx, metadata, refused_modules)
         neutral_part = None
         assets = ctx.actions.declare_file(ctx.label.name + ".assets.json")
-        _pack_whole_remainder(ctx, projection, binding, execution_version, placed, metadata, assets, reused_jars, refused_modules, inputs)
+        _pack_whole_remainder(ctx, projection, binding, placed, metadata, assets, reused_jars, refused_modules, inputs)
 
     # The layout part of the plugin, derived from the same plan file. Built only when a runtime module repository asks for
     # it, and apart from the packing action, so that it reads no packed byte.
@@ -942,7 +924,7 @@ def _dev_plugin_remainder_from_plan_impl(ctx):
         arguments = [layout_arguments],
         progress_message = "Deriving the runtime layout part of %{label} from its plan file",
     )
-    return _remainder_providers(ctx, ctx.attr.graph, execution_version, placed, metadata, assets, classpath_descriptor, independent_artifacts, content, refused_modules, descriptor_target[DistPluginDescriptorInfo], neutral_part) + [
+    return _remainder_providers(ctx, ctx.attr.graph, placed, metadata, assets, classpath_descriptor, independent_artifacts, content, refused_modules, descriptor_target[DistPluginDescriptorInfo], neutral_part) + [
         DistRuntimeLayoutInfo(
             part = runtime_layout,
             descriptor = classpath_descriptor,
@@ -1038,7 +1020,6 @@ def _dev_plugin_neutral_remainder_impl(ctx):
     arguments.add("--part=neutral")
     arguments.add(graph.projection, format = "--projection=%s")
     arguments.add(binding.catalogue, format = "--input-catalogue=%s")
-    arguments.add(graph.execution_version, format = "--execution-version=%s")
     arguments.add(packed.root, format = "--output-dir=%s")
     arguments.add(metadata, format = "--inventory=%s")
     arguments.add_all(reused_jars.keys(), format_each = "--independent-module=%s")
@@ -1138,7 +1119,7 @@ def _dev_plugin_descriptor_remainder_impl(ctx):
                 fail("remainder input %s overlaps independent artifact %s" % (source.path, artifact.path))
     metadata = ctx.actions.declare_file(ctx.label.name + ".file-metadata.json")
     packed = _declare_remainder_outputs(ctx, metadata, [], files = ctx.attr.descriptor_files, trees = False)
-    arguments = _remainder_packer_arguments(ctx, graph.projection, binding.catalogue, graph.execution_version, packed.root, metadata, reused_jars)
+    arguments = _remainder_packer_arguments(ctx, graph.projection, binding.catalogue, packed.root, metadata, reused_jars)
     arguments.add("--part=descriptor")
     arguments.add_all(ctx.attr.descriptor_files, format_each = "--descriptor-asset=%s")
     rows = {}
@@ -1232,7 +1213,6 @@ def _component_placement(ctx, files, trees, reused, executables):
 def _dev_plugin_component_impl(ctx):
     remainder = ctx.attr.remainder[DevPluginRemainderInfo]
     dist_check_stamp_class(ctx, remainder.descriptor)
-    execution_version = _execution_version(remainder, "DevPluginRemainderInfo")
     plugin_directory = ctx.attr.plugin_directory
 
     def destination(relative):
@@ -1306,7 +1286,7 @@ def _dev_plugin_component_impl(ctx):
                 fail("component metadata %s overlaps payload artifact %s" % (source.path, artifact.path))
 
     collection = {
-        "version": execution_version,
+        "version": 1,
         "pluginDirectory": ctx.attr.plugin_directory,
         "remainder": {"directory": remainder.root, "metadata": remainder.metadata.path},
         "assets": remainder.assets.path,
@@ -1546,7 +1526,6 @@ _PLAN_CORPUS_PACKAGE = "@@//build/dist-tools/plan-corpus:__pkg__"
 def dist_complex_plugin(
         main_module,
         descriptor,
-        execution_version,
         platforms = None,
         platform_values = {},
         platform_plans = False,
@@ -1590,7 +1569,6 @@ def dist_complex_plugin(
     Args:
         main_module: The plugin's main module. It is the component name and the plan file stem.
         descriptor: The produced descriptor target. It may hold the platform token.
-        execution_version: The execution version derived from the projection assets.
         platforms: The `HOST_PLATFORMS` entries the plugin is bundled on, one chain each, or `None` for one chain
             that serves every platform.
         platform_values: The value of each plan file slot per platform, `{platform: {slot name: value}}`. A non-empty
@@ -1674,7 +1652,6 @@ def dist_complex_plugin(
         dist_complex_plugin_variant(
             name = chain_stem + ("_" + platform if platform else ""),
             projection = projection,
-            execution_version = execution_version,
             descriptor = chain_descriptor,
             plugin_directory = dist_plugin_directory(main_module, directory_name),
             component_name = main_module,
@@ -1703,7 +1680,6 @@ def dist_complex_plugin(
 def dist_complex_plugin_variant(
         name,
         projection,
-        execution_version,
         descriptor,
         plugin_directory,
         component_name,
@@ -1740,7 +1716,6 @@ def dist_complex_plugin_variant(
         name: The chain stem, `<main module>[.<chain class>][_<platform>]`.
         projection: The plan file label, in this package or in another one. The graph resolves it for
             `target_platform`.
-        execution_version: The execution version derived from the projection assets.
         descriptor: The produced descriptor target.
         plugin_directory: The plugin directory in the distribution, `plugins/<directory name>`.
         component_name: The component kind, the plugin's main module.
@@ -1801,7 +1776,6 @@ def dist_complex_plugin_variant(
         projection = projection,
         platform = target_platform or "",
         platform_values = platform_values,
-        execution_version = execution_version,
         source_tree_targets = _with_conditions(tree_targets, conditional_tree_targets, {}),
         source_tree_prefixes = _with_conditions(tree_prefixes, conditional_tree_prefixes, {}),
         optional_source_trees = optional_source_trees,

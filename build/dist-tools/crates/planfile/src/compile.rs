@@ -6,8 +6,7 @@ use std::collections::{HashMap, HashSet};
 use anyhow::{Context as _, Result, bail};
 
 use crate::contract::{
-    self, Artifact, ArtifactKind, AssetKind, Catalogue, Filter, LayoutAssets, Library, Manifest, Recipe, Reference, Source, TREE_VERSION,
-    VERSION,
+    self, Artifact, ArtifactKind, AssetKind, Catalogue, Filter, LayoutAssets, Library, Manifest, Recipe, Reference, Source, VERSION,
 };
 use crate::plan::{Asset, DEFAULT_MODE, JarRecipe, LayoutFormat, ManifestPolicy, Operation, PlanFile, SourceKind, module_jar_recipe};
 
@@ -28,7 +27,6 @@ pub struct Derivation {
 }
 
 /// Compiles the plan file for the packer. `catalogue` is the Starlark input catalogue of the chain.
-/// `execution_version` is the version that the chain declares. It must equal the version of the file and of its assets.
 ///
 /// `independent_modules` names the modules whose jar the chain reuses from a `content_module_jar` target. An asset in
 /// the shape of such a module jar is independent, and its artifact is the module name. The generator has matched the
@@ -36,21 +34,7 @@ pub struct Derivation {
 ///
 /// `refused_modules` names the content modules that the product mode of the chain refuses. An asset whose every module
 /// is refused is omitted, see [`omitted_assets`]: the packer does not write it, and no asset row or operation names it. The catalogue of the derivation drops the inputs that only an omitted asset reads.
-pub fn derive(
-    file: &PlanFile,
-    catalogue: &Catalogue,
-    execution_version: u32,
-    independent_modules: &[String],
-    refused_modules: &[String],
-) -> Result<Derivation> {
-    let version = execution_version_of(&file.assets);
-    if file.version != version || execution_version != version {
-        bail!(
-            "plugin {:?} has a stale execution version: file={} declared={execution_version} required={version}; regenerate the distribution declarations",
-            file.plugin,
-            file.version
-        );
-    }
+pub fn derive(file: &PlanFile, catalogue: &Catalogue, independent_modules: &[String], refused_modules: &[String]) -> Result<Derivation> {
     let plugin_context = |error: anyhow::Error| error.context(format!("plugin {:?}", file.plugin));
     let omitted = omitted_assets(file, refused_modules).map_err(plugin_context)?;
     let mut compiler = Compiler::new(file, independent_modules, omitted);
@@ -62,7 +46,6 @@ pub fn derive(
     let operations = compiler.operations().map_err(plugin_context)?;
     Ok(Derivation {
         recipe: Recipe {
-            version,
             plugin: file.plugin.clone(),
             assets: assets.clone(),
             operations,
@@ -215,15 +198,6 @@ pub fn omitted_assets(file: &PlanFile, refused_modules: &[String]) -> Result<Vec
         bail!("refused module {module:?} matches no asset of the plan; regenerate the distribution declarations");
     }
     Ok(omitted)
-}
-
-/// `pluginPackingExecutionVersion`: 2 with a tree, else 1. A native tree is a tree, so it gives 2.
-fn execution_version_of(assets: &[Asset]) -> u32 {
-    if assets.iter().any(|asset| asset.kind == AssetKind::Tree) {
-        TREE_VERSION
-    } else {
-        VERSION
-    }
 }
 
 /// The module whose jar the recipe packs in the shape of a `content_module_jar` target. Such a recipe has the module

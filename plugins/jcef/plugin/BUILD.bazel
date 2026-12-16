@@ -35,7 +35,6 @@ dist_complex_plugin(
         "//plugins/jcef/plugin:plugin.jar": "intellij.jcef.plugin",
     },
     descriptor = "//plugins/jcef/plugin:intellij.jcef.plugin_{platform}_dev_descriptor",
-    execution_version = 2,
     independent_artifacts = [
         "//libraries/jcef:jcef_content_module_jar",
         "//platform/ui.jcef:ui.jcef_content_module_jar",

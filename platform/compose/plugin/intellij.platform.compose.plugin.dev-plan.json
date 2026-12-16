@@ -1,5 +1,4 @@
 {
-    "version": 2,
     "plugin": "intellij.platform.compose.plugin",
     "variant": "{platform}",
     "assets": [

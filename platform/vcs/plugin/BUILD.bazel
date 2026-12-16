@@ -34,7 +34,6 @@ dist_complex_plugin(
         "//platform/vcs/plugin:plugin.jar": "intellij.platform.vcs.plugin",
     },
     descriptor = "//build/dist-descriptors/intellij.platform.vcs.plugin:intellij.platform.vcs.plugin_{platform}_dev_descriptor",
-    execution_version = 2,
     independent_artifacts = [
         "//platform/vcs-api:vcs_content_module_jar",
         "//platform/vcs-impl:vcs-impl_content_module_jar",

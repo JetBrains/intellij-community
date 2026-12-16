@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use planfile::contract::{
-    ArtifactKind, Asset, AssetKind, Catalogue, Library, Manifest, Operation, Producer, Recipe, Reference, Source, TREE_VERSION, VERSION,
-};
+use planfile::contract::{ArtifactKind, Asset, AssetKind, Catalogue, Library, Manifest, Operation, Producer, Recipe, Reference, Source};
 
 use testkit::require_case_error;
 
@@ -27,19 +25,11 @@ fn set_destination(operation: &mut Operation, value: &str) {
 }
 
 #[test]
-fn tree_planning_is_versioned_and_does_not_read_directories() {
+fn tree_planning_does_not_read_directories() {
     let root = temp();
-    let (mut recipe, catalogue) = tree_plan(&root.path().join("missing"));
+    let (recipe, catalogue) = tree_plan(&root.path().join("missing"));
     let execution = plan(&recipe, &catalogue).unwrap();
     assert_eq!(execution.inputs, catalogue.artifacts, "tree planning changed the ownership");
-    // Version 3 is retired, so a tree has only version 2.
-    for version in [VERSION, 3] {
-        recipe.version = version;
-        assert!(plan(&recipe, &catalogue).is_err(), "accepted tree version {version}");
-    }
-    let (mut legacy, legacy_catalogue) = sample_plan(root.path());
-    legacy.version = TREE_VERSION;
-    plan(&legacy, &legacy_catalogue).expect("version 2 rejected non-tree operations");
 }
 
 #[test]
@@ -102,9 +92,8 @@ fn tree_plan_rejects_unsafe_ownership_and_operation_options() {
     assert!(plan(&recipe, &catalogue).is_err(), "accepted an independent input");
 }
 
-/// The Go test reserved the transport root `.distribution-root` for version 3. The remainder writes only plugin files,
-/// so no transport root exists. The native tree of a reused natives jar lies below the plugin directory. Such a plan
-/// has version 2, and the tree requires an independent jar of the same module.
+/// The remainder writes only plugin files, so no transport root exists. The native tree of a reused natives jar lies
+/// below the plugin directory. The tree requires an independent jar of the same module.
 #[test]
 fn plan_accepts_a_reused_native_tree_next_to_its_jar() {
     let native_tree = Asset {
@@ -112,38 +101,21 @@ fn plan_accepts_a_reused_native_tree_next_to_its_jar() {
         class_path: Some(false),
         ..Asset::independent("lib/native", "demo.natives")
     };
-    let recipe = |version: u32, assets: Vec<Asset>| Recipe {
-        version,
+    let recipe = |assets: Vec<Asset>| Recipe {
         plugin: "natives".to_owned(),
         assets,
         operations: Vec::new(),
     };
     let jar = Asset::independent("lib/modules/demo.natives.jar", "demo.natives");
-    plan(
-        &recipe(TREE_VERSION, vec![native_tree.clone(), jar.clone()]),
-        &catalogue(Vec::new()),
-    )
-    .unwrap();
+    plan(&recipe(vec![native_tree.clone(), jar.clone()]), &catalogue(Vec::new())).unwrap();
+    plan(&recipe(vec![jar.clone(), native_tree.clone()]), &catalogue(Vec::new())).unwrap();
     expect_plan_error(
-        &recipe(VERSION, vec![jar.clone(), native_tree.clone()]),
-        &catalogue(Vec::new()),
-        r#"tree "lib/native" requires version 2,"#,
-    );
-    expect_plan_error(
-        &recipe(3, vec![jar.clone(), native_tree.clone()]),
-        &catalogue(Vec::new()),
-        "the recipe must use version 1 or 2",
-    );
-    expect_plan_error(
-        &recipe(TREE_VERSION, vec![native_tree.clone()]),
+        &recipe(vec![native_tree.clone()]),
         &catalogue(Vec::new()),
         "remainder or native tree ownership",
     );
     expect_plan_error(
-        &recipe(
-            TREE_VERSION,
-            vec![Asset::independent("lib/modules/other.jar", "other"), native_tree.clone()],
-        ),
+        &recipe(vec![Asset::independent("lib/modules/other.jar", "other"), native_tree.clone()]),
         &catalogue(Vec::new()),
         "remainder or native tree ownership",
     );
@@ -151,11 +123,7 @@ fn plan_accepts_a_reused_native_tree_next_to_its_jar() {
         class_path: None,
         ..native_tree
     };
-    expect_plan_error(
-        &recipe(TREE_VERSION, vec![jar, class_path]),
-        &catalogue(Vec::new()),
-        "and classPath false",
-    );
+    expect_plan_error(&recipe(vec![jar, class_path]), &catalogue(Vec::new()), "and classPath false");
 }
 
 /// The Go test covered the directory operation. The typed recipe has none, and the asset kind has no directory, so the
@@ -187,8 +155,7 @@ fn plan_rejects_invalid_contracts() {
     type Change = fn(&mut Recipe, &mut Catalogue);
     // The contract types cannot state an unknown producer or an unknown root kind, so the reader of `assets.json` and
     // of the catalogue refuses them by name, see the `planfile` contract tests.
-    let tests: [(&str, Change, &str); 17] = [
-        ("recipe version", |recipe, _| recipe.version = 0, "version"),
+    let tests: [(&str, Change, &str); 16] = [
         ("catalogue version", |_, catalogue| catalogue.version = 2, "version"),
         ("missing operation", |recipe, _| recipe.operations.clear(), "missing remainder"),
         (

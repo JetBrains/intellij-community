@@ -1,5 +1,4 @@
 {
-    "version": 1,
     "plugin": "intellij.laf.win10",
     "variant": "{platform}",
     "assets": [

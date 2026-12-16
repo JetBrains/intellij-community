@@ -25,7 +25,6 @@ class PluginPackingProjectionEncodingTest {
   )
 
   private val projection = PluginPackingProjection(
-    version = 2,
     plugin = "intellij.demo",
     variant = "",
     assets = listOf(
@@ -51,7 +50,7 @@ class PluginPackingProjectionEncodingTest {
   @Test
   fun `the full form still decodes`() {
     val full = """
-      {"version":2,"plugin":"intellij.demo","variant":"",
+      {"plugin":"intellij.demo","variant":"",
        "assets":[{"destination":"lib/modules/intellij.demo.core.jar","inputs":["intellij.demo.core"],
                   "recipe":{"sources":[{"input":"intellij.demo.core","kind":"module","filter":"module-v1"}],"writer":{"mergeEntities":true}}}]}
     """.trimIndent()
@@ -64,7 +63,7 @@ class PluginPackingProjectionEncodingTest {
   /** The reuse decision is not in the file. A stale plan that still states it fails with the field name. */
   @Test
   fun `a plan with reusableArtifacts is refused`() {
-    val stale = """{"version":1,"plugin":"p","variant":"","assets":[{"module":"intellij.demo.core"}],
+    val stale = """{"plugin":"p","variant":"","assets":[{"module":"intellij.demo.core"}],
       "reusableArtifacts":[{"label":"//demo/core:core_content_module_jar.production.jar","module":"intellij.demo.core"}]}"""
 
     assertThat(runCatching { Json.decodeFromString(PluginPackingProjection.serializer(), stale) }.exceptionOrNull())
@@ -113,7 +112,7 @@ class PluginPackingProjectionEncodingTest {
   /** The plan file states each operation once. A stale plan that still states a preparation row fails with the field name. */
   @Test
   fun `a plan with preparations is refused`() {
-    val stale = """{"version":1,"plugin":"p","variant":"","assets":[{"module":"intellij.demo.core"}],
+    val stale = """{"plugin":"p","variant":"","assets":[{"module":"intellij.demo.core"}],
       "preparations":[{"id":"filter","inputs":["raw"],"outputs":["filtered"],"modelSignature":"s"}]}"""
 
     assertThat(runCatching { Json.decodeFromString(PluginPackingProjection.serializer(), stale) }.exceptionOrNull())
@@ -125,7 +124,6 @@ class PluginPackingProjectionEncodingTest {
   @Test
   fun `the plan requires an operation through its output`() {
     val filtered = projection.copy(
-      version = 1,
       assets = listOf(PluginPackingAsset(
         destination = "lib/main.jar",
         inputs = listOf("filtered"),
@@ -159,7 +157,7 @@ class PluginPackingProjectionEncodingTest {
   /** The plan file states no layout signature. A stale plan that still states it fails with the field name. */
   @Test
   fun `a plan with layoutSignature is refused`() {
-    val stale = """{"version":1,"plugin":"p","variant":"","layoutSignature":"l","assets":[{"module":"intellij.demo.core"}]}"""
+    val stale = """{"plugin":"p","variant":"","layoutSignature":"l","assets":[{"module":"intellij.demo.core"}]}"""
 
     assertThat(runCatching { Json.decodeFromString(PluginPackingProjection.serializer(), stale) }.exceptionOrNull())
       .isNotNull()
@@ -168,7 +166,7 @@ class PluginPackingProjectionEncodingTest {
 
   @Test
   fun `explicit defaults beside the module are accepted`() {
-    val text = """{"version":1,"plugin":"p","variant":"",
+    val text = """{"plugin":"p","variant":"",
       "assets":[{"module":"intellij.demo.core","destination":null,"inputs":null,"recipe":null,"mode":420,"symlinkTarget":null}]}"""
 
     assertThat(json.decodeFromString(PluginPackingProjection.serializer(), text).assets).containsExactly(moduleJarAsset("intellij.demo.core"))
