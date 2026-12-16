@@ -21,6 +21,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.PsiModifierListOwner
 import com.intellij.psi.PsiReference
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
@@ -482,7 +483,8 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
         if (callableShortName == "arrayOf") return injectInAnnotationCall(annotationEntry, configuration)
 
         val project = host.project
-        if (!fastCheckInjectionsExists(callableShortName, project)) return null
+        val argumentName = argument.getArgumentName()?.asName?.identifier ?: "value"
+        if (!project.isProbablyInjected(callableShortName) && !project.isProbablyInjected(argumentName)) return null
 
         val calleeExpression = annotationEntry.calleeExpression ?: return null
         val callee = getNameReference(calleeExpression)?.mainReference?.let { reference ->
@@ -490,12 +492,8 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
         }
         when (callee) {
             is PsiClass -> {
-                val argumentName = argument.getArgumentName()?.asName?.identifier ?: "value"
                 val method = callee.findMethodsByName(argumentName, false).singleOrNull() ?: return null
-                return findInjection(
-                    method,
-                    configuration.getInjections(JavaLanguageInjectionSupport.JAVA_SUPPORT_ID)
-                )
+                return injectionForJavaElement(method, configuration)
             }
             else -> return null
         }
@@ -506,13 +504,17 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
         val argumentIndex = (argument.parent as KtValueArgumentList).arguments.indexOf(argument)
         val psiParameter = javaMethod.parameterList.parameters.getOrNull(argumentIndex) ?: return null
 
+        return injectionForJavaElement(psiParameter, configuration)
+    }
+
+    private fun injectionForJavaElement(element: PsiModifierListOwner, configuration: Configuration): InjectionInfo? {
         findInjection(
-            psiParameter,
+            element,
             configuration.getInjections(JavaLanguageInjectionSupport.JAVA_SUPPORT_ID)
         )?.let { return it }
 
         val annotations = AnnotationUtilEx.getAnnotationFrom(
-            psiParameter,
+            element,
             configuration.advancedConfiguration.languageAnnotationPair,
             true
         )

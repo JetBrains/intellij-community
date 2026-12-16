@@ -28,6 +28,25 @@ internal fun MutableTWorkspace.generateK2InjectionTests() {
             model("languageAnnotatedKotlinAnnotation", pattern = Patterns.KT_OR_JAVA.withPrecondition { it != "Declarations.kt" })
         }
 
+        testClass<AbstractK2AnnotationInjectionTest>(
+            generatedClassName = "org.jetbrains.kotlin.idea.k2.injection.K2JavaAnnotationInjectionTestGenerated",
+            junit5 = Junit5Suite()
+        ) {
+            model("languageAnnotatedJavaAnnotation", pattern = Patterns.forRegex("^(named|reordered|aliased|array)\\.kt$"))
+        }
+
+        testClass<AbstractK2AnnotationInjectionTest>(
+            generatedClassName = "org.jetbrains.kotlin.idea.k2.injection.K2JavaAnnotationInjectionWithCallableNameIndexTestGenerated",
+            junit5 = Junit5Suite(
+                classAnnotations = listOf(
+                    "RegistryKey(key = \"kotlin.highlighting.injection.use.probably.injected.callable.names\", value = \"true\")"
+                ),
+                imports = listOf("com.intellij.testFramework.junit5.RegistryKey")
+            )
+        ) {
+            model("languageAnnotatedJavaAnnotation", pattern = Patterns.forRegex("^(named)\\.kt$"))
+        }
+
         testClass<AbstractK2KotlinInMarkdownHighlightingTest>(junit5 = Junit5Suite()) {
             model("kotlinInjectedInMarkdownHighlighting", pattern = Patterns.MD)
         }
