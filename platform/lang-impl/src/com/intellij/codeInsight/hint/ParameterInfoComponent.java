@@ -256,8 +256,9 @@ public final class ParameterInfoComponent extends JPanel {
 
     final JScrollPane pane = ScrollPaneFactory.createScrollPane(myMainPanel, true);
     // Set a maximum size to avoid unnecessary vertical scroll bar
-    // in case of raw HTML contents exceeding width limit
-    pane.getViewport().setMaximumSize(new Dimension(myWidthLimit, getHeightLimit(editor)));
+    // in case of raw HTML contents exceeding width limit.
+    // The visible rows height is in the limit, so that the scroll pane gives the vertical scroll bar its own width.
+    pane.getViewport().setMaximumSize(new Dimension(myWidthLimit, Math.min(getHeightLimit(editor), getVisibleRowsHeight())));
     pane.setOpaque(!mySimpleDesignMode);
     pane.getViewport().setOpaque(!mySimpleDesignMode);
     add(pane, BorderLayout.CENTER);
@@ -330,13 +331,17 @@ public final class ParameterInfoComponent extends JPanel {
   public Dimension getPreferredSize() {
     final Dimension preferredSize = super.getPreferredSize();
     int panelsHeight = Stream.of(myPanels).filter(Component::isVisible).mapToInt(panel -> panel.getPreferredSize().height).sum();
-    int visibleRowsHeight = getFontMetrics(BOLD_FONT).getHeight() * myMaxVisibleRows;
+    int visibleRowsHeight = getVisibleRowsHeight();
     if (panelsHeight <= visibleRowsHeight) {
       return preferredSize;
     }
     else {
       return new Dimension(preferredSize.width, visibleRowsHeight);
     }
+  }
+
+  private int getVisibleRowsHeight() {
+    return getFontMetrics(BOLD_FONT).getHeight() * myMaxVisibleRows;
   }
 
   @Override
