@@ -3,6 +3,7 @@ package com.intellij.ui
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.awt.Rectangle
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
 import javax.swing.JLabel
@@ -47,6 +49,28 @@ class JBTabsHiddenTabsListTest {
         val label = checkNotNull(tabs.getTabLabel(selected))
         assertThat(label.width).isPositive()
         assertThat(label.x + label.width).isLessThanOrEqualTo(tabs.width)
+      }
+    }
+  }
+
+  @Test
+  fun `the overflow action updates when the tabs fit even if the toolbar already has empty bounds`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      withHiddenTabs(closesWithTabAction = true) { tabs, _, _ ->
+        val toolbar = checkNotNull(tabs.moreToolbar)
+        val updates = mutableListOf<Boolean>()
+        (toolbar.actionGroup as DefaultActionGroup).add(object : DumbAwareAction() {
+          override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+          override fun actionPerformed(e: AnActionEvent) {}
+          override fun update(e: AnActionEvent) {
+            updates.add(tabs.canShowMorePopup())
+          }
+        })
+        toolbar.component.bounds = Rectangle()
+        tabs.setSize(10000, 30)
+        tabs.doLayout()
+        assertThat(tabs.canShowMorePopup()).isFalse()
+        assertThat(updates).containsExactly(false)
       }
     }
   }

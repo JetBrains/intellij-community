@@ -2155,7 +2155,7 @@ open class JBTabsImpl internal constructor(
       for (tab in tabs) {
         tab.tabLabel?.setTabActionsAutoHide(tabLabelActionsAutoHide)
       }
-      val moreBoundsBeforeLayout = moreToolbar!!.component.bounds
+      val couldShowMorePopup = canShowMorePopup()
       val entryPointBoundsBeforeLayout = if (entryPointToolbar == null) Rectangle(0, 0, 0, 0) else entryPointToolbar!!.component.bounds
       headerFitSize = computeHeaderFitSize()
       val visible = getVisibleInfos().toMutableList()
@@ -2218,7 +2218,9 @@ open class JBTabsImpl internal constructor(
       scrollBar.bounds = getScrollBarBounds()
       updateScrollBarModel()
 
-      updateToolbarIfVisibilityChanged(moreToolbar, moreBoundsBeforeLayout)
+      if (couldShowMorePopup != canShowMorePopup()) {
+        moreToolbar?.updateActionsAsync()
+      }
       updateToolbarIfVisibilityChanged(entryPointToolbar, entryPointBoundsBeforeLayout)
     }
     finally {
