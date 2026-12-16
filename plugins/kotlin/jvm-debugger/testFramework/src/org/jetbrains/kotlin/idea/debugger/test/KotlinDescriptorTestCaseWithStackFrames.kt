@@ -17,6 +17,7 @@ import com.intellij.xdebugger.frame.XValuePlace
 import com.intellij.xdebugger.impl.breakpoints.XExpressionImpl
 import com.intellij.xdebugger.impl.frame.HiddenFramesStackFrame
 import com.intellij.xdebugger.impl.frame.XStackFrameWithSeparatorAbove
+import com.intellij.xdebugger.impl.ui.XDebuggerUIConstants
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.debugger.core.CodeFragmentContextTuner
 import org.jetbrains.kotlin.idea.debugger.coroutine.data.CoroutineStackFrame
@@ -102,7 +103,10 @@ abstract class KotlinDescriptorTestCaseWithStackFrames : KotlinDescriptorTestCas
             val result = if (value != null) {
                 val node = XTestValueNode()
                 value.computePresentation(node, XValuePlace.TREE)
-                node.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
+                // The first presentation can come before the value is ready
+                do {
+                    node.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
+                } while (node.myValue == XDebuggerUIConstants.getCollectingDataMessage())
                 node.myValue
             } else {
                 evaluationResult.second
