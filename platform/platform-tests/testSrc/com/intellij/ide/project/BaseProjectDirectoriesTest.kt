@@ -257,6 +257,22 @@ class BaseProjectDirectoriesTest {
     assertTrue(root2 in projectModel.project.getBaseDirectories())
   }
 
+  @Test
+  fun `remove content root and delete its directory in one write action`() {
+    val module = projectModel.createModule()
+    val root = projectModel.baseProjectDir.newVirtualDirectory("root")
+    ModuleRootModificationUtil.addContentRoot(module, root)
+    checkBaseDirectories(root)
+
+    WriteAction.runAndWait<IOException> {
+      ModuleRootModificationUtil.updateModel(module) { model ->
+        model.removeContentEntry(model.contentEntries.single { it.file == root })
+      }
+      root.delete(this)
+    }
+    checkBaseDirectories()
+  }
+
   private fun renameDirectory(dir: VirtualFile, newName: String) {
     WriteAction.runAndWait<IOException> { dir.rename(this, newName) }
   }
