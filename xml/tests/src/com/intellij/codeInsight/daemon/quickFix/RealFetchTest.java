@@ -16,7 +16,6 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.xml.XmlFile;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.TestLoggerKt;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.TestDisposable;
@@ -50,7 +49,7 @@ public class RealFetchTest {
 
   @BeforeEach
   void setUp() {
-    assumeFalse(UsefulTestCase.IS_UNDER_SAFE_PUSH);
+    assumeFalse(System.getenv("TEAMCITY_VERSION") != null && "true".equals(System.getenv("SAFE_PUSH")));
   }
 
   @Test
