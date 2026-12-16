@@ -13,6 +13,7 @@ import com.intellij.platform.eel.EelUnavailableException
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.asNioPath
+import com.intellij.platform.eel.provider.equalsMayBeUsingMachine
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.platform.eel.provider.toEelApiBlocking
@@ -119,13 +120,20 @@ internal class GitEelExecutableDetectionHelper private constructor(private val s
     fun useEelForLocalProjects(): Boolean = Registry.`is`("git.use.eel.for.local.projects")
 
     /**
-     * @return the Git executable in the Eel environment of [project] or [gitDirectory],
-     * or `null` if Git commands for them do not run through Eel.
+     * @return the Git executable in the Eel environment of [project], or of [pathToGit] if it is an absolute path,
+     * or of [gitDirectory] otherwise. It is `null` if Git commands for them do not run through Eel.
+     * It is also `null` if the absolute [pathToGit] and [gitDirectory] are in different environments,
+     * for example WSL Git and a directory on `C:\`.
      * @see createEelExecutable
      */
     @JvmStatic
     fun tryGetEelExecutable(project: Project?, pathToGit: String, gitDirectory: Path?): GitExecutable? {
-      return tryGetEelDescriptor(project, gitDirectory)?.let { createEelExecutable(it, pathToGit) }
+      val absolutePathToGit = Path.of(pathToGit).takeIf { it.isAbsolute }
+      if (absolutePathToGit != null && gitDirectory != null &&
+          !absolutePathToGit.getEelDescriptor().equalsMayBeUsingMachine(gitDirectory.getEelDescriptor())) {
+        return null
+      }
+      return tryGetEelDescriptor(project, absolutePathToGit ?: gitDirectory)?.let { createEelExecutable(it, pathToGit) }
     }
 
     /**

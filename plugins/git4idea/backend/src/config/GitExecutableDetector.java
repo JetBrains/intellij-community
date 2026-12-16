@@ -112,11 +112,10 @@ public class GitExecutableDetector {
    * @param gitDirectory a directory that identifies the target machine when {@code pathToGit} is not an
    * absolute path. Use this for a candidate repository root. For example, probe it before the project opens.
    * The method does not read the directory. It does not check that the directory holds a Git repository.
+   * If {@code pathToGit} is an absolute path on another machine than the directory, Git does not run through Eel.
    */
   public static @NotNull GitExecutable getGitExecutable(@Nullable Project project, @NotNull String pathToGit, @Nullable Path gitDirectory) {
-    Path pathToGitParsed = Path.of(pathToGit);
-    GitExecutable eelExecutable =
-      GitEelExecutableDetectionHelper.tryGetEelExecutable(project, pathToGit, pathToGitParsed.isAbsolute() ? pathToGitParsed : gitDirectory);
+    GitExecutable eelExecutable = GitEelExecutableDetectionHelper.tryGetEelExecutable(project, pathToGit, gitDirectory);
     if (eelExecutable != null) return eelExecutable;
 
     WslPath wslPath = WslPath.parseWindowsUncPath(pathToGit);
