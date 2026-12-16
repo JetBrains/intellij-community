@@ -179,7 +179,18 @@ class MarkdownCommandRunnerLineMarkersTest {
     Disposer.dispose(runnerDisposable)
     ExtensionTestUtil.maskExtensions(markdownRunnerEp, registeredRunners, disposable)
 
-    for (alias in listOf("shell", "bash", "sh", "zsh", "console", "powershell", "posh", "pwsh", "PowerShell")) {
+    val titles = mapOf(
+      "shell" to "Run Shell Snippet",
+      "bash" to "Run Bash Snippet",
+      "sh" to "Run Sh Snippet",
+      "zsh" to "Run Zsh Snippet",
+      "console" to "Run Console Snippet",
+      "powershell" to "Run PowerShell Snippet",
+      "posh" to "Run PowerShell Snippet",
+      "pwsh" to "Run PowerShell Snippet",
+      "PowerShell" to "Run PowerShell Snippet",
+    )
+    for ((alias, title) in titles) {
       val file = myFixture.addFileToProject("foo/$alias.md", "```$alias\npwd\n```")
       withContext(Dispatchers.EDT) { myFixture.openFileInEditor(file.virtualFile) }
       myFixture.doHighlighting()
@@ -189,7 +200,7 @@ class MarkdownCommandRunnerLineMarkersTest {
         assertNotNull(marker, "The $alias fence must have a block marker")
         val renderer = marker!!.createGutterRenderer() as GutterIconRenderer
         val action = renderer.popupMenuActions!!.getChildren(null).first()
-        assertEquals("Run in Terminal", action.templatePresentation.text)
+        assertEquals(title, action.templatePresentation.text, "The run action of the $alias fence")
       }
     }
   }

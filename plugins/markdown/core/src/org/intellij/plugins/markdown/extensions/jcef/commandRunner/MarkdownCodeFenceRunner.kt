@@ -28,6 +28,10 @@ interface MarkdownCodeFenceRunner {
   @Nls
   fun title(): String
 
+  /** The name of the run action of a code block with the info string [fenceLanguage], such as `bash`. By default, it is [title]. */
+  @Nls
+  fun title(fenceLanguage: String): String = title()
+
   /**
    * Tells if the runner gives a code block a run configuration.
    * Then the gutter popup of the code block has the item "Modify Run Configuration…", which calls [modifyRunConfiguration].

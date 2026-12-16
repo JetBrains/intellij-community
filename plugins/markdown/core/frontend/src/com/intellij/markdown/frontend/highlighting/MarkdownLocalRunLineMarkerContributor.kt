@@ -48,7 +48,7 @@ internal class MarkdownLocalRunLineMarkerContributor : RunLineMarkerContributorB
     val runnableFence = findRunnableFence(element) ?: return null
     val runner = runnableFence.runner
     val fence = runnableFence.toCodeFence()
-    val runAction = RunCodeFenceAction(fence, runner.title())
+    val runAction = RunCodeFenceAction(fence, runner.title(fence.fenceLanguage))
     val gutterAction: AnAction = if (runner.hasRunConfiguration()) {
       CodeFenceGutterGroup(fence, runAction, ModifyCodeFenceRunConfigurationAction(fence))
     }
@@ -59,7 +59,7 @@ internal class MarkdownLocalRunLineMarkerContributor : RunLineMarkerContributorB
       override val icon = AllIcons.RunConfigurations.TestState.Run_run
       override val actions = listOf(gutterAction)
       override val tooltipProvider: (PsiElement) -> String = {
-        MarkdownBundle.message("markdown.runner.launch.block.tooltip", runner.title())
+        MarkdownBundle.message("markdown.runner.launch.block.tooltip", runner.title(fence.fenceLanguage))
       }
     }
   }
@@ -69,7 +69,8 @@ internal class MarkdownLocalRunLineMarkerContributor : RunLineMarkerContributorB
 
     internal fun createRunAction(element: PsiElement): AnAction? {
       val runnableFence = findRunnableFence(element) ?: return null
-      return RunCodeFenceAction(runnableFence.toCodeFence(), runnableFence.runner.title())
+      val fence = runnableFence.toCodeFence()
+      return RunCodeFenceAction(fence, runnableFence.runner.title(fence.fenceLanguage))
     }
 
     private fun findRunnableFence(element: PsiElement): RunnableFence? {
