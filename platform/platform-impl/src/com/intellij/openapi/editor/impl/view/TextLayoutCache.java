@@ -292,7 +292,7 @@ final class TextLayoutCache implements Disposable {
   }
 
   /**
-   * Lays out {@code chunk} of the logical line {@code line}, and passes on what the layout found.
+   * Lays out {@code chunk} of the logical line {@code line}, keeps the layout in the chunk, and passes on what the layout found.
    * The editor resolves the font keys that the layout met unresolved. The size manager hears about a new layout of an editor line.
    */
   private LineFragment[] layOut(
@@ -311,7 +311,16 @@ final class TextLayoutCache implements Disposable {
       LOG.debug("Text layout for " + editor.getVirtualFile() + " (" + start + "-" + end + ")");
     }
     IterationState.FontSources fontSources = IterationState.FontSources.of(editor);
-    LineChunk.Layout layout = chunk.layOut(fontSources, viewSnapshot, lineStartOffset, level, myStickyLayout);
+    LineChunk.Layout layout = LineChunk.layOut(
+      fontSources,
+      viewSnapshot,
+      start,
+      end,
+      level,
+      myStickyLayout,
+      chunk.getTextClass()
+    );
+    chunk.keepLayout(layout);
     for (TextFontsKey key : layout.unresolvedKeys()) {
       editor.recordUnresolvedTextFonts(key, start, end);
     }

@@ -81,34 +81,51 @@ final class LineChunk implements SubChunk {
    * Returns the largest descent of the fonts of the font families in this chunk.
    * With {@code descent} false, it returns the largest ascent.
    * It is -1 before the first layout of the chunk. The editor fonts count as 0.
-   * The value stays after {@link #clearFragments()}, and each layout writes it again.
+   * The value stays after {@link #clearFragments()}, and each kept layout writes it again, see {@link #keepLayout}.
    */
   int getFontFamiliesMetric(boolean descent) {
     return descent ? fontFamiliesDescent : fontFamiliesAscent;
   }
 
   /**
-   * Lays out the chunk, keeps its fragments, and returns the layout.
-   * Call it through {@link TextLayoutCache#ensureLayout}, which passes on what the layout found.
+   * Returns the class of the chunk text from the first kept layout, or null before it.
+   */
+  @Nullable TextClass getTextClass() {
+    return textClass;
+  }
+
+  /**
+   * Keeps {@code layout} as the layout of the chunk, until the cache drops its fragments.
+   * The font families metrics and the text class stay after that.
+   */
+  void keepLayout(@NotNull Layout layout) {
+    fragments = layout.fragments();
+    textClass = layout.textClass();
+    fontFamiliesAscent = layout.fontFamiliesAscent();
+    fontFamiliesDescent = layout.fontFamiliesDescent();
+  }
+
+  /**
+   * Lays out the text from {@code start} to {@code end} of the document text of {@code viewSnapshot}, and changes nothing.
    * The layout reads the document text, the lexer tokens and the text layout values of {@code viewSnapshot}.
    * It reads the other attributes of the text from {@code fontSources}.
    * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
-   * {@code lineStartOffset} is the offset of the line of the chunk in the document text.
    * With {@code stickyLayout}, the layout is for the sticky lines panel, which shows each line at the editor font size.
    * So the layout ignores the font size in em.
+   * {@code knownTextClass} is the class of the text from an earlier layout, or null when no earlier layout knows it.
    */
-  @NotNull Layout layOut(
+  static @NotNull Layout layOut(
     @NotNull IterationState.FontSources fontSources,
     @NotNull EditorViewSnapshot viewSnapshot,
-    int lineStartOffset,
+    int start,
+    int end,
     byte level,
-    boolean stickyLayout
+    boolean stickyLayout,
+    @Nullable TextClass knownTextClass
   ) {
     List<LineFragment> newFragments = new ArrayList<>();
     List<TextFontsKey> unresolvedKeys = new SmartList<>();
     DocumentText document = viewSnapshot.document();
-    int start = lineStartOffset + getStartOffset();
-    int end = lineStartOffset + getEndOffset();
     IterationState it = new IterationState(fontSources, document, viewSnapshot.highlighter(), start, end);
     EditorFontResolver fontResolver = viewSnapshot.fontResolver();
     FontFallbackIterator ffi = new FontFallbackIterator(
@@ -119,11 +136,7 @@ final class LineChunk implements SubChunk {
     Font specialCharacterFont = fontResolver.specialCharacterFont();
     TabFragment tabFragment = viewSnapshot.tabFragment();
     char[] chars = CharArrayUtil.fromSequence(document.chars(), start, end);
-    TextClass textClass = this.textClass;
-    if (textClass == null) {
-      textClass = TextClass.of(chars);
-      this.textClass = textClass;
-    }
+    TextClass textClass = knownTextClass != null ? knownTextClass : TextClass.of(chars);
     boolean printableAsciiText = level == 0 && switch (textClass) {
       case PRINTABLE_ASCII, PRINTABLE_ASCII_WITH_TABS -> true;
       case OTHER -> false;
@@ -195,10 +208,13 @@ final class LineChunk implements SubChunk {
     }
     LineFragment[] laidOut = newFragments.toArray(new LineFragment[0]);
     assert laidOut.length > 0;
-    fragments = laidOut;
-    fontFamiliesAscent = toMetric(maxAscent);
-    fontFamiliesDescent = toMetric(maxDescent);
-    return new Layout(laidOut, unresolvedKeys);
+    return new Layout(
+      laidOut,
+      unresolvedKeys,
+      toMetric(maxAscent),
+      toMetric(maxDescent),
+      textClass
+    );
   }
 
   /**
@@ -295,7 +311,7 @@ final class LineChunk implements SubChunk {
   /**
    * The class of the text of a chunk. The layout of a chunk with printable ASCII text, maybe with tabs, needs no font fallback.
    */
-  private enum TextClass {
+  enum TextClass {
     PRINTABLE_ASCII,
     PRINTABLE_ASCII_WITH_TABS,
     OTHER;
@@ -333,12 +349,21 @@ final class LineChunk implements SubChunk {
   }
 
   /**
-   * The result of a chunk layout. Not thread-safe.
+   * The result of a chunk layout. Thread-safe, because nothing changes it.
    *
-   * @param fragments      the fragments of the chunk in logical order. The array never changes.
-   * @param unresolvedKeys the keys of font families and font sizes in em that the layout met unresolved, in the order of the text.
-   *                       The layout used the editor fonts for them.
+   * @param fragments           the fragments of the chunk in logical order. The array never changes.
+   * @param unresolvedKeys      the keys of font families and font sizes in em that the layout met unresolved, in the order of the text.
+   *                            The layout used the editor fonts for them. The list never changes.
+   * @param fontFamiliesAscent  the largest ascent of the fonts of the font families in the chunk, see {@link #getFontFamiliesMetric}
+   * @param fontFamiliesDescent the largest descent of the fonts of the font families in the chunk, see {@link #getFontFamiliesMetric}
+   * @param textClass           the class of the chunk text
    */
-  record Layout(LineFragment @NotNull [] fragments, @NotNull List<TextFontsKey> unresolvedKeys) {
+  record Layout(
+    LineFragment @NotNull [] fragments,
+    @NotNull List<TextFontsKey> unresolvedKeys,
+    short fontFamiliesAscent,
+    short fontFamiliesDescent,
+    @NotNull TextClass textClass
+  ) {
   }
 }
