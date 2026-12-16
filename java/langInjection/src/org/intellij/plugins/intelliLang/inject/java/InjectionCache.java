@@ -1,8 +1,6 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.plugins.intelliLang.inject.java;
 
-import com.intellij.ide.highlighter.JavaClassFileType;
-import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.project.Project;
@@ -13,8 +11,8 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiRecordComponent;
-import com.intellij.psi.impl.search.AnnotatedElementsSearcher;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.search.searches.AnnotatedElementsSearch;
 import com.intellij.psi.search.searches.AnnotatedElementsSearch.Parameters;
 import com.intellij.psi.util.CachedValue;
 import com.intellij.psi.util.CachedValueProvider;
@@ -53,16 +51,12 @@ public final class InjectionCache {
   private @NotNull Set<String> collectMethodNamesWithLanguage(String annotationClassName) {
     GlobalSearchScope allScope = GlobalSearchScope.allScope(myProject);
 
-    // todo use allScope once Kotlin support becomes fast enough (https://youtrack.jetbrains.com/issue/KT-13734)
-    GlobalSearchScope usageScope = GlobalSearchScope.getScopeRestrictedByFileTypes(allScope, JavaFileType.INSTANCE,
-                                                                                   JavaClassFileType.INSTANCE);
-
     Set<String> result = new HashSet<>();
     List<PsiClass> annoClasses = new ArrayList<>(List.of(JavaPsiFacade.getInstance(myProject).findClasses(annotationClassName, allScope)));
     for (int cursor = 0; cursor < annoClasses.size(); cursor++) {
-      Parameters parameters = new Parameters(annoClasses.get(cursor), usageScope, true,
+      Parameters parameters = new Parameters(annoClasses.get(cursor), allScope, true,
                                              PsiClass.class, PsiParameter.class, PsiMethod.class, PsiRecordComponent.class);
-      new AnnotatedElementsSearcher().execute(parameters, element -> {
+      AnnotatedElementsSearch.searchElements(parameters).forEach(element -> {
         if (element instanceof PsiParameter psiParameter) {
           final PsiElement scope = psiParameter.getDeclarationScope();
           if (scope instanceof PsiMethod psiMethod) {
