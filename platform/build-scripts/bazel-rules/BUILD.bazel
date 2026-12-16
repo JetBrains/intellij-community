@@ -18,7 +18,7 @@ exports_files(["dist_app_starter_run.sh"])
 # and it is public rather than package-private because it is set from the command line of the repository that wraps this
 # one:
 #
-#     bazel build //build:idea_air_dist --@community//platform/build-scripts/bazel-rules:trace_spans
+#     bazel build //build:idea_dist --@community//platform/build-scripts/bazel-rules:trace_spans
 bool_flag(
     name = "trace_spans",
     build_setting_default = False,

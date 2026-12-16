@@ -5,7 +5,7 @@ description: Launch IntelliJ IDEA or another IDE from sources with bazel run, op
 
 # Run an IDE from sources
 
-Each `DevMainKt` run configuration of `.idea/runConfigurations` has one Bazel launch target, `//build:<name>`. The name is the run configuration name in snake_case: `IDEA` is `idea`, `IDEA (air)` is `idea_air`.
+Each `DevMainKt` run configuration of `.idea/runConfigurations` has one Bazel launch target, `//build:<name>`. The name is the run configuration name in snake_case: `IDEA` is `idea`, `IDEA (air, fake services)` is `idea_air_fake_services`.
 
 ## Find the target
 

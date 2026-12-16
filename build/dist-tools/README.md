@@ -79,12 +79,12 @@ cd community && ./bazel.cmd test //build/dist-tools/...
 - The clippy tests of the community crates run only from `community/`. The clippy aspect of rules_rust skips a target
   of an external repository, and from the ultimate root this module is one. There the tests are incompatible, and
   `bazel test` reports them as skipped. The clippy tests of the ultimate tools run from the ultimate root.
-- The fingerprint of `//build:idea_air_dist` and `./build/dist.cmd snapshot diff` guard a change of the composed
+- The fingerprint of `//build:idea_dist` and `./build/dist.cmd snapshot diff` guard a change of the composed
   bytes. The validation spec states them. Run them after a change that can move a composed byte:
 
 ```sh
-./bazel.cmd build //build:idea_air_dist && cat out/bazel-bin/build/idea_air_dist.fingerprint
-./build/dist.cmd snapshot take //build:idea_air_dist out/dist-snapshots/<name>.json
+./bazel.cmd build //build:idea_dist && cat out/bazel-bin/build/idea_dist.fingerprint
+./build/dist.cmd snapshot take //build:idea_dist out/dist-snapshots/<name>.json
 ./build/dist.cmd snapshot diff out/dist-snapshots/<baseline>.json out/dist-snapshots/<name>.json
 ```
 
