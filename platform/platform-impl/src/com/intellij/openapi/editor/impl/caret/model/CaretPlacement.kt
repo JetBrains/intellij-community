@@ -73,7 +73,16 @@ internal data class CaretPlacement(
   }
 
   fun rectangleAt(position: Point2D): CaretRectangle {
-    return CaretRectangle.at(position, width, caret, isRtl, headroom, footroom)
+    return CaretRectangle.at(
+      position = position,
+      targetX = x,
+      targetY = y,
+      width = width,
+      caret = caret,
+      isRtl = isRtl,
+      headroom = headroom,
+      footroom = footroom,
+    )
   }
 
   companion object {

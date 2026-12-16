@@ -124,6 +124,8 @@ public final class EditorCaretPainter {
         int topOverhang = rowTopOverhang + location.getHeadroom();
         int caretHeight = rowCaretHeight + location.getHeadroom() + location.getFootroom();
         int y = (int)location.getY() - topOverhang + myYShift;
+        float targetX = (float)location.getTargetX();
+        int textY = (int)location.getTargetY() - topOverhang + myYShift;
         Caret caret = location.getCaret();
         CaretVisualAttributes attr = caret == null ? CaretVisualAttributes.getDefault() : caret.getVisualAttributes();
         Color caretWithOpacity = withOpacity(attr.getColor() != null ? attr.getColor() : caretColor, opacity);
@@ -131,7 +133,9 @@ public final class EditorCaretPainter {
         boolean isRtl = location.isRtl();
         float width = location.getWidth();
         float startX = Math.max(minX, isRtl ? x - width : x);
+        float textX = Math.max(minX, isRtl ? targetX - width : targetX);
         CaretVisualAttributes.Shape shape = attr.getShape();
+        Shape textArea = null; // the area of the caret that shows the character under it, null when it shows none
         switch (shape) {
           case DEFAULT -> {
             if (myState.isInsertMode() != mySettings.isBlockCursor()) {
@@ -144,12 +148,12 @@ public final class EditorCaretPainter {
               paintCaretBar(g, caret, x, y, lineWidth, caretHeight, isRtl);
             } else {
               paintCaretBlock(g, startX, y, width, caretHeight);
-              paintCaretText(g, caret, caretColor, opacity, startX, y, topOverhang, isRtl);
+              textArea = new Rectangle2D.Float(startX, y, width, caretHeight);
             }
           }
           case BLOCK -> {
             paintCaretBlock(g, startX, y, width, caretHeight);
-            paintCaretText(g, caret, caretColor, opacity, startX, y, topOverhang, isRtl);
+            textArea = new Rectangle2D.Float(startX, y, width, caretHeight);
           }
           case BAR -> {
             // Don't draw if thickness is zero. This allows a plugin to "hide" carets, e.g. to visually emulate a block selection as a
@@ -158,44 +162,54 @@ public final class EditorCaretPainter {
               int barWidth = Math.max((int)(width * attr.getThickness()), JBUIScale.scale(mySettings.getLineCursorWidth()));
               if (!isRtl && x > minX && barWidth > 1 && barWidth < (width / 2)) x -= 1 / JBUIScale.sysScale(g);
               paintCaretBar(g, caret, isRtl ? x - barWidth : x, y, barWidth, caretHeight, isRtl);
-              Shape savedClip = g.getClip();
-              //noinspection GraphicsSetClipInspection
-              g.setClip(new Rectangle2D.Float(isRtl ? x - barWidth : x, y, barWidth, caretHeight));
-              paintCaretText(g, caret, caretColor, opacity, startX, y, topOverhang, isRtl);
-              //noinspection GraphicsSetClipInspection
-              g.setClip(savedClip);
+              textArea = new Rectangle2D.Float(isRtl ? x - barWidth : x, y, barWidth, caretHeight);
             }
           }
           case UNDERSCORE -> {
             if (attr.getThickness() > 0) {
               int underscoreHeight = Math.max((int)(caretHeight * attr.getThickness()), 1);
               paintCaretUnderscore(g, startX, y + caretHeight - underscoreHeight, width, underscoreHeight);
-              Shape oldClip = g.getClip();
-              //noinspection GraphicsSetClipInspection
-              g.setClip(new Rectangle2D.Float(startX, y + caretHeight - underscoreHeight, width, underscoreHeight));
-              paintCaretText(g, caret, caretColor, opacity, startX, y, topOverhang, isRtl);
-              //noinspection GraphicsSetClipInspection
-              g.setClip(oldClip);
+              textArea = new Rectangle2D.Float(startX, y + caretHeight - underscoreHeight, width, underscoreHeight);
             }
           }
           case BOX -> {
             paintCaretBox(g, startX, y, width, caretHeight);
           }
         }
+        if (textArea != null) {
+          paintCaretText(
+            g,
+            caret,
+            caretColor,
+            opacity,
+            textArea,
+            textX,
+            textY,
+            topOverhang,
+            isRtl
+          );
+        }
       }
     }
 
+    /**
+     * Paints the character under the caret at the place of the character, {@code textX} and {@code textY}.
+     * The character is visible only inside {@code area}, the shape of the caret.
+     */
     private void paintCaretText(
       @NotNull Graphics2D g,
       @Nullable Caret caret,
       @NotNull Color caretColor,
       float opacity,
-      float x,
-      float y,
+      Shape area,
+      float textX,
+      float textY,
       int topOverhang,
       boolean isRtl
     ) {
       if (caret != null) {
+        Shape savedClip = g.getClip();
+        g.clip(area);
         var config = GraphicsUtil.setupAAPainting(g);
         try {
           Color withedOpacity = withOpacity(ColorUtil.isDark(caretColor) ? CARET_LIGHT : CARET_DARK, opacity);
@@ -210,8 +224,8 @@ public final class EditorCaretPainter {
             if (startVisualColumn <= targetVisualColumn && targetVisualColumn < endVisualColumn) {
               g.setColor(withedOpacity);
               fragment.draw(
-                x,
-                y + topOverhang + myAscent,
+                textX,
+                textY + topOverhang + myAscent,
                 fragment.visualColumnToOffset(targetVisualColumn - startVisualColumn),
                 fragment.visualColumnToOffset(targetVisualColumn + 1 - startVisualColumn)
               ).accept(g);
@@ -221,6 +235,8 @@ public final class EditorCaretPainter {
           ComplexGlyphFragment.flushDrawingCache(g);
         } finally {
           config.restore();
+          //noinspection GraphicsSetClipInspection
+          g.setClip(savedClip);
         }
       }
     }
