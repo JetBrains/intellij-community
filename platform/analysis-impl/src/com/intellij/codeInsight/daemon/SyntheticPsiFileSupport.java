@@ -7,17 +7,22 @@ import com.intellij.codeInsight.daemon.impl.IntentionActionFilter;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.util.Key;
-import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiErrorElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.SyntaxTraverser;
+import com.intellij.psi.util.CachedValueProvider;
+import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.util.io.URLUtil;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Arrays;
 
 /**
  * We want to highlight some files, that do not belong to the project (ex: previous revisions from VCS).
@@ -42,12 +47,20 @@ public final class SyntheticPsiFileSupport {
     public boolean accept(@NotNull HighlightInfo info, @Nullable PsiFile psiFile) {
       if (psiFile == null || !isOutsiderFile(psiFile)) return true;
       if (info.getSeverity() != HighlightSeverity.ERROR) return true;
-      int offset = info.getStartOffset();
-      return SyntaxTraverser.psiTraverser(psiFile)
-        .onRange(TextRange.from(offset, 0))
-        .filter(PsiErrorElement.class)
-        .filter(element -> element.getTextRange().getStartOffset() == offset)
-        .isNotEmpty();
+      return Arrays.binarySearch(getErrorElementStarts(psiFile), info.getStartOffset()) >= 0;
+    }
+
+    /**
+     * Returns the start offsets of the {@link PsiErrorElement}s of the file in ascending order.
+     */
+    private static int @NotNull [] getErrorElementStarts(@NotNull PsiFile psiFile) {
+      return CachedValuesManager.getCachedValue(psiFile, () -> {
+        IntList starts = new IntArrayList();
+        for (PsiErrorElement element : SyntaxTraverser.psiTraverser(psiFile).preOrderDfsTraversal().filter(PsiErrorElement.class)) {
+          starts.add(element.getTextRange().getStartOffset());
+        }
+        return CachedValueProvider.Result.create(starts.toIntArray(), psiFile);
+      });
     }
   }
 
