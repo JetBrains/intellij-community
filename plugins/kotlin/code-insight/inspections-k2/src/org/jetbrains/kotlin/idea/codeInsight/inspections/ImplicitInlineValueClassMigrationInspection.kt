@@ -36,7 +36,8 @@ import org.jetbrains.kotlin.psi.classVisitor
  * Reports a single-field `value class` that is inline only because full value classes are off, and adds the `inline` modifier.
  * The Kotlin migration after an update to Kotlin 2.5 runs it on a module or on the project, and Code Cleanup runs it too.
  *
- * With [replaceJvmInline], the inspection also reports a `@JvmInline value class`, and the fix replaces `@JvmInline` with `inline`.
+ * With [replaceJvmInline], the inspection also reports a `@JvmInline value class` in a batch run, and the fix replaces `@JvmInline` with `inline`.
+ * The editor skips such a class, because [JvmInlineValueClassToInlineValueClassInspection] offers the same change there.
  */
 @ApiStatus.Internal
 class ImplicitInlineValueClassMigrationInspection :
@@ -62,6 +63,7 @@ class ImplicitInlineValueClassMigrationInspection :
     }
 
     override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): KtVisitor<*, *> = classVisitor { klass ->
+        if (isOnTheFly && klass.findJvmInlineAnnotation() != null) return@classVisitor
         visitTargetElement(klass, holder, isOnTheFly)
     }
 

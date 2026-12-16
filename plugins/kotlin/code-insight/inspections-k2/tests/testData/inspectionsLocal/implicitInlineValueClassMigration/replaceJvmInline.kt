@@ -1,7 +1,7 @@
-// PROBLEM: Value class is inline only because it has one property
-// FIX: Add 'inline' modifier
+// PROBLEM: none
 // LANGUAGE_VERSION: 2.5
 // WITH_STDLIB
+// With the option, the editor still skips '@JvmInline value class': JvmInlineValueClassToInlineValueClass offers the same change
 import kotlin.jvm.JvmInline
 
 @JvmInline
