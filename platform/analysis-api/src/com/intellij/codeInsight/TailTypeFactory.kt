@@ -25,6 +25,12 @@ interface TailTypeFactory {
   fun charType(char: Char, overwrite: Boolean): ModNavigatorTailType
   fun unknownType(): ModNavigatorTailType
 
+  /**
+   * Returns the tail that a completion character inserts by itself, for example a comma with the spaces of the code style for `,`.
+   * Returns null for a character without such a tail, such as Enter.
+   */
+  fun completionCharType(char: Char): ModNavigatorTailType?
+
   companion object {
     @JvmStatic
     fun getInstance(): TailTypeFactory = service<TailTypeFactory>()

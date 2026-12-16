@@ -4,14 +4,11 @@ package com.intellij.java.completion.modcommand;
 import com.intellij.codeInsight.CodeInsightUtil;
 import com.intellij.codeInsight.ExpectedTypeInfo;
 import com.intellij.codeInsight.ModNavigatorTailType;
-import com.intellij.codeInsight.TailType;
 import com.intellij.codeInsight.completion.JavaCompletionUtil;
 import com.intellij.codeInsight.completion.JavaMemberNameCompletionContributor;
 import com.intellij.codeInsight.completion.JavaSmartCompletionContributor;
 import com.intellij.codeInsight.completion.PrefixMatcher;
 import com.intellij.codeInsight.lookup.AutoCompletionPolicy;
-import com.intellij.codeInsight.lookup.Lookup;
-import com.intellij.codeInsight.lookup.LookupItem;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcompletion.CommonCompletionItem;
 import com.intellij.modcompletion.ModCompletionItemPresentation;
@@ -157,33 +154,13 @@ final class ClassLiteralItemProvider extends JavaModCompletionItemProvider imple
     if (!packageName.isEmpty()) {
       text = text.concat(" (" + packageName + ")", MarkupText.Kind.GRAYED);
     }
-    return new CommonCompletionItem(lookupString)
+    CommonCompletionItem item = new CommonCompletionItem(lookupString)
       .withObject(psiClass)
       .withPresentation(new ModCompletionItemPresentation(text).withMainIcon(() -> psiClass.getIcon(0)))
       .withPriority(priority)
       .withAutoCompletionPolicy(AutoCompletionPolicy.NEVER_AUTOCOMPLETE)
-      .withAdditionalUpdater((completionStart, updater, insertionContext) -> {
-        insertClassLiteral(canonicalText, completionStart, updater);
-        if (tail != null && isTailApplicable(tail, insertionContext.insertionCharacter())) {
-          PsiDocumentManager.getInstance(updater.getProject()).doPostponedOperationsAndUnblockDocument(updater.getDocument());
-          tail.processTail(updater, updater.getCaretOffset());
-        }
-      })
-      .withInsertCharacterSuppressed(
-        insertionContext -> tail != null && tail.equals(LookupItem.getDefaultTailType(insertionContext.insertionCharacter())));
-  }
-
-  /**
-   * Mirrors {@code SmartCompletionDecorator.computeTailType}: a character with a tail of its own, such as {@code ,} or {@code .},
-   * replaces the expected tail, and the complete statement character drops it.
-   * The tail is kept only when it is the tail of the character, so {@code ,} before the next argument inserts one comma.
-   */
-  private static boolean isTailApplicable(ModNavigatorTailType tail, char completionChar) {
-    TailType charTail = LookupItem.getDefaultTailType(completionChar);
-    if (charTail == null) {
-      return completionChar != Lookup.COMPLETE_STATEMENT_SELECT_CHAR;
-    }
-    return tail.equals(charTail);
+      .withAdditionalUpdater((completionStart, updater) -> insertClassLiteral(canonicalText, completionStart, updater));
+    return tail == null ? item : item.withExpectedTail(tail);
   }
 
   private static void insertClassLiteral(String canonicalText, int completionStart, ModPsiUpdater updater) {

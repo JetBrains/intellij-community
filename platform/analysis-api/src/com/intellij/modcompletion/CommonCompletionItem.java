@@ -2,11 +2,14 @@
 package com.intellij.modcompletion;
 
 import com.intellij.codeInsight.ModNavigatorTailType;
+import com.intellij.codeInsight.TailTypeFactory;
 import com.intellij.codeInsight.TailTypes;
 import com.intellij.codeInsight.lookup.AutoCompletionPolicy;
+import com.intellij.codeInsight.lookup.Lookup;
 import com.intellij.modcommand.ActionContext;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.ModNavigator;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.text.MarkupText;
@@ -73,6 +76,48 @@ public final class CommonCompletionItem extends PsiUpdateCompletionItem<Object> 
   public CommonCompletionItem withTail(ModNavigatorTailType tail) {
     return new CommonCompletionItem(mainLookupString(), myAdditionalStrings, contextObject(), myPresentation, tail, myPriority,
                                     myAdditionalUpdater, myPolicy, mySuppressCharacterPredicate);
+  }
+
+  /**
+   * Sets a tail that the code around the completion place expects after the inserted text.
+   * The tail does not belong to the item. It comes from the place, for example from the expected type in the smart completion.
+   * Use {@link #withTail} for a tail that is a part of the item, such as a space after a keyword.
+   * <p>
+   * The completion character can change the expected tail:
+   * <ul>
+   *   <li>A character with a tail of its own, such as {@code ,}, {@code .} or {@code ;}, replaces the expected tail.
+   *   When the two tails are the same, the item inserts the expected tail and not the character.</li>
+   *   <li>The complete statement character removes the expected tail.</li>
+   *   <li>A different character, such as Enter, keeps the expected tail.</li>
+   * </ul>
+   * For example, take {@code void accept(Class<String> first, int second)} and {@code accept(Str<caret>)}.
+   * The expected tail is a comma before the second argument:
+   * <pre>{@code
+   * Enter -> accept(String.class, <caret>)
+   * ,     -> accept(String.class, <caret>)
+   * ;     -> accept(String.class;<caret>)
+   * }</pre>
+   *
+   * @param tail the tail that the completion place expects
+   * @return a new completion item with the given expected tail
+   */
+  public CommonCompletionItem withExpectedTail(ModNavigatorTailType tail) {
+    return withTail(new ModNavigatorTailType() {
+      @Override
+      public boolean isApplicableForCompletionCharacter(char c) {
+        ModNavigatorTailType charTail = TailTypeFactory.getInstance().completionCharType(c);
+        if (charTail == null) {
+          return c != Lookup.COMPLETE_STATEMENT_SELECT_CHAR;
+        }
+        return tail.equals(charTail);
+      }
+
+      @Override
+      public int processTail(ModNavigator navigator, int tailOffset) {
+        return tail.processTail(navigator, tailOffset);
+      }
+    }).withInsertCharacterSuppressed(
+      context -> tail.equals(TailTypeFactory.getInstance().completionCharType(context.insertionCharacter())));
   }
 
   /**

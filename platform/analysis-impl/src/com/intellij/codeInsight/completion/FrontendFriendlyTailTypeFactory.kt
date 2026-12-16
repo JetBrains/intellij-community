@@ -3,6 +3,7 @@ package com.intellij.codeInsight.completion
 
 import com.intellij.codeInsight.ModNavigatorTailType
 import com.intellij.codeInsight.TailTypeFactory
+import com.intellij.codeInsight.lookup.LookupItem
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -37,4 +38,6 @@ class FrontendFriendlyTailTypeFactory : TailTypeFactory {
   override fun charType(char: Char): ModNavigatorTailType = FrontendFriendlyCharTailType(char)
 
   override fun charType(char: Char, overwrite: Boolean): ModNavigatorTailType = FrontendFriendlyCharTailType(char, overwrite)
+
+  override fun completionCharType(char: Char): ModNavigatorTailType? = LookupItem.getDefaultTailType(char) as? ModNavigatorTailType
 }

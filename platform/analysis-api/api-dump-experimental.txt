@@ -321,6 +321,7 @@ com.intellij.modcommand.ModTemplateBuilder
 - withAdditionalUpdater(com.intellij.modcompletion.CommonCompletionItem$InsertionAwareUpdateHandler):com.intellij.modcompletion.CommonCompletionItem
 - withAdditionalUpdater(com.intellij.modcompletion.CommonCompletionItem$UpdateHandler):com.intellij.modcompletion.CommonCompletionItem
 - withAutoCompletionPolicy(com.intellij.codeInsight.lookup.AutoCompletionPolicy):com.intellij.modcompletion.CommonCompletionItem
+- withExpectedTail(com.intellij.codeInsight.ModNavigatorTailType):com.intellij.modcompletion.CommonCompletionItem
 - withInsertCharacterSuppressed(java.util.function.Predicate):com.intellij.modcompletion.CommonCompletionItem
 - withInsertCharacterSuppressed(C[]):com.intellij.modcompletion.CommonCompletionItem
 - withObject(java.lang.Object):com.intellij.modcompletion.CommonCompletionItem
