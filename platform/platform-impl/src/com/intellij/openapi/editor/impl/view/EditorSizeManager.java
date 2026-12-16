@@ -41,6 +41,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.awt.Dimension;
 import java.awt.Insets;
@@ -56,6 +57,12 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   private static final Logger LOG = Logger.getInstance(EditorSizeManager.class);
 
   private static final int UNKNOWN_WIDTH = Integer.MAX_VALUE;
+
+  /**
+   * The number of pending text layouts at which the manager drops all estimated widths instead, see {@link #textLayoutPerformed}.
+   */
+  @VisibleForTesting
+  static final int MAX_PENDING_LAYOUTS = 1000;
 
   /**
    * The maximum number of measurement passes in one size query, see {@link #getTextPreferredWidth()}.
@@ -113,6 +120,7 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
    * The new text layouts that the manager has not applied yet, see {@link #textLayoutPerformed}.
    */
   private final List<PendingLayout> myPendingLayouts = new ArrayList<>();
+  private @Nullable DocumentText myDocumentTextBeforeChange; // the document text of the view snapshot during a document change, or null
 
   private boolean myWidestBlockInlayValid;
   private Inlay<?> myWidestBlockInlay;
@@ -155,6 +163,7 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     assertValidState(); // should be called at the start, as it can initiate soft wrap calculations
     myAfterLineEndInlayUpdated = false;
     myDuringDocumentUpdate = true;
+    myDocumentTextBeforeChange = myView.getPublishedSnapshot().document();
     if (myDocument.isInBulkUpdate()) {
       return;
     }
@@ -170,11 +179,13 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   @Override
   public void documentChanged(@NotNull DocumentEvent event) {
     myDuringDocumentUpdate = false;
+    DocumentText documentTextBeforeChange = myDocumentTextBeforeChange;
+    myDocumentTextBeforeChange = null;
     if (myDocument.isInBulkUpdate()) {
       return;
     }
     doInvalidateRange(myDocumentChangeStartOffset, myDocumentChangeEndOffset);
-    movePendingLayouts(event);
+    movePendingLayouts(event, documentTextBeforeChange);
     if (myAfterLineEndInlayUpdated) {
       DocumentText document = myDocument.getDocumentText();
       int lineEndOffset = DocumentTextUtil.getLineEndOffsetAt(document, myDocumentChangeEndOffset);
@@ -769,6 +780,10 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     if (myDocument.isInBulkUpdate() || myInlayModel.isInBatchMode() || myEstimatedWidthCount == 0) {
       return;
     }
+    if (myPendingLayouts.size() >= MAX_PENDING_LAYOUTS) {
+      dropEstimatedWidths();
+      return;
+    }
     if (myPendingLayouts.isEmpty()) {
       myEditor.getContentComponent().revalidate();
     }
@@ -776,11 +791,27 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   }
 
   /**
+   * Drops the pending text layouts and all estimated widths. It maps no offset, so a document listener can call it.
+   */
+  private void dropEstimatedWidths() {
+    myPendingLayouts.clear();
+    for (int i = 0; i < myLineWidths.size(); i++) {
+      if (myLineWidths.getInt(i) < 0) {
+        setLineWidth(i, UNKNOWN_WIDTH);
+      }
+    }
+    invalidateWidth(0, Integer.MAX_VALUE);
+    myEditor.getContentComponent().revalidate();
+  }
+
+  /**
    * Applies the pending text layouts of the current document text. A layout of an older document text goes away.
-   * The layouts wait during a bulk update, an inlay batch and a batch folding operation.
+   * The layouts wait during a document change until the manager takes the change, because the line widths still have the old lines.
+   * They also wait during a bulk update, an inlay batch and a batch folding operation.
    */
   private void applyPendingLayouts() {
     if (myPendingLayouts.isEmpty() ||
+        myDuringDocumentUpdate ||
         myDocument.isInBulkUpdate() ||
         myInlayModel.isInBatchMode() ||
         myFoldingModel.isInBatchFoldingOperation()) {
@@ -798,11 +829,11 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   }
 
   /**
-   * Moves the pending text layouts of the document text before {@code event} to the document text after it.
+   * Moves the pending text layouts of {@code oldDocument}, the document text before {@code event}, to the document text after it.
    * A layout of a changed text goes away, because the change drops the widths of its lines.
-   * A layout of the text after the change stays as it is.
+   * A layout of the text after the change stays as it is. A layout of an older text goes away, because its offsets are out of date.
    */
-  private void movePendingLayouts(DocumentEvent event) {
+  private void movePendingLayouts(DocumentEvent event, @Nullable DocumentText oldDocument) {
     DocumentText document = myView.getPublishedSnapshot().document();
     int changeStart = event.getOffset();
     int changeEnd = changeStart + event.getOldLength();
@@ -812,7 +843,9 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
       if (layout.document() == document) {
         continue;
       }
-      if (layout.endOffset() <= changeStart) {
+      if (layout.document() != oldDocument) {
+        it.remove();
+      } else if (layout.endOffset() <= changeStart) {
         it.set(new PendingLayout(document, layout.startOffset(), layout.endOffset()));
       } else if (layout.startOffset() >= changeEnd) {
         it.set(new PendingLayout(document, layout.startOffset() + shift, layout.endOffset() + shift));
