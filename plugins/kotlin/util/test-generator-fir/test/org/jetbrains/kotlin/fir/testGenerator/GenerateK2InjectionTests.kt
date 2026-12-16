@@ -79,7 +79,7 @@ internal fun MutableTWorkspace.generateK2InjectionTests() {
             model("kotlinInjectedInMarkdownHighlighting", pattern = Patterns.MD)
         }
 
-        for (group in listOf("Calls", "Fallbacks", "Annotations")) {
+        for (group in listOf("Calls", "Fallbacks", "Annotations", "Persistence")) {
             testClass<AbstractK2InjectionAnnotationInsertionTest>(
                 generatedClassName = "org.jetbrains.kotlin.idea.k2.injection.K2InjectionAnnotationInsertion${group}TestGenerated",
                 junit5 = Junit5Suite()

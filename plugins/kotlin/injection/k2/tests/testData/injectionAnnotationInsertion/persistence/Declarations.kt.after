@@ -1,0 +1,3 @@
+import org.intellij.lang.annotations.Language
+
+annotation class Ann(@Language("RegExp") val value: String)
