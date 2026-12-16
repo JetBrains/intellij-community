@@ -118,6 +118,7 @@ public final class JsonSchemaCatalogManager {
       myTestCatalogLoader = null;
       invalidate();
     });
+    invalidate();
   }
 
   @TestOnly

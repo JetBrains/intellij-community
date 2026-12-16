@@ -100,6 +100,20 @@ class JsonSchemaCatalogManagerLazyInitTest {
   }
 
   @Test
+  fun `registering a test catalog loader invalidates a loaded catalog`() {
+    val manager = JsonSchemaCatalogManager(project)
+    manager.startUpdates(disposable)
+    assertEquals(emptyList<String>(), manager.entryNames())
+    assertTrue(manager.isCatalogLoaded)
+
+    val replacement = catalogFile("replacement")
+    manager.registerTestCatalogLoader({ replacement }, disposable)
+
+    assertFalse(manager.isCatalogLoaded)
+    assertEquals(listOf("replacement"), manager.entryNames())
+  }
+
+  @Test
   fun `catalog entry for a file loads the catalog`() {
     catalog.set(catalogFile("matched"))
     val manager = manager()
