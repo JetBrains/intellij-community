@@ -128,7 +128,7 @@ final class LineBidiRun {
   }
 
   @NotNull LineBidiRun subRun(
-    @NotNull EditorView view,
+    @NotNull TextLayoutCache cache,
     @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     int targetStartOffset,
@@ -150,7 +150,7 @@ final class LineBidiRun {
       if (chunk.getStartOffset() >= end) {
         break;
       }
-      LineChunk subChunk = chunk.subChunk(view, viewSnapshot, line, start, end, getLevel(), quickEvaluationListener);
+      LineChunk subChunk = chunk.subChunk(cache, viewSnapshot, line, start, end, getLevel(), quickEvaluationListener);
       subChunks.add(subChunk);
     }
     int visualColumn = (isRtl() ? end == getEndOffset() : start == getStartOffset())

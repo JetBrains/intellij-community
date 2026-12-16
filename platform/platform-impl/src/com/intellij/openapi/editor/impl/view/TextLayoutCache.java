@@ -125,11 +125,23 @@ final class TextLayoutCache implements Disposable {
     };
   }
 
-  void onChunkAccess(@NotNull LineChunk chunk) {
-    if (laidOutChunks.addAndMoveToFirst(chunk) && laidOutChunks.size() > getChunkCacheSizeLimit()) {
-      debug();
-      laidOutChunks.removeLast().clearFragments();
+  /**
+   * Returns the fragments of {@code chunk} in logical order, and lays the chunk out when it has none, see {@link LineChunk#ensureLayout}.
+   * The call counts as a use of a real chunk. Over its chunk limit, the cache drops the fragments of the least recently used chunk.
+   */
+  LineFragment[] ensureLayout(
+    LineChunk chunk,
+    EditorViewSnapshot viewSnapshot,
+    int line,
+    byte level
+  ) {
+    if (chunk.isReal()) {
+      onChunkAccess(chunk);
     }
+    if (!chunk.isLaidOut()) {
+      checkLayoutInputs(viewSnapshot.textLayoutInputs());
+    }
+    return chunk.ensureLayout(myView, viewSnapshot, line, level);
   }
 
   /**
@@ -268,6 +280,13 @@ final class TextLayoutCache implements Disposable {
       case DocumentLineState.LeftToRightText _ -> true;
       case null -> false;
     };
+  }
+
+  private void onChunkAccess(@NotNull LineChunk chunk) {
+    if (laidOutChunks.addAndMoveToFirst(chunk) && laidOutChunks.size() > getChunkCacheSizeLimit()) {
+      debug();
+      laidOutChunks.removeLast().clearFragments();
+    }
   }
 
   private void trimChunkCache() {

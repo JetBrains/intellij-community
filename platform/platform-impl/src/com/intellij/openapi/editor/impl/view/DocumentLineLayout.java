@@ -57,11 +57,13 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
    * Both offsets count from the start of the line.
    * The document text and the text layout values come from {@code viewSnapshot}.
    * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
+   * {@code cache} must be the cache that gave this line layout, because that cache lays out the chunks and counts their use,
+   * see {@link TextLayoutCache#ensureLayout}.
    * If {@code quickEvaluationListener} is provided, quick approximate iteration becomes enabled, listener will be invoked
    * if approximation will in fact be used during width calculation.
    */
   Iterator<PositionedLineFragment> getFragmentsInVisualOrder(
-    @NotNull EditorView view,
+    @NotNull TextLayoutCache cache,
     @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     int startOffset,
@@ -87,13 +89,13 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
         if (run.getStartOffset() >= endOffset) {
           break;
         }
-        LineBidiRun subRun = run.subRun(view, viewSnapshot, line, startOffset, endOffset, quickEvaluationListener);
+        LineBidiRun subRun = run.subRun(cache, viewSnapshot, line, startOffset, endOffset, quickEvaluationListener);
         runList.add(subRun);
       }
       runs = runList.toArray(LineBidiRun.EMPTY_ARRAY);
     }
     reorderRunsVisually(runs);
-    return new VisualOrderIterator(view, viewSnapshot, line, startOffset, startVisualColumn, startX, runs);
+    return new VisualOrderIterator(cache, viewSnapshot, line, startOffset, startVisualColumn, startX, runs);
   }
 
   private static List<LineBidiRun> createRunsForDocumentLine(

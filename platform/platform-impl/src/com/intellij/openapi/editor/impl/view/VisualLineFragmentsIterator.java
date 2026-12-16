@@ -543,7 +543,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     int lineStartOffset = myDocument.lineStartOffset(logicalLine);
     DocumentLineLayout lineLayout = myTextLayoutCache.getLineLayout(myViewSnapshot, logicalLine);
     return lineLayout.getFragmentsInVisualOrder(
-      myView,
+      myTextLayoutCache,
       myViewSnapshot,
       logicalLine,
       startOffset - lineStartOffset,

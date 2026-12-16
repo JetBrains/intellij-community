@@ -27,8 +27,11 @@ internal class LineChunkTest {
         val view = editor.view
         val highlighter = RecordingHighlighter(editor.document.immutableCharSequence)
         val viewSnapshot = view.snapshotForTextLayout.withHighlighter(highlighter)
+        val cache = view.textLayoutCache
 
-        view.textLayoutCache.getLineLayout(viewSnapshot, 1).forEachChunk { it.ensureLayout(view, viewSnapshot, 1, 0) }
+        cache.getLineLayout(viewSnapshot, 1).forEachChunk {
+          cache.ensureLayout(it, viewSnapshot, 1, 0)
+        }
 
         assertEquals(listOf(2), highlighter.iteratorStartOffsets)
       } finally {

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
-  private final EditorView view;
+  private final TextLayoutCache cache;
   private final EditorViewSnapshot viewSnapshot;
   private final int line;
   private final int lineStartOffset;
@@ -27,7 +27,7 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
   private LineFragment @Nullable [] chunkFragments;
 
   VisualOrderIterator(
-    @NotNull EditorView view,
+    @NotNull TextLayoutCache cache,
     @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     int startOffset,
@@ -35,7 +35,7 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
     float startX,
     LineBidiRun @NotNull [] runsInVisualOrder
   ) {
-    this.view = view;
+    this.cache = cache;
     this.viewSnapshot = viewSnapshot;
     this.line = line;
     this.lineStartOffset = viewSnapshot.document().lineStartOffset(line);
@@ -93,7 +93,8 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
       return null;
     }
     int chunkIndexRtl = run.isRtl() ? (chunks.size() - chunkIndex - 1) : chunkIndex;
-    LineFragment[] fragments = chunks.get(chunkIndexRtl).ensureLayout(view, viewSnapshot, line, run.getLevel());
+    LineChunk chunk = chunks.get(chunkIndexRtl);
+    LineFragment[] fragments = cache.ensureLayout(chunk, viewSnapshot, line, run.getLevel());
     runChunkCount = chunks.size();
     chunkFragments = fragments;
     return fragments;

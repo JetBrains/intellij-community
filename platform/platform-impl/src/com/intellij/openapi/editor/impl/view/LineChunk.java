@@ -89,6 +89,7 @@ class LineChunk {
 
   /**
    * Lays the chunk out when it has no fragments, and returns its fragments in logical order.
+   * Call it through {@link TextLayoutCache#ensureLayout}, so that the cache counts the use of the chunk.
    * The layout reads the document text and the text layout values of {@code viewSnapshot}.
    * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
    * The array never changes, so the caller can keep reading it after the cache drops the layout of the chunk.
@@ -100,15 +101,11 @@ class LineChunk {
     int line,
     byte level
   ) {
-    if (isReal()) {
-      view.getTextLayoutCache().onChunkAccess(this);
-    }
     LineFragment[] known = fragments;
     if (known != null) {
       return known;
     }
     assert isReal();
-    view.getTextLayoutCache().checkLayoutInputs(viewSnapshot.textLayoutInputs());
     List<LineFragment> newFragments = new ArrayList<>();
     EditorImpl editor = view.getEditor();
     DocumentText document = viewSnapshot.document();
@@ -228,7 +225,7 @@ class LineChunk {
   }
 
   @NotNull LineChunk subChunk(
-    @NotNull EditorView view,
+    @NotNull TextLayoutCache cache,
     @NotNull EditorViewSnapshot viewSnapshot,
     int line,
     int targetStartOffset,
@@ -251,7 +248,7 @@ class LineChunk {
     if (start == getStartOffset() && end == getEndOffset()) {
       return this;
     }
-    LineFragment[] laidOut = ensureLayout(view, viewSnapshot, line, level);
+    LineFragment[] laidOut = cache.ensureLayout(this, viewSnapshot, line, level);
     int firstIndex = 0;
     int firstOffset = getStartOffset();
     while (firstOffset + laidOut[firstIndex].getLength() <= start) {
