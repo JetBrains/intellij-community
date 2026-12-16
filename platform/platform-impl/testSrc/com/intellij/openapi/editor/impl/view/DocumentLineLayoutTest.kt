@@ -41,6 +41,18 @@ internal class DocumentLineLayoutTest {
   }
 
   @Test
+  fun `a long line has its chunks from the start, and a chunk ends at a code point boundary`() {
+    val text = "x".repeat(LineBidiRun.CHUNK_CHARACTERS - 1) + "\ud83d\ude00" + "y"
+    val layout = DocumentLineLayout.create(viewSnapshotOf(text, rtlEnabled = false), 0, false)
+    val chunks = mutableListOf<Pair<Int, Int>>()
+
+    layout.forEachChunk { chunks.add(it.startOffset to it.endOffset) }
+
+    val border = LineBidiRun.CHUNK_CHARACTERS - 1
+    assertEquals(listOf(0 to border, border to text.length), chunks)
+  }
+
+  @Test
   fun `with RTL disabled, a line with RTL text is left to right and needs no bidi runs`() {
     val viewSnapshot = viewSnapshotOf(RTL_LINE, rtlEnabled = false)
 

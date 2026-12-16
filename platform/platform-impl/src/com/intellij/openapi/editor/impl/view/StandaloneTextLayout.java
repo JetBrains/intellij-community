@@ -62,26 +62,27 @@ final class StandaloneTextLayout {
     );
     char[] chars = CharArrayUtil.fromSequence(text);
     boolean bidiText = BidiRunUtil.needsBidiRuns(viewSnapshot, chars);
-    List<LineBidiRun> bidiRuns = BidiRunUtil.createRuns(viewSnapshot, chars, -1, bidiText);
+    List<BidiRunUtil.LevelRun> bidiRuns = BidiRunUtil.createRuns(viewSnapshot, chars, -1, bidiText);
     Run[] runs = new Run[bidiRuns.size()];
     int startColumn = 0;
     for (int i = 0; i < runs.length; i++) {
-      LineBidiRun bidiRun = bidiRuns.get(i);
+      BidiRunUtil.LevelRun bidiRun = bidiRuns.get(i);
       int endColumn = DocumentInternalUtil.calcLogicalColumn(
         text,
-        bidiRun.getStartOffset(),
+        bidiRun.startOffset(),
         startColumn,
-        bidiRun.getEndOffset(),
+        bidiRun.endOffset(),
         TAB_SIZE
       );
       List<LineFragment> fragments = new ArrayList<>();
-      for (LineChunk chunk : bidiRun.getChunks(text, 0)) {
+      List<LineChunk> chunks = LineBidiRun.createChunks(bidiRun.startOffset(), bidiRun.endOffset(), text, 0);
+      for (LineChunk chunk : chunks) {
         LineFragmentBuilder.addFragments(
           fragments,
           chars,
           chunk.getStartOffset(),
           chunk.getEndOffset(),
-          bidiRun.getLevel(),
+          bidiRun.level(),
           null,
           null,
           ffi,
@@ -89,9 +90,9 @@ final class StandaloneTextLayout {
         );
       }
       runs[i] = new Run(
-        bidiRun.getStartOffset(),
-        bidiRun.getEndOffset(),
-        bidiRun.getLevel(),
+        bidiRun.startOffset(),
+        bidiRun.endOffset(),
+        bidiRun.level(),
         bidiRun.isRtl() ? endColumn : startColumn,
         fragments.toArray(new LineFragment[0])
       );

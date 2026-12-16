@@ -11,6 +11,7 @@ import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.psi.StringEscapesTokenTypes;
 import com.intellij.psi.TokenType;
 import com.intellij.psi.tree.IElementType;
+import com.intellij.util.BitUtil;
 import com.intellij.util.text.CharArrayUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,7 +37,7 @@ final class BidiRunUtil {
    * A negative {@code startOffsetInEditor} marks a text outside the document.
    * For a text of the document, the method reads the tokens of the snapshot highlighter.
    */
-  static List<LineBidiRun> createRuns(
+  static List<LevelRun> createRuns(
     @NotNull EditorViewSnapshot viewSnapshot,
     char @NotNull [] chars,
     int startOffsetInEditor,
@@ -46,10 +47,10 @@ final class BidiRunUtil {
     if (bidi) {
       return createRunsBidi(viewSnapshot, chars, startOffsetInEditor, textLength);
     }
-    return Collections.singletonList(new LineBidiRun(textLength));
+    return Collections.singletonList(new LevelRun(0, textLength, (byte) 0));
   }
 
-  private static @NotNull List<LineBidiRun> createRunsBidi(
+  private static @NotNull List<LevelRun> createRunsBidi(
     @NotNull EditorViewSnapshot viewSnapshot,
     char[] chars,
     int startOffsetInEditor,
@@ -57,7 +58,7 @@ final class BidiRunUtil {
   ) {
     int flags = viewSnapshot.bidiFlags();
 
-    List<LineBidiRun> runs = new ArrayList<>();
+    List<LevelRun> runs = new ArrayList<>();
     if (startOffsetInEditor < 0) {
       addRuns(runs, chars, 0, textLength, flags);
     } else {
@@ -94,16 +95,16 @@ final class BidiRunUtil {
       }
       addRuns(runs, chars, relLastOffset, textLength, flags);
     }
-    for (LineBidiRun run : runs) {
-      assert !isInsideSurrogatePair(chars, run.getStartOffset());
-      assert !isInsideSurrogatePair(chars, run.getEndOffset());
+    for (LevelRun run : runs) {
+      assert !isInsideSurrogatePair(chars, run.startOffset());
+      assert !isInsideSurrogatePair(chars, run.endOffset());
     }
     return runs;
   }
 
-  private static void addRuns(@NotNull List<LineBidiRun> runs, char[] text, int start, int end, int flags) {
+  private static void addRuns(@NotNull List<LevelRun> runs, char[] text, int start, int end, int flags) {
     if (start < end && !Bidi.requiresBidi(text, start, end)) {
-      addOrMergeRun(runs, new LineBidiRun(start, end, (byte) 0));
+      addOrMergeRun(runs, new LevelRun(start, end, (byte) 0));
       return;
     }
     int afterLastTabPosition = start;
@@ -111,20 +112,20 @@ final class BidiRunUtil {
       if (text[i] == '\t') {
         addRunsNoTabs(runs, text, afterLastTabPosition, i, flags);
         afterLastTabPosition = i + 1;
-        addOrMergeRun(runs, new LineBidiRun(i, i + 1, (byte) 0));
+        addOrMergeRun(runs, new LevelRun(i, i + 1, (byte) 0));
       }
     }
     addRunsNoTabs(runs, text, afterLastTabPosition, end, flags);
   }
 
-  private static void addRunsNoTabs(@NotNull List<LineBidiRun> runs, char[] text, int start, int end, int flags) {
+  private static void addRunsNoTabs(@NotNull List<LevelRun> runs, char[] text, int start, int end, int flags) {
     if (start >= end) {
       return;
     }
     Bidi bidi = new Bidi(text, start, null, 0, end - start, flags);
     int runCount = bidi.getRunCount();
     for (int i = 0; i < runCount; i++) {
-      LineBidiRun run = new LineBidiRun(
+      LevelRun run = new LevelRun(
         start + bidi.getRunStart(i),
         start + bidi.getRunLimit(i),
         (byte) bidi.getRunLevel(i)
@@ -133,9 +134,9 @@ final class BidiRunUtil {
     }
   }
 
-  private static void addOrMergeRun(@NotNull List<LineBidiRun> runs, @NotNull LineBidiRun run) {
+  private static void addOrMergeRun(@NotNull List<LevelRun> runs, @NotNull LevelRun run) {
     if (!runs.isEmpty()) {
-      LineBidiRun lastRun = runs.getLast();
+      LevelRun lastRun = runs.getLast();
       if (lastRun.canMergeWith(run)) {
         runs.removeLast();
         runs.add(lastRun.mergeWith(run));
@@ -228,5 +229,27 @@ final class BidiRunUtil {
            offset < text.length &&
            Character.isHighSurrogate(text[offset - 1]) &&
            Character.isLowSurrogate(text[offset]);
+  }
+
+  /**
+   * A part of a text with one bidi level, before a layout splits it into chunks. Thread-safe.
+   *
+   * @param startOffset the start of the part in the text
+   * @param endOffset   the end of the part in the text
+   * @param level       the bidi level of the part
+   */
+  record LevelRun(int startOffset, int endOffset, byte level) {
+    boolean isRtl() {
+      return BitUtil.isSet(level, 1);
+    }
+
+    boolean canMergeWith(@NotNull LevelRun other) {
+      return level == 0 && other.level == 0;
+    }
+
+    @NotNull LevelRun mergeWith(@NotNull LevelRun other) {
+      assert endOffset == other.startOffset;
+      return new LevelRun(startOffset, other.endOffset, (byte) 0);
+    }
   }
 }

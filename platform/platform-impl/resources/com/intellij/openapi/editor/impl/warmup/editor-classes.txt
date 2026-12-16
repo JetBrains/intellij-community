@@ -344,6 +344,7 @@ com.intellij.openapi.editor.impl.stickyLines.ui.StickyLineComponents
 com.intellij.openapi.editor.impl.stickyLines.ui.StickyLineShadowBorder
 com.intellij.openapi.editor.impl.stickyLines.ui.StickyLineShadowPainter
 com.intellij.openapi.editor.impl.view.BidiRunUtil
+com.intellij.openapi.editor.impl.view.BidiRunUtil$LevelRun
 com.intellij.openapi.editor.impl.view.ChunkSlice
 com.intellij.openapi.editor.impl.view.ComponentVisibilityTracker
 com.intellij.openapi.editor.impl.view.DefaultFontLayoutService

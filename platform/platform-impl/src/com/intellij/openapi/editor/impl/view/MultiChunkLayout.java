@@ -2,7 +2,10 @@
 package com.intellij.openapi.editor.impl.view;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 final class MultiChunkLayout extends DocumentLineLayout {
@@ -79,7 +82,25 @@ final class MultiChunkLayout extends DocumentLineLayout {
   }
 
   @Override
-  LineBidiRun @NotNull [] getRunsInLogicalOrder() {
-    return runsInLogicalOrder;
+  SubRun @NotNull [] subRuns(
+    TextLayoutCache cache,
+    EditorViewSnapshot viewSnapshot,
+    int line,
+    int startOffset,
+    int endOffset,
+    @Nullable Runnable quickEvaluationListener
+  ) {
+    List<SubRun> subRuns = new ArrayList<>();
+    for (LineBidiRun run : runsInLogicalOrder) {
+      if (run.getEndOffset() <= startOffset) {
+        continue;
+      }
+      if (run.getStartOffset() >= endOffset) {
+        break;
+      }
+      SubRun subRun = run.subRun(cache, viewSnapshot, line, startOffset, endOffset, quickEvaluationListener);
+      subRuns.add(subRun);
+    }
+    return subRuns.toArray(SubRun.EMPTY_ARRAY);
   }
 }

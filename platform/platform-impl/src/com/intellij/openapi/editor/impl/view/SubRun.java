@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * The part of a {@link LineBidiRun} that one fragment pass reads, see {@link LineBidiRun#subRun}.
+ * The part of a run of a line layout that one fragment pass reads, see {@link DocumentLineLayout#subRuns}.
  * Not thread-safe. The fragment pass creates it and reads it on one thread.
  *
  * @param startOffset              the start of the part, from the start of the line
