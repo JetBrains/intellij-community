@@ -130,12 +130,12 @@ internal class ModuleDependenciesGraphServiceImpl(private val project: Project):
 
     override fun getAllLibraryOrSdkDependants(libraryOrSdk: SymbolicEntityId<*>): Collection<ModuleEntity> {
       val result = HashSet<ModuleEntity>()
+      val exporters = HashSet<ModuleEntity>()
       for (edge in loaded.libraryDirectDependents[libraryOrSdk].orEmpty()) {
         result.add(edge.dependent)
-        if (edge.exported) {
-          result.addAll(getModuleDependants(edge.dependent))
-        }
+        if (edge.exported) exporters.add(edge.dependent)
       }
+      if (exporters.isNotEmpty()) collectModuleDependants(exporters, result)
       if (libraryOrSdk is SdkId && isProjectSdk(project, libraryOrSdk)) {
         result.addAll(loaded.inheritedSdkDependents)
       }
@@ -144,10 +144,12 @@ internal class ModuleDependenciesGraphServiceImpl(private val project: Project):
 
     override fun getModuleDependants(module: ModuleEntity): Collection<ModuleEntity> {
       val result = HashSet<ModuleEntity>()
-      val queued = HashSet<ModuleEntity>()
-      val queue = ArrayDeque<ModuleEntity>()
-      queue.add(module)
+      collectModuleDependants(hashSetOf(module), result)
+      return result
+    }
 
+    private fun collectModuleDependants(queued: MutableSet<ModuleEntity>, result: MutableSet<ModuleEntity>) {
+      val queue = ArrayDeque(queued)
       while (queue.isNotEmpty()) {
         val current = queue.removeFirst()
         val edges = loaded.moduleDirectDependents[current.symbolicId] ?: continue
@@ -160,10 +162,11 @@ internal class ModuleDependenciesGraphServiceImpl(private val project: Project):
           }
         }
       }
-      return result
     }
 
     override fun getModuleUnloadedDependents(module: ModuleEntity): Collection<ModuleEntity> {
+      if (unloaded.moduleDirectDependents.isEmpty()) return emptyList()
+
       val result = LinkedHashSet<ModuleEntity>()
       val visited = HashSet<ModuleEntity>()
       val queue = ArrayDeque<ModuleEntity>()

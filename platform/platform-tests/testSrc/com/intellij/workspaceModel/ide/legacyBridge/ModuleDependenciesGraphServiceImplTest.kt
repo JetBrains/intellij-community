@@ -437,6 +437,25 @@ class ModuleDependenciesGraphServiceImplTest {
   }
 
   @Test
+  fun `library exporters share a dependant that also uses the library directly`() {
+    val library = projectModel.addProjectLevelLibrary("lib")
+    val left = projectModel.createModule("left")
+    val right = projectModel.createModule("right")
+    val shared = projectModel.createModule("shared")
+    val user = projectModel.createModule("user")
+    ModuleRootModificationUtil.addDependency(left, library, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(right, library, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(shared, library, DependencyScope.COMPILE, false)
+    ModuleRootModificationUtil.addDependency(shared, left, DependencyScope.COMPILE, false)
+    ModuleRootModificationUtil.addDependency(shared, right, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(user, shared)
+
+    val libraryId = left.findModuleEntity()!!.dependencies.filterIsInstance<LibraryDependency>().single().library
+    assertThat(graph.getModuleDependenciesGraph().getAllLibraryOrSdkDependants(libraryId).map { it.name })
+      .containsExactlyInAnyOrder("left", "right", "shared", "user")
+  }
+
+  @Test
   fun `all SDK dependants have the modules that inherit the project SDK`() {
     val projectSdk = projectModel.addSdk("project-sdk")
     val otherSdk = projectModel.addSdk("other-sdk")
