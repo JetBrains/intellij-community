@@ -48,6 +48,7 @@ import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.Consumer;
 import com.intellij.util.ProcessingContext;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.GroovyBundle;
@@ -153,7 +154,12 @@ public class GrMainCompletionProvider extends CompletionProvider<CompletionParam
     return null;
   }
 
-  private static boolean couldContainReference(PsiElement position) {
+  /**
+   * Whether a class name may start at {@code position} that is no reference yet: a catch type, an annotation, or the name of a variable
+   * declared without a type ({@code private Foo}).
+   */
+  @ApiStatus.Internal
+  public static boolean couldContainReference(PsiElement position) {
     return IN_CATCH_TYPE.accepts(position) ||
            AFTER_AT.accepts(position) ||
            GroovyCompletionUtil.isFirstElementAfterPossibleModifiersInVariableDeclaration(position, true) ||

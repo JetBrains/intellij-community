@@ -50,35 +50,61 @@ import org.jetbrains.plugins.groovy.util.consumeAll
 
 private typealias LookupConsumer = Consumer<LookupElement>
 
+/** Gets an element a code reference can refer to, the name it is imported under if it is another one, and the substitutor, see [processVariants]. */
+internal typealias CodeReferenceVariantConsumer = (element: PsiNamedElement, importedName: String?, substitutor: PsiSubstitutor) -> Unit
+
 fun GrCodeReferenceElement.complete(matcher: PrefixMatcher, consumer: LookupConsumer) {
   val parent = parent
-
-  val afterNew = JavaClassNameCompletionContributor.AFTER_NEW.accepts(this)
-  val processor = CompleteReferenceProcessor(matcher, consumer, afterNew)
-
-  if (parent is GrImportStatement) {
-    if (parent.isModule) {
-      val index = JavaModuleNameIndex.getInstance()
-      val scope = ProjectScope.getAllScope(project)
-      for (name in index.getAllKeys(project)) {
-        val modules = index.getModules(name, project, scope)
-        if (!modules.isEmpty()) {
-          var item: LookupElement = LookupElementBuilder.create(name).withIcon(AllIcons.Nodes.JavaModule)
-            .withInsertHandler(InsertHandler { context, item ->
-              val start = JavaCompletionUtil.findQualifiedNameStart(context.tailOffset, context.document)
-              context.document.replaceString(start, context.tailOffset, item.`object`.toString())
-            })
-          if (!modules.all { module: PsiJavaModule -> JavaModuleGraphUtil.isModuleReadable(parent, module) }) {
-            item = markAsInaccessible(item)
-          }
-          consumer.consume(item)
+  if (parent is GrImportStatement && parent.isModule) {
+    val index = JavaModuleNameIndex.getInstance()
+    val scope = ProjectScope.getAllScope(project)
+    for (name in index.getAllKeys(project)) {
+      val modules = index.getModules(name, project, scope)
+      if (!modules.isEmpty()) {
+        var item: LookupElement = LookupElementBuilder.create(name).withIcon(AllIcons.Nodes.JavaModule)
+          .withInsertHandler(InsertHandler { context, item ->
+            val start = JavaCompletionUtil.findQualifiedNameStart(context.tailOffset, context.document)
+            context.document.replaceString(start, context.tailOffset, item.`object`.toString())
+          })
+        if (!modules.all { module: PsiJavaModule -> JavaModuleGraphUtil.isModuleReadable(parent, module) }) {
+          item = markAsInaccessible(item)
         }
+        consumer.consume(item)
       }
     }
-    else {
-      if (parent.isStatic) processClassDeclarations(processor)
-      processPackageDeclarations(GrDelegatingScopeProcessorWithHints(processor, CLASS, PACKAGE))
+    return
+  }
+
+  val afterNew = JavaClassNameCompletionContributor.AFTER_NEW.accepts(this)
+  processVariants(matcher) { element, importedName, substitutor ->
+    if (element is PsiClass && importedName != null) {
+      val builder = LookupElementBuilder.create(element, importedName).withPresentableText(importedName)
+      consumer.consume(setupLookupBuilder(element, substitutor, builder, null))
     }
+    else if (element is PsiClass) {
+      consumer.consumeAll(createClassLookupItems(element, afterNew, GroovyClassNameInsertHandler(), Conditions.alwaysTrue()))
+    }
+    else {
+      val builder = LookupElementBuilder.create(element, element.name ?: return@processVariants)
+      consumer.consume(setupLookupBuilder(element, PsiSubstitutor.EMPTY, builder, null))
+    }
+  }
+}
+
+/**
+ * The classes, packages and type parameters this reference can refer to, for completion.
+ * A class imported under another name (`import a.B as C`) comes with that name as `importedName` and the substitutor of the import
+ * whatever the prefix is; any other element comes only when its name matches the [matcher], with `null` and an empty substitutor.
+ * A module name of `import module` is no element and does not come here, see [complete].
+ */
+internal fun GrCodeReferenceElement.processVariants(matcher: PrefixMatcher, consumer: CodeReferenceVariantConsumer) {
+  val parent = parent
+  val processor = CompleteReferenceProcessor(matcher, consumer)
+
+  if (parent is GrImportStatement) {
+    if (parent.isModule) return
+    if (parent.isStatic) processClassDeclarations(processor)
+    processPackageDeclarations(GrDelegatingScopeProcessorWithHints(processor, CLASS, PACKAGE))
     return
   }
 
@@ -124,8 +150,7 @@ private fun GrCodeReferenceElement.processTypeParameters(processor: PsiScopeProc
 
 private class CompleteReferenceProcessor(
   private val matcher: PrefixMatcher,
-  private val consumer: LookupConsumer,
-  private val afterNew: Boolean
+  private val consumer: CodeReferenceVariantConsumer,
 ) : PsiScopeProcessor {
 
   override fun execute(element: PsiElement, state: ResolveState): Boolean {
@@ -135,20 +160,10 @@ private class CompleteReferenceProcessor(
     val importedName = state.get(importedNameKey)
 
     if (element is PsiClass && importedName != null && importedName != name) {
-      val builder = LookupElementBuilder.create(element, importedName).withPresentableText(importedName)
-      val item = setupLookupBuilder(element, state.get(PsiSubstitutor.KEY), builder, null)
-      consumer.consume(item)
+      consumer(element, importedName, state.get(PsiSubstitutor.KEY) ?: PsiSubstitutor.EMPTY)
     }
     else if (matcher.prefixMatches(name)) {
-      if (element is PsiClass) {
-        val items = createClassLookupItems(element, afterNew, GroovyClassNameInsertHandler(), Conditions.alwaysTrue())
-        consumer.consumeAll(items)
-      }
-      else {
-        val builder = LookupElementBuilder.create(element, name)
-        val item = setupLookupBuilder(element, PsiSubstitutor.EMPTY, builder, null)
-        consumer.consume(item)
-      }
+      consumer(element, null, PsiSubstitutor.EMPTY)
     }
 
     return true

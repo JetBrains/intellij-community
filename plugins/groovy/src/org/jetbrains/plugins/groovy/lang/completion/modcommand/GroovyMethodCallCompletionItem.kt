@@ -36,31 +36,40 @@ internal class GroovyMethodCallCompletionItem(
   override fun isValid(): Boolean = method.isValid
 
   override fun update(actionContext: ActionContext, insertionContext: ModCompletionItem.InsertionContext, updater: ModPsiUpdater) {
-    val editorSettings = EditorSettingsExternalizable.getInstance()
-    // the language server has no editor settings
-    if (editorSettings != null && !editorSettings.isInsertParenthesesAutomatically) return
-    val closeParenthesis = CodeInsightSettings.getInstance().AUTOINSERT_PAIR_BRACKET
-    val style = CodeStyle.getLanguageSettings(updater.psiFile, GroovyLanguage)
-    val spaceWithin = when (hasParameters) {
-      ThreeState.YES -> style.SPACE_WITHIN_METHOD_CALL_PARENTHESES
-      ThreeState.UNSURE -> style.SPACE_WITHIN_EMPTY_METHOD_CALL_PARENTHESES
-      ThreeState.NO -> false
-    }
-    val beforeCaret = (if (style.SPACE_BEFORE_METHOD_CALL_PARENTHESES) " " else "") + (if (spaceWithin) "( " else "(")
-    val afterCaret = (if (spaceWithin) " " else "") + (if (closeParenthesis) ")" else "")
-
-    val offset = updater.caretOffset
-    updater.document.insertString(offset, beforeCaret + afterCaret)
-    val end = offset + beforeCaret.length + afterCaret.length
-    if (hasParameters == ThreeState.NO) {
-      updater.moveCaretTo(end)
-      return
-    }
-    val inside = offset + beforeCaret.length
-    updater.moveCaretTo(inside)
-    if (closeParenthesis) {
-      updater.registerTabOut(TextRange.create(inside, inside), end)
-    }
-    updater.editorAction(ModLaunchEditorAction.ACTION_PARAMETER_INFO, true)
+    insertCallParentheses(updater, hasParameters)
   }
+}
+
+/**
+ * Inserts the parentheses of a call at the caret, as the code style asks.
+ * The caret goes inside them and the parameter info pops up unless [hasParameters] is [ThreeState.NO]; then the caret goes after them.
+ * Nothing is inserted when the editor settings turn the parentheses off.
+ */
+internal fun insertCallParentheses(updater: ModPsiUpdater, hasParameters: ThreeState) {
+  val editorSettings = EditorSettingsExternalizable.getInstance()
+  // the language server has no editor settings
+  if (editorSettings != null && !editorSettings.isInsertParenthesesAutomatically) return
+  val closeParenthesis = CodeInsightSettings.getInstance().AUTOINSERT_PAIR_BRACKET
+  val style = CodeStyle.getLanguageSettings(updater.psiFile, GroovyLanguage)
+  val spaceWithin = when (hasParameters) {
+    ThreeState.YES -> style.SPACE_WITHIN_METHOD_CALL_PARENTHESES
+    ThreeState.UNSURE -> style.SPACE_WITHIN_EMPTY_METHOD_CALL_PARENTHESES
+    ThreeState.NO -> false
+  }
+  val beforeCaret = (if (style.SPACE_BEFORE_METHOD_CALL_PARENTHESES) " " else "") + (if (spaceWithin) "( " else "(")
+  val afterCaret = (if (spaceWithin) " " else "") + (if (closeParenthesis) ")" else "")
+
+  val offset = updater.caretOffset
+  updater.document.insertString(offset, beforeCaret + afterCaret)
+  val end = offset + beforeCaret.length + afterCaret.length
+  if (hasParameters == ThreeState.NO) {
+    updater.moveCaretTo(end)
+    return
+  }
+  val inside = offset + beforeCaret.length
+  updater.moveCaretTo(inside)
+  if (closeParenthesis) {
+    updater.registerTabOut(TextRange.create(inside, inside), end)
+  }
+  updater.editorAction(ModLaunchEditorAction.ACTION_PARAMETER_INFO, true)
 }

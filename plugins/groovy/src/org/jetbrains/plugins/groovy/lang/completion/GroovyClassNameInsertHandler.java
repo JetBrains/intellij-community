@@ -17,6 +17,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.lang.psi.GroovyFileBase;
@@ -93,13 +94,15 @@ public class GroovyClassNameInsertHandler implements InsertHandler<JavaPsiClassR
 
   }
 
-  private static boolean shouldInsertParentheses(PsiElement position) {
+  @ApiStatus.Internal
+  public static boolean shouldInsertParentheses(PsiElement position) {
     final GrNewExpression newExpression = findNewExpression(position);
     return newExpression != null && ContainerUtil.findInstance(GroovyExpectedTypesProvider.getDefaultExpectedTypes(newExpression),
                                                                PsiArrayType.class) == null;
   }
 
-  private static boolean isInVariable(@Nullable PsiElement position) {
+  @ApiStatus.Internal
+  public static boolean isInVariable(@Nullable PsiElement position) {
     if (position == null) {
       return false;
     }
