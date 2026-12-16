@@ -11,13 +11,14 @@ import org.jetbrains.annotations.ApiStatus
 
 /**
  * Checks that the leaf of a token of [tokenType] can get [newText] without a reparse of the file.
- * The condition is that [lexer] reads [newText] as one token of [tokenType] after the tokens [beforePrevious] and [previous]
+ * The condition is that [lexer] reads [newText] as one token of [tokenType] after the [previousTokens]
  * and before the text [suffix], and that the parser does not read a part of the old or the new text that changes the tree.
  *
  * Outside of a string template, the Java lexer has one state.
  * So the tokens of a text depend only on the text, as [canReplaceToken] requires.
- * A backslash can also change a unicode escape next to the token, so the check refuses a backslash at the end of [previous] or [newText].
- * The check gives [canReplaceToken] the two previous tokens, so it requires a token boundary before each of them.
+ * A backslash can also change a unicode escape next to the token,
+ * so the check refuses a backslash at the end of the last previous token or of [newText].
+ * Give the check the two previous tokens. Then [canReplaceToken] requires a token boundary before each of them.
  * The state of a string template changes only at a brace, so it does not change the tokens that this check accepts.
  *
  * The parser reads the text of an identifier to find a contextual keyword, for example `record` or `yield`.
@@ -28,17 +29,16 @@ import org.jetbrains.annotations.ApiStatus
  * When the old and the new text both have a line break, the parser stops in the same token, and the tree does not change.
  *
  * @param oldText the text of the leaf before the change
- * @param beforePrevious the full text of the token before [previous], or an empty text if the check does not know it
- * @param previous the full text of the token before the leaf, or an empty text at the file start
- * @param suffix the first [SUFFIX_LOOKAHEAD] chars of the token after the leaf, or an empty text at the file end
+ * @param previousTokens the full texts of up to two tokens before the leaf, the first token first.
+ * An empty list means the file start.
+ * @param suffix the first [SUFFIX_LOOKAHEAD] chars after the leaf, over the next tokens, or an empty text at the file end
  */
 @ApiStatus.Internal
 fun canReplaceJavaToken(
   lexer: Lexer,
   tokenType: SyntaxElementType,
   oldText: CharSequence,
-  beforePrevious: CharSequence,
-  previous: CharSequence,
+  previousTokens: List<CharSequence>,
   newText: CharSequence,
   suffix: CharSequence,
 ): Boolean {
@@ -47,13 +47,13 @@ fun canReplaceJavaToken(
   if (tokenType === JavaSyntaxTokenType.IDENTIFIER && (isContextualKeyword(oldText) || isContextualKeyword(newText))) return false
   if (tokenType in MULTI_LINE_TOKENS && hasLineBreak(oldText) != hasLineBreak(newText)) return false
   // A backslash before a unicode escape makes it a plain backslash and a 'u'.
-  if (previous.endsWith('\\') || newText.endsWith('\\')) return false
+  if (previousTokens.lastOrNull()?.endsWith('\\') == true || newText.endsWith('\\')) return false
 
-  return canReplaceToken(lexer, tokenType, listOf(beforePrevious, previous), newText, suffix)
+  return canReplaceToken(lexer, tokenType, previousTokens, newText, suffix)
 }
 
 /**
- * The chars of the next token that [canReplaceJavaToken] needs to find the end of the new token.
+ * The number of chars after the leaf that [canReplaceJavaToken] needs to find the end of the new token.
  * The lexer finds the end of a token when it reads a char that cannot continue the token.
  * Then it goes back to the last accepted end.
  * In a number, a run of chars without an accepted end is at most a few chars long, for example `e+` in `1e+5`.

@@ -11,11 +11,8 @@ import com.intellij.platform.syntax.psi.ElementTypeConverters
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiJavaModule
 import com.intellij.psi.impl.source.tree.JavaElementType
-import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.impl.source.tree.TreeUtil
-import com.intellij.psi.impl.source.tree.copyLeafWithText
-import com.intellij.psi.impl.source.tree.nextTokenNode
-import com.intellij.psi.impl.source.tree.previousTokenNode
+import com.intellij.psi.impl.source.tree.reparseLeafWithLexerCheck
 import com.intellij.psi.javadoc.PsiDocComment
 import com.intellij.psi.tree.java.JavaLeafReparser
 import com.intellij.psi.util.PsiTreeUtil
@@ -36,35 +33,26 @@ internal class JavaLeafReparserImpl : JavaLeafReparser {
     if (!Registry.`is`("java.reparse.leaves", true)) return null
     val syntaxType = ElementTypeConverters.getConverter(JavaLanguage.INSTANCE).convert(leaf.elementType) ?: return null
     val file = leaf.psi?.containingFile as? PsiJavaFile ?: return null
-    if (file.language !== JavaLanguage.INSTANCE || file.viewProvider.languages.size != 1) return null
+    if (file.language !== JavaLanguage.INSTANCE) return null
     if (file.name == PsiJavaModule.MODULE_INFO_FILE) return null
     if (PsiTreeUtil.getParentOfType(leaf.psi, PsiDocComment::class.java) != null) return null
 
-    val previousToken = previousToken(leaf)
-    val previous = previousToken?.tokenText() ?: ""
-    // The token before a lazy node is not the token before its last token, so the check does not know it.
-    val beforePrevious = if (previousToken is LeafElement) previousToken(previousToken)?.tokenText() ?: "" else ""
     val lexer = JavaLexer(PsiUtil.getLanguageLevel(file))
-    if (!canReplaceJavaToken(lexer, syntaxType, leaf.chars, beforePrevious, previous, newText, nextTokenText(leaf))) return null
-
-    return copyLeafWithText(leaf, newText)
+    return reparseLeafWithLexerCheck(leaf, newText, previousTokenCount = 2, suffixLookahead = SUFFIX_LOOKAHEAD,
+                                     tokenNode = ::docCommentOrSelf, tokenText = ::tokenText) { previous, suffix ->
+      canReplaceJavaToken(lexer, syntaxType, leaf.chars, previous, newText, suffix)
+    }
   }
 }
 
 /**
- * Returns the text of [this].
+ * Returns the text of [token] as the Java lexer reads it.
  * An unparsed code block ends with its closing brace when it has one, so the result is this brace.
  */
-private fun ASTNode.tokenText(): CharSequence {
-  val chars = this.chars
-  return if (this.elementType === JavaElementType.CODE_BLOCK && TreeUtil.isCollapsedChameleon(this) && chars.endsWith('}')) "}" else chars
+private fun tokenText(token: ASTNode): CharSequence {
+  val chars = token.chars
+  return if (token.elementType === JavaElementType.CODE_BLOCK && TreeUtil.isCollapsedChameleon(token) && chars.endsWith('}')) "}" else chars
 }
 
-/** Returns the token before [node], or null at the file start. A doc comment is one token, as the Java lexer reads it. */
-private fun previousToken(node: ASTNode): ASTNode? = previousTokenNode(node)?.let(::docCommentOrSelf)
-
-/** Returns the first [SUFFIX_LOOKAHEAD] chars of the token after [leaf], or an empty text at the file end. See [previousToken]. */
-private fun nextTokenText(leaf: ASTNode): CharSequence = nextTokenNode(leaf)?.let(::docCommentOrSelf)?.chars?.take(SUFFIX_LOOKAHEAD) ?: ""
-
-/** Returns the doc comment that holds [leaf], or [leaf] if no doc comment holds it. */
+/** Returns the doc comment that holds [leaf], or [leaf] if no doc comment holds it. The Java lexer reads a doc comment as one token. */
 private fun docCommentOrSelf(leaf: ASTNode): ASTNode = PsiTreeUtil.getParentOfType(leaf.psi, PsiDocComment::class.java, false)?.node ?: leaf
