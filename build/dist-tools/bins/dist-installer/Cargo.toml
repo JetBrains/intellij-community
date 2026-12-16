@@ -14,6 +14,8 @@ anyhow.workspace = true
 cli.workspace = true
 # The ZIP reader uses flate2 without default features, so this enables its compression backend.
 flate2.workspace = true
+# The kind and the signature state of a native file in a jar.
+nativesig.workspace = true
 rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true

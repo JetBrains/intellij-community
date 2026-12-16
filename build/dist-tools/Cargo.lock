@@ -294,6 +294,7 @@ dependencies = [
  "anyhow",
  "cli",
  "flate2",
+ "nativesig",
  "rayon",
  "serde",
  "serde_json",

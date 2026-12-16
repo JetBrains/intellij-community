@@ -8,11 +8,12 @@ use std::path::PathBuf;
 
 use anyhow::{Context as _, Result, anyhow, bail};
 
-use crate::{class_files, junk_files};
+use crate::{class_files, junk_files, native_signatures};
 
 const USAGE: &str = "usage: dist-installer <command> [options]
 
   junk-files --dir=<dir> --out=<file>             check an installer home for junk files
+  native-signatures --dir=<dir> --out=<file>      check the native files in the jars of an installer home for signatures
   check-class-files --dir=<dir> --rules=<file>... --out=<file>
                                                   check class files against version and path rules";
 
@@ -20,6 +21,14 @@ const JUNK_FILES_USAGE: &str = "usage: dist-installer junk-files --dir=<dir> --o
 
 Fails when a path below a directory has the name __MACOSX or .DS_Store, in any case. It names each such path. It writes
 the empty output file when the check passes.
+
+  --dir=<dir>   the directory to check, such as an installer home
+  --out=<file>  the empty file that the check writes when it passes";
+
+const NATIVE_SIGNATURES_USAGE: &str = "usage: dist-installer native-signatures --dir=<dir> --out=<file>
+
+Fails when an entry of a jar below a directory is a macOS or a Windows binary without a signature. It names each such
+entry. It writes the empty output file when the check passes.
 
   --dir=<dir>   the directory to check, such as an installer home
   --out=<file>  the empty file that the check writes when it passes";
@@ -58,6 +67,19 @@ pub(crate) fn run_command(command: &str, arguments: Vec<OsString>) -> Result<()>
             let out = required(&mut options, "--out", JUNK_FILES_USAGE)?;
             finish(options, JUNK_FILES_USAGE)?;
             junk_files::check(&dir)?;
+            fs::write(&out, "").with_context(|| format!("cannot write {}", out.display()))?;
+            Ok(())
+        }
+        "native-signatures" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                println!("{NATIVE_SIGNATURES_USAGE}");
+                return Ok(());
+            }
+            let dir = required(&mut options, "--dir", NATIVE_SIGNATURES_USAGE)?;
+            let out = required(&mut options, "--out", NATIVE_SIGNATURES_USAGE)?;
+            finish(options, NATIVE_SIGNATURES_USAGE)?;
+            native_signatures::check(&dir)?;
             fs::write(&out, "").with_context(|| format!("cannot write {}", out.display()))?;
             Ok(())
         }

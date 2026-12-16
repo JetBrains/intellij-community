@@ -5,6 +5,7 @@
 mod class_files;
 mod commands;
 mod junk_files;
+mod native_signatures;
 
 use std::ffi::OsString;
 use std::io::Write;

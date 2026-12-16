@@ -8,7 +8,8 @@
 //! table, the security directory of the optional header. Both are CMS `SignedData`. The signer certificate is the one
 //! whose issuer and serial number the first signer info names. Its fingerprint is the SHA-256 digest of its DER bytes.
 //!
-//! The native files tool signs and checks its outputs with this crate.
+//! The native files tool signs and checks its outputs with this crate. The installer checks find the unsigned native
+//! entries of the jars of a home with it.
 
 use anyhow::{Context as _, bail};
 use sha2::{Digest as _, Sha256};
@@ -41,6 +42,20 @@ pub fn kind(name: &str, data: &[u8]) -> anyhow::Result<Option<Kind>> {
         return Ok(signable.then_some(Kind::Mac));
     }
     Ok((name.ends_with(".exe") || name.ends_with(".dll")).then_some(Kind::Windows))
+}
+
+/// The length of the head that [`may_have_kind`] reads.
+pub const HEAD_LENGTH: usize = 4;
+
+/// Whether [`kind`] can accept the file `name` whose first bytes are `head`. A caller that reads the head of each file
+/// first reads the whole file only when this returns true.
+///
+/// A head shorter than [`HEAD_LENGTH`] is the whole file.
+pub fn may_have_kind(name: &str, head: &[u8]) -> bool {
+    if name.ends_with(".exe") || name.ends_with(".dll") {
+        return true;
+    }
+    matches!(be32(head, 0), Some(FAT_MAGIC | FAT_MAGIC_64)) || matches!(le32(head, 0), Some(MH_MAGIC | MH_MAGIC_64))
 }
 
 /// The signature state of a file of the kind `kind`.

@@ -5,7 +5,7 @@ use testkit::native::{
     windows_signature,
 };
 
-use crate::{Kind, State, kind, signer_fingerprint, state};
+use crate::{HEAD_LENGTH, Kind, State, kind, may_have_kind, signer_fingerprint, state};
 
 #[test]
 fn the_fingerprint_is_the_one_of_the_signer_certificate() {
@@ -63,4 +63,17 @@ fn a_file_that_is_not_of_its_kind_is_refused() {
     truncated.truncate(100);
     testkit::require_error(state(Kind::Mac, &truncated), "the code signature lies outside the file");
     testkit::require_error(signer_fingerprint(b"\x30\x03\x02\x01\x01"), "cannot read the CMS signature");
+}
+
+#[test]
+fn the_head_selects_each_file_that_kind_can_accept() {
+    let thin = mach_o(MH_DYLIB, &MachOSignature::None);
+    let fat = universal(std::slice::from_ref(&thin));
+    for data in [&thin, &fat] {
+        assert!(may_have_kind("libfoo.dylib", &data[..HEAD_LENGTH]));
+    }
+    assert!(may_have_kind("jnidispatch.dll", b""));
+    assert!(may_have_kind("winpty-agent.exe", b"MZ"));
+    assert!(!may_have_kind("libjnidispatch.so", b"\x7fELF"));
+    assert!(!may_have_kind("readme.txt", b"ab"));
 }

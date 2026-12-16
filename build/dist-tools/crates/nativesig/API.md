@@ -1,7 +1,8 @@
 # nativesig
 
 The code signature of a native file: the kind of the file, its signature state, and the fingerprint of the signer
-certificate. The native files tool signs and checks its outputs with it. Rustdoc states each public item and its contract.
+certificate. The native files tool signs and checks its outputs with it. The installer checks find the unsigned native
+entries of the jars of a home with it. Rustdoc states each public item and its contract.
 
 ## Supported subset
 
@@ -30,3 +31,5 @@ certificate. The native files tool signs and checks its outputs with it. Rustdoc
 | `kind(&str, &[u8]) -> Result<Option<Kind>>` | The kind of a file from its name and its bytes. The content decides a macOS file, the name a Windows file. |
 | `state(Kind, &[u8]) -> Result<State<'_>>` | The signature state of a file of a kind. |
 | `signer_fingerprint(&[u8]) -> Result<String>` | The lowercase hex SHA-256 digest of the signer certificate of a CMS `SignedData`. |
+| `HEAD_LENGTH: usize` | The length of the head that `may_have_kind` reads: 4. |
+| `may_have_kind(&str, &[u8]) -> bool` | Whether `kind` can accept a file from its name and its first bytes. A caller that reads many files reads a whole file only when this is true. |
