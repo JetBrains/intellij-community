@@ -150,7 +150,9 @@ fun canReplaceToken(
  * The lexer reads one token for each leaf, also for a skipped leaf.
  *
  * Use this check for a lexer with a state, when the lexer starts in its initial state at the start of [node].
- * The check does not lex the text after the leaf. So the tokens after the leaf must not depend on the text of the leaf.
+ * The check also lexes the first [suffixLookahead] chars of the token after [node], see [nextTokenText].
+ * So it finds a new text that merges with that token, for example an identifier `r` before a string `'a'` in Python.
+ * The check compares no token after the leaf. So the tokens after the leaf must not depend on the text of the leaf.
  * The cost of the check grows with the length of [node], so take the smallest such node.
  */
 @JvmOverloads
@@ -159,17 +161,20 @@ fun canReplaceLeafInNode(
   node: ASTNode,
   leaf: ASTNode,
   newText: CharSequence,
+  suffixLookahead: Int = 64,
   skip: (ASTNode) -> Boolean = { false },
 ): Boolean {
   if (newText.isEmpty()) return false
   val nodeStart = node.startOffset
   val leafStart = leaf.startOffset - nodeStart
-  val text = StringUtil.replaceSubSequence(node.chars, leafStart, leafStart + leaf.textLength, newText)
+  val text = StringBuilder(node.textLength + newText.length + suffixLookahead)
+    .append(StringUtil.replaceSubSequence(node.chars, leafStart, leafStart + leaf.textLength, newText))
+    .append(nextTokenText(node, suffixLookahead))
   lexer.start(text)
   var current = TreeUtil.findFirstLeaf(node)
   while (current != null) {
     if (current === leaf) {
-      return lexer.tokenType === leaf.elementType && lexer.tokenEnd == leafStart + newText.length
+      return lexer.tokenType === leaf.elementType && lexer.tokenStart == leafStart && lexer.tokenEnd == leafStart + newText.length
     }
     if (!skip(current)) {
       if (lexer.tokenType !== current.elementType) return false

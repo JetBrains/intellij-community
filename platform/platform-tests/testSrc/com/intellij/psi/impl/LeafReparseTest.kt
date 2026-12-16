@@ -136,6 +136,16 @@ class LeafReparseTest {
   }
 
   @Test
+  fun canReplaceLeafInNodeRefusesAMergeWithTheTokenAfterTheNode() = onEdt {
+    val file = createFile("(x\"a\")")
+    val word = file.node.findLeafElementAt(1)!!
+    assertEquals("x", word.text)
+    // The word is the last leaf of the node. With "r", the lexer reads a raw string that starts at the word.
+    assertFalse(canReplaceLeafInNode(WordLexer(), word, word, "r"))
+    assertTrue(canReplaceLeafInNode(WordLexer(), word, word, "y"))
+  }
+
+  @Test
   fun canReplaceLeafInNodeSkipsTheLeavesThatTheCallerSkips() = onEdt {
     val file = createFile("(a 1)")
     val group = file.node.firstChildNode
