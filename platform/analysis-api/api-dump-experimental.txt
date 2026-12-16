@@ -1,6 +1,7 @@
 *a:com.intellij.codeInsight.ModNavigatorTailType
 - com.intellij.codeInsight.TailType
 - <init>():V
+- s:caseColonType():com.intellij.codeInsight.ModNavigatorTailType
 - s:conditionalExpressionColonType():com.intellij.codeInsight.ModNavigatorTailType
 - s:dotType():com.intellij.codeInsight.ModNavigatorTailType
 - s:equalsType():com.intellij.codeInsight.ModNavigatorTailType

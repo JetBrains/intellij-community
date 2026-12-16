@@ -3,16 +3,24 @@ package org.jetbrains.plugins.groovy.completion;
 
 import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.completion.CompletionType;
+import com.intellij.codeInsight.lookup.Lookup;
+import com.intellij.codeInsight.lookup.LookupElement;
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.plugins.groovy.GroovyProjectDescriptors;
 import org.jetbrains.plugins.groovy.util.TestUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.jetbrains.plugins.groovy.completion.GroovyCompletionFixtureKt.groovyCompletionFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @TestApplication
 public class GroovyCompletion40Test {
@@ -60,6 +68,51 @@ public class GroovyCompletion40Test {
                                        yield <caret>
                                      }
                                    }""");
+  }
+
+  @Test
+  public void testDefaultAfterArrowLabel() {
+    completion.get().doBasicTest("""
+                                   static String name(int x) {
+                                     switch (x) {
+                                       case 1 -> 'one'
+                                       defa<caret>
+                                     }
+                                   }""", """
+                                   static String name(int x) {
+                                     switch (x) {
+                                       case 1 -> 'one'
+                                       default -> <caret>
+                                     }
+                                   }""");
+  }
+
+  @Test
+  public void testDefaultAfterColonLabel() {
+    LightJavaCodeInsightTestFixture fixture = completion.get().getFixture();
+    fixture.configureByText("a.groovy", """
+      static String name(int x) {
+        switch (x) {
+          case 1:
+            return 'one'
+          defa<caret>
+        }
+      }""");
+    // `getDefaultMetaClass` matches the prefix too
+    runInEdtAndWait(() -> {
+      LookupElement[] items = fixture.completeBasic();
+      LookupElement defaultItem = ContainerUtil.find(items, item -> item.getLookupString().equals("default"));
+      assertNotNull(defaultItem, () -> Arrays.toString(fixture.getLookupElementStrings().toArray()));
+      completion.get().getLookup().finishLookup(Lookup.NORMAL_SELECT_CHAR, defaultItem);
+    });
+    fixture.checkResult("""
+      static String name(int x) {
+        switch (x) {
+          case 1:
+            return 'one'
+          default:<caret>
+        }
+      }""");
   }
 
   @Test

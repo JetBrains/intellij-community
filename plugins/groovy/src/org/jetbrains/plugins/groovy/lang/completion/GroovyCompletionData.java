@@ -15,6 +15,8 @@ import com.intellij.codeInsight.lookup.LookupElementBuilder;
 import com.intellij.codeInsight.lookup.TailTypeDecorator;
 import com.intellij.java.syntax.parser.JavaKeywords;
 import com.intellij.lang.ASTNode;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.ModNavigator;
 import com.intellij.patterns.ElementPattern;
 import com.intellij.patterns.PsiElementPattern;
 import com.intellij.patterns.PsiJavaPatterns;
@@ -29,6 +31,7 @@ import com.intellij.psi.templateLanguages.OuterLanguageElement;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ArrayUtilRt;
+import com.intellij.util.text.CharArrayUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.groovy.codeInspection.utils.ControlFlowUtils;
@@ -434,10 +437,8 @@ public final class GroovyCompletionData {
       result.consume(JavaKeywords.RETURN, hasReturnValue(context) ? ModNavigatorTailType.humbleSpaceBeforeWordType() : ModNavigatorTailType.noneType());
     }
     if (inCaseSection(context)) {
-      boolean isArrowAllowed = GroovyConfigUtils.isAtLeastGroovy40(context);
-      ModNavigatorTailType defaultType = isArrowAllowed ? JavaTailTypes.CASE_ARROW : (ModNavigatorTailType)TailTypes.caseColonType();
       result.consume(JavaKeywords.CASE, ModNavigatorTailType.humbleSpaceBeforeWordType());
-      result.consume(JavaKeywords.DEFAULT, defaultType);
+      result.consume(JavaKeywords.DEFAULT, defaultLabelTail(context));
     }
     if (afterTry(context)) {
       result.consume(JavaKeywords.CATCH, JavaTailTypes.CATCH_LPARENTH);
@@ -625,6 +626,44 @@ public final class GroovyCompletionData {
 
     return false;
   }
+
+  /**
+   * The tail of {@code default}: the arrow or the colon that the other labels of the switch use, as Java chooses by the labels
+   * ({@code JavaTailTypes.forSwitchLabel}). A switch without labels gets the arrow from Groovy 4 on.
+   */
+  private static ModNavigatorTailType defaultLabelTail(PsiElement context) {
+    GrSwitchElement switchElement = PsiTreeUtil.getParentOfType(context, GrSwitchElement.class, true, GrCodeBlock.class);
+    if (switchElement != null) {
+      for (GrCaseSection section : switchElement.getCaseSections()) {
+        if (section.getArrow() != null) return CASE_ARROW;
+        if (section.getColon() != null) return ModNavigatorTailType.caseColonType();
+      }
+    }
+    return GroovyConfigUtils.isAtLeastGroovy40(context) ? CASE_ARROW : ModNavigatorTailType.caseColonType();
+  }
+
+  /**
+   * Inserts {@code " -> "} after a label unless an arrow follows already. Unlike {@code JavaTailTypes.CASE_ARROW}, it does not look for
+   * a Java {@code case} or {@code default} token before the tail, which a Groovy file has none of.
+   */
+  private static final ModNavigatorTailType CASE_ARROW = new ModNavigatorTailType() {
+    private static final String ARROW = " -> ";
+
+    @Override
+    public int processTail(@NotNull ModNavigator navigator, int tailOffset) {
+      Document document = navigator.getDocument();
+      CharSequence chars = document.getCharsSequence();
+      int offset = CharArrayUtil.shiftForward(chars, tailOffset, " \t");
+      if (CharArrayUtil.regionMatches(chars, offset, "->")) return tailOffset;
+      document.insertString(tailOffset, ARROW);
+      return moveCaret(navigator, tailOffset, ARROW.length());
+    }
+
+    @Override
+    public String toString() {
+      return "CASE_ARROW";
+    }
+  };
 
   private static boolean inCaseSection(PsiElement context) {
     if (context.getParent() instanceof GrReferenceExpression ref && ref.getParent() instanceof GrCaseSection) {

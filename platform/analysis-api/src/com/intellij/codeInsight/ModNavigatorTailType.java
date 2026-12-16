@@ -96,6 +96,12 @@ public abstract class ModNavigatorTailType extends TailType {
     return TailTypeFactory.getInstance().humbleSpaceBeforeWordType();
   }
 
+  /// {@return tail type that inserts a colon after a case label}
+  @Contract(pure = true)
+  public static @NotNull ModNavigatorTailType caseColonType() {
+    return TailTypeFactory.getInstance().caseColonType();
+  }
+
   /**
    * @return tail type that inserts a colon of a conditional expression
    */

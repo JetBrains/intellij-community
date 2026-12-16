@@ -172,12 +172,12 @@ public final class JavaTailTypes {
         for (var child = switchBody.getFirstChild(); child != null; child = child.getNextSibling()) {
           if (child instanceof PsiErrorElement &&
               ContainerUtil.exists(child.getChildren(), t -> t instanceof PsiJavaToken && ((PsiJavaToken)t).getTokenType() == COLON)) {
-            return (ModNavigatorTailType)TailTypes.caseColonType();
+            return ModNavigatorTailType.caseColonType();
           }
         }
       }
     }
-    return ruleFormatSwitch ? CASE_ARROW : (ModNavigatorTailType)TailTypes.caseColonType();
+    return ruleFormatSwitch ? CASE_ARROW : ModNavigatorTailType.caseColonType();
   }
 
 
