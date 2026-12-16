@@ -554,6 +554,16 @@ class GradleImportingTestFixture internal constructor(
     Disposer.register(testRootDisposable) { registryValue.resetToDefault() }
   }
 
+  /** Replaces `UsefulTestCase.allowAccessToDirsIfExists`. It allows the VFS access to each existing directory until [testRootDisposable] is disposed. */
+  fun allowAccessToDirsIfExists(vararg dirNames: String) {
+    for (dirName in dirNames) {
+      val dir = Path.of(dirName)
+      if (dir.exists()) {
+        VfsRootAccess.allowRootAccess(testRootDisposable, dir.toAbsolutePath().toString())
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------------------------------------------------------------
   // GradleImportingTestCase
   // ---------------------------------------------------------------------------------------------------------------------------------
