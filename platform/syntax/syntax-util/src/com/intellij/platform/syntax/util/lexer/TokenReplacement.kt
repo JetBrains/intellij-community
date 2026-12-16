@@ -11,12 +11,12 @@ import org.jetbrains.annotations.ApiStatus
  *
  * The check is correct for a lexer whose tokens depend only on the text, not on a state from before the [previousTokens].
  * Then a token can change its neighbours only when it merges with them.
- * So the check lexes the previous tokens, the new text and the start of the next token together.
+ * So the check lexes the previous tokens, the new text and the first chars after the leaf together.
  * It requires a token boundary before each previous token and after the new text.
  *
  * @param previousTokens the full texts of the tokens before the leaf, the first token first.
  * An empty list or an empty text means that the check does not know these tokens, for example at the file start.
- * @param suffix the start of the token after the leaf, or an empty text at the file end.
+ * @param suffix the first chars after the leaf, over the next tokens, or an empty text at the file end.
  * It must hold the chars that the lexer reads to find the end of the new token.
  */
 @ApiStatus.Internal

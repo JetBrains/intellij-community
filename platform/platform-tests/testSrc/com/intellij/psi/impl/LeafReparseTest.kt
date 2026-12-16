@@ -31,6 +31,7 @@ import com.intellij.psi.TokenType
 import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.impl.source.tree.canReplaceLeafInNode
 import com.intellij.psi.impl.source.tree.canReplaceToken
+import com.intellij.psi.impl.source.tree.nextTokenText
 import com.intellij.psi.impl.source.tree.previousTokenTexts
 import com.intellij.psi.impl.source.tree.reparseLeafWithLexerCheck
 import com.intellij.psi.tree.IElementType
@@ -118,6 +119,16 @@ class LeafReparseTest {
     val file = createFile("a b")
     assertEquals(listOf("a", " "), previousTokenTexts(file.node.findLeafElementAt(2)!!, 5))
     assertEquals(emptyList<CharSequence>(), previousTokenTexts(file.node.findLeafElementAt(0)!!, 5))
+  }
+
+  @Test
+  fun nextTokenTextGivesTheCharsOverTheNextTokens() = onEdt {
+    val file = createFile("a b cd")
+    val leaf = file.node.findLeafElementAt(0)!!
+    // A lexer can read past the next token to find the end of a token, so the text holds more than the next token.
+    assertEquals(" b c", nextTokenText(leaf, 4).toString())
+    assertEquals(" b cd", nextTokenText(leaf, 64).toString())
+    assertEquals("", nextTokenText(file.node.findLeafElementAt(5)!!, 64).toString())
   }
 
   @Test

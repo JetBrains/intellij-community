@@ -59,12 +59,21 @@ fun previousTokenTexts(
 }
 
 /**
- * Returns the first [lookahead] chars of the token after [leaf], or an empty text at the file end.
+ * Returns the first [lookahead] chars after [leaf], or fewer at the file end.
+ * The text can hold more than one token, because a lexer can read past the next token to find the end of a token,
+ * for example `e+5` after `1`.
  * See [previousTokenTexts] for [tokenNode].
  */
 fun nextTokenText(leaf: ASTNode, lookahead: Int, tokenNode: (ASTNode) -> ASTNode = { it }): CharSequence {
-  val chars = nextTokenNode(leaf)?.let(tokenNode)?.chars ?: return ""
-  return if (chars.length > lookahead) chars.subSequence(0, lookahead) else chars
+  val text = StringBuilder()
+  var node = leaf
+  while (text.length < lookahead) {
+    val token = nextTokenNode(node)?.let(tokenNode) ?: break
+    val chars = token.chars
+    text.append(chars, 0, minOf(chars.length, lookahead - text.length))
+    node = token
+  }
+  return text
 }
 
 /**
@@ -195,8 +204,8 @@ fun canReplaceToken(
  * The lexer reads one token for each leaf, also for a skipped leaf.
  *
  * Use this check for a lexer with a state, when the lexer starts in its initial state at the start of [node].
- * The check also lexes the first [suffixLookahead] chars of the token after [node], see [nextTokenText].
- * So it finds a new text that merges with that token, for example an identifier `r` before a string `'a'` in Python.
+ * The check also lexes the first [suffixLookahead] chars after [node], over the next tokens, see [nextTokenText].
+ * So it finds a new text that merges with the next token, for example an identifier `r` before a string `'a'` in Python.
  * The check compares no token after the leaf. So the tokens after the leaf must not depend on the text of the leaf.
  * The cost of the check grows with the length of [node], so take the smallest such node.
  */
