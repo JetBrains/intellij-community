@@ -218,7 +218,7 @@ class TabInfo(var component: JComponent) : Queryable, PlaceProvider {
 
   @Internal
   fun setIconHolder(iconHolder: TabInfoIconHolder): TabInfo {
-    iconHolder.setIcon(this.iconHolder.getIcon())
+    icon?.let { iconHolder.setIcon(it) }
     this.iconHolder = iconHolder
     return this
   }
