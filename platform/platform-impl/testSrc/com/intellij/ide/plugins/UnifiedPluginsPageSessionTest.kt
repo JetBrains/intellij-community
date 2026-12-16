@@ -102,7 +102,6 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.replaceService
 import com.intellij.ui.ComponentUtil
-import com.intellij.ui.RoundedIcon
 import com.intellij.ui.SearchTextField
 import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.SearchFieldWithExtension
@@ -1782,8 +1781,11 @@ internal class UnifiedPluginsPageSessionTest {
       val second = bundleRows.getComponent(1)
       assertThat(second.y - first.y - first.height).isEqualTo(JBUI.scale(4))
       val bundlePanel = bundleRow.parent as SelectablePanel
-      fun assertBundleGradient() {
-        val icon = componentsOfType(bundlePanel, JLabel::class.java).mapNotNull { it.icon as? RoundedIcon }.single()
+      val gradientLabel = componentsOfType(bundlePanel, JLabel::class.java)
+        .single { it.icon != null && !SwingUtilities.isDescendingFrom(it, bundleRow) }
+      fun assertBundleGradient(alpha: Int) {
+        assertThat(gradientLabel.parent.isVisible).isTrue()
+        val icon = checkNotNull(gradientLabel.icon)
         val insets = bundlePanel.selectionInsets
         assertThat(icon.iconWidth).isEqualTo(bundlePanel.width - insets.left - insets.right)
         assertThat(icon.iconHeight).isEqualTo(bundlePanel.height - insets.top - insets.bottom)
@@ -1797,7 +1799,7 @@ internal class UnifiedPluginsPageSessionTest {
         }
         fun assertColor(x: Int, y: Int, expected: Color) {
           val actual = Color(image.getRGB(x, y), true)
-          assertThat(actual.alpha).isBetween(1, 40)
+          assertThat(actual.alpha).isCloseTo(alpha, within(2))
           assertThat(actual.red).isCloseTo(expected.red, within(45))
           assertThat(actual.green).isCloseTo(expected.green, within(45))
           assertThat(actual.blue).isCloseTo(expected.blue, within(45))
@@ -1811,10 +1813,10 @@ internal class UnifiedPluginsPageSessionTest {
         assertColor(right, bottom, Color.YELLOW)
         assertColor(image.width / 2, image.height / 2, Color(128, 128, 64))
       }
-      assertBundleGradient()
+      assertBundleGradient(32)
       bundleRows.setSize(JBUI.scale(450), bundleRows.height)
       layoutChildren(bundleRows)
-      assertBundleGradient()
+      assertBundleGradient(32)
       val section = bundleRows.parent as JComponent
       assertThat(section.insets.top).isPositive()
       assertThat(componentsOfType(section, JLabel::class.java).map { it.text }).contains("Bundles", "2")
@@ -1832,9 +1834,17 @@ internal class UnifiedPluginsPageSessionTest {
       bundleRow.focusListeners.forEach { it.focusLost(focusLost) }
       gainBundleFocus(FocusEvent.Cause.TRAVERSAL_FORWARD)
       assertThat(bundleRow.border).isNotSameAs(contentBorder)
+      bundleRow.model.isRollover = true
+      assertBundleGradient(48)
+      assertThat(bundlePanel.selectionColor).isNull()
+      bundleRow.model.isRollover = false
+      assertBundleGradient(32)
+      bundleRow.model.isRollover = true
       bundleRow.doClick()
       assertThat(bundleRow.isSelected).isTrue()
       assertThat(bundleRow.border).isSameAs(contentBorder)
+      assertBundleGradient(64)
+      assertThat(bundlePanel.selectionColor).isNull()
       val description = componentsOfType(content, JTextArea::class.java).single { it.text == "Go development and debugging." }
       assertThat(description.font).isEqualTo(UIUtil.getLabelFont())
       val bundleDetails = SwingUtilities.getAncestorOfClass(JScrollPane::class.java, description) as JScrollPane
@@ -1850,6 +1860,13 @@ internal class UnifiedPluginsPageSessionTest {
       }
       assertThat(loads).hasValue(1)
       assertThat(marketplaceLoads).hasValue(1)
+      val sampleRow = componentsOfType(content, JToggleButton::class.java)
+        .single { it.accessibleContext.accessibleName == "Sample, Team, 0 included plugins" }
+      val samplePanel = sampleRow.parent as SelectablePanel
+      sampleRow.model.isRollover = true
+      assertThat(samplePanel.selectionColor).isEqualTo(ListPluginComponent.HOVER_COLOR)
+      sampleRow.doClick()
+      assertThat(samplePanel.selectionColor).isEqualTo(UIUtil.getListSelectionBackground(sampleRow.hasFocus()))
     }
     finally {
       Disposer.dispose(session)

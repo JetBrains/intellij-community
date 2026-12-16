@@ -248,7 +248,7 @@ private fun sampleBundleColor(icon: BufferedImage, xRange: IntRange, yRange: Int
     }
   }
   if (chromaSum == 0) return null
-  return Color(redSum / chromaSum, greenSum / chromaSum, blueSum / chromaSum, 32)
+  return Color(redSum / chromaSum, greenSum / chromaSum, blueSum / chromaSum)
 }
 
 private val LOG = logger<UnifiedPluginBundleSource>()

@@ -188,8 +188,10 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 
 - Show the remaining count. Use a default icon if there is no icon.
-- Fill the row's hover area with a faint gradient that blends colors from four regions of the bundle icon.
-  Use standard colors for hover and selection.
+- Fill an idle row with a faint gradient that blends colors from four regions of the bundle icon.
+- Increase the gradient opacity on hover. Use the strongest gradient for selection.
+  Use the standard hover and selection colors if there is no gradient.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`custom bundle descriptors load before selection and keep plugin rows available`)
 - Show a focus outline only on an unselected bundle row with keyboard focus.
 - Use the standard font and top divider in the details pane.
 - Show a muted source label for a custom repository bundle, including after installation. Show the full repository URL in the tooltip.

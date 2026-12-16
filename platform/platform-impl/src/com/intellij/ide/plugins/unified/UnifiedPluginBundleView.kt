@@ -18,6 +18,7 @@ import com.intellij.ide.plugins.unified.UnifiedPluginsPageView.Companion.SECTION
 import com.intellij.ide.plugins.unified.UnifiedPluginsPageView.SectionHeaderButton
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.updateSettings.impl.shortenPluginSourceNameForLabel
+import com.intellij.openapi.util.IconLoader
 import com.intellij.ui.JBColor
 import com.intellij.ui.RoundedIcon
 import com.intellij.ui.border.CustomLineBorder
@@ -242,6 +243,9 @@ internal class UnifiedPluginBundleSectionView @RequiresEdt constructor(
     private var shown: UnifiedPluginBundleItem? = null
     private var shownMembers = emptyList<PluginUiModel?>()
     private var gradientImage: BufferedImage? = null
+    private var idleGradient: Icon? = null
+    private var hoverGradient: Icon? = null
+    private var selectedGradient: Icon? = null
 
     init {
       button.addActionListener { select(id) }
@@ -296,24 +300,42 @@ internal class UnifiedPluginBundleSectionView @RequiresEdt constructor(
       val width = panel.width - hoverInsets.left - hoverInsets.right
       val height = panel.height - hoverInsets.top - hoverInsets.bottom
       if (image == null || width <= 0 || height <= 0) {
-        gradient.icon = null
         gradientImage = null
+        idleGradient = null
+        hoverGradient = null
+        selectedGradient = null
+        updateGradientIcon()
         return
       }
-      if (gradientImage === image && gradient.icon?.let { it.iconWidth == width && it.iconHeight == height } == true) return
+      if (gradientImage === image && idleGradient?.let { it.iconWidth == width && it.iconHeight == height } == true) return
       gradientImage = image
-      gradient.icon = RoundedIcon(ImageUtil.scaleImage(image, width, height), panel.selectionArc.toDouble() / minOf(width, height))
+      val icon = RoundedIcon(ImageUtil.scaleImage(image, width, height), panel.selectionArc.toDouble() / minOf(width, height))
+      idleGradient = IconLoader.getTransparentIcon(icon, IDLE_GRADIENT_OPACITY)
+      hoverGradient = IconLoader.getTransparentIcon(icon, HOVER_GRADIENT_OPACITY)
+      selectedGradient = IconLoader.getTransparentIcon(icon, SELECTED_GRADIENT_OPACITY)
+      updateGradientIcon()
+    }
+
+    private fun updateGradientIcon() {
+      gradient.icon = when {
+        button.isSelected -> selectedGradient
+        button.model.isRollover -> hoverGradient
+        else -> idleGradient
+      }
     }
 
     private fun renderSelection() {
       button.border = if (hasKeyboardFocus && !button.isSelected) focusBorder else inset
+      val hasGradient = shown?.artwork?.gradient != null
+      val useStandardSelection = button.isSelected && !hasGradient
       panel.selectionColor = when {
-        button.isSelected -> UIUtil.getListSelectionBackground(button.hasFocus())
-        button.model.isRollover -> ListPluginComponent.HOVER_COLOR
+        useStandardSelection -> UIUtil.getListSelectionBackground(button.hasFocus())
+        !hasGradient && button.model.isRollover -> ListPluginComponent.HOVER_COLOR
         else -> null
       }
-      gradientPanel.isVisible = panel.selectionColor == null && shown?.artwork?.gradient != null
-      nameLabel.foreground = if (button.isSelected) UIUtil.getListSelectionForeground(button.hasFocus()) else UIUtil.getLabelForeground()
+      gradientPanel.isVisible = hasGradient
+      updateGradientIcon()
+      nameLabel.foreground = if (useStandardSelection) UIUtil.getListSelectionForeground(button.hasFocus()) else UIUtil.getLabelForeground()
       vendor.foreground = if (button.isSelected) nameLabel.foreground else UIUtil.getContextHelpForeground()
     }
   }
@@ -577,5 +599,8 @@ private fun pluginIcon(id: PluginId, model: PluginUiModel?, size: Int): Icon =
 private fun Icon.fitHeight(size: Int): Icon = IconUtil.scale(this, null, JBUI.scale(size).toFloat() / iconHeight.coerceAtLeast(1))
 
 private const val THUMBNAIL_LIMIT = 3
+private const val IDLE_GRADIENT_OPACITY = 32f / 255f
+private const val HOVER_GRADIENT_OPACITY = 48f / 255f
+private const val SELECTED_GRADIENT_OPACITY = 64f / 255f
 private const val MIN_MEMBER_COLUMN_WIDTH = 320
 private const val MAX_MEMBER_WIDTH = 360
