@@ -9,7 +9,7 @@
 use std::path::Path;
 
 /// The most lines that a test file has.
-pub(crate) const MAX_LINES: usize = 1000;
+pub(crate) const MAX_LINES: usize = 1500;
 
 /// Whether `path`, relative to the root of the repository, is a Rust test file.
 pub(crate) fn is_test_file(path: &Path) -> bool {

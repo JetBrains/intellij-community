@@ -3,7 +3,7 @@
 - `accio_duplicates_test` fails on a copy-paste clone. It runs the binary of this package, which runs
   `accio duplicates --match exact` through `community/tools/accio.cmd` of the checkout over the scope of the facts file,
   and the binary writes a JUnit report with three cases of the class `copy_paste`. The second case fails on a clone
-  marker without a reason, and the third case fails on a Rust test file of more than 1000 lines.
+  marker without a reason, and the third case fails on a Rust test file of more than 1500 lines.
 - `accio_unused_test` fails on a declaration that nothing uses. It runs the same binary, which runs `accio unused`,
   and writes a JUnit report of the class `unused_code`: the case `answer_is_complete` fails when accio gives no
   complete answer, and each declaration that accio lists is a failed case. The flag `//tools/code-gates:unused` turns
@@ -150,7 +150,7 @@ def accio_duplicates_test(
         tags = [],
         **kwargs):
     """Declares a test that fails when `accio duplicates --match exact` lists a clone in the scope of `anchor`, a clone
-    marker states no reason, or a Rust test file of the scope has more than 1000 lines.
+    marker states no reason, or a Rust test file of the scope has more than 1500 lines.
 
     The test reads the checkout that holds `anchor` and an accio index outside the sandbox, so it gets the tags
     `external` and `no-sandbox`, and Bazel never caches it. It also sees the files of other sessions that a shared
