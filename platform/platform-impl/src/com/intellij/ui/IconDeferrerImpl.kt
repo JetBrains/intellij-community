@@ -38,15 +38,14 @@ internal class IconDeferrerImpl(coroutineScope: CoroutineScope) : IconDeferrer()
   companion object {
     private val isEvaluationInProgress = ThreadLocal.withInitial { false }
 
-    suspend inline fun <T> evaluateDeferred(crossinline runnable: suspend () -> T): T {
-      try {
-        isEvaluationInProgress.set(true)
-        return withContext(isEvaluationInProgress.asContextElement()) {
-          runnable()
-        }
-      }
-      finally {
-        isEvaluationInProgress.set(false)
+    /**
+     * Runs [runnable] as the evaluation of a deferred icon: [IconDeferrerImpl.defer] computes each icon at once and returns no deferred icon.
+     *
+     * This holds on each thread that runs [runnable], and only while it runs.
+     */
+    suspend fun <T> evaluateDeferred(runnable: suspend () -> T): T {
+      return withContext(isEvaluationInProgress.asContextElement(true)) {
+        runnable()
       }
     }
 
