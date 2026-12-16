@@ -2,11 +2,16 @@
 package org.jetbrains.kotlin.tools.projectWizard.compatibility
 
 import com.intellij.openapi.application.ApplicationInfo
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 
-class DefaultDataUpToDateTest : BasePlatformTestCase() {
+@TestApplication
+class DefaultDataUpToDateTest {
+    @Test
     fun testDefaultDataUpToDate() {
         val applicationVersion = ApplicationInfo.getInstance().fullVersion
 
@@ -16,8 +21,8 @@ class DefaultDataUpToDateTest : BasePlatformTestCase() {
             val existingFile = File(generatedFolder, generator.ktFileName)
 
             assertTrue(
-                "Could not find generated ${generator.ktFileName}. Please run the 'Generate Kotlin Wizard Default Data' task.",
-                existingFile.isFile
+                existingFile.isFile,
+                "Could not find generated ${generator.ktFileName}. Please run the 'Generate Kotlin Wizard Default Data' task."
             )
 
             // We drop the copyright notice because we do not care for the year to be up-to-date here
@@ -25,9 +30,9 @@ class DefaultDataUpToDateTest : BasePlatformTestCase() {
             val existingContent = existingFile.readLines().drop(1)
 
             assertEquals(
-                "Generated file ${generator.ktFileName} differs from Json content and is likely outdated. Please run the 'Generate Kotlin Wizard Default Data' task.",
                 generatedContent,
-                existingContent
+                existingContent,
+                "Generated file ${generator.ktFileName} differs from Json content and is likely outdated. Please run the 'Generate Kotlin Wizard Default Data' task."
             )
         }
     }

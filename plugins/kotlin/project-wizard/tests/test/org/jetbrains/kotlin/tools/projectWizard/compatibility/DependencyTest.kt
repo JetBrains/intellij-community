@@ -2,7 +2,7 @@
 package org.jetbrains.kotlin.tools.projectWizard.compatibility
 
 import com.intellij.platform.testFramework.io.ExternalResourcesChecker
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.joinAll
@@ -11,12 +11,15 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.kotlin.tools.projectWizard.Dependencies
 import org.jetbrains.kotlin.tools.projectWizard.library.MavenLibraryDescriptor
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.net.URL
 import kotlin.reflect.KClass
 
-class DependencyTest : BasePlatformTestCase() {
+@TestApplication
+class DependencyTest {
     private fun checkMavenArtifact(repositoryURL: String, groupId: String, artifactId: String, version: String) {
         val path = groupId.replace('.', '/')
         val urlWithoutTrailingSlash = repositoryURL.removeSuffix("/")
@@ -33,7 +36,7 @@ class DependencyTest : BasePlatformTestCase() {
                     } catch (e: IOException) {
                         ExternalResourcesChecker.reportUnavailability(url, e)
                     }
-                    Assert.fail("Could not download $groupId:$artifactId after $lastAttempt retries. Might be missing (incorrect version?)")
+                    fail<Unit>("Could not download $groupId:$artifactId after $lastAttempt retries. Might be missing (incorrect version?)")
                 }
                 println("Re-try $attempt... $ex")
                 Thread.sleep(1000)
@@ -48,6 +51,7 @@ class DependencyTest : BasePlatformTestCase() {
         nestedClasses.forEach { it.initializeNestedObjects() }
     }
 
+    @Test
     fun testMavenDependenciesExist() {
         // Cause all inner objects to be instantiated
         Dependencies::class.initializeNestedObjects()
@@ -69,10 +73,11 @@ class DependencyTest : BasePlatformTestCase() {
         }
     }
 
+    @Test
     fun testMavenDependenciesInDefaultData() {
         Dependencies.allRegisteredArtifacts().filterIsInstance<MavenLibraryDescriptor>().forEach {
             val key = "${it.artifact.groupId}:${it.artifact.artifactId}"
-            assertNotNull("Could not find version for $key", DependencyVersionStore.getVersion(key))
+            assertNotNull(DependencyVersionStore.getVersion(key), "Could not find version for $key")
         }
     }
 }
