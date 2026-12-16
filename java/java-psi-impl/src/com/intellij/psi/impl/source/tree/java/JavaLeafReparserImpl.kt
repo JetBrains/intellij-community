@@ -11,7 +11,7 @@ import com.intellij.platform.syntax.psi.ElementTypeConverters
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiJavaModule
 import com.intellij.psi.impl.source.tree.JavaElementType
-import com.intellij.psi.impl.source.tree.TreeUtil
+import com.intellij.psi.impl.source.tree.closingBraceOrText
 import com.intellij.psi.impl.source.tree.reparseLeafWithLexerCheck
 import com.intellij.psi.javadoc.PsiDocComment
 import com.intellij.psi.tree.java.JavaLeafReparser
@@ -49,10 +49,8 @@ internal class JavaLeafReparserImpl : JavaLeafReparser {
  * Returns the text of [token] as the Java lexer reads it.
  * An unparsed code block ends with its closing brace when it has one, so the result is this brace.
  */
-private fun tokenText(token: ASTNode): CharSequence {
-  val chars = token.chars
-  return if (token.elementType === JavaElementType.CODE_BLOCK && TreeUtil.isCollapsedChameleon(token) && chars.endsWith('}')) "}" else chars
-}
+private fun tokenText(token: ASTNode): CharSequence =
+  if (token.elementType === JavaElementType.CODE_BLOCK) closingBraceOrText(token, "}") else token.chars
 
 /** Returns the doc comment that holds [leaf], or [leaf] if no doc comment holds it. The Java lexer reads a doc comment as one token. */
 private fun docCommentOrSelf(leaf: ASTNode): ASTNode = PsiTreeUtil.getParentOfType(leaf.psi, PsiDocComment::class.java, false)?.node ?: leaf
