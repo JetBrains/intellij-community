@@ -58,6 +58,7 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.JComponent
 import javax.swing.JList
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -100,25 +101,32 @@ class CodeFloatingToolbar(
   }
 
   private var activeMenuPopup: JBPopup? = null
+    set(value) {
+      field = value
+      if (value != null) {
+        hasMenuPopupBeenOpened = true
+      }
+    }
+
   private var disabledCount = 0
 
   /**
-   * Whether the hover over a button can open, switch or close a toolbar menu.
-   * It becomes `true` when a toolbar menu opens, and `false` each time the toolbar shows.
-   * So an accidental hover over a newly shown toolbar opens no menu.
+   * Whether a toolbar menu opened after the toolbar showed. Each showing of the toolbar sets it to `false` again.
+   * Until a menu opens, the hover over a button opens no menu, so an accidental hover over a newly shown toolbar does nothing.
    */
-  private var hoverSwitchesMenus = false
+  private var hasMenuPopupBeenOpened = false
 
   /**
    * The toolbar button under the mouse, or `null` when the mouse is over no button of the shown toolbar.
-   * Each mouse entry into a button sets a new [ButtonHover], so each entry starts the hover delay again.
+   * A mouse entry into a button sets a new [ButtonHover] only when [hasMenuPopupBeenOpened] is `true`.
+   * Each new [ButtonHover] starts the hover delay again.
    */
   private val buttonHover = MutableStateFlow<ButtonHover?>(null)
 
   init {
     coroutineScope.launch {
       buttonHover.collectLatest { hover ->
-        if (hover != null && hover.switchesMenus) {
+        if (hover != null) {
           switchMenuOnHover(hover)
         }
       }
@@ -230,7 +238,7 @@ class CodeFloatingToolbar(
 
   override suspend fun createHint(): LightweightHint? {
     val hint = super.createHint() ?: return null
-    hoverSwitchesMenus = false
+    hasMenuPopupBeenOpened = false
     val buttons = UIUtil.findComponentsOfType(hint.component, ActionButton::class.java)
     buttons.forEach { button ->
       if (button.presentation.getClientProperty(ActionUtil.HIDE_DROPDOWN_ICON) == null) {
@@ -271,7 +279,6 @@ class CodeFloatingToolbar(
 
       override fun beforeShown(event: LightweightWindowEvent) {
         activeMenuPopup = popup
-        hoverSwitchesMenus = true
         Toggleable.setSelected(button, true)
         alignButtonPopup(popup)
         HelpTooltip.setMasterPopupOpenCondition(button) { true }
@@ -379,17 +386,11 @@ class CodeFloatingToolbar(
   }
 
   private fun trackButtonHover(button: ActionButton) {
-    val isPopupButton = button.presentation.isPopupGroup
     button.addMouseListener(object : MouseAdapter() {
       override fun mouseEntered(e: MouseEvent) {
-        buttonHover.value = hintComponent?.let { component ->
-          ButtonHover(
-            button,
-            isPopupButton,
-            ModalityState.stateForComponent(component),
-            menuWasOpen = activeMenuPopup != null,
-            switchesMenus = hoverSwitchesMenus,
-          )
+        if (hasMenuPopupBeenOpened) {
+          val delay = if (button.presentation.isPopupGroup && activeMenuPopup != null) 40.milliseconds else 300.milliseconds
+          buttonHover.value = ButtonHover(button, delay, ModalityState.stateForComponent(button))
         }
       }
 
@@ -400,14 +401,14 @@ class CodeFloatingToolbar(
   }
 
   private suspend fun switchMenuOnHover(hover: ButtonHover) {
-    delay(if (hover.isPopupButton && hover.menuWasOpen) 40.milliseconds else 300.milliseconds)
+    delay(hover.delay)
     withContext(Dispatchers.EDT + hover.modality.asContextElement()) {
       // When the EDT is busy, even a hover shorter than the delay can open, switch or close a menu without this check.
       // The exit event then waits in the EDT queue until the delay ends.
       // The cancel from collectLatest comes from another thread, usually after the EDT runs this block.
       if (buttonHover.value !== hover) return@withContext
       when {
-        !hover.isPopupButton -> activeMenuPopup?.cancel()
+        !hover.button.presentation.isPopupGroup -> activeMenuPopup?.cancel()
         !hover.button.isSelected -> writeIntentReadAction(hover.button::click)
       }
     }
@@ -415,15 +416,8 @@ class CodeFloatingToolbar(
 
   /**
    * The mouse over [button] of the shown toolbar.
-   * [modality] is the modality of the toolbar, for the EDT work of this hover.
-   * [menuWasOpen] tells whether a toolbar menu was open when the mouse entered [button].
-   * [switchesMenus] is the value of [hoverSwitchesMenus] when the mouse entered [button].
+   * [delay] is the time that the mouse must stay over [button] before this hover acts.
+   * [modality] is the modality of [button], for the EDT work of this hover.
    */
-  private class ButtonHover(
-    val button: ActionButton,
-    val isPopupButton: Boolean,
-    val modality: ModalityState,
-    val menuWasOpen: Boolean,
-    val switchesMenus: Boolean,
-  )
+  private class ButtonHover(val button: ActionButton, val delay: Duration, val modality: ModalityState)
 }
