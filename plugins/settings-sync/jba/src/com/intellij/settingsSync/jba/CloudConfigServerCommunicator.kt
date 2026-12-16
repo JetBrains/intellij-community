@@ -11,13 +11,14 @@ import com.intellij.settingsSync.core.SettingsSyncEventListener
 import com.intellij.settingsSync.core.SettingsSyncEvents
 import com.intellij.settingsSync.core.SettingsSyncStatusTracker
 import com.intellij.settingsSync.core.auth.SettingsSyncAuthService
+import com.intellij.settingsSync.jba.auth.GlobalAccessTokenAuthProvider
 import com.intellij.settingsSync.jba.auth.JBAAuthService
+import com.intellij.settingsSync.jba.auth.LoginRequiredException
 import com.intellij.util.net.PlatformHttpClient
 import com.jetbrains.cloudconfig.CloudConfigFileClientV2
 import com.jetbrains.cloudconfig.Configuration
 import com.jetbrains.cloudconfig.ETagStorage
 import com.jetbrains.cloudconfig.FileVersionInfo
-import com.jetbrains.cloudconfig.auth.JbaJwtTokenAuthProvider
 import com.jetbrains.cloudconfig.exception.UnauthorizedException
 import org.jetbrains.annotations.VisibleForTesting
 import java.io.FileNotFoundException
@@ -33,8 +34,7 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
   private val clientVersionContext = CloudConfigVersionContext()
 
   @VisibleForTesting
-  @Volatile
-  internal var currentIdTokenVar: String? = null
+  internal val authProvider: GlobalAccessTokenAuthProvider = GlobalAccessTokenAuthProvider(jbaAuthService)
 
   private val clientRef = AtomicReference<CloudConfigFileClientV2>()
 
@@ -54,6 +54,7 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
       object : SettingsSyncEventListener {
         override fun loginStateChanged() {
           clientRef.set(null)
+          authProvider.reset()
         }
       }
     )
@@ -63,7 +64,7 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
   override fun readFileInternal(filePath: String): Pair<InputStream?, String?> {
     return clientVersionContext.doWithVersion(filePath, null) { filePath ->
       try {
-        val stream = client.read(filePath)
+        val stream = serverAccepted { client.read(filePath) }
 
         val actualVersion: String? = clientVersionContext.get(filePath)
         if (actualVersion == null) {
@@ -94,11 +95,10 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
       }
     }
     else if (e is UnauthorizedException) {
-      currentIdTokenVar?.also {
-        LOG.warn("Got \"Unauthorized\" from Settings Sync server. Settings Sync will be disabled. Please login to JBA again")
-        setAuthActionRequired()
-        jbaAuthService.invalidateJBA(it)
-      }
+      // a re-issued token has been tried already, see serverAccepted
+      LOG.warn("Got \"Unauthorized\" from Settings Sync server. Settings Sync will be disabled. Please login to JBA again")
+      setAuthActionRequired()
+      jbaAuthService.invalidateAuth()
     }
     else {
       LOG.error(e)
@@ -108,7 +108,7 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
 
   fun downloadSnapshot(filePath: String, version: FileVersionInfo): InputStream? {
     val stream = clientVersionContext.doWithVersion(filePath, version.versionId) { path ->
-      client.read(path)
+      serverAccepted { client.read(path) }
     }
 
     if (stream == null) {
@@ -118,10 +118,10 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
     return stream
   }
 
-  override fun getLatestVersion(filePath: String): String? = client.getLatestVersion(filePath)?.versionId
+  override fun getLatestVersion(filePath: String): String? = serverAccepted { client.getLatestVersion(filePath) }?.versionId
 
   override fun deleteFileInternal(filePath: String) {
-    client.delete(filePath)
+    serverAccepted { client.delete(filePath) }
   }
 
   override val userId: String
@@ -130,7 +130,8 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
   override fun writeFileInternal(filePath: String, versionId: String?, content: InputStream) : String? {
     return clientVersionContext.doWithVersion(filePath, versionId) { filePath ->
       try {
-        client.write(filePath, content)
+        // the content stream is consumed by the first attempt
+        serverAccepted(retryUnauthorized = false) { client.write(filePath, content) }
       }
       catch (e: com.jetbrains.cloudconfig.exception.InvalidVersionIdException) {
         throw InvalidVersionIdException(e.message ?: "Invalid version id exception from server", e)
@@ -146,7 +147,44 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
   }
 
   @Throws(Exception::class)
-  fun fetchHistory(filePath: String): List<FileVersionInfo> = client.getVersions(filePath)
+  fun fetchHistory(filePath: String): List<FileVersionInfo> = serverAccepted { client.getVersions(filePath) }
+
+  /**
+   * Runs a [request] to the server. When the server rejects the token, repeats the [request] once right away with a re-issued token:
+   * the Backup and Sync settings page checks the server with a new communicator on each attempt,
+   * so a re-issue on a later request would never happen there.
+   *
+   * @param retryUnauthorized false for a request whose body can't be sent again; the next request re-issues the token then
+   */
+  private fun <T> serverAccepted(retryUnauthorized: Boolean = true, request: () -> T): T {
+    try {
+      return acceptedOnce(request)
+    }
+    catch (e: UnauthorizedException) {
+      if (e is LoginRequiredException || !authProvider.onUnauthorized() || !retryUnauthorized) throw e
+      LOG.info("Got \"Unauthorized\" from Settings Sync server, retrying with a re-issued access token")
+      return acceptedOnce(request)
+    }
+  }
+
+  /**
+   * Resets the re-issue guard of [authProvider] once the server has accepted the token,
+   * which a "not found" or "version mismatch" answer also shows.
+   * Not done in [requestSuccessful]: [push] calls it after a failed push too, which would allow endless re-issues.
+   */
+  private fun <T> acceptedOnce(request: () -> T): T {
+    try {
+      return request().also { authProvider.reset() }
+    }
+    catch (e: FileNotFoundException) {
+      authProvider.reset()
+      throw e
+    }
+    catch (e: com.jetbrains.cloudconfig.exception.InvalidVersionIdException) {
+      authProvider.reset()
+      throw e
+    }
+  }
 
   @VisibleForTesting
   internal open fun createCloudConfigClient(url: String, versionContext: CloudConfigVersionContext): CloudConfigFileClientV2? {
@@ -155,19 +193,16 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
   }
 
   private fun createConfiguration(): Configuration? {
-    val configuration = Configuration().connectTimeout(CONNECTION_TIMEOUT_MS).readTimeout(READ_TIMEOUT_MS)
-    val idToken = jbaAuthService.idToken
-    currentIdTokenVar = idToken
-    if (idToken == null) {
-      if (jbaAuthService.getAccountInfoService()?.userData != null) {
+    if (!jbaAuthService.isLoggedIn) {
+      if (jbaAuthService.isAuthInvalidated && jbaAuthService.getAccountInfoService()?.userData != null) {
         setAuthActionRequired()
       }
       return null
     }
-    else {
-      configuration.auth(JbaJwtTokenAuthProvider(idToken))
-    }
-    return configuration
+    return Configuration()
+      .connectTimeout(CONNECTION_TIMEOUT_MS)
+      .readTimeout(READ_TIMEOUT_MS)
+      .auth(authProvider)
   }
 
   private fun setAuthActionRequired() {
@@ -192,7 +227,6 @@ open class CloudConfigServerCommunicator(private val serverUrl: String?, private
       LOG.debug("Disposing...")
     }
     clientRef.set(null)
-    currentIdTokenVar = null
   }
 
   companion object {

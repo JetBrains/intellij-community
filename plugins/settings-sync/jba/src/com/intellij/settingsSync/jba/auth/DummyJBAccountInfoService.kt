@@ -21,6 +21,16 @@ object DummyJBAccountInfoService : JBAccountInfoService {
     return _idToken
   }
 
+  override fun getGlobalAccessToken(audience: String, forceTokenReissue: Boolean): CompletableFuture<JBAccountInfoService.AccessTokenResult> {
+    if (forceTokenReissue) {
+      refreshIdToken()
+    }
+    val token = _idToken
+    return CompletableFuture.completedFuture(
+      if (token == null) JBAccountInfoService.AuthRequired.INSTANCE else JBAccountInfoService.AccessTokenResult.AccessToken(token)
+    )
+  }
+
   override fun startLoginSession(loginMode: JBAccountInfoService.LoginMode, authProviderId: String?, clientMetadata: Map<String, String>): JBAccountInfoService.LoginSession {
     return object : JBAccountInfoService.LoginSession {
       override fun close() {
