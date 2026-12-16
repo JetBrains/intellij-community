@@ -132,7 +132,6 @@ internal class EditorViewSnapshotTextLayoutTest {
       fontRenderContext = FONT_RENDER_CONTEXT,
       document = DocumentText.createText(""),
       highlighter = EmptyEditorHighlighter(TextAttributes()),
-      bidiTextFoundCallback = {},
       tabSize = 4,
       rtlEnabled = false,
       caretInsideTabs = false,

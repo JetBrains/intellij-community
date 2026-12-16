@@ -86,7 +86,7 @@ final class TextLayoutCache implements Disposable {
     checkDisposed();
     if (viewSnapshot.document() != myDocumentText) {
       reportDocumentMismatch();
-      return DocumentLineLayout.create(viewSnapshot, line, false);
+      return newLineLayout(viewSnapshot, line, false);
     }
     if (line >= myLines.lineCount()) {
       LOG.error(
@@ -106,8 +106,24 @@ final class TextLayoutCache implements Disposable {
     int line,
     boolean skipBidiLayout
   ) {
-    DocumentLineLayout layout = DocumentLineLayout.create(viewSnapshot, line, skipBidiLayout);
+    DocumentLineLayout layout = newLineLayout(viewSnapshot, line, skipBidiLayout);
     myLines.set(line, layout);
+    return layout;
+  }
+
+  /**
+   * Creates the layout of the logical line {@code line} of the document text of {@code viewSnapshot}.
+   * The editor hears about a line that needs bidi runs.
+   */
+  private DocumentLineLayout newLineLayout(
+    EditorViewSnapshot viewSnapshot,
+    int line,
+    boolean skipBidiLayout
+  ) {
+    DocumentLineLayout layout = DocumentLineLayout.create(viewSnapshot, line, skipBidiLayout);
+    if (layout.hasBidiText()) {
+      myView.getEditor().bidiTextFound();
+    }
     return layout;
   }
 

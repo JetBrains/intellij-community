@@ -20,6 +20,11 @@ import java.util.function.Consumer;
  * for required Chunks.
  */
 sealed abstract class DocumentLineLayout implements DocumentLineState permits SingleChunkLayout, MultiChunkLayout {
+  private final boolean bidiText;
+
+  DocumentLineLayout(boolean bidiText) {
+    this.bidiText = bidiText;
+  }
 
   /**
    * Creates the layout of a logical line of the document text of {@code viewSnapshot}.
@@ -31,8 +36,27 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
     int line,
     boolean skipBidiLayout
   ) {
-    List<LineBidiRun> runs = createRunsForDocumentLine(viewSnapshot, line, skipBidiLayout);
-    return createLayout(runs, viewSnapshot, line);
+    DocumentText document = viewSnapshot.document();
+    int lineStartOffset = document.lineStartOffset(line);
+    int lineEndOffset = document.lineEndOffset(line);
+    if (lineEndOffset <= lineStartOffset) {
+      return createLayout(Collections.emptyList(), viewSnapshot, line, false);
+    }
+    if (skipBidiLayout) {
+      List<LineBidiRun> runs = Collections.singletonList(new LineBidiRun(lineEndOffset - lineStartOffset));
+      return createLayout(runs, viewSnapshot, line, false);
+    }
+    char[] chars = CharArrayUtil.fromSequence(document.chars(), lineStartOffset, lineEndOffset);
+    boolean bidiText = BidiRunUtil.needsBidiRuns(viewSnapshot, chars);
+    List<LineBidiRun> runs = BidiRunUtil.createRuns(viewSnapshot, chars, lineStartOffset, bidiText);
+    return createLayout(runs, viewSnapshot, line, bidiText);
+  }
+
+  /**
+   * Tells whether the text of the line needs bidi runs, see {@link BidiRunUtil#needsBidiRuns}.
+   */
+  boolean hasBidiText() {
+    return bidiText;
   }
 
   abstract void forEachChunk(@NotNull Consumer<? super LineChunk> action);
@@ -98,40 +122,23 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
     return new VisualOrderIterator(cache, viewSnapshot, line, startOffset, startVisualColumn, startX, runs);
   }
 
-  private static List<LineBidiRun> createRunsForDocumentLine(
-    @NotNull EditorViewSnapshot viewSnapshot,
-    int line,
-    boolean skipBidiLayout
-  ) {
-    DocumentText document = viewSnapshot.document();
-    int lineStartOffset = document.lineStartOffset(line);
-    int lineEndOffset = document.lineEndOffset(line);
-    if (lineEndOffset <= lineStartOffset) {
-      return Collections.emptyList();
-    }
-    if (skipBidiLayout) {
-      return Collections.singletonList(new LineBidiRun(lineEndOffset - lineStartOffset));
-    }
-    char[] chars = CharArrayUtil.fromSequence(document.chars(), lineStartOffset, lineEndOffset);
-    return BidiRunUtil.createRuns(viewSnapshot, chars, lineStartOffset);
-  }
-
   /**
    * Creates the layout of the runs of a document line.
-   * {@code viewSnapshot} gives the logical column at the end of a run.
+   * {@code viewSnapshot} gives the logical column at the end of a run. {@code bidiText} is the value of {@link #hasBidiText}.
    */
   private static @NotNull DocumentLineLayout createLayout(
     @NotNull List<LineBidiRun> runs,
     @NotNull EditorViewSnapshot viewSnapshot,
-    int line
+    int line,
+    boolean bidiText
   ) {
     if (runs.isEmpty()) {
-      return new SingleChunkLayout(null);
+      return new SingleChunkLayout(null, bidiText);
     }
     if (runs.size() == 1) {
       LineBidiRun run = runs.getFirst();
       if (run.isSingle()) {
-        return new SingleChunkLayout(run.getFirstChunk());
+        return new SingleChunkLayout(run.getFirstChunk(), bidiText);
       }
     }
     LineBidiRun[] runArray = new LineBidiRun[runs.size()];
@@ -149,7 +156,7 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
       }
       runArray[i] = run;
     }
-    return new MultiChunkLayout(runArray);
+    return new MultiChunkLayout(runArray, bidiText);
   }
 
   // runs are supposed to be in logical order initially

@@ -8,7 +8,8 @@ import java.util.function.Consumer;
 final class MultiChunkLayout extends DocumentLineLayout {
   private final LineBidiRun[] runsInLogicalOrder;
 
-  MultiChunkLayout(LineBidiRun @NotNull [] runsInLogicalOrder) {
+  MultiChunkLayout(LineBidiRun @NotNull [] runsInLogicalOrder, boolean bidiText) {
+    super(bidiText);
     this.runsInLogicalOrder = runsInLogicalOrder;
   }
 

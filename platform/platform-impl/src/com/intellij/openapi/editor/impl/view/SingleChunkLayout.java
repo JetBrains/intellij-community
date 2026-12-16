@@ -10,7 +10,8 @@ import java.util.function.Consumer;
 final class SingleChunkLayout extends DocumentLineLayout {
   private final @Nullable LineChunk chunk;
 
-  SingleChunkLayout(@Nullable LineChunk chunk) {
+  SingleChunkLayout(@Nullable LineChunk chunk, boolean bidiText) {
+    super(bidiText);
     this.chunk = chunk;
   }
 

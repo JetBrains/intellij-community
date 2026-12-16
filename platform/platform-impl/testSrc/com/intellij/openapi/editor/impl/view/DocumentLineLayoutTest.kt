@@ -20,14 +20,13 @@ private const val RTL_LINE = "a \u05d0\u05d1 b"
 @TestApplication
 internal class DocumentLineLayoutTest {
   @Test
-  fun `a line with RTL text runs the bidi text callback of the snapshot`() {
-    var callbackRuns = 0
-    val viewSnapshot = viewSnapshotOf("x\n$RTL_LINE", rtlEnabled = true, bidiTextFoundCallback = { callbackRuns++ })
+  fun `a line with RTL text needs bidi runs`() {
+    val viewSnapshot = viewSnapshotOf("x\n$RTL_LINE", rtlEnabled = true)
 
     val layout = DocumentLineLayout.create(viewSnapshot, 1, false)
 
     assertFalse(layout.isLtr)
-    assertEquals(1, callbackRuns)
+    assertTrue(layout.hasBidiText())
   }
 
   @Test
@@ -42,14 +41,13 @@ internal class DocumentLineLayoutTest {
   }
 
   @Test
-  fun `with RTL disabled, a line with RTL text is left to right and the callback does not run`() {
-    var callbackRuns = 0
-    val viewSnapshot = viewSnapshotOf(RTL_LINE, rtlEnabled = false, bidiTextFoundCallback = { callbackRuns++ })
+  fun `with RTL disabled, a line with RTL text is left to right and needs no bidi runs`() {
+    val viewSnapshot = viewSnapshotOf(RTL_LINE, rtlEnabled = false)
 
     val layout = DocumentLineLayout.create(viewSnapshot, 0, false)
 
     assertTrue(layout.isLtr)
-    assertEquals(0, callbackRuns)
+    assertFalse(layout.hasBidiText())
   }
 }
 
@@ -57,13 +55,11 @@ private fun viewSnapshotOf(
   text: String,
   rtlEnabled: Boolean,
   highlighter: EditorHighlighter = RecordingHighlighter(text),
-  bidiTextFoundCallback: Runnable = Runnable {},
 ): EditorViewSnapshot {
   return EditorViewSnapshot(
     fontRenderContext = FontRenderContext(null, false, false),
     document = DocumentText.createText(text),
     highlighter = highlighter,
-    bidiTextFoundCallback = bidiTextFoundCallback,
     tabSize = 4,
     rtlEnabled = rtlEnabled,
     caretInsideTabs = false,

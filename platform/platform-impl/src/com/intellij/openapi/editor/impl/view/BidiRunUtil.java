@@ -24,18 +24,26 @@ final class BidiRunUtil {
   private static final String WHITESPACE_CHARS = " \t";
 
   /**
-   * Splits the text into bidi runs. When {@code viewSnapshot} has RTL disabled, the text is one left-to-right run.
+   * Tells whether the text needs bidi runs: {@code viewSnapshot} has RTL enabled, and the text needs the bidi algorithm.
+   */
+  static boolean needsBidiRuns(EditorViewSnapshot viewSnapshot, char[] chars) {
+    return viewSnapshot.rtlEnabled() && Bidi.requiresBidi(chars, 0, chars.length);
+  }
+
+  /**
+   * Splits the text into bidi runs. Without {@code bidi}, the text is one left-to-right run.
+   * Give the result of {@link #needsBidiRuns} as {@code bidi}.
    * A negative {@code startOffsetInEditor} marks a text outside the document.
    * For a text of the document, the method reads the tokens of the snapshot highlighter.
-   * When RTL is enabled and the text needs bidi runs, the method runs the bidi text callback of the snapshot.
    */
   static List<LineBidiRun> createRuns(
     @NotNull EditorViewSnapshot viewSnapshot,
     char @NotNull [] chars,
-    int startOffsetInEditor
+    int startOffsetInEditor,
+    boolean bidi
   ) {
     int textLength = chars.length;
-    if (viewSnapshot.rtlEnabled() && Bidi.requiresBidi(chars, 0, textLength)) {
+    if (bidi) {
       return createRunsBidi(viewSnapshot, chars, startOffsetInEditor, textLength);
     }
     return Collections.singletonList(new LineBidiRun(textLength));
@@ -47,7 +55,6 @@ final class BidiRunUtil {
     int startOffsetInEditor,
     int textLength
   ) {
-    viewSnapshot.bidiTextFoundCallback().run();
     int flags = viewSnapshot.bidiFlags();
 
     List<LineBidiRun> runs = new ArrayList<>();

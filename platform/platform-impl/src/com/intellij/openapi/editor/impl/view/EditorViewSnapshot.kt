@@ -33,7 +33,6 @@ internal data class EditorViewSnapshot private constructor(
   private val textLayoutInputs: TextLayoutInputs,
   private val logicalPositions: LogicalPositionIndex,
   private val highlighter: EditorHighlighter,
-  private val bidiTextFoundCallback: Runnable,
   private val lineRooms: LineRooms,
 ) {
   init {
@@ -44,7 +43,6 @@ internal data class EditorViewSnapshot private constructor(
     fontRenderContext: FontRenderContext,
     document: DocumentText,
     highlighter: EditorHighlighter,
-    bidiTextFoundCallback: Runnable,
     tabSize: Int,
     rtlEnabled: Boolean,
     caretInsideTabs: Boolean,
@@ -73,7 +71,6 @@ internal data class EditorViewSnapshot private constructor(
     ),
     logicalPositions = LogicalPositionIndex(document, tabSize),
     highlighter = highlighter,
-    bidiTextFoundCallback = bidiTextFoundCallback,
     lineRooms = LineRooms.NONE,
   )
 
@@ -103,11 +100,6 @@ internal data class EditorViewSnapshot private constructor(
    * The highlighter itself is not a snapshot. It follows the changes of the document.
    */
   fun highlighter(): EditorHighlighter = highlighter
-
-  /**
-   * Returns the callback that tells the editor about bidirectional text in its document.
-   */
-  fun bidiTextFoundCallback(): Runnable = bidiTextFoundCallback
 
   /**
    * Returns the headroom and the footroom of the tall lines.

@@ -53,7 +53,6 @@ internal class EditorViewSnapshotMetricsTest {
       fontRenderContext = FontRenderContext(null, false, false),
       document = DocumentText.createText(""),
       highlighter = EmptyEditorHighlighter(TextAttributes()),
-      bidiTextFoundCallback = {},
       tabSize = 4,
       rtlEnabled = false,
       caretInsideTabs = false,
