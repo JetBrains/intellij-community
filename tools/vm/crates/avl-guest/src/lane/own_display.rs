@@ -36,28 +36,32 @@ const READY_TIMEOUT: Duration = Duration::from_mins(1);
 const STOP_GRACE: Duration = Duration::from_secs(5);
 /// How often [`stop`] asks whether a program ended.
 const STOP_POLL: Duration = Duration::from_millis(50);
-/// Where lane-run looks for Xvfb after the PATH. A Bazel test can have a PATH without it.
-const FALLBACK_DIRS: [&str; 2] = ["/usr/bin", "/usr/local/bin"];
+/// Where lane-run looks for a program of the host after the PATH. A Bazel test can have a PATH without it.
+pub(crate) const FALLBACK_DIRS: [&str; 2] = ["/usr/bin", "/usr/local/bin"];
 /// The directory of the run directory that holds the log of Xvfb.
 pub(crate) const DISPLAY_DIR: &str = "display";
 
-/// The Xvfb of a run whose build owns the screen `build_display`: the first one on `path`, the PATH of the host, then in
-/// [`FALLBACK_DIRS`]. `is_program` tells a file that this process may run. Without one, the answer is the warning that
-/// the run records the display of the build.
-pub(crate) fn find_xvfb(path: Option<&str>, build_display: &str, is_program: &dyn Fn(&Path) -> bool) -> Result<PathBuf, String> {
+/// The program `name` of the host: the first one on `path`, the PATH of the host, then in [`FALLBACK_DIRS`].
+/// `is_program` tells a file that this process may run.
+pub(crate) fn find_program(name: &str, path: Option<&str>, is_program: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
     path.iter()
         .flat_map(std::env::split_paths)
         .filter(|dir| !dir.as_os_str().is_empty())
         .chain(FALLBACK_DIRS.iter().map(PathBuf::from))
-        .map(|dir| dir.join(XVFB_PROCESS))
+        .map(|dir| dir.join(name))
         .find(|candidate| is_program(candidate))
-        .ok_or_else(|| {
-            format!(
-                "WARN: lane-run records the display {build_display} of the build, with the desktop of the host: \
-                 {XVFB_PROCESS} is not on the PATH nor in {}, and the display of the run needs it (IJAI-4779)",
-                FALLBACK_DIRS.join(", ")
-            )
-        })
+}
+
+/// The Xvfb of a run whose build owns the screen `build_display`, as [`find_program`] finds it. Without one, the answer
+/// is the warning that the run records the display of the build.
+pub(crate) fn find_xvfb(path: Option<&str>, build_display: &str, is_program: &dyn Fn(&Path) -> bool) -> Result<PathBuf, String> {
+    find_program(XVFB_PROCESS, path, is_program).ok_or_else(|| {
+        format!(
+            "WARN: lane-run records the display {build_display} of the build, with the desktop of the host: \
+             {XVFB_PROCESS} is not on the PATH nor in {}, and the display of the run needs it (IJAI-4779)",
+            FALLBACK_DIRS.join(", ")
+        )
+    })
 }
 
 /// The TeamCity message of the warning `note`, so the build log shows a run that records the desktop of the host.

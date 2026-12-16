@@ -277,7 +277,7 @@ each start:
 
 | Part | Where it runs | What it does |
 | --- | --- | --- |
-| The Docker part | the controller | Starts the remote container. Reads its address, its public host key and the private key of its client. Sends them to the lane daemon in the run request. |
+| The Docker part | the controller, or `lane-run` on a host without a controller | Starts the remote container. Reads its address, its public host key and the private key of its client. Sends them to the lane daemon in the run request. |
 | The client part | the guest agent, on the machine of the IDE | Writes the access into the context of the IDE. Logs into the remote container. Names the remote container for the IDE. |
 
 The client part writes into the context of each IDE that it launches or reuses, and nowhere else. The directory
@@ -303,8 +303,30 @@ scenario, and the run counts the scenario as skipped.
 The remote container lives with the container of its worker. A stop of the worker stops it. A removal of the container
 of the worker removes it too: a recreate, `pool gc` and `pool recycle`. A run without the flag leaves it as it is.
 Only the Docker engine of the host has a remote container. Apple `container` and every other backend refuse the flag
-with `unsupported_backend_operation`. A lane on TeamCity runs `lane-run` without a controller, so it has no remote
-container.
+with `unsupported_backend_operation`.
+
+A lane on TeamCity runs `lane-run` on the build agent, without a controller and without a worker. There `lane-run`
+does the Docker part itself, when the build passes `AIR_LANE_REMOTE_PROJECT=1` with `--test_env`. The lane IDE runs
+on the build agent, and the remote container runs on the Docker engine of the build agent:
+
+```bash
+./bazel.cmd test //plugins/air/tests/integration/ui:ui_lane_test --test_env=AIR_LANE_REMOTE_PROJECT=1
+```
+
+`lane-run` computes the same image tag as the controller, because both read the image files and the base pin from one
+module. It uses an image on the engine. Else it pulls
+`registry.jetbrains.team/p/ij/containers-public/air-ui-worker-remote:<digest>`, and builds the image when the registry
+does not hold the tag. It publishes no image, so publish a new tag from a developer host with `AIR_VM_DOCKER_PUSH=1`
+before the TeamCity build needs it. A build of the image on a TeamCity agent needs Docker Hub and the package mirrors
+of Ubuntu.
+
+The container of `lane-run` has the name `air-lane-remote-<8 hex digits>`, a digest of the path of the run directory.
+`lane-run` removes the container at its end. A run that the hard stop of its budget ended leaves its container, and
+so does a run that the host killed. The next run of the same run directory removes it, and a TeamCity build removes
+each container of that prefix in a step that always runs. Each engine command has a timeout, so an engine that stops
+answering is the refusal `lane_run_remote_project`.
+Only a Linux host routes to the network of the engine, so `lane-run` refuses the variable on every other host. Use
+`vm.cmd run --remote-project` there.
 
 One rule decides the engine, and no flag selects it
 ([the Lima engine is retired](../openspec/changes/archive/2026-11-18-the-docker-backend-runs-on-the-host-engine-or-apple-container/design.md)). When `DOCKER_BIN` or `DOCKER_HOST`

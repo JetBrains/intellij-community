@@ -460,6 +460,80 @@ fn lane_run_plan_only_writes_the_plan_and_launches_no_ide() {
         stderr.contains("lane_run_jvm_flag") && stderr.contains("unknown.property"),
         "{stdout}{stderr}"
     );
+
+    // A plan launches no IDE, so it starts no remote container: the variable of the remote project changes no plan, and
+    // the plan needs no Docker engine. A value that is no 1 and no 0 is a typo of the build, and also a plan refuses it.
+    let (runfiles, run_root) = (path(&runfiles), path(&run_root));
+    let remote_project = |value: &str| {
+        avl_testkit::answer(
+            agent_command()
+                .args(["lane-run", "--lane", "ui", "--plan-only", "--descriptor", &descriptor])
+                .args(["--runfiles-root", &runfiles, "--runtime-root", &run_root])
+                .env("AIR_LANE_REMOTE_PROJECT", value),
+        )
+    };
+    let (code, stdout, stderr) = remote_project("1");
+    assert_eq!(code, Some(0), "{stderr}");
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&stdout).unwrap(), whole);
+    let (code, stdout, stderr) = remote_project("maybe");
+    assert_ne!(code, Some(0), "{stdout}{stderr}");
+    assert!(
+        stderr.contains("lane_run_remote_project") && stderr.contains("maybe"),
+        "{stdout}{stderr}"
+    );
+}
+
+/// A run that asks for a remote project asks for its container before it launches an IDE. So a host that cannot give
+/// one is refused `lane_run_remote_project`, and the run directory gets no context of an IDE. Here the Docker CLI on
+/// the PATH fails each command. A Linux host is refused because its engine does not answer. Every other host is
+/// refused because only a Linux host routes to the network of the engine.
+#[test]
+fn lane_run_with_a_remote_project_is_refused_before_the_ide_on_a_host_without_an_engine() {
+    let root = tempfile::tempdir().unwrap();
+    let (runfiles, descriptor) = lane_runfiles(root.path());
+    let main = runfiles.join("_main");
+    put(
+        &main.join("documents.jar"),
+        &documents_jar(&[("rename-session", rename_session())]),
+        false,
+    );
+    put(&main.join("acp-fake-agent"), b"fake agent", true);
+    put(&main.join("genui-fixture-app.jar"), b"genui fixture app jar", false);
+    put(&main.join("dist/fingerprint.txt"), b"product-1", false);
+    let engine = root.path().join("engine");
+    put(&engine.join("docker"), b"#!/bin/sh\nexit 1\n", true);
+    let run_root = root.path().join("run");
+
+    let (code, stdout, stderr) = avl_testkit::answer(
+        agent_command()
+            .args(["lane-run", "--lane", "ui"])
+            .arg("--descriptor")
+            .arg(&descriptor)
+            .arg("--runfiles-root")
+            .arg(&runfiles)
+            .arg("--runtime-root")
+            .arg(&run_root)
+            .env("AIR_LANE_REMOTE_PROJECT", "1")
+            .env("PATH", &engine)
+            // A worker names the run secrets directory, so the run does not probe the display of this host. Without
+            // the version of TeamCity the run starts no display of its own.
+            .env(avl_wire::daemon::RUN_SECRETS_VARIABLE, root.path().join("secrets"))
+            .env_remove("TEAMCITY_VERSION")
+            // The run result of this refusal is not a file of the Bazel test that runs this file.
+            .env_remove("XML_OUTPUT_FILE")
+            .env_remove("TEST_UNDECLARED_OUTPUTS_DIR"),
+    );
+
+    assert_ne!(code, Some(0), "{stdout}{stderr}");
+    assert!(stderr.contains("lane_run_remote_project"), "{stdout}{stderr}");
+    let reason = if cfg!(target_os = "linux") {
+        "the Docker engine of the host does not answer"
+    } else {
+        "on a Linux host only"
+    };
+    assert!(stderr.contains(reason), "{stdout}{stderr}");
+    let contexts = std::fs::read_dir(run_root.join("ide")).map_or(0, Iterator::count);
+    assert_eq!(contexts, 0, "the refused run launched an IDE");
 }
 
 /// `lane-run` writes its run stream on standard output from the run thread and from the watchdog thread. The agent held

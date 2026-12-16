@@ -24,8 +24,8 @@ guest agent makes the access usable for the IDE.**
 
 1. **The access has a Docker part and a client part.** The Docker part needs the engine: it starts the remote
    container and reads its address and its keys. The client part needs the machine of the IDE: it writes the files
-   that the IDE reads. So a second owner of the container needs the Docker part alone. The Docker part is in
-   [remote.rs](../../../../crates/avl-vm/src/worker/docker/remote.rs), and the client part is in
+   that the IDE reads. So a second owner of the container needs the Docker part alone. The Docker part of the
+   controller is in [remote.rs](../../../../crates/avl-vm/src/worker/docker/remote.rs), and the client part is in
    [remote.rs](../../../../crates/avl-guest/src/lane/context/remote.rs).
 2. **The access travels in the run request.** The lane daemon gets the access with each run, as it gets the lane
    inputs. A file that the controller writes into the worker needs a second writer on TeamCity. A field needs none.
@@ -88,8 +88,9 @@ guest agent makes the access usable for the IDE.**
 - A worker of the first version keeps `/etc/air-remote-container.json` and the SSH files of its home. Nothing reads
   them, and a removal of the container removes them.
 - A remote container of the first version has an image of another tag. So the controller makes that container again.
-- `lane-run` sends no access yet. A later change gives it the Docker part, and the two programs then share that
-  code.
+- `lane-run` does the Docker part on a host without a controller
+  ([`lane-run` starts the remote container of its run](../2026-12-16-lane-run-starts-the-remote-container-of-its-run-on-the-engine-of-its-host/design.md)).
+  The two programs share the image and the commands of that part.
 - With `AIR_VM_DOCKER_PUSH` each iteration with the flag builds and publishes the image of the remote container
   again.
 - The tests prove that `ssh` reads the configuration through the launcher. Only a run on a Docker worker proves that

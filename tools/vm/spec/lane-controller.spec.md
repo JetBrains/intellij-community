@@ -37,6 +37,7 @@ targets:
   - ../crates/avl-guest/src/lane/watchdog.rs
   - ../crates/avl-guest/src/lane/stream.rs
   - ../crates/avl-guest/src/lane/build_log.rs
+  - ../crates/avl-guest/src/lane/remote_project.rs
   - ../crates/avl-guest/src/lane/ide/restart.rs
   - ../crates/avl-guest/src/lane/context/options/*.xml
   - ../crates/avl-guest/src/supervisor/thread_dump.rs
@@ -1805,6 +1806,53 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-guest/src/lane/window_manager/tests.rs (`a_raise_moves_the_window_to_the_top_of_the_stack`)
   [@test] ../crates/avl-guest/src/supervisor/supervise/tests.rs (`the_context_environment_is_the_layout_and_the_allowlist`)
 
+- With `AIR_LANE_REMOTE_PROJECT=1`, `lane-run` starts a remote container of its own after the probe. The container
+  runs on the Docker engine of the host. A TeamCity build passes the variable with `--test_env`. A run without the
+  variable, with an empty value or with `0` has no remote container. Another value is refused
+  `lane_run_remote_project`. `lane-run` sends the access to the container in `remoteContainer` of its run request,
+  as a controller does. Under `--plan-only` it starts no container.
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`only_the_value_1_of_the_variable_asks_for_the_remote_container`)
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`a_run_on_an_engine_with_the_image_starts_the_container_and_reads_its_access`)
+  [@test] ../crates/avl-guest/tests/cli.rs (`lane_run_plan_only_writes_the_plan_and_launches_no_ide`)
+  [@test] ../crates/avl-guest/tests/cli.rs (`lane_run_with_a_remote_project_is_refused_before_the_ide_on_a_host_without_an_engine`)
+
+- `lane-run` takes the image of the remote container with the tag of the controller. An image on the engine is
+  used. Else `lane-run` pulls the image from the default registry path by its tag. It builds the image when the pull
+  fails, or when the pulled image does not say the digest of the tag. It removes such a pulled image from the
+  engine. A build that fails is refused `lane_run_remote_project`. `lane-run` publishes no image.
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`an_image_that_the_engine_lacks_is_pulled_and_checked_against_its_tag`)
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`a_pulled_image_of_another_revision_is_removed_and_the_image_is_built`)
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`a_failed_pull_is_a_build_and_a_failed_build_is_the_refusal`)
+
+- The name of the container is `air-lane-remote-` and eight hex digits of a digest of the path of the run directory.
+  `lane-run` first removes a container of that name, which an earlier run of the directory left. It creates the
+  container with the create arguments of the controller. A container that does not start, or that has no network
+  address, is removed and refused `lane_run_remote_project`. So is a container that made no keys within 30 s. The
+  log of the run then shows the last 50 lines of the log of that container.
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`the_name_of_the_container_is_of_the_run_directory`)
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`a_container_that_an_earlier_run_left_is_removed_before_the_new_one`)
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`the_run_waits_for_the_keys_and_refuses_a_container_that_makes_none`)
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`a_container_that_does_not_start_or_has_no_address_is_removed_and_refused`)
+
+- `lane-run` removes its remote container when it ends. A run that the hard stop of its budget ends leaves its
+  container, and so does a run that the host kills. The next run of the run directory removes that container.
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`the_end_of_the_run_removes_the_container`)
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`a_container_that_an_earlier_run_left_is_removed_before_the_new_one`)
+
+- Each engine command of `lane-run` has a timeout. The pull has 10 minutes, the build has 20 minutes, and every
+  other command has at most 2 minutes. A command that runs longer is killed, and the run is refused
+  `lane_run_remote_project`. The first command asks the engine for its version, so a host without a running engine
+  is refused before the image.
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`an_engine_that_does_not_answer_is_refused_before_the_image`)
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`a_run_on_an_engine_with_the_image_starts_the_container_and_reads_its_access`)
+  [@test] ../crates/avl-guest/src/step.rs (`a_step_with_a_timeout_answers_in_time_and_a_slow_command_is_killed`)
+
+- Only `lane-run` on a Linux host starts a remote container, because only that host routes to the network of the
+  engine. Another host is refused `lane_run_remote_project`, and the refusal names `run --remote-project`. A host
+  without the Docker CLI is refused too. `lane-run` looks for it on the `PATH`, then in `/usr/bin` and
+  `/usr/local/bin`.
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`a_host_that_is_not_linux_or_has_no_docker_is_refused`)
+
 - The budget of a `lane-run` is the smaller of `--run-budget-sec` and `$TEST_TIMEOUT` of a Bazel test, less a
   teardown reserve of 180 s. A run that names neither has no budget. A `$TEST_TIMEOUT` that is no whole number is
   refused with `lane_run_budget`, and so is a budget that the reserve leaves nothing of. The rule `air_lane_test` passes
@@ -2135,6 +2183,7 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
 
 - The private key of the client appears in no text that the controller or the guest agent prints.
   [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_debug_text_of_an_access_leaves_the_client_key_out`)
+  [@test] ../crates/avl-guest/src/lane/remote_project/tests.rs (`the_keys_reach_no_log_no_note_and_no_refusal`)
 
 - For a run with an access, the guest agent writes the SSH files of the access. It writes them into the context of
   each IDE that it launches or reuses. The files are the private key, a `known_hosts` file with the host key at the

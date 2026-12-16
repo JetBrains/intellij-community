@@ -12,8 +12,9 @@
 //! [`super::evidence`] states. On a TeamCity build that names a build log file, the run shows in the build log while it
 //! goes on, as [`super::build_log`] states. [`VIDEO_VARIABLE`] can keep the video of a scenario that did not pass only,
 //! as [`video_retention`] states. A TeamCity build on Linux lets the recorder read the screen, and the run then starts an
-//! X display of its own, as [`super::own_display`] states. Each failed scenario of the lane IDE runs once more at the
-//! end of the suites of the lane IDE, as [`super::rerun`] states.
+//! X display of its own, as [`super::own_display`] states. A run that asks for a remote project starts the remote
+//! container of the run, as [`super::remote_project`] states. Each failed scenario of the lane IDE runs once more at
+//! the end of the suites of the lane IDE, as [`super::rerun`] states.
 //!
 //! With `--plan-only` it stops before the IDE: it stages the inputs and selects the documents as a run does, and it
 //! writes the [`RunPlan`] on standard output. So a host proves a lane rule and its runfiles without a lane IDE.
@@ -46,6 +47,7 @@ use super::own_display;
 use super::package::sha256_hex;
 use super::performance;
 use super::program::RunOrder;
+use super::remote_project;
 use super::rerun;
 use super::run_result::{self, RunEnd};
 use super::split::{RunnerSplit, SeasonDurations};
@@ -315,6 +317,7 @@ fn run_lane(args: &LaneRunArgs, variable: &dyn Fn(&str) -> Option<String>) -> Re
     let rerun = rerun::from_environment(variable)?;
     refuse_shards(variable)?;
     let keep_video = video_retention(variable)?;
+    let remote_project = remote_project::asked(variable)?;
     // A plan launches no IDE, so it spends no budget.
     let budget = if args.plan_only { None } else { run_budget(args, variable)? };
     let root = runtime_root(args, variable)?;
@@ -371,6 +374,15 @@ fn run_lane(args: &LaneRunArgs, variable: &dyn Fn(&str) -> Option<String>) -> Re
     if host_probe_applies(args, variable, cfg!(target_os = "linux")) {
         notes.extend(probe_host(&launch_inputs, variable)?);
     }
+    // Held to the end of the run: its drop removes the container. It is above the daemon, so a refusal after this line
+    // drops the daemon first. A plan launches no IDE, so it starts no container.
+    let remote_container = if remote_project && !args.plan_only {
+        let (container, note) = remote_project::take(&root, variable("PATH").as_deref(), cfg!(target_os = "linux"))?;
+        notes.push(note);
+        Some(container)
+    } else {
+        None
+    };
     let daemon = channel::boot(&daemon_args, launch_inputs, variable)?;
     let runfile = |file: &RuntimeFile| runtime::runtime_file_path(&runfiles_root, file);
     let lane_inputs = LaneInputs {
@@ -409,8 +421,7 @@ fn run_lane(args: &LaneRunArgs, variable: &dyn Fn(&str) -> Option<String>) -> Re
         lane_inputs: Some(lane_inputs),
         lane_classes: Vec::new(),
         session_logs: session_logs(&daemon, &root, variable)?,
-        // A `lane-run` starts no remote container.
-        remote_container: None,
+        remote_container: remote_container.as_ref().map(|container| container.access().clone()),
     };
     if args.plan_only {
         let plan = plan(&daemon, &request, &split, &notes)?;
