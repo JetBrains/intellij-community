@@ -13,24 +13,22 @@ import com.intellij.refactoring.rename.inplace.VariableInplaceRenameHandler
 import com.intellij.refactoring.rename.inplace.VariableInplaceRenamer
 import org.jetbrains.kotlin.idea.base.psi.isNameBased
 import org.jetbrains.kotlin.idea.base.psi.unquoteKotlinIdentifier
-import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
 import org.jetbrains.kotlin.psi.KtImportAlias
 import org.jetbrains.kotlin.psi.KtLabeledExpression
 import org.jetbrains.kotlin.psi.KtParameter
 
-open class KotlinVariableInplaceRenameHandler : VariableInplaceRenameHandler() {
-    companion object {
-        fun isInplaceRenameAvailable(element: PsiElement): Boolean {
-            return when (element) {
-                is KtDestructuringDeclarationEntry -> !element.isNameBased() || element.initializer != null
-                is KtParameter -> element.isLoopParameter || element.isCatchParameter || element.isLambdaParameter
-                is KtLabeledExpression, is KtImportAlias -> true
-                else -> false
-            }
-        }
+/** Whether the inline rename of [KotlinVariableInplaceRenameHandler] can start on [element]. */
+internal fun isVariableInplaceRenameAvailable(element: PsiElement): Boolean {
+    return when (element) {
+        is KtDestructuringDeclarationEntry -> !element.isNameBased() || element.initializer != null
+        is KtParameter -> element.isLoopParameter || element.isCatchParameter || element.isLambdaParameter
+        is KtLabeledExpression, is KtImportAlias -> true
+        else -> false
     }
+}
 
+open class KotlinVariableInplaceRenameHandler : VariableInplaceRenameHandler() {
     protected open class RenamerImpl : VariableInplaceRenamer {
         constructor(elementToRename: PsiNamedElement, editor: Editor) : super(elementToRename, editor)
         constructor(
@@ -63,5 +61,5 @@ open class KotlinVariableInplaceRenameHandler : VariableInplaceRenameHandler() {
     }
 
     public override fun isAvailable(element: PsiElement?, editor: Editor, file: PsiFile) =
-        editor.settings.isVariableInplaceRenameEnabled && element != null && isInplaceRenameAvailable(element)
+        editor.settings.isVariableInplaceRenameEnabled && element != null && isVariableInplaceRenameAvailable(element)
 }

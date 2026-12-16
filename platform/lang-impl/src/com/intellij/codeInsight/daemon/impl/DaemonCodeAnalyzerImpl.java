@@ -587,6 +587,15 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     return myUpdateByTimerEnabled && myDisableCount.get() == 0;
   }
 
+  /**
+   * Whether a caller of {@link #disableUpdateByTimer} holds the daemon, such as a live template or a modal dialog.
+   * Unlike {@link #isUpdateByTimerEnabled}, it ignores {@link #setUpdateByTimerEnabled}, which the test mode calls.
+   */
+  @ApiStatus.Internal
+  public boolean isUpdateByTimerSuspended() {
+    return myDisableCount.get() > 0;
+  }
+
   @Override
   public void setImportHintsEnabled(@NotNull PsiFile psiFile, boolean value) {
     assertFileFromMyProject(psiFile.getProject(), psiFile);

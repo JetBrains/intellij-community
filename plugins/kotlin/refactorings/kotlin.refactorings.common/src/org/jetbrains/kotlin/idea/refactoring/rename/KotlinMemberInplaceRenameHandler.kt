@@ -62,12 +62,6 @@ class KotlinMemberInplaceRenameHandler : MemberInplaceRenameHandler() {
         }
     }
 
-    private fun PsiElement.substitute(): PsiElement {
-        if (this is KtPrimaryConstructor) return getContainingClassOrObject()
-        if (this is KtNameReferenceExpression) return mainReference.resolve() ?: this
-        return this
-    }
-
     override fun doRename(elementToRename: PsiElement,
                           editor: Editor,
                           dataContext: DataContext?): InplaceRefactoring? {
@@ -94,13 +88,30 @@ class KotlinMemberInplaceRenameHandler : MemberInplaceRenameHandler() {
 
     override fun isAvailable(element: PsiElement?, editor: Editor, file: PsiFile): Boolean {
         if (!editor.settings.isVariableInplaceRenameEnabled) return false
-        val currentElement = element?.substitute()?.unwrapped as? KtNamedDeclaration ?: return false
-        if (element is KtLightElement<*, *> && element is PsiNamedElement && element.name != currentElement.name) return false
-        val elementAtCaret = file.findElementAt(editor.caretModel.offset)
-        val thisExpression = PsiTreeUtil.getParentOfType(elementAtCaret, KtThisExpression::class.java)
-        if (thisExpression != null && PsiTreeUtil.isAncestor(thisExpression.instanceReference, elementAtCaret!!, false)) {
-            return false
-        }
-        return currentElement.nameIdentifier != null && !KotlinVariableInplaceRenameHandler.isInplaceRenameAvailable(currentElement)
+        return isMemberInplaceRenameAvailable(element, file.findElementAt(editor.caretModel.offset))
     }
+}
+
+/**
+ * Whether the inline rename of [KotlinMemberInplaceRenameHandler] can start on [element]. A variable that
+ * [KotlinVariableInplaceRenameHandler] renames is not a member.
+ *
+ * For example, in `this@Outer` the label allows the rename of the class `Outer`, and the keyword `this` does not.
+ *
+ * @param elementAtCaret the element at the caret
+ */
+internal fun isMemberInplaceRenameAvailable(element: PsiElement?, elementAtCaret: PsiElement?): Boolean {
+    val currentElement = element?.substitute()?.unwrapped as? KtNamedDeclaration ?: return false
+    if (element is KtLightElement<*, *> && element is PsiNamedElement && element.name != currentElement.name) return false
+    val thisExpression = PsiTreeUtil.getParentOfType(elementAtCaret, KtThisExpression::class.java)
+    if (thisExpression != null && PsiTreeUtil.isAncestor(thisExpression.instanceReference, elementAtCaret!!, false)) {
+        return false
+    }
+    return currentElement.nameIdentifier != null && !isVariableInplaceRenameAvailable(currentElement)
+}
+
+private fun PsiElement.substitute(): PsiElement {
+    if (this is KtPrimaryConstructor) return getContainingClassOrObject()
+    if (this is KtNameReferenceExpression) return mainReference.resolve() ?: this
+    return this
 }

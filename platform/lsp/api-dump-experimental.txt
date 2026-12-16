@@ -103,3 +103,5 @@ c:com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport
 f:com.intellij.platform.lsp.util.Lsp4jUtilKt
 - *sf:applyTextEdits(com.intellij.openapi.editor.Document,java.util.List,kotlin.jvm.functions.Function2):Z
 - *bs:applyTextEdits$default(com.intellij.openapi.editor.Document,java.util.List,kotlin.jvm.functions.Function2,I,java.lang.Object):Z
+f:com.intellij.platform.lsp.util.LspRenameUtilKt
+- *sf:performLspRename(com.intellij.openapi.editor.Editor,com.intellij.platform.lsp.api.LspClient,kotlin.jvm.functions.Function1):V

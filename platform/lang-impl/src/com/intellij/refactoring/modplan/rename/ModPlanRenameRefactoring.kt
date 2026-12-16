@@ -34,7 +34,6 @@ import com.intellij.refactoring.modplan.ModPlanRefactoring
 import com.intellij.refactoring.modplan.ModPlanRenameableElement
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.rename.PsiElementRenameHandler
 import com.intellij.refactoring.rename.RenameProcessor
 import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo
@@ -114,7 +113,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     //   Sub.run, the user chooses the base method  -> the target is Worker.run
     //   Sub.run, the user chooses only this one    -> the target is Sub.run
     //   the owner gives null                       -> refused, NOT_APPLICABLE
-    return owner.substituteRequest(chainBuilder, subject, newName).andThen { afterRequested, substitution ->
+    return owner.substituteRequest(chainBuilder, subject).andThen { afterRequested, substitution ->
       if (substitution == null) {
         return@andThen endChainWithRefusedPlan(afterRequested, RefusedReason.NOT_APPLICABLE, subject)
       }
@@ -124,20 +123,35 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       val targetOwner = (if (target === subject) owner else findOwner(target))
                         ?: return@andThen endChainWithRefusedPlan(afterRequested, RefusedReason.NOT_SUPPORTED, subject)
       // The options of the rename are asked for the target, not for the requested element,
-      // and the owner of the target keeps the answers.
-      //   target Worker.run  -> "search in comments", "search for text occurrences", the renamers
-      val questions = createRenameQuestions(targetElement, targetOwner.searchStorage(target))
-      afterRequested.askAll(questions) { afterQuestions -> renameTarget(afterQuestions, subject, substitution, targetOwner) }
+      // and the owner of the target keeps the answers. With no new name, the new name of the target is asked with the search options,
+      // as the legacy rename dialog asks it after the substitution.
+      //   target Worker.run          -> "search in comments", "search for text occurrences", the renamers
+      //   target Worker.run, no name -> the same, and the new name of Worker.run first
+      val nameToAsk = if (newName.isEmpty()) (targetElement as? PsiNamedElement)?.name.orEmpty() else null
+      val questions = createRenameQuestions(targetElement, targetOwner.searchStorage(target), nameToAsk)
+      afterRequested.askAll(questions) { afterQuestions ->
+        // The caller gave the name, such as the inline rename after Enter or an LSP client. The name is the one of the requested element,
+        // and the substitution turns it into the name of the target. With no name from the caller, the form asked the name of the target.
+        //   getFirst renamed to getSecond, the target is the property first  -> second
+        val targetName = if (newName.isNotEmpty()) {
+          val subjectOldName = (subject.element() as? PsiNamedElement)?.name.orEmpty()
+          substitution.targetNameComputer.computeTargetName(subject, target, newName, subjectOldName)
+        }
+        else {
+          afterQuestions.request.optionValues().get(ModPlanRenameOptions.NEW_NAME)
+        }
+        renameTarget(afterQuestions, subject, target, targetName, targetOwner)
+      }
     }
   }
 
   private fun renameTarget(
     afterQuestions: ModPlanChainBuilder,
     subject: SymbolPointer,
-    substitution: Substitution,
+    target: SymbolPointer,
+    targetName: String,
     targetOwner: ModPlanRenameProvider,
   ): RenameChain {
-    val target = substitution.target
     // The target was checked before the questions, but PSI can change while the user answers.
     val targetElement = target.element() ?: return endChainWithRefusedPlan(afterQuestions, RefusedReason.NOT_APPLICABLE, subject)
     val optionValues = afterQuestions.request.optionValues()
@@ -149,15 +163,15 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     }
     // Nothing to rename: the plan is accepted with no edit, and no check, no preparation and no search runs.
     //   Foo -> Foo, no additional rename  -> an accepted plan with no edit
-    if (additionalRenames.subjects().isEmpty() && (targetElement as? PsiNamedElement)?.name == substitution.newName) {
-      return createUnchangedPlan(afterQuestions, target, substitution)
+    if (additionalRenames.subjects().isEmpty() && (targetElement as? PsiNamedElement)?.name == targetName) {
+      return createUnchangedPlan(afterQuestions, target, targetName)
     }
     // The refusals that need no search go before the preparation and the searches:
     // an element out of the project, a read-only one, a wrong name.
-    findRefusalOfTargetBeforeAnalysis(target, substitution.newName)?.let { refusal ->
+    findRefusalOfTargetBeforeAnalysis(target, targetName)?.let { refusal ->
       return afterQuestions.finish { refusal }
     }
-    val elements = ElementsForRename.of(target, substitution.newName).plus(additionalRenames)
+    val elements = ElementsForRename.of(target, targetName).plus(additionalRenames)
     val searches = ModPlanRenameSearches()
     // prepare, what every provider renames with the target.
     // the related renames, what the renamers add, with their questions.
@@ -174,15 +188,15 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
   private fun createUnchangedPlan(
     afterRequested: ModPlanChainBuilder,
     target: SymbolPointer,
-    substitution: Substitution,
+    targetName: String,
   ): ModPlanChain<ModPlanFinalStep<ModPlan>> {
     return afterRequested.finish { _ ->
       val element = target.element()
                     ?: return@finish ELEMENT_GONE_PLAN
       val commandName = RefactoringBundle.message("renaming.0.1.to.2", UsageViewUtil.getType(element),
-                                                  DescriptiveNameUtil.getDescriptiveName(element), substitution.newName)
+                                                  DescriptiveNameUtil.getDescriptiveName(element), targetName)
       ModPlan.createPlan(emptyList(), ModPlanConflicts.EMPTY, commandName, REFACTORING_ID, element, false, emptyList(),
-                         writeEventsForListeners(mapOf(element to substitution.newName), emptyList()))
+                         writeEventsForListeners(mapOf(element to targetName), emptyList()))
     }
   }
 
@@ -396,6 +410,8 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     /**
      * Builds the request of the rename of [target] to [newName].
      *
+     * @param newName the new name of [target]; empty to ask the new name of the target in the form of the search options, as the legacy
+     * rename dialog does
      * @param substitute whether the provider may rename another element instead of [target], such as the base method of an override, see
      * [ModPlanRenameOptions.SUBSTITUTE_TARGET]
      * @param searchScope where the rename searches the usages; null for the project
@@ -414,7 +430,8 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       searchScope: SearchScope? = null,
       additionalRenames: Map<PsiElement, String> = emptyMap(),
     ): ModPlanRequest {
-      var values = optionValues.with(ModPlanRenameOptions.NEW_NAME, newName)
+      // An empty name is not set, so the form of the new name is not answered.
+      var values = (if (newName.isEmpty()) optionValues else optionValues.with(ModPlanRenameOptions.NEW_NAME, newName))
         .with(ModPlanRenameOptions.SUBSTITUTE_TARGET, substitute)
       val subjects = arrayListOf(SymbolPointer.of(target))
       for ([additionalElement, additionalName] in additionalRenames) {
@@ -437,7 +454,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       val subject = request.subjects().first()
       val owner = findOwner(subject) ?: return null
       return ModPlanCommandInterpreter.interpretHeadless(request) { chainBuilder ->
-        owner.substituteRequest(chainBuilder, subject, "")
+        owner.substituteRequest(chainBuilder, subject)
           .andThen { afterSubstitution, substitution -> afterSubstitution.passValue(Optional.ofNullable(substitution?.target?.element())) }
       }.orElse(null)
     }

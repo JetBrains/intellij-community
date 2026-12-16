@@ -1115,11 +1115,13 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 *:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
 - a:analyze(com.intellij.model.SymbolPointer,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename,java.util.List):com.intellij.refactoring.modplan.ModPlanAnalysisResult
+- findInlineRenameRanges(com.intellij.model.SymbolPointer,com.intellij.psi.PsiFile):java.util.List
 - a:findUsages(com.intellij.model.SymbolPointer,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename,com.intellij.refactoring.modplan.ModPlanRequest):java.util.List
+- isInlineRenameAvailable(com.intellij.psi.PsiElement,com.intellij.psi.PsiElement):Z
 - a:isOwner(com.intellij.model.SymbolPointer):Z
 - prepare(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.model.SymbolPointer,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename):com.intellij.refactoring.modplan.ModPlanChain
 - searchStorage(com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.ModPlanQuestion$Storage
-- a:substituteRequest(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.model.SymbolPointer,java.lang.String):com.intellij.refactoring.modplan.ModPlanChain
+- a:substituteRequest(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.ModPlanChain
 *f:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename
 - sf:EMPTY:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename
 - elements():java.util.Map
@@ -1131,11 +1133,14 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - without(com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename
 *f:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$Substitution
 - java.lang.Record
-- <init>(com.intellij.model.SymbolPointer,java.lang.String):V
+- <init>(com.intellij.model.SymbolPointer):V
+- <init>(com.intellij.model.SymbolPointer,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$TargetNameComputer):V
 - f:equals(java.lang.Object):Z
 - f:hashCode():I
-- newName():java.lang.String
 - target():com.intellij.model.SymbolPointer
+- targetNameComputer():com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$TargetNameComputer
+*:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$TargetNameComputer
+- a:computeTargetName(com.intellij.model.SymbolPointer,com.intellij.model.SymbolPointer,java.lang.String,java.lang.String):java.lang.String
 *a:com.intellij.refactoring.modplan.rename.ModPlanRenameProviderBase
 - com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
 - <init>():V
@@ -1154,7 +1159,7 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - searchStorage(com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - p:shouldPrepareWith(com.intellij.model.SymbolPointer,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider):Z
 - p:substitute(com.intellij.psi.PsiElement,com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.psi.PsiElement
-- substituteRequest(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.model.SymbolPointer,java.lang.String):com.intellij.refactoring.modplan.ModPlanChain
+- substituteRequest(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.ModPlanChain
 *f:com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
 - com.intellij.refactoring.modplan.ModPlanRefactoring
 - *sf:Companion:com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring$Companion

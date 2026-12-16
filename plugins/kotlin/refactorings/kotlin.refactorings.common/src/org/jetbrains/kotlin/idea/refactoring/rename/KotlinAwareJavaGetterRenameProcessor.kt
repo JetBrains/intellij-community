@@ -428,19 +428,19 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
      * bean.getCount()      // start place in Java: getCount becomes hit
      * ```
      */
-    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
+    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer): ModPlanChain<Substitution?> {
         val property = when (val element = subject.element()) {
             is SyntheticPropertyWrapper -> element
             is PsiMethod -> ModPlanRenameOptions.findStartElement(chainBuilder.request)
                 ?.let { findSyntheticProperty(it.containingFile, it.textRange.startOffset) }
                 ?.takeIf { it.getter == element || it.setter == element }
             else -> null
-        } ?: return super.substituteRequest(chainBuilder, subject, newName)
-        return substituteJavaProperty(chainBuilder, property.getter, newName)
+        } ?: return super.substituteRequest(chainBuilder, subject)
+        return substituteJavaProperty(chainBuilder, property.getter)
     }
 
     /**
-     * The substitution of a rename of the Java property of [getter] that started in Kotlin: the getter gets the getter name of [newName].
+     * The substitution of a rename of the Java property of [getter] that started in Kotlin: the getter gets the getter name of the new name.
      * If the request substitutes, the question about the base method comes first, as in
      * [RenameJavaSyntheticPropertyHandler.Processor.substituteElementToRename]. Then the base method gets the name.
      * ```
@@ -448,7 +448,7 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
      * bean.count   // Kotlin, rename `count` to `hit`: HasCount.getCount, or Bean.getCount, is renamed to getHit
      * ```
      */
-    private fun substituteJavaProperty(chainBuilder: ModPlanChainBuilder, getter: PsiMethod, newName: String): ModPlanChain<Substitution?> {
+    private fun substituteJavaProperty(chainBuilder: ModPlanChainBuilder, getter: PsiMethod): ModPlanChain<Substitution?> {
         val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
         val getterPointer = SymbolPointer.of(getter)
         // The question about the base method, if the request substitutes, as the provider of the Java methods asks it. A method that
@@ -460,9 +460,6 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
         } else {
             emptyList()
         }
-        // The getter gets the getter name of the new name.
-        //   count renamed to hit  -> getHit
-        val getterName = JvmAbi.getterName(newName)
         return chainBuilder.askAll(questions) { afterBase ->
             val currentGetter = getterPointer.element() as? PsiMethod ?: return@askAll afterBase.passValue(null)
             // The answer decides: the base method, or the getter itself.
@@ -474,7 +471,10 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
             } else {
                 currentGetter
             } ?: return@askAll afterBase.passValue(null)
-            afterBase.passValue(Substitution(if (target == currentGetter) getterPointer else SymbolPointer.of(target), getterName))
+            // The getter gets the getter name of the new name.
+            //   count renamed to hit  -> getHit
+            val targetPointer = if (target == currentGetter) getterPointer else SymbolPointer.of(target)
+            afterBase.passValue(Substitution(targetPointer) { _, _, subjectNewName, _ -> JvmAbi.getterName(subjectNewName) })
         }
     }
 

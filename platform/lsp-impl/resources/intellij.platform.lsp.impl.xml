@@ -149,7 +149,7 @@
                                 implementation="com.intellij.platform.lsp.impl.features.selectWord.LspWordSelectionHandler"
                                 order="last"/>
 
-    <renameHandler implementation="com.intellij.platform.lsp.impl.features.rename.LspRenameHandler" order="last"/>
+    <renameHandler id="lspRenameHandler" implementation="com.intellij.platform.lsp.impl.features.rename.LspRenameHandler" order="last"/>
     <inlineActionHandler implementation="com.intellij.platform.lsp.impl.features.inline.LspInlineActionHandler" order="last"/>
     <lang.refactoringSupport language="" order="last"
                              implementationClass="com.intellij.platform.lsp.impl.features.extract.LspRefactoringSupportProvider$IntroduceVariable"/>

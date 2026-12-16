@@ -102,6 +102,14 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
     override fun isLegacyOnly(subject: SymbolPointer): Boolean = ForeignUsagesRenameProcessor.hasProcessors()
 
     /**
+     * The K2 `RefactoringSupportProvider` allows no inline rename: the IDE takes it from [KotlinMemberInplaceRenameHandler] and
+     * [KotlinVariableInplaceRenameHandler]. So this asks their checks.
+     */
+    override fun isInlineRenameAvailable(subject: PsiElement, nameContext: PsiElement?): Boolean {
+        return isVariableInplaceRenameAvailable(subject) || isMemberInplaceRenameAvailable(subject, nameContext)
+    }
+
+    /**
      * As the legacy rename: the question about a declaration that overrides another one and `substituteElementToRename`. The steps:
      * 1. a request that substitutes asks the question about the base declaration, see [createQuestionsBeforeSubstitute];
      * 2. the processor substitutes the element with the answer, see `substitute`;
@@ -119,7 +127,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
      * interface AP { var second: Int }
      * ```
      */
-    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
+    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer): ModPlanChain<Substitution?> {
         val element = subject.element() ?: return chainBuilder.passValue(null)
         val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
         // The question about the base declaration, if the request substitutes. A caller that has substituted already asks none.
@@ -137,16 +145,17 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
             } else {
                 answeredElement
             } ?: return@askAll afterBase.passValue(null)
-            val target = if (renamed == answeredElement) { subject } else { SymbolPointer.of(renamed) }
             // The new name of the target: the one of the subject, or for a light accessor the name of its property.
             //   Worker.run, target Runner.run                     -> execute
             //   getFirst -> getSecond, target the property first  -> second
-            val targetName = if (renamed == answeredElement) {
-                newName
+            val substitution = if (renamed == answeredElement) {
+                Substitution(subject)
             } else {
-                computeNameOrPropertyNameByAccessor(answeredElement, newName)
+                Substitution(SymbolPointer.of(renamed)) { renamedSubject, _, subjectNewName, _ ->
+                    renamedSubject.element()?.let { computeNameOrPropertyNameByAccessor(it, subjectNewName) } ?: subjectNewName
+                }
             }
-            afterBase.passValue(Substitution(target, targetName))
+            afterBase.passValue(substitution)
         }
     }
 
@@ -539,9 +548,9 @@ class ModPlanKotlinLightOriginRenameProvider : ModPlanRenameProvider {
      * The Kotlin declaration of the light element, with the new name of the subject. It does not read `SUBSTITUTE_TARGET`. The engine
      * renames the target, so the light element is not searched or written by this provider.
      */
-    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
+    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer): ModPlanChain<Substitution?> {
         val declaration = (subject.element() as? KtLightElement<*, *>)?.kotlinOrigin
-        return chainBuilder.passValue(declaration?.let { Substitution(SymbolPointer.of(it), newName) })
+        return chainBuilder.passValue(declaration?.let { Substitution(SymbolPointer.of(it)) })
     }
 
     /** Nothing: the provider of the Kotlin declaration, which is the target, searches the usages. */

@@ -74,7 +74,7 @@ class ModPlanRenameEngineTest {
   ) : ModPlanRenameProvider {
     override fun isOwner(subject: SymbolPointer): Boolean = subject.element()?.let(applicable) == true
 
-    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
+    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer): ModPlanChain<Substitution?> {
       val substitute = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
       return chainBuilder.ask(if (substitute) subject.element()?.let(targetQuestion) else null) { afterTarget ->
         val element = subject.element() ?: return@ask afterTarget.passValue(null)
@@ -87,7 +87,7 @@ class ModPlanRenameEngineTest {
           element
         }
         val target = if (renamed == element) { subject } else { SymbolPointer.of(renamed) }
-        afterTarget.askAll(questionsAfterTarget(renamed)) { afterQuestions -> afterQuestions.passValue(Substitution(target, newName)) }
+        afterTarget.askAll(questionsAfterTarget(renamed)) { afterQuestions -> afterQuestions.passValue(Substitution(target)) }
       }
     }
 
@@ -163,7 +163,7 @@ class ModPlanRenameEngineTest {
   private class AddingProvider(private val related: PsiElement) : ModPlanRenameProvider {
     override fun isOwner(subject: SymbolPointer): Boolean = false
 
-    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> =
+    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer): ModPlanChain<Substitution?> =
       throw AssertionError("substituteRequest of a provider that is not the owner")
 
     override fun prepare(
@@ -189,7 +189,7 @@ class ModPlanRenameEngineTest {
 
     override fun isLegacyOnly(subject: SymbolPointer): Boolean = true
 
-    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> =
+    override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer): ModPlanChain<Substitution?> =
       throw AssertionError("substituteRequest of a legacy only owner")
 
     override fun findUsages(subject: SymbolPointer, elementsForRename: ElementsForRename, request: ModPlanRequest): List<UsageInfo> =

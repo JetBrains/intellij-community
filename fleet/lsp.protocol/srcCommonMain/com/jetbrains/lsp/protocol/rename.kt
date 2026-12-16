@@ -69,7 +69,24 @@ data class RenameParams(
      * An optional token that a server can use to report work done progress.
      */
     override val workDoneToken: ProgressToken? = null,
+
+    /**
+     * JetBrains extension: sent only by a client that declares `capabilities.experimental.inlineRename: true`.
+     * Other clients never send it. With it, an empty [newName] asks the server for its form of the new name and the search options.
+     */
+    val intellij: RenameParamsIntellij? = null,
 ) : TextDocumentPositionParams, WorkDoneProgressParams
+
+/**
+ * JetBrains extension of [RenameParams]: the rename options that the user chose in the client.
+ */
+@Serializable
+data class RenameParamsIntellij(
+    /** Whether the rename also changes the name in comments and strings. Null: the server asks. */
+    val searchInComments: Boolean? = null,
+    /** Whether the rename also changes the text occurrences of the name. Null: the server asks. */
+    val searchTextOccurrences: Boolean? = null,
+)
 
 val PrepareRenameRequestType: RequestType<PrepareRenameParams, PrepareRenameResult?, Unit> =
     RequestType("textDocument/prepareRename", PrepareRenameParams.serializer(), PrepareRenameResult.serializer().nullable, Unit.serializer())

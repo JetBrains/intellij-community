@@ -34,6 +34,7 @@ import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.Segment
 import com.intellij.openapi.util.TextRange
@@ -46,6 +47,7 @@ import com.intellij.psi.impl.source.tree.injected.InjectedLanguageEditorUtil
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.refactoring.InplaceRefactoringContinuation
 import com.intellij.refactoring.RefactoringBundle
+import com.intellij.refactoring.actions.RenameElementAction
 import com.intellij.refactoring.rename.api.ModifiableRenameUsage
 import com.intellij.refactoring.rename.api.PsiRenameUsage
 import com.intellij.refactoring.rename.api.RenameTarget
@@ -71,6 +73,7 @@ import com.intellij.refactoring.rename.inplace.TemplateInlayUtil.createRenameSet
 import com.intellij.ui.LightweightHint
 import com.intellij.util.Query
 import com.intellij.util.asSafely
+import org.jetbrains.annotations.ApiStatus
 import javax.swing.JComponent
 
 /**
@@ -145,15 +148,42 @@ internal fun inplaceRename(project: Project, editor: Editor, target: RenameTarge
   val data = prepareTemplate(hostDocument, hostFile, originUsage, psiUsages, textOptionsRef = { textOptions })
              ?: return false
   val commandName: String = RefactoringBundle.message("rename.command.name.0.in.place.template", target.presentation().presentableText)
+  startRenameTemplate(
+    project, hostEditor, data, commandName, textOptions,
+    onTextOptionsChanged = { newOptions ->
+      textOptions = newOptions
+      setTextOptions(targetPointer, newOptions)
+    },
+    onTemplateStarted = { templateState -> registerTemplateValidation(templateState, editor, validateName) },
+    createContinuation = { InplaceRenameContinuation(targetPointer) },
+    performRename = ::performRename,
+  )
+  return true
+}
+
+/**
+ * Starts the template of [data] in [hostEditor], with the highlighters, the settings inlay and the continuation of the Rename action.
+ * If another inline refactoring runs in [hostEditor], it shows a warning and starts nothing. Then no rename with a dialog starts either.
+ */
+private fun startRenameTemplate(
+  project: Project,
+  hostEditor: Editor,
+  data: TemplateData,
+  commandName: @NlsContexts.Command String,
+  textOptions: TextOptions,
+  onTextOptionsChanged: (TextOptions) -> Unit,
+  onTemplateStarted: (TemplateState) -> Unit,
+  createContinuation: (TemplateState) -> InplaceRefactoringContinuation,
+  performRename: (String) -> Unit,
+) {
   val startMarkAction: StartMarkAction = try {
     InplaceRefactoring.startMarkAction(project, hostEditor, commandName)
   }
-  catch (e: AlreadyStartedException) {
-    InplaceRefactoring.unableToStartWarning(project, hostEditor)
+  catch (_: AlreadyStartedException) {
     // This happens when there is an InplaceRefactoring started, including "old" VariableInplaceRenamer.
     // At this point there is no RenameTarget inplace rename in progress, otherwise it would've been handled by InplaceRenameContinuation.
-    // Returning `false` would've allowed to perform rename with a dialog, which is undesirable.
-    return true
+    InplaceRefactoring.unableToStartWarning(project, hostEditor)
+    return
   }
   val finishMarkAction = Runnable {
     FinishMarkAction.finish(project, hostEditor, startMarkAction)
@@ -161,18 +191,17 @@ internal fun inplaceRename(project: Project, editor: Editor, target: RenameTarge
 
   WriteCommandAction.writeCommandAction(project).withName(commandName).run<Throwable> {
     try {
-      val templateState = runLiveTemplate(project, hostEditor, data, ::performRename)
+      val templateState = runLiveTemplate(project, hostEditor, data, performRename)
       val templateHighlighting = highlightTemplateVariables(project, hostEditor, data.template, templateState, textOptions)
       templateHighlighting.updateHighlighters(textOptions)
       createRenameSettingsInlay(templateState, templateState.getOriginSegmentEndOffset(), textOptions) { newOptions ->
-        textOptions = newOptions
+        onTextOptionsChanged(newOptions)
         templateState.update()
-        templateHighlighting.updateHighlighters(textOptions)
-        setTextOptions(targetPointer, textOptions)
+        templateHighlighting.updateHighlighters(newOptions)
       }
-      registerTemplateValidation(templateState, editor, validateName)
+      onTemplateStarted(templateState)
       Disposer.register(templateState, templateHighlighting)
-      Disposer.register(templateState, storeInplaceContinuation(hostEditor, InplaceRenameContinuation(targetPointer)))
+      Disposer.register(templateState, storeInplaceContinuation(hostEditor, createContinuation(templateState)))
       Disposer.register(templateState, finishMarkAction::run)
     }
     catch (e: Throwable) {
@@ -180,7 +209,61 @@ internal fun inplaceRename(project: Project, editor: Editor, target: RenameTarge
       throw e
     }
   }
-  return true
+}
+
+/**
+ * Starts the inline rename template over ranges that the caller found, as [inplaceRename] does over the usages of a [RenameTarget].
+ * A language server client uses it: the server gives the ranges, and the client renames after the template.
+ *
+ * @param primaryRange the range of the document of [editor] where the user types the new name
+ * @param otherRanges the other ranges of the document, which repeat the typed name
+ * @param initialName the text of [primaryRange] when the template starts
+ * @param textOptions the start values of the settings inlay; no inlay if both values are null
+ * @param onTextOptionsChanged gets the values that the user chose in the settings inlay
+ * @param onMoreOptions runs after the template ends and puts the old text back, if the user asks for the rename dialog: "More options" in
+ * the settings inlay, or the Rename action on a range of the template
+ * @param onFinished gets the new name on Enter, after the old text is put back
+ */
+@ApiStatus.Internal
+fun startInplaceRenameOfRanges(
+  project: Project,
+  editor: Editor,
+  primaryRange: TextRange,
+  otherRanges: List<TextRange>,
+  initialName: String,
+  textOptions: TextOptions,
+  onTextOptionsChanged: (TextOptions) -> Unit,
+  onMoreOptions: () -> Unit,
+  onFinished: (String) -> Unit,
+) {
+  val originSegment = SegmentData(primaryRange, PRIMARY_VARIABLE_NAME, MyLookupExpression(initialName, null, null, null, false, null))
+  val segments = ArrayList<SegmentData>(otherRanges.size + 1)
+  segments += originSegment
+  otherRanges.forEachIndexed { index, range ->
+    segments += SegmentData(range, usageVariablePrefix + index, InplaceRenameUsageExpression { newName: String -> newName })
+  }
+  segments.sortWith(Comparator.comparing(SegmentData::range, Segment.BY_START_OFFSET_THEN_END_OFFSET))
+  val template = buildTemplate(project, editor.document.text, segments)
+  assignTemplateExpressionsToVariables(template, originSegment, segments)
+  val data = TemplateData(template, segments.map(SegmentData::range))
+  val commandName = RefactoringBundle.message("rename.command.name.0.in.place.template", initialName)
+  startRenameTemplate(
+    project, editor, data, commandName, textOptions, onTextOptionsChanged,
+    onTemplateStarted = {},
+    // The Rename action on the template, also "More options" of the inlay, ends the template and asks the caller for the dialog.
+    createContinuation = { templateState ->
+      object : InplaceRefactoringContinuation {
+        override fun getRefactoringKey(): Any = RenameElementAction::class.java
+
+        override fun resumeRefactoring(project: Project, editor: Editor): Boolean {
+          templateState.gotoEnd(true)
+          onMoreOptions()
+          return true
+        }
+      }
+    },
+    performRename = onFinished,
+  )
 }
 
 private class TemplateData(

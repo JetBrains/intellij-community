@@ -11,7 +11,6 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
-import com.intellij.openapi.application.readAndEdtWriteAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.command.impl.FinishMarkAction
@@ -30,8 +29,8 @@ import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
 import com.intellij.platform.lsp.impl.supportsPrepareRename
 import com.intellij.platform.lsp.impl.supportsRename
-import com.intellij.platform.lsp.impl.util.LspWorkspaceEditApplier
 import com.intellij.platform.lsp.util.getRangeInDocument
+import com.intellij.platform.lsp.util.performLspRename
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
@@ -81,7 +80,7 @@ internal class LspRenameHandler : RenameHandler, TitledHandler, DumbAware {
 
     startInlineRename(project, editor, range, initialName) { newName ->
       val params = RenameParams(textDocumentIdentifier, position, newName)
-      performRename(editor, lspClient, params)
+      performLspRename(editor, lspClient, params)
     }
   }
 
@@ -141,22 +140,6 @@ internal class LspRenameHandler : RenameHandler, TitledHandler, DumbAware {
         wordRange?.let { it to null }
       }
     )
-  }
-
-  private fun performRename(editor: Editor, lspClient: LspClientImpl, params: RenameParams) {
-    try {
-      runWithModalProgressBlocking(lspClient.project, LspBundle.message("lsp.rename.progress.title")) {
-        val workspaceEdit = lspClient.sendRequest { it.textDocumentService.rename(params) } ?: return@runWithModalProgressBlocking
-
-        readAndEdtWriteAction {
-          val applier = LspWorkspaceEditApplier.create(lspClient, workspaceEdit) ?: return@readAndEdtWriteAction value(Unit)
-          writeAction { applier.applyWorkspaceEdit() }
-        }
-      }
-    }
-    catch (e: ResponseErrorException) {
-      e.responseError?.message?.let { showErrorHint(editor, it) }
-    }
   }
 
   private fun showErrorHint(editor: Editor, errorMessage: @NlsSafe String) =

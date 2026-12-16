@@ -1,9 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.modplan.rename;
 
+import com.intellij.lang.LanguageRefactoringSupport;
+import com.intellij.lang.injection.InjectedLanguageManager;
+import com.intellij.lang.refactoring.RefactoringSupportProvider;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiNameIdentifierOwner;
+import com.intellij.psi.PsiReference;
+import com.intellij.psi.ReferenceRange;
+import com.intellij.psi.search.LocalSearchScope;
+import com.intellij.psi.search.searches.ReferencesSearch;
 import com.intellij.refactoring.modplan.ModPlanAnalysisResult;
 import com.intellij.refactoring.modplan.ModPlanChain;
 import com.intellij.refactoring.modplan.ModPlanChainBuilder;
@@ -17,6 +27,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -119,8 +130,10 @@ public interface ModPlanRenameProvider {
    * <p>
    * The engine calls it once, on the owner of the requested subject.
    * <p>
-   * A provider that renames the subject itself and asks nothing returns
-   * {@code chainBuilder.passValue(new Substitution(subject, newName))}.
+   * The substitution knows no new name, as in the legacy rename: the engine asks the new name of the target after it, if the caller gave
+   * none. For a name that the caller gave, the engine calls {@link Substitution#targetNameComputer}.
+   * <p>
+   * A provider that renames the subject itself and asks nothing returns {@code chainBuilder.passValue(new Substitution(subject))}.
    * <p>
    * Should be quite fast, because it can be used to show what is going to be renamed.
    *
@@ -128,14 +141,57 @@ public interface ModPlanRenameProvider {
    * refuses the run.
    */
   @RequiresReadLock
-  @NotNull ModPlanChain<@Nullable Substitution> substituteRequest(@NotNull ModPlanChainBuilder chainBuilder,
-                                                                  @NotNull SymbolPointer subject,
-                                                                  @NotNull String newName);
+  @NotNull ModPlanChain<@Nullable Substitution> substituteRequest(@NotNull ModPlanChainBuilder chainBuilder, @NotNull SymbolPointer subject);
 
   /** @return what keeps the search options of {@code target} between the runs, as the rename dialog does; null if nothing keeps them */
   @RequiresReadLock
   default @Nullable ModPlanQuestion.Storage searchStorage(@NotNull SymbolPointer target) {
     return null;
+  }
+
+  /**
+   * Whether the inline rename can edit the name of {@code subject}, as {@code MemberInplaceRenameHandler} and
+   * {@code VariableInplaceRenameHandler} check it with the {@link RefactoringSupportProvider} of the language. A language whose IDE
+   * inline rename comes from its own rename handlers overrides it with their checks. See {@link ModPlanInlineRename#find}.
+   *
+   * @param nameContext the element at the start of the name that the user renames
+   */
+  @RequiresReadLock
+  default boolean isInlineRenameAvailable(@NotNull PsiElement subject, @Nullable PsiElement nameContext) {
+    RefactoringSupportProvider supportProvider = LanguageRefactoringSupport.getInstance().forContext(subject);
+    if (supportProvider == null) return false;
+    return subject instanceof PsiNameIdentifierOwner && supportProvider.isMemberInplaceRenameAvailable(subject, nameContext) ||
+           supportProvider.isInplaceRenameAvailable(subject, nameContext);
+  }
+
+  /**
+   * The ranges of {@code subject} in {@code file} that the inline rename edits with the name at the caret, as
+   * {@code InplaceRefactoring.collectRefs} finds them: the references in the file and in its injections, and the name identifier. A range
+   * in an injection is given in {@code file}. See {@link ModPlanInlineRename#find}, which keeps the ranges with the text of the name.
+   * <pre>
+   * int count = 0;            // the name identifier
+   * return count + 1;         // a reference
+   * sql("select count ...")   // a reference in an injection, if the injection resolves it to the subject
+   * </pre>
+   */
+  @RequiresReadLock
+  default @NotNull List<TextRange> findInlineRenameRanges(@NotNull SymbolPointer subject, @NotNull PsiFile file) {
+    PsiElement element = subject.element();
+    if (element == null) return List.of();
+    InjectedLanguageManager injectedLanguageManager = InjectedLanguageManager.getInstance(file.getProject());
+    List<TextRange> ranges = new ArrayList<>();
+    for (PsiReference reference : ReferencesSearch.search(element, new LocalSearchScope(file), false).findAll()) {
+      PsiElement referenceElement = reference.getElement();
+      if (injectedLanguageManager.getTopLevelFile(referenceElement) != file) continue;
+      for (TextRange range : ReferenceRange.getAbsoluteRanges(reference)) {
+        ranges.add(injectedLanguageManager.injectedToHost(referenceElement, range));
+      }
+    }
+    PsiElement nameIdentifier = element instanceof PsiNameIdentifierOwner owner ? owner.getNameIdentifier() : null;
+    if (nameIdentifier != null && injectedLanguageManager.getTopLevelFile(nameIdentifier) == file) {
+      ranges.add(injectedLanguageManager.injectedToHost(nameIdentifier, nameIdentifier.getTextRange()));
+    }
+    return ranges;
   }
 
   /**
@@ -158,10 +214,37 @@ public interface ModPlanRenameProvider {
   }
 
   /**
-   * What {@link #substituteRequest} decides: {@code target} is renamed to {@code newName}. The target is the subject itself, or what replaces
-   * it, such as the base method of an override.
+   * What {@link #substituteRequest} decides: the run renames {@code target}. The target is the subject itself, or what replaces it, such
+   * as the base method of an override.
+   *
+   * @param targetNameComputer gives the new name of {@code target} from the name that the caller gave for the subject
    */
-  record Substitution(@NotNull SymbolPointer target, @NotNull String newName) {
+  record Substitution(@NotNull SymbolPointer target, @NotNull TargetNameComputer targetNameComputer) {
+    /** The target gets the name that the caller gave for the subject. */
+    public Substitution(@NotNull SymbolPointer target) {
+      this(target, (subject, substitutedTarget, subjectNewName, subjectOldName) -> subjectNewName);
+    }
+  }
+
+  /**
+   * Gives the new name of the target of a {@link Substitution} from the name that the caller gave for the subject. The engine calls it
+   * after the questions, so it must keep no PSI. A name that the engine asked for the target needs no change.
+   * <pre>
+   * Worker.run renamed to execute, the target is Runner.run                          -> execute
+   * the light getter getFirst renamed to getSecond, the target is the property first  -> second
+   * </pre>
+   */
+  @FunctionalInterface
+  interface TargetNameComputer {
+    /**
+     * @param subjectNewName the new name of {@code subject}, as the caller gave it
+     * @param subjectOldName the current name of {@code subject}; empty if it has none
+     */
+    @RequiresReadLock
+    @NotNull String computeTargetName(@NotNull SymbolPointer subject,
+                                      @NotNull SymbolPointer target,
+                                      @NotNull String subjectNewName,
+                                      @NotNull String subjectOldName);
   }
 
   /**

@@ -64,8 +64,7 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
    */
   @Override
   public @NotNull ModPlanChain<@Nullable Substitution> substituteRequest(@NotNull ModPlanChainBuilder chainBuilder,
-                                                                         @NotNull SymbolPointer subject,
-                                                                         @NotNull String newName) {
+                                                                         @NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
     if (element == null) return chainBuilder.passValue(null);
     boolean substitutes = chainBuilder.getRequest().optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET);
@@ -81,7 +80,7 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
       if (renamed == null) return afterSubstitution.passValue(null);
       // The same element keeps the pointer of the request: the engine compares pointers by identity, and then keeps the owner.
       SymbolPointer target = renamed == current ? subject : SymbolPointer.of(renamed);
-      return afterSubstitution.passValue(new Substitution(target, newName));
+      return afterSubstitution.passValue(new Substitution(target));
     });
   }
 

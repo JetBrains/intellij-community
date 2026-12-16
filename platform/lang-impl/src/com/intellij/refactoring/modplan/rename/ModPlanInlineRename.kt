@@ -1,0 +1,118 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.refactoring.modplan.rename
+
+import com.intellij.lang.injection.InjectedLanguageManager
+import com.intellij.model.SymbolPointer
+import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.util.registry.Registry
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiNamedElement
+import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtil
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.refactoring.modplan.ModPlanOptionValues
+import com.intellij.refactoring.util.TextOccurrencesUtil
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
+import com.intellij.util.concurrency.annotations.RequiresReadLock
+import org.jetbrains.annotations.ApiStatus
+
+/**
+ * What the inline rename of an element edits in its file, as the IDE edits a member in the editor before the rename, see [find].
+ */
+@ApiStatus.Internal
+sealed interface ModPlanInlineRename {
+  /**
+   * @param occurrences the ranges of the file that the inline rename edits with the name at the caret, sorted; the name at the caret is
+   * not one of them
+   * @param searchInComments the start value of [ModPlanRenameOptions.SEARCH_IN_COMMENTS], as the rename form shows it
+   * @param searchTextOccurrences the start value of [ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES]; null if the rename does not offer it
+   */
+  data class Accepted(
+    val occurrences: List<TextRange>,
+    val searchInComments: Boolean,
+    val searchTextOccurrences: Boolean?,
+  ) : ModPlanInlineRename
+
+  /** The inline rename is not possible. The caller renames with no inline edit. */
+  data object Rejected : ModPlanInlineRename
+
+  /**
+   * The inline rename is not possible, and the rename asks the new name in its form first: the rename renames an element with another
+   * name, see [ModPlanRenameRefactoring.findRenamedElement].
+   *
+   * For example, the caret is at `getCount()` in Java, and the rename renames the Kotlin property `count`.
+   */
+  data object AskNewName : ModPlanInlineRename
+
+  companion object {
+    /**
+     * The inline rename of [subject] at [nameRange] of [file], with the checks of `InplaceRefactoring.performInplaceRefactoring` and
+     * `MemberInplaceRenamer`. The owner of [subject] decides if the language allows it, see
+     * [ModPlanRenameProvider.isInlineRenameAvailable]. The ranges come from [ModPlanRenameProvider.findInlineRenameRanges] of the owner of
+     * [subject] and of the element that the rename renames instead, see [ModPlanRenameRefactoring.findRenamedElement]. A range is kept if its text is the text
+     * at [nameRange], not the name of [subject]: in Kotlin, `bean.count` renames the Java getter `getCount`.
+     *
+     * For example, the caret is at the reference `count` of `count + 1`:
+     * ```
+     * int count = 0;      // an occurrence
+     * // count            // an occurrence, if the search in comments is on
+     * return count + 1;   // the name at the caret
+     * ```
+     *
+     * @return [AskNewName] if the rename renames an element with another name than [subject];
+     * [Rejected] if the name is in the prefix or the suffix of an injection, the language allows no inline rename, the file is
+     * binary or out of the project, no provider owns [subject], [nameRange] is not a range of [subject], or the file has more ranges than
+     * the limit `inplace.rename.segments.limit`
+     */
+    @JvmStatic
+    @RequiresReadLock
+    @RequiresBackgroundThread
+    fun find(subject: PsiElement, file: PsiFile, nameRange: TextRange): ModPlanInlineRename {
+      // The file is not checked for write access: the language server analyzes a read-only copy of the project.
+      if (InjectedLanguageUtil.isInInjectedLanguagePrefixSuffix(subject) || file.fileType.isBinary ||
+          !file.manager.isInProject(file)) {
+        return Rejected
+      }
+      val subjectPointer = SymbolPointer.of(subject)
+      val owner = ModPlanRenameRefactoring.findOwner(subjectPointer) ?: return Rejected
+      val renamed = ModPlanRenameRefactoring.findRenamedElement(file.project, subject) ?: return Rejected
+      // The user types over the name of the subject, so the renamed element must have the same name.
+      //   Java getCount(), the rename renames the Kotlin property count  -> AskNewName
+      if ((renamed as? PsiNamedElement)?.name != (subject as? PsiNamedElement)?.name) return AskNewName
+      if (!owner.isInlineRenameAvailable(subject, file.findElementAt(nameRange.startOffset))) return Rejected
+      // The ranges of the subject, and of the element that the rename renames instead, as MemberInplaceRenamer.collectRefs adds them.
+      //   Sub.run, the rename renames Base.run  -> the references of Sub.run and of Base.run
+      val ranges = owner.findInlineRenameRanges(subjectPointer, file).toMutableList()
+      val renamedSubject = if (renamed == subject) subjectPointer else SymbolPointer.of(renamed)
+      val renamedOwner = if (renamed == subject) owner else ModPlanRenameRefactoring.findOwner(renamedSubject)
+      if (renamed != subject && renamedOwner != null) {
+        ranges += renamedOwner.findInlineRenameRanges(renamedSubject, file)
+      }
+      // The search options of the element that the rename renames, as the rename form starts them.
+      val searchValues = renamedOwner?.searchStorage(renamedSubject)?.load(ModPlanOptionValues.EMPTY) ?: ModPlanOptionValues.EMPTY
+      val searchInComments = searchValues.get(ModPlanRenameOptions.SEARCH_IN_COMMENTS)
+      val text = file.viewProvider.contents
+      val name = nameRange.subSequence(text).toString()
+      // The occurrences in comments and strings, if the search in comments is on, as MemberInplaceRenamer.collectAdditionalElementsToRename.
+      if (searchInComments && Registry.`is`("enable.rename.options.inplace", true)) {
+        val injectedLanguageManager = InjectedLanguageManager.getInstance(file.project)
+        TextOccurrencesUtil.processUsagesInStringsAndComments(subject, GlobalSearchScope.fileScope(file), name, true) { element, range ->
+          ranges += injectedLanguageManager.injectedToHost(element, range.shiftRight(element.textRange.startOffset))
+          true
+        }
+      }
+      val nameRanges = ranges.filter { it.subSequence(text).contentEquals(name) }.distinct()
+      if (nameRange !in nameRanges) return Rejected
+      val occurrences = nameRanges.filter { it != nameRange && !it.intersectsStrict(nameRange) }.sortedBy { it.startOffset }
+      val segmentsLimit = Registry.intValue("inplace.rename.segments.limit", -1)
+      if (segmentsLimit != -1 && occurrences.size + 1 > segmentsLimit) return Rejected
+      val searchTextOccurrences = if (TextOccurrencesUtil.isSearchTextOccurrencesEnabled(renamed)) {
+        searchValues.get(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES)
+      }
+      else {
+        null
+      }
+      return Accepted(occurrences, searchInComments, searchTextOccurrences)
+    }
+  }
+}

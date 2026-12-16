@@ -1,9 +1,12 @@
 package com.intellij.platform.lsp
 
 import com.intellij.codeHighlighting.TextEditorHighlightingPassRegistrar
+import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.writeAction
 import com.intellij.openapi.command.writeCommandAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.ex.MarkupModelEx
@@ -27,8 +30,11 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.Registration
 import org.eclipse.lsp4j.RegistrationParams
 import org.eclipse.lsp4j.SemanticTokens
@@ -160,6 +166,47 @@ internal class LspHighlightingApplierTest {
       finally {
         applier.afterCollectHook = null
         Disposer.dispose(listenerDisposable)
+        pendingPull.cancel()
+      }
+    }
+
+    @Test
+    fun `a daemon held by a live template defers the apply until it resumes`(): Unit = timeoutRunBlocking {
+      val session = openFileWithKeywordToken(fakeLspIntegration)
+      val pendingPull = session.neverCompletingPull()
+      val applier = LspHighlightingApplier.getInstance(project)
+      val hold = Disposer.newDisposable("LspHighlightingApplierTest hold")
+      val collects = Channel<Unit>(Channel.UNLIMITED)
+      try {
+        writeAction {
+          val markupModel = DocumentMarkupModel.forDocument(session.document, project, true)
+          for (highlighter in markupModel.allHighlighters) {
+            if (HighlightInfo.fromRangeHighlighter(highlighter)?.severity == HighlightSeverity.TEXT_ATTRIBUTES) {
+              markupModel.removeHighlighter(highlighter)
+            }
+          }
+        }
+        // An inline rename holds the daemon in the same way, see runLiveTemplate in inplaceRename.kt.
+        withContext(Dispatchers.EDT) { DaemonCodeAnalyzer.getInstance(project).disableUpdateByTimer(hold) }
+        applier.afterCollectHook = { collects.send(Unit) }
+        applier.scheduleHighlightingRefresh(session.virtualFile)
+        collects.receive()
+        delay(500.milliseconds) // the apply follows the collect at once, so an apply would come within this window
+        assertEquals(emptyList<TextRange>(), semanticTokenRanges(session.document), "a held daemon must keep the cache out of the markup")
+
+        withContext(Dispatchers.EDT) {
+          Disposer.dispose(hold)
+          // The release turns on the timer of the daemon. No daemon runs in this class, see the class KDoc.
+          DaemonCodeAnalyzer.getInstance(project).setUpdateByTimerEnabled(false)
+        }
+        applier.scheduleHighlightingRefresh(session.virtualFile)
+        waitUntilAssertSucceeds(message = "the refresh after the release must apply the cache") {
+          assertEquals(listOf(TextRange(0, 5)), semanticTokenRanges(session.document))
+        }
+      }
+      finally {
+        applier.afterCollectHook = null
+        withContext(Dispatchers.EDT) { Disposer.dispose(hold) }
         pendingPull.cancel()
       }
     }

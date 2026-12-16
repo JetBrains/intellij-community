@@ -1,10 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.lsp.impl.features.highlighting
 
+import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
 import com.intellij.codeInsight.daemon.impl.AnnotationHolderImpl
 import com.intellij.codeInsight.daemon.impl.AnnotationSessionImpl
 import com.intellij.codeInsight.daemon.impl.BackgroundUpdateHighlightersUtil
 import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerEx
+import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerImpl
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType
 import com.intellij.codeInsight.highlighting.HyperlinkAnnotator
@@ -38,12 +40,12 @@ import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.containers.ContainerUtil
 import com.intellij.util.containers.Java11Shim
-import java.util.concurrent.ConcurrentMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.TestOnly
 import java.util.WeakHashMap
+import java.util.concurrent.ConcurrentMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
@@ -123,6 +125,9 @@ internal class LspHighlightingApplier(private val project: Project) {
       val applied = readAction {
         // An edit after the collect makes the ranges stale, and the edit itself scheduled a replacement refresh.
         if (highlights.document.modificationStamp != highlights.collectedModStamp) return@readAction false
+        // A live template, such as an inline rename, holds the daemon, and the server analyzes the half-typed text.
+        // When the daemon resumes, LspHighlightingPass applies the cache.
+        if ((DaemonCodeAnalyzer.getInstance(project) as? DaemonCodeAnalyzerImpl)?.isUpdateByTimerSuspended == true) return@readAction false
         applyHighlightsToEditor(highlights)
         true
       }

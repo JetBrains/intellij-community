@@ -178,13 +178,15 @@ internal fun findRefusalOfTargetBeforeAnalysis(target: SymbolPointer, newName: S
 /**
  * @param searchStorage keeps the answers about the search in comments and in text occurrences, as the rename dialog does; null if no
  *                      setting keeps them
+ * @param nameToAsk     the start value of the new name, if the form of the search also asks the new name of [target], as the rename
+ *                      dialog does; null if the caller gave the new name
  * @return the standard questions of the rename of [target], as the rename dialog shows them: one form of the search in comments,
  * and in text occurrences where they can be searched; then, if a factory with a checkbox renames something with the target, one form
  * that chooses the factories, see [ModPlanRenameOptions.RENAMERS], kept in their settings. Which elements a renamer renames, the
  * engine asks later, with one `RelatedRenamesQuestion` for each renamer
  */
 @RequiresReadLock
-internal fun createRenameQuestions(target: PsiElement, searchStorage: ModPlanQuestion.Storage?): List<ModPlanQuestion> {
+internal fun createRenameQuestions(target: PsiElement, searchStorage: ModPlanQuestion.Storage?, nameToAsk: String?): List<ModPlanQuestion> {
   // The search options. Text occurrences are offered only where the element can have them.
   //   a Java class           -> [comments, text occurrences]
   //   a Java local variable  -> [comments]
@@ -194,7 +196,16 @@ internal fun createRenameQuestions(target: PsiElement, searchStorage: ModPlanQue
   else {
     listOf(ModPlanRenameOptions.SEARCH_IN_COMMENTS)
   }
-  val searchQuestion = ModPlanQuestion.Form.of(searchOptions, searchStorage)
+  // The form of the search, with the new name first if the caller gave none. The new name starts as the default of a copy of the
+  // option, because an LSP form loads no storage. The copy has the id of NEW_NAME, so the answer is the value of NEW_NAME.
+  //   no name, a Java class Foo  -> [new name: Foo, comments, text occurrences]
+  val searchQuestion = if (nameToAsk == null) {
+    ModPlanQuestion.Form.of(searchOptions, searchStorage)
+  }
+  else {
+    val newNameOption = ModPlanOption.text(ModPlanRenameOptions.NEW_NAME.id, nameToAsk, ModPlanRenameOptions.NEW_NAME.description)
+    ModPlanQuestion.Form.of(listOf(newNameOption) + searchOptions, searchStorage)
+  }
   val dumbService = DumbService.getInstance(target.project)
   // The factories that the dialog shows a checkbox for. A factory with no checkbox is not asked about: RENAMERS turns it on by its id.
   //   Foo: variables (checkbox), inheritors (checkbox), Kotlin variables of a Java class (no checkbox)
