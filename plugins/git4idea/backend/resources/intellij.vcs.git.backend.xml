@@ -1096,6 +1096,7 @@
   <extensions defaultExtensionNs="Git4Idea">
     <gitRawAnnotationProvider implementation="git4idea.annotate.GitAnnotationProvider$DefaultGitAnnotationProvider"/>
     <gitFetchHandler implementation="git4idea.branch.GitBranchIncomingOutgoingManager$IncomingOutgoingRefreshFetchHandler"/>
+    <gitFetchHandler implementation="git4idea.repo.GitRepositoryTagsHolderFetchHandler"/>
   </extensions>
 
   <extensionPoints>

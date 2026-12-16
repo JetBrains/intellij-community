@@ -140,6 +140,12 @@ internal class GitRepositoryTagsHolderFetchHandler : GitFetchHandler {
     fetches: Map<GitRepository, List<GitRemote>>,
     indicator: ProgressIndicator,
   ) {
-    fetches.keys.forEach { repository -> repository.tagsHolder.scheduleReload() }
+    for (repository in fetches.keys) {
+      // GitRepositoryUpdater reloads changed tags. Reload here only to recover after a failed load.
+      val tagsHolder = repository.tagsHolder
+      if (tagsHolder.state.value == GitRepositoryTagsState.NotLoaded) {
+        tagsHolder.scheduleReload()
+      }
+    }
   }
 }
