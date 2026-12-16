@@ -288,6 +288,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "dist-installer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cli",
+ "flate2",
+ "rayon",
+ "serde",
+ "serde_json",
+ "testkit",
+ "walkdir",
+ "zip",
+]
+
+[[package]]
 name = "distpath"
 version = "0.1.0"
 dependencies = [

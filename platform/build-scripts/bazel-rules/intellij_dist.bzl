@@ -753,8 +753,8 @@ def _replacements(ctx):
 def _check_class_files(ctx, home):
     """The validation outputs of the class file check of the export `home`: one file, or none without rule files.
 
-    The check runs `dist check-class-files` of the ultimate distribution tools over the home below `home_prefix`, with
-    the rule files of `class_file_rules`. `readClassFileRules` of the build scripts documents the rule files.
+    The check runs `check-class-files` of the community installer tool over the home below `home_prefix`, with the rule
+    files of `class_file_rules`. `readClassFileRules` of the build scripts documents the rule files.
     """
     rules = ctx.files.class_file_rules
     if not rules:

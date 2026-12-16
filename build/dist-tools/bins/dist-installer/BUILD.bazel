@@ -1,0 +1,10 @@
+load("//build/dist-tools:defs.bzl", "dist_rust_crate")
+
+dist_rust_crate(
+    name = "dist-installer",
+    closure = True,
+    test_data = ["//build/class-file-rules:testdata/cases.json"],
+    test_env = {
+        "CLASS_FILE_CASES": "$(rootpath //build/class-file-rules:testdata/cases.json)",
+    },
+)

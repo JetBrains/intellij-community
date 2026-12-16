@@ -4,7 +4,7 @@ exports_files(
     [
         "idea-community.json",
         "platform.json",
-        # The shared cases of the Kotlin checker and of `dist check-class-files`.
+        # The shared cases of the build-script checker and of the community installer tool.
         "testdata/cases.json",
     ],
     visibility = ["//visibility:public"],
