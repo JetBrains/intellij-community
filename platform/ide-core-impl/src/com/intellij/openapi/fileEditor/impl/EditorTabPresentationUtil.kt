@@ -2,6 +2,7 @@
 package com.intellij.openapi.fileEditor.impl
 
 import com.intellij.diagnostic.PluginException
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileEditor.UniqueVFilePathBuilder
 import com.intellij.openapi.project.IndexNotReadyException
@@ -141,6 +142,22 @@ object EditorTabPresentationUtil {
       return result
     }
     return null
+  }
+
+  /** Returns `true` when a provider asks for the tooltip below the tab, see [EditorTabTitleProvider.isEditorTabTooltipBelowTab]. */
+  @Internal
+  fun isEditorTabTooltipBelowTab(project: Project, file: VirtualFile): Boolean {
+    for (extension in EditorTabTitleProvider.EP_NAME.filterableLazySequence()) {
+      val provider = extension.instance ?: continue
+      try {
+        if (provider.isEditorTabTooltipBelowTab(project, file)) return true
+      }
+      catch (e: Throwable) {
+        rethrowControlFlowException(e)
+        thisLogger().error(PluginException(e, extension.pluginDescriptor.pluginId))
+      }
+    }
+    return false
   }
 
   @JvmStatic

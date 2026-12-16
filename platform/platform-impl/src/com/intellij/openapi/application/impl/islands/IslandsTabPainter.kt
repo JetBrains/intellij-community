@@ -28,6 +28,7 @@ import java.awt.Graphics
 import java.awt.Graphics2D
 import java.awt.Point
 import java.awt.Rectangle
+import java.awt.geom.Rectangle2D
 import javax.swing.JComponent
 import kotlin.math.floor
 
@@ -52,10 +53,7 @@ internal class IslandsTabPainterAdapter(isDefault: Boolean, debugger: Boolean, v
     val active = tabs.isActiveTabs(info)
     val hovered = tabs.isHoveredOrWithPopup(label)
 
-    val tabLabelWidth = calcTabLabelWidth(label)
-    // A tab extension can reserve space above the tab content.
-    val additionalHeight = (tabs as? EditorTabs)?.additionalTabLabelHeight(label.info) ?: 0
-    val rect = Rectangle(0, additionalHeight, tabLabelWidth, (label.height - additionalHeight).coerceAtLeast(0))
+    val rect = tabRect(label, tabs)
 
     g.useCopy { g2 ->
       GraphicsUtil.setupAAPainting(g2)
@@ -65,6 +63,21 @@ internal class IslandsTabPainterAdapter(isDefault: Boolean, debugger: Boolean, v
       }
       (tabPainter as IslandsTabPainter).paintTab(g2, tabs.tabsPosition, rect, info.tabColor, active, hovered, selected)
     }
+  }
+
+  /**
+   * The bounds of the shape that [paintBackground] paints for [label], in the coordinates of the label.
+   * With the islands off, the shape is the whole label.
+   */
+  fun tabShapeBounds(label: TabLabel, tabs: JBTabsImpl): Rectangle {
+    if (!isEnabled) return Rectangle(label.size)
+    return islandsAdapter.tabShapeBounds(tabs.tabsPosition, tabRect(label, tabs)).bounds
+  }
+
+  /** The part of [label] that the tab takes: the width of its content, below the space that a tab extension reserves. */
+  private fun tabRect(label: TabLabel, tabs: JBTabsImpl): Rectangle {
+    val additionalHeight = (tabs as? EditorTabs)?.additionalTabLabelHeight(label.info) ?: 0
+    return Rectangle(0, additionalHeight, calcTabLabelWidth(label), (label.height - additionalHeight).coerceAtLeast(0))
   }
 
   /**
@@ -167,8 +180,8 @@ internal open class IslandsTabPainter(isDefault: Boolean, isToolWindow: Boolean)
     RectanglePainter2D.FILL.paint(g, rect.x.toDouble(), rect.y.toDouble(), rect.width.toDouble(), rect.height.toDouble())
   }
 
-  open fun paintTab(g: Graphics2D, position: JBTabsPosition, rect: Rectangle, tabColor: Color?, active: Boolean, hovered: Boolean, selected: Boolean) {
-    val arc = JBUI.CurrentTheme.MainToolbar.Button.hoverArc().float.toDouble()
+  /** The bounds of the rounded shape of a tab that takes [rect]. */
+  fun tabShapeBounds(position: JBTabsPosition, rect: Rectangle): Rectangle2D.Double {
     val compactMode = UISettings.getInstance().compactMode
 
     val hOffset = JBUIScale.scale(getHOffsetUnscaled(compactMode, position).toFloat()).toDouble()
@@ -177,10 +190,18 @@ internal open class IslandsTabPainter(isDefault: Boolean, isToolWindow: Boolean)
     val fullHeight = JBUIScale.scale(if (compactMode) 24f else 28f).toDouble()
     val vOffset = (rect.height - fullHeight).coerceAtLeast(minVOffset)
 
-    val x = rect.x + hOffset
-    val y = floor(rect.y + vOffset / 2.0)
-    val width = rect.width - hOffset * 2.0
-    val height = rect.height - vOffset
+    return Rectangle2D.Double(rect.x + hOffset, floor(rect.y + vOffset / 2.0), rect.width - hOffset * 2.0, rect.height - vOffset)
+  }
+
+  open fun paintTab(g: Graphics2D, position: JBTabsPosition, rect: Rectangle, tabColor: Color?, active: Boolean, hovered: Boolean, selected: Boolean) {
+    val arc = JBUI.CurrentTheme.MainToolbar.Button.hoverArc().float.toDouble()
+    val compactMode = UISettings.getInstance().compactMode
+
+    val shape = tabShapeBounds(position, rect)
+    val x = shape.x
+    val y = shape.y
+    val width = shape.width
+    val height = shape.height
 
     val (fill, draw) = getColors(tabColor, active, hovered, selected)
 

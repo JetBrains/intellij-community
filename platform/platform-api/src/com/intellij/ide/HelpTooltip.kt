@@ -656,12 +656,7 @@ open class HelpTooltip {
                               PopupCornerType.RoundedTooltip
       val popupBuilder: ComponentPopupBuilder = initPopupBuilder(tipPanel, popupCornerType)
       myPopup = popupBuilder.createPopup()
-      myPopup!!.show(
-        RelativePoint(
-          owner,
-          alignment.getPointFor(owner, tipPanel.getPreferredSize(), e.getPoint())
-        )
-      )
+      myPopup!!.show(RelativePoint(owner, getPopupLocation(owner, tipPanel.getPreferredSize(), e.getPoint())))
 
       if (!neverHide) {
         val dismissDelay =
@@ -669,6 +664,14 @@ open class HelpTooltip {
         scheduleHide(true, dismissDelay)
       }
     })
+  }
+
+  /**
+   * The place of the popup in the coordinates of [owner]. The default is the place of the alignment, see [setLocation].
+   */
+  @ApiStatus.Internal
+  protected open fun getPopupLocation(owner: Component, popupSize: Dimension, mouseLocation: Point): Point {
+    return alignment.getPointFor(owner, popupSize, mouseLocation)
   }
 
   private fun scheduleHide(force: Boolean, delay: Int) {

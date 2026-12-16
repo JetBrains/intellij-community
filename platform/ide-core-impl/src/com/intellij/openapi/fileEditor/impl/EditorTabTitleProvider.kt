@@ -56,6 +56,13 @@ interface EditorTabTitleProvider : DumbAware {
   @Internal
   fun hasProjectNameInEditorTabTooltip(project: Project, virtualFile: VirtualFile): Boolean = false
 
+  /**
+   * Returns `true` when the tooltip of the tab of [virtualFile] shows below the tab. The default place is the mouse pointer.
+   * One provider that returns `true` is sufficient, also when another provider gives the content of the tooltip.
+   */
+  @Internal
+  fun isEditorTabTooltipBelowTab(project: Project, virtualFile: VirtualFile): Boolean = false
+
   @Deprecated("Use getEditorTabTooltipHtml instead to avoid accidental HTML injections")
   fun getEditorTabTooltipText(project: Project, virtualFile: VirtualFile): @NlsContexts.Tooltip String? = null
 }

@@ -4,6 +4,7 @@
 package com.intellij.openapi.fileEditor.impl
 
 import com.intellij.ide.DataManager
+import com.intellij.ide.HelpTooltipManager
 import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.actions.CloseAction.CloseTarget
 import com.intellij.ide.actions.MaximizeEditorInSplitAction
@@ -31,6 +32,7 @@ import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.openapi.application.impl.InternalUICustomization
+import com.intellij.openapi.application.impl.islands.IslandsTabPainterAdapter
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.components.service
@@ -65,6 +67,7 @@ import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.workspace.LegacyWorkspaceHostApi
 import com.intellij.toolWindow.ToolWindowHeader
+import com.intellij.ui.ClientProperty
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.ComponentWithMnemonics
 import com.intellij.ui.ExperimentalUI
@@ -117,6 +120,7 @@ import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.Image
 import java.awt.Insets
+import java.awt.Point
 import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.Toolkit
@@ -127,6 +131,7 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.util.concurrent.TimeUnit
 import java.util.function.Function
+import java.util.function.Supplier
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JTabbedPane
@@ -845,6 +850,12 @@ open class EditorTabs(
 
   override fun createTabPainterAdapter(): TabPainterAdapter = InternalUICustomization.getInstance()?.editorTabPainterAdapter ?: EditorTabPainterAdapter()
 
+  /** The bounds of the shape that the painter paints for [label], in the coordinates of the label. */
+  internal fun tabShapeBounds(label: TabLabel): Rectangle {
+    val adapter = InternalUICustomization.getInstance()?.editorTabPainterAdapter as? IslandsTabPainterAdapter
+    return adapter?.tabShapeBounds(label, this) ?: Rectangle(label.size)
+  }
+
   override fun createTabBorder(): JBTabsBorder = JBEditorTabsBorder(this)
 
   override fun select(info: TabInfo, requestFocus: Boolean): ActionCallback {
@@ -934,10 +945,25 @@ fun editorTabLabelInsets(tabs: JBTabsImpl): JBInsets {
   return insets as? JBInsets ?: error("JBInsets expected, but was: $insets")
 }
 
+/** The space between the shape of an editor tab and a tooltip below it, unscaled. */
+private const val TAB_TOOLTIP_GAP = 4
+
 @Internal
 class EditorTabLabel(info: TabInfo, tabs: JBTabsImpl) : TabLabel(tabs, info) {
   init {
     updateFont()
+    ClientProperty.put(this, HelpTooltipManager.LOCATION_PROPERTY, Supplier { tooltipLocationBelowTab() })
+  }
+
+  /**
+   * The place of the tooltip below the shape of the tab, at the left edge of the shape. The tooltip does not cover the label.
+   * `null`: no provider asks for this place, see [EditorTabTitleProvider.isEditorTabTooltipBelowTab].
+   */
+  private fun tooltipLocationBelowTab(): Point? {
+    val composite = info.editorTabKeyImpl?.composite ?: return null
+    if (!EditorTabPresentationUtil.isEditorTabTooltipBelowTab(composite.project, composite.file)) return null
+    val shape = (tabs as? EditorTabs)?.tabShapeBounds(this) ?: Rectangle(size)
+    return Point(shape.x, maxOf(shape.y + shape.height + JBUI.scale(TAB_TOOLTIP_GAP), height))
   }
 
   override fun getPreferredSize(): Dimension {
