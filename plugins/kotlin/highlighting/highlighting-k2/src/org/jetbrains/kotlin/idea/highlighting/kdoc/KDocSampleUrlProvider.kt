@@ -5,6 +5,7 @@ import com.intellij.java.library.MavenCoordinates
 import com.intellij.openapi.extensions.ExtensionPointName
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.psi.KtDeclaration
 
 /**
  * Provides a URL for a KDoc `@sample` of a library when the IDE cannot resolve the sample.
@@ -15,10 +16,10 @@ import org.jetbrains.kotlin.name.FqName
 @ApiStatus.Experimental
 interface KDocSampleUrlProvider {
     /**
-     * Returns the URL that shows the [sampleFqName] of the [library] given as a [MavenCoordinates].
+     * Returns the URL that shows the sample [sampleFqName] of the [documentedDeclaration] in the [library].
      * Returns `null` when this provider is not responsible for this library, or cannot resolve the sample.
      */
-    fun getSampleUrl(sampleFqName: FqName, library: MavenCoordinates): String?
+    fun getSampleUrl(documentedDeclaration: KtDeclaration, sampleFqName: FqName, library: MavenCoordinates): String?
 
     companion object {
         val EP_NAME: ExtensionPointName<KDocSampleUrlProvider> = ExtensionPointName.create("org.jetbrains.kotlin.kdocSampleUrlProvider")

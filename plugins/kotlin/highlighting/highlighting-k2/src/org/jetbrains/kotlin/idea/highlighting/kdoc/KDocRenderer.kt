@@ -54,6 +54,7 @@ import org.jetbrains.kotlin.idea.highlighter.KotlinHighlightingColors
 import org.jetbrains.kotlin.idea.highlighting.parameterInfo.KotlinIdeDescriptorRendererHighlightingManager
 import org.jetbrains.kotlin.idea.highlighting.parameterInfo.KotlinIdeDescriptorRendererHighlightingManager.Companion.eraseTypeParameter
 import org.jetbrains.kotlin.idea.references.KDocReference
+import org.jetbrains.kotlin.kdoc.psi.api.KDoc
 import org.jetbrains.kotlin.kdoc.psi.impl.KDocLink
 import org.jetbrains.kotlin.kdoc.psi.impl.KDocName
 import org.jetbrains.kotlin.kdoc.psi.impl.KDocSection
@@ -67,6 +68,7 @@ import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtTypeParameterListOwner
 import org.jetbrains.kotlin.psi.psiUtil.findDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getChildrenOfType
+import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 
 
 object KDocRenderer {
@@ -264,9 +266,10 @@ object KDocRenderer {
     private fun KDocLink.findSampleUrl(): String? {
         val providers = KDocSampleUrlProvider.EP_NAME.extensionList
         if (providers.isEmpty()) return null
+        val documentedDeclaration = getStrictParentOfType<KDoc>()?.getOwner() ?: return null
         val library = getContainingLibraryCoordinates() ?: return null
         val sampleFqName = FqName(getLinkText())
-        return providers.firstNotNullOfOrNull { it.getSampleUrl(sampleFqName, library) }
+        return providers.firstNotNullOfOrNull { it.getSampleUrl(documentedDeclaration, sampleFqName, library) }
     }
 
     private fun PsiElement.getContainingLibraryCoordinates(): MavenCoordinates? {

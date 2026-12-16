@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.idea.test.MockLibraryFacility
 import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
 import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtFile
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -35,7 +36,7 @@ class KDocSampleUrlProviderTest {
         libraryName = LIBRARY_NAME,
     )
 
-    private val requests = mutableListOf<Pair<FqName, MavenCoordinates>>()
+    private val requests = mutableListOf<SampleUrlRequest>()
 
     @BeforeEach
     fun setUpLibrary() {
@@ -49,7 +50,7 @@ class KDocSampleUrlProviderTest {
 
     @Test
     fun `unresolved sample links to the URL of the provider`() {
-        registerProvider { sampleFqName, library -> "https://example.org/${library.artifactId}/${library.version}/$sampleFqName" }
+        registerProvider { _, sampleFqName, library -> "https://example.org/${library.artifactId}/${library.version}/$sampleFqName" }
 
         val html = renderLibraryKDoc()
 
@@ -58,28 +59,29 @@ class KDocSampleUrlProviderTest {
     }
 
     @Test
-    fun `provider gets only the unresolved sample and the library coordinates`() {
-        registerProvider { _, _ -> null }
+    fun `provider gets only the unresolved sample, the documented declaration and the library coordinates`() {
+        registerProvider { _, _, _ -> null }
 
         renderLibraryKDoc()
 
-        assertEquals(listOf(FqName("lib.samples.LibSamples.publishedSample") to MavenCoordinates("org.example", "sample-lib", "1.2.3")), requests)
+        val expected = SampleUrlRequest("documented", FqName("lib.samples.LibSamples.publishedSample"), MavenCoordinates("org.example", "sample-lib", "1.2.3"))
+        assertEquals(listOf(expected), requests)
     }
 
     @Test
     fun `unresolved sample keeps the element link when no provider gives a URL`() {
-        registerProvider { _, _ -> null }
+        registerProvider { _, _, _ -> null }
 
         val html = renderLibraryKDoc()
 
         assertTrue(html.contains("""<a href="psi_element://lib.samples.LibSamples.publishedSample">"""), html)
     }
 
-    private fun registerProvider(getUrl: (FqName, MavenCoordinates) -> String?) {
+    private fun registerProvider(getUrl: (KtDeclaration, FqName, MavenCoordinates) -> String?) {
         val provider = object : KDocSampleUrlProvider {
-            override fun getSampleUrl(sampleFqName: FqName, library: MavenCoordinates): String? {
-                requests += sampleFqName to library
-                return getUrl(sampleFqName, library)
+            override fun getSampleUrl(documentedDeclaration: KtDeclaration, sampleFqName: FqName, library: MavenCoordinates): String? {
+                requests += SampleUrlRequest(documentedDeclaration.name, sampleFqName, library)
+                return getUrl(documentedDeclaration, sampleFqName, library)
             }
         }
         ExtensionTestUtil.maskExtensions(KDocSampleUrlProvider.EP_NAME, listOf(provider), myFixture.testRootDisposable)
@@ -95,6 +97,8 @@ class KDocSampleUrlProviderTest {
         val comment = file.declarations.single { it.name == "documented" }.docComment!!
         buildString { renderKDoc(comment.getDefaultSection(), comment.getAllSections()) }
     }
+
+    private data class SampleUrlRequest(val declarationName: String?, val sampleFqName: FqName, val library: MavenCoordinates)
 
     private companion object {
         const val LIBRARY_NAME = "Gradle: org.example:sample-lib:1.2.3"
