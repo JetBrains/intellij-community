@@ -19,15 +19,19 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import org.jetbrains.annotations.ApiStatus
 
 @Service(Service.Level.PROJECT)
-class JavaLibraryHolder(
+class JavaLibraryHolder private constructor(
   private val project: Project,
   private val coroutineScope: CoroutineScope,
+  private val sharedLibraries: SharedLibraries?,
 ) : Disposable.Default {
 
+  constructor(project: Project, coroutineScope: CoroutineScope) : this(project, coroutineScope, null)
+
   @Volatile
-  private var libraries: Deferred<Libraries> = produceRecalculation()
+  private var libraries: Deferred<Libraries> = sharedLibraries?.libraries?.let { CompletableDeferred(it) } ?: produceRecalculation()
 
   init {
     project.messageBus.connect(this)
@@ -91,11 +95,34 @@ class JavaLibraryHolder(
 
   @RequiresReadLock
   private fun doComputeLibraries(): Libraries {
-    return JavaLibraryUtil.fillLibraries(OrderEnumerator.orderEntries(project), true)
+    sharedLibraries?.libraries?.let { return it }
+    val computed = JavaLibraryUtil.fillLibraries(OrderEnumerator.orderEntries(project), true)
+    sharedLibraries?.libraries = computed
+    return computed
+  }
+
+  /**
+   * The libraries of one project, which several [JavaLibraryHolder] instances share.
+   * The first holder that computes the libraries stores them here, and the other holders take them.
+   * Give one instance only to holders that see the same roots. A holder never clears it on a roots change.
+   */
+  @ApiStatus.Internal
+  class SharedLibraries {
+    @Volatile
+    internal var libraries: Libraries? = null
   }
 
   companion object {
     @JvmStatic
     fun getInstance(project: Project): JavaLibraryHolder = project.service()
+
+    /**
+     * Creates a holder that takes the libraries from [sharedLibraries] and stores them there.
+     * A container that makes a new holder for each view of the same roots uses it to compute the libraries only one time.
+     */
+    @ApiStatus.Internal
+    @JvmStatic
+    fun withSharedLibraries(project: Project, coroutineScope: CoroutineScope, sharedLibraries: SharedLibraries): JavaLibraryHolder =
+      JavaLibraryHolder(project, coroutineScope, sharedLibraries)
   }
 }
