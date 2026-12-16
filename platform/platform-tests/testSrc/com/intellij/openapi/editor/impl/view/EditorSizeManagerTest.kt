@@ -5,6 +5,9 @@ package com.intellij.openapi.editor.impl.view
 
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.LogicalPosition
+import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.ex.PrioritizedDocumentListener
+import com.intellij.openapi.editor.impl.EditorDocumentPriorities
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.EditorModelFixture
 import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.SURROGATE_PAIR
@@ -12,6 +15,7 @@ import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.TEST_CHAR_W
 import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.TEST_DESCENT
 import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.TEST_LINE_HEIGHT
 import com.intellij.openapi.editor.impl.editorModelFixture
+import com.intellij.openapi.util.Disposer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.MockFontLayoutService
@@ -111,6 +115,33 @@ internal class EditorSizeManagerTest {
       val region = editor.foldingModel.addFoldRegion(1, 3, ".")!!
       region.isExpanded = false
       layOutLastLine()
+    }
+
+    assertEquals(EXACT_WIDTH, preferredWidth())
+  }
+
+  /**
+   * A listener between the view and the size manager lays out the last line of the new text.
+   * The size manager takes the change only after that listener, so the layout must wait for the change.
+   */
+  @Test
+  fun `a layout during a document change before the size manager takes it replaces the estimated width`(): Unit = fixture.runTest {
+    initNarrowLastLineText()
+    assertEquals(ESTIMATED_WIDTH, preferredWidth())
+    val listenerDisposable = Disposer.newDisposable()
+    try {
+      editor.document.addDocumentListener(object : PrioritizedDocumentListener {
+        override fun getPriority(): Int = EditorDocumentPriorities.RANGE_MARKER
+
+        override fun documentChanged(event: DocumentEvent) {
+          layOutLastLine()
+        }
+      }, listenerDisposable)
+      WriteCommandAction.runWriteCommandAction(project) {
+        editor.document.insertString(0, "a\n")
+      }
+    } finally {
+      Disposer.dispose(listenerDisposable)
     }
 
     assertEquals(EXACT_WIDTH, preferredWidth())

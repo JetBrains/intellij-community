@@ -46,6 +46,7 @@ import java.awt.Dimension;
 import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.stream.Stream;
 
 /**
@@ -108,7 +109,10 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
                            // is kept until soft wraps will be recalculated and size calculations will become possible
   private boolean myAfterLineEndInlayUpdated;
 
-  private final List<DeferredLayout> myDeferredLayouts = new ArrayList<>();
+  /**
+   * The new text layouts that the manager has not applied yet, see {@link #textLayoutPerformed}.
+   */
+  private final List<PendingLayout> myPendingLayouts = new ArrayList<>();
 
   private boolean myWidestBlockInlayValid;
   private Inlay<?> myWidestBlockInlay;
@@ -170,6 +174,7 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
       return;
     }
     doInvalidateRange(myDocumentChangeStartOffset, myDocumentChangeEndOffset);
+    movePendingLayouts(event);
     if (myAfterLineEndInlayUpdated) {
       DocumentText document = myDocument.getDocumentText();
       int lineEndOffset = DocumentTextUtil.getLineEndOffsetAt(document, myDocumentChangeEndOffset);
@@ -224,11 +229,6 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     }
     myFoldingChangeStartOffset = Integer.MAX_VALUE;
     myFoldingChangeEndOffset = Integer.MIN_VALUE;
-
-    for (DeferredLayout layout : myDeferredLayouts) {
-      onTextLayoutPerformed(layout.logicalLine(), layout.startOffset(), layout.endOffset());
-    }
-    myDeferredLayouts.clear();
     invalidateCachedBlockInlayWidth();
     assertValidState();
   }
@@ -433,6 +433,7 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
    * Then the pass keeps the width invalid, and the next pass measures the changed lines again.
    */
   private int getTextPreferredWidth() {
+    applyPendingLayouts();
     for (int pass = 1; !myWidthIsValid && pass <= MAX_WIDTH_PASSES; pass++) {
       assert !myDocument.isInBulkUpdate();
       assert !myInlayModel.isInBatchMode();
@@ -461,6 +462,7 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
           myWidthDefiningLineNumber = pair.second;
         }
       }
+      applyPendingLayouts();
       if (myWidthInvalidationCount == invalidationCount || pass == MAX_WIDTH_PASSES) {
         myWidthIsValid = true;
         myStartInvalidLine = Integer.MAX_VALUE;
@@ -474,6 +476,7 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   // This method is currently used only with "idea.true.smooth.scrolling" experimental option.
   // We may optimize this computation by caching results and performing incremental updates.
   private int getTextPreferredWidthWithoutCaret(int beginLine, int endLine) {
+    applyPendingLayouts();
     if (!myWidthIsValid) {
       assert !myDocument.isInBulkUpdate();
       assert !myInlayModel.isInBatchMode();
@@ -652,6 +655,7 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   void reset() {
     assert !myDocument.isInBulkUpdate();
     assert !myInlayModel.isInBatchMode();
+    myPendingLayouts.clear();
     doInvalidateRange(0, myDocument.getTextLength());
     invalidateCachedBlockInlayWidth();
   }
@@ -756,19 +760,65 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   }
 
   /**
-   * Takes the new layout of the text from {@code startOffset} to {@code endOffset} on the logical line {@code logicalLine}.
+   * Takes the new layout of the text from {@code startOffset} to {@code endOffset} of {@code document}, the document text of the view snapshot.
+   * The manager applies the layout at the next size query, so a paint and a document listener can call it.
    */
-  void textLayoutPerformed(int logicalLine, int startOffset, int endOffset) {
-    assert 0 <= startOffset && startOffset < endOffset && endOffset <= myDocument.getTextLength()
+  void textLayoutPerformed(DocumentText document, int startOffset, int endOffset) {
+    assert 0 <= startOffset && startOffset < endOffset && endOffset <= document.length()
       : "startOffset=" + startOffset + ", endOffset=" + endOffset;
-    if (myDocument.isInBulkUpdate() || myInlayModel.isInBatchMode()) {
+    if (myDocument.isInBulkUpdate() || myInlayModel.isInBatchMode() || myEstimatedWidthCount == 0) {
       return;
     }
-    if (myFoldingModel.isInBatchFoldingOperation()) {
-      myDeferredLayouts.add(new DeferredLayout(logicalLine, startOffset, endOffset));
+    if (myPendingLayouts.isEmpty()) {
+      myEditor.getContentComponent().revalidate();
     }
-    else {
-      onTextLayoutPerformed(logicalLine, startOffset, endOffset);
+    myPendingLayouts.add(new PendingLayout(document, startOffset, endOffset));
+  }
+
+  /**
+   * Applies the pending text layouts of the current document text. A layout of an older document text goes away.
+   * The layouts wait during a bulk update, an inlay batch and a batch folding operation.
+   */
+  private void applyPendingLayouts() {
+    if (myPendingLayouts.isEmpty() ||
+        myDocument.isInBulkUpdate() ||
+        myInlayModel.isInBatchMode() ||
+        myFoldingModel.isInBatchFoldingOperation()) {
+      return;
+    }
+    DocumentText document = myView.getPublishedSnapshot().document();
+    List<PendingLayout> layouts = new ArrayList<>(myPendingLayouts);
+    myPendingLayouts.clear();
+    for (PendingLayout layout : layouts) {
+      if (layout.document() == document) {
+        int startOffset = layout.startOffset();
+        onTextLayoutPerformed(document.lineNumber(startOffset), startOffset, layout.endOffset());
+      }
+    }
+  }
+
+  /**
+   * Moves the pending text layouts of the document text before {@code event} to the document text after it.
+   * A layout of a changed text goes away, because the change drops the widths of its lines.
+   * A layout of the text after the change stays as it is.
+   */
+  private void movePendingLayouts(DocumentEvent event) {
+    DocumentText document = myView.getPublishedSnapshot().document();
+    int changeStart = event.getOffset();
+    int changeEnd = changeStart + event.getOldLength();
+    int shift = event.getNewLength() - event.getOldLength();
+    for (ListIterator<PendingLayout> it = myPendingLayouts.listIterator(); it.hasNext(); ) {
+      PendingLayout layout = it.next();
+      if (layout.document() == document) {
+        continue;
+      }
+      if (layout.endOffset() <= changeStart) {
+        it.set(new PendingLayout(document, layout.startOffset(), layout.endOffset()));
+      } else if (layout.startOffset() >= changeEnd) {
+        it.set(new PendingLayout(document, layout.startOffset() + shift, layout.endOffset() + shift));
+      } else {
+        it.remove();
+      }
     }
   }
 
@@ -800,7 +850,6 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
       }
       if (sizeInvalidated) {
         invalidateWidth(startVisualLine, endVisualLine);
-        myEditor.getContentComponent().revalidate();
       }
     }
     finally {
@@ -891,6 +940,7 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
            ", invalid visual lines: [" + myStartInvalidLine + ", " + myEndInvalidLine + "]" +
            ", max line with extension width: " + myMaxLineWithExtensionWidth +
            ", estimated widths: " + myEstimatedWidthCount +
+           ", pending layouts: " + myPendingLayouts.size() +
            ", line widths: " + myLineWidths + "]";
   }
 
@@ -985,12 +1035,12 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   }
 
   /**
-   * A text layout that the size manager takes at the end of the batch folding operation.
+   * A new text layout that the manager applies at the next size query. Thread-safe.
    *
-   * @param logicalLine the logical line of the laid out text
-   * @param startOffset the start of the laid out text
-   * @param endOffset the end of the laid out text
+   * @param document    the document text of the view snapshot of the layout
+   * @param startOffset the start of the laid out text in {@code document}
+   * @param endOffset   the end of the laid out text in {@code document}
    */
-  private record DeferredLayout(int logicalLine, int startOffset, int endOffset) {
+  private record PendingLayout(DocumentText document, int startOffset, int endOffset) {
   }
 }

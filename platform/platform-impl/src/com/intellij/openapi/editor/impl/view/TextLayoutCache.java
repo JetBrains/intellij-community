@@ -305,7 +305,8 @@ final class TextLayoutCache implements Disposable {
   ) {
     checkLayoutInputs(viewSnapshot.textLayoutInputs());
     EditorImpl editor = myView.getEditor();
-    int lineStartOffset = viewSnapshot.document().lineStartOffset(line);
+    DocumentText document = viewSnapshot.document();
+    int lineStartOffset = document.lineStartOffset(line);
     int start = lineStartOffset + chunk.getStartOffset();
     int end = lineStartOffset + chunk.getEndOffset();
     if (LOG.isDebugEnabled()) {
@@ -317,7 +318,7 @@ final class TextLayoutCache implements Disposable {
       editor.recordUnresolvedTextFonts(key, start, end);
     }
     if (!myStickyLayout) {
-      myView.getSizeManager().textLayoutPerformed(line, start, end);
+      myView.getSizeManager().textLayoutPerformed(document, start, end);
     }
     return layout.fragments();
   }
