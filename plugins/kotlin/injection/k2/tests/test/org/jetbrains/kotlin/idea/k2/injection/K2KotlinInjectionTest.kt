@@ -301,6 +301,35 @@ class K2KotlinInjectionTest {
         }
     }
 
+    @OptIn(KaAllowAnalysisOnEdt::class)
+    @Test
+    fun testEnterInEmptyInjectedRawStringKeepsInjectedFileValid(): Unit = timeoutRunBlocking {
+        myFixture.configureByText(
+            "a.kt",
+            "fun reported01() {\n" +
+            "    // language=kotlin\n" +
+            "    val kotlinCode = \"\"\"<caret>\"\"\"\n" +
+            "}\n"
+        )
+        withContext(Dispatchers.EDT) {
+            allowAnalysisOnEdt {
+                PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
+                assertNotNull(injection.injectionFixture.injectedElement)
+                myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
+                PsiDocumentManager.getInstance(myFixture.project).commitAllDocuments()
+                assertNotNull(injection.injectionFixture.injectedElement)
+                myFixture.checkResult(
+                    "fun reported01() {\n" +
+                    "    // language=kotlin\n" +
+                    "    val kotlinCode = \"\"\"\n" +
+                    "        <caret>\n" +
+                    "    \"\"\".trimIndent()\n" +
+                    "}\n"
+                )
+            }
+        }
+    }
+
     private fun assertKDocInjectionPresent(text: String, language: Language): Unit = timeoutRunBlocking {
         myFixture.configureByText("a.kt", text.trimIndent())
 

@@ -2,6 +2,7 @@
 package com.intellij.psi.impl.source.codeStyle;
 
 import com.intellij.formatting.FormattingMode;
+import com.intellij.injected.editor.DocumentWindow;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
@@ -12,6 +13,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.codeStyle.CodeStyleManager;
+import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtilBase;
 import com.intellij.psi.text.BlockSupport;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.text.CharArrayUtil;
@@ -29,15 +31,31 @@ final class FormatterBasedIndentAdjuster  {
   static void scheduleIndentAdjustment(@NotNull Project project,
                                        @NotNull Document document,
                                        int offset) {
-    PsiFile file = PsiDocumentManager.getInstance(project).getPsiFile(document);
-    if (file != null) {
-      IndentAdjusterRunnable fixer = new IndentAdjusterRunnable(project, document, file, offset);
-      PsiDocumentManager documentManager = PsiDocumentManager.getInstance(project);
-      if (isSynchronousAdjustment(document, file)) {
+    PsiDocumentManager documentManager = PsiDocumentManager.getInstance(project);
+    PsiFile file = documentManager.getPsiFile(document);
+    if (file == null) return;
+    if (isSynchronousAdjustment(document, file)) {
+      if (document instanceof DocumentWindow window) {
+        int hostOffset = window.injectedToHost(offset);
+        documentManager.commitDocument(document);
+        if (!window.isValid() || !file.isValid()) {
+          adjustInNewInjection(project, window.getDelegate(), hostOffset);
+          return;
+        }
+      }
+      else {
         documentManager.commitDocument(document);
       }
-      fixer.run();
     }
+    new IndentAdjusterRunnable(project, document, file, offset).run();
+  }
+
+  private static void adjustInNewInjection(@NotNull Project project, @NotNull Document hostDocument, int hostOffset) {
+    PsiFile hostFile = PsiDocumentManager.getInstance(project).getPsiFile(hostDocument);
+    if (hostFile == null) return;
+    PsiFile injectedFile = InjectedLanguageUtilBase.findInjectedPsiNoCommit(hostFile, hostOffset);
+    if (injectedFile == null || !(injectedFile.getViewProvider().getDocument() instanceof DocumentWindow newWindow)) return;
+    new IndentAdjusterRunnable(project, newWindow, injectedFile, newWindow.hostToInjected(hostOffset)).run();
   }
 
   private static boolean isSynchronousAdjustment(@NotNull Document document, @NotNull PsiFile file) {
