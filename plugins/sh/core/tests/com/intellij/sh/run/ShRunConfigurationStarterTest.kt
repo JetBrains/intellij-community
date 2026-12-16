@@ -598,6 +598,47 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `a chat command reuses its renamed configuration`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    val renamed = starter.prepareCommand("npm test", directory, "npm test", "zsh", matchesName = false)
+    withContext(Dispatchers.EDT) {
+      renamed.name = "Unit tests"
+    }
+    try {
+      assertThat(starter.prepareCommand("npm test", directory, "npm test", "zsh", matchesName = false)).isSameAs(renamed)
+      assertThat(renamed.name).isEqualTo("Unit tests")
+      assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(renamed)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(renamed)
+      }
+    }
+  }
+
+  @Test
+  fun `a Markdown command does not reuse its renamed configuration`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    val renamed = starter.prepareCommand("npm test", directory, "README.md: bash", "bash")
+    withContext(Dispatchers.EDT) {
+      renamed.name = "Unit tests"
+    }
+    val settings = starter.prepareCommand("npm test", directory, "README.md: bash", "bash")
+    try {
+      assertThat(settings).isNotSameAs(renamed)
+      assertThat(settings.name).isEqualTo("README.md: bash")
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(settings)
+        runManager.removeConfiguration(renamed)
+      }
+    }
+  }
+
+  @Test
   fun `a command gets a new temporary configuration after a removal of its saved configuration`(): Unit = timeoutRunBlocking {
     val runManager = RunManager.getInstance(project)
     val directory = project.basePath!!
@@ -659,7 +700,7 @@ internal class ShRunConfigurationStarterTest {
     val runManager = RunManager.getInstance(project)
     val directory = project.basePath!!
     val command = "  echo api\n\n  echo done\n"
-    service<ShRunConfigurationStarterApi>().addCommand(project.projectId(), command, directory, "echo api", "bash")
+    service<ShRunConfigurationStarterApi>().addCommand(project.projectId(), command, directory, "echo api", "bash", matchesName = false)
     val settings = runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).single()
     try {
       val configuration = settings.configuration as ShRunConfiguration
@@ -684,10 +725,10 @@ internal class ShRunConfigurationStarterTest {
     val runManager = RunManager.getInstance(project)
     val type = ShConfigurationType.getInstance()
 
-    api.addCommand(projectId, "npm test", directory, "npm test", "zsh")
+    api.addCommand(projectId, "npm test", directory, "npm test", "zsh", matchesName = false)
     val first = runManager.getConfigurationSettingsList(type).single()
     try {
-      api.addCommand(projectId, "npm test", directory, "npm test", "zsh")
+      api.addCommand(projectId, "npm test", directory, "npm test", "zsh", matchesName = false)
 
       assertThat(runManager.getConfigurationSettingsList(type).single()).isSameAs(first)
     }
@@ -745,13 +786,13 @@ internal class ShRunConfigurationStarterTest {
     val api = service<ShRunConfigurationStarterApi>()
     val projectId = project.projectId()
     for ((change, apply) in changes) {
-      api.addCommand(projectId, command, directory, command, "zsh")
+      api.addCommand(projectId, command, directory, command, "zsh", matchesName = false)
       val original = runManager.getConfigurationSettingsList(type).single()
       withContext(Dispatchers.EDT) {
         apply(original.configuration as ShRunConfiguration)
       }
 
-      api.addCommand(projectId, command, directory, command, "zsh")
+      api.addCommand(projectId, command, directory, command, "zsh", matchesName = false)
 
       val configurations = runManager.getConfigurationSettingsList(type)
       assertThat(configurations).describedAs(change).hasSize(2).contains(original)

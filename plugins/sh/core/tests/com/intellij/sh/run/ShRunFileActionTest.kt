@@ -274,7 +274,7 @@ private class FakeStarter(private val fits: Boolean) : ShRunConfigurationStarter
     return fits
   }
 
-  override suspend fun addCommand(command: String, workingDirectory: String, name: String, shell: String?) {
+  override suspend fun addCommand(command: String, workingDirectory: String, name: String, shell: String?, matchesName: Boolean) {
     throw UnsupportedOperationException()
   }
 

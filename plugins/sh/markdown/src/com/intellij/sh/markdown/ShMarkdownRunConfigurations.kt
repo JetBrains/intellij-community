@@ -46,7 +46,7 @@ internal class ShMarkdownRunConfigurations(private val project: Project, corouti
               api.editCommand(project.projectId(), request.command, workingDirectory, request.name, request.shell)
             }
             else {
-              api.addCommand(project.projectId(), request.command, workingDirectory, request.name, request.shell)
+              api.addCommand(project.projectId(), request.command, workingDirectory, request.name, request.shell, matchesName = true)
             }
           }
         }

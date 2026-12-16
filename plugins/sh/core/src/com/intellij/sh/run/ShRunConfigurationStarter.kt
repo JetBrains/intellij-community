@@ -36,12 +36,16 @@ interface ShRunConfigurationStarter {
    * with the [name]. It reuses only a configuration that an earlier call created. Then it selects the configuration.
    * The call does not run the configuration: the caller runs [command] itself.
    * The [shell] is a shell name, such as `bash`. A `null` shell means the default shell.
+   * When [matchesName] is `true`, the configuration must also have the [name], or the [name] with a number.
+   * A Markdown file passes `true`, so the same command in two files gets two configurations.
+   * An Air chat passes `false`, so a renamed configuration still matches.
    * A frontend calls it through [ShRunConfigurationStarterApi].
    */
-  suspend fun addCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?)
+  suspend fun addCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?, matchesName: Boolean)
 
   /**
-   * Finds the run configuration that [addCommand] gives the same arguments, or creates a new one, and opens it in the editor dialog.
+   * Finds the run configuration that [addCommand] gives the same arguments with `matchesName = true`, or creates a new one,
+   * and opens it in the editor dialog.
    * The OK button adds a new configuration as a saved configuration and selects it. The Cancel button adds nothing.
    * A frontend calls it through [ShRunConfigurationStarterApi].
    */

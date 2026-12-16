@@ -22,7 +22,7 @@ interface ShRunConfigurationStarterApi : RemoteApi<Unit> {
    * The [workingDirectory] is in the spelling of the environment of the project, because the frontend and the backend
    * have different paths for it. A directory of another environment keeps its path.
    */
-  suspend fun addCommand(projectId: ProjectId, command: String, workingDirectory: String, name: String, shell: String?)
+  suspend fun addCommand(projectId: ProjectId, command: String, workingDirectory: String, name: String, shell: String?, matchesName: Boolean)
 
   /** Calls [ShRunConfigurationStarter.editCommand] of the project [projectId], with the [workingDirectory] as in [addCommand]. */
   suspend fun editCommand(projectId: ProjectId, command: String, workingDirectory: String, name: String, shell: String?)

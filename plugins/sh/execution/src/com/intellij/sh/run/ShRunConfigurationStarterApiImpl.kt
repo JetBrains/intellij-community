@@ -16,9 +16,9 @@ import com.intellij.platform.project.findProjectOrNull
  * A light process without a backend reaches it through `LiteRemoteApiProviderService.awaitWithOptionalLocalFallback`.
  */
 internal class ShRunConfigurationStarterApiImpl : ShRunConfigurationStarterApi {
-  override suspend fun addCommand(projectId: ProjectId, command: String, workingDirectory: String, name: String, shell: String?) {
+  override suspend fun addCommand(projectId: ProjectId, command: String, workingDirectory: String, name: String, shell: String?, matchesName: Boolean) {
     val project = projectId.findProjectOrNull() ?: return
-    project.serviceAsync<ShRunConfigurationStarter>().addCommand(command, toBackendPath(project, workingDirectory), name, shell)
+    project.serviceAsync<ShRunConfigurationStarter>().addCommand(command, toBackendPath(project, workingDirectory), name, shell, matchesName)
   }
 
   override suspend fun editCommand(projectId: ProjectId, command: String, workingDirectory: String, name: String, shell: String?) {

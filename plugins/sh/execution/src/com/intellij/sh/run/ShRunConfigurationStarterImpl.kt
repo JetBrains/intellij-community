@@ -57,8 +57,8 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     return true
   }
 
-  override suspend fun addCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?) {
-    prepareCommand(command, workingDirectory, name, shell)
+  override suspend fun addCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?, matchesName: Boolean) {
+    prepareCommand(command, workingDirectory, name, shell, matchesName)
   }
 
   /**
@@ -91,7 +91,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
 
   /** The call does not hold [registrationMutex] while the modal dialog is open. */
   override suspend fun editCommand(command: String, workingDirectory: String, name: @NlsSafe String, shell: String?) {
-    val settings = registrationMutex.withLock { findOrCreateCommandConfiguration(command, workingDirectory, name, shell) }
+    val settings = registrationMutex.withLock { findOrCreateCommandConfiguration(command, workingDirectory, name, shell, matchesName = true) }
     editInDialog(settings)
   }
 
@@ -201,6 +201,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
 
   /**
    * Finds or creates a command configuration for the given [command], [workingDirectory], [name], and [shell].
+   * The [name] is part of the match when [matchesName] is `true`, as [ShRunConfigurationStarter.addCommand] states.
    *
    * A Markdown code block runs its command in the terminal with no environment variables and no before-run tasks.
    * The configuration repeats this run, so a found configuration must have these settings.
@@ -216,9 +217,10 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     workingDirectory: String,
     name: @NlsSafe String,
     shell: String?,
+    matchesName: Boolean = true,
   ): RunnerAndConfigurationSettings =
     registrationMutex.withLock {
-      val settings = findOrCreateCommandConfiguration(command, workingDirectory, name, shell)
+      val settings = findOrCreateCommandConfiguration(command, workingDirectory, name, shell, matchesName)
       registerAndSelectIfNeeded(settings, refreshUsage = true)
       settings
     }
@@ -232,18 +234,20 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     workingDirectory: String,
     name: @NlsSafe String,
     shell: String?,
+    matchesName: Boolean,
   ): RunnerAndConfigurationSettings {
     val runManager = RunManager.getInstanceAsync(project)
     val commandShell = shell.orEmpty()
     return withContext(Dispatchers.IO) {
-      findMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
+      findMarkdownConfiguration(runManager, name.takeIf { matchesName }, command, workingDirectory, commandShell)
       ?: createMarkdownConfiguration(runManager, name, command, workingDirectory, commandShell)
     }
   }
 
+  /** A [name] of `null` matches each name. Another [name] matches itself and the [name] with a number. */
   private fun findMarkdownConfiguration(
     runManager: RunManager,
-    name: String,
+    name: String?,
     command: String,
     workingDirectory: String,
     shell: String,
@@ -251,7 +255,7 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
     runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).firstOrNull {
       val configuration = it.configuration as ShRunConfiguration
       configuration.isMarkdownCodeBlock &&
-      (it.name == name || RunManager.extractBaseName(it.name) == name) &&
+      (name == null || it.name == name || RunManager.extractBaseName(it.name) == name) &&
       !configuration.isExecuteScriptFile &&
       configuration.scriptText == command &&
       configuration.scriptTextShell == shell &&

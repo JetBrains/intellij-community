@@ -59,7 +59,6 @@ The IDE takes the shell from the new terminal tab. The fence language does not s
 A Shell Script configuration matches the run when all these conditions hold:
 
 - The IDE created the configuration for a code block. A configuration that the user created by hand does not match.
-- The name is the name of the run, or the name with a number, such as `npm test (1)`.
 - The command is the exact block text.
 - The shell is the shell of the new tab.
 - The working directory is the start directory of the new tab, as the project environment names it.
@@ -76,7 +75,7 @@ A Shell Script configuration matches the run when all these conditions hold:
   `a command does not reuse its configuration with a changed run in the terminal, environment or before-run task`
 )
 
-The chat message and the chat session are not part of the match.
+The name, the chat message, and the chat session are not part of the match. A Markdown code block also matches by name, so the same command in two Markdown files gets two configurations.
 So the same block in two chat sessions uses one configuration when the shell and the directory also match.
 
 [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`matching code block requests reuse one configuration through the frontend API`)
@@ -132,7 +131,7 @@ The user changes a chat configuration in **Edit Configurations**. See the [share
 | Run a block with the same text and another Shell Script fence language. | The configuration still matches. The fence language is not part of the match. | The IDE uses the same configuration while the shell of the tab stays the same. | Untested. The Air plugin must test the chat action. Backend reuse: [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`matching code block requests reuse one configuration through the frontend API`). |
 | Change the terminal shell. | The configuration stops matching when the shell of the configuration changes. | The IDE uses or creates a configuration for the new shell. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the same command in another shell gets its own configuration`) |
 | Change the start directory of the terminal. | The configuration stops matching. | The IDE uses or creates a configuration for the new directory. The old configuration stays in the list. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the same command in another working directory gets its own configuration`) |
-| Rename the configuration. | The configuration stops matching. A numbered name such as `npm test (1)` still matches. | The IDE creates a configuration. | Untested |
+| Rename the configuration. | The configuration still matches. The name is not part of the match. | The IDE uses the renamed configuration and keeps its name. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a chat command reuses its renamed configuration`) |
 | Change the environment, enable a before-run task, or turn off the run in the terminal. | The configuration stops matching. | The IDE creates a configuration. The edited configuration stays in the list. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a command does not reuse its configuration with a changed run in the terminal, environment or before-run task`) |
 | Change the working directory or the shell of the configuration. | The configuration matches runs with the new values and stops matching runs with the old values. A shell other than `bash`, `sh`, or `zsh` matches no run. | A run with the new values uses the edited configuration. A run with the old values creates a configuration. A run from the list uses the edited values. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a command from the old directory does not reuse its configuration with an edited directory`; `a command from the new directory reuses its configuration with an edited directory, and a run uses the new directory`; `a command configuration with a shell that no terminal tab gives matches no run`) |
 | Change the command, or switch to script file mode. | The configuration stops matching. | The IDE uses or creates a configuration with the current block text. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a code block gets a new configuration after a command or run kind change`) |
