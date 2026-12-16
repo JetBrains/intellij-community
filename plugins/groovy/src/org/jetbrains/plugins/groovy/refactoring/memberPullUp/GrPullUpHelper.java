@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.refactoring.memberPullUp;
 
 import com.intellij.codeInsight.AnnotationUtil;
@@ -64,6 +64,7 @@ import org.jetbrains.plugins.groovy.lang.psi.api.statements.expressions.GrRefere
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.GrExtendsClause;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.GrImplementsClause;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.GrReferenceList;
+import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.GrTraitTypeDefinition;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.GrTypeDefinition;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.members.GrMember;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.members.GrMethod;
@@ -261,11 +262,15 @@ public class GrPullUpHelper implements PullUpHelper<MemberInfo> {
     final boolean isOriginalMethodAbstract =
       method.hasModifierProperty(PsiModifier.ABSTRACT) || method.hasModifierProperty(PsiModifier.DEFAULT);
     boolean isStaticToInterface = method.hasModifierProperty(PsiModifier.STATIC) && myTargetSuperClass.isInterface();
-    if ((myTargetSuperClass.isInterface() && !isStaticToInterface) || info.isToAbstract()) {
+    if ((myTargetSuperClass.isInterface() && !isStaticToInterface) && !(myTargetSuperClass instanceof GrTraitTypeDefinition)
+        || info.isToAbstract()) {
       GroovyChangeContextUtil.clearContextInfo(method);
       RefactoringUtil.makeMethodAbstract(myTargetSuperClass, methodCopy);
       if (myTargetSuperClass.isInterface()) {
         PsiUtil.setModifierProperty(methodCopy, PsiModifier.ABSTRACT, false);
+      }
+      if (myTargetSuperClass instanceof GrTraitTypeDefinition) {
+        PsiUtil.setModifierProperty(methodCopy, PsiModifier.ABSTRACT, true);
       }
       replaceMovedMemberTypeParameters(methodCopy, PsiUtil.typeParametersIterable(mySourceClass), substitutor, elementFactory);
 

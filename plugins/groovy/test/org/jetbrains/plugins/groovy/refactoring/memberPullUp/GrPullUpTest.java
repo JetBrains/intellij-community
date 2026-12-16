@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.refactoring.memberPullUp;
 
 import com.intellij.psi.JavaDirectoryService;
@@ -171,6 +171,16 @@ public class GrPullUpTest {
   @Test
   public void testMergeInterfaces() {
     doTest(false, new MemberDescriptor("I", PsiClass.class));
+  }
+
+  @Test
+  public void testPullUpToTrait() {
+    doTest(false, new MemberDescriptor("doSmthUseful", PsiMethod.class));
+  }
+
+  @Test
+  public void testPullUpToTraitAbstract() {
+    doTest(false, new MemberDescriptor("doSmthUseful", PsiMethod.class, true));
   }
 
   @Test
@@ -355,7 +365,7 @@ public class GrPullUpTest {
     doTest(true, membersToFind);
   }
 
-  private void doTest(final boolean checkMembersMovedCount, MemberDescriptor... membersToFind) {
+  private void doTest(boolean checkMembersMovedCount, MemberDescriptor... membersToFind) {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.configureByFile(myFixture.getTestName(false) + ".groovy");
@@ -373,7 +383,7 @@ public class GrPullUpTest {
       }
       MemberInfo[] infos = findMembers(sourceClass, membersToFind);
 
-      final int[] countMoved = new int[]{0};
+      final int[] countMoved = {0};
       final PsiClass expectedSource = sourceClass;
       final MoveMemberListener listener = new MoveMemberListener() {
         @Override
@@ -398,9 +408,9 @@ public class GrPullUpTest {
   }
 
   public static class MemberDescriptor {
-    private String myName;
-    private Class<? extends PsiMember> myClass;
-    private boolean myAbstract;
+    private final String myName;
+    private final Class<? extends PsiMember> myClass;
+    private final boolean myAbstract;
 
     public MemberDescriptor(String name, Class<? extends PsiMember> aClass, boolean isAbstract) {
       myName = name;
@@ -413,7 +423,7 @@ public class GrPullUpTest {
     }
   }
 
-  public static MemberInfo[] findMembers(final PsiClass sourceClass, final MemberDescriptor... membersToFind) {
+  public static MemberInfo[] findMembers(PsiClass sourceClass, MemberDescriptor... membersToFind) {
     MemberInfo[] infos = new MemberInfo[membersToFind.length];
     for (int i = 0; i < membersToFind.length; i++) {
       final Class<? extends PsiMember> clazz = membersToFind[i].myClass;
