@@ -1,0 +1,9 @@
+// FIX: Convert to collection builder
+
+fun build(): List<Int> = listOf(10, 20).run({
+    buildList {
+        addAll(this@run)
+        add(0)
+        add(1)
+    }
+})

@@ -1,0 +1,12 @@
+// FIX: Convert to collection builder
+
+fun test(): List<Int> {
+    val o = object {
+        val limit = 100
+        fun build() = buildList {
+            listOf(1, 2, 3).mapTo(this) { it + limit }
+            add(0)
+        }
+    }
+    return o.build()
+}

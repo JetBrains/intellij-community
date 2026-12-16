@@ -1,0 +1,12 @@
+// FIX: Convert to collection builder
+
+class Limits {
+    companion object {
+        val size = 100
+    }
+
+    fun build() = buildList {
+        listOf(1, 2, 3).mapTo(this, Limits.size::plus)
+        add(0)
+    }
+}

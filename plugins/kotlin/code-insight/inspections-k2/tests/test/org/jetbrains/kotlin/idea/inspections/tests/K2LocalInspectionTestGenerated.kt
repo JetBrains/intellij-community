@@ -15670,12 +15670,24 @@ abstract class K2LocalInspectionTestGenerated {
             fun testInsideBuilderSameName() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/explicitThis/insideBuilderSameName.kt")
             }
+
+            @Test
+            @TestMetadata("lambdaInParenthesesReceiver.kt")
+            fun testLambdaInParenthesesReceiver() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/explicitThis/lambdaInParenthesesReceiver.kt")
+            }
         }
 
         @TestApplication
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
         @TestMetadata("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis")
         class ImplicitThis : AbstractK2LocalInspectionTest() {
+            @Test
+            @TestMetadata("anonymousObjectPropertyWithOtherName.kt")
+            fun testAnonymousObjectPropertyWithOtherName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/anonymousObjectPropertyWithOtherName.kt")
+            }
+
             @Test
             @TestMetadata("boundCallableReference.kt")
             fun testBoundCallableReference() {
@@ -15686,6 +15698,18 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("boundCallableReferenceEscapedClassName.kt")
             fun testBoundCallableReferenceEscapedClassName() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceEscapedClassName.kt")
+            }
+
+            @Test
+            @TestMetadata("boundCallableReferenceReceiverCompanionProperty.kt")
+            fun testBoundCallableReferenceReceiverCompanionProperty() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceReceiverCompanionProperty.kt")
+            }
+
+            @Test
+            @TestMetadata("boundCallableReferenceReceiverNamedCompanionPropertyInPackage.kt")
+            fun testBoundCallableReferenceReceiverNamedCompanionPropertyInPackage() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceReceiverNamedCompanionPropertyInPackage.kt")
             }
 
             @Test
@@ -15731,6 +15755,18 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("companionFunctionOfSuperclassCall.kt")
+            fun testCompanionFunctionOfSuperclassCall() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/companionFunctionOfSuperclassCall.kt")
+            }
+
+            @Test
+            @TestMetadata("companionPropertyInLambda.kt")
+            fun testCompanionPropertyInLambda() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/companionPropertyInLambda.kt")
+            }
+
+            @Test
             @TestMetadata("extensionFunction.kt")
             fun testExtensionFunction() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/extensionFunction.kt")
@@ -15758,6 +15794,12 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("insideBuilderSameName.kt")
             fun testInsideBuilderSameName() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/insideBuilderSameName.kt")
+            }
+
+            @Test
+            @TestMetadata("lambdaInParenthesesReceiver.kt")
+            fun testLambdaInParenthesesReceiver() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/lambdaInParenthesesReceiver.kt")
             }
 
             @Test
@@ -15789,6 +15831,12 @@ abstract class K2LocalInspectionTestGenerated {
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
         @TestMetadata("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable")
         class Inapplicable : AbstractK2LocalInspectionTest() {
+            @Test
+            @TestMetadata("anonymousObjectPropertyWithBuilderMemberName.kt")
+            fun testAnonymousObjectPropertyWithBuilderMemberName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/anonymousObjectPropertyWithBuilderMemberName.kt")
+            }
+
             @Test
             @TestMetadata("buildListSingleElement.kt")
             fun testBuildListSingleElement() {
@@ -15823,6 +15871,18 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("customOperator.kt")
             fun testCustomOperator() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/customOperator.kt")
+            }
+
+            @Test
+            @TestMetadata("lambdaInVariableReceiverThis.kt")
+            fun testLambdaInVariableReceiverThis() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/lambdaInVariableReceiverThis.kt")
+            }
+
+            @Test
+            @TestMetadata("lambdaInVariableReceiverWithBuilderMemberName.kt")
+            fun testLambdaInVariableReceiverWithBuilderMemberName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/lambdaInVariableReceiverWithBuilderMemberName.kt")
             }
 
             @Test

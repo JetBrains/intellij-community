@@ -18,6 +18,7 @@ import com.intellij.psi.createSmartPointer
 import com.intellij.psi.util.isAncestor
 import com.intellij.psi.util.parents
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.components.ShortenStrategy
 import org.jetbrains.kotlin.analysis.api.components.compositeScope
 import org.jetbrains.kotlin.analysis.api.components.resolveToSymbol
 import org.jetbrains.kotlin.analysis.api.components.scopeContext
@@ -35,6 +36,7 @@ import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.builtins.StandardNames
+import org.jetbrains.kotlin.idea.base.analysis.api.utils.shortenReferences
 import org.jetbrains.kotlin.idea.base.psi.EditCommaSeparatedListHelper
 import org.jetbrains.kotlin.idea.base.psi.appendTypeArgument
 import org.jetbrains.kotlin.idea.base.psi.appendValueArgument
@@ -172,7 +174,7 @@ class CollectionConcatenationToBuildCollectionInspection :
 
         if (expressionToConvert.hasReferenceCapturedByBuilderReceiver(collectionType)) return null
 
-        val rebinderContext = ThisRebinderForAddingNewReceiver.createContext(expressionToConvert)
+        val rebinderContext = ThisRebinderForAddingNewReceiver.createContext(expressionToConvert) ?: return null
         return Context(collectionType, operations, rebinderContext)
     }
 
@@ -223,7 +225,9 @@ class CollectionConcatenationToBuildCollectionInspection :
             // `run { }` becomes `T.run { }` inside the builder lambda, and only the receiver of the block changes
             if ((target as? KaCallableSymbol)?.callableId == KOTLIN_RUN) return@anyDescendantOfType false
             if (target.psi?.let { element.isAncestor(it, strict = false) } == true) return@anyDescendantOfType false
-            reference.getImplicitReceiverInfo() == null
+            // The receiver of a lambda in a variable or of an anonymous object has no label for `this@label`
+            val receiverInfo = reference.getImplicitReceiverInfo() ?: return@anyDescendantOfType true
+            receiverInfo.receiverLabel == null && receiverInfo.receiverProvidedBy.isAncestor(element)
         }
     }
 
@@ -409,7 +413,17 @@ class CollectionConcatenationToBuildCollectionInspection :
                 }
             }
         }
-        replacementTarget.replace(buildCall) as KtExpression
+        val result = replacementTarget.replace(buildCall) as KtExpression
+        val classesToShorten = elementContext.rebinderContext.allClasses().toSet()
+        if (classesToShorten.isNotEmpty()) {
+            shortenReferences(
+                result,
+                classShortenStrategy = { symbol ->
+                    if (symbol.classId?.asSingleFqName() in classesToShorten) ShortenStrategy.SHORTEN_IF_ALREADY_IMPORTED else ShortenStrategy.DO_NOT_SHORTEN
+                },
+                callableShortenStrategy = { ShortenStrategy.DO_NOT_SHORTEN },
+            )
+        }
     }
 
     /**
@@ -446,6 +460,7 @@ class CollectionConcatenationToBuildCollectionInspection :
             ThisRebinderForAddingNewReceiver.Context.CallToAddImplicitReceiver(
                 updater.getWritable(element).createSmartPointer(),
                 call.labelToAdd,
+                call.classToAdd,
             )
         }
         val thisExpressionsToAddLabels = thisExpressionsToAddLabels.map { thisExpression ->

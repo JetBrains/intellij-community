@@ -27,6 +27,7 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtLabeledExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
+import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 @ApiStatus.Internal
 data class ImplicitReceiverInfo(
@@ -72,7 +73,8 @@ fun getLabelToBeReferencedByThis(symbol: KaSymbol): ExplicitReceiverInfo? {
             val label = if (potentialLabeledPsi is KtLabeledExpression) {
                 potentialLabeledPsi.getLabelNameAsName()
             } else {
-                val potentialCallExpression = potentialLabeledPsi?.parent as? KtCallExpression
+                // A trailing lambda is a child of the call, and a lambda in parentheses is a child of the argument list
+                val potentialCallExpression = potentialLabeledPsi?.parent.let { (it as? KtValueArgumentList)?.parent ?: it } as? KtCallExpression
                 val potentialCallNameReference = (potentialCallExpression?.calleeExpression as? KtNameReferenceExpression)
                 potentialCallNameReference?.getReferencedNameAsName()
             }

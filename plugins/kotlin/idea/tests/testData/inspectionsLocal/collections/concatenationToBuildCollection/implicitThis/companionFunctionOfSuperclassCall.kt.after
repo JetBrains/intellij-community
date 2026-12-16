@@ -1,0 +1,14 @@
+// FIX: Convert to collection builder
+
+open class Base {
+    companion object {
+        fun add(v: Int): Int = v + 100
+    }
+}
+
+class Derived : Base() {
+    fun build() = buildList {
+        listOf(1, 2, 3).mapTo(this) { Base.add(it) }
+        add(0)
+    }
+}
