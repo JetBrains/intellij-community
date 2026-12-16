@@ -4,7 +4,9 @@
 //! the host crates link, so the guest agent does not.
 //!
 //! Pure data and decoders: no I/O, no threads, no processes, so every program of the lane (including the ones
-//! built for Windows) can read these wires.
+//! built for Windows) can read these wires. The same holds for what two programs of the lane must compute alike: the
+//! image pins ([`pins`]), the tag of an image ([`image`]) and the engine commands of a remote container
+//! ([`remote_container::docker`]).
 
 #[macro_use]
 mod vocabulary;
@@ -12,8 +14,10 @@ mod vocabulary;
 pub mod daemon;
 pub mod digest;
 pub mod ide;
+pub mod image;
 pub(crate) mod json;
 pub mod path_map;
+pub mod pins;
 pub mod program;
 pub mod progress;
 pub mod pull;

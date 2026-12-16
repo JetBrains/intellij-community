@@ -405,7 +405,7 @@ produced a green suite over a controller that had quietly stopped validating its
 The base image under all of it is now pinned by digest — `ghcr.io/cirruslabs/ubuntu@sha256:e018055c…`,
 resolved on 2026-08-25 from the registry with the same two calls `verify-base-digest.sh` already made for
 the macOS base, and held in the skill's `provision/versions.env`, which the controller embeds at compile time
-(`pins` in `crates/avl-base/src/config.rs`) and passes to `tart clone`. That pin is the entirety of
+(`crates/avl-wire/src/pins.rs`) and passes to `tart clone`. That pin is the entirety of
 a Linux worker's provenance: there is no seal and no audit here, so the package set a worker starts from and
 the passwordless sudo it inherits — which nothing in this repository installs — are properties of those
 bytes and of nothing else.

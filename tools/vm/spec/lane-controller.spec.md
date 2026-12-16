@@ -48,6 +48,9 @@ targets:
   - ../crates/avl-wire/src/digest.rs
   - ../crates/avl-wire/src/daemon.rs
   - ../crates/avl-wire/src/remote_container.rs
+  - ../crates/avl-wire/src/remote_container/docker.rs
+  - ../crates/avl-wire/src/image.rs
+  - ../crates/avl-wire/src/pins.rs
   - ../crates/avl-wire/src/runtime.rs
   - ../crates/avl-wire/src/report.rs
   - ../crates/avl-wire/src/report/aggregate.rs
@@ -2098,14 +2101,16 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
 
 - The remote container runs an SSH server and nothing else. Its create names no share, no volume and no port.
   [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_create_argv_declares_the_name_and_the_image_alone`)
-  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_dockerfile_reads_the_build_arguments_and_makes_the_account`)
+  [@test] ../crates/avl-wire/src/remote_container/docker/tests.rs (`the_create_names_the_container_and_the_image_alone_and_one_exec_reads_the_keys`)
+  [@test] ../crates/avl-wire/src/remote_container/docker/tests.rs (`the_dockerfile_reads_the_build_arguments_and_makes_the_account`)
 
 - The image of the remote container has its own tag, a digest of its Dockerfile, its entrypoint and the base pin.
   The controller takes the image as it takes the worker image. An image on the engine is used. Else the controller
   pulls the image from the registry by its tag digest. It builds the image when the pull fails, or when the pulled
   image does not say that digest. With `AIR_VM_DOCKER_PUSH` the controller builds the image and publishes it for both
   platforms.
-  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_tag_is_a_digest_of_its_dockerfile_its_entrypoint_and_the_base_pin`)
+  [@test] ../crates/avl-wire/src/remote_container/docker/tests.rs (`the_image_tag_is_a_digest_of_the_dockerfile_the_entrypoint_and_the_base_pin`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_tag_is_the_shared_tag_for_the_settings_of_the_controller`)
   [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_is_pulled_or_else_built_once`)
   [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`a_registry_remote_image_that_says_the_digest_is_pulled_and_not_built`)
   [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`a_pulled_remote_image_whose_label_is_not_the_digest_is_built`)
@@ -2114,7 +2119,7 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
 
 - The image holds no SSH key. A remote container makes the host keys of its SSH server and the key pair of its
   client at its first start. The SSH server accepts that client key and no other.
-  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_entrypoint_makes_the_keys_that_the_controller_reads`)
+  [@test] ../crates/avl-wire/src/remote_container/docker/tests.rs (`the_entrypoint_makes_the_keys_that_the_access_reads`)
 
 - An iteration with the flag reads the access to the remote container. The access is the account, the network
   address, the public host key and the private key of the client. The iteration sends the access to the lane daemon

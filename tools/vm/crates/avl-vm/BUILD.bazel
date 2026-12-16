@@ -6,8 +6,6 @@ avl_crate(
     compile_data = [
         "//tools/vm:docker/Dockerfile",
         "//tools/vm:docker/air-display",
-        "//tools/vm:docker/air-remote",
-        "//tools/vm:docker/remote.Dockerfile",
     ],
     portable = True,
     test_data = [

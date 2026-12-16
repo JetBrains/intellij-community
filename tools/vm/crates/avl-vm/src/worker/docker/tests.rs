@@ -487,32 +487,6 @@ fn a_second_checkout_declares_the_same_container() {
 
 // --- the image -----------------------------------------------------------------------------------------------
 
-/// The tag is a digest of every input, so a change to any of them builds a new image, and it is stable: the same
-/// inputs never build twice. A reordered package list is the same image.
-#[test]
-fn the_image_tag_is_a_stable_digest_of_what_the_image_is_built_from() {
-    let packages = ["xvfb", "fluxbox"];
-    let tag = image_tag_for("air-ui-worker", "FROM x", "#!/bin/sh", "ubuntu@sha256:1", &packages);
-    let (repository, digest) = tag.split_once(':').unwrap();
-    assert_eq!(repository, "air-ui-worker");
-    assert_eq!(digest.len(), 12);
-    assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()), "{digest}");
-    assert_eq!(
-        tag,
-        image_tag_for("air-ui-worker", "FROM x", "#!/bin/sh", "ubuntu@sha256:1", &["fluxbox", "xvfb"])
-    );
-    for other in [
-        image_tag_for("air-ui-worker", "FROM y", "#!/bin/sh", "ubuntu@sha256:1", &packages),
-        image_tag_for("air-ui-worker", "FROM x", "#!/bin/bash", "ubuntu@sha256:1", &packages),
-        image_tag_for("air-ui-worker", "FROM x", "#!/bin/sh", "ubuntu@sha256:2", &packages),
-        image_tag_for("air-ui-worker", "FROM x", "#!/bin/sh", "ubuntu@sha256:1", &["xvfb"]),
-        // Text moved from one input into the next is another digest.
-        image_tag_for("air-ui-worker", "FROM x#!", "/bin/sh", "ubuntu@sha256:1", &packages),
-    ] {
-        assert_ne!(other, tag);
-    }
-}
-
 /// The image installs the one package list of a Linux worker. The build carries every entry of it, and the
 /// embedded Dockerfile reads both build arguments, so neither half can drop the list without a failing test.
 #[test]

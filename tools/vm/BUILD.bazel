@@ -96,7 +96,7 @@ windows_clippy_tests(
 
 # The Tart, Docker CLI and Apple container pins, and the guest image versions, for the tests that keep each at or
 # above the controller's floor. See `tart.MODULE.bazel`, `docker.MODULE.bazel`, `container.MODULE.bazel` and
-# `provision/versions.env`. `avl-base` also embeds `provision/versions.env` (`include_str!`).
+# `provision/versions.env`. `avl-wire` also embeds `provision/versions.env` (`include_str!`).
 exports_files(
     [
         "avl.MODULE.bazel",
@@ -108,8 +108,8 @@ exports_files(
     visibility = ["//tools/vm:__subpackages__"],
 )
 
-# The Docker worker's image definition, which `avl-vm` embeds (`include_str!`). The files go into the build context
-# of `docker build`.
+# The image definitions of the Docker worker and of the remote container, which `avl-vm` and `avl-wire` embed
+# (`include_str!`). The files go into the build context of `docker build`.
 exports_files(
     [
         "docker/Dockerfile",

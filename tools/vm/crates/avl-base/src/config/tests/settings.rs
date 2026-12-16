@@ -82,13 +82,6 @@ fn the_pins_are_the_image_pipelines_own() {
 }
 
 #[test]
-fn an_unexpanded_reference_in_the_pins_is_refused() {
-    pins::parse("A=${B}\nB=1\n").unwrap_err();
-    let parsed = pins::parse("# comment\nB=1\nA=x${B}y\n").expect("parses");
-    assert_eq!(parsed["A"], "x1y");
-}
-
-#[test]
 fn the_macos_defaults_differ_only_where_they_should() {
     let config = load(tart_macos(), &env(&[]));
     assert_eq!((config.vm_home.as_str(), config.vm_uid.as_str()), ("/Users/admin", "501"));

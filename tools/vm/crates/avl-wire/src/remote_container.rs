@@ -12,6 +12,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+pub mod docker;
+
 #[cfg(test)]
 mod tests;
 

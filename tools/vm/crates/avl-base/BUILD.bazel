@@ -1,8 +1,9 @@
 load("//tools/vm:avl.bzl", "avl_crate")
 
 avl_crate(
-    compile_data = [
+    portable = True,
+    # A settings test compares the pins that `avl-wire` embeds with the file.
+    test_data = [
         "//tools/vm:provision/versions.env",
     ],
-    portable = True,
 )
