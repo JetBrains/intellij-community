@@ -2,11 +2,14 @@
 package com.intellij.platform.lsp
 
 import com.intellij.ide.DataManager
+import com.intellij.idea.TestFor
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
+import com.intellij.platform.lsp.api.LspBundle
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
@@ -14,6 +17,7 @@ import com.intellij.platform.lsp.api.customization.LspIntentionAction
 import com.intellij.platform.lsp.common.LspMethod
 import com.intellij.platform.lsp.common.ServerSessionProtocolScope
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
+import com.intellij.platform.lsp.impl.LspClientManagerImpl
 import com.intellij.platform.lsp.testFramework.awaitFileOpenedByLspServer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.psi.PsiFile
@@ -21,8 +25,11 @@ import com.intellij.refactoring.actions.ExtractMethodAction
 import com.intellij.refactoring.actions.InlineAction
 import com.intellij.refactoring.actions.IntroduceFieldAction
 import com.intellij.refactoring.actions.IntroduceVariableAction
+import com.intellij.refactoring.util.CommonRefactoringUtil
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -44,10 +51,13 @@ import org.eclipse.lsp4j.RegistrationParams
 import org.eclipse.lsp4j.TextEdit
 import org.eclipse.lsp4j.WorkspaceEdit
 import org.eclipse.lsp4j.jsonrpc.messages.Either
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.util.concurrent.CountDownLatch
 
 @TestApplication
 internal class LspInlineTest {
@@ -55,9 +65,8 @@ internal class LspInlineTest {
     private val tempDirFixture = tempPathFixture()
     private val projectFixture = projectFixture(tempDirFixture, openAfterCreation = true)
     private val project by projectFixture
-
-    @Suppress("unused")
     private val moduleFixture = projectFixture.moduleFixture(tempDirFixture, addPathToSourceRoot = true)
+    private val module by moduleFixture
   }
 
   private val codeInsightFixture by codeInsightFixture(projectFixture, tempDirFixture)
@@ -664,6 +673,41 @@ internal class LspInlineTest {
 
       serverSession.awaitExpected()
       codeInsightFixture.checkResult("inlined bar")
+    }
+  }
+
+  @Nested
+  inner class WhileTheServerStarts {
+    private val serverStartGate = CountDownLatch(1)
+
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = InlineAndExtractCustomization(),
+      beforeServerStart = { serverStartGate.await() },
+    )
+
+    @Test
+    @TestFor(issues = ["IJPL-260514"])
+    fun `inline in a file of an excluded folder reports that the server is starting`(): Unit = timeoutRunBlocking {
+      val file = codeInsightFixture.addFileToProject("excluded/starting.txt", "foo bar").virtualFile
+      val directory = file.parent
+      edtWriteAction { PsiTestUtil.addExcludedRoot(module, directory) }
+      try {
+        codeInsightFixture.configureFromExistingVirtualFile(file)
+        val manager = LspClientManagerImpl.getInstanceImpl(project)
+        waitUntil("the client must be created") { manager.getClients(fakeLspIntegration.providerClass).isNotEmpty() }
+
+        val hint = withContext(Dispatchers.EDT) {
+          assertThrows<CommonRefactoringUtil.RefactoringErrorHintException> { codeInsightFixture.testAction(InlineAction()) }
+        }
+        assertEquals(LspBundle.message("lsp.refactoring.server.starting", "FakeLspServer"), hint.message)
+
+        serverStartGate.countDown()
+        fakeLspIntegration.serverSession(file)
+      }
+      finally {
+        serverStartGate.countDown()
+        edtWriteAction { PsiTestUtil.removeExcludedRoot(module, directory) }
+      }
     }
   }
 }

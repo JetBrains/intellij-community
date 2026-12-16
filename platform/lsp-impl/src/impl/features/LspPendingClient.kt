@@ -3,7 +3,6 @@ package com.intellij.platform.lsp.impl.features
 import com.intellij.codeInsight.hint.HintManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.platform.lsp.api.LspBundle
 import com.intellij.platform.lsp.api.LspServerState
@@ -28,12 +27,11 @@ internal fun findPendingLspClient(psiFile: PsiFile, optsIn: (LspClientImpl) -> B
 
 /**
  * True when the client is expected to handle [psiFile] once the file is open:
- * the file is a local content file, the client roots cover it, and the descriptor supports it.
+ * the file is a local file, the client roots cover it, and the descriptor supports it.
  */
 private fun LspClientImpl.isExpectedToHandleFile(psiFile: PsiFile): Boolean {
   val file = psiFile.virtualFile ?: return false
   if (!file.isInLocalFileSystem) return false
-  if (!ProjectFileIndex.getInstance(psiFile.project).isInContent(file)) return false
   return descriptor.roots.any { root -> VfsUtilCore.isAncestor(root, file, false) } &&
          descriptor.isSupportedFile(file)
 }
