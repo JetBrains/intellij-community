@@ -39,7 +39,8 @@ internal class TerminalTypeAheadOutputModelControllerV3(
   override val model: MutableTerminalOutputModel = outputModel
   private val predictionQueue: ArrayDeque<TerminalTypeAheadPrediction> = ArrayDeque()
   private var realLineState: RealLineState? = null
-  private var softRightBorder: TerminalLogicalPosition? = null
+  /** The end of the predicted editable area, relative to its start position. */
+  private var editableTextEndOffset: Int? = null
   private var lastConfirmedEpochId: Int = 0
   private var activeEpochId: Int = 1
   private var lastPredictionId: Int = 0
@@ -63,8 +64,9 @@ internal class TerminalTypeAheadOutputModelControllerV3(
   }
 
   override fun updateContent(event: TerminalContentUpdatedEvent) {
-    val previousState = realLineState
+    val previousState = getRealLineState()
     updateRealLineState(event)
+    updateRealEditableTextEndOffset(previousState)
     val relativeLineIndex = previousState?.let { it.startPosition.lineIndex - event.startLineLogicalIndex }
     val isLineRemoved = relativeLineIndex != null && relativeLineIndex >= 0 && event.findLineStartOffset(relativeLineIndex) == null
     if (isLineRemoved || !confirmPredictions(previousState)) {
@@ -84,13 +86,15 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     updateOutputModel { outputModel.updateContent(displayEvent) }
     lastShownPredictionId = prediction?.id ?: 0
     realLineState?.isPredictionShown = prediction != null
+    if (predictionQueue.isEmpty()) editableTextEndOffset = realLineState?.editableTextEndOffset
     if (predictionQueue.isEmpty() && !isPredictionSuspended && activeEpochId > lastConfirmedEpochId) realLineState = null
     scheduleRollbackJob()
   }
 
   override fun updateCursorPosition(event: TerminalCursorPositionChangedEvent) {
-    val previousState = realLineState
+    val previousState = getRealLineState()
     realLineState = realLineState?.withCursorPosition(TerminalLogicalPosition(event.logicalLineIndex, event.columnIndex))
+    updateRealEditableTextEndOffset(previousState)
     if (!confirmPredictions(previousState)) {
       restoreRealLine()
       resetPredictions()
@@ -99,6 +103,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     }
     if (predictionQueue.isEmpty()) {
       restoreRealLine()
+      editableTextEndOffset = realLineState?.editableTextEndOffset
       lastShownPredictionId = 0
       realLineState?.isPredictionShown = false
       if (!isPredictionSuspended && activeEpochId > lastConfirmedEpochId) realLineState = null
@@ -152,11 +157,44 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     rollbackJob?.cancel()
     rollbackJob = null
     predictionQueue.clear()
+    if (realLineState != null) editableTextEndOffset = realLineState?.editableTextEndOffset
     realLineState = null
     lastShownPredictionId = 0
     activeEpochId++
-    softRightBorder = null
     isPredictionSuspended = false
+  }
+
+  private fun getRealLineState(): RealLineState? {
+    if (!isAlternateBuffer && realLineState == null) {
+      realLineState = captureRealLineState(outputModel.getCursorPosition().copy(columnIndex = 0))
+    }
+    return realLineState
+  }
+
+  private fun updateRealEditableTextEndOffset(previousState: RealLineState?) {
+    if (isAlternateBuffer || previousState == null) return
+    val state = realLineState ?: return
+    if (!state.isLinePresent || state.cursorPosition.lineIndex != state.startPosition.lineIndex) {
+      realLineState = state.copy(editableTextEndOffset = null)
+      return
+    }
+
+    val cursorOffset = state.cursorPosition.columnIndex - state.startPosition.columnIndex
+    val previousCursorOffset = previousState.cursorPosition.columnIndex - previousState.startPosition.columnIndex
+    val previousEndOffset = previousState.editableTextEndOffset ?: previousCursorOffset
+    val textDelta = state.text.length - previousState.text.length
+    val change = if (textDelta >= 0) {
+      minOf(textDelta, (cursorOffset - previousCursorOffset).coerceAtLeast(0))
+    }
+    else {
+      var changeStart = 0
+      while (changeStart < state.text.length && state.text[changeStart] == previousState.text[changeStart]) changeStart++
+      if (cursorOffset < previousCursorOffset) changeStart = minOf(changeStart, cursorOffset)
+      -minOf(-textDelta, (previousEndOffset - changeStart).coerceAtLeast(0))
+    }
+    realLineState = state.copy(
+      editableTextEndOffset = maxOf(cursorOffset, minOf(state.text.length, previousEndOffset + change)),
+    )
   }
 
   private fun scheduleRollbackJob() {
@@ -314,7 +352,31 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     }
     val boundary = if (isAlternateBuffer) hardRightBorder?.copy(lineIndex = state.startPosition.lineIndex) else null
     val operations = TerminalTypeAheadOperations(state, boundary, isAlternateBuffer)
-    recordPrediction(operations.predict(operation))
+    val cursorOffset = state.cursorPosition.columnIndex - state.startPosition.columnIndex
+    val endOffset = editableTextEndOffset ?: cursorOffset
+    val selectedOperation = when (operation) {
+      is TerminalTypeAheadOperation.Insert -> {
+        if (!isAlternateBuffer && (cursorOffset >= endOffset || cursorOffset >= state.text.length)) {
+          TerminalTypeAheadOperation.Overwrite(operation.text)
+        }
+        else operation
+      }
+      is TerminalTypeAheadOperation.Overwrite, TerminalTypeAheadOperation.Backspace, TerminalTypeAheadOperation.Delete -> operation
+    }
+    val prediction = operations.predict(selectedOperation)
+    recordPrediction(prediction)
+    if (!isAlternateBuffer && prediction != null) {
+      val newCursorOffset = prediction.cursorPosition.columnIndex - prediction.startPosition.columnIndex
+      val change = when (selectedOperation) {
+        is TerminalTypeAheadOperation.Insert -> selectedOperation.text.length
+        is TerminalTypeAheadOperation.Overwrite -> 0
+        TerminalTypeAheadOperation.Backspace -> newCursorOffset - cursorOffset
+        TerminalTypeAheadOperation.Delete -> {
+          -minOf(state.text.length - prediction.text.length, (endOffset - cursorOffset).coerceAtLeast(0))
+        }
+      }
+      editableTextEndOffset = maxOf(newCursorOffset, endOffset + change)
+    }
   }
 
   private fun handleEnter() {
@@ -358,7 +420,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
         appendPrediction(prediction)
       }
       activeEpochId++
-      softRightBorder = null
+      editableTextEndOffset = null
       isPredictionSuspended = true
     }
     applyPredictions()
@@ -401,12 +463,16 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     else {
       lineEnd
     }
+    val cursorPosition = outputModel.getCursorPosition()
     return RealLineState(
       startPosition = startPosition,
       text = outputModel.getText(startOffset, endOffset).toString(),
       styles = outputModel.getStylesInRange(startOffset, endOffset).map { it.toDto() },
       hyperlinks = outputModel.getHyperlinksInRange(startOffset, endOffset),
-      cursorPosition = outputModel.getCursorPosition(),
+      cursorPosition = cursorPosition,
+      editableTextEndOffset = if (isAlternateBuffer) null else {
+        maxOf(editableTextEndOffset ?: 0, cursorPosition.columnIndex - startPosition.columnIndex)
+      },
       hasLineBreak = lineIndex < outputModel.lastLineIndex,
     )
   }
@@ -496,6 +562,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     val styles: List<StyleRangeDto>,
     val hyperlinks: List<Osc8HyperlinkDto>,
     val cursorPosition: TerminalLogicalPosition,
+    val editableTextEndOffset: Int?,
     /** Whether the logical line has a separator after it in the real model. */
     val hasLineBreak: Boolean,
     /** False when a content update removes the tracked line. */
