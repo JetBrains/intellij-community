@@ -394,15 +394,17 @@ public abstract class ProjectViewDropTarget implements DnDNativeTarget {
       PsiElement @Nullable [] sources = getPsiElements(dropContext);
       if (target == null || sources == null) return;
 
-      if (!myProject.isInitialized()) {
-        Messages.showMessageDialog(myProject, LangBundle.message("dialog.message.move.refactoring.available"),
+      // The tree can show the elements of another project of the frame than the project of the pane.
+      Project project = MoveHandler.moveProjectOf(myProject, sources);
+      if (!project.isInitialized()) {
+        Messages.showMessageDialog(project, LangBundle.message("dialog.message.move.refactoring.available"),
                                    LangBundle.message("dialog.title.project.initialization"), null);
         return;
       }
 
       Module module = dropContext.targetModule();
       final DataContext dataContext = DataManager.getInstance().getDataContext(myTree);
-      PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+      PsiDocumentManager.getInstance(project).commitAllDocuments();
 
       if (!target.isValid()) return;
       for (PsiElement element : sources) {
@@ -413,7 +415,7 @@ public abstract class ProjectViewDropTarget implements DnDNativeTarget {
         sink.set(LangDataKeys.TARGET_MODULE, module);
         sink.set(LangDataKeys.TARGET_PSI_ELEMENT, target);
       });
-      getActionHandler().invoke(myProject, sources, context);
+      getActionHandler().invoke(project, sources, context);
     }
 
     private static RefactoringActionHandler getActionHandler() {

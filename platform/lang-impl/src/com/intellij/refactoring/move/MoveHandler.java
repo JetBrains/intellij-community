@@ -16,6 +16,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.NlsActions;
 import com.intellij.openapi.util.NlsContexts;
+import com.intellij.openapi.wm.impl.IdeFrameGuests;
 import com.intellij.platform.ide.productMode.IdeProductMode;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
@@ -31,6 +32,7 @@ import com.intellij.refactoring.move.moveFilesOrDirectories.MoveFilesOrDirectori
 import com.intellij.refactoring.util.CommonRefactoringUtil;
 import com.intellij.util.SlowOperations;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -151,6 +153,32 @@ public final class MoveHandler implements RefactoringActionHandler {
         }
       }
     }
+  }
+
+  /**
+   * Returns the project that a move of {@code elements} from a component of {@code project} runs in.
+   * <p>
+   * A frame can show several projects, see {@link IdeFrameGuests}, and a tree of one of them can hold the elements of another.
+   * The move then runs in the project of the elements: their smart pointers, their references and the undo of the move need it.
+   *
+   * @return {@code project} when {@code elements} holds no valid element, valid elements of several projects, or the elements
+   * of a project that the frame of {@code project} does not show
+   */
+  @ApiStatus.Internal
+  public static @NotNull Project moveProjectOf(@NotNull Project project, PsiElement @NotNull [] elements) {
+    Project elementsProject = null;
+    for (PsiElement element : elements) {
+      if (!element.isValid()) continue;
+      Project elementProject = element.getProject();
+      if (elementsProject == null) {
+        elementsProject = elementProject;
+      }
+      else if (elementsProject != elementProject) {
+        return project;
+      }
+    }
+    if (elementsProject == null || elementsProject == project) return project;
+    return IdeFrameGuests.frameProjectsOf(project).contains(elementsProject) ? elementsProject : project;
   }
 
   /**

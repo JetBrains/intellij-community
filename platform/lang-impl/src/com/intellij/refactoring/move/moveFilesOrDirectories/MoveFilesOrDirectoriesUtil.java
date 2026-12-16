@@ -204,9 +204,8 @@ public final class MoveFilesOrDirectoriesUtil {
           ApplicationManager.getApplication().invokeAndWait(doneCallback);
           var filePointers = new HashSet<SmartPsiElementPointer<PsiFile>>();
           if (MoveFilesOrDirectoriesDialog.isOpenInEditorProperty()) {
-            var manager = SmartPointerManager.getInstance(project);
             for (var element : elements) {
-              addFilePointers(filePointers, element, manager);
+              addFilePointers(filePointers, element);
             }
           }
           WriteCommandAction.runWriteCommandAction(project, RefactoringBundle.message("move.title"), null, () -> {
@@ -261,13 +260,14 @@ public final class MoveFilesOrDirectoriesUtil {
     return element instanceof PsiFileSystemItem item && directory.equals(item.getParent());
   }
 
-  private static void addFilePointers(Set<SmartPsiElementPointer<PsiFile>> pointers, PsiElement element, SmartPointerManager manager) {
-    if (element instanceof PsiFile) {
-      pointers.add(manager.createSmartPsiElementPointer((PsiFile)element, (PsiFile)element));
+  /** A pointer belongs to the project of its file, which can be another project than the project of the move. */
+  private static void addFilePointers(Set<SmartPsiElementPointer<PsiFile>> pointers, PsiElement element) {
+    if (element instanceof PsiFile file) {
+      pointers.add(SmartPointerManager.createPointer(file));
     }
     else if (element instanceof PsiDirectory) {
       for (var child : element.getChildren()) {
-        addFilePointers(pointers, child, manager);
+        addFilePointers(pointers, child);
       }
     }
   }
