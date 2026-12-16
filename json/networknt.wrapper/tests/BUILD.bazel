@@ -41,7 +41,7 @@ jvm_library(
         "//libraries/joni",
         "//libraries/opentelemetry",
         "//json/networknt.wrapper",
-        "//json/backend",
+        "//json/schema",
         "//platform/core-api:core",
         "//platform/platform-api:ide",
         "//platform/ide-core-impl",

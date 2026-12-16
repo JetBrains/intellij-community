@@ -37,7 +37,7 @@ jvm_library(
         "//libraries/jackson3/jackson:libraries-jackson3",
         "//libraries/jackson3/databind",
         "@lib//:kotlin-stdlib",
-        "//json/backend",
+        "//json/schema",
         "//platform/core-api:core",
         "//platform/platform-api:ide",
         "//platform/ide-core-impl",
