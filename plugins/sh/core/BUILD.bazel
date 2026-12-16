@@ -158,6 +158,7 @@ jvm_library(
         "//platform/util/jdom",
         "//platform/project/shared:project",
         "//platform/kernel/rpc.lite",
+        "//platform/pluginManager/testFramework",
     ],
 )
 ### auto-generated section `build intellij.sh.tests` end

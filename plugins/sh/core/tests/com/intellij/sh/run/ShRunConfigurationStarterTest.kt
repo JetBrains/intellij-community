@@ -1,6 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
+// @spec plugins/sh/spec/shell-file-run-configuration-association.spec.md
+// @spec plugins/sh/spec/shebang-file-run-configuration-association.spec.md
+// @spec plugins/sh/spec/shared-run-configuration.spec.md
+
 import com.intellij.CommonBundle
 import com.intellij.execution.BeforeRunTask
 import com.intellij.execution.PsiLocation

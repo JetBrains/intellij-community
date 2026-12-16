@@ -23,8 +23,8 @@ These rules apply to Shell Script configurations from these sources:
 
 - [Shell Script files](shell-file-run-configuration-association.spec.md)
 - [Files of other languages with a shebang](shebang-file-run-configuration-association.spec.md)
-- [Markdown code blocks](run-configuration-association.spec.md#markdown-configuration-lifecycle)
-- [Air chat code blocks](run-configuration-association.spec.md#air-chat-code-blocks)
+- Markdown code blocks
+- Air chat code blocks
 
 ## Edit Configurations
 

@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
+// @spec plugins/sh/spec/shell-file-run-configuration-association.spec.md
+// @spec plugins/sh/spec/shebang-file-run-configuration-association.spec.md
+
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.ide.TrustedFilesService
 import com.intellij.openapi.Disposable
