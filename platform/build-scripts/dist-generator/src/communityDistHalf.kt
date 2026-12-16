@@ -49,10 +49,6 @@ object CommunityDistHalf : DistHalf {
   override val platformPatches: DistPlatformPatchSupport?
     get() = null
 
-  override val generatedModuleSetDescriptors: Map<String, String> = linkedMapOf(
-    "platform/platform-resources/generated/META-INF" to "intellij.platform.resources",
-  )
-
   override val rowFieldProperties: Map<String, String>
     get() = emptyMap()
 

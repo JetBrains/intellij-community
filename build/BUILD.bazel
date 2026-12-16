@@ -95,7 +95,7 @@ string_flag(
 )
 
 # The JPS project model of the community half, named once: the `.iml` file and the descriptors of each module record.
-# The targets-json generator and the project model tree of `intellij_project_model_tree_community` read exactly this set.
+# The targets-json generator reads exactly this set.
 filegroup(
     name = "community_project_model_files",
     srcs = [

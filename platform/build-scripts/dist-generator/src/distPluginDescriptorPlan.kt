@@ -161,9 +161,8 @@ internal class PluginDescriptorEntry(
   /**
    * Every descriptor beyond the plugin's own `META-INF/plugin.xml` that the patch reads, as `(load path, label)`.
    *
-   * All of them, and not only the ones the flat `dist_descriptors.bzl` carries. That file exists because a Bazel
-   * probe finds `<module>.xml` and `META-INF/plugin.xml` without being told; this action declares its own inputs, so
-   * a conventional path needs a declaration here exactly as much as any other.
+   * All of them, the conventional ones included. This action declares its own inputs, so a conventional path needs a
+   * declaration here exactly as much as any other.
    */
   @JvmField val descriptors: List<DeclaredDescriptor>,
   /**

@@ -21,7 +21,7 @@ private const val OUTPUT_DIR_OPTION = "--output-dir"
  * Writes `modules/module-descriptors.dat` and `modules/module-descriptors.jar` of a distribution. It needs no build context.
  *
  * The options:
- * - `--module-facts=<file>`: the [RuntimeModuleFactsTable] of the modules of the layout, see `RuntimeModuleFactsMain`.
+ * - `--module-facts=<file>`: the [RuntimeModuleFactsTable] of the modules of the layout, which `runtime-layout` selects.
  * - `--layout=<file>`: the [RuntimeModuleRepositoryLayout] of the distribution.
  * - `--descriptor=<module>=<file>`: the plugin descriptor of the plugin that [RuntimeModuleRepositoryPluginLayout.descriptorModule] names.
  *   Give one for each plugin of the layout. The descriptor has its `xi:include` references inlined. Each `<content><module>` element holds the descriptor of its

@@ -116,7 +116,6 @@ class DistHalfTest {
     assertThat(half.ownsPackage("plugins/c")).isTrue()
     assertThat(half.ownsPackage("build/dist-descriptors/intellij.c")).isTrue()
     half.requireWritable("plugins/c/BUILD.bazel")
-    assertThat(half.generatedModuleSetDescriptors.keys).containsExactly("platform/platform-resources/generated/META-INF")
   }
 
   @Test
@@ -193,46 +192,6 @@ class DistHalfTest {
     assertThat(monorepoIndex.containingPackageLabel("licenseCommon/x.xml")).isEqualTo("//:licenseCommon/x.xml")
     assertThat(communityIndex.containingPackageLabel("plugins/c/resources/x.xml")).isEqualTo("@community//plugins/c:resources/x.xml")
     assertThat(communityIndex.containingPackageLabel("other/x.xml")).isEqualTo("@community//:other/x.xml")
-  }
-
-  @Test
-  fun `a module file label is in the package of its module and on its half`() {
-    val monorepoIndex = syntheticIndex(
-      dir,
-      "intellij.c" to "@community//plugins/c:c.jar",
-      "intellij.u" to "//plugins/u:u.jar",
-      "intellij.c.root" to "@community//:c-root.jar",
-      "intellij.u.root" to "//:u-root.jar",
-    )
-    val communityRoot = CommunityDistHalf.root(dir)
-    val communityIndex = DistBazelIndex(
-      targets = monorepoIndex.targets,
-      projectRoot = communityRoot,
-      communityRoot = communityRoot,
-      planPackageIsCommunity = true,
-    )
-
-    assertThat(monorepoIndex.moduleFileLabel("intellij.c", "community/plugins/c/resources/x.xml")).isEqualTo("@community//plugins/c:resources/x.xml")
-    assertThat(monorepoIndex.moduleFileLabel("intellij.u", "plugins/u/resources/x.xml")).isEqualTo("//plugins/u:resources/x.xml")
-    // A module in the root package of its half.
-    assertThat(monorepoIndex.moduleFileLabel("intellij.c.root", "community/resources/x.xml")).isEqualTo("@community//:resources/x.xml")
-    assertThat(monorepoIndex.moduleFileLabel("intellij.u.root", "resources/x.xml")).isEqualTo("//:resources/x.xml")
-    // A file on the other repository half.
-    assertThat(monorepoIndex.moduleFileLabel("intellij.u", "community/plugins/u/resources/x.xml")).isNull()
-    assertThat(monorepoIndex.moduleFileLabel("intellij.u.root", "community/resources/x.xml")).isNull()
-    assertThat(monorepoIndex.moduleFileLabel("intellij.c", "plugins/c/resources/x.xml")).isNull()
-    // A file outside the package of its module, and a module that the JSON does not place.
-    assertThat(monorepoIndex.moduleFileLabel("intellij.c", "community/plugins/other/x.xml")).isNull()
-    assertThat(monorepoIndex.moduleFileLabel("intellij.u", "plugins/other/x.xml")).isNull()
-    assertThat(monorepoIndex.moduleFileLabel("intellij.unknown", "plugins/u/resources/x.xml")).isNull()
-
-    // The community run takes a path relative to the community checkout. Its label keeps the recorded form, and the
-    // plan label is the spelling of a community package.
-    val communityLabel = checkNotNull(communityIndex.moduleFileLabel("intellij.c", "plugins/c/resources/x.xml"))
-    assertThat(communityLabel).isEqualTo("@community//plugins/c:resources/x.xml")
-    assertThat(communityIndex.planLabel(communityLabel)).isEqualTo("//plugins/c:resources/x.xml")
-    assertThat(communityIndex.moduleFileLabel("intellij.c.root", "resources/x.xml")).isEqualTo("@community//:resources/x.xml")
-    assertThat(communityIndex.moduleFileLabel("intellij.u", "plugins/u/resources/x.xml")).isNull()
   }
 
   @Test

@@ -232,7 +232,6 @@ internal fun computeDistBazelFiles(
       projectRoot = root,
       outputProvider = outputProvider,
       products = products,
-      generatedModuleSetDescriptors = half.generatedModuleSetDescriptors,
     )
   }
   val sections = buildSpan("generate distribution build sections") {

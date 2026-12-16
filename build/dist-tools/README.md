@@ -57,7 +57,6 @@ states no package of such a crate.
 | `bins/plugin-descriptor-writer` | The descriptor writer. | `@community//build/dist-tools/bins/plugin-descriptor-writer:plugin-descriptor-writer_test` and `:descriptor_rule_tests` |
 | `bins/plugin-remainder-packer` | The remainder packer. | `@community//build/dist-tools/bins/plugin-remainder-packer:plugin-remainder-packer_test` and `:plugin-remainder-packer_cli_test` |
 | `bins/product-files` | The tool of `dist_product_files`. | `@community//build/dist-tools/bins/product-files:product-files_test` |
-| `bins/project-model-tree` | The `materializer` of `intellij_project_model_tree`. | `@community//build/dist-tools/bins/project-model-tree:project-model-tree_test` |
 | `bins/runtime-layout` | The runtime layout tool. | `@community//build/dist-tools/bins/runtime-layout:runtime-layout_test` |
 | `bins/test-plan` | The plan tool of `jps_test` in `community/build/tests-options.bzl`: it reads the jars of a test target and writes its test plan. Its `testdata/fixtures.jar` is javac and kotlinc output of `fixtures/src`, and `fixtures/BUILD.bazel` states how to rebuild it. | `@community//build/dist-tools/bins/test-plan:test-plan_test` and `:test-plan_cli_test` |
 | `bins/tool-identity` | The identity writer: the identity file of each distribution tool, from the facts, the files and the locked packages that `dist_tool` states. A `Cargo.lock` package that the tool does not link leaves the identity unchanged. | `@community//build/dist-tools/bins/tool-identity:tool-identity_test` |

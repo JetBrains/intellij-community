@@ -4,10 +4,7 @@ The file binds `intellij_dist_declarations` to the generated tables of the commu
 macros. `build/intellij_dev_ultimate.bzl` of the ultimate checkout is the twin of this file.
 """
 
-load("//build:bazel_targets_json.bzl", "BAZEL_TARGETS_JSON_COMMUNITY")
 load("//build/dist-content:dist_content_sets.bzl", "DIST_PLUGIN_COMPONENTS")
-load("//platform/build-scripts/bazel-rules:dist_runtime_module_repository.bzl", "dist_runtime_module_facts")
-load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "intellij_project_model_tree")
 load(":component_names.bzl", "PLATFORM_LIB_COMPONENT", "PLATFORM_RUNTIME_MODULE_REPOSITORY_COMPONENT")
 load(":dist_component_inputs.bzl", "DIST_COMPONENT_INPUTS")
 load(":dist_module_sets.bzl", "DIST_MODULE_SETS")
@@ -16,24 +13,6 @@ load(":dist_product_info.bzl", "DIST_PRODUCT_INFO")
 load(":dist_products.bzl", "DIST_PRODUCTS", "dist_product")
 load(":intellij_dist_declarations.bzl", "intellij_dist_declarations")
 load(":packed_labels.bzl", "packed_labels")
-
-# The checkout files a dev assembly of a community product reads that the JPS project model does not name. The
-# product's own files are in the `extra_project_files` of its `DIST_PRODUCTS` entry.
-COMMUNITY_EXTRA_PROJECT_FILES = [
-    "//build:dev-build.json",
-    "//:build.txt",
-    "//bin:idea.properties",
-    "//build:dependencies/dependencies.properties",
-    "//build:dependencies/runtime.properties",
-    "//platform/platform-impl:resources/META-INF/OpenedPackages.txt",
-]
-
-# The project model tree of the community half, declared by `intellij_project_model_tree_community`. Only the
-# runtime module facts action reads it, and no community row asks for the runtime module repository component yet.
-_PROJECT_MODEL_TREE = "//build:project_model_tree"
-
-# The runtime module facts of that tree, declared next to it. The runtime module repository actions read them.
-_RUNTIME_MODULE_FACTS = "//build:runtime_module_facts"
 
 def _platform_lib_payload(product):
     info = DIST_PRODUCT_INFO.get(product)
@@ -57,8 +36,6 @@ _DECLARATIONS = intellij_dist_declarations(struct(
     platform_lib_component = PLATFORM_LIB_COMPONENT,
     runtime_module_repository_component = PLATFORM_RUNTIME_MODULE_REPOSITORY_COMPONENT,
     platform_lib_payload = _platform_lib_payload,
-    bazel_targets_json = BAZEL_TARGETS_JSON_COMMUNITY,
-    runtime_module_facts = _RUNTIME_MODULE_FACTS,
     collector = "//build:dist_packed_jars",
     composer = "//build:dist_composer",
     build_package = "//build",
@@ -88,31 +65,3 @@ intellij_dev_run_configuration = _DECLARATIONS.run_configuration
 
 # A `dist_build_test` that builds some rows.
 intellij_dev_launch_assembles_test = _DECLARATIONS.launch_assembles_test
-
-def intellij_project_model_tree_community():
-    """Declares `//build:project_model_tree`, the checkout-shaped tree of the community half.
-
-    It carries the community project model, the product files, and the union of the `extra_project_files` of every
-    `DIST_PRODUCTS` entry. Only the runtime module facts action reads the tree. Call the macro in
-    `//build` when the first community row asks for that component.
-
-    It also declares `//build:runtime_module_facts`, the runtime module facts of the tree.
-    """
-    if native.package_name() != "build":
-        fail("Declare the dev project model tree in //build, where %s points" % _PROJECT_MODEL_TREE)
-    extra_project_files = {}
-    for entry in DIST_PRODUCTS.values():
-        for file in entry.extra_project_files:
-            extra_project_files[file] = True
-    intellij_project_model_tree(
-        name = _PROJECT_MODEL_TREE.split(":")[1],
-        materializer = "//build/dist-tools/bins/project-model-tree",
-        mode = "community",
-        project_model_files = ["//build:community_project_model_files"],
-        extra_project_files = COMMUNITY_EXTRA_PROJECT_FILES + extra_project_files.keys(),
-    )
-    dist_runtime_module_facts(
-        name = _RUNTIME_MODULE_FACTS.split(":")[1],
-        project_model_tree = _PROJECT_MODEL_TREE,
-        tags = ["manual"],
-    )

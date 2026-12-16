@@ -60,12 +60,6 @@ interface DistHalf {
   val zkm: DistZkmSupport?
     get() = null
 
-  /**
-   * The directories of the generated module-set descriptors, relative to the root of the half, each with the module that
-   * owns it. The descriptor walk lists every file of a directory whose module the project model holds.
-   */
-  val generatedModuleSetDescriptors: Map<String, String>
-
   /** The `-D` properties that a row states as a boolean field, keyed by property and valued by the field name. */
   val rowFieldProperties: Map<String, String>
 

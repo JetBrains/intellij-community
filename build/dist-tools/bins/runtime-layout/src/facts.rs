@@ -22,7 +22,7 @@ pub(crate) struct RuntimeFacts {
     pub libraries: BTreeMap<String, Vec<String>>,
 }
 
-/// The `RuntimeModuleFactsTable` that `RuntimeModuleFactsMain` writes and `RuntimeModuleRepositoryMain` reads. The
+/// The `RuntimeModuleFactsTable` that `runtime-layout` writes and `RuntimeModuleRepositoryMain` reads. The
 /// field names and the omitted default fields follow its Kotlin serialization.
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

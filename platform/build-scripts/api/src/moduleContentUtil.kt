@@ -36,8 +36,7 @@ const val PLUGIN_XML_RELATIVE_PATH: String = "META-INF/plugin.xml"
  */
 enum class DescriptorSearchPass {
   /**
-   * The checkout, which costs nothing to miss. Every descriptor a product layout can reach is materialized here -
-   * a distribution fragment gets them through the project model tree (see `intellij_project_model_tree`), so
+   * The checkout, which costs nothing to miss. Every source descriptor that a product layout can reach is here, so
    * this pass answers the normal case on its own.
    */
   PRODUCTION_SOURCES,

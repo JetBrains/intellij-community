@@ -872,19 +872,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "project-model-tree"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "cli",
- "fscopy",
- "rayon",
- "tempfile",
- "testkit",
- "trace",
-]
-
-[[package]]
 name = "prompt"
 version = "0.1.0"
 dependencies = [

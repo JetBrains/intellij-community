@@ -262,32 +262,11 @@ class DistBazelIndex(
   }
 
   /**
-   * The label of the file at [projectRelativePath] in the package of [module], in the recorded form. It is `null` when
-   * the JSON does not place the module, when the file is outside the package, or when it is on the other repository half.
-   *
-   * A community path of an ultimate module is on the other half: `community` is a `.bazelignore` entry of the ultimate
-   * root, so a main-repository label never materializes the file. See [containingPackageLabel].
-   */
-  fun moduleFileLabel(module: String, projectRelativePath: String): String? {
-    val location = location(module) ?: return null
-    if ((communityRelativePath(projectRelativePath) != null) != (location.half == RepositoryHalf.COMMUNITY)) {
-      return null
-    }
-    val packageDirectory = packageDirectory(location.absolutePackage + ":" + location.targetName)
-    val insidePackage = when {
-      packageDirectory.isEmpty() -> projectRelativePath
-      projectRelativePath.startsWith("$packageDirectory/") -> projectRelativePath.removePrefix("$packageDirectory/")
-      else -> return null
-    }
-    return location.absolutePackage + ":" + insidePackage
-  }
-
-  /**
    * The label of [projectRelativePath] in the recorded form, composed from the Bazel package that holds the file, or
    * `null` when no directory above it holds a `BUILD.bazel`. A package below [communityRoot] is `@community//pkg`, and
    * every other package is `//pkg`.
    *
-   * ### Why a second rule, and why it reads the tree
+   * ### Why it reads the tree
    *
    * An ultimate module keeps its resources in the community tree in seven places today, `intellij.php.dev` and the six
    * `dotenv-ultimate` ones. `getModuleDescriptor` walks such a module's Bazel package up until it holds every content

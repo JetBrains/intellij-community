@@ -15,7 +15,6 @@ load(":dist_platform_jar_order.bzl", "platform_jar_order")
 load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS", "dist_stamp_class_consumer_transition")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "ij_plugin_component")
-load(":intellij_dist.bzl", "IntellijProjectModelTreeInfo")
 load(":runtime_module_facts.bzl", "merge_runtime_facts", "runtime_facts_file")
 
 DistRuntimeLayoutPartsInfo = provider(
@@ -167,46 +166,6 @@ def _dist_runtime_module_repository_impl(ctx):
 def _repository_resources(_os, _inputs):
     """The generator reads the selected module facts and the descriptors. It peaks at about 320 MB."""
     return {"cpu": 1, "memory": 512}
-
-def _facts_writer_resources(_os, _inputs):
-    """The facts writer loads the project model. It peaks at about 740 MB."""
-    return {"cpu": 1, "memory": 1024}
-
-def _dist_runtime_module_facts_impl(ctx):
-    output = ctx.actions.declare_file(ctx.label.name + ".json")
-    project_tree = ctx.attr.project_model_tree[IntellijProjectModelTreeInfo].tree
-    args = ctx.actions.args()
-    args.add("--project-dir=" + project_tree.path)
-    args.add(output, format = "--output=%s")
-    ctx.actions.run(
-        mnemonic = "DistRuntimeModuleFacts",
-        executable = ctx.executable._writer,
-        inputs = [project_tree],
-        outputs = [output],
-        arguments = [args],
-        # A remote hit downloads the 10 MB output, which takes about as long as the action on the measured link. So
-        # only the disk cache applies, see decision 2026-11-19-ci-packs-use-the-remote-cache.
-        execution_requirements = {"block-network": "1", "no-remote-cache": "1", "no-remote-exec": "1"},
-        resource_set = _facts_writer_resources,
-        progress_message = "Writing the runtime module facts of %{label}",
-    )
-    return [DefaultInfo(files = depset([output]))]
-
-dist_runtime_module_facts = rule(
-    doc = """Writes the runtime module facts of every module of a project model tree, see `RuntimeModuleFactsTable`.
-
-One target serves every product. The runtime layout of a product selects the facts of its modules, so an edit of the
-project model re-runs the repository action of a product only when a fact of one of its modules changes.""",
-    implementation = _dist_runtime_module_facts_impl,
-    attrs = {
-        "project_model_tree": attr.label(mandatory = True, providers = [IntellijProjectModelTreeInfo]),
-        "_writer": attr.label(
-            default = "//platform/build-scripts/runtime-module-repository:runtime_module_facts_writer",
-            executable = True,
-            cfg = "exec",
-        ),
-    },
-)
 
 dist_runtime_module_repository = rule(
     doc = """Writes `modules/module-descriptors.dat` and `modules/module-descriptors.jar` of the distribution.

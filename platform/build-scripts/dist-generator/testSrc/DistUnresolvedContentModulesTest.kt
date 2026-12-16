@@ -81,7 +81,6 @@ class DistUnresolvedContentModulesTest {
         projectRoot = projectRoot,
         outputProvider = SourceRootModuleOutputProvider(project),
         products = products.toList(),
-        generatedModuleSetDescriptors = emptyMap(),
       )
     }
     finally {

@@ -97,19 +97,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
- * The file of `DIST_EXTRA_DESCRIPTOR_FILES`, the descriptors that a module reaches only through an `xi:include`.
- *
- * The shared project model tree carries every content module descriptor and every bundled plugin descriptor. Only
- * the runtime module facts action and the references read the tree. Bazel finds most descriptors by convention,
- * as `<moduleName>.xml` or `META-INF/plugin.xml` at a production resource root. The convention cannot predict the
- * name of an included file, so the generator lists those files here. The generator walks and validates the
- * `xi:include` closure, so an unresolvable include is a generation error.
- *
- * Each generated table has its own file, because the tables change at different rates. A payload-only or a
- * descriptor-only regeneration then leaves the partition file [DIST_PLAN_RELATIVE_PATH] unchanged. Each file is
- * also its own merge-conflict domain.
+ * Each generated table has its own file, because the tables change at different rates. A payload-only regeneration then
+ * leaves the partition file [DIST_PLAN_RELATIVE_PATH] unchanged. Each file is also its own merge-conflict domain.
  */
-private const val DIST_DESCRIPTORS_RELATIVE_PATH: String = "build/dist_descriptors.bzl"
 private const val DIST_PRODUCT_INFO_RELATIVE_PATH: String = "build/dist_product_info.bzl"
 private const val DIST_PLAN_RELATIVE_PATH: String = "build/dist_plan.bzl"
 
@@ -221,21 +211,6 @@ private const val DIST_CONTENT_SETS_RELATIVE_PATH: String = "build/dist-content/
 private const val DEV_SERVER_RUN_CONFIGURATIONS_RELATIVE_PATH: String = "build/dev_server_run_configurations.bzl"
 /** The distribution index of the rows of [DEV_SERVER_RUN_CONFIGURATIONS_RELATIVE_PATH], see [renderDistDistributionIndex]. */
 private const val DIST_DISTRIBUTION_INDEX_RELATIVE_PATH: String = "build/dist-distributions.json"
-
-/**
- * One descriptor file, as the Bazel side needs it: a project-relative path plus the JPS module whose Bazel
- * package exports it. The label cannot be computed here - that mapping lives in the JPS-to-Bazel converter - so
- * the plan carries the pair and Starlark turns it into a label.
- */
-internal data class DescriptorFile(
-  @JvmField val relativePath: String,
-  @JvmField val moduleName: String,
-) : Comparable<DescriptorFile> {
-  override fun compareTo(other: DescriptorFile): Int {
-    val byPath = relativePath.compareTo(other.relativePath)
-    return if (byPath != 0) byPath else moduleName.compareTo(other.moduleName)
-  }
-}
 
 /**
  * The distribution plan files, and what the run did to each one.
@@ -510,7 +485,6 @@ internal fun computeDistPlan(
   val moduleSets = recordedModuleSets(collected.moduleSets, index)
   val fileContents = buildSpan("distribution plan: render files") { renderSpan ->
     val contents = buildList {
-      add(DIST_DESCRIPTORS_RELATIVE_PATH to renderDescriptors(collected.files, half, index))
       add(DIST_PRODUCT_INFO_RELATIVE_PATH to renderProductInfo(collected.pluginDescriptorPlans.filter { it.platformPrefix !in communityProducts }, half))
       add(DIST_PLAN_RELATIVE_PATH to renderPartition(sortedProducts, half, communityProducts))
       add(DIST_COMPONENT_INPUTS_RELATIVE_PATH to renderComponentInputs(sortedProducts, half))
@@ -927,7 +901,6 @@ internal data class PlatformAssets(
 )
 
 private class CollectedPlan(
-  @JvmField val files: List<DescriptorFile>,
   @JvmField val pluginDescriptorPlans: List<PluginDescriptorPlan>,
   @JvmField val products: List<ProductComponentPlan>,
   @JvmField val moduleSets: List<ModuleSetData>,
@@ -1069,19 +1042,13 @@ internal class DescriptorWalk(
 
 /**
  * The flat walk: every content module and root descriptor of every product, and every bundled plugin's `plugin.xml`.
- * [generatedModuleSetDescriptors] are the module-set descriptor directories of the half, see
- * [DistHalf.generatedModuleSetDescriptors].
  */
 internal fun walkDescriptors(
   projectRoot: Path,
   outputProvider: ModuleOutputProvider,
   products: List<DiscoveredProduct>,
-  generatedModuleSetDescriptors: Map<String, String>,
 ): DescriptorWalk {
   val collector = DescriptorCollector(projectRoot = projectRoot, outputProvider = outputProvider)
-  for ((relativeRoot, moduleName) in generatedModuleSetDescriptors) {
-    collector.collectGeneratedModuleSetDescriptors(relativeRoot = relativeRoot, moduleName = moduleName)
-  }
 
   // First the scope, then the walk. An `xi:include` in a product's root descriptor can name a file another module owns
   // (for example `/META-INF/DesignerCorePlugin.xml` from `intellij.uiDesigner`), and the layout
@@ -1361,7 +1328,6 @@ private fun collectDescriptorFiles(
   })
   val moduleSetsByName = moduleSetTable.associateBy(ModuleSetData::name)
   return CollectedPlan(
-    files = walk.collector.result.toList(),
     pluginDescriptorPlans = pluginDescriptorPlans,
     platformPatches = platformPatches,
     products = componentPlans.map { plan ->
@@ -1989,12 +1955,6 @@ private fun collectComponentPlan(
       outputProvider = outputProvider,
       pluginRequests = pluginRequests,
     )
-    checkRuntimeModuleRepositoryDescriptors(
-      outputProvider = outputProvider,
-      properties = properties,
-      index = index,
-      descriptorCollector = descriptorCollector,
-    )
   }
   val macCustomizer = properties.createMacCustomizer(index.projectRoot)
   val windowsCustomizer = properties.createWindowsCustomizer(index.projectRoot)
@@ -2228,67 +2188,6 @@ private fun checkBundledPluginsHaveComponents(
   check(missing.isEmpty()) {
     "Bundled plugins of '$product' have no component, so the runtime module repository component would lack their modules:\n" +
     missing.joinToString(separator = "\n") { "  $it" }
-  }
-}
-
-/**
- * Fails when the project model tree lacks a descriptor that the runtime module repository component reads.
- *
- * The component dry-builds every bundled plugin descriptor the runtime repository generator reads, including the extra
- * frontend-only plugins of the embedded frontend. The tree takes the conventional descriptors, and the others from the
- * `DIST_EXTRA_DESCRIPTOR_FILES` of the flat walk. The generator drops a listed file that the package of its module
- * does not hold, in `renderDescriptors`, so such a file is missing from the tree as well.
- */
-private fun checkRuntimeModuleRepositoryDescriptors(
-  outputProvider: ModuleOutputProvider,
-  properties: ProductProperties,
-  index: DistBazelIndex,
-  descriptorCollector: DescriptorCollector,
-) {
-  val treeFiles = descriptorCollector.result.mapTo(HashSet()) { it.relativePath }
-  val missing = sortedSetOf<String>()
-
-  fun checkPluginDescriptors(mainModules: Collection<String>, productProperties: ProductProperties) {
-    // The reference keeps every plugin module of a frontend and embeds the bodies of the refused ones, so it reads them.
-    val contentModuleFilter = pluginContentModuleFilter(productProperties, createContentModuleFilter(
-      project = outputProvider.findRequiredModule(productProperties.applicationInfoModule).project,
-      productProperties = productProperties,
-      outputProvider = outputProvider,
-      bundledPluginModules = { getBundledPluginModules(productProperties, outputProvider) },
-    ))
-    for (layout in getPluginLayoutsByJpsModuleNames(mainModules, productProperties.productLayout)) {
-      val closure = descriptorCollector.collectPluginClosure(
-        mainModule = layout.mainModule,
-        embedsContentModules = layout.pathsToScramble.isEmpty(),
-        isContentModuleIncluded = { contentModule ->
-          !contentModule.isOptional || contentModuleFilter.isOptionalModuleIncluded(contentModule.name.substringBeforeLast('/'), layout.mainModule)
-        },
-      )
-      for (descriptor in closure.reached) {
-        if (conventionalDescriptor(descriptor = descriptor, contentModules = closure.contentModules)) {
-          continue
-        }
-        val moduleTarget = moduleRuleTarget(module = descriptor.moduleName, targets = index.targets)
-        if (descriptor.relativePath !in treeFiles ||
-            moduleTarget == null ||
-            !descriptor.relativePath.startsWith("${index.packageDirectory(moduleTarget)}/")) {
-          missing.add("${descriptor.relativePath} (module ${descriptor.moduleName})")
-        }
-      }
-    }
-  }
-
-  val bundledPluginModules = getBundledPluginModules(properties, outputProvider)
-  checkPluginDescriptors(bundledPluginModules, properties)
-
-  val frontendProperties = properties.embeddedFrontendProperties?.invoke()
-  if (frontendProperties != null) {
-    val frontendBundledPluginModules = getBundledPluginModules(frontendProperties, outputProvider)
-    checkPluginDescriptors(frontendBundledPluginModules.filterNot { it in bundledPluginModules }, frontendProperties)
-  }
-  check(missing.isEmpty()) {
-    "The runtime module repository component of '${properties.platformPrefix ?: properties.applicationInfoModule}' reads" +
-    " descriptors the project model tree does not hold:\n" + missing.joinToString(separator = "\n") { "  $it" }
   }
 }
 
@@ -2732,9 +2631,8 @@ private class MutablePayload {
  * The load path is the key, because that is what the action's request holds - `--plugin-descriptor=<load path>=<file>`.
  * The module travels beside it only so that the plan can name the Bazel package that exports the file.
  *
- * Every reached descriptor belongs in the plan, the conventional ones included. The convention the flat
- * `dist_descriptors.bzl` relies on is a fact about a Bazel *probe*, which finds `<moduleName>.xml` and
- * `META-INF/plugin.xml` without being told. A per-plugin action declares its own inputs, so it has to name them all.
+ * Every reached descriptor belongs in the plan, the conventional ones included. A per-plugin action declares its own
+ * inputs, so it has to name them all.
  */
 internal data class ReachedDescriptor(
   @JvmField val loadPath: String,
@@ -2898,7 +2796,6 @@ internal class DescriptorCollector(
   private val outputProvider: ModuleOutputProvider,
   private val libraryDescriptorResolver: ((JpsModule, String) -> ReachedLibraryDescriptor?)? = null,
 ) {
-  @JvmField val result: MutableSet<DescriptorFile> = sortedSetOf()
   private val visited = HashSet<String>()
   private val found = HashSet<String>()
 
@@ -2941,26 +2838,6 @@ internal class DescriptorCollector(
    */
   private fun allModulesWith(relativePath: String): List<String> {
     return outputProvider.findModulesWithSourceFile(relativePath).map { it.name }.sorted()
-  }
-
-  /**
-   * Module-set XML is generated into a JPS resource root, but no source descriptor necessarily points to every
-   * product-specific file. The runtime layout may still reach one from a generated product descriptor, so carry the
-   * complete, small set in the project model tree instead of falling back to the owning module's compiled jar.
-   */
-  fun collectGeneratedModuleSetDescriptors(relativeRoot: String, moduleName: String) {
-    val root = projectRoot.resolve(relativeRoot)
-    // The community model has no module of the ultimate module sets, so the community half lists none of their files.
-    if (!Files.exists(root) || outputProvider.findModule(moduleName) == null) return
-
-    Files.walk(root).use { files ->
-      files
-        .filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".xml") }
-        .sorted()
-        .forEach { file ->
-          result.add(DescriptorFile(relativePath = projectRoot.relativize(file).invariantSeparatorsPathString, moduleName = moduleName))
-        }
-    }
   }
 
   fun addToSearchScope(contentModuleName: String) {
@@ -3072,13 +2949,6 @@ internal class DescriptorCollector(
     // A recorded miss gives way to the module that has the file, as a `null` value of a plain map gives way to `putIfAbsent`.
     scopeOwnerByLoadPath.compute(relativePath) { _, previous -> if (previous == null || previous.isEmpty) Optional.of(moduleName) else previous }
 
-    // Most descriptors follow the convention Bazel can derive without being told: a module's own
-    // `<moduleName>.xml`, and `META-INF/plugin.xml`, both at a production resource root. Listing those here would
-    // make this file 3332 lines of churn for a large team to conflict over; the Bazel side probes for them
-    // instead, and the plan carries only what that probe cannot find.
-    if (relativePath != "$moduleName.xml" && relativePath != PLUGIN_XML_RELATIVE_PATH) {
-      result.add(DescriptorFile(relativePath = projectRoot.relativize(file).invariantSeparatorsPathString, moduleName = moduleName))
-    }
     val parsed = parse(file)
     for (include in parsed.xIncludePaths) {
       collectInclude(declaringModuleName = moduleName, relativePath = include)
@@ -3092,11 +2962,11 @@ internal class DescriptorCollector(
   }
 
   /**
-   * The `product-modules.xml` of a module-based loader root and every file it includes.
+   * Checks that a module-based loader root has its `product-modules.xml`, and so does every root that it includes.
    *
    * `BuildContext.getBundledPluginModules()` of an embedded frontend context reads them from sources
-   * (`loadRawProductModules`), and a component that writes `product-info.json` calls it. No convention names them,
-   * so the plan carries the whole closure. Loud when the root has no file: the full build fails on that too.
+   * (`loadRawProductModules`), and a component that writes `product-info.json` calls it. The full build fails on a
+   * missing file too.
    */
   fun collectProductModules(rootModuleName: String) {
     val relativePath = "META-INF/$rootModuleName/product-modules.xml"
@@ -3108,7 +2978,6 @@ internal class DescriptorCollector(
       "Module '$rootModuleName' has no $relativePath in its production sources"
     }
     found.add(key)
-    result.add(DescriptorFile(relativePath = projectRoot.relativize(file).invariantSeparatorsPathString, moduleName = rootModuleName))
     for (included in productModulesIncludes(file)) {
       collectProductModules(included)
     }
@@ -3549,34 +3418,6 @@ internal class DescriptorCollector(
             element.getAttribute("includeUnless") != null) ||
            element.children.any { isOptionalIncludeIn(element = it, loadPath = loadPath) }
   }
-}
-
-/**
- * The labels of the extra descriptor files. A file on the other repository half or outside the package of its module
- * gives no label, see [DistBazelIndex.moduleFileLabel].
- */
-private fun renderDescriptors(files: List<DescriptorFile>, half: DistHalf, index: DistBazelIndex): String = buildString {
-  append(half.generatedByHeader)
-  append("#\n")
-  append("# The shared project model tree carries every content module descriptor and every bundled plugin descriptor,\n")
-  append("# so a reader of the tree reads files instead of opening module jars. Only the runtime module facts action\n")
-  append("# reads the tree - see `intellij_project_model_tree`.\n")
-  append("#\n")
-  append("# The JPS-to-Bazel converter writes the conventional descriptors into the record of each module:\n")
-  append("# `<moduleName>.xml` and `META-INF/plugin.xml` at a production resource root. This file is the remainder.\n")
-  append("# It holds the descriptors that a module reaches only through an `xi:include`, because the convention cannot\n")
-  append("# predict their names.\n")
-  append("#\n")
-  append("# Each entry is the label of the file in the package of its JPS module. The generator leaves out a file on\n")
-  append("# the other repository half or outside the package of its module.\n")
-  append("#\n")
-  append("# The targets JSON does not read this list. So a stale entry breaks only the readers of the tree, and the\n")
-  append("# generator still runs to fix it.\n")
-  append("DIST_EXTRA_DESCRIPTOR_FILES = [\n")
-  for (label in files.mapNotNullTo(TreeSet()) { index.moduleFileLabel(module = it.moduleName, projectRelativePath = it.relativePath)?.let(index::planLabel) }) {
-    append("    \"").append(label).append("\",\n")
-  }
-  append("]\n")
 }
 
 /**

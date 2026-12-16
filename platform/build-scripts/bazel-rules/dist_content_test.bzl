@@ -14,7 +14,6 @@ load(
     "DistPlacementInfo",
     "IntellijDevComponentInfo",
     "IntellijDistInfo",
-    "IntellijProjectModelTreeInfo",
     "dist_home_path",
     "intellij_components_dist",
     "intellij_packed_jars_component",
@@ -259,18 +258,12 @@ _PAYLOAD_PLATFORM = "linux_x64"
 
 def _tool_fixture_impl(ctx):
     executable = ctx.actions.declare_file(ctx.label.name + ".sh")
-    tree = ctx.actions.declare_directory(ctx.label.name + ".tree")
     ctx.actions.write(executable, "#!/bin/sh\nexit 0\n", is_executable = True)
     ctx.actions.write(ctx.outputs.data, "fixture")
-    _empty_tree(ctx, tree, "DistContentTestEmptyTree")
-    return [
-        DefaultInfo(files = depset([executable, ctx.outputs.data]), executable = executable),
-        IntellijProjectModelTreeInfo(tree = tree),
-    ]
+    return [DefaultInfo(files = depset([executable, ctx.outputs.data]), executable = executable)]
 
 _tool_fixture = rule(
     implementation = _tool_fixture_impl,
-    attrs = {"_zipper": ZIPPER},
     executable = True,
     outputs = {"data": "%{name}.data"},
 )

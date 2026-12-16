@@ -7,7 +7,6 @@ scrambling require both component layouts in one process.
 """
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
-load("@community//build:project_model_manifest.bzl", "write_project_model_manifest")
 load("//build:host_platforms.bzl", "platform_parts")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":dist_archive_tree.bzl", "DistArchiveTreeInfo")
@@ -64,12 +63,6 @@ def dist_home_path(info):
         return info.home.path + "/" + info.home_prefix
     return info.home.path
 
-IntellijProjectModelTreeInfo = provider(
-    fields = {
-        "tree": "The checkout-shaped project model tree.",
-    },
-)
-
 # The cache policy of the component collectors. `build/openspec/specs/cache/spec.md` states it.
 # The policy does not use `local`. In the shipped `JetBrains/9.1.0-jb` binary, `Spawns.mayBeCached` tests both
 # `no-cache` and `local`, and `RemoteExecutionService` gates `--disk_cache` on that test. So `local` also stops the disk
@@ -84,10 +77,6 @@ _LOCAL_DISK_CACHE_ONLY = {
 
 # What the scheduler reserves for one tool action, in CPUs and MiB. Without a `resource_set`, Bazel books an action at
 # one CPU and 250 MiB and starts as many as `--jobs` allows.
-def _small_tool_resources(_os, _inputs):
-    """The materializer of the project model tree. It is a native binary with no JVM heap to reserve."""
-    return {"cpu": 1, "memory": 256}
-
 def _composer_resources(_os, _inputs):
     """The composer clones the files of an export on a pool of four threads."""
     return {"cpu": 4, "memory": 256}
@@ -187,57 +176,6 @@ def _output_groups(dependency):
 
 def _spans_output_group(own, dependencies):
     return _side_output_group(own, dependencies, "trace_spans")
-
-def _project_model_tree_impl(ctx):
-    tree = ctx.actions.declare_directory(ctx.label.name + ".tree")
-    project_files = ctx.files.project_model_files + ctx.files.extra_project_files
-    manifest = write_project_model_manifest(ctx, ctx.label.name + ".project.manifest", project_files, ctx.attr.mode)
-
-    args = ctx.actions.args()
-    args.add("--project-manifest=" + manifest.path)
-    args.add("--output-dir=" + tree.path)
-    spans = _declare_spans(ctx, args, ctx.label.name)
-    ctx.actions.run(
-        inputs = project_files + [manifest],
-        outputs = [tree] + ([spans] if spans else []),
-        executable = ctx.executable.materializer,
-        arguments = [args],
-        # Hermetic. It reads its manifest and the execroot-relative sources that manifest names, writes only under its
-        # output directory, and consults no environment variable, no home directory and no network, so it may be
-        # sandboxed and the disk cache may keep it. The remote cache may not. The output is tens of thousands of small
-        # files, and every model edit re-keys it. Its consumer is the runtime module facts action, which runs locally. A
-        # remote hit would download the whole tree to save a few seconds of local copying.
-        execution_requirements = {"no-remote-cache": "1"},
-        resource_set = _small_tool_resources,
-        mnemonic = "IntellijProjectModelTree",
-        progress_message = "Materializing the project model tree %s" % ctx.label,
-    )
-    return [
-        DefaultInfo(files = depset([tree])),
-        # Not in `IntellijProjectModelTreeInfo`. A consumer reads that provider to declare an *input*, and a span file
-        # must never become one. A measuring run asks for this group of the tree target.
-        OutputGroupInfo(trace_spans = _spans_output_group([spans], [])),
-        IntellijProjectModelTreeInfo(tree = tree),
-    ]
-
-intellij_project_model_tree = rule(
-    doc = """The checkout-shaped JPS project model tree.
-
-    Only the runtime module facts action reads the tree. No other action of a distribution reads it. A consuming repository can declare one tree for many products and share it with every consumer of those
-    products. One tree per consumer would repeat about 7 400 file copies for each one.
-
-    The tree carries the union of what its consumers need. A file that only one consumer reads, for example the branding
-    of one product, therefore re-keys every consumer. Such files change less often than the model, and every model edit
-    already re-keys every consumer.
-    """,
-    implementation = _project_model_tree_impl,
-    attrs = {
-        "materializer": attr.label(executable = True, cfg = "exec", mandatory = True),
-        "mode": attr.string(default = "ultimate", values = ["community", "ultimate"]),
-        "project_model_files": attr.label_list(allow_files = True, mandatory = True),
-        "extra_project_files": attr.label_list(allow_files = True),
-    } | _TRACE_SPANS_ATTR,
-)
 
 def _add_target_platform_args(args, target_platform):
     if target_platform:
