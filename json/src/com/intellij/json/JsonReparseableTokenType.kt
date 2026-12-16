@@ -8,7 +8,7 @@ import com.intellij.lang.ASTNode
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.platform.syntax.SyntaxElementType
 import com.intellij.psi.TokenType
-import com.intellij.psi.impl.source.tree.TreeUtil
+import com.intellij.psi.impl.source.tree.closingBraceOrText
 import com.intellij.psi.impl.source.tree.isNamedByError
 import com.intellij.psi.impl.source.tree.reparseLeafWithLexerCheck
 import com.intellij.psi.tree.IReparseableLeafElementType
@@ -41,12 +41,7 @@ class JsonReparseableTokenType(debugName: String, private val syntaxType: Syntax
  * An unparsed object or array stays unparsed: its last token is its closing brace.
  * Without the closing brace, it ends at the file end, and the result is its full text.
  */
-private fun tokenText(token: ASTNode): CharSequence {
-  val chars = token.chars
-  if (!TreeUtil.isCollapsedChameleon(token)) return chars
-  val last = chars[chars.length - 1]
-  return if (last == '}' || last == ']') chars.subSequence(chars.length - 1, chars.length) else chars
-}
+private fun tokenText(token: ASTNode): CharSequence = closingBraceOrText(token, "}]")
 
 private fun isWhitespaceOrComment(node: ASTNode): Boolean =
   node.elementType == TokenType.WHITE_SPACE || node.elementType in JsonTokenSets.JSON_COMMENTARIES
