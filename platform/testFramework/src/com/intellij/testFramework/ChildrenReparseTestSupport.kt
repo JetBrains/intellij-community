@@ -6,6 +6,7 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
@@ -15,6 +16,7 @@ import com.intellij.psi.impl.ChangedPsiRangeUtil
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.tree.LeafElement
+import com.intellij.util.LocalTimeCounter
 import org.jetbrains.annotations.TestOnly
 
 /**
@@ -179,6 +181,16 @@ class ChildrenReparseTestSupport(
     fun freshFile(project: Project, file: PsiFile): PsiFile {
       val extension = file.viewProvider.virtualFile.extension ?: file.fileType.defaultExtension
       return PsiFileFactory.getInstance(project).createFileFromText("fresh.$extension", file.language, file.text)
+    }
+
+    /**
+     * A new non-physical file named [fileName] with [text], of the file type of the name.
+     * The file has a document with the incremental reparse of a commit, and no editor.
+     * It is faster than a file of an editor, so [bruteForce] can use it in [open].
+     */
+    fun createFileWithDocument(project: Project, fileName: String, text: String): PsiFile {
+      val fileType = FileTypeManager.getInstance().getFileTypeByFileName(fileName)
+      return PsiFileFactory.getInstance(project).createFileFromText(fileName, fileType, text, LocalTimeCounter.currentTime(), true, false)
     }
 
     /** The tree of [file] with the whitespace, without its first line, which holds the file name. */
