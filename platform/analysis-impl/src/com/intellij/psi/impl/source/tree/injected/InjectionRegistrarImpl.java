@@ -705,8 +705,7 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
       Segment oldRange = shred.getHostRangeMarker();
       if (oldRange == null) return true;
       for (Segment newRange : newHostRanges) {
-        if (TextRange.areSegmentsEqual(oldRange, newRange) ||
-            Math.max(oldRange.getStartOffset(), newRange.getStartOffset()) < Math.min(oldRange.getEndOffset(), newRange.getEndOffset())) {
+        if (TextRange.areSegmentsEqual(oldRange, newRange) || overlap(oldRange, newRange)) {
           return true;
         }
       }
@@ -1055,11 +1054,27 @@ public final class InjectionRegistrarImpl implements MultiHostRegistrar {
     // DocumentWindowImpl.getHostRanges() may theoretically return non-sorted ranges
     for (Segment segment1 : hostRanges1) {
       for (Segment segment2 : hostRanges2) {
-        if (Math.max(segment1.getStartOffset(), segment2.getStartOffset()) < Math.min(segment1.getEndOffset(), segment2.getEndOffset())) {
+        if (overlap(segment1, segment2)) {
           return true;
         }
       }
     }
+    return false;
+  }
+
+  /**
+   * Whether two host ranges share a character, or an empty range lies at the same offset as, or strictly inside, the other range.
+   * An insert at the offset of an empty range grows both range markers, so such ranges overlap too.
+   */
+  private static boolean overlap(@NotNull Segment range1, @NotNull Segment range2) {
+    int start1 = range1.getStartOffset();
+    int end1 = range1.getEndOffset();
+    int start2 = range2.getStartOffset();
+    int end2 = range2.getEndOffset();
+    if (Math.max(start1, start2) < Math.min(end1, end2)) return true;
+    if (start1 == end1 && start2 == end2) return start1 == start2;
+    if (start1 == end1) return start2 < start1 && start1 < end2;
+    if (start2 == end2) return start1 < start2 && start2 < end1;
     return false;
   }
 
