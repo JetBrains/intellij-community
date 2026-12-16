@@ -32,9 +32,9 @@ data class KmpVersions(
  * with the rest of the test infrastructure (`{{kotlinVersion}}` / `{{gradleVersion}}` substitution,
  * `@PluginTargetVersions` filtering, KGP-version-dependent test-data lookup).
  *
- * Locally `@KmpVersionsSource` emits every preset by default. On CI each bucket sets
- * `-Dkmp.versions.to.run=STABLE,MIN` etc. to restrict the run to specific presets — replacing the
- * previous `KGP_VERSION`/`GRADLE_VERSION`/`AGP_VERSION` env triplet.
+ * Locally `@KmpVersionsSource` emits every preset by default. `-Dkmp.versions.to.run=STABLE,MIN` etc.
+ * restricts the run to specific presets. On TeamCity, `@KmpVersionsSource` reads the versions of the build
+ * from the `KGP_VERSION`/`GRADLE_VERSION`/`AGP_VERSION` env triplet instead.
  */
 enum class KmpVersionPreset(
     internal val kotlin: KotlinVersionTestsProperty.Value,
@@ -55,6 +55,11 @@ enum class KmpVersionPreset(
         kotlin = KotlinVersionTestsProperty.Value.Latest,
         gradle = GradleVersionTestsProperty.Value.ForAlphaAgp,
         agp = AndroidGradlePluginVersionTestsProperty.Value.Alpha,
+    ),
+    LATEST_STABLE_AGP(
+        kotlin = KotlinVersionTestsProperty.Value.Latest,
+        gradle = GradleVersionTestsProperty.Value.ForStableAgp,
+        agp = AndroidGradlePluginVersionTestsProperty.Value.LatestStable,
     );
 
     fun resolve(): KmpVersions = KmpVersions(

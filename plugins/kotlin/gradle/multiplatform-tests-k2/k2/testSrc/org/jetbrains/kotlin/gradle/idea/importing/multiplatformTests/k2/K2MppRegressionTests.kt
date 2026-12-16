@@ -3,9 +3,14 @@
 package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
 import com.intellij.ide.util.EditorHelper
+import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaLibraryModule
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.LibraryKindsChecker
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.ReferenceTargetChecker
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.ReferenceTargetCheckerDsl
@@ -15,7 +20,8 @@ import org.jetbrains.kotlin.idea.base.projectStructure.getKotlinLibraries
 import org.jetbrains.kotlin.idea.core.util.toPsiFile
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
-import kotlin.test.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import kotlin.test.assertIs
 
 /**
@@ -24,10 +30,12 @@ import kotlin.test.assertIs
  *
  * @see: [org.jetbrains.kotlin.idea.test.KotlinLightMultiplatformCodeInsightFixtureTestCase]
  */
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/k2/custom")
-class K2MppRegressionTests : AbstractKotlinMppGradleImportingTest(), ReferenceTargetCheckerDsl {
-    override val allowOnNonMac: Boolean
-        get() = false
+@K2TestApplication
+@KmpParametrizedClass
+class K2MppRegressionTests(val versions: KmpVersions) : KotlinMppImportingTestSuite, ReferenceTargetCheckerDsl {
+    private val mpp by kotlinMppImportingFixture(versions)
 
     /**
      * Issue: KTIJ-30257
@@ -37,17 +45,17 @@ class K2MppRegressionTests : AbstractKotlinMppGradleImportingTest(), ReferenceTa
      */
     @Test
     fun testObjCMethodNoExceptionsInDecompiledFiles() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(HighlightingChecker, ReferenceTargetChecker)
             checkReference { referencedDeclaration ->
-                val kaModule = referencedDeclaration.getKaModule(myProject, useSiteModule = null)
+                val kaModule = referencedDeclaration.getKaModule(mpp.project, useSiteModule = null)
                 assertIs<KaLibraryModule>(kaModule)
                 assertTrue(
+                    kaModule.getKotlinLibraries(mpp.project).isNotEmpty(),
                     "A `KaLibrary` containing CInterop definitions should be a KLib-based one but was ${kaModule}",
-                    kaModule.getKotlinLibraries(myProject).isNotEmpty()
                 )
                 val file = referencedDeclaration.containingKtFile
-                val psiFile = file.virtualFile.toPsiFile(myProject)!!
+                val psiFile = file.virtualFile.toPsiFile(mpp.project)!!
                 val editor = EditorHelper.openInEditor(file)
                 Runnable {
                     CodeInsightTestFixtureImpl.instantiateAndRun(
@@ -63,7 +71,7 @@ class K2MppRegressionTests : AbstractKotlinMppGradleImportingTest(), ReferenceTa
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.0+", gradleVersion = "7.6.3+")
     fun testComposeApp() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(LibraryKindsChecker)
         }
     }
@@ -76,7 +84,7 @@ class K2MppRegressionTests : AbstractKotlinMppGradleImportingTest(), ReferenceTa
     @Test
     @PluginTargetVersions(pluginVersion = "1.9.20-RC2+")
     fun testKTIJ29619KotlinJvmWithTestFixtures() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(HighlightingChecker)
             hideLineMarkers = true
         }

@@ -21,7 +21,7 @@ import java.io.File
  * interface in relevant test suites. This helps with the completion speed/relevance a lot
  *
  * 5. install the feature in the relevant test suite
- * Default: add to [AbstractKotlinMppGradleImportingTest.installedFeatures])
+ * Default: add to [org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinDefaultTestFeatures]
  *
  * See also [AbstractTestChecker] for simplified API for test features which just provide
  * additional test assertions/checks.
@@ -83,8 +83,8 @@ interface TestFeature<V : Any> {
  * Provides an additional hooks into setUp and tearDown
  *
  * Important properties/guarantees:
- * - those features can be configured only in `installedFeatures` directly in the test runner
- *   (see [AbstractKotlinMppGradleImportingTest.installedFeatures]), **not** in the
+ * - those features can be configured only in the installed features of the test fixture
+ *   (see [org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinDefaultTestFeatures]), **not** in the
  *   `TestConfiguration`-DSL block. This is because TestConfiguration is instantiated at
  *   the test execution phase (`doTest`) that happens after setUp
  *

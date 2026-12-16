@@ -2,26 +2,32 @@
 package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
 import com.intellij.lang.annotation.HighlightSeverity
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
-import org.jetbrains.kotlin.gradle.multiplatformTests.TestConfigurationDslScope
+import com.intellij.testFramework.TestDataPath
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.highlighting.HighlightingChecker
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.runConfigurations.RunConfigurationsChecker
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/tier0")
-class KotlinMppTierZeroCasesImportingTests : AbstractKotlinMppGradleImportingTest() {
-    override fun TestConfigurationDslScope.defaultTestConfiguration() {
+@K2TestApplication
+@KmpParametrizedClass
+class KotlinMppTierZeroCasesImportingTests(val versions: KmpVersions) : KotlinMppImportingTestSuite {
+    private val mpp by kotlinMppImportingFixture(versions) {
         hideHighlightsBelow = HighlightSeverity.ERROR
     }
 
     @Test
     @PluginTargetVersions(pluginVersion = "1.8.20+")
     fun testKmmApplication() {
-        doTest {
+        mpp.doTest {
             // Highlighting disabled: KTIJ-37464
             disableCheckers(HighlightingChecker, RunConfigurationsChecker)
         }
@@ -29,9 +35,9 @@ class KotlinMppTierZeroCasesImportingTests : AbstractKotlinMppGradleImportingTes
 
     @Test
     fun testKmmLibrary() {
-        doTest {
+        mpp.doTest {
             /* Code Highlighting requires 1.9, because of native opt-in annotation in source files */
-            if (kotlinPluginVersion.version < KotlinToolingVersion("1.9.20-dev-6845")) {
+            if (versions.kotlin.version < KotlinToolingVersion("1.9.20-dev-6845")) {
                 disableCheckers(HighlightingChecker)
             }
         }

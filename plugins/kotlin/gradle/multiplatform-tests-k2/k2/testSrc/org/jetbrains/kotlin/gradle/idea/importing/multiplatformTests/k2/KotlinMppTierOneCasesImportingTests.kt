@@ -2,17 +2,24 @@
 package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
 import com.intellij.lang.annotation.HighlightSeverity
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
-import org.jetbrains.kotlin.gradle.multiplatformTests.TestConfigurationDslScope
+import com.intellij.testFramework.TestDataPath
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.GradleProjectsPublishingTestsFeature
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.contentRoots.ContentRootsChecker
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.orderEntries.OrderEntriesChecker
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/tier1")
-class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest() {
-    override fun TestConfigurationDslScope.defaultTestConfiguration() {
+@K2TestApplication
+@KmpParametrizedClass
+class KotlinMppTierOneCasesImportingTests(val versions: KmpVersions) : KotlinMppImportingTestSuite {
+    private val mpp by kotlinMppImportingFixture(versions) {
         hideHighlightsBelow = HighlightSeverity.ERROR
 
         // checked in Tier0 for most cases
@@ -23,7 +30,7 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testTwoKmmLibrariesSource() {
-        doTest {
+        mpp.doTest {
             // Inter-project dependencies are checked in Tier Zero, only concerned
             // with dependencies on kmmLib
             excludeDependencies(".*kmmConsumer.*")
@@ -37,7 +44,7 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testTwoKmmLibrariesBinary() {
-        doTest {
+        mpp.doTest {
             // Inter-project dependencies are checked in Tier Zero, only concerned
             // with dependencies on kmmLib
             excludeDependencies(".*kmmConsumer.*")
@@ -52,7 +59,7 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testAndroidAppConsumesKmmLibSource() {
-        doTest {
+        mpp.doTest {
             // Inter-project dependencies are checked in Tier Zero, only concerned
             // with dependencies on kmmLib
             excludeDependencies(".*androidApp.*")
@@ -65,7 +72,7 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testAndroidAppConsumesKmmLibBinary() {
-        doTest {
+        mpp.doTest {
             // Inter-project dependencies are checked in Tier Zero, only concerned
             // with dependencies on kmmLib
             excludeDependencies(".*androidApp.*")
@@ -80,7 +87,7 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testKmmAppConsumesAndroidLibSource() {
-        doTest {
+        mpp.doTest {
             excludeModules(".*(androidLib|common|ios).*") // <=> only Android-platform modules of kmmApp
             excludeDependencies(".*kmmApp.*") // don't show inter-project dependencies
             onlyCheckers(OrderEntriesChecker)
@@ -89,7 +96,7 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testKmmAppConsumesAndroidLibBinary() {
-        doTest {
+        mpp.doTest {
             excludeModules(".*(androidLib|common|ios).*") // <=> only Android-platform modules of kmmApp
             excludeDependencies(".*kmmApp.*") // don't show inter-project dependencies
 
@@ -100,21 +107,21 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testKmpJvmConsumesPureJavaSource() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
         }
     }
 
     @Test
     fun testKmpJvmConsumesKotlinJvmSource() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
         }
     }
 
     @Test
     fun testKotlinJvmConsumesKmmLibBinary() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
             onlyDependencies(from = ".*kJvm.*", to = ".*kmmLib.*")
             publish("kmmLib")
@@ -123,7 +130,7 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testKotlinJvmConsumesKmmLibSource() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
             onlyDependencies(from = ".*kJvm.*", to = ".*kmmLib.*")
         }
@@ -131,7 +138,7 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testPureJavaConsumesKmmLibBinary() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
             onlyDependencies(from = ".*javaOnly.*", to = ".*kmmLib.*")
             publish("kmmLib")
@@ -140,7 +147,7 @@ class KotlinMppTierOneCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testAdvancedMppLibrary() {
-        doTest {
+        mpp.doTest {
             // doesn't introduce any conceptually new source sets (like JVM+Android shared ones)
             disableCheckers(ContentRootsChecker)
 

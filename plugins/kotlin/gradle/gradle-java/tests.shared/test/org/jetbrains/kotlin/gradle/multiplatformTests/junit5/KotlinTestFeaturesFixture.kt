@@ -10,10 +10,10 @@ import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest.Companion.configureByFiles
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest.Companion.createLocalPropertiesFiles
 import org.jetbrains.kotlin.gradle.multiplatformTests.KotlinMppTestProperties
 import org.jetbrains.kotlin.gradle.multiplatformTests.TestFeature
+import org.jetbrains.kotlin.gradle.multiplatformTests.configureByFiles
+import org.jetbrains.kotlin.gradle.multiplatformTests.createLocalPropertiesFiles
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.CustomGradlePropertiesTestFeature
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.GradleProjectsPublishingTestsFeature
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.LibraryKindsChecker
@@ -37,7 +37,7 @@ import kotlin.io.path.createDirectory
 import kotlin.io.path.name
 
 /**
- * Default feature set, mirroring [org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest.installedFeatures].
+ * Default feature set. [kotlinMppImportingFixture] installs it for each test.
  *
  * Tests must opt into it explicitly via [KotlinTestFeaturesBuilder.useDefaultFeatures]; nothing is enabled out of the box.
  */

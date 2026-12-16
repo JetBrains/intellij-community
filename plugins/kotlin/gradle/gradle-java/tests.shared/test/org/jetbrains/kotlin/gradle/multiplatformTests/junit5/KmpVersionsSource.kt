@@ -1,12 +1,17 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.gradle.multiplatformTests.junit5
 
+import org.gradle.util.GradleVersion
+import org.jetbrains.kotlin.gradle.multiplatformTests.TestVersion
 import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersionPreset.BOOTSTRAP
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersionPreset.LATEST_STABLE_AGP
 import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersionPreset.MIN
 import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersionPreset.STABLE
+import org.jetbrains.kotlin.gradle.multiplatformTests.resolveFromEnvironment
 import org.jetbrains.kotlin.gradle.multiplatformTests.testProperties.AndroidGradlePluginVersionTestsProperty
 import org.jetbrains.kotlin.gradle.multiplatformTests.testProperties.GradleVersionTestsProperty
 import org.jetbrains.kotlin.gradle.multiplatformTests.testProperties.KotlinVersionTestsProperty
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.ArgumentsProvider
@@ -23,11 +28,9 @@ import kotlin.streams.asStream
  * Selection order (first match wins):
  * 1. `-Dkmp.versions.to.run=…` system property — comma-separated list of preset names. Useful for
  *    explicit local debugging.
- * 2. On TeamCity (env `TEAMCITY_VERSION` set), the bucket is identified by the trio
+ * 2. On TeamCity (env `TEAMCITY_VERSION` set), the build sets the trio
  *    `KGP_VERSION` / `GRADLE_VERSION` / `AGP_VERSION` env vars. We return the single
- *    [KmpVersionPreset] whose aliases match the bucket; if no preset matches (e.g. a `KGP=LATEST`
- *    bucket pinned to non-canonical Gradle/AGP), the stream is empty and the test class is skipped
- *    via `@ParameterizedClass(allowZeroInvocations = true)`.
+ *    [KmpVersions] of these values. A missing variable fails the run.
  * 3. Otherwise (local runs) — emit [KmpVersionsArgumentsProvider.DEFAULT_PRESETS].
  */
 @Retention(AnnotationRetention.RUNTIME)
@@ -36,19 +39,19 @@ annotation class KmpVersionsSource
 
 class KmpVersionsArgumentsProvider : ArgumentsProvider {
     companion object {
-        val DEFAULT_PRESETS: List<KmpVersionPreset> = listOf(BOOTSTRAP, STABLE, MIN)
+        val DEFAULT_PRESETS: List<KmpVersionPreset> = listOf(BOOTSTRAP, LATEST_STABLE_AGP, STABLE, MIN)
         const val PROPERTY_NAME: String = "kmp.versions.to.run"
     }
 
     override fun provideArguments(parameters: ParameterDeclarations, context: ExtensionContext): Stream<out Arguments> {
-        return resolvePresets().asSequence().map { Arguments.of(it.resolve()) }.asStream()
+        return resolveVersions().map { Arguments.of(it) }.asStream()
     }
 
-    private fun resolvePresets(): List<KmpVersionPreset> {
+    private fun resolveVersions(): Sequence<KmpVersions> {
         val raw = System.getProperty(PROPERTY_NAME)
-        if (!raw.isNullOrBlank()) return parsePresetsFromProperty(raw)
-        if (System.getenv("TEAMCITY_VERSION") != null) return resolvePresetForTeamCityBucket()
-        return DEFAULT_PRESETS
+        if (!raw.isNullOrBlank()) return parsePresetsFromProperty(raw).asSequence().map { it.resolve() }
+        if (System.getenv("TEAMCITY_VERSION") != null) return sequenceOf(resolveVersionsFromEnvironment())
+        return DEFAULT_PRESETS.asSequence().map { it.resolve() }
     }
 
     private fun parsePresetsFromProperty(raw: String): List<KmpVersionPreset> =
@@ -60,22 +63,15 @@ class KmpVersionsArgumentsProvider : ArgumentsProvider {
                     .getOrElse { error("Unknown KMP version preset: '$name'. Allowed: ${KmpVersionPreset.entries.joinToString()}.") }
             }
 
-    /**
-     * Picks the unique preset matching this TC bucket's `KGP/Gradle/AGP` aliases.
-     * Returns an empty list when the bucket's triple does not match any canonical preset
-     * (e.g. KGP=LATEST in a Gradle=STABLE / AGP=STABLE bucket): such buckets emit no invocations
-     * so each preset runs in exactly one bucket.
-     */
-    private fun resolvePresetForTeamCityBucket(): List<KmpVersionPreset> {
-        val env = System.getenv()
-        val kgpAlias = env[KotlinVersionTestsProperty.id.uppercase()] ?: return DEFAULT_PRESETS
-        val gradleAlias = env[GradleVersionTestsProperty.id.uppercase()] ?: return DEFAULT_PRESETS
-        val agpAlias = env[AndroidGradlePluginVersionTestsProperty.id.uppercase()] ?: return DEFAULT_PRESETS
-
-        return KmpVersionPreset.entries.filter { preset ->
-            preset.kotlin.versionAlias == kgpAlias &&
-                    preset.gradle.versionAlias == gradleAlias &&
-                    preset.agp.versionAlias == agpAlias
-        }
+    /** The versions of this TeamCity build, the same as in `KotlinMppTestProperties.construct`. */
+    private fun resolveVersionsFromEnvironment(): KmpVersions {
+        val kotlin = KotlinVersionTestsProperty.resolveFromEnvironment()
+        val gradle = GradleVersionTestsProperty.resolveFromEnvironment()
+        val agp = AndroidGradlePluginVersionTestsProperty.resolveFromEnvironment()
+        return KmpVersions(
+            kotlin = TestVersion(KotlinToolingVersion(kotlin.version), kotlin.versionAlias),
+            gradle = TestVersion(GradleVersion.version(gradle.version), gradle.versionAlias),
+            agp = TestVersion(agp.version, agp.versionAlias),
+        )
     }
 }

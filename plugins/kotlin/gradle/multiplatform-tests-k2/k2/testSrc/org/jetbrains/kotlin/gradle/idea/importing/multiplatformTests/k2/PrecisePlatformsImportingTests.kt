@@ -1,53 +1,60 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
+import com.intellij.testFramework.TestDataPath
 import org.jetbrains.kotlin.config.IKotlinFacetSettings
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
-import org.jetbrains.kotlin.gradle.multiplatformTests.TestConfigurationDslScope
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.facets.KotlinFacetSettingsChecker
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/features/precisePlatformsImporting")
-class PrecisePlatformsImportingTests : AbstractKotlinMppGradleImportingTest() {
-    override fun TestConfigurationDslScope.defaultTestConfiguration() {
+@K2TestApplication
+@KmpParametrizedClass
+class PrecisePlatformsImportingTests(val versions: KmpVersions) : KotlinMppImportingTestSuite {
+    private val mpp by kotlinMppImportingFixture(versions) {
         onlyCheckers(KotlinFacetSettingsChecker)
         onlyFacetFields(IKotlinFacetSettings::targetPlatform)
     }
 
     @Test
     fun testCustomAddToCompilationPlusDependsOn() {
-        doTest()
+        mpp.doTest()
     }
 
     @Test
     fun testDefaultSourceSetDependsOnDefaultSourceSet() {
-        doTest()
+        mpp.doTest()
     }
 
     @Test
     fun testDefaultSourceSetIncludedIntoAnotherCompilationDirectly() {
-        doTest()
+        mpp.doTest()
     }
 
 
     @Test
     fun testPrecisePlatformsHmpp() {
-        doTest()
+        mpp.doTest()
     }
 
     @Test
     fun testPrecisePlatformsWithUnrelatedModuleHmpp() {
-        doTest()
+        mpp.doTest()
     }
 
     @Test
     fun testSourceSetIncludedIntoCompilationDirectly() {
-        doTest()
+        mpp.doTest()
     }
 
     @Test
     fun testSourceSetsWithDependsOnButNotIncludedIntoCompilation() {
-        doTest()
+        mpp.doTest()
     }
 }

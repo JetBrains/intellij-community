@@ -1,9 +1,12 @@
 package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
-import junit.framework.AssertionFailedError
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
-import org.jetbrains.kotlin.gradle.multiplatformTests.TestConfigurationDslScope
+import com.intellij.testFramework.TestDataPath
 import org.jetbrains.kotlin.gradle.multiplatformTests.isAgp9OrHigher
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.buildGradleModel
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.buildKotlinMPPGradleModel
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.buildRootKotlinMPPGradleModel
@@ -28,12 +31,23 @@ import org.jetbrains.kotlin.idea.gradleTooling.toKotlinToolingVersion
 import org.jetbrains.kotlin.idea.projectModel.KotlinCompilation
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
-import org.junit.Assume
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
+import org.opentest4j.AssertionFailedError
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/features/customImportTests")
-class KotlinMppCustomImportingTests : AbstractKotlinMppGradleImportingTest() {
-    override fun TestConfigurationDslScope.defaultTestConfiguration() {
+@K2TestApplication
+@KmpParametrizedClass
+class KotlinMppCustomImportingTests(val versions: KmpVersions) : KotlinMppImportingTestSuite {
+    private val mpp by kotlinMppImportingFixture(versions) {
         // Disable all default checkers
         onlyCheckers(KotlinMppTestHooks)
         disableCheckers(HighlightingChecker)
@@ -44,21 +58,21 @@ class KotlinMppCustomImportingTests : AbstractKotlinMppGradleImportingTest() {
 
     @Test
     fun testKotlinGradlePluginVersionImporting() {
-        doTest(runImport = false) {
+        mpp.doTest(runImport = false) {
             runAfterImport {
                 val builtGradleModel = buildKotlinMPPGradleModel()
                 val model = builtGradleModel.getNotNullByProjectPathOrThrow(":")
 
-                assertEquals(kotlinPluginVersion.version, model.kotlinGradlePluginVersion?.toKotlinToolingVersion())
+                assertEquals(versions.kotlin.version, model.kotlinGradlePluginVersion?.toKotlinToolingVersion())
                 val kotlinGradlePluginVersion = model.kotlinGradlePluginVersion!!
 
                 /* Just check if those calls make it through classLoader boundaries */
-                assertEquals(0, kotlinGradlePluginVersion.compareTo(kotlinPluginVersion.version))
-                assertEquals(0, kotlinGradlePluginVersion.compareTo(kotlinPluginVersion.version.toString()))
+                assertEquals(0, kotlinGradlePluginVersion.compareTo(versions.kotlin.version))
+                assertEquals(0, kotlinGradlePluginVersion.compareTo(versions.kotlin.version.toString()))
                 assertEquals(0, kotlinGradlePluginVersion.compareTo(KotlinGradlePluginVersion.parse(kotlinGradlePluginVersion.versionString)!!))
 
-                assertNotNull(kotlinGradlePluginVersion.invokeWhenAtLeast(kotlinPluginVersion.version) { })
-                assertNotNull(kotlinGradlePluginVersion.invokeWhenAtLeast(kotlinPluginVersion.version.toString()) {})
+                assertNotNull(kotlinGradlePluginVersion.invokeWhenAtLeast(versions.kotlin.version) { })
+                assertNotNull(kotlinGradlePluginVersion.invokeWhenAtLeast(versions.kotlin.version.toString()) {})
                 assertNotNull(
                     kotlinGradlePluginVersion.invokeWhenAtLeast(KotlinGradlePluginVersion.parse(kotlinGradlePluginVersion.versionString)!!) {}
                 )
@@ -71,16 +85,16 @@ class KotlinMppCustomImportingTests : AbstractKotlinMppGradleImportingTest() {
 
     @Test
     @TestMetadata("taskRealization")
-    fun testDoesNotRealizeUnrelatedTaskWhileBuildingKotlinMppModel() = doTest(runImport = false) {
+    fun testDoesNotRealizeUnrelatedTaskWhileBuildingKotlinMppModel() = mpp.doTest(runImport = false) {
         runBeforeImport {
             val model = buildRootKotlinMPPGradleModel()
 
-            assertTrue("Expected the Android unit-test task to be exported", model.targets.single().testRunTasks.isNotEmpty())
+            assertTrue(model.targets.single().testRunTasks.isNotEmpty(), "Expected the Android unit-test task to be exported")
         }
     }
 
     @Test
-    fun testPrepareKotlinIdeaImport() = doTest(runImport = false) {
+    fun testPrepareKotlinIdeaImport() = mpp.doTest(runImport = false) {
         runBeforeImport {
             val builtGradleModel = buildGradleModel(PrepareKotlinIdeImportTaskModel::class)
 
@@ -119,23 +133,23 @@ class KotlinMppCustomImportingTests : AbstractKotlinMppGradleImportingTest() {
     }
 
     @Test
-    fun `testPrepareKotlinIdeaImport-compositeBuild`() = doTest(runImport = true) {
+    fun `testPrepareKotlinIdeaImport-compositeBuild`() = mpp.doTest(runImport = true) {
         runAfterImport {
             /* Only run against a single configuration */
-            Assume.assumeTrue(kotlinPluginVersion == KotlinGradlePluginVersions.latestBootstrap)
+            Assumptions.assumeTrue(versions.kotlin == KotlinGradlePluginVersions.latestBootstrap)
 
-            val consumerStateFile = myProjectRoot.toNioPath().resolve("consumerA/prepareKotlinIdeaImport.executed").toFile()
+            val consumerStateFile = mpp.projectRoot.resolve("consumerA/prepareKotlinIdeaImport.executed").toFile()
             if (!consumerStateFile.exists()) fail("consumerA: prepareKotlinIdeaImport not executed")
             if (consumerStateFile.readText() != "OK") fail("Unexpected content in consumerStateFile: ${consumerStateFile.readText()}")
 
-            val producerStateFile = myProjectRoot.toNioPath().resolve("producerBuild/producerA/prepareKotlinIdeaImport.executed").toFile()
+            val producerStateFile = mpp.projectRoot.resolve("producerBuild/producerA/prepareKotlinIdeaImport.executed").toFile()
             if (!producerStateFile.exists()) fail("producerA: prepareKotlinIdeaImport not executed")
             if (producerStateFile.readText() != "OK") fail("Unexpected content in producerStateFile: ${consumerStateFile.readText()}")
         }
     }
 
     @Test
-    fun testImportKotlinAndroidSourceSetInfo() = doTest(runImport = false) {
+    fun testImportKotlinAndroidSourceSetInfo() = mpp.doTest(runImport = false) {
         runBeforeImport {
             val model = buildKotlinMPPGradleModel().getNotNullByProjectPathOrThrow(":")
 
@@ -149,12 +163,12 @@ class KotlinMppCustomImportingTests : AbstractKotlinMppGradleImportingTest() {
             jvmMain.assertNoAndroidSourceSetInfo()
             jvmTest.assertNoAndroidSourceSetInfo()
 
-            val isAgp9OrHigher = agpVersion.isAgp9OrHigher()
+            val isAgp9OrHigher = versions.agp.isAgp9OrHigher()
             if (model.getKotlinGradlePluginVersionOrFail().supportsKotlinAndroidMultiplatformSourceSetLayoutVersion2()) {
                 if (isAgp9OrHigher) {
                     // AGP 9 + kotlin.androidLibrary currently does not expose androidSourceSetInfo for KMP Android source sets
                     val androidSourceSets = model.sourceSetsByName.values.filter { it.name.startsWith("android") }
-                    assertTrue("Expected at least one Android source set for AGP 9 path", androidSourceSets.isNotEmpty())
+                    assertTrue(androidSourceSets.isNotEmpty(), "Expected at least one Android source set for AGP 9 path")
                     androidSourceSets.forEach { it.assertNoAndroidSourceSetInfo() }
                 } else {
                     val androidMainInfo = model.getSourceSetOrFail("androidMain").getAndroidSourceSetInfoOrFail()
@@ -188,15 +202,15 @@ class KotlinMppCustomImportingTests : AbstractKotlinMppGradleImportingTest() {
 
     @Test
     @TestMetadata("../misc/associateCompilationIntegrationTest")
-    fun testAssociateCompilationIntegrationTest() = doTest(runImport = false) {
+    fun testAssociateCompilationIntegrationTest() = mpp.doTest(runImport = false) {
         runBeforeImport {
             val model = buildKotlinMPPGradleModel().getNotNullByProjectPathOrThrow(":kmm")
 
             /* Test all associate coordinates can be resolved */
             model.targets.flatMap { it.compilations }.flatMap { it.associateCompilations }.forEach { coordinates ->
                 assertNotNull(
+                    model.findCompilation(coordinates),
                     "Missing compilation for coordinates: $coordinates",
-                    model.findCompilation(coordinates)
                 )
             }
 
@@ -204,8 +218,8 @@ class KotlinMppCustomImportingTests : AbstractKotlinMppGradleImportingTest() {
             /* Test 'main' compilations do not have any associate compilations */
             model.targets.map { it.compilations.single { it.name == "main" } }.forEach { compilation ->
                 assertTrue(
+                    compilation.associateCompilations.isEmpty(),
                     "Expected no associateCompilations for ${compilation.platform}/${compilation.name}",
-                    compilation.associateCompilations.isEmpty()
                 )
             }
 
@@ -231,7 +245,7 @@ class KotlinMppCustomImportingTests : AbstractKotlinMppGradleImportingTest() {
 
     @PluginTargetVersions(pluginVersion = "2.4.0-dev-8449+")
     @Test
-    fun testSwiftPMImportIdeModel() = doTest(runImport = false) {
+    fun testSwiftPMImportIdeModel() = mpp.doTest(runImport = false) {
         runAfterImport {
             val builtGradleModel = buildKotlinMPPGradleModel()
             val model = builtGradleModel.getNotNullByProjectPathOrThrow(":")
@@ -243,7 +257,7 @@ class KotlinMppCustomImportingTests : AbstractKotlinMppGradleImportingTest() {
 
     @PluginTargetVersions(pluginVersion = "2.4.0-dev-8449+")
     @Test
-    fun testDisabledSwiftPMImportIdeModel() = doTest(runImport = false) {
+    fun testDisabledSwiftPMImportIdeModel() = mpp.doTest(runImport = false) {
         runAfterImport {
             val builtGradleModel = buildKotlinMPPGradleModel()
             val model = builtGradleModel.getNotNullByProjectPathOrThrow(":")

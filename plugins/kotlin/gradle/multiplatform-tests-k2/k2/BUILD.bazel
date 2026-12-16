@@ -55,7 +55,6 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//libraries/junit4",
         "//plugins/kotlin/jps/util/runtime",
         "//plugins/kotlin/base/project-model",
         "//platform/analysis-api:analysis",
@@ -84,7 +83,6 @@ jvm_library(
         "//libraries/kotlin/tooling-core:libraries-kotlin-tooling-core",
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//plugins/kotlin/base/indices",
-        "//libraries/kotlin/test-junit:libraries-kotlin-test-junit",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//plugins/kotlin/gradle/gradle-java/tests.shared:tests.shared_test_lib",
         "//plugins/kotlin/base/project-structure",

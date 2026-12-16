@@ -2,9 +2,13 @@
 package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.testFramework.TestDataPath
 import org.jetbrains.kotlin.config.IKotlinFacetSettings
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
-import org.jetbrains.kotlin.gradle.multiplatformTests.TestConfigurationDslScope
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.GradleProjectsPublishingTestsFeature
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.facets.KotlinFacetSettingsChecker
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.highlighting.HighlightingChecker
@@ -12,21 +16,23 @@ import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.orde
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
-import org.junit.AssumptionViolatedException
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/experimentalTier")
-class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImportingTest() {
-    override fun TestConfigurationDslScope.defaultTestConfiguration() {
+@K2TestApplication
+@KmpParametrizedClass
+class KotlinMppExperimentalTierCasesImportingTest(val versions: KmpVersions) : KotlinMppImportingTestSuite {
+    private val mpp by kotlinMppImportingFixture(versions) {
         hideResourceRoots = true
         hideHighlightsBelow = HighlightSeverity.ERROR
     }
 
     @Test
     fun testCommonMainIsNativeShared() {
-        doTest {
+        mpp.doTest {
             /* Code Highlighting requires 1.9, because of native opt-in annotation in source files */
-            if (kotlinPluginVersion.version < KotlinToolingVersion("1.9.20-dev-6845")) {
+            if (versions.kotlin.version < KotlinToolingVersion("1.9.20-dev-6845")) {
                 disableCheckers(HighlightingChecker)
             }
         }
@@ -34,7 +40,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testJvmAndAndroidBinary() {
-        doTest {
+        mpp.doTest {
             publish("producer")
             // Highlighting disabled: KTIJ-37464
             disableCheckers(HighlightingChecker)
@@ -43,12 +49,12 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testJvmAndAndroidSource() {
-        doTest {
+        mpp.doTest {
             // Highlighting disabled: KTIJ-37464
             disableCheckers(HighlightingChecker)
 
             // highlighting for the 1.8.0 is different
-            if (kotlinPluginVersion.version < KotlinToolingVersion("1.9.0")) {
+            if (versions.kotlin.version < KotlinToolingVersion("1.9.0")) {
                 disableCheckers(HighlightingChecker)
             }
         }
@@ -56,7 +62,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testAndroidOnJvm() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*p1.*", to = ".*p2.*")
@@ -65,7 +71,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testAndroidOnJvmTransitive() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*p1.*", to = ".*p3.*")
@@ -74,7 +80,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testAndroidOnJvmIntransitive() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*p1.*", to = ".*p3.*")
@@ -83,7 +89,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testAndroidOnJvmAndAndroid() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*androidOnly.*", to = ".*jvmAndAndroid.*")
@@ -92,7 +98,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testAndroidOnJvmAndAndroidTransitive() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*androidOnly.*", to = ".*jvmAndAndroidTransitive.*")
@@ -101,7 +107,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testAndroidOnJvmAndAndroidIntransitive() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*androidOnly.*", to = ".*jvmAndAndroidTransitive.*")
@@ -110,7 +116,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testAndroidOnJvmAndAndroidIntermediateTransitive() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*androidOnly.*", to = ".*jvmAndAndroidTransitive.*")
@@ -120,7 +126,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testJvmWithJava() {
-        doTest {
+        mpp.doTest {
             hideStdlib = true
             excludeModules(""".*ios.*""")
             onlyCheckers(OrderEntriesChecker)
@@ -129,7 +135,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testSingleAndroidTarget() {
-        doTest {
+        mpp.doTest {
             // Highlighting disabled: KTIJ-37464
             disableCheckers(HighlightingChecker)
         }
@@ -137,12 +143,12 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
 
     @Test
     fun testDesktopTargets() {
-        doTest()
+        mpp.doTest()
     }
 
     @Test
     fun testHmppWithJvmAndAndroidSpecificDependencies() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
 
             excludeDependencies(".*consumer.*")
@@ -158,7 +164,7 @@ class KotlinMppExperimentalTierCasesImportingTest : AbstractKotlinMppGradleImpor
     @Test
     @PluginTargetVersions(pluginVersion = "1.9.20-dev-6845+") // applyHierarchyTemplate used
     fun testSimilarTargetsBamboo() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(KotlinFacetSettingsChecker, OrderEntriesChecker)
             onlyFacetFields(IKotlinFacetSettings::targetPlatform)
         }

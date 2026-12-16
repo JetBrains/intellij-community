@@ -4,8 +4,12 @@ package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 import com.intellij.openapi.externalSystem.model.ProjectKeys
 import com.intellij.openapi.externalSystem.service.project.ProjectDataManager
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
-import org.jetbrains.kotlin.gradle.multiplatformTests.TestConfigurationDslScope
+import com.intellij.testFramework.TestDataPath
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.GradleProjectsPublishingTestsFeature
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.facets.KotlinFacetSettingsChecker
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.highlighting.HighlightingChecker
@@ -13,11 +17,15 @@ import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.orde
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
 import org.jetbrains.plugins.gradle.util.GradleConstants
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/regress")
-class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
-    override fun TestConfigurationDslScope.defaultTestConfiguration() {
+@K2TestApplication
+@KmpParametrizedClass
+class KotlinMppRegressionTests(val versions: KmpVersions) : KotlinMppImportingTestSuite {
+    private val mpp by kotlinMppImportingFixture(versions) {
         hideStdlib = true
         hideKotlinTest = true
         hideKotlinNativeDistribution = true
@@ -25,7 +33,7 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
 
     @Test
     fun testKT42381BadDependencyOnArtifactInsteadOfSources() {
-        doTest {
+        mpp.doTest {
             onlyModules(".*p1\\.jvm.*")
             onlyCheckers(OrderEntriesChecker)
         }
@@ -33,7 +41,7 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
 
     @Test
     fun testKT42392BadDependencyOnForeignCommonTest() {
-        doTest {
+        mpp.doTest {
             onlyModules(""".*p1\.main.*""")
             onlyCheckers(OrderEntriesChecker)
         }
@@ -41,7 +49,7 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
 
     @Test
     fun testKT46417NativePlatformTestSourceSets() {
-        doTest {
+        mpp.doTest {
             onlyModules(""".*p2\.(iosTest|iosX64Test|iosArm64Test|linuxX64Test|linuxArm64Test).*""")
             onlyCheckers(OrderEntriesChecker)
         }
@@ -49,7 +57,7 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
 
     @Test
     fun testKtij20056lowerTransitiveStdlibInPlatformSourceSet() {
-        doTest {
+        mpp.doTest {
             onlyModules(""".*p.jvmMain.*""")
             hideStdlib = false
             onlyCheckers(OrderEntriesChecker)
@@ -59,7 +67,7 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "1.9.30-dev-1098+")
     fun testKtij22345SyntheticJavaProperties() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(HighlightingChecker)
             hideLineMarkers = true
         }
@@ -73,7 +81,7 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "1.9.20-RC2+")
     fun testKTIJ29619KotlinJvmWithTestFixtures() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(HighlightingChecker)
             hideLineMarkers = true
         }
@@ -81,7 +89,7 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
 
     @Test
     fun testKTIJ7642UseIRSpecificFrontendChecker() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(HighlightingChecker)
         }
     }
@@ -112,9 +120,9 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "1.9.20-dev+")
     fun testKTIJ18375CommonSourceSetJvmTarget() {
-        doTest {
+        mpp.doTest {
             // Using jvmToolchain API to select the JDK
-            allowAccessToDirsIfExists("/Library/Java/")
+            mpp.importing.allowAccessToDirsIfExists("/Library/Java/")
             publish("producer")
             onlyCheckers(HighlightingChecker, KotlinFacetSettingsChecker, GradleProjectsPublishingTestsFeature)
         }
@@ -123,13 +131,13 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.20-dev-201+")
     fun testKTIJ30915KotlinNewKlibRefreshInVfs() {
-        doTest(
+        mpp.doTest(
             afterImport = { context ->
                 val cinteropHeaderFile = context.testProjectRoot.resolve("libs/include/interop/myInterop.h")
                 cinteropHeaderFile.writeText(cinteropHeaderFile.readText().replace("BAG", "BAT"))
                 // The problem with VFS occures only with second import after changing .h file.
                 // Also, see: KTIJ-30915
-                importProject()
+                mpp.importProject()
             }) {
             onlyCheckers(HighlightingChecker)
             hideLineMarkers = true
@@ -139,7 +147,7 @@ class KotlinMppRegressionTests : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.4.10+", gradleVersion = "9.5.x")
     fun testKTIJ39627KmpProjectDependencyKeepsProducerExternalLibraries() {
-        doTest(afterImport = { context ->
+        mpp.doTest(afterImport = { context ->
             val projectStructure = ProjectDataManager.getInstance()
                 .getExternalProjectsData(context.testProject, GradleConstants.SYSTEM_ID).single().externalProjectStructure!!
             val libraryNames = ExternalSystemApiUtil.findAll(projectStructure, ProjectKeys.LIBRARY).map { it.data.internalName }

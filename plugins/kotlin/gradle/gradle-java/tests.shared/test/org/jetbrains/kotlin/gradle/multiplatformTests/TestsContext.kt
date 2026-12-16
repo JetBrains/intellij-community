@@ -39,8 +39,9 @@ interface KotlinSyncTestsContext {
 /**
  * Basic implementation of [KotlinSyncTestsContext].
  *
- * It is not a drag-and-drop implementation. It meant to be used together with [AbstractKotlinMppGradleImportingTest]-like
- * runners that properly initialize lateinits, vars, etc.
+ * It is not a drag-and-drop implementation. It meant to be used together with
+ * [org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture]-like fixtures
+ * that properly initialize lateinits, vars, etc.
  *
  * It leaves only [testProperties] not implemented, allowing for covariant overrides in inheritors
  * to provide more specific type
@@ -74,10 +75,18 @@ abstract class AbstractKotlinSyncTestsContext(
 }
 
 
+/**
+ * The context of one MPP importing test.
+ *
+ * [testProperties] gets the versions from [createTestProperties].
+ * The JUnit 6 fixture passes the versions of the `@ParameterizedClass`.
+ */
 class KotlinMppTestsContext(
-    testFeatures: List<TestFeature<*>>
+    testFeatures: List<TestFeature<*>>,
+    override val testConfiguration: TestConfiguration = TestConfiguration(),
+    createTestProperties: (TestConfiguration) -> KotlinMppTestProperties = { KotlinMppTestProperties.construct(it) },
 ) : AbstractKotlinSyncTestsContext(testFeatures) {
-    override val testProperties: KotlinMppTestProperties = KotlinMppTestProperties.construct(testConfiguration)
+    override val testProperties: KotlinMppTestProperties = createTestProperties(testConfiguration)
 
     // Additionally mute TEST_TASKS checks due to issues with hosts on CI. See KT-56332
     override val enabledFeatures: List<TestFeature<*>>

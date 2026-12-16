@@ -7,9 +7,13 @@ import com.intellij.icons.AllIcons
 import com.intellij.openapi.vfs.findFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiManager
+import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.runInEdtAndWait
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
-import org.jetbrains.kotlin.gradle.multiplatformTests.TestConfigurationDslScope
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.CustomGradlePropertiesTestFeature
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.highlighting.HighlightingChecker
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.hooks.KotlinMppTestHooks
@@ -17,25 +21,28 @@ import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.runC
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.runConfigurations.RunConfigurationsChecker
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 import javax.swing.Icon
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/features/runConfigurations")
-class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
+@K2TestApplication
+@KmpParametrizedClass
+class KotlinMppRunConfigurationsTest(val versions: KmpVersions) : KotlinMppImportingTestSuite {
 
-    override fun TestConfigurationDslScope.defaultTestConfiguration() {
+    private val mpp by kotlinMppImportingFixture(versions) {
         onlyCheckers(RunConfigurationsChecker, ExecuteRunConfigurationsChecker, CustomGradlePropertiesTestFeature, KotlinMppTestHooks)
         disableCheckers(HighlightingChecker)
         /* When executing tests, we do not care about deprecation warnings in our build output */
         addCustomGradleProperty("org.gradle.warning.mode", "none")
     }
 
-    @Ignore("KTIJ-37464")
+    @Disabled("KTIJ-37464")
     @PluginTargetVersions(pluginVersion = "1.9.20-dev-6845+")
     @Test
     fun testJvmRun() {
-        doTest {
+        mpp.doTest {
             onlyModules(""".*(commonMain|jvmMain|iosMain)""")
             executeRunConfiguration("commonMain.main")
             executeRunConfiguration("jvmMain.main")
@@ -45,7 +52,7 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
     @PluginTargetVersions(pluginVersion = "2.3.10-dev-0+")
     @Test
     fun testJvmRunNewStructure() {
-        doTest {
+        mpp.doTest {
             onlyModules(""".*(jvmMain|desktopApp)""")
             executeRunConfiguration(
                 functionFqName = "org.example.project.main",
@@ -58,7 +65,7 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
     @PluginTargetVersions(pluginVersion = "2.3.10-dev-0+")
     @Test
     fun testJvmRunNewStructureAlternativeEntrypoint() {
-        doTest {
+        mpp.doTest {
             onlyModules(""".*(jvmMain|desktopApp)""")
             executeRunConfiguration(
                 functionFqName = "org.example.project.main",
@@ -68,7 +75,7 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
         }
     }
 
-    @Ignore("KTIJ-37464")
+    @Disabled("KTIJ-37464")
     @PluginTargetVersions(pluginVersion = "1.9.20-dev-6845+", gradleVersion = "8.4+")
     @Test
     fun testKmmTests() {
@@ -80,9 +87,9 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
          Gradle will add support in Gradle 8.3
          Setting this registry manually will not be required after 'KTIJ-24270' workaround.
          */
-        setRegistryPropertyForTest("gradle.testLauncherAPI.enabled", "false")
+        mpp.importing.setRegistryPropertyForTest("gradle.testLauncherAPI.enabled", "false")
 
-        doTest {
+        mpp.doTest {
             onlyModules("project.*")
             executeRunConfiguration("CommonTest.test in commonTest - success")
             executeRunConfiguration("CommonTest.test in commonTest - failure")
@@ -96,8 +103,8 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
     @PluginTargetVersions(pluginVersion = "2.0.20-dev-0+")
     @Test
     fun testNativeTest() {
-        setRegistryPropertyForTest("gradle.build.toolwindow.single.console", "false")
-        doTest {
+        mpp.importing.setRegistryPropertyForTest("gradle.build.toolwindow.single.console", "false")
+        mpp.doTest {
             onlyModules(".*nativeTest")
             executeRunConfiguration("foo.bar.NativeTest")
             /**
@@ -114,14 +121,14 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
              * ```
              */
             runAfterTestExecution {
-                val nativeTestFile = myProjectRoot.findFile("src/nativeTest/kotlin/NativeTest.kt") ?: error("Missing 'NativeTest.kt'")
-                runInEdtAndWait(writeIntent = false) { TestDaemonCodeAnalyzerImpl(myProject).waitForTermination() }
+                val nativeTestFile = mpp.importing.projectRoot.findFile("src/nativeTest/kotlin/NativeTest.kt") ?: error("Missing 'NativeTest.kt'")
+                runInEdtAndWait(writeIntent = false) { TestDaemonCodeAnalyzerImpl(mpp.project).waitForTermination() }
                 runInEdtAndWait { codeInsightTestFixture.openFileInEditor(nativeTestFile) }
                 codeInsightTestFixture.doHighlighting()
                 runInEdtAndWait {
-                    val psi = PsiManager.getInstance(myProject).findFile(nativeTestFile) ?: error("Missing 'NativeTest.kt' PsiFile")
-                    val document = PsiDocumentManager.getInstance(myProject).getDocument(psi) ?: error("Missing 'NativeTest.kt' Document")
-                    val lineMarkers = getDisplayedLineMarkers(document, myProject)
+                    val psi = PsiManager.getInstance(mpp.project).findFile(nativeTestFile) ?: error("Missing 'NativeTest.kt' PsiFile")
+                    val document = PsiDocumentManager.getInstance(mpp.project).getDocument(psi) ?: error("Missing 'NativeTest.kt' Document")
+                    val lineMarkers = getDisplayedLineMarkers(document, mpp.project)
 
                     fun assertStateAtText(text: String, icon: Icon) {
                         val lineMarker = lineMarkers.find { marker -> marker.element?.text == text }
@@ -142,8 +149,8 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
     @PluginTargetVersions(pluginVersion = "2.0.20-dev-0+")
     @Test
     fun testCommonTest() {
-        setRegistryPropertyForTest("gradle.build.toolwindow.single.console", "false")
-        doTest {
+        mpp.importing.setRegistryPropertyForTest("gradle.build.toolwindow.single.console", "false")
+        mpp.doTest {
             onlyModules(".*commonTest")
             executeRunConfiguration("foo.bar.CommonTest")
             /**
@@ -160,14 +167,14 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
              * ```
              */
             runAfterTestExecution {
-                val nativeTestFile = myProjectRoot.findFile("src/commonTest/kotlin/CommonTest.kt") ?: error("Missing 'CommonTest.kt'")
-                runInEdtAndWait(writeIntent = false) { TestDaemonCodeAnalyzerImpl(myProject).waitForTermination() }
+                val nativeTestFile = mpp.importing.projectRoot.findFile("src/commonTest/kotlin/CommonTest.kt") ?: error("Missing 'CommonTest.kt'")
+                runInEdtAndWait(writeIntent = false) { TestDaemonCodeAnalyzerImpl(mpp.project).waitForTermination() }
                 runInEdtAndWait { codeInsightTestFixture.openFileInEditor(nativeTestFile) }
                 codeInsightTestFixture.doHighlighting()
                 runInEdtAndWait {
-                    val psi = PsiManager.getInstance(myProject).findFile(nativeTestFile) ?: error("Missing 'CommonTest.kt' PsiFile")
-                    val document = PsiDocumentManager.getInstance(myProject).getDocument(psi) ?: error("Missing 'CommonTest.kt' Document")
-                    val lineMarkers = getDisplayedLineMarkers(document, myProject)
+                    val psi = PsiManager.getInstance(mpp.project).findFile(nativeTestFile) ?: error("Missing 'CommonTest.kt' PsiFile")
+                    val document = PsiDocumentManager.getInstance(mpp.project).getDocument(psi) ?: error("Missing 'CommonTest.kt' Document")
+                    val lineMarkers = getDisplayedLineMarkers(document, mpp.project)
 
                     fun assertStateAtText(text: String, icon: Icon) {
                         val lineMarker = lineMarkers.find { marker -> marker.element?.text == text }

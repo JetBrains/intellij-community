@@ -1,16 +1,23 @@
 package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
 import com.intellij.lang.annotation.HighlightSeverity
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
-import org.jetbrains.kotlin.gradle.multiplatformTests.TestConfigurationDslScope
+import com.intellij.testFramework.TestDataPath
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.GradleProjectsPublishingTestsFeature
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.orderEntries.OrderEntriesChecker
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/tier2")
-class KotlinMppTierTwoCasesImportingTests : AbstractKotlinMppGradleImportingTest() {
-    override fun TestConfigurationDslScope.defaultTestConfiguration() {
+@K2TestApplication
+@KmpParametrizedClass
+class KotlinMppTierTwoCasesImportingTests(val versions: KmpVersions) : KotlinMppImportingTestSuite {
+    private val mpp by kotlinMppImportingFixture(versions) {
         hideHighlightsBelow = HighlightSeverity.ERROR
 
         // checked in Tier0
@@ -21,7 +28,7 @@ class KotlinMppTierTwoCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testTransitiveMppBinaryBinary() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
             publish("transitive", "direct")
 
@@ -32,7 +39,7 @@ class KotlinMppTierTwoCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testTransitiveMppSourceBinary() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
             publish("transitive")
 
@@ -43,7 +50,7 @@ class KotlinMppTierTwoCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testTransitiveMppSourceSource() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*consumer.*", to = ".*transitive.*")
@@ -53,7 +60,7 @@ class KotlinMppTierTwoCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testAdvancedMppLibraryDependencyInIntermediateSource() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*consumer.*", to = ".*producer.*")
@@ -62,7 +69,7 @@ class KotlinMppTierTwoCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testAdvancedMppLibraryDependencyInIntermediateBinary() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
             onlyDependencies(from = ".*consumer.*", to = ".*producer.*")
 
@@ -72,7 +79,7 @@ class KotlinMppTierTwoCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testAndroidConsumerTransitiveMppBinaryBinary() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
             publish("transitive", "direct")
 
@@ -83,7 +90,7 @@ class KotlinMppTierTwoCasesImportingTests : AbstractKotlinMppGradleImportingTest
 
     @Test
     fun testAndroidConsumerTransitiveMppSourceSource() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*consumer.*", to = ".*transitive.*")

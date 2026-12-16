@@ -2,9 +2,13 @@
 package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.testFramework.TestDataPath
 import org.jetbrains.kotlin.config.IKotlinFacetSettings
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
-import org.jetbrains.kotlin.gradle.multiplatformTests.TestConfigurationDslScope
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.GradleProjectsPublishingTestsFeature
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.AggregatedExternalLibrariesChecker
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.contentRoots.ContentRootsChecker
@@ -14,11 +18,14 @@ import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.orde
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/features/misc")
-class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() {
-    override fun TestConfigurationDslScope.defaultTestConfiguration() {
+@K2TestApplication
+@KmpParametrizedClass
+class KotlinMppMiscCasesImportingTests(val versions: KmpVersions) : KotlinMppImportingTestSuite {
+    private val mpp by kotlinMppImportingFixture(versions) {
         hideStdlib = true
         hideKotlinTest = true
         hideKotlinNativeDistribution = true
@@ -30,21 +37,21 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
 
     @Test
     fun testDiamond() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, KotlinFacetSettingsChecker, ContentRootsChecker)
         }
     }
 
     @Test
     fun testOrphanSourceSet() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(KotlinFacetSettingsChecker)
         }
     }
 
     @Test
     fun testDependencyOnStdlibFromPlatformSourceSets() {
-        doTest {
+        mpp.doTest {
             hideStdlib = false
             onlyCheckers(OrderEntriesChecker)
         }
@@ -52,7 +59,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
 
     @Test
     fun testDependencyOnKotlinTestFromPlatformSourceSets() {
-        doTest {
+        mpp.doTest {
             hideKotlinTest = false
             onlyCheckers(OrderEntriesChecker)
         }
@@ -60,7 +67,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
 
     @Test
     fun testKmpLibraryAndConsumer() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
 
             publish("lib")
@@ -71,14 +78,14 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
 
     @Test
     fun testUnresolvedDependency() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
         }
     }
 
     @Test
     fun testBinaryDependenciesOrderIsStable() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
 
             publish("lib1")
@@ -91,7 +98,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
 
     @Test
     fun testSourceDependenciesOrderIsStable() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             excludeDependencies(".*consumer.*")
@@ -103,7 +110,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
     @Test
     @PluginTargetVersions(pluginVersion = "1.9.20+")
     fun testSourceSetsOrderRespectsDependsOnHierarchy() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             excludeModules(".*producer.*")
@@ -114,7 +121,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
     @Test
     @PluginTargetVersions(pluginVersion = "1.9.20+")
     fun testSourceSetsOrderRespectsSourceSetHierarchy() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             excludeDependencies(".*consumer.*")
@@ -126,11 +133,11 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
     @Test
     fun testMismatchedAttributesDependencyBinary() {
         // NB: Variant-mismatch error is printed verbatim in stderr
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker, GradleProjectsPublishingTestsFeature)
 
             /* Code Highlighting requires 1.9, because of native opt-in annotation in source files */
-            if (kotlinPluginVersion.version < KotlinToolingVersion("1.9.20-dev-6845")) {
+            if (versions.kotlin.version < KotlinToolingVersion("1.9.20-dev-6845")) {
                 disableCheckers(HighlightingChecker)
             }
 
@@ -146,7 +153,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
     @PluginTargetVersions(pluginVersion = "1.9.0-dev+") // resolution works differently in 1.8.0 and highlighting errors is not equal
     fun testMismatchedAttributesDependencySource() {
         // NB: Variant-mismatch error is printed verbatim in stderr
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             excludeDependencies(".*consumer.*")
@@ -158,7 +165,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
 
     @Test
     fun testKmmAppWithIntermediateExternalDependencies() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             // not concerned with inter-project dependencies
@@ -171,7 +178,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
     @PluginTargetVersions(pluginVersion = "1.9.20-Beta+") // -Xexpect-actual-classes cannot be easily passed before
     @Test
     fun testTransitiveKmmLibraryThroughJava() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             onlyDependencies(from = ".*m3-kt.*", to = ".*m1-kt-mpp.*")
@@ -181,7 +188,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
 
     @Test
     fun testNativeUnsupportedPlatform() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
 
             allowFilesNotUnderContentRoot = true
@@ -196,7 +203,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
     // in Kotlin/JVM + support for default associated compilations in MPP
     @Test
     fun testAssociateCompilationIntegrationTest() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(HighlightingChecker, KotlinFacetSettingsChecker)
             onlyFacetFields(IKotlinFacetSettings::additionalVisibleModuleNames)
             hideLineMarkers = true
@@ -206,7 +213,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
     @Test
     @TestMetadata("projectDependenciesToMppProjectWithAdditionalCompilations")
     fun testProjectDependenciesToMppProjectWithAdditionalCompilations() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(OrderEntriesChecker)
             onlyDependencies(from = ".*client.*", to = ".*libMpp.*")
         }
@@ -218,7 +225,7 @@ class KotlinMppMiscCasesImportingTests : AbstractKotlinMppGradleImportingTest() 
     // and it is not duplicated with different names in "External libraries tree"
     @Test
     fun testNoLibraryDuplicationTest() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(AggregatedExternalLibrariesChecker)
         }
     }

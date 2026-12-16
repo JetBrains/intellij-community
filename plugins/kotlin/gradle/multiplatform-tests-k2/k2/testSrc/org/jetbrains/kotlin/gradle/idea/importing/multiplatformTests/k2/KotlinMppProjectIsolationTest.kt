@@ -1,20 +1,30 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
-import org.jetbrains.kotlin.gradle.multiplatformTests.AbstractKotlinMppGradleImportingTest
+import com.intellij.testFramework.TestDataPath
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpParametrizedClass
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KmpVersions
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.KotlinMppImportingTestSuite
+import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.kotlinMppImportingFixture
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.SuccessfulImportFeature
 import org.jetbrains.kotlin.gradle.multiplatformTests.testFeatures.checkers.highlighting.HighlightingChecker
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
-import org.junit.Ignore
-import org.junit.Test
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
 @TestMetadata("multiplatform/core/features/projectIsolation")
-class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
+@K2TestApplication
+@KmpParametrizedClass
+class KotlinMppProjectIsolationTest(val versions: KmpVersions) : KotlinMppImportingTestSuite {
+    private val mpp by kotlinMppImportingFixture(versions)
+
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.20-dev-3305+", gradleVersion = "8.10+")
     fun testJvmOnly() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -25,7 +35,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.20-dev-3305+", gradleVersion = "8.10+")
     fun testJvmDependsOnJvm() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -36,7 +46,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.20-dev-3305+", gradleVersion = "8.10+")
     fun testJvmAndKapt() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -47,7 +57,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.20-dev-3305+", gradleVersion = "8.10+")
     fun testJvmSharedResources() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -58,7 +68,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.1.20-dev-3305+", gradleVersion = "8.10+")
     fun testJvmIncludeBuild() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -69,7 +79,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-231+", gradleVersion = "8.10+")
     fun testSimpleMultiTargetProject() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -81,7 +91,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-231+", gradleVersion = "8.10+")
     fun testMultiTargetIndependentProject() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -89,11 +99,11 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
         }
     }
 
-    @Ignore("KTIJ-37464")
+    @Disabled("KTIJ-37464")
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-231+", gradleVersion = "8.10+")
     fun testKmpSharedResourcesAndroidIOS() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -101,11 +111,11 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
         }
     }
 
-    @Ignore("KTIJ-37464")
+    @Disabled("KTIJ-37464")
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-745+", gradleVersion = "8.10+")
     fun testJvmMultiplatformTransitiveDependency() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -116,7 +126,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-231+", gradleVersion = "8.10+")
     fun testKmpWithCinteropLib() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -127,7 +137,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-231+", gradleVersion = "8.10+")
     fun testKmpIncludeBuild() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -135,11 +145,11 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
         }
     }
 
-    @Ignore("KTIJ-37464")
+    @Disabled("KTIJ-37464")
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-745+", gradleVersion = "8.10+")
     fun testKmpDependsOnAndroidKMPLibrary() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -150,7 +160,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-745+", gradleVersion = "8.11+")
     fun testKmpShareConfigurationViaBuildSrc() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -161,7 +171,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-745+", gradleVersion = "8.10+")
     fun testKmpShareConfigurationViaIncludeBuild() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker
@@ -172,7 +182,7 @@ class KotlinMppProjectIsolationTest : AbstractKotlinMppGradleImportingTest() {
     @Test
     @PluginTargetVersions(pluginVersion = "2.2.0-dev-745+", gradleVersion = "8.10+")
     fun testKmpTestDependenciesAcrossModules() {
-        doTest {
+        mpp.doTest {
             onlyCheckers(
                 SuccessfulImportFeature,
                 HighlightingChecker

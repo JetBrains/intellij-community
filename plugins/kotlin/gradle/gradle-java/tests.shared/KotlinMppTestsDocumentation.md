@@ -8,7 +8,7 @@
 
 ### Which tests to run after changes
 
-Most of relevant test runners can be discovered by inspecting the subtypes of `AbstractKotlinMppGradleImportingTest`. 
+Most of relevant test runners can be discovered by inspecting the usages of `kotlinMppImportingFixture`. 
 How to choose from them:
 
 1. 🔴**Absolutely required minimum**. Re-run all Tier-0 and Tier-1 tests. They check only very-very core cases, no advanced 
@@ -27,7 +27,7 @@ To give you some intuition, most of structures of the JB-projects (like Ktor, Sp
    changes
    * Regress: `KotlinMppRegressionTests`  
 
-Of course, you can run all inheritors of `AbstractKotlinMppGradleImportingTest` or the whole package 
+Of course, you can run all users of `kotlinMppImportingFixture` or the whole package 
 `org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests`
 
 > 💡 Pro-tip. First tests in the test run are quite slow (dozens of seconds), but further are very quick (1-2s). So at some point running 
@@ -114,7 +114,7 @@ To get familiar with the tests infra, we recommend to spend 5 minutes and take a
 
 ### How to create a new test suite
 
-Inherit `AbstractKotlinMppGradleImportingTest` and refer to its documentation
+Declare `kotlinMppImportingFixture` in a `@K2TestApplication` `@KmpParametrizedClass` and refer to its documentation
 
 ### How to debug Gradle daemon
 
