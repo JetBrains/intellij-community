@@ -17,6 +17,10 @@ object TestMetadataUtil {
         "..", "..", "..",
         "plugins", "debugger", "jvm-advanced", "jvm.advanced.kotlin", "intellij.debugger.jvm.advanced.kotlin.tests", "testData"
     )
+    private val debuggerCollectionsVisualizerKotlinTestDataRoot = Path(
+        "..", "..", "..",
+        "plugins", "debugger", "debugger-collections-visualizer", "intellij.debugger.collections.visualizer.kotlin.tests", "testData"
+    )
     private val springKotlinTestDataRoot = Path("..", "..", "..", "plugins", "spring", "spring-kotlin-tests", "testData")
     private val supportedBazelTestDataRoots = listOf(
         springKotlinTestDataRoot to {
@@ -24,6 +28,9 @@ object TestMetadataUtil {
         },
         kotlinJvmDebuggerTestDataRoot to { TestKotlinArtifacts.kotlinJvmDebuggerTestData },
         debuggerJvmAdvancedKotlinTestDataRoot to { TestKotlinArtifacts.debuggerJvmAdvancedKotlinTestData },
+        debuggerCollectionsVisualizerKotlinTestDataRoot to {
+            TestKotlinArtifacts.getKotlinDepsByLabel("//plugins/debugger/debugger-collections-visualizer/intellij.debugger.collections.visualizer.kotlin.tests:testData")
+        },
         kotlinJpsGraphTestDataRoot to {
             TestKotlinArtifacts.getKotlinDepsByLabel("@community//plugins/kotlin/jps/graphImplementationTests:testData")
         },

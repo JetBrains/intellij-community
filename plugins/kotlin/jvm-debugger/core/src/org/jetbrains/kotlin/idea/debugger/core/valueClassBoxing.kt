@@ -2,6 +2,8 @@
 
 package org.jetbrains.kotlin.idea.debugger.core
 
+import com.intellij.debugger.engine.DebuggerUtils
+import com.intellij.debugger.engine.evaluation.EvaluateException
 import com.intellij.debugger.engine.evaluation.EvaluationContextImpl
 import com.sun.jdi.ClassType
 import com.sun.jdi.Field
@@ -24,6 +26,7 @@ import kotlin.metadata.jvm.KotlinClassMetadata
 
 internal const val BOX_METHOD_NAME = "box-impl"
 internal const val UNBOX_METHOD_NAME = "unbox-impl"
+private const val TO_STRING_METHOD_NAME = "toString-impl"
 
 /**
  * An instance of the inline class [type].
@@ -38,11 +41,7 @@ class ValueClassInstance(val type: ClassType, val value: Value?)
  */
 fun boxValueClassValue(evaluationContext: EvaluationContextImpl, classFqName: String, underlyingValue: Value?): ValueClassInstance? {
     val type = findValueClassType(evaluationContext, classFqName) ?: return null
-    if (underlyingValue == null) {
-        // A null slot holds a null instance, or an instance that wraps null if the underlying type is nullable
-        val wrapsNull = type.hasNullableUnderlyingType(evaluationContext) ?: return null
-        if (!wrapsNull) return ValueClassInstance(type, null)
-    }
+    if (type.isNullInstance(evaluationContext, underlyingValue) ?: return null) return ValueClassInstance(type, null)
 
     val boxMethod = type.boxMethod() ?: return null
     val boxedValue = wrapEvaluateException {
@@ -50,6 +49,23 @@ fun boxValueClassValue(evaluationContext: EvaluationContextImpl, classFqName: St
     } ?: return null
     evaluationContext.keep(boxedValue)
     return ValueClassInstance(type, boxedValue)
+}
+
+/**
+ * Returns the result of `toString` of the instance of the inline class [type] with the underlying value [underlyingValue].
+ * It makes one call in the debuggee and creates no instance.
+ * Returns `null` if the debugger cannot find the method or cannot read the Kotlin metadata of the class.
+ * Throws [EvaluateException] if the call fails.
+ */
+fun valueClassValueAsString(evaluationContext: EvaluationContextImpl, type: ClassType, underlyingValue: Value?): String? {
+    if (type.isNullInstance(evaluationContext, underlyingValue) ?: return null) return "null"
+    // A member `toString` with parameters has the same name and more arguments
+    val toStringMethod = type.methodsByName(TO_STRING_METHOD_NAME).singleOrNull { it.isStatic && it.argumentTypeNames().size == 1 } ?: return null
+    return DebuggerUtils.getInstance().processCollectibleValue(
+        { evaluationContext.debugProcess.invokeMethod(evaluationContext, type, toStringMethod, listOf(underlyingValue)) },
+        { DebuggerUtils.getValueAsString(evaluationContext, it) },
+        evaluationContext,
+    )
 }
 
 /**
@@ -123,7 +139,7 @@ private fun isMappedToJavaType(classFqName: FqName): Boolean =
 /**
  * Finds the inline class [classFqName] among the classes with the same fq name, see [jvmClassNameCandidates].
  */
-private fun findValueClassType(evaluationContext: EvaluationContextImpl, classFqName: String): ClassType? {
+fun findValueClassType(evaluationContext: EvaluationContextImpl, classFqName: String): ClassType? {
     if (classFqName.isEmpty()) return null
     val debugProcess = evaluationContext.debugProcess
     val classLoader = evaluationContext.classLoader
@@ -155,6 +171,14 @@ private fun jvmClassNameCandidates(classFqName: String): List<String> {
         if (packageName.isEmpty()) className else "$packageName.$className"
     }
 }
+
+/**
+ * Returns `true` if [underlyingValue] stands for a null instance of this inline class.
+ * A null value is a null instance, or an instance that wraps null if the underlying type is nullable.
+ * Returns `null` if the debugger cannot read the Kotlin metadata of the class.
+ */
+private fun ClassType.isNullInstance(evaluationContext: EvaluationContextImpl, underlyingValue: Value?): Boolean? =
+    if (underlyingValue != null) false else hasNullableUnderlyingType(evaluationContext)?.not()
 
 /**
  * Returns `true` if the underlying type of this inline class is nullable.
