@@ -5,5 +5,4 @@ class T<<caret>>
 // EXIST: in
 // EXIST: out
 // EXIST: reified
-// EXIST: context
 // NOTHING_ELSE
