@@ -4,6 +4,7 @@ package com.intellij.openapi.wm.impl.status;
 import com.intellij.diagnostic.PlatformMemoryUtil;
 import com.intellij.ide.HelpTooltipKt;
 import com.intellij.openapi.ui.GraphicsConfig;
+import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.HtmlChunk;
 import com.intellij.openapi.wm.CustomStatusBarWidget;
@@ -51,11 +52,11 @@ public final class MemoryUsagePanel implements CustomStatusBarWidget, Activatabl
 
   public static final String SHOW_TOTAL_MEMORY_ESTIMATION_REGISTRY_KEY = "idea.memory.usage.show.total.memory.estimation";
 
-  private final LazyValue<MemoryUsagePanelImpl> myComponent = LazyInitializer.create(MemoryUsagePanelImpl::new);
+  private final LazyValue<MemoryUsagePanelImpl> myComponent = LazyInitializer.create(() -> new MemoryUsagePanelImpl());
 
-  private final MemoryUsagePanelScheduler scheduler = new MemoryUsagePanelScheduler((data -> {
-    myComponent.get().updateState(data.getAppMemory(), data.getRuntimeMemory(), data.getProcessMemoryStats());
-  }));
+  private final MemoryUsagePanelScheduler scheduler = new MemoryUsagePanelScheduler(presentation -> {
+    myComponent.get().updateState(presentation);
+  });
 
   @Override
   public void showNotify() {
@@ -114,6 +115,7 @@ public final class MemoryUsagePanel implements CustomStatusBarWidget, Activatabl
     private long lastUsedMb = -1;
 
     private volatile MemoryStats memoryDisplay = new MemoryStats(0, 0, 0);
+    private @Nullable String cachedTextForPreferredSize;
 
     MemoryUsagePanelImpl() {
       setFocusable(false);
@@ -221,93 +223,136 @@ public final class MemoryUsagePanel implements CustomStatusBarWidget, Activatabl
       return accessibleContext;
     }
 
+    /**
+     * Swing asks for the preferred size on each layout.
+     * The scheduler calculates the value on a background thread and gives it to {@link #updateState}.
+     * The resource bundle is expensive, so this method must not calculate the value again.
+     */
     @Override
     protected String getTextForPreferredSize() {
-      long maxMemoryMb = Registry.is(SHOW_TOTAL_MEMORY_ESTIMATION_REGISTRY_KEY)
-                         ? toMb(Runtime.getRuntime().maxMemory()) * 2
-                         : toMb(Runtime.getRuntime().maxMemory());
-      long sample = maxMemoryMb < 1000 ? 999 :
-                    maxMemoryMb < 10_000 ? 9_999 : 99_999;
-      //if -Xmx > 100Gb -- well, I'm sorry
-      return " " + UIBundle.message("memory.usage.panel.message.text", sample, sample);
+      String text = cachedTextForPreferredSize;
+      if (text == null) {
+        // The first measurement did not land yet.
+        text = calculateTextForPreferredSize(Registry.is(SHOW_TOTAL_MEMORY_ESTIMATION_REGISTRY_KEY));
+        cachedTextForPreferredSize = text;
+      }
+      return text;
     }
 
     @RequiresEdt
-    private void updateState(AppMemoryUsage memoryUsage, MemoryStats runtimeMemory, @Nullable PlatformMemoryUtil.MemoryStats stats) {
+    private void updateState(@NotNull MemoryUsagePanel.MemoryPresentation presentation) {
       if (!isShowing()) return;
 
-      // convert to UI-friendly Mb:
-      long heapMaxMb = toMb(memoryUsage.heapMaxBytes);
-      long heapCommitedMb = toMb(memoryUsage.heapCommitedBytes);
-      long heapUsedMb = toMb(memoryUsage.heapUsedBytes);
-
-      long directBuffersUsedMb = toMb(memoryUsage.directByteBuffersBytes);
-      long directBuffersFileCacheUsedMb = toMb(memoryUsage.directBuffersFileCacheUsedBytes);
-
-      long jvmInternalsMb = toMb(memoryUsage.jvmInternalsMemoryBytes);
-      long threadStacksMemoryMb = toMb(memoryUsage.threadStacksBytes);
-
-      long memoryMappedFilesMb = toMb(memoryUsage.memoryMappedFilesBytes);
-      long estimatedTotalMemoryUsedMb = toMb(memoryUsage.estimatedTotalMemoryUsedBytes());
-
-      if (stats != null && stats.getRamMinusFileMappings() == 0) {
-        stats = null; // In old Windows versions `ramMinusFileMappings` always reports 0
+      if (!presentation.textForPreferredSize.equals(cachedTextForPreferredSize)) {
+        cachedTextForPreferredSize = presentation.textForPreferredSize;
+        revalidate();
       }
-      long fileMappingsRamMb = toMb(stats != null ? stats.getFileMappingsRam() : 0);
-      long ramMinusFileMappingsMb = toMb(stats != null ? stats.getRamMinusFileMappings() : 0);
-      long ramPlusSwapMinusFileMappings = toMb(stats != null ? stats.getRamPlusSwapMinusFileMappings() : 0);
 
-      var text = Registry.is(SHOW_TOTAL_MEMORY_ESTIMATION_REGISTRY_KEY) ?
-                 UIBundle.message("memory.usage.panel.message.text", heapUsedMb, estimatedTotalMemoryUsedMb) :
-                 UIBundle.message("memory.usage.panel.message.text", heapUsedMb, heapMaxMb);
-
-      if (heapCommitedMb != lastCommitedMb || heapUsedMb != lastUsedMb || !text.equals(getText())) {
-        lastCommitedMb = heapCommitedMb;
-        lastUsedMb = heapUsedMb;
-        setText(text);
-
-        String i18nBundleKey = stats != null ?
-                               "memory.usage.panel.message.tooltip-extended" :
-                               "memory.usage.panel.message.tooltip";
-
-        HelpTooltipKt.setToolTipText(
-          this,
-          HtmlChunk.raw(UIBundle.message(i18nBundleKey,
-                                         heapUsedMb, heapCommitedMb, heapMaxMb,
-                                         directBuffersFileCacheUsedMb, (directBuffersUsedMb - directBuffersFileCacheUsedMb),
-                                         jvmInternalsMb, threadStacksMemoryMb,
-                                         estimatedTotalMemoryUsedMb,
-                                         memoryMappedFilesMb,
-                                         //shown only in .tooltip-extended version:
-                                         fileMappingsRamMb, ramMinusFileMappingsMb, ramPlusSwapMinusFileMappings
-          ))
-        );
-
-        long usedMem;
-        long allocatedMem;
-        long maxMem;
-
-        if (Registry.is(SHOW_TOTAL_MEMORY_ESTIMATION_REGISTRY_KEY)) {
-          // [ heap used | heap commited | total (approx.) commited ]
-          maxMem = toMb(memoryUsage.estimatedTotalMemoryUsedBytes());
-          allocatedMem = toMb(memoryUsage.heapCommitedBytes);
-          usedMem = toMb(memoryUsage.heapUsedBytes);
-        }
-        else {
-          // [ heap used | heap commited | heap max ]
-          maxMem = runtimeMemory.maxMem;
-          allocatedMem = runtimeMemory.allocatedMem;
-          usedMem = runtimeMemory.usedMem;
-        }
-
-        this.memoryDisplay = new MemoryStats(usedMem, allocatedMem, maxMem);
+      if (presentation.heapCommitedMb != lastCommitedMb
+          || presentation.heapUsedMb != lastUsedMb
+          || !presentation.text.equals(getText())) {
+        lastCommitedMb = presentation.heapCommitedMb;
+        lastUsedMb = presentation.heapUsedMb;
+        setText(presentation.text);
+        HelpTooltipKt.setToolTipText(this, presentation.tooltip);
+        memoryDisplay = presentation.memoryDisplay;
         repaint();
       }
     }
   }
 
+  /**
+   * The view of the widget. The scheduler calculates it on a background thread, because the resource bundle is expensive.
+   * The EDT only applies the value.
+   */
+  record MemoryPresentation(
+    long heapCommitedMb,
+    long heapUsedMb,
+    @NotNull @NlsSafe String text,
+    @NotNull HtmlChunk tooltip,
+    @NotNull MemoryStats memoryDisplay,
+    @NotNull String textForPreferredSize
+  ) {
+  }
+
+  static @NotNull MemoryUsagePanel.MemoryPresentation calculatePresentation(@NotNull AppMemoryUsage memoryUsage,
+                                                                            @NotNull MemoryStats runtimeMemory,
+                                                                            @Nullable PlatformMemoryUtil.MemoryStats stats) {
+    boolean showTotalEstimation = Registry.is(SHOW_TOTAL_MEMORY_ESTIMATION_REGISTRY_KEY);
+
+    // convert to UI-friendly Mb:
+    long heapMaxMb = toMb(memoryUsage.heapMaxBytes);
+    long heapCommitedMb = toMb(memoryUsage.heapCommitedBytes);
+    long heapUsedMb = toMb(memoryUsage.heapUsedBytes);
+
+    long directBuffersUsedMb = toMb(memoryUsage.directByteBuffersBytes);
+    long directBuffersFileCacheUsedMb = toMb(memoryUsage.directBuffersFileCacheUsedBytes);
+
+    long jvmInternalsMb = toMb(memoryUsage.jvmInternalsMemoryBytes);
+    long threadStacksMemoryMb = toMb(memoryUsage.threadStacksBytes);
+
+    long memoryMappedFilesMb = toMb(memoryUsage.memoryMappedFilesBytes);
+    long estimatedTotalMemoryUsedMb = toMb(memoryUsage.estimatedTotalMemoryUsedBytes());
+
+    if (stats != null && stats.getRamMinusFileMappings() == 0) {
+      stats = null; // In old Windows versions `ramMinusFileMappings` always reports 0
+    }
+    long fileMappingsRamMb = toMb(stats != null ? stats.getFileMappingsRam() : 0);
+    long ramMinusFileMappingsMb = toMb(stats != null ? stats.getRamMinusFileMappings() : 0);
+    long ramPlusSwapMinusFileMappings = toMb(stats != null ? stats.getRamPlusSwapMinusFileMappings() : 0);
+
+    String text = showTotalEstimation ?
+                  UIBundle.message("memory.usage.panel.message.text", heapUsedMb, estimatedTotalMemoryUsedMb) :
+                  UIBundle.message("memory.usage.panel.message.text", heapUsedMb, heapMaxMb);
+
+    String i18nBundleKey = stats != null ?
+                           "memory.usage.panel.message.tooltip-extended" :
+                           "memory.usage.panel.message.tooltip";
+
+    HtmlChunk tooltip = HtmlChunk.raw(UIBundle.message(i18nBundleKey,
+                                                       heapUsedMb, heapCommitedMb, heapMaxMb,
+                                                       directBuffersFileCacheUsedMb, (directBuffersUsedMb - directBuffersFileCacheUsedMb),
+                                                       jvmInternalsMb, threadStacksMemoryMb,
+                                                       estimatedTotalMemoryUsedMb,
+                                                       memoryMappedFilesMb,
+                                                       //shown only in .tooltip-extended version:
+                                                       fileMappingsRamMb, ramMinusFileMappingsMb, ramPlusSwapMinusFileMappings
+    ));
+
+    long usedMem;
+    long allocatedMem;
+    long maxMem;
+
+    if (showTotalEstimation) {
+      // [ heap used | heap commited | total (approx.) commited ]
+      maxMem = estimatedTotalMemoryUsedMb;
+      allocatedMem = heapCommitedMb;
+      usedMem = heapUsedMb;
+    }
+    else {
+      // [ heap used | heap commited | heap max ]
+      maxMem = runtimeMemory.maxMem;
+      allocatedMem = runtimeMemory.allocatedMem;
+      usedMem = runtimeMemory.usedMem;
+    }
+
+    return new MemoryPresentation(heapCommitedMb, heapUsedMb, text, tooltip,
+                                  new MemoryStats(usedMem, allocatedMem, maxMem),
+                                  calculateTextForPreferredSize(showTotalEstimation));
+  }
+
   private static final MemoryMXBean MEMORY_MX_BEAN = ManagementFactory.getMemoryMXBean();
   private static final ThreadMXBean THREAD_MX_BEAN = ManagementFactory.getThreadMXBean();
+
+  static @NotNull String calculateTextForPreferredSize(boolean showTotalEstimation) {
+    long maxMemoryMb = showTotalEstimation
+                       ? toMb(Runtime.getRuntime().maxMemory()) * 2
+                       : toMb(Runtime.getRuntime().maxMemory());
+    long sample = maxMemoryMb < 1000 ? 999 :
+                  maxMemoryMb < 10_000 ? 9_999 : 99_999;
+    //if -Xmx > 100Gb -- well, I'm sorry
+    return " " + UIBundle.message("memory.usage.panel.message.text", sample, sample);
+  }
 
   static AppMemoryUsage calculateMemoryUsage() {
     MemoryUsage heapMemoryUsage = MEMORY_MX_BEAN.getHeapMemoryUsage();
@@ -327,7 +372,7 @@ public final class MemoryUsagePanel implements CustomStatusBarWidget, Activatabl
     //    provision memory for threads with big margin, and also thread local allocation 'arenas' are not included
     long threadsStackBytes = THREAD_MX_BEAN.getThreadCount() * (long)IOUtil.MiB;
 
-    //pools list could change during execution, so can't be cached once
+    // pool list could change during execution, so can't be cached once
     long jvmInternalsMemoryBytes = jvmInternalsMemory(ManagementFactory.getMemoryPoolMXBeans());
 
     long memoryMappedFilesBytes = MMappedFileStorage.totalBytesMapped();
@@ -401,8 +446,7 @@ public final class MemoryUsagePanel implements CustomStatusBarWidget, Activatabl
   }
 
   /** @return value rounded up the nearest bucket up */
-  private static long roundUpTo(long value,
-                                long bucket) {
+  private static long roundUpTo(long value, @SuppressWarnings("SameParameterValue") long bucket) {
     long fraction = value / bucket;
     long remainder = value % bucket;
     if (remainder > 0) {

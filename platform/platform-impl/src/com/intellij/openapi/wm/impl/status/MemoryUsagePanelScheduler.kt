@@ -1,12 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.wm.impl.status
 
-import com.intellij.diagnostic.PlatformMemoryUtil
 import com.intellij.diagnostic.PlatformMemoryUtil.Companion.getInstance
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.wm.impl.status.MemoryUsagePanel.calculateMemoryUsage
+import com.intellij.openapi.wm.impl.status.MemoryUsagePanel.calculatePresentation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.util.function.Consumer
 
-internal class MemoryUsagePanelScheduler(private val edtUpdateState: Consumer<MemoryData>) {
+internal class MemoryUsagePanelScheduler(private val edtUpdateState: Consumer<MemoryUsagePanel.MemoryPresentation>) {
   @Suppress("RAW_SCOPE_CREATION")
   private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val signalFlow = MutableSharedFlow<Unit>(replay = 1)
@@ -40,10 +40,10 @@ internal class MemoryUsagePanelScheduler(private val edtUpdateState: Consumer<Me
     coroutineScope.launch {
       signalFlow.collect {
         try {
-          val memoryData = getMemoryData()
+          val presentation = calculateCurrentPresentation()
 
           withContext(Dispatchers.UI) {
-            edtUpdateState.accept(memoryData)
+            edtUpdateState.accept(presentation)
           }
         }
         catch (t: Throwable) {
@@ -54,7 +54,8 @@ internal class MemoryUsagePanelScheduler(private val edtUpdateState: Consumer<Me
     }
   }
 
-  private fun getMemoryData(): MemoryData {
+  /** Calculates the view of the widget. This is off the EDT, because the resource bundle is expensive. */
+  private fun calculateCurrentPresentation(): MemoryUsagePanel.MemoryPresentation {
     val appMemory = calculateMemoryUsage()
     val stats = getInstance().getCurrentProcessMemoryStats()
 
@@ -65,7 +66,7 @@ internal class MemoryUsagePanelScheduler(private val edtUpdateState: Consumer<Me
       allocatedMem,
       runtime.maxMemory(),
     )
-    return MemoryData(appMemory, runtimeMemory, stats)
+    return calculatePresentation(appMemory, runtimeMemory, stats)
   }
 
   fun request() {
@@ -80,9 +81,3 @@ internal class MemoryUsagePanelScheduler(private val edtUpdateState: Consumer<Me
     coroutineScope.cancel()
   }
 }
-
-internal class MemoryData(
-  val appMemory: MemoryUsagePanel.AppMemoryUsage,
-  val runtimeMemory: MemoryUsagePanel.MemoryStats,
-  val processMemoryStats: PlatformMemoryUtil.MemoryStats?,
-)
