@@ -1,4 +1,4 @@
-// "Remove redundant interpolation prefix" "false"
+// "Remove multi-dollar prefix" "false"
 // COMPILER_ARGUMENTS: -Xmulti-dollar-interpolation
 // K2_ERROR: UNRESOLVED_REFERENCE
 // K2_AFTER_ERROR: UNRESOLVED_REFERENCE
@@ -7,4 +7,4 @@ fun test() {
     <caret>$$"sample $$unresolved text"
 }
 
-// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.codeInsight.inspections.diagnosticBased.RemoveRedundantInterpolationQuickFix
+// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.codeInsight.inspections.RemoveInterpolationPrefixFix

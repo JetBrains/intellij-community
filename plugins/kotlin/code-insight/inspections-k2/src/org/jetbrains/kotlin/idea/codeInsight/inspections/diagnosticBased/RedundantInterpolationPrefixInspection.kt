@@ -4,14 +4,12 @@ package org.jetbrains.kotlin.idea.codeInsight.inspections.diagnosticBased
 
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.codeInspection.util.InspectionMessage
-import com.intellij.codeInspection.util.IntentionFamilyName
-import com.intellij.modcommand.ModPsiUpdater
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.diagnostics.KaDiagnosticCheckerKind
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
+import org.jetbrains.kotlin.idea.codeInsight.inspections.RemoveInterpolationPrefixFix
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinPsiDiagnosticBasedInspectionBase
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.ApplicabilityRange
@@ -53,7 +51,7 @@ internal class RedundantInterpolationPrefixInspection :
     override fun createQuickFix(
         element: KtElement,
         context: Unit
-    ): KotlinModCommandQuickFix<KtElement> = RemoveRedundantInterpolationQuickFix
+    ): KotlinModCommandQuickFix<KtElement> = RemoveInterpolationPrefixFix
 
     override fun buildVisitor(
         holder: ProblemsHolder,
@@ -64,21 +62,5 @@ internal class RedundantInterpolationPrefixInspection :
                 visitTargetElement(expression, holder, isOnTheFly)
             }
         }
-    }
-}
-
-private object RemoveRedundantInterpolationQuickFix : KotlinModCommandQuickFix<KtElement>() {
-    override fun getFamilyName(): @IntentionFamilyName String {
-        return KotlinBundle.message("inspection.redundant.interpolation.prefix.quick.fix.text")
-    }
-
-    override fun applyFix(
-        project: Project,
-        element: KtElement,
-        updater: ModPsiUpdater
-    ) {
-        if (element !is KtStringTemplateExpression) return
-        val interpolationPrefix = element.interpolationPrefix ?: return
-        interpolationPrefix.delete()
     }
 }

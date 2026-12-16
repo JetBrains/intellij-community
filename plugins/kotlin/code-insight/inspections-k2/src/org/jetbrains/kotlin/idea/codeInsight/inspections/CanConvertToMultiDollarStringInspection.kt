@@ -2,24 +2,22 @@
 
 package org.jetbrains.kotlin.idea.codeInsight.inspections
 
+import com.intellij.codeInspection.InspectionManager
+import com.intellij.codeInspection.LocalQuickFix
+import com.intellij.codeInspection.ProblemDescriptor
+import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.codeInspection.ProblemsHolder
-import com.intellij.codeInspection.util.InspectionMessage
-import com.intellij.codeInspection.util.IntentionFamilyName
-import com.intellij.modcommand.ModPsiUpdater
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinApplicableInspectionBase
-import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.MultiDollarConversionInfo
-import org.jetbrains.kotlin.idea.codeinsights.impl.base.convertToMultiDollarString
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.findTextRangesInParentForEscapedDollars
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.isEscapedDollar
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.prepareMultiDollarConversionInfo
-import org.jetbrains.kotlin.idea.codeinsights.impl.base.simplifyDollarEntries
+import org.jetbrains.kotlin.idea.codeinsights.impl.base.quickFix.ConvertToMultiDollarStringFix
 import org.jetbrains.kotlin.idea.migration.MigrationInfo
 import org.jetbrains.kotlin.idea.quickfix.migration.MigrationFix
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
@@ -27,7 +25,7 @@ import org.jetbrains.kotlin.psi.KtVisitor
 import org.jetbrains.kotlin.psi.KtVisitorVoid
 
 class CanConvertToMultiDollarStringInspection :
-    KotlinApplicableInspectionBase.Simple<KtStringTemplateExpression, MultiDollarConversionInfo>(), MigrationFix {
+    KotlinApplicableInspectionBase<KtStringTemplateExpression, MultiDollarConversionInfo>(), MigrationFix {
 
     override fun isApplicableByPsi(element: KtStringTemplateExpression): Boolean =
         element.languageVersionSettings.supportsFeature(LanguageFeature.MultiDollarInterpolation) &&
@@ -50,37 +48,26 @@ class CanConvertToMultiDollarStringInspection :
         return prepareMultiDollarConversionInfo(element, useFallbackPrefix = false)
     }
 
-    override fun getProblemDescription(
-        element: KtStringTemplateExpression,
-        context: MultiDollarConversionInfo,
-    ): @InspectionMessage String {
-        return KotlinBundle.message("inspection.can.convert.to.multi.dollar.string.problem.description")
-    }
-
     override fun getApplicableRanges(element: KtStringTemplateExpression): List<TextRange> {
         return element.findTextRangesInParentForEscapedDollars(includeUnsafe = true)
     }
 
-    override fun createQuickFix(
+    /**
+     * The fix is [ConvertToMultiDollarStringFix], as the intention, so the editor shows one item for the fix and the intention.
+     */
+    override fun InspectionManager.createProblemDescriptor(
         element: KtStringTemplateExpression,
         context: MultiDollarConversionInfo,
-    ): KotlinModCommandQuickFix<KtStringTemplateExpression> {
-        return object : KotlinModCommandQuickFix<KtStringTemplateExpression>() {
-            override fun getFamilyName(): @IntentionFamilyName String {
-                return KotlinBundle.message("add.interpolation.prefix")
-            }
-
-            override fun applyFix(
-                project: Project,
-                element: KtStringTemplateExpression,
-                updater: ModPsiUpdater
-            ) {
-                if (element.interpolationPrefix != null) return
-                val multiDollarVersion = convertToMultiDollarString(element, context)
-                simplifyDollarEntries(multiDollarVersion)
-            }
-        }
-    }
+        rangeInElement: TextRange?,
+        onTheFly: Boolean,
+    ): ProblemDescriptor = createProblemDescriptor(
+        element,
+        rangeInElement,
+        KotlinBundle.message("inspection.can.convert.to.multi.dollar.string.problem.description"),
+        ProblemHighlightType.GENERIC_ERROR_OR_WARNING,
+        onTheFly,
+        LocalQuickFix.from(ConvertToMultiDollarStringFix()) ?: error("unable to convert ConvertToMultiDollarStringFix"),
+    )
 
     override fun isApplicable(migrationInfo: MigrationInfo): Boolean {
         val sinceVersion = LanguageFeature.MultiDollarInterpolation.sinceVersion ?: return false

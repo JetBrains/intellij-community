@@ -3,16 +3,10 @@
 package org.jetbrains.kotlin.idea.codeInsight.inspections
 
 import com.intellij.codeInspection.ProblemsHolder
-import com.intellij.codeInspection.util.IntentionFamilyName
-import com.intellij.modcommand.ModPsiUpdater
-import com.intellij.openapi.project.Project
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
-import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
 import org.jetbrains.kotlin.idea.codeinsight.api.classic.inspections.AbstractKotlinInspection
-import org.jetbrains.kotlin.idea.codeinsights.impl.base.convertToStringWithoutPrefix
-import org.jetbrains.kotlin.idea.codeinsights.impl.base.simplifyDollarEntries
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtVisitorVoid
 
@@ -32,7 +26,7 @@ internal class ConvertFromMultiDollarToRegularStringInspection : AbstractKotlinI
             holder.registerProblem(
                 expression,
                 KotlinBundle.message("inspection.remove.interpolation.prefix.problem.description"),
-                createQuickFix(),
+                RemoveInterpolationPrefixFix,
             )
         }
     }
@@ -41,21 +35,5 @@ internal class ConvertFromMultiDollarToRegularStringInspection : AbstractKotlinI
         if (!element.languageVersionSettings.supportsFeature(LanguageFeature.MultiDollarInterpolation)) return false
         if (element.interpolationPrefix == null) return false
         return true
-    }
-
-    private fun createQuickFix(): KotlinModCommandQuickFix<KtStringTemplateExpression> {
-        return object : KotlinModCommandQuickFix<KtStringTemplateExpression>() {
-            override fun getFamilyName(): @IntentionFamilyName String =
-                KotlinBundle.message("inspection.remove.interpolation.prefix.quick.fix.text")
-
-            override fun applyFix(
-                project: Project,
-                element: KtStringTemplateExpression,
-                updater: ModPsiUpdater
-            ) {
-                val stringWithoutPrefix = convertToStringWithoutPrefix(element)
-                simplifyDollarEntries(stringWithoutPrefix)
-            }
-        }
     }
 }

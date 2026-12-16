@@ -277,6 +277,7 @@ internal fun MutableTWorkspace.generateK2InspectionTests() {
             model("${idea}/quickfix/protectedInFinal", pattern = pattern)
             model("${idea}/quickfix/redundantInterpolationPrefix", pattern = pattern)
             model("${idea}/quickfix/addInterpolationPrefixUnresolvedReference", pattern = pattern)
+            model("${idea}/quickfix/canConvertToMultiDollarString", pattern = pattern)
             model("${idea}/quickfix/unsupportedFeature", pattern = pattern)
             model("${idea}/intentions/convertSecondaryConstructorToPrimary", pattern = pattern)
         }

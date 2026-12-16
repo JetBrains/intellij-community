@@ -2949,6 +2949,12 @@ abstract class K2QuickFixTestGenerated {
         fun testPrefix8Interpolation() {
             runTest("../../../idea/tests/testData/quickfix/redundantInterpolationPrefix/prefix8Interpolation.kt")
         }
+
+        @Test
+        @TestMetadata("withConversionInspection.kt")
+        fun testWithConversionInspection() {
+            runTest("../../../idea/tests/testData/quickfix/redundantInterpolationPrefix/withConversionInspection.kt")
+        }
     }
 
     @TestApplication
@@ -3001,6 +3007,17 @@ abstract class K2QuickFixTestGenerated {
         @TestMetadata("singleLine.kt")
         fun testSingleLine() {
             runTest("../../../idea/tests/testData/quickfix/addInterpolationPrefixUnresolvedReference/singleLine.kt")
+        }
+    }
+
+    @TestApplication
+    @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/inspections-k2/tests")
+    @TestMetadata("../../../idea/tests/testData/quickfix/canConvertToMultiDollarString")
+    class CanConvertToMultiDollarString : AbstractK2QuickFixTest() {
+        @Test
+        @TestMetadata("withIntention.kt")
+        fun testWithIntention() {
+            runTest("../../../idea/tests/testData/quickfix/canConvertToMultiDollarString/withIntention.kt")
         }
     }
 

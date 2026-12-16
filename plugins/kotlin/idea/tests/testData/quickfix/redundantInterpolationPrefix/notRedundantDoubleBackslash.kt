@@ -1,4 +1,4 @@
-// "Remove redundant interpolation prefix" "false"
+// "Remove multi-dollar prefix" "false"
 // COMPILER_ARGUMENTS: -Xmulti-dollar-interpolation
 // Issue: KTIJ-35291
 
