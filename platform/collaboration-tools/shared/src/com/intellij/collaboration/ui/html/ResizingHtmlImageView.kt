@@ -206,7 +206,11 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
     val base = (document as HTMLDocument).base
     val asyncLoader = document.getProperty(AsyncHtmlImageLoader.KEY) as? AsyncHtmlImageLoader
 
-    return ImageLoader(base, src, asyncLoader) { old, new ->
+    return ImageLoader(
+      base, src, asyncLoader,
+      attributeWidth = getSizeAttribute(HTML.Attribute.WIDTH),
+      attributeHeight = getSizeAttribute(HTML.Attribute.HEIGHT),
+    ) { old, new ->
       if (old.layoutKey() != new.layoutKey()) {
         preferenceChanged(null, true, true)
       }
@@ -218,6 +222,13 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
    * A new frame of a loaded image keeps the layout when the image keeps its size
    */
   private fun ImageLoader.State.layoutKey(): Any = if (this is ImageLoader.State.Loaded) dimension else this
+
+  /**
+   * Gives the size in pixels from the `width` or `height` attribute of the image.
+   * A percentage or an invalid value gives `null`, so the image keeps its own size on that axis.
+   */
+  private fun getSizeAttribute(attribute: HTML.Attribute): Int? =
+    (element.attributes.getAttribute(attribute) as? String)?.trim()?.removeSuffix("px")?.toIntOrNull()?.takeIf { it > 0 }
 
   private fun requestRepaint() {
     val rect = lastPaintedRectangle
@@ -271,6 +282,8 @@ private class ImageLoader(
   private val baseUrl: URL?,
   private val src: String?,
   private val asyncLoader: AsyncHtmlImageLoader?,
+  private val attributeWidth: Int?,
+  private val attributeHeight: Int?,
   private val onStateChange: (old: State, new: State) -> Unit
 ) : ImageObserver {
 
@@ -381,8 +394,27 @@ private class ImageLoader(
 
   private fun getImageSize(image: Image): Dimension {
     val scale = image.getProperty(JBImageToolkit.IMAGE_SCALE_PROPERTY, null) as? Double ?: 1.0
-    return Dimension((ImageUtil.getUserWidth(image) / scale).roundToInt(), (ImageUtil.getUserHeight(image) / scale).roundToInt())
+    val imageSize = Dimension((ImageUtil.getUserWidth(image) / scale).roundToInt(), (ImageUtil.getUserHeight(image) / scale).roundToInt())
+    return applySizeAttributes(imageSize)
   }
+
+  /**
+   * Replaces the [imageSize] with the size from the `width` and `height` attributes, as a browser does.
+   * With one attribute, the other side keeps the aspect ratio of the image.
+   */
+  private fun applySizeAttributes(imageSize: Dimension): Dimension {
+    val width = attributeWidth
+    val height = attributeHeight
+    return when {
+      width != null && height != null -> Dimension(width, height)
+      width != null -> Dimension(width, scaleSide(imageSize.height, imageSize.width, width))
+      height != null -> Dimension(scaleSide(imageSize.width, imageSize.height, height), height)
+      else -> imageSize
+    }
+  }
+
+  private fun scaleSide(side: Int, otherSide: Int, newOtherSide: Int): Int =
+    if (otherSide > 0) (side.toDouble() * newOtherSide / otherSide).roundToInt() else side
 
   sealed interface State {
     object NotLoaded : State

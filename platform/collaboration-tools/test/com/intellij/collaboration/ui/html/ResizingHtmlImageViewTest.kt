@@ -101,6 +101,42 @@ internal class ResizingHtmlImageViewTest {
   }
 
   @Test
+  fun `width attribute sets the image width and keeps the aspect ratio`(): Unit = timeoutRunBlocking {
+    val layout = renderImage(Dimension(100, 40), attributes = "width='300'")
+
+    assertThat(layout.image.size).isEqualTo(Dimension(300, 120))
+  }
+
+  @Test
+  fun `height attribute sets the image height and keeps the aspect ratio`(): Unit = timeoutRunBlocking {
+    val layout = renderImage(Dimension(100, 40), attributes = "height='80'")
+
+    assertThat(layout.image.size).isEqualTo(Dimension(200, 80))
+  }
+
+  @Test
+  fun `width and height attributes set the image size`(): Unit = timeoutRunBlocking {
+    val layout = renderImage(Dimension(100, 40), attributes = "width='50' height='60'")
+
+    assertThat(layout.image.size).isEqualTo(Dimension(50, 60))
+  }
+
+  @Test
+  fun `percentage width attribute keeps the image size`(): Unit = timeoutRunBlocking {
+    val layout = renderImage(Dimension(100, 40), attributes = "width='50%'")
+
+    assertThat(layout.image.size).isEqualTo(Dimension(100, 40))
+  }
+
+  @Test
+  fun `image wider than the paragraph by its width attribute fits the paragraph`(): Unit = timeoutRunBlocking {
+    val layout = renderImage(Dimension(100, 40), paneWidth = 200, attributes = "width='1000'")
+
+    assertThat(layout.image.width).isBetween(1, 200)
+    assertThat(layout.image.width).isBetween(layout.image.height * 5 / 2 - 1, layout.image.height * 5 / 2 + 1)
+  }
+
+  @Test
   fun `middle image sits above the text baseline`(): Unit = timeoutRunBlocking {
     for (attributes in listOf("align='absmiddle'", "style='vertical-align: middle'", "class='badge'")) {
       val layout = renderImage(Dimension(16, 16), attributes = attributes)
