@@ -148,7 +148,7 @@ internal class VisualLineFragmentsIteratorTest {
 
   @Test
   fun `an inlay at a soft wrap after a fold region is on the next visual line`(): Unit = withEditor("abc de") { editor ->
-    editor.addCollapsedFoldRegion(0, 3, "")
+    editor.addCollapsedFoldRegion(0, 3, ".")
     EditorTestUtil.addInlay(editor, 3, true, 100)
     EditorTestUtil.configureSoftWraps(editor, 5)
     assertNotNull(editor.softWrapModel.getSoftWrap(3), "the soft wrap must be at the fold region end")

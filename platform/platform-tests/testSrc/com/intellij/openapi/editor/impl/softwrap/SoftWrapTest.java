@@ -78,6 +78,20 @@ public class SoftWrapTest {
   }
 
   @Test
+  public void testCollapsedRegionWithEmptyPlaceholderAtLineStart1() {
+    myFixture.runTest(() -> {
+      doTestSoftWraps("<fold text=''># </fold>abcdefghij<wrap>klm");
+    });
+  }
+
+  @Test
+  public void testCollapsedRegionWithEmptyPlaceholderAtLineStart2() {
+    myFixture.runTest(() -> {
+      doTestSoftWraps("<fold text=''># </fold><fold text='veryVeryVeryLongPlaceholder'>foo</fold><wrap>bar");
+    });
+  }
+
+  @Test
   public void testNoWrapInsideFoldRegion() {
     myFixture.runTest(() -> {
       doTestSoftWraps("start<fold text='.....'>text with space</fold><wrap>end");

@@ -146,6 +146,7 @@ public final class SoftWrapEngine {
         x = 0;
       }
     }
+    float visualLineStartX = x;
     WrapElementMeasuringIterator it = new WrapElementMeasuringIterator(
       myView,
       myViewSnapshot,
@@ -163,12 +164,14 @@ public final class SoftWrapEngine {
         CustomWrap customWrap = it.getCurrentCustomWrap();
         var customWrapAdapter = new CustomWrapToSoftWrapAdapter(customWrap, myEditor);
         x = customWrapAdapter.getIndentInPixels();
+        visualLineStartX = x;
         myStorage.storeOrReplace(customWrapAdapter);
       }
       if (it.isLineBreak()) {
         minWrapOffset = -1;
         maxWrapOffset = -1;
         x = 0;
+        visualLineStartX = 0;
         lastSoftWrap = null;
         nonWhitespaceStartOffset = -1;
         lineOffsets.clear();
@@ -199,8 +202,10 @@ public final class SoftWrapEngine {
           lineOffsets.add(it.getElementStartOffset());
           lineXs.add(x);
         }
+        float elementStartX = x;
         x = it.getElementEndX(x);
-        if (minWrapOffset < 0 || x <= myMaxWidthAtWrap && it.isFoldRegion()) {
+        // A visual line ends only after its first element with a width.
+        if (minWrapOffset < 0 || elementStartX <= visualLineStartX || x <= myMaxWidthAtWrap && it.isFoldRegion()) {
           minWrapOffset = it.getElementEndOffset();
           minWrapOffsetAtFolding = it.isFoldRegion();
         }
@@ -241,6 +246,7 @@ public final class SoftWrapEngine {
               minWrapOffset = -1;
               maxWrapOffset = -1;
               x = lastSoftWrap.getIndentInPixels();
+              visualLineStartX = x;
               if (wrapOffset <= it.getElementStartOffset()) {
                 it.retreat(wrapOffset);
                 continue;
