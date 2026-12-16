@@ -3,6 +3,7 @@
 
 package com.intellij.openapi.fileEditor.impl
 
+import com.intellij.concurrency.installThreadContext
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.internal.statistic.FUCollectorTestCase
@@ -23,6 +24,8 @@ import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.keymap.Keymap
 import com.intellij.openapi.keymap.KeymapManager
 import com.intellij.openapi.keymap.KeymapUtil
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.impl.isReadmeLookupOnStartupEnabled
 import com.intellij.openapi.project.impl.presentEmptyEditorAfterStartupEditors
@@ -45,6 +48,7 @@ import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
@@ -52,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jdom.Element
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -392,6 +397,19 @@ internal class EditorEmptyTextPainterTest {
 
     assertThat(findEmptyStateComponent(splitters)).isNull()
     assertThat(findEmptyTextComponent(splitters)).isNull()
+  }
+
+  @Test
+  fun aCancellationInAnAvailabilityCheckIsRethrown(@TestDisposable disposable: Disposable) {
+    registerCancellableComponentProvider(disposable)
+    val splitters = manager.mainSplitters
+    manager.closeAllFiles()
+    // a logged error fails the test with an AssertionError, so this also checks that the cancellation is not logged
+    assertThatThrownBy {
+      installThreadContext(Job().apply { cancel() }, replace = true) {
+        splitters.updateEmptyStateComponent()
+      }
+    }.isInstanceOf(ProcessCanceledException::class.java)
   }
 
   @Test
@@ -1325,6 +1343,20 @@ internal class EditorEmptyTextPainterTest {
   private fun registerUnavailableComponentProvider(disposable: Disposable) {
     ExtensionTestUtil.maskExtensions(EditorEmptyStateComponentProvider.EP_NAME, listOf(object : EditorEmptyStateComponentProvider {
       override fun isAvailable(splitters: EditorsSplitters): Boolean = false
+
+      override suspend fun createComponent(splitters: EditorsSplitters): JComponent {
+        error("Unavailable provider must not be invoked")
+      }
+    }), disposable)
+  }
+
+  /** A provider whose availability check meets the cancellation of its caller, as the first read of an extension list does. */
+  private fun registerCancellableComponentProvider(disposable: Disposable) {
+    ExtensionTestUtil.maskExtensions(EditorEmptyStateComponentProvider.EP_NAME, listOf(object : EditorEmptyStateComponentProvider {
+      override fun isAvailable(splitters: EditorsSplitters): Boolean {
+        ProgressManager.checkCanceled()
+        return false
+      }
 
       override suspend fun createComponent(splitters: EditorsSplitters): JComponent {
         error("Unavailable provider must not be invoked")

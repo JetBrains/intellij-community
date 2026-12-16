@@ -2,6 +2,7 @@
 package com.intellij.openapi.fileEditor.impl
 
 import com.intellij.diagnostic.PluginException
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
@@ -243,6 +244,7 @@ internal class EditorEmptyStateComponentController(
       provider.claimsFocus(splitters)
     }
     catch (e: Throwable) {
+      rethrowControlFlowException(e)
       LOG.error(PluginException("Cannot check editor empty state focus claim using $provider", e, pluginDescriptor.pluginId))
       false
     }
@@ -253,6 +255,7 @@ internal class EditorEmptyStateComponentController(
       entry.provider.getPreferredFocusedComponent(entry.component)
     }
     catch (e: Throwable) {
+      rethrowControlFlowException(e)
       LOG.error(PluginException(
         "Cannot get editor empty state preferred focused component using ${entry.provider}", e, entry.pluginDescriptor.pluginId,
       ))
@@ -565,6 +568,7 @@ internal class EditorEmptyStateComponentController(
       provider.getKind()
     }
     catch (e: Throwable) {
+      rethrowControlFlowException(e)
       LOG.error(PluginException("Cannot get editor empty state component kind using $provider", e, pluginDescriptor.pluginId))
       null
     }
@@ -578,6 +582,7 @@ internal class EditorEmptyStateComponentController(
       provider.isAvailable(splitters)
     }
     catch (e: Throwable) {
+      rethrowControlFlowException(e)
       LOG.error(PluginException("Cannot check editor empty state component availability using $provider", e, pluginDescriptor.pluginId))
       false
     }
