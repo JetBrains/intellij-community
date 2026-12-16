@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.highlighter.HighlighterClient;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.project.Project;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,7 +25,17 @@ public final class EditorCoreUtil {
 
   public static int indentLine(Project project, @NotNull Editor editor, int lineNumber, int indent, int caretOffset, boolean shouldUseSmartTabs) {
     EditorSettings editorSettings = editor.getSettings();
-    int tabSize = editorSettings.getTabSize(project);
+    return indentLine(editor, lineNumber, indent, caretOffset, shouldUseSmartTabs,
+                      editorSettings.isUseTabCharacter(project), editorSettings.getTabSize(project));
+  }
+
+  /**
+   * Indents the line like {@link #indentLine(Project, Editor, int, int, int, boolean)},
+   * but takes the "use tab character" option and the tab size from the caller and not from the editor settings.
+   */
+  @ApiStatus.Internal
+  public static int indentLine(@NotNull Editor editor, int lineNumber, int indent, int caretOffset,
+                               boolean shouldUseSmartTabs, boolean useTabCharacter, int tabSize) {
     Document document = editor.getDocument();
     CharSequence text = document.getImmutableCharSequence();
     int spacesEnd = 0;
@@ -69,8 +80,6 @@ public final class EditorCoreUtil {
     if (tabsEnd < 0) tabsEnd = 0;
     if (!shouldUseSmartTabs) tabsEnd = newLength;
     StringBuilder buf = new StringBuilder(newLength);
-    // Read this once, like the tab size above it. It is no longer a plain field read.
-    boolean useTabCharacter = editorSettings.isUseTabCharacter(project);
     for (int i = 0; i < newLength;) {
       if (tabSize > 0 && useTabCharacter && i + tabSize <= tabsEnd) {
         buf.append('\t');

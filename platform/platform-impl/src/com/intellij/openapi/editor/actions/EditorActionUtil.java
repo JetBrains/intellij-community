@@ -3,6 +3,7 @@
 package com.intellij.openapi.editor.actions;
 
 import com.intellij.application.options.CodeStyle;
+import com.intellij.injected.editor.EditorWindow;
 import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.CaretModel;
 import com.intellij.openapi.editor.Document;
@@ -30,6 +31,7 @@ import com.intellij.openapi.fileEditor.history.IdeDocumentHistory;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.TextRange;
+import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.util.DocumentUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -120,11 +122,15 @@ public final class EditorActionUtil {
   // This method avoid moving caret directly, so it's suitable for invocation in bulk mode.
   // It does calculate (and returns) target caret position.
   public static int indentLine(Project project, @NotNull Editor editor, int lineNumber, int indent, int caretOffset) {
-    return EditorCoreUtil.indentLine(project, editor, lineNumber, indent, caretOffset, shouldUseSmartTabs(project, editor));
+    CommonCodeStyleSettings.IndentOptions options = CodeStyle.getIndentOptions(project, editor.getDocument());
+    if (editor instanceof EditorWindow) {
+      return EditorCoreUtil.indentLine(editor, lineNumber, indent, caretOffset, options.SMART_TABS, options.USE_TAB_CHARACTER, options.TAB_SIZE);
+    }
+    return EditorCoreUtil.indentLine(project, editor, lineNumber, indent, caretOffset, options.SMART_TABS);
   }
 
+  @SuppressWarnings("unused") // used in plugins
   public static boolean shouldUseSmartTabs(Project project, @NotNull Editor editor) {
-    if (!(editor instanceof EditorEx)) return false;
     return CodeStyle.getIndentOptions(project, editor.getDocument()).SMART_TABS;
   }
 

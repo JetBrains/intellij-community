@@ -108,6 +108,39 @@ public class MarkdownInjectedIndentSelectionTest {
   }
 
   @Test
+  public void testIndentSelectionUsesInjectedLanguageTabSize() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    CodeStyle.doWithTemporarySettings(myFixture.getProject(), CodeStyle.getSettings(myFixture.getProject()), settings -> {
+      var markdownOptions = settings.getCommonSettings(MarkdownLanguage.INSTANCE).getIndentOptions();
+      markdownOptions.USE_TAB_CHARACTER = true;
+      markdownOptions.TAB_SIZE = 4;
+      markdownOptions.INDENT_SIZE = 4;
+      var jsonOptions = settings.getCommonSettings(JsonLanguage.INSTANCE).getIndentOptions();
+      jsonOptions.USE_TAB_CHARACTER = true;
+      jsonOptions.TAB_SIZE = 2;
+      jsonOptions.INDENT_SIZE = 2;
+
+      myFixture.configureByText(MarkdownFileType.INSTANCE, """
+        ```json
+        {
+        <selection>"a": 1,
+        	"b": 2<caret></selection>
+        }
+        ```""");
+
+      ReadAction.run(() -> new InjectionTestFixture(myFixture).assertInjectedLangAtCaret("JSON"));
+      myFixture.performEditorAction(IdeActions.ACTION_EDITOR_INDENT_SELECTION);
+      myFixture.checkResult("""
+        ```json
+        {
+        	"a": 1,
+        		"b": 2
+        }
+        ```""");
+    });
+  }
+
+  @Test
   public void testIndentAndUnindentSelectionInsideInjectedFence() {
     CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText(MarkdownFileType.INSTANCE, """

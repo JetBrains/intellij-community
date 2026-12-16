@@ -3,6 +3,7 @@
 package com.intellij.openapi.editor.actions;
 
 import com.intellij.application.options.CodeStyle;
+import com.intellij.injected.editor.EditorWindow;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.command.CommandProcessor;
@@ -63,7 +64,7 @@ public class TabAction extends EditorAction {
     int tabSize = indentOptions.INDENT_SIZE;
     int spacesToAddCount = tabSize - columnNumber % Math.max(1,tabSize);
 
-    boolean useTab = editor.getSettings().isUseTabCharacter(project);
+    boolean useTab = editor instanceof EditorWindow ? indentOptions.USE_TAB_CHARACTER : editor.getSettings().isUseTabCharacter(project);
 
     CharSequence chars = doc.getCharsSequence();
     if (useTab && indentOptions.SMART_TABS) {
