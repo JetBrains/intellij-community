@@ -74,12 +74,17 @@ sealed interface PyMismatchStep {
   /**
    * Descent into the type argument at [oneBasedIndex]. [actual]/[expected] are the argument's types at this level
    * (e.g. `set[None]` vs `set[int]` for the element of a `list`), so the renderer can drill in with a readable
-   * "expected …, got …" line per level instead of a meaningless `[1][1]` position path.
+   * "expected …, got …" line per level instead of a meaningless `[1][1]` position path. [owner] is the generic class
+   * whose type argument this is (`dict`, `tuple`), or null when there is none, e.g. the variadic part of a tuple.
+   * [typeParameter] is the name of the type parameter of [owner] at this position (`_VT`), or null when it has none,
+   * e.g. an item of a `tuple`.
    */
   data class TypeArgument(
     val oneBasedIndex: Int,
     val actual: CodifiedParam? = null,
     val expected: CodifiedParam? = null,
+    val owner: CodifiedParam? = null,
+    val typeParameter: String? = null,
   ) : PyMismatchStep
 
   /** Descent into a callable's return type. */

@@ -143,12 +143,19 @@ internal object PyTypeDiff {
 
   /**
    * Builds the diff tooltip for an `expected`/`actual` pair of types, showing [headline] (an inspection's own
-   * message) above the diff. Returns `null` when there is no shared structure worth aligning.
+   * message) above the diff and [footer] below it. Returns `null` when there is no shared structure worth aligning.
    */
   @JvmStatic
   @JvmOverloads
   @NlsContexts.Tooltip
-  fun diffTooltip(expected: PyType?, actual: PyType?, headline: HtmlChunk, context: TypeEvalContext, exact: Boolean = false): @NlsContexts.Tooltip String? {
+  fun diffTooltip(
+    expected: PyType?,
+    actual: PyType?,
+    headline: HtmlChunk,
+    context: TypeEvalContext,
+    exact: Boolean = false,
+    footer: HtmlChunk = HtmlChunk.empty(),
+  ): @NlsContexts.Tooltip String? {
     if (!diffTooltipsEnabled()) return null
     // `exact` (assert_type) requires the two types to be identical, so compare invariantly — any structural
     // difference shows, even one where a side would merely be assignable to the other.
@@ -156,7 +163,7 @@ internal object PyTypeDiff {
     val columns = recursionSafe { structuredColumns(expected, actual, context, variance) } ?: return null
     // A diff that finds no differing part does not explain the mismatch, so the caller keeps its plain message.
     if (columns.none { PyTypeDiffGrid.hasMismatch(it.actual) || PyTypeDiffGrid.hasMismatch(it.expected) }) return null
-    return render(columns, headline)
+    return render(columns, headline, footer)
   }
 
   /**
@@ -263,7 +270,7 @@ internal object PyTypeDiff {
     headline.wrapWith("html").toString()
 
   @NlsContexts.Tooltip
-  private fun render(columns: List<Col>, headline: HtmlChunk): @NlsContexts.Tooltip String {
+  private fun render(columns: List<Col>, headline: HtmlChunk, footer: HtmlChunk = HtmlChunk.empty()): @NlsContexts.Tooltip String {
     // The expected signature is shown on top and the provided (actual) one below, each clearly labeled. Like an
     // editor diff, the incompatible parts of the expected type are highlighted in green and those of the provided
     // value in red.
@@ -271,7 +278,7 @@ internal object PyTypeDiff {
       PyTypeDiffGrid.Row(PyPsiBundle.message("INSP.type.checker.diff.expected.label"), columns.map { it.expected }, PyTypeDiffGrid.Side.EXPECTED),
       PyTypeDiffGrid.Row(PyPsiBundle.message("INSP.type.checker.diff.actual.label"), columns.map { it.actual }, PyTypeDiffGrid.Side.PROVIDED),
     )
-    return PyTypeDiffGrid.tooltip(headline, rows, slotRanges(columns))
+    return PyTypeDiffGrid.tooltip(headline, rows, slotRanges(columns), footer)
   }
 
   // ---- Structural decomposition -------------------------------------------------------------------------------

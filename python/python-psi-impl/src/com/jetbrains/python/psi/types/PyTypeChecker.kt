@@ -2538,6 +2538,7 @@ object PyTypeChecker {
     if (mapping == null) {
       return false
     }
+    var allMatched = true
     for ((typeArgIndex, pair) in mapping.mappedTypes.withIndex()) {
       // Record the per-argument frame (naming the type variable + owner when resolvable, else the position; expected
       // = the target's arg, `first`) so the breakdown names and drills in even on this variance-ignoring path; the
@@ -2549,10 +2550,12 @@ object PyTypeChecker {
          else match(pair.getFirst(), pair.getSecond(), context)).getOrDefault(true)
       }
       if (!matched) {
-        return false
+        // While collecting a breakdown, keep going to explain every incompatible type argument, not just the first.
+        if (context.diagnostics == null) return false
+        allMatched = false
       }
     }
-    return true
+    return allMatched
   }
 
   private fun matchTypeParametersRespectVariance(
@@ -2562,6 +2565,7 @@ object PyTypeChecker {
     context: MatchContext,
   ): Boolean {
     val mapping = PyTypeParameterMapping.mapByShape(expectedTypeParameters, actualTypeParameters, USE_DEFAULTS) ?: return false
+    var allMatched = true
     for ((typeArgIndex, pair) in mapping.mappedTypes.withIndex()) {
       val (first, second) = pair
       val typeParameter = findTypeParameter(genericType, typeArgIndex, context)
@@ -2572,10 +2576,12 @@ object PyTypeChecker {
       else
         matchCapturedType(typeParameter, genericType, typeArgIndex, variance, first, second, context)
       if (!matched) {
-        return false
+        // While collecting a breakdown, keep going to explain every incompatible type argument, not just the first.
+        if (context.diagnostics == null) return false
+        allMatched = false
       }
     }
-    return true
+    return allMatched
   }
 
   /**
@@ -2605,7 +2611,9 @@ object PyTypeChecker {
     }, {
       // Record the argument's types at this level (display orientation: expected is the target's) so the prose
       // breakdown can drill in readably (`expected set[int], but got set[None]`).
-      PyMismatchStep.TypeArgument(typeArgIndex + 1, codifiedType(context, actual), codifiedType(context, expected))
+      PyMismatchStep.TypeArgument(typeArgIndex + 1, codifiedType(context, actual), codifiedType(context, expected),
+                                  genericType?.pyClass?.let { PyInspectionMessages.CodifiedParam.ofReference(it) },
+                                  typeParameter?.name)
     }, body)
 
   /**

@@ -6,6 +6,7 @@ import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.HtmlBuilder
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiElement
 import com.jetbrains.python.PyPsiBundle
@@ -443,12 +444,15 @@ internal object PyTypeCheckerInspectionProblemRegistrar {
    *
    * When the mismatch is a single call-argument failure ([callSite] supplied), the two-line requirement/actual
    * framing replaces the headline instead; several independent reasons always keep the headline above them.
+   * The headline may carry the aligned type diff, so [framedDiff] puts the diff back under the framing: it gets the
+   * framing line as its headline and the rest of the breakdown as its footer, and returns null when there is no diff.
    */
   @NlsContexts.Tooltip
   private fun breakdownTooltipFromFragment(
     @NlsContexts.Tooltip headlineFragment: String,
     explanations: List<PyTypeMismatchExplanation>,
     callSite: PyTypeMismatchProse.CallSite?,
+    framedDiff: ((headline: HtmlChunk, footer: HtmlChunk) -> String?)? = null,
   ): @NlsContexts.Tooltip String {
     val builder = HtmlBuilder()
     // When the mismatch is a call argument, prefer the two-line requirement/actual framing, which names the
@@ -456,6 +460,12 @@ internal object PyTypeCheckerInspectionProblemRegistrar {
     // doesn't reframe, in which case we keep the headline followed by the plain folded breakdown.
     val framed = explanations.singleOrNull()?.let { single -> callSite?.let { PyTypeMismatchProse.argumentProseLines(it, single) } }
     if (framed != null) {
+      if (framedDiff != null) {
+        // The framing is one line at depth 0, and the rest of the breakdown is nested under it.
+        val headline = HtmlBuilder().also { PyTypeMismatchProse.appendLines(it, framed.take(1), leadingBreak = false) }.toFragment()
+        val footer = HtmlBuilder().also { PyTypeMismatchProse.appendLines(it, framed.drop(1), leadingBreak = false) }.toFragment()
+        framedDiff(headline, footer)?.let { return it }
+      }
       PyTypeMismatchProse.appendLines(builder, framed, leadingBreak = false)
     }
     else {
@@ -508,5 +518,9 @@ internal object PyTypeCheckerInspectionProblemRegistrar {
     anchor: PsiElement?,
     callSite: PyTypeMismatchProse.CallSite? = null,
   ): @NlsContexts.Tooltip String? =
-    PyTypeChecker.explainMismatch(expected, actual, context, anchor)?.let { breakdownTooltip(headline, it, callSite) }
+    PyTypeChecker.explainMismatch(expected, actual, context, anchor)?.let { explanation ->
+      breakdownTooltipFromFragment(PyInspectionMessages.tooltipFragment(headline), listOf(explanation), callSite) { framing, footer ->
+        PyTypeDiff.diffTooltip(expected, actual, framing, context, footer = footer)
+      }
+    }
 }

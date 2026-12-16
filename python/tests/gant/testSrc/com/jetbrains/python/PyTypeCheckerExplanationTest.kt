@@ -125,7 +125,7 @@ class PyTypeCheckerExplanationTest : PyCodeInsightTestCase() {
   @Test
   fun `generic element mismatch is reported`() = test("""
     def get_ints() -> list[int]: ...
-    x: list[str] = get_ints()  # WARNING TOOLTIP Type argument [1] is int, but str was expected FIXME Type parameter 1 \n not assignable # PY-89564
+    x: list[str] = get_ints()  # WARNING TOOLTIP Type parameter _T of list is int, but str was expected FIXME Type parameter 1 \n not assignable # PY-89564
     """.trimIndent())
 
   /**
@@ -140,7 +140,7 @@ class PyTypeCheckerExplanationTest : PyCodeInsightTestCase() {
   @Test
   fun `nested generic mismatch keeps both levels`() = test("""
     def get_nested_strs() -> list[list[str]]: ...
-    x: list[list[int]] = get_nested_strs()  # WARNING TOOLTIP Type argument [1][1] is str, but int was expected FIXME Type parameter 1 \n Type parameter 1 \n not assignable # PY-89564
+    x: list[list[int]] = get_nested_strs()  # WARNING TOOLTIP Type parameter _T of list is list[str], but list[int] was expected \n Type parameter _T of list is str, but int was expected FIXME Type parameter 1 \n Type parameter 1 \n not assignable # PY-89564
     """.trimIndent())
 
   @Test
@@ -150,12 +150,12 @@ class PyTypeCheckerExplanationTest : PyCodeInsightTestCase() {
     class Box(Generic[T]):
         def get(self) -> T: ...
     def get_box() -> Box[str]: ...
-    x: Box[int] = get_box()  # WARNING TOOLTIP Type argument [1] is str, but int was expected FIXME Type parameter 1 \n not assignable # PY-89564
+    x: Box[int] = get_box()  # WARNING TOOLTIP Type parameter T of Box is str, but int was expected FIXME Type parameter 1 \n not assignable # PY-89564
     """.trimIndent())
 
   @Test
   fun `heterogeneous tuple element mismatch is reported`() = test("""
-    x: tuple[int, str] = (1, 2)  # WARNING TOOLTIP Type argument [2] is Literal[2], but str was expected FIXME Type parameter 2 \n not assignable # PY-89564
+    x: tuple[int, str] = (1, 2)  # WARNING TOOLTIP Type argument 2 of tuple is Literal[2], but str was expected FIXME Type parameter 2 \n not assignable # PY-89564
     """.trimIndent())
 
   /**

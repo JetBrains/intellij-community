@@ -76,9 +76,37 @@ class PyTypeMismatchProseTest : PyCodeInsightTestCase() {
   }
 
   @Test
-  fun `a subjectless type argument mismatch reads as a type argument path`() {
-    val tree = node(PyMismatchStep.TypeArgument(1), node(PyMismatchStep.Nominal(cp("str"), cp("int"))))
-    assertEquals("Type argument '[1]' is 'str', but 'int' was expected", flat(tree))
+  fun `a subjectless type argument mismatch names the type argument and its generic class`() {
+    val tree = node(PyMismatchStep.TypeArgument(1, cp("str"), cp("int"), owner = cp("list")),
+                    node(PyMismatchStep.Nominal(cp("str"), cp("int"))))
+    assertEquals("Type argument 1 of 'list' is 'str', but 'int' was expected", flat(tree))
+  }
+
+  @Test
+  fun `a type argument is named by its type parameter when the generic class declares one`() {
+    val tree = node(PyMismatchStep.TypeArgument(2, cp("bool"), cp("str"), owner = cp("dict"), typeParameter = "_VT"),
+                    node(PyMismatchStep.Nominal(cp("bool"), cp("str"))))
+    assertEquals("Type parameter '_VT' of 'dict' is 'bool', but 'str' was expected", flat(tree))
+  }
+
+  @Test
+  fun `a type argument without a generic class is named by its position`() {
+    val tree = node(PyMismatchStep.TypeArgument(1, cp("str"), cp("int")), node(PyMismatchStep.Nominal(cp("str"), cp("int"))))
+    assertEquals("Type argument 1 is 'str', but 'int' was expected", flat(tree))
+  }
+
+  @Test
+  fun `nested type arguments get a line per level and a sibling per differing type argument`() {
+    val tree = node(PyMismatchStep.TypeArgument(2, cp("tuple[int, str]"), cp("tuple[str, None]"), owner = cp("dict")),
+                    node(PyMismatchStep.TypeArgument(1, cp("int"), cp("str"), owner = cp("tuple")),
+                         node(PyMismatchStep.Nominal(cp("int"), cp("str")))),
+                    node(PyMismatchStep.TypeArgument(2, cp("str"), cp("None"), owner = cp("tuple")),
+                         node(PyMismatchStep.Nominal(cp("str"), cp("None")))))
+    assertEquals("""
+      Type argument 2 of 'dict' is 'tuple[int, str]', but 'tuple[str, None]' was expected
+        Type argument 1 of 'tuple' is 'int', but 'str' was expected
+        Type argument 2 of 'tuple' is 'str', but 'None' was expected
+    """.trimIndent(), flat(tree))
   }
 
   @Test
@@ -456,6 +484,48 @@ class PyTypeMismatchProseTest : PyCodeInsightTestCase() {
   }
 
   @Test
+  fun `a contravariant type argument keeps the reason that shows the failing direction`() {
+    // `bool` IS assignable to `int`; a contravariant parameter needs the reverse, which is what the leaf says.
+    val tree = node(PyMismatchStep.TypeArgument(1, cp("bool"), cp("int"), owner = cp("Sink")),
+                    node(PyMismatchStep.Nominal(cp("int"), cp("bool"))))
+    assertEquals("""
+      Type argument 1 of 'Sink' is 'bool', but 'int' was expected
+        'int' is not assignable to 'bool'
+    """.trimIndent(), flat(tree))
+  }
+
+  @Test
+  fun `an attribute that differs in several type arguments keeps its line and drills into each end to end`() {
+    val prose = proseFor("""
+      from typing import Protocol
+      class P(Protocol):
+          x: tuple[int, str]
+      class C:
+          x: tuple[str, int]
+      expected: P
+      actual = C()
+    """)
+    assertEquals("""
+      Attribute 'x' of 'C' is 'tuple[str, int]', but 'tuple[int, str]' was expected
+        expected 'int', but got 'str'
+        expected 'str', but got 'int'
+    """.trimIndent(), prose)
+  }
+
+  @Test
+  fun `every incompatible type argument of a generic is explained end to end`() {
+    val prose = proseFor("""
+      expected: dict[str, tuple[str, None]]
+      actual: dict[str, tuple[int, str]]
+    """)
+    assertEquals("""
+      Type parameter '_VT' of 'dict' is 'tuple[int, str]', but 'tuple[str, None]' was expected
+        Type argument 1 of 'tuple' is 'int', but 'str' was expected
+        Type argument 2 of 'tuple' is 'str', but 'None' was expected
+    """.trimIndent(), prose)
+  }
+
+  @Test
   fun `a typed dict value type mismatch renders as prose end to end`() {
     val prose = proseFor("""
       from typing import TypedDict
@@ -725,6 +795,18 @@ class PyTypeMismatchProseTest : PyCodeInsightTestCase() {
     assertContainsOrdered(tooltip, "#element/", "f()", "needs parameter", "<code>print()</code>", "matches no member")
     assertContainsOrdered(tooltip, "builtins.int", "builtins.str", "builtins.bool", "NoneType")
     assertFalse("not assignable" in tooltip, "trivial per-member leaves must be dropped: $tooltip")
+  }
+
+  @Test
+  fun `call-site framing keeps the type diff and explains every incompatible type argument end to end`() {
+    val tooltip = argumentTooltip("""
+      def import_catalog(books: dict[str, tuple[str, None]]): ...
+      catalog = {"asdf": (1, "asdf")}
+      import_catalog(catalog)
+    """)
+    assertContainsOrdered(tooltip, "import_catalog()", "needs parameter", "Expected:", "Provided:",
+                          "Type parameter", "_VT", "Type argument 1 of", "Type argument 2 of")
+    assertFalse("[2]" in tooltip || "[1]" in tooltip, "a type argument must not be shown as a position path: $tooltip")
   }
 
   @Test

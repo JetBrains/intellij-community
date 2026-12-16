@@ -253,9 +253,10 @@ object PyTypeMismatchProse {
     when (val folded = foldChain(node, seedSubject)) {
       is Fold.Terminal -> {
         out.add(ProseLine(depth, composeTerminal(folded)))
-        if (folded.typeArgs != null) emitTypeArgs(folded.typeArgs, depth + 1, out)
+        for (typeArg in folded.typeArgs) emitTypeArgs(typeArg, depth + 1, out)
       }
       is Fold.Decided -> out.add(ProseLine(depth, folded.message))
+      is Fold.TypeArguments -> emitTypeArgumentTree(folded.node, depth, out)
       null -> {
         // An unrecognized node: keep its own line, then recurse its reasons one level deeper.
         out.add(ProseLine(depth, node.message))
@@ -303,7 +304,7 @@ object PyTypeMismatchProse {
         // The reason self-names the member (a missing / wrong-typed attribute): keep one flat arm, drop the wrapper.
         arm != null -> {
           out.add(ProseLine(depth, arm))
-          if (fold is Fold.Terminal && fold.typeArgs != null) emitTypeArgs(fold.typeArgs, depth + 1, out)
+          if (fold is Fold.Terminal) for (typeArg in fold.typeArgs) emitTypeArgs(typeArg, depth + 1, out)
         }
         // It doesn't fold to a one-line arm. If the reason emits its OWN member-naming header (a protocol frame
         // "`B` is incompatible with protocol `P`"), the "`B` is not assignable to `P`" wrapper only restates it, so
@@ -323,14 +324,61 @@ object PyTypeMismatchProse {
   /**
    * Drills into a nested type-argument mismatch, one "expected …, got …" line per level (the element of a `list`,
    * then the element of its `set`, …), so the reader sees exactly where deep inside a parameterized type the types
-   * diverge rather than a `[1][1]` position path. Stops at the deepest recorded type-argument level.
+   * diverge rather than a `[1][1]` position path. Several differing type arguments at one level are siblings. Stops at
+   * the deepest recorded type-argument level.
    */
   private fun emitTypeArgs(node: PyTypeMismatchExplanation, depth: Int, out: MutableList<ProseLine>) {
     val step = node.step
     if (step !is PyMismatchStep.TypeArgument || step.expected == null || step.actual == null) return
     out.add(ProseLine(depth, PyPsiBundle.problemMessage("INSP.type.checker.prose.type.arg.diff", step.expected, step.actual)))
-    val deeper = node.children.firstOrNull { it.step is PyMismatchStep.TypeArgument }
-    if (deeper != null) emitTypeArgs(deeper, depth + 1, out)
+    for (deeper in node.children) {
+      if (deeper.step is PyMismatchStep.TypeArgument) emitTypeArgs(deeper, depth + 1, out)
+    }
+  }
+
+  /**
+   * Explains a type-argument mismatch of a generic type that is not inside an attribute (`dict[str, tuple[int, str]]`
+   * against `dict[str, tuple[str, None]]`): one line per type argument that differs, named by its position and its
+   * generic class, with a nested line for each differing type argument inside it. Several differing type arguments
+   * of one type (both items of the tuple) are siblings.
+   */
+  private fun emitTypeArgumentTree(node: PyTypeMismatchExplanation, depth: Int, out: MutableList<ProseLine>) {
+    val step = node.step as PyMismatchStep.TypeArgument
+    if (step.actual == null || step.expected == null) {
+      out.add(ProseLine(depth, node.message))
+      for (child in node.children) emit(child, depth + 1, out)
+      return
+    }
+    out.add(ProseLine(depth, typeArgumentNominal(step, step.actual, step.expected)))
+    for (child in node.children) {
+      when {
+        child.step is PyMismatchStep.TypeArgument -> emitTypeArgumentTree(child, depth + 1, out)
+        // "`int` is not assignable to `str`" only restates the line above. A contravariant type parameter fails the
+        // other way round ("`str` is not assignable to `int`"), so that leaf is kept: it shows the failing direction.
+        restates(child, step) -> {}
+        else -> emit(child, depth + 1, out)
+      }
+    }
+  }
+
+  private fun restates(child: PyTypeMismatchExplanation, typeArgument: PyMismatchStep.TypeArgument): Boolean {
+    val leaf = child.step as? PyMismatchStep.Nominal ?: return false
+    return child.children.isEmpty() &&
+           leaf.actual.description == typeArgument.actual?.description &&
+           leaf.expected.description == typeArgument.expected?.description
+  }
+
+  /** Names the type argument by its type parameter (`_VT` of `dict`) when it has one, else by its position. */
+  private fun typeArgumentNominal(step: PyMismatchStep.TypeArgument, actual: CodifiedParam, expected: CodifiedParam): ProblemMessage {
+    val owner = step.owner
+    return when {
+      owner != null && step.typeParameter != null ->
+        PyPsiBundle.problemMessage("INSP.type.checker.prose.type.param.nominal", step.typeParameter, owner, actual, expected)
+      owner != null ->
+        PyPsiBundle.problemMessage("INSP.type.checker.prose.type.arg.nominal", step.oneBasedIndex, owner, actual, expected)
+      else ->
+        PyPsiBundle.problemMessage("INSP.type.checker.prose.type.arg.nominal.unowned", step.oneBasedIndex, actual, expected)
+    }
   }
 
   /** A member-named union arm line, phrased from the member's requirement so the member is the subject. */
@@ -354,19 +402,23 @@ object PyTypeMismatchProse {
     /**
      * The chain reached a terminal [step] (nominal, missing, variance) under [subject] at access [path]. [member]
      * is the protocol the chain was tried against, set only when the chain is a union arm (used to name it).
-     * [typeArgs], when set, is the type-argument frame nested inside a parameterized attribute — the renderer
-     * shows the attribute's types on the terminal line and then drills into [typeArgs] with a line per level.
+     * [typeArgs] are the type-argument frames nested inside a parameterized attribute, one per differing type
+     * argument — the renderer shows the attribute's types on the terminal line and then drills into each of
+     * [typeArgs] with a line per level.
      */
     class Terminal(
       val subject: CodifiedParam?,
       val member: CodifiedParam?,
       val path: PathBuilder,
       val step: PyMismatchStep,
-      val typeArgs: PyTypeMismatchExplanation? = null,
+      val typeArgs: List<PyTypeMismatchExplanation> = emptyList(),
     ) : Fold
 
     /** A descent frame decided the failure on its own (no nested reason), e.g. an attribute that isn't writable. */
     class Decided(val message: ProblemMessage) : Fold
+
+    /** The chain is a type-argument mismatch of a generic type outside any attribute, starting at [node]. */
+    class TypeArguments(val node: PyTypeMismatchExplanation) : Fold
   }
 
   /**
@@ -394,11 +446,14 @@ object PyTypeMismatchProse {
         }
         // A mismatch inside a parameterized attribute type: don't descend into meaningless `[1][1]` type-argument
         // positions — report the attribute's own types on the terminal line, then hand the type-argument subtree to
-        // the renderer to drill into with a readable "expected …, got …" line per level. (A bare generic with no
-        // enclosing attribute keeps the positional path.)
+        // the renderer to drill into with a readable "expected …, got …" line per level. A bare generic with no
+        // enclosing attribute gets a line per type argument, named by its position and its generic class. Only a
+        // type argument under a return type keeps the positional path.
         is PyMismatchStep.TypeArgument ->
           if (attributeActual != null && attributeExpected != null)
-            return Fold.Terminal(subject, member, path, PyMismatchStep.Nominal(attributeActual, attributeExpected), typeArgs = cur)
+            return Fold.Terminal(subject, member, path, PyMismatchStep.Nominal(attributeActual, attributeExpected), typeArgs = listOf(cur))
+          else if (path.hasNoSegments && subject == null)
+            return Fold.TypeArguments(cur)
           else path.typeArgument(step.oneBasedIndex)
         PyMismatchStep.Return -> path.returnType()
 
@@ -423,10 +478,16 @@ object PyTypeMismatchProse {
           return null
       }
       // Only descent steps reach here; continue folding iff there is exactly one child to descend into.
-      when (cur.children.size) {
-        1 -> cur = cur.children.single()
-        0 -> return Fold.Decided(cur.message) // a descent that decided on its own (e.g. an attribute not writable)
-        else -> return null                   // a descent that fans out: fall back to the header + recursed children
+      when {
+        cur.children.size == 1 -> cur = cur.children.single()
+        // a descent that decided on its own (e.g. an attribute not writable)
+        cur.children.isEmpty() -> return Fold.Decided(cur.message)
+        // a parameterized attribute that differs in several type arguments: its types, then a drill-in per argument
+        cur.step is PyMismatchStep.Attribute && attributeActual != null && attributeExpected != null &&
+        cur.children.all { it.step is PyMismatchStep.TypeArgument } ->
+          return Fold.Terminal(subject, member, path, PyMismatchStep.Nominal(attributeActual, attributeExpected), typeArgs = cur.children)
+        // a descent that fans out: fall back to the header + recursed children
+        else -> return null
       }
     }
   }
@@ -559,6 +620,9 @@ object PyTypeMismatchProse {
       private set
 
     val isEmpty: Boolean get() = sb.isEmpty()
+
+    /** No descent at all yet, not even into a return type (which adds no text). */
+    val hasNoSegments: Boolean get() = segments == 0
 
     fun attribute(@NlsSafe name: String, reference: CodifiedParam?) {
       if (sb.isNotEmpty()) {
