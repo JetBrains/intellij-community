@@ -2,6 +2,17 @@
 # One pattern per line: a module name, or a prefix with one trailing '*'. Only letters, digits, '.', '-' and '_'.
 # A line that starts with '#' is a comment. No whitespace around a pattern. BazelMigratedTestModulesTest checks the file.
 
+intellij.amper.android.tests
+intellij.amper.compose.backend.tests
+intellij.amper.hotReload.tests
+intellij.amper.ios.tests
+intellij.amper.jvm.microservices.tests
+intellij.amper.kotlin.tests
+intellij.amper.kotlin.native.tests
+intellij.amper.ktor.tests
+intellij.amper.syncTests
+intellij.amper.tests
+intellij.amper.testFramework.tests
 intellij.gradle.codeInsight.groovy.backend.tests.integration
 intellij.gradle.codeInsight.properties.backend.tests.integration
 intellij.gradle.codeInsight.toml.backend.tests.integration
