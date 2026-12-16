@@ -659,6 +659,34 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
     return result == null ? null : result.files;
   }
 
+  /**
+   * Returns a copy of the cached injected documents of {@code hostFile}. Unlike {@link #getCachedInjectedDocumentsInRange},
+   * it does not move the detached windows back.
+   */
+  @TestOnly
+  @ApiStatus.Internal
+  public static @NotNull List<DocumentWindow> getCachedInjectedDocumentsForTest(@NotNull PsiFile hostFile) {
+    return List.copyOf(InjectedLanguageUtilBase.getCachedInjectedDocumentsIfAny(hostFile));
+  }
+
+  /**
+   * Returns the replaced windows of {@code hostFile} that are still alive.
+   */
+  @TestOnly
+  @ApiStatus.Internal
+  public static @NotNull List<DocumentWindow> getReplacedInjectedDocumentsForTest(@NotNull PsiFile hostFile) {
+    return InjectedLanguageUtilBase.getReplacedInjectedDocuments(hostFile);
+  }
+
+  /**
+   * Returns {@code true} when a new overlapping injection replaced {@code injectedFile}.
+   */
+  @TestOnly
+  @ApiStatus.Internal
+  public static boolean isReplacedInjectedFileForTest(@NotNull PsiFile injectedFile) {
+    return InjectedLanguageUtilBase.isReplacedInjectedFile(injectedFile);
+  }
+
   @Override
   public @Nullable List<Pair<PsiElement, TextRange>> getInjectedPsiFiles(@NotNull PsiElement host) {
     if (!(host instanceof PsiLanguageInjectionHost injectionHost) || !injectionHost.isValidHost()) {
