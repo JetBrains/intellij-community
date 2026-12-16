@@ -133,6 +133,7 @@ c:com.intellij.ui.tree.ui.DefaultTreeUI
 - getRowCount(javax.swing.JTree):I
 - getRowForPath(javax.swing.JTree,javax.swing.tree.TreePath):I
 - p:getRowX(I,I):I
+- p:installComponents():V
 - p:installDefaults():V
 - p:installKeyboardActions():V
 - p:installListeners():V
@@ -148,6 +149,7 @@ c:com.intellij.ui.tree.ui.DefaultTreeUI
 - startEditingAtPath(javax.swing.JTree,javax.swing.tree.TreePath):V
 - stopEditing(javax.swing.JTree):Z
 - p:toggleExpandState(javax.swing.tree.TreePath):V
+- p:uninstallComponents():V
 - p:uninstallListeners():V
 - p:updateCachedPreferredSize():V
 - p:updateSize():V

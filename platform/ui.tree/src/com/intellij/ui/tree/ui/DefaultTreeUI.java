@@ -66,7 +66,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.lang.reflect.Method;
 import java.util.Collection;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
@@ -225,8 +224,7 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
     return ObjectUtils.chooseNotNull(resolvedControl, myDefaultControl);
   }
 
-  private final AtomicBoolean painting = new AtomicBoolean();
-  private boolean cachedRenderersRemovalScheduled;
+  private @Nullable CellRendererPane measurementPane;
   private final DispatchThreadValidator validator = new DispatchThreadValidator();
 
   private @Nullable JTree getTree() {
@@ -235,6 +233,14 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
 
   private @Nullable Component getRenderer(JTree tree, Object value, boolean selected, boolean expanded,
                                           boolean leaf, int row, boolean focused) {
+    Component component = getRendererComponent(tree, value, selected, expanded, leaf, row, focused);
+    CellRendererPane pane = rendererPane; // TODO: rendererPane ???
+    if (component != null && !isSeparator(value) && pane != null && pane != component.getParent()) pane.add(component);
+    return component;
+  }
+
+  private @Nullable Component getRendererComponent(JTree tree, Object value, boolean selected, boolean expanded,
+                                                   boolean leaf, int row, boolean focused) {
     if (isSeparator(value) && value instanceof Component) {
       return (Component)value;
     }
@@ -243,9 +249,6 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
     if (renderer == null) return null;
     Component component = renderer.getTreeCellRendererComponent(tree, value, selected, expanded, leaf, row, focused);
     if (component == null) return null;
-
-    CellRendererPane pane = rendererPane; // TODO: rendererPane ???
-    if (pane != null && pane != component.getParent()) pane.add(component);
 
     if (LOG.isDebugEnabled()) {
       Class<? extends TreeCellRenderer> type = renderer.getClass();
@@ -280,21 +283,30 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
   }
 
   private void removeCachedRenderers() {
-    CellRendererPane pane = painting.get() ? null : rendererPane;
+    CellRendererPane pane = rendererPane;
     if (pane != null) pane.removeAll();
   }
 
   /**
-   * Removes the cached renderers in a separate AWT event, after the current event.
-   * Rows that share a renderer component then add it to the pane and remove it once per event, not once per row.
+   * Returns the pane to measure the given renderer component in, or {@code null} to measure the component where it is.
+   * A component that {@link #paint} has put in the renderer pane stays there.
    */
-  private void removeCachedRenderersLater() {
-    if (cachedRenderersRemovalScheduled) return;
-    cachedRenderersRemovalScheduled = true;
-    EdtInvocationManager.getInstance().invokeLater(() -> {
-      cachedRenderersRemovalScheduled = false;
-      removeCachedRenderers();
-    });
+  private @Nullable CellRendererPane getMeasurementPane(@NotNull Component component) {
+    CellRendererPane pane = measurementPane;
+    Container parent = component.getParent();
+    return parent == rendererPane || parent == pane ? null : pane;
+  }
+
+  /**
+   * Holds a renderer component while {@link #createNodeDimensions() the node dimensions} measure it outside {@link #paint}.
+   * <p>
+   * The pane never gets a peer, so an added or removed component gets no {@code addNotify} or {@code removeNotify} call.
+   * Each measurement removes its component right away, so the pane is empty between the measurements.
+   */
+  private static final class MeasurementPane extends CellRendererPane {
+    @Override
+    public void addNotify() {
+    }
   }
 
   @Override
@@ -343,7 +355,6 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
     if (!isValid(tree)) return;
     g = g.create();
     try {
-      painting.set(true);
       Rectangle paintBounds = g.getClipBounds();
       Insets insets = tree.getInsets();
       TreePath path = cache.getPathClosestTo(0, paintBounds.y - insets.top);
@@ -481,12 +492,31 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
     }
     finally {
       g.dispose();
-      painting.set(false);
       removeCachedRenderers();
     }
   }
 
   // BasicTreeUI
+
+  @Override
+  protected void installComponents() {
+    super.installComponents();
+    JTree tree = getTree();
+    if (tree != null) {
+      CellRendererPane pane = new MeasurementPane();
+      measurementPane = pane;
+      tree.add(pane);
+    }
+  }
+
+  @Override
+  protected void uninstallComponents() {
+    CellRendererPane pane = measurementPane;
+    measurementPane = null;
+    JTree tree = getTree();
+    if (tree != null && pane != null) tree.remove(pane);
+    super.uninstallComponents();
+  }
 
   @Override
   protected void installDefaults() {
@@ -750,11 +780,17 @@ public class DefaultTreeUI extends BasicTreeUI implements TreeUiBulkExpandCollap
         }
         else {
           boolean selected = tree.isRowSelected(row);
-          Component component = getRenderer(tree, value, selected, expanded, leaf, row, false);
+          Component component = getRendererComponent(tree, value, selected, expanded, leaf, row, false);
           if (component != null) {
-            component.validate();
-            size = component.getPreferredSize();
-            removeCachedRenderersLater();
+            CellRendererPane pane = isSeparator(value) ? null : getMeasurementPane(component);
+            if (pane != null) pane.add(component);
+            try {
+              component.validate();
+              size = component.getPreferredSize();
+            }
+            finally {
+              if (pane != null) pane.remove(component);
+            }
           }
         }
 
