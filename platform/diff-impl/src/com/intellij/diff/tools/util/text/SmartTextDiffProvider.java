@@ -139,6 +139,13 @@ public class SmartTextDiffProvider extends TwosideTextDiffProviderBase implement
   }
 
   @Override
+  protected @Nullable String getShortText(@NotNull IgnorePolicy option) {
+    if (isFormattingPolicyApplicable(option)) return Objects.requireNonNull(myProvider).getShortDescription();
+    if (isLanguageSpecificPolicyApplicable(option)) return Objects.requireNonNull(myDiffProvider).getShortDescription();
+    return null;
+  }
+
+  @Override
   protected @NotNull List<List<LineFragment>> doCompare(@NotNull CharSequence text1,
                                                         @NotNull CharSequence text2,
                                                         @NotNull LineOffsets lineOffsets1,

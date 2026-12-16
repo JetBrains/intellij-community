@@ -2,6 +2,7 @@
 package com.intellij.diff.lang;
 
 import com.intellij.diff.contents.DiffContent;
+import com.intellij.openapi.diff.DiffBundle;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
@@ -18,6 +19,15 @@ public interface DiffIgnoredRangeProvider {
   @NotNull
   @Nls(capitalization = Nls.Capitalization.Sentence)
   String getDescription();
+
+  /**
+   * Returns the text of the option after the "Ignore:" label of the diff toolbar.
+   */
+  @NotNull
+  @Nls(capitalization = Nls.Capitalization.Sentence)
+  default String getShortDescription() {
+    return DiffBundle.message("option.ignore.policy.short.formatting");
+  }
 
   boolean accepts(@Nullable Project project, @NotNull DiffContent content);
 

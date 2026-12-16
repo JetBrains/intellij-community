@@ -25,6 +25,11 @@ public final class JavaDiffIgnoredRangeProvider extends LangDiffIgnoredRangeProv
   }
 
   @Override
+  public @NotNull String getShortDescription() {
+    return JavaBundle.message("ignore.imports.and.formatting.short");
+  }
+
+  @Override
   protected boolean accepts(@NotNull Project project, @NotNull Language language) {
     return JavaLanguage.INSTANCE.equals(language);
   }

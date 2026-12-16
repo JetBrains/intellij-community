@@ -6,6 +6,7 @@ import com.intellij.diff.fragments.LineFragment
 import com.intellij.diff.tools.util.base.HighlightPolicy
 import com.intellij.diff.tools.util.base.IgnorePolicy
 import com.intellij.lang.Language
+import com.intellij.openapi.diff.DiffBundle
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
@@ -26,6 +27,12 @@ interface DiffLangSpecificProvider {
    * @see com.intellij.diff.tools.util.base.TextDiffViewerUtil.IgnorePolicySettingAction
    */
   val description: @Nls(capitalization = Nls.Capitalization.Sentence) String
+
+  /**
+   * Represents the text of the ignore option after the "Ignore:" label of the diff toolbar.
+   */
+  val shortDescription: @Nls(capitalization = Nls.Capitalization.Sentence) String
+    get() = DiffBundle.message("option.ignore.policy.short.language.specific.changes")
 
   /**
    * Checks if the current adjuster can is applicable based on the [Language].

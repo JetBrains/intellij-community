@@ -69,6 +69,10 @@ public class TextDiffProviderBase implements TextDiffProvider {
     return null;
   }
 
+  protected @Nls @Nullable String getShortText(@NotNull IgnorePolicy option) {
+    return null;
+  }
+
   protected @Nls @Nullable String getText(@NotNull HighlightPolicy option) {
     return null;
   }
@@ -89,7 +93,7 @@ public class TextDiffProviderBase implements TextDiffProvider {
 
     @Override
     protected @NotNull String getShortText(@NotNull IgnorePolicy option) {
-      String text = TextDiffProviderBase.this.getText(option);
+      String text = TextDiffProviderBase.this.getShortText(option);
       if (text != null) return text;
       return super.getShortText(option);
     }

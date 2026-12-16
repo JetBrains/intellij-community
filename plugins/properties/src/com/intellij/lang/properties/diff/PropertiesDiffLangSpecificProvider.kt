@@ -50,6 +50,9 @@ class PropertiesDiffLangSpecificProvider : DiffLangSpecificProvider {
   override val description: @Nls(capitalization = Nls.Capitalization.Sentence) String
     get() = PropertiesBundle.message("ignore.unchanged.properties.text")
 
+  override val shortDescription: @Nls(capitalization = Nls.Capitalization.Sentence) String
+    get() = PropertiesBundle.message("ignore.unchanged.properties.short.text")
+
   override fun isApplicable(language: Language): Boolean = language == PropertiesLanguage.INSTANCE
 
   override fun getLineFragments(

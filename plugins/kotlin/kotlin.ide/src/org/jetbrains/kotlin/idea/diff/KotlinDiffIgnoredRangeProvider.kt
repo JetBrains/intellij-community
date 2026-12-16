@@ -20,6 +20,10 @@ class KotlinDiffIgnoredRangeProvider : LangDiffIgnoredRangeProvider() {
         return KotlinBundle.message("ignore.imports.and.formatting")
     }
 
+    override fun getShortDescription(): @Nls(capitalization = Nls.Capitalization.Sentence) String {
+        return KotlinBundle.message("ignore.imports.and.formatting.short")
+    }
+
     override fun accepts(project: Project, language: Language): Boolean {
         return KotlinLanguage.INSTANCE.equals(language)
     }

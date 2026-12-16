@@ -536,6 +536,7 @@ com.intellij.diff.lang.DiffIgnoredRangeProvider
 - a:accepts(com.intellij.openapi.project.Project,com.intellij.diff.contents.DiffContent):Z
 - a:getDescription():java.lang.String
 - a:getIgnoredRanges(com.intellij.openapi.project.Project,java.lang.CharSequence,com.intellij.diff.contents.DiffContent):java.util.List
+- getShortDescription():java.lang.String
 com.intellij.diff.lang.DiffLangSpecificProvider
 - sf:Companion:com.intellij.diff.lang.DiffLangSpecificProvider$Companion
 - sf:EP_NAME:com.intellij.openapi.extensions.ExtensionPointName
@@ -543,6 +544,7 @@ com.intellij.diff.lang.DiffLangSpecificProvider
 - a:getDescription():java.lang.String
 - getLineFragments(com.intellij.openapi.project.Project,java.lang.CharSequence,java.lang.CharSequence,com.intellij.diff.tools.util.base.IgnorePolicy,com.intellij.diff.tools.util.base.HighlightPolicy,com.intellij.openapi.progress.ProgressIndicator):java.util.List
 - getPatchedLineFragments(com.intellij.openapi.project.Project,java.util.List,java.lang.CharSequence,java.lang.CharSequence,com.intellij.diff.tools.util.base.IgnorePolicy,com.intellij.diff.tools.util.base.HighlightPolicy,com.intellij.openapi.progress.ProgressIndicator):java.util.List
+- getShortDescription():java.lang.String
 - a:getShouldPrecalculateLineFragments():Z
 - a:isApplicable(com.intellij.lang.Language):Z
 f:com.intellij.diff.lang.DiffLangSpecificProvider$Companion
