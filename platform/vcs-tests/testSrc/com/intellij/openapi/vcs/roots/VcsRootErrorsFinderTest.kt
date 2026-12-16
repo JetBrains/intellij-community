@@ -19,10 +19,12 @@ import com.intellij.openapi.vcs.VcsDirectoryMapping
 import com.intellij.openapi.vcs.VcsRootError
 import com.intellij.openapi.vcs.VcsRootErrorImpl
 import com.intellij.openapi.vcs.VcsTestUtil
+import com.intellij.platform.eel.EelPlatform
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.vcs.test.EelsForVcs
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.params.ParameterizedClass
@@ -165,6 +167,22 @@ class VcsRootErrorsFinderTest(private val eelHolder: EelHolder) {
       .contentRoots(".", "community", "contrib").mappings(PROJECT, "community/level1/level2/level3")
       .unregErrors("community", "contrib")
     doTest(vcsRootConfiguration)
+  }
+
+  @Test
+  fun `test mapping path in another letter case on a case-insensitive file system then no errors`(): Unit = with(context) {
+    assumeFalse(isTargetCaseSensitive(), "The letter case of a path matters only on a case-insensitive file system")
+    initProject(VcsRootConfiguration().vcsRoots("."))
+    vcsManager.setDirectoryMapping(projectPath.uppercase(), vcs.name)
+    projectRoot.refresh(false, true)
+
+    val actual = VcsRootErrorsFinder(project).find().filter { error -> error.mapping.vcs == vcs.keyInstanceMethod.name }
+    assertThat(actual).isEmpty()
+  }
+
+  private fun VcsRootTestContext.isTargetCaseSensitive(): Boolean = when (eelHolder.eel.platform) {
+    is EelPlatform.Linux, is EelPlatform.FreeBSD, is EelPlatform.OHOS -> true
+    is EelPlatform.Darwin, is EelPlatform.Windows -> projectRoot.isCaseSensitive
   }
 
   private fun VcsRootTestContext.doTest(vcsRootConfiguration: VcsRootConfiguration) {

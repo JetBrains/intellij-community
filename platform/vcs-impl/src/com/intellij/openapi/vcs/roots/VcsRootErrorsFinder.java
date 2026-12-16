@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vcs.roots;
 
 import com.intellij.openapi.project.Project;
@@ -14,6 +14,7 @@ import com.intellij.openapi.vcs.VcsRootErrorFilter;
 import com.intellij.openapi.vcs.VcsRootErrorImpl;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -56,7 +57,7 @@ public final class VcsRootErrorsFinder {
     for (VcsRoot root : vcsRoots) {
       String vcsPath = root.getPath().getPath();
       AbstractVcs vcs = root.getVcs();
-      if (vcs != null && !mappedPaths.contains(vcsPath)) {
+      if (vcs != null && !ContainerUtil.exists(mappedPaths, mappedPath -> FileUtil.pathsEqual(mappedPath, vcsPath))) {
         errors.add(new VcsRootErrorImpl(VcsRootError.Type.UNREGISTERED_ROOT, new VcsDirectoryMapping(vcsPath, vcs.getName())));
       }
     }
