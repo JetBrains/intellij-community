@@ -230,6 +230,13 @@ internal data class EditorViewSnapshot private constructor(
     return textLayoutInputs
   }
 
+  /**
+   * Tells whether the snapshot has the values that a text layout reads: the metrics and a font resolver, see [textLayoutInputs].
+   */
+  fun hasTextLayoutValues(): Boolean {
+    return metrics !== EditorViewMetrics.UNINITIALIZED && fontResolver !== EditorFontResolver.UNINITIALIZED
+  }
+
   private fun requireFontResolver() {
     check(fontResolver !== EditorFontResolver.UNINITIALIZED) { "The snapshot must have a font resolver, see EditorView.getSnapshotForTextLayout" }
   }

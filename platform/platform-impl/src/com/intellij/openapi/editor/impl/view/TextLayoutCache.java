@@ -81,12 +81,16 @@ final class TextLayoutCache implements Disposable {
    * A line without a layout gets a new layout of the document text of {@code viewSnapshot}.
    * The cache must describe that document text. Otherwise the method returns a layout that the cache does not keep for the line.
    * It reports the first such call after each change of the cache text.
+   * A snapshot with the text layout values must have the inputs of the cached layouts, see {@link #checkLayoutInputs}.
    */
   @NotNull DocumentLineLayout getLineLayout(@NotNull EditorViewSnapshot viewSnapshot, int line) {
     checkDisposed();
     if (viewSnapshot.document() != myDocumentText) {
       reportDocumentMismatch();
       return newLineLayout(viewSnapshot, line, false);
+    }
+    if (viewSnapshot.hasTextLayoutValues()) {
+      checkLayoutInputs(viewSnapshot.textLayoutInputs());
     }
     if (line >= myLines.lineCount()) {
       LOG.error(
@@ -170,23 +174,24 @@ final class TextLayoutCache implements Disposable {
   }
 
   /**
-   * Checks that a chunk layout reads the same text layout inputs as the layouts that the cache holds.
+   * Makes {@code inputs} the text layout inputs of the layouts that the cache holds.
    * A change of an input must reset the cache first, see {@link #reset}.
-   * The check reports a missed reset, and it changes no layout.
+   * Other values than the earlier inputs show a missed reset. The cache then drops all its layouts and reports the change,
+   * so a missed reset gives new layouts and not wrong ones.
    */
   void checkLayoutInputs(@NotNull TextLayoutInputs inputs) {
     TextLayoutInputs previousInputs = layoutInputs;
-    layoutInputs = inputs;
-    if (previousInputs == null || previousInputs == inputs) {
+    String mismatch = previousInputs == null || previousInputs == inputs ? null : previousInputs.findMismatch(inputs);
+    if (mismatch == null) {
+      layoutInputs = inputs;
       return;
     }
-    String mismatch = previousInputs.findMismatch(inputs);
-    if (mismatch != null) {
-      EditorView.reportContractViolation(
-        "The text layout inputs changed without a reset of the text layout cache: " + mismatch,
-        new Attachment("editorState.txt", myView.getEditor().dumpState())
-      );
-    }
+    reset(myDocumentText);
+    layoutInputs = inputs;
+    EditorView.reportContractViolation(
+      "The text layout inputs changed without a reset of the text layout cache: " + mismatch,
+      new Attachment("editorState.txt", myView.getEditor().dumpState())
+    );
   }
 
   void invalidateLines(int startLine, int endLine) {
@@ -317,7 +322,6 @@ final class TextLayoutCache implements Disposable {
     int line,
     byte level
   ) {
-    checkLayoutInputs(viewSnapshot.textLayoutInputs());
     EditorImpl editor = myView.getEditor();
     DocumentText document = viewSnapshot.document();
     int lineStartOffset = document.lineStartOffset(line);

@@ -1287,8 +1287,7 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   @NotNull EditorViewSnapshot getSnapshotForTextLayout() {
     while (true) {
       EditorViewSnapshot snapshot = mySnapshot;
-      if (snapshot.metrics() != EditorViewMetrics.UNINITIALIZED &&
-          snapshot.fontResolver() != EditorFontResolver.UNINITIALIZED) {
+      if (snapshot.hasTextLayoutValues()) {
         return snapshot;
       }
       getSnapshotWithMetrics();
