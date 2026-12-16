@@ -127,7 +127,11 @@ final class LineBidiRun {
     return chunks;
   }
 
-  @NotNull LineBidiRun subRun(
+  /**
+   * Returns the part of the run from {@code targetStartOffset} to {@code targetEndOffset}, which must overlap the run.
+   * Both offsets count from the start of the line. {@code cache} must be the cache that gave the line layout of the run.
+   */
+  @NotNull SubRun subRun(
     @NotNull TextLayoutCache cache,
     @NotNull EditorViewSnapshot viewSnapshot,
     int line,
@@ -139,7 +143,7 @@ final class LineBidiRun {
     assert targetEndOffset > getStartOffset();
     int start = Math.max(getStartOffset(), targetStartOffset);
     int end = Math.min(getEndOffset(), targetEndOffset);
-    List<LineChunk> subChunks = new SmartList<>();
+    List<SubChunk> subChunks = new SmartList<>();
     DocumentText document = viewSnapshot.document();
     List<LineChunk> chunks = getChunks(document.chars(), document.lineStartOffset(line));
     for (int i = (start - getStartOffset()) / CHUNK_CHARACTERS, size = chunks.size(); i < size; i++) {
@@ -150,13 +154,13 @@ final class LineBidiRun {
       if (chunk.getStartOffset() >= end) {
         break;
       }
-      LineChunk subChunk = chunk.subChunk(cache, viewSnapshot, line, start, end, getLevel(), quickEvaluationListener);
+      SubChunk subChunk = chunk.subChunk(cache, viewSnapshot, line, start, end, getLevel(), quickEvaluationListener);
       subChunks.add(subChunk);
     }
     int visualColumn = (isRtl() ? end == getEndOffset() : start == getStartOffset())
                        ? getVisualStartLogicalColumn()
                        : viewSnapshot.offsetToLogicalColumn(line, isRtl() ? end : start);
-    return new LineBidiRun(start, end, getLevel(), visualColumn, subChunks);
+    return new SubRun(start, end, getLevel(), visualColumn, subChunks);
   }
 
   private int getChunkCount() {

@@ -18,7 +18,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-class LineChunk {
+/**
+ * A part of the text of a line that the text layout cache lays out on demand, see {@link TextLayoutCache#ensureLayout}.
+ * The cache can drop the fragments of the chunk, and a later use lays out the chunk again.
+ * Not thread-safe.
+ */
+final class LineChunk implements SubChunk {
   /**
    * The fragments in logical order, or null when the chunk is not laid out. The array never changes.
    */
@@ -42,13 +47,8 @@ class LineChunk {
   private short fontFamiliesDescent = -1;
 
   LineChunk(int startOffset, int endOffset) {
-    this(startOffset, endOffset, null);
-  }
-
-  LineChunk(int startOffset, int endOffset, LineFragment @Nullable [] fragments) {
     this.startOffset = startOffset;
     this.endOffset = endOffset;
-    this.fragments = fragments;
   }
 
   int getStartOffset() {
@@ -87,10 +87,6 @@ class LineChunk {
     return descent ? fontFamiliesDescent : fontFamiliesAscent;
   }
 
-  boolean isReal() {
-    return true;
-  }
-
   /**
    * Lays out the chunk, keeps its fragments, and returns the layout.
    * Call it through {@link TextLayoutCache#ensureLayout}, which passes on what the layout found.
@@ -108,7 +104,6 @@ class LineChunk {
     byte level,
     boolean stickyLayout
   ) {
-    assert isReal();
     List<LineFragment> newFragments = new ArrayList<>();
     List<TextFontsKey> unresolvedKeys = new SmartList<>();
     DocumentText document = viewSnapshot.document();
@@ -206,7 +201,12 @@ class LineChunk {
     return new Layout(laidOut, unresolvedKeys);
   }
 
-  @NotNull LineChunk subChunk(
+  /**
+   * Returns the part of the chunk from {@code targetStartOffset} to {@code targetEndOffset}, which must overlap the chunk.
+   * The part of the whole chunk is the chunk itself. Another part is a slice with the sub-fragments of the chunk layout.
+   * With {@code quickEvaluationListener}, a chunk without fragments gives a slice with an approximation instead, and calls the listener.
+   */
+  @NotNull SubChunk subChunk(
     @NotNull TextLayoutCache cache,
     @NotNull EditorViewSnapshot viewSnapshot,
     int line,
@@ -215,7 +215,6 @@ class LineChunk {
     byte level,
     @Nullable Runnable quickEvaluationListener
   ) {
-    assert isReal();
     assert targetStartOffset < getEndOffset();
     assert targetEndOffset > getStartOffset();
     int start = Math.max(getStartOffset(), targetStartOffset);
@@ -225,7 +224,7 @@ class LineChunk {
       int startColumn = viewSnapshot.offsetToLogicalColumn(line, start);
       int endColumn = viewSnapshot.offsetToLogicalColumn(line, end);
       var approximationFragment = new ApproximationFragment(end - start, endColumn - startColumn, viewSnapshot.maxCharWidth());
-      return new SyntheticLineChunk(start, end, new LineFragment[]{approximationFragment});
+      return new ChunkSlice(new LineFragment[]{approximationFragment});
     }
     if (start == getStartOffset() && end == getEndOffset()) {
       return this;
@@ -253,7 +252,7 @@ class LineChunk {
       subFragments[i - firstIndex] = fragment.subFragment(subStart, subEnd);
       offset = fragmentEnd;
     }
-    return new SyntheticLineChunk(start, end, subFragments);
+    return new ChunkSlice(subFragments);
   }
 
   /**

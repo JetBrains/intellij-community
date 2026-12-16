@@ -77,11 +77,11 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
     int lineStartOffset = document.lineStartOffset(line);
     assert !DocumentTextUtil.isInsideSurrogatePair(document, lineStartOffset + startOffset);
     assert !DocumentTextUtil.isInsideSurrogatePair(document, lineStartOffset + endOffset);
-    LineBidiRun[] runs;
+    SubRun[] runs;
     if (startOffset == endOffset) {
-      runs = LineBidiRun.EMPTY_ARRAY;
+      runs = SubRun.EMPTY_ARRAY;
     } else {
-      List<LineBidiRun> runList = new ArrayList<>();
+      List<SubRun> runList = new ArrayList<>();
       for (LineBidiRun run : getRunsInLogicalOrder()) {
         if (run.getEndOffset() <= startOffset) {
           continue;
@@ -89,10 +89,10 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
         if (run.getStartOffset() >= endOffset) {
           break;
         }
-        LineBidiRun subRun = run.subRun(cache, viewSnapshot, line, startOffset, endOffset, quickEvaluationListener);
+        SubRun subRun = run.subRun(cache, viewSnapshot, line, startOffset, endOffset, quickEvaluationListener);
         runList.add(subRun);
       }
-      runs = runList.toArray(LineBidiRun.EMPTY_ARRAY);
+      runs = runList.toArray(SubRun.EMPTY_ARRAY);
     }
     reorderRunsVisually(runs);
     return new VisualOrderIterator(cache, viewSnapshot, line, startOffset, startVisualColumn, startX, runs);
@@ -153,13 +153,13 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
   }
 
   // runs are supposed to be in logical order initially
-  private static void reorderRunsVisually(LineBidiRun @NotNull [] bidiRuns) {
+  private static void reorderRunsVisually(SubRun @NotNull [] bidiRuns) {
     if (bidiRuns.length <= 1) {
       return;
     }
     byte[] levels = new byte[bidiRuns.length];
     for (int i = 0; i < bidiRuns.length; i++) {
-      levels[i] = bidiRuns[i].getLevel();
+      levels[i] = bidiRuns[i].level();
     }
     Bidi.reorderVisually(levels, 0, bidiRuns, 0, levels.length);
   }

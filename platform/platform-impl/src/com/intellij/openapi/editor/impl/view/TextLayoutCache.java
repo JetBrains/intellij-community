@@ -136,7 +136,7 @@ final class TextLayoutCache implements Disposable {
    * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
    * The array never changes, so the caller can keep reading it after the cache drops the layout of the chunk.
    * The caller must not write to it.
-   * The call counts as a use of a real chunk. Over its chunk limit, the cache drops the fragments of the least recently used chunk.
+   * The call counts as a use of the chunk. Over its chunk limit, the cache drops the fragments of the least recently used chunk.
    * A cache of the sticky lines panel lays out the chunk as a sticky layout, see the constructor.
    */
   LineFragment[] ensureLayout(
@@ -145,9 +145,7 @@ final class TextLayoutCache implements Disposable {
     int line,
     byte level
   ) {
-    if (chunk.isReal()) {
-      onChunkAccess(chunk);
-    }
+    onChunkAccess(chunk);
     LineFragment[] known = chunk.getFragments();
     if (known != null) {
       return known;
