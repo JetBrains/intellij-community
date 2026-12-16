@@ -31,6 +31,7 @@
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options"/>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support"/>
     <module name="intellij.kotlin.jps.util.runtime"/>
     <module name="intellij.libraries.kotlinc.kotlin.script.runtime"/>
     <module name="intellij.libraries.kotlinc.kotlin.scripting.common"/>
@@ -156,6 +157,9 @@
 
     <projectService serviceInterface="org.jetbrains.kotlin.scripting.definitions.ScriptConfigurationsProvider"
                     serviceImplementation="org.jetbrains.kotlin.idea.core.script.configurations.ScriptConfigurationsProviderImpl"/>
+
+    <applicationService serviceInterface="org.jetbrains.kotlin.analysis.api.platform.scripting.KotlinScriptAnalysisConfigurationProvider"
+                        serviceImplementation="org.jetbrains.kotlin.idea.core.script.definitions.KotlinScriptAnalysisConfigurationProviderImpl"/>
 
     <projectService serviceInterface="org.jetbrains.kotlin.scripting.resolve.ScriptReportSink"
                     serviceImplementation="org.jetbrains.kotlin.idea.core.script.notifications.KotlinScriptingReportsSink"/>
