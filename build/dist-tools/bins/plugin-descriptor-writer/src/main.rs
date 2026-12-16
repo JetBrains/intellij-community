@@ -78,7 +78,6 @@ use anyhow::{Context, Result, anyhow, bail};
 use appinfo::{descriptorxml, format_major_release_date};
 use jarpack::Jar;
 
-use crate::stamps::CompatibleBuildRange;
 use crate::structural::{Cache, ContentRequest};
 
 fn main() -> ExitCode {
@@ -169,9 +168,6 @@ struct PluginRequest {
     output: PathBuf,
     main_module: String,
     source: DescriptorSource,
-    build_number_file: PathBuf,
-    /// The since and until range of the descriptor. The rule states it, so no product fact selects it.
-    compatible_build_range: CompatibleBuildRange,
     /// The facts of a retained `product-descriptor`. `None` for a plugin that drops the element.
     retained_product: Option<RetainedProduct>,
     embeds_content: bool,
@@ -191,22 +187,25 @@ struct PluginRequest {
     plugin_descriptors_in_jar: BTreeMap<String, Vec<PathBuf>>,
     /// The raw text patch of the layout as marker-table rows, in the order it applies them.
     markers: Vec<String>,
-    /// What the layout appends to the IDE build version. Empty for a layout that stamps the version unchanged.
-    version_suffix: String,
     /// When set, receives the final descriptor after one more [`descriptorxml`] round trip. That is the form that the
     /// plugin classpath record embeds (`generatePluginClassPathFromOrderedAssets` of `orderedAssets.kt`).
     reserialized_output: Option<PathBuf>,
 }
 
-/// What the stamps of a retained `product-descriptor` read besides the build number. Only
-/// `--retain-product-descriptor=true` states it.
+/// What the stamps of a retained `product-descriptor` read. Only `--retain-product-descriptor=true` states it.
 ///
-/// A distribution that Bazel builds reads no application info here. So one descriptor serves every product, and no
-/// product is in the configuration of the leaf. See [`retained_product_stamps`].
+/// A distribution that Bazel builds reads no application info and no installer stamp here. So one descriptor serves
+/// every product and every installer build, and no product is in the configuration of the leaf. See
+/// [`retained_product_stamps`].
 #[derive(Debug, PartialEq, Eq)]
 struct RetainedProduct {
     /// The pinned build date, which is the release date.
     build_date_seconds: i64,
+    /// `build.txt`, whose baseline names the release version. The `ide_build_number` flag does not reach it.
+    build_number_file: PathBuf,
+    /// Whether the build states no `ide_build_number`: the rule decides it from the flag, and the file of the flag is
+    /// no input.
+    eap: bool,
 }
 
 /// The source of the plugin descriptor: a declared file, or an entry of a declared jar.
@@ -239,11 +238,8 @@ fn reserialize(content: &str) -> Result<String> {
 /// The counterpart of `applyPluginDescriptorPatch` (`PluginXmlPatcher.kt`), the body that the assembly runs. The plan drives it
 /// instead of the product layout.
 fn patch(parsed: &PluginRequest) -> Result<String> {
-    let build_number = read_text(&parsed.build_number_file)?.trim().to_owned();
-    let plugin_version = stamps::plugin_build_number(&build_number)? + &parsed.version_suffix;
-    let (since_build, until_build) = stamps::compatible_platform_version_range(parsed.compatible_build_range, &build_number);
     let product_stamps = match &parsed.retained_product {
-        Some(product) => Some(retained_product_stamps(&build_number, product)?),
+        Some(product) => Some(retained_product_stamps(product)?),
         None => None,
     };
 
@@ -260,9 +256,6 @@ fn patch(parsed: &PluginRequest) -> Result<String> {
     stamps::apply(
         &mut element,
         &stamps::Request {
-            version: plugin_version,
-            since_build,
-            until_build,
             product_descriptor: product_stamps,
         },
     );
@@ -288,15 +281,16 @@ fn patch(parsed: &PluginRequest) -> Result<String> {
 
 /// The stamps of a retained `product-descriptor` in a distribution that Bazel builds.
 ///
-/// The release date is the pinned build date, the release version comes from the baseline of the build number, and
-/// `eap` is set for a `.SNAPSHOT` build number. A bundled plugin is released with its product, so production stamps
-/// the facts of the product here. Every product of such a distribution has the same facts, so the writer derives them
-/// from what every leaf reads.
-fn retained_product_stamps(build_number: &str, product: &RetainedProduct) -> Result<stamps::ProductDescriptorStamps> {
+/// The release date is the pinned build date, the release version comes from the baseline of `build.txt`, and `eap`
+/// is the one the rule states. A bundled plugin is released with its product, so production stamps the facts of the
+/// product here. Every product of such a distribution has the same facts, so the writer derives them from what every
+/// leaf reads.
+fn retained_product_stamps(product: &RetainedProduct) -> Result<stamps::ProductDescriptorStamps> {
+    let build_number = read_text(&product.build_number_file)?;
     Ok(stamps::ProductDescriptorStamps {
         release_date: format_major_release_date(None, product.build_date_seconds)?,
-        release_version: stamps::release_version_for_licensing(build_number)?,
-        is_eap: stamps::is_eap(build_number),
+        release_version: stamps::release_version_for_licensing(build_number.trim())?,
+        is_eap: product.eap,
     })
 }
 
@@ -319,10 +313,8 @@ fn parse_plugin_request(mut options: cli::Options) -> Result<PluginRequest> {
         (Some(source), None) if !source.is_empty() => DescriptorSource::File(source.into()),
         (_, None) => bail!("--source is required"),
     };
-    let build_number_file = options.require("--build-number-file")?.into();
-    let compatible_build_range = parse_compatible_build_range(&options.require("--compatible-build-range")?)?;
-    // Only a retained `product-descriptor` reads the build date. The rule states it for no other plugin, so the option
-    // of another request stays unknown and fails at `finish`.
+    // Only a retained `product-descriptor` reads the build date, `build.txt` and the EAP flag. The rule states them for
+    // no other plugin, so the options of another request stay unknown and fail at `finish`.
     let retained_product = if boolean_option(&mut options, "--retain-product-descriptor", false)? {
         Some(parse_retained_product(&mut options)?)
     } else {
@@ -340,8 +332,6 @@ fn parse_plugin_request(mut options: cli::Options) -> Result<PluginRequest> {
         output,
         main_module,
         source,
-        build_number_file,
-        compatible_build_range,
         retained_product,
         embeds_content: boolean_option(&mut options, "--embed-content-modules", true)?,
         reserialize_before_content_embedding: boolean_option(&mut options, "--reserialize-before-content-embedding", false)?,
@@ -351,32 +341,26 @@ fn parse_plugin_request(mut options: cli::Options) -> Result<PluginRequest> {
         plugin_descriptors,
         plugin_descriptors_in_jar,
         markers: options.take_all("--marker")?,
-        version_suffix: options.take("--version-suffix")?.unwrap_or_default(),
         reserialized_output: non_empty_path(&mut options, "--reserialized-output")?,
     };
     options.finish()?;
     Ok(request)
 }
 
-/// Reads the range that the rule states. A distribution that Bazel builds stamps `NEWER_WITH_SAME_BASELINE`, and a
-/// layout with an exact version stamps `EXACT`. No rule states `RESTRICTED_TO_SAME_RELEASE`, so it is refused like an
-/// unknown name.
-pub(crate) fn parse_compatible_build_range(value: &str) -> Result<CompatibleBuildRange> {
-    match value {
-        "EXACT" => Ok(CompatibleBuildRange::Exact),
-        "NEWER_WITH_SAME_BASELINE" => Ok(CompatibleBuildRange::NewerWithSameBaseline),
-        other => bail!("the compatible build range '{other}' is not supported, only EXACT and NEWER_WITH_SAME_BASELINE are"),
-    }
-}
-
-/// Reads the option of a retained `product-descriptor`. The rule states the pinned build date, so a request without it
-/// is one that the rule cannot state.
+/// Reads the options of a retained `product-descriptor`. The rule states all three, so a request without one is one
+/// that the rule cannot state.
 fn parse_retained_product(options: &mut cli::Options) -> Result<RetainedProduct> {
     let build_date_seconds = options.require("--build-date-seconds")?;
     let Ok(build_date_seconds) = build_date_seconds.parse::<i64>() else {
         bail!("--build-date-seconds is not a number of seconds: '{build_date_seconds}'");
     };
-    Ok(RetainedProduct { build_date_seconds })
+    let build_number_file = options.require("--build-number-file")?.into();
+    let eap = parse_boolean_strict(&options.require("--eap")?)?;
+    Ok(RetainedProduct {
+        build_date_seconds,
+        build_number_file,
+        eap,
+    })
 }
 
 /// Reads an optional path option. The rules never write an empty value, so this function refuses one.

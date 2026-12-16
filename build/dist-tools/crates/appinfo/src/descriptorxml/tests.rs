@@ -8,7 +8,7 @@
 //! composed distribution against a baseline. These cases name the rule of each byte, so a failure names the rule and
 //! not a plugin.
 
-use super::{Attribute, Element, Node, read, write};
+use super::{Attribute, Element, Node, read, read_written, write};
 
 fn round_trip(source: &str) -> String {
     write(&read(source).unwrap_or_else(|error| panic!("read {source:?}: {error:#}")))
@@ -266,4 +266,29 @@ fn an_unbound_attribute_prefix_is_declared_before_the_attribute() {
         write(&root),
         "<idea-plugin>\n  <plain a=\"1\" xmlns:p=\"urn:p\" p:attr=\"2\" />\n</idea-plugin>"
     );
+}
+
+/// `read_written` keeps each CDATA section of a written descriptor, so a second write gives the same bytes. A run that
+/// mixes text and CDATA stays one text node, as `read` gives it.
+#[test]
+fn read_written_keeps_the_cdata_of_a_written_descriptor() {
+    let mut root =
+        read("<idea-plugin><id>a</id><description>x</description><content><module name=\"m\">y</module></content></idea-plugin>").unwrap();
+    let index = root.child_index("description").unwrap();
+    let Node::Element(description) = &mut root.children[index] else {
+        unreachable!("the index points at an element")
+    };
+    description.set_cdata("<b>x &amp; y</b>".to_owned());
+    let written = write(&root);
+    assert!(
+        written.contains("<description><![CDATA[<b>x &amp; y</b>]]></description>"),
+        "{written}"
+    );
+    assert_eq!(write(&read_written(&written).unwrap()), written);
+    assert_ne!(write(&read(&written).unwrap()), written);
+
+    let mixed = read_written("<a>t <![CDATA[<b>]]></a>").unwrap();
+    assert_eq!(mixed.children, vec![Node::Text("t <b>".to_owned())]);
+    let cdata = read_written("<a>\n  <![CDATA[<b>]]>\n</a>").unwrap();
+    assert_eq!(cdata.children, vec![Node::CData("\n  <b>\n".to_owned())]);
 }

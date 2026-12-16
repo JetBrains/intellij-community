@@ -1,0 +1,156 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+
+//! The stamps of a published plugin. The assembly computes the scalars with `computePluginBuildNumber` and
+//! `getCompatiblePlatformVersionRange`, and every `want` of a descriptor is the text that `doPatchPluginXml` produced.
+
+use super::{CompatibleBuildRange, compatible_platform_version_range, plugin_build_number, stamp_version_and_range};
+use crate::descriptorxml::{read, write};
+
+#[test]
+fn the_plugin_build_number() {
+    for (name, build_number, want) in [
+        (
+            "a snapshot takes the fixed number and a nightly zero",
+            "263.SNAPSHOT",
+            "263.99999999.0",
+        ),
+        ("a three-segment snapshot needs no zero", "263.100.SNAPSHOT", "263.100.99999999"),
+        ("a released number is unchanged", "263.100.5", "263.100.5"),
+        ("a two-segment number takes a zero", "263.100", "263.100.0"),
+    ] {
+        assert_eq!(plugin_build_number(build_number).unwrap(), want, "{name}");
+    }
+}
+
+/// The platform checks the result against Semantic Versioning and fails when it does not match
+/// (`SnapshotBuildNumber.kt`). This check prevents a build number that reaches a jar unchecked.
+#[test]
+fn a_build_number_that_is_not_semantic_fails() {
+    for build_number in ["263.x.1", "abc", "263..1"] {
+        assert!(plugin_build_number(build_number).is_err(), "{build_number} must be refused");
+    }
+}
+
+#[test]
+fn the_compatible_platform_version_range() {
+    for (name, range, build_number, since, until) in [
+        (
+            "exact pins both ends",
+            CompatibleBuildRange::Exact,
+            "263.100.5",
+            "263.100.5",
+            "263.100.5",
+        ),
+        (
+            "newer over two segments keeps both in since",
+            CompatibleBuildRange::NewerWithSameBaseline,
+            "263.100",
+            "263.100",
+            "263.*",
+        ),
+        (
+            "newer with the same baseline stars the baseline",
+            CompatibleBuildRange::NewerWithSameBaseline,
+            "263.100.5",
+            "263.100",
+            "263.*",
+        ),
+        (
+            "a build number of another shape pins both ends",
+            CompatibleBuildRange::NewerWithSameBaseline,
+            "263.SNAPSHOT",
+            "263.SNAPSHOT",
+            "263.SNAPSHOT",
+        ),
+    ] {
+        assert_eq!(
+            compatible_platform_version_range(range, build_number),
+            (since.to_owned(), until.to_owned()),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_range_name_is_read_strictly() {
+    assert_eq!(CompatibleBuildRange::parse("EXACT").unwrap(), CompatibleBuildRange::Exact);
+    assert_eq!(
+        CompatibleBuildRange::parse("NEWER_WITH_SAME_BASELINE").unwrap(),
+        CompatibleBuildRange::NewerWithSameBaseline
+    );
+    let refused = CompatibleBuildRange::parse("RESTRICTED_TO_SAME_RELEASE");
+    assert!(refused.is_err(), "{refused:?}");
+}
+
+fn stamp(source: &str, build_number: &str, suffix: &str, range: CompatibleBuildRange) -> String {
+    let mut element = read(source).unwrap_or_else(|error| panic!("read: {error:#}"));
+    stamp_version_and_range(&mut element, build_number, suffix, range).unwrap_or_else(|error| panic!("stamp: {error:#}"));
+    write(&element)
+}
+
+/// The order of the two created elements is the part a reader cannot guess. `idea-version` is created first and
+/// `version` second, and both go **after the anchor**. So the second one pushes the first one along.
+#[test]
+fn the_stamps_match_the_platform() {
+    let newer = CompatibleBuildRange::NewerWithSameBaseline;
+    for (name, source, want) in [
+        (
+            "with no anchor both created elements go to the front",
+            "<idea-plugin><depends>x</depends></idea-plugin>",
+            "<idea-plugin>\n  <version>263.100.5</version>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n  <depends>x</depends>\n</idea-plugin>",
+        ),
+        (
+            "id is the first anchor",
+            "<idea-plugin><id>a</id><depends>x</depends></idea-plugin>",
+            "<idea-plugin>\n  <id>a</id>\n  <version>263.100.5</version>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n  <depends>x</depends>\n</idea-plugin>",
+        ),
+        (
+            "name is the anchor when there is no id",
+            "<idea-plugin><name>N</name><depends>x</depends></idea-plugin>",
+            "<idea-plugin>\n  <name>N</name>\n  <version>263.100.5</version>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n  <depends>x</depends>\n</idea-plugin>",
+        ),
+        (
+            "id wins over name whatever the document order was",
+            "<idea-plugin><name>N</name><id>a</id></idea-plugin>",
+            "<idea-plugin>\n  <name>N</name>\n  <id>a</id>\n  <version>263.100.5</version>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n</idea-plugin>",
+        ),
+        (
+            "a prefixed id is not an anchor",
+            "<idea-plugin xmlns:xi=\"http://www.w3.org/2001/XInclude\"><xi:id>a</xi:id><depends>x</depends></idea-plugin>",
+            "<idea-plugin xmlns:xi=\"http://www.w3.org/2001/XInclude\">\n  <version>263.100.5</version>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n  <xi:id>a</xi:id>\n  <depends>x</depends>\n</idea-plugin>",
+        ),
+        (
+            "an existing idea-version keeps its position and its other attributes",
+            "<idea-plugin><id>a</id><idea-version since-build=\"1\" other=\"k\"/></idea-plugin>",
+            "<idea-plugin>\n  <id>a</id>\n  <version>263.100.5</version>\n  <idea-version since-build=\"263.100\" other=\"k\" until-build=\"263.*\" />\n</idea-plugin>",
+        ),
+        (
+            "an existing version keeps its position and takes the new text",
+            "<idea-plugin><id>a</id><version>9.9</version></idea-plugin>",
+            "<idea-plugin>\n  <id>a</id>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n  <version>263.100.5</version>\n</idea-plugin>",
+        ),
+    ] {
+        assert_eq!(stamp(source, "263.100.5", "", newer), want, "{name}");
+    }
+}
+
+#[test]
+fn the_suffix_follows_the_version_and_an_exact_range_pins_both_ends() {
+    assert_eq!(
+        stamp(
+            "<idea-plugin><id>a</id></idea-plugin>",
+            "263.SNAPSHOT",
+            "-linux-x86_64",
+            CompatibleBuildRange::Exact
+        ),
+        "<idea-plugin>\n  <id>a</id>\n  <version>263.99999999.0-linux-x86_64</version>\n  <idea-version since-build=\"263.SNAPSHOT\" until-build=\"263.SNAPSHOT\" />\n</idea-plugin>"
+    );
+}
+
+#[test]
+fn a_build_number_that_is_not_semantic_stamps_nothing() {
+    let mut element = read("<idea-plugin><id>a</id></idea-plugin>").unwrap();
+    let refused = stamp_version_and_range(&mut element, "263.x.1", "", CompatibleBuildRange::Exact);
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(write(&element), "<idea-plugin>\n  <id>a</id>\n</idea-plugin>");
+}

@@ -11,6 +11,7 @@ load(
     ":dist_plugin_descriptor.bzl",
     "DistPluginClasspathDescriptorInfo",
     "DistPluginDescriptorInfo",
+    "DistPublishStampsInfo",
     "dist_plugin_descriptor",
     "dist_plugin_descriptor_group",
     "dist_plugin_descriptor_target_name",
@@ -441,26 +442,66 @@ _mode_test = analysistest.make(
     config_settings = {_STAMP_CLASS_FLAG: "frontend"},
 )
 
-_FORCE_EXACT_BUILD_COMPATIBILITY = str(Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_force_exact_build_compatibility"))
+_BUILD_SETTINGS = "//platform/build-scripts/bazel-rules/ij-ide-build-settings:"
 
-def _build_range_test_impl(ctx):
-    """The leaf states the range of the build number, and `EXACT` with `ij_plugin_force_exact_build_compatibility`."""
+def _stamp_free_test_impl(ctx):
+    """The leaf reads no installer stamp: no build number, no range, and no `no-remote-cache`."""
     env = analysistest.begin(ctx)
     declaration = analysistest.target_under_test(env)[DistPluginDescriptorInfo]._declaration
-    ranges = [value for flag, value in declaration.actions[0].parameters if flag == "--compatible-build-range"]
-    asserts.equals(env, [ctx.attr.expected_range], ranges)
+    action = declaration.actions[0]
+    flags = [flag for flag, _ in action.parameters]
+    for flag in ["--build-number-file", "--compatible-build-range", "--version-suffix", "--eap"]:
+        asserts.false(env, flag in flags, "the leaf states %s" % flag)
+    asserts.equals(env, [], [file.basename for file in action.inputs if file.basename == "build.txt"])
+    asserts.equals(env, {}, action.execution_requirements)
     return analysistest.end(env)
 
-_build_range_test = analysistest.make(
-    _build_range_test_impl,
-    attrs = {"expected_range": attr.string(mandatory = True)},
+_stamp_free_test = analysistest.make(_stamp_free_test_impl)
+
+# Every flag of an installer build. The leaf keeps the action of a build without them.
+_installer_stamp_free_test = analysistest.make(
+    _stamp_free_test_impl,
+    config_settings = {
+        str(Label(_BUILD_SETTINGS + "ide_build_number")): "271.4478.5",
+        str(Label(_BUILD_SETTINGS + "ide_build_date_in_seconds")): "1798761600",
+        str(Label(_BUILD_SETTINGS + "ide_git_revision")): "0123456789abcdef0123456789abcdef01234567",
+        str(Label(_BUILD_SETTINGS + "ide_plugin_repository_artifacts_url")): "https://example.invalid/repository",
+        str(Label(_BUILD_SETTINGS + "ij_plugin_force_exact_build_compatibility")): True,
+    },
 )
 
-_exact_build_range_test = analysistest.make(
-    _build_range_test_impl,
-    attrs = {"expected_range": attr.string(mandatory = True)},
-    config_settings = {_FORCE_EXACT_BUILD_COMPATIBILITY: True},
+def _publish_stamps_test_impl(ctx):
+    """The leaf gives the facts of the published zip: the stated suffix, and the stated range, else `EXACT` for an exact version.
+
+    The facts read no flag, so an installer build gives the same ones.
+    """
+    env = analysistest.begin(ctx)
+    stamps = analysistest.target_under_test(env)[DistPluginDescriptorInfo].publish_stamps
+    asserts.equals(env, ctx.attr.expected_version_suffix, stamps.version_suffix)
+    asserts.equals(env, ctx.attr.expected_range, stamps.compatible_build_range)
+    return analysistest.end(env)
+
+_PUBLISH_STAMPS_ATTRS = {
+    "expected_range": attr.string(),
+    "expected_version_suffix": attr.string(),
+}
+
+_publish_stamps_test = analysistest.make(_publish_stamps_test_impl, attrs = _PUBLISH_STAMPS_ATTRS)
+
+_installer_publish_stamps_test = analysistest.make(
+    _publish_stamps_test_impl,
+    attrs = _PUBLISH_STAMPS_ATTRS,
+    config_settings = {str(Label(_BUILD_SETTINGS + "ij_plugin_force_exact_build_compatibility")): True},
 )
+
+def _component_publish_stamps_test_impl(ctx):
+    """A plugin component returns the `DistPublishStampsInfo` of its leaf."""
+    env = analysistest.begin(ctx)
+    stamps = analysistest.target_under_test(env)[DistPublishStampsInfo]
+    asserts.equals(env, ("", ""), (stamps.version_suffix, stamps.compatible_build_range))
+    return analysistest.end(env)
+
+_component_publish_stamps_test = analysistest.make(_component_publish_stamps_test_impl)
 
 def _classpath_descriptor_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -619,6 +660,22 @@ def dev_plugin_test_suite(name):
     descriptor = ":" + dist_plugin_descriptor_target_name(_MAIN_MODULE)
     modules = {":" + owner: _MAIN_MODULE, ":" + split: _SPLIT_MODULE}
 
+    # A published plugin with a suffix and an exact version, and one whose stated range wins over its exact version.
+    exact_main_module = "test.dev.plugin.exact"
+    dist_plugin_descriptor(
+        main_module = exact_main_module,
+        descriptor = ":" + source,
+        version_suffix = "-IJ",
+        exact_version = True,
+    )
+    stated_main_module = "test.dev.plugin.stated"
+    dist_plugin_descriptor(
+        main_module = stated_main_module,
+        descriptor = ":" + source,
+        compatible_build_range = "NEWER_WITH_SAME_BASELINE",
+        exact_version = True,
+    )
+
     classpath_main_module = "test.dev.plugin.classpath"
     dist_plugin_descriptor(
         main_module = classpath_main_module,
@@ -687,10 +744,20 @@ def dev_plugin_test_suite(name):
         executables = ["bin/*.sh", "helpers/{nested/**,none}"],
     )
     tests = []
-    tests.append(name + "_build_range_test")
-    _build_range_test(name = tests[-1], target_under_test = descriptor, expected_range = "NEWER_WITH_SAME_BASELINE")
-    tests.append(name + "_exact_build_range_test")
-    _exact_build_range_test(name = tests[-1], target_under_test = descriptor, expected_range = "EXACT")
+    tests.append(name + "_stamp_free_test")
+    _stamp_free_test(name = tests[-1], target_under_test = descriptor)
+    tests.append(name + "_installer_stamp_free_test")
+    _installer_stamp_free_test(name = tests[-1], target_under_test = descriptor)
+    for test_name, target, suffix, expected_range in [
+        ("plain", descriptor, "", ""),
+        ("exact", ":" + dist_plugin_descriptor_target_name(exact_main_module), "-IJ", "EXACT"),
+        ("stated", ":" + dist_plugin_descriptor_target_name(stated_main_module), "", "NEWER_WITH_SAME_BASELINE"),
+    ]:
+        for prefix, test_rule in [("", _publish_stamps_test), ("installer_", _installer_publish_stamps_test)]:
+            tests.append("%s_%s%s_publish_stamps_test" % (name, prefix, test_name))
+            test_rule(name = tests[-1], target_under_test = target, expected_version_suffix = suffix, expected_range = expected_range)
+    tests.append(name + "_component_publish_stamps_test")
+    _component_publish_stamps_test(name = tests[-1], target_under_test = ":" + component)
     for mode, test_rule in [
         ("frontend", _classpath_descriptor_frontend_test),
         ("monolith", _classpath_descriptor_monolith_test),

@@ -3,13 +3,13 @@
 use std::path::{Path, PathBuf};
 
 use pluginlayout::{Layout, Loading, Placement};
-use testkit::{TempDir, read_text, require_absent, require_error};
+use testkit::{TempDir, read_text, require_absent};
 
 use super::*;
-use crate::test_support::{build_number_file, descriptor_jar, lines, mode_request, path_string, require_refused_request, run_request};
+use crate::test_support::{descriptor_jar, lines, mode_request, path_string, require_refused_request, run_request};
 
 /// The request of the vagrant plugin: one content module with `packed_deps`, two without.
-const REQUEST: [&str; 10] = [
+const REQUEST: [&str; 8] = [
     "--bound-modules",
     "--out=out/vagrant.plugin.xml",
     "--layout=out/vagrant.layout.json",
@@ -18,8 +18,6 @@ const REQUEST: [&str; 10] = [
     "--content-module=intellij.vagrant.legacy=bazel-out/legacy.jar",
     "--content-module=intellij.vagrant.core=bazel-out/core.jar",
     "--content-module-with-packed-deps=intellij.vagrant.remoteRun",
-    "--build-number-file=build.txt",
-    "--compatible-build-range=NEWER_WITH_SAME_BASELINE",
 ];
 
 fn parsed(request: &[&str]) -> BoundRequest {
@@ -59,8 +57,6 @@ fn the_whole_request_is_read() {
                 module("intellij.vagrant.legacy", "bazel-out/legacy.jar", false),
                 module("intellij.vagrant.core", "bazel-out/core.jar", false),
             ],
-            build_number_file: PathBuf::from("build.txt"),
-            compatible_build_range: CompatibleBuildRange::NewerWithSameBaseline,
         }
     );
 }
@@ -73,12 +69,9 @@ fn a_request_without_content_modules_is_read() {
         "--reserialized-output=c.xml",
         "--layout=l.json",
         "--descriptor-module=intellij.cron=cron.jar",
-        "--build-number-file=build.txt",
-        "--compatible-build-range=EXACT",
     ]);
     assert_eq!(request.content_modules, Vec::new());
     assert_eq!(request.reserialized_output, Some(PathBuf::from("c.xml")));
-    assert_eq!(request.compatible_build_range, CompatibleBuildRange::Exact);
 }
 
 #[test]
@@ -87,9 +80,8 @@ fn a_request_the_bridge_cannot_state_is_refused() {
     let descriptor_bound = changed("", &["--content-module=intellij.vagrant=other.jar"]);
     let unknown_packed = changed("", &["--content-module-with-packed-deps=intellij.vagrant.absent"]);
     let packed_twice = changed("", &["--content-module-with-packed-deps=intellij.vagrant.remoteRun"]);
-    let no_file = changed("--build-number-file", &[]);
-    let no_range = changed("--compatible-build-range", &[]);
-    let restricted = changed("--compatible-build-range", &["--compatible-build-range=RESTRICTED_TO_SAME_RELEASE"]);
+    let build_number = changed("", &["--build-number-file=build.txt"]);
+    let range = changed("", &["--compatible-build-range=EXACT"]);
     let old_stamp = changed("", &["--since-build=263.1"]);
     let no_jar = changed("--descriptor-module", &["--descriptor-module=intellij.vagrant="]);
     let slash = changed("--descriptor-module", &["--descriptor-module=intellij/vagrant=v.jar"]);
@@ -113,13 +105,8 @@ fn a_request_the_bridge_cannot_state_is_refused() {
             "names 'intellij.vagrant.absent', which no --content-module binds",
         ),
         ("packed deps twice", &packed_twice, "names 'intellij.vagrant.remoteRun' twice"),
-        ("no build number file", &no_file, "--build-number-file is required"),
-        ("no range", &no_range, "--compatible-build-range is required"),
-        (
-            "a range no rule states",
-            &restricted,
-            "'RESTRICTED_TO_SAME_RELEASE' is not supported",
-        ),
+        ("a build number", &build_number, "unknown option: --build-number-file"),
+        ("a range", &range, "unknown option: --compatible-build-range"),
         ("a stamp of the ij_plugin rule", &old_stamp, "unknown option: --since-build"),
         ("a binding without a jar", &no_jar, "is '<module>=<jar>'"),
         ("a module name with a slash", &slash, "is not a module name"),
@@ -134,30 +121,6 @@ fn a_request_the_bridge_cannot_state_is_refused() {
         let values: Vec<&str> = request.iter().map(String::as_str).collect();
         require_refused_request(name, &values, parse, want);
     }
-}
-
-#[test]
-fn the_stamps_are_those_of_the_plugin_mode() {
-    let mut request = parsed(&REQUEST);
-    let stamps = |version: &str, since: &str, until: &str| Stamps {
-        version: version.to_owned(),
-        since_build: since.to_owned(),
-        until_build: until.to_owned(),
-    };
-    assert_eq!(
-        resolve_stamps(&request, "263.SNAPSHOT").expect("resolves"),
-        stamps("263.99999999.0", "263.SNAPSHOT", "263.SNAPSHOT")
-    );
-    assert_eq!(
-        resolve_stamps(&request, "263.1234.5").expect("resolves"),
-        stamps("263.1234.5", "263.1234", "263.*")
-    );
-    request.compatible_build_range = CompatibleBuildRange::Exact;
-    assert_eq!(
-        resolve_stamps(&request, "263.1234.5").expect("resolves"),
-        stamps("263.1234.5", "263.1234.5", "263.1234.5")
-    );
-    require_error(resolve_stamps(&request, "abc"), "is expected to match the Semantic Versioning");
 }
 
 fn element(name: &str, loading: Loading) -> ContentElement {
@@ -319,7 +282,6 @@ impl Fixture {
                 r#"<idea-plugin package="com.vagrant.remote"><dependencies/></idea-plugin>"#,
             )],
         );
-        build_number_file(dir, "263.100.5");
         fixture
     }
 
@@ -339,8 +301,6 @@ impl Fixture {
             format!("--content-module=intellij.vagrant.legacy={}", path("legacy.jar")),
             format!("--content-module=intellij.vagrant.core={}", path("core.jar")),
             "--content-module-with-packed-deps=intellij.vagrant.remoteRun".to_owned(),
-            format!("--build-number-file={}", path("build.txt")),
-            "--compatible-build-range=NEWER_WITH_SAME_BASELINE".to_owned(),
         ]
     }
 
@@ -351,8 +311,6 @@ impl Fixture {
             format!("--out={output}"),
             "--main-module=intellij.vagrant".to_owned(),
             format!("--source-in-jar=META-INF/plugin.xml={}", path("vagrant.jar")),
-            format!("--build-number-file={}", path("build.txt")),
-            "--compatible-build-range=NEWER_WITH_SAME_BASELINE".to_owned(),
             "--separate-jar=intellij.vagrant.core".to_owned(),
             "--separate-jar=intellij.vagrant.remoteRun".to_owned(),
             format!("--plugin-descriptor-in-jar=META-INF/extra.xml={}", path("vagrant.jar")),
@@ -379,8 +337,8 @@ fn the_descriptor_has_the_bytes_of_the_plugin_mode() {
     assert_eq!(fixture.run(&fixture.plugin_mode_request(&expected)), 0);
     let descriptor = read_text(fixture.path("out/vagrant.plugin.xml"));
     assert_eq!(descriptor, read_text(&expected));
-    assert!(descriptor.contains("<version>263.100.5</version>"), "{descriptor}");
-    assert!(descriptor.contains(r#"since-build="263.100" until-build="263.*""#), "{descriptor}");
+    assert!(!descriptor.contains("<version>"), "{descriptor}");
+    assert!(!descriptor.contains("idea-version"), "{descriptor}");
     assert!(!descriptor.contains("product-descriptor"), "{descriptor}");
     assert!(
         descriptor.contains(r#"package="com.vagrant.remote" separate-jar="true""#),

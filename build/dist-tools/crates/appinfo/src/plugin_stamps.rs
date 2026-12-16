@@ -1,6 +1,20 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
+//! The version and the since and until range of a published plugin.
+//!
+//! This is the part of `doPatchPluginXml`
+//! (`community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/PluginXmlPatcher.kt`) that reads the build
+//! number. A bundled plugin states no stamp, because the run time gives it the build number of the IDE and checks no
+//! range. So only the tool that writes a published plugin zip stamps the main jar.
+//!
+//! The **position** of a created element is data, not a detail. `getOrCreateTopElement` puts a new element straight
+//! after the first of `id` or `name`, and at position 0 when the descriptor states neither
+//! (`PluginXmlPatcher.kt:296-315`). `idea-version` is created first and `version` second, so the bytes state `version`
+//! before `idea-version`.
+
 use anyhow::{Result, bail};
+
+use crate::descriptorxml::{Element, Node};
 
 /// `SnapshotBuildNumber.SNAPSHOT_SUFFIX`
 /// (`community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/SnapshotBuildNumber.kt:21`).
@@ -16,11 +30,22 @@ const SNAPSHOT_VERSION_SEGMENT: &str = "99999999";
 /// that Bazel builds stamps no `RESTRICTED_TO_SAME_RELEASE`, because the rule states the range of every plugin. So both
 /// are absent here and not ported as unreachable values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CompatibleBuildRange {
+pub enum CompatibleBuildRange {
     /// The plugin is compatible with this build number alone.
     Exact,
     /// The plugin is compatible with the newer builds of the same baseline.
     NewerWithSameBaseline,
+}
+
+impl CompatibleBuildRange {
+    /// Reads the name of the range. No rule states `RESTRICTED_TO_SAME_RELEASE`, so it is refused like an unknown name.
+    pub fn parse(value: &str) -> Result<Self> {
+        match value {
+            "EXACT" => Ok(Self::Exact),
+            "NEWER_WITH_SAME_BASELINE" => Ok(Self::NewerWithSameBaseline),
+            other => bail!("the compatible build range '{other}' is not supported, only EXACT and NEWER_WITH_SAME_BASELINE are"),
+        }
+    }
 }
 
 /// `computePluginBuildNumber` (`community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/SnapshotBuildNumber.kt`).
@@ -28,7 +53,7 @@ pub(crate) enum CompatibleBuildRange {
 /// It replaces the `.SNAPSHOT` suffix with a fixed number, and it appends `.0` when the result has one dot or none. The
 /// semantic-version check of the platform stays. A build number that the platform refuses must not reach a jar through
 /// this binary instead.
-pub(crate) fn plugin_build_number(build_number: &str) -> Result<String> {
+pub fn plugin_build_number(build_number: &str) -> Result<String> {
     let mut value = if build_number.ends_with(SNAPSHOT_SUFFIX) {
         build_number.replace(SNAPSHOT_SUFFIX, &format!(".{SNAPSHOT_VERSION_SEGMENT}"))
     } else {
@@ -81,31 +106,11 @@ fn digit_dot_digit_shape(build_number: &str) -> bool {
     build_number_shape(build_number) && build_number.matches('.').count() == 1
 }
 
-/// The `release-version` that a distribution that Bazel builds stamps on a retained `product-descriptor`.
-///
-/// The baseline of the build number names the release: `271` is the release 2027.1. The value has the shape of
-/// `ApplicationInfo.release_version_for_licensing` of the `appinfo` crate, the major version, the main part of the
-/// minor version and `00`. So `271.SNAPSHOT` gives `2027100`. A baseline of three digits is the only shape that names
-/// a release.
-pub(crate) fn release_version_for_licensing(build_number: &str) -> Result<String> {
-    let baseline = build_number.split('.').next().unwrap_or_default();
-    if baseline.len() != 3 || !baseline.bytes().all(|byte| byte.is_ascii_digit()) {
-        bail!("the build number {build_number:?} has no baseline of three digits, so it names no release version");
-    }
-    Ok(format!("20{}{}00", &baseline[..2], &baseline[2..]))
-}
-
-/// Whether a distribution that Bazel builds stamps `eap` on a retained `product-descriptor`: exactly for a `.SNAPSHOT`
-/// build number.
-pub(crate) fn is_eap(build_number: &str) -> bool {
-    build_number.ends_with(SNAPSHOT_SUFFIX)
-}
-
 /// `getCompatiblePlatformVersionRange`
 /// (`community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/PluginXmlPatcher.kt:27-49`).
 ///
 /// It returns the `since-build` and the `until-build` that the stamps stage writes.
-pub(crate) fn compatible_platform_version_range(compatible_build_range: CompatibleBuildRange, build_number: &str) -> (String, String) {
+pub fn compatible_platform_version_range(compatible_build_range: CompatibleBuildRange, build_number: &str) -> (String, String) {
     if compatible_build_range == CompatibleBuildRange::Exact || !build_number_shape(build_number) {
         return (build_number.to_owned(), build_number.to_owned());
     }
@@ -119,6 +124,55 @@ pub(crate) fn compatible_platform_version_range(compatible_build_range: Compatib
     };
     let end = build_number.find('.').unwrap_or(build_number.len());
     (since_build.to_owned(), format!("{}.*", &build_number[..end]))
+}
+
+/// The two children that a created element goes after, in priority order (`PluginXmlPatcher.kt:261`, `:264`).
+const ANCHORS: [&str; 2] = ["id", "name"];
+
+/// Stamps the version and the since and until range of a plugin descriptor, in place.
+///
+/// The version is [`plugin_build_number`] of `build_number` with `version_suffix`, and the range is
+/// [`compatible_platform_version_range`]. A stated `version` or `idea-version` keeps its position and takes the stamp.
+pub fn stamp_version_and_range(
+    root: &mut Element,
+    build_number: &str,
+    version_suffix: &str,
+    compatible_build_range: CompatibleBuildRange,
+) -> Result<()> {
+    let version = plugin_build_number(build_number)? + version_suffix;
+    let (since_build, until_build) = compatible_platform_version_range(compatible_build_range, build_number);
+    stamp(root, &version, &since_build, &until_build);
+    Ok(())
+}
+
+/// Sets `since-build` and `until-build` on `idea-version`, then the text of `version`. Each element is created when the
+/// descriptor has none.
+fn stamp(root: &mut Element, version: &str, since_build: &str, until_build: &str) {
+    let idea_version = get_or_create_top_element(root, "idea-version");
+    idea_version.set_attribute("since-build", since_build);
+    idea_version.set_attribute("until-build", until_build);
+    get_or_create_top_element(root, "version").set_text(version);
+}
+
+/// `getOrCreateTopElement` (`PluginXmlPatcher.kt:296-315`).
+///
+/// It returns the existing child when the root has one. Otherwise it creates one, straight after the first anchor that
+/// the root states, or at position 0 when the root states none of them.
+fn get_or_create_top_element<'r>(root: &'r mut Element, name: &str) -> &'r mut Element {
+    let index = if let Some(index) = root.child_index(name) {
+        index
+    } else {
+        let index = ANCHORS
+            .iter()
+            .find_map(|anchor| root.child_index(anchor))
+            .map_or(0, |anchor| anchor + 1);
+        root.insert_child(index, Element::new(name));
+        index
+    };
+    match &mut root.children[index] {
+        Node::Element(element) => element,
+        _ => unreachable!("the index points at an element"),
+    }
 }
 
 #[cfg(test)]

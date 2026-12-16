@@ -1,8 +1,9 @@
 """Analysis tests of `context_plugin_dir`: the outputs and the manifest of a pool with directory trees, the action of the
-executable list, and the refusals. The tests of the composer check the content of the list."""
+executable list, the stamps file, and the refusals. The tests of the composer check the content of the list."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load(":context_plugin_dir.bzl", "ContextPluginInfo", "context_plugin_dir")
+load(":dist_plugin_descriptor.bzl", "DistPublishStampsInfo")
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
 load(":test_fixtures.bzl", "ZIPPER", "empty_tree")
 
@@ -43,17 +44,22 @@ def _fake_component_impl(ctx):
         outputs.append(tree)
     manifest = ctx.actions.declare_file(ctx.label.name + ".manifest")
     ctx.actions.write(manifest, "")
-    return [
+    providers = [
         DefaultInfo(files = depset(outputs)),
         DistPlacementInfo(files = files, trees = trees, executables = ctx.attr.executables),
         IntellijDevComponentInfo(name = _MODULE, manifest = manifest, payload = None, plugin_classpath_part = None, plugin_classpath_prefix = None),
     ]
+    if ctx.attr.publish_range:
+        providers.append(DistPublishStampsInfo(version_suffix = "-IJ", compatible_build_range = ctx.attr.publish_range))
+    return providers
 
 _fake_component = rule(
     implementation = _fake_component_impl,
     attrs = {
         "executables": attr.string_list(),
         "files": attr.string_list(),
+        # With a range, the component returns `DistPublishStampsInfo` with the suffix `-IJ` and this range.
+        "publish_range": attr.string(),
         "trees": attr.string_list(),
         "_zipper": ZIPPER,
     },
@@ -124,6 +130,32 @@ def _executable_pool_test_impl(ctx):
 
 _executable_pool_test = analysistest.make(_executable_pool_test_impl)
 
+def _stamps_test(ctx, expected):
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    info = target[ContextPluginInfo]
+    stamps = info.stamps
+    asserts.equals(env, target.label.name + ".context-plugin-stamps.txt", stamps.basename)
+    asserts.equals(env, info.manifest.dirname, stamps.dirname, "The stamps file must be the sibling of the manifest.")
+    asserts.equals(env, [stamps], target[OutputGroupInfo].context_plugin_stamps.to_list())
+    asserts.true(env, stamps in target[DefaultInfo].default_runfiles.files.to_list(), "The stamps file must be a runfile.")
+    writes = [action for action in analysistest.target_actions(env) if stamps in action.outputs.to_list()]
+    asserts.equals(env, 1, len(writes), "One action must write the stamps file.")
+    asserts.equals(env, expected, writes[0].content)
+    return analysistest.end(env)
+
+def _stamps_pool_test_impl(ctx):
+    """A component with `DistPublishStampsInfo` gives its facts."""
+    return _stamps_test(ctx, _MODULE + "\t-IJ\tEXACT\n")
+
+_stamps_pool_test = analysistest.make(_stamps_pool_test_impl)
+
+def _no_stamps_pool_test_impl(ctx):
+    """A component without `DistPublishStampsInfo` gives empty facts: no suffix and the default range."""
+    return _stamps_test(ctx, _MODULE + "\t\t\n")
+
+_no_stamps_pool_test = analysistest.make(_no_stamps_pool_test_impl)
+
 def _refused_pool_test_impl(ctx):
     env = analysistest.begin(ctx)
     asserts.expect_failure(env, ctx.attr.message)
@@ -155,6 +187,21 @@ def context_plugin_dir_test_suite(name):
             executables = ["plugins/fake/bin/z-tool", "plugins/fake/bin/a-tool"],
             message = None,
             test = _executable_pool_test,
+        ),
+        "stamps": struct(
+            files = ["plugins/fake/lib/fake.jar"],
+            trees = [],
+            executables = [],
+            message = None,
+            test = _stamps_pool_test,
+            publish_range = "EXACT",
+        ),
+        "no_stamps": struct(
+            files = ["plugins/fake/lib/fake.jar"],
+            trees = [],
+            executables = [],
+            message = None,
+            test = _no_stamps_pool_test,
         ),
         "executable_below_tree": struct(
             files = [],
@@ -193,6 +240,7 @@ def context_plugin_dir_test_suite(name):
             files = spec.files,
             trees = spec.trees,
             executables = spec.executables,
+            publish_range = getattr(spec, "publish_range", ""),
             tags = ["manual"],
         )
         pool = "%s_%s" % (name, case)

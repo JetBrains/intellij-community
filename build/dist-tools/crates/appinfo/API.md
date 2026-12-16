@@ -3,7 +3,7 @@
 Reads, merges and writes the application info of a product, and holds the one descriptor XML reader and writer. The
 descriptor writer and the product files tool use the application info. The descriptor writer reads the facts for the
 stamps of a plugin descriptor too. The runtime layout tool and `dist` read descriptors through
-`descriptorxml::read`.
+`descriptorxml::read`. `dist` stamps the version and the range of a published plugin with `plugin_stamps`.
 
 ## Dependency
 
@@ -15,6 +15,23 @@ appinfo.workspace = true
 
 ```rust
 pub mod descriptorxml; // the element tree, `read` and `write`, byte for byte as `JDOMUtil.load` and `JDOMUtil.write`
+// `descriptorxml::read_written` keeps the CDATA sections of a descriptor that `write` wrote, for a patch of its bytes
+
+pub mod plugin_stamps {
+    pub enum CompatibleBuildRange { Exact, NewerWithSameBaseline } // Clone + Copy + Debug + PartialEq + Eq
+    impl CompatibleBuildRange {
+        pub fn parse(value: &str) -> anyhow::Result<CompatibleBuildRange>; // `EXACT` or `NEWER_WITH_SAME_BASELINE`
+    }
+    pub fn plugin_build_number(build_number: &str) -> anyhow::Result<String>; // `computePluginBuildNumber`
+    pub fn compatible_platform_version_range(range: CompatibleBuildRange, build_number: &str) -> (String, String);
+    // `<version>` and `<idea-version since-build until-build>` of a published plugin, as `doPatchPluginXml` writes them
+    pub fn stamp_version_and_range(
+        root: &mut descriptorxml::Element,
+        build_number: &str,
+        version_suffix: &str,
+        range: CompatibleBuildRange,
+    ) -> anyhow::Result<()>;
+}
 
 pub const APPLICATION_INFO_NAMESPACE: &str;
 

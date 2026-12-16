@@ -26,7 +26,7 @@ states no package of such a crate.
 
 | Crate | Content | Bazel test target |
 |---|---|---|
-| `crates/appinfo` | The application info: the descriptor XML round trip, the markers, the frontend merge, and the reader of the facts that `product-info.json` states. | `@community//build/dist-tools/crates/appinfo:appinfo_test` |
+| `crates/appinfo` | The application info: the descriptor XML round trip, the markers, the frontend merge, the reader of the facts that `product-info.json` states, and the version stamps of a published plugin. | `@community//build/dist-tools/crates/appinfo:appinfo_test` |
 | `crates/checkout-files` | Shared, not a distribution tool. The files of a git checkout, as `git ls-files --cached --others --exclude-standard` lists them, without the `git` executable: the index reader and the walk. BT links it. Its `Cargo.toml` spells the `[package]` values inline, so a crate of another workspace can link it by path. | `@community//build/dist-tools/crates/checkout-files:checkout-files_test` |
 | `crates/cli` | The command line of every tool: the options `--key=value` and `--flag`, the positional arguments, the refusal of every other form, and the `ERROR:` line of a failure. | `@community//build/dist-tools/crates/cli:cli_test` |
 | `crates/component` | The component contract of the collector and the composer: the manifest, the types and the reader of the local layout, the core classpath order, and the host paths. | `@community//build/dist-tools/crates/component:component_test` |

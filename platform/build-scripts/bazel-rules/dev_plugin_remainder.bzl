@@ -1353,6 +1353,8 @@ def _dev_plugin_component_impl(ctx):
             plugin_classpath_part = classpath,
             plugin_classpath_prefix = None,
         ),
+        # The facts of the published zip of the plugin, as its leaf states them.
+        remainder.descriptor.publish_stamps,
         OutputGroupInfo(
             dist_plugin_outputs = depset([manifest, classpath], transitive = [payload]),
             dist_plugin_assets = depset([remainder.assets]),

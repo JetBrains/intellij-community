@@ -10,11 +10,7 @@
 //! The binding is strict in both directions. Each `<module>` of `<content>` must be bound, and each bound content
 //! module must be a `<module>` of `<content>`.
 //!
-//! The version stamps are those of the plugin mode, so the descriptor has the bytes that `dist_plugin` gives. The
-//! version comes from `--build-number-file`, and `--compatible-build-range` gives `since-build` and `until-build`. The
-//! bridge states `EXACT` for `until_build = "$since_build"`, and `NEWER_WITH_SAME_BASELINE` otherwise.
-//!
-//! The patch is the one of the plugin mode, without its product facts: no marker row, no version suffix, no retained
+//! The patch is the one of the plugin mode, without its product facts: no marker row, no retained
 //! `product-descriptor`, and every content module embedded. The writer seeds the descriptor cache with every `.xml`
 //! entry of the bound jars. A load path that two bound jars answer fails when a lookup asks for it.
 //!
@@ -27,7 +23,7 @@ use anyhow::{Context as _, Result, bail};
 use appinfo::descriptorxml::{self, Element};
 use pluginlayout::{ContentModule, Layout, Loading, Placement, check_module_name, content_module_destination, merges_into_main_jar};
 
-use crate::stamps::{self, CompatibleBuildRange};
+use crate::stamps;
 use crate::structural::{self, Cache, ContentRequest, content_module_descriptor_file_name};
 
 /// The entry of the plugin descriptor in the jar of the descriptor module.
@@ -45,8 +41,6 @@ pub(crate) struct BoundRequest {
     pub(crate) descriptor_module: BoundModule,
     /// The bound content modules, in the order of the request.
     pub(crate) content_modules: Vec<BoundModule>,
-    pub(crate) build_number_file: PathBuf,
-    pub(crate) compatible_build_range: CompatibleBuildRange,
 }
 
 /// One module that the plugin binds to a target.
@@ -58,14 +52,6 @@ pub(crate) struct BoundModule {
     /// Whether the module packs `packed_deps` with it. Such a module has more than one jar, so it never merges into the
     /// main jar.
     pub(crate) has_packed_deps: bool,
-}
-
-/// The three version stamps of the descriptor.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Stamps {
-    pub(crate) version: String,
-    pub(crate) since_build: String,
-    pub(crate) until_build: String,
 }
 
 /// Reads the request. Each refusal names the option.
@@ -99,8 +85,6 @@ pub(crate) fn parse(mut options: cli::Options) -> Result<BoundRequest> {
         }
     }
 
-    let build_number_file = options.require("--build-number-file")?.into();
-    let compatible_build_range = crate::parse_compatible_build_range(&options.require("--compatible-build-range")?)?;
     options.finish()?;
     Ok(BoundRequest {
         output,
@@ -108,8 +92,6 @@ pub(crate) fn parse(mut options: cli::Options) -> Result<BoundRequest> {
         layout,
         descriptor_module,
         content_modules,
-        build_number_file,
-        compatible_build_range,
     })
 }
 
@@ -123,17 +105,6 @@ fn parse_binding(option: &str, value: &str) -> Result<BoundModule> {
         name: name.to_owned(),
         jar: jar.into(),
         has_packed_deps: false,
-    })
-}
-
-/// The stamps of the build number, as the plugin mode computes them. `263.SNAPSHOT` gives the version `263.99999999.0`.
-/// `NEWER_WITH_SAME_BASELINE` gives `263.1234` and `263.*` for `263.1234.5`, and the build number for a `.SNAPSHOT` one.
-pub(crate) fn resolve_stamps(request: &BoundRequest, build_number: &str) -> Result<Stamps> {
-    let (since_build, until_build) = stamps::compatible_platform_version_range(request.compatible_build_range, build_number);
-    Ok(Stamps {
-        version: stamps::plugin_build_number(build_number)?,
-        since_build,
-        until_build,
     })
 }
 
@@ -221,21 +192,11 @@ pub(crate) fn run(options: cli::Options) -> Result<()> {
 /// The descriptor and the layout of the request. The stages are those of the plugin mode: the round trip, the stamps,
 /// the includes and the content modules.
 fn patch(request: &BoundRequest) -> Result<(String, Layout)> {
-    let build_number = crate::read_text(&request.build_number_file)?.trim().to_owned();
-    let stamps = resolve_stamps(request, &build_number)?;
     let cache = seed_cache(request)?;
     let source = descriptor_source(&request.descriptor_module.jar)?;
 
     let mut element = descriptorxml::read(&source)?;
-    stamps::apply(
-        &mut element,
-        &stamps::Request {
-            version: stamps.version,
-            since_build: stamps.since_build,
-            until_build: stamps.until_build,
-            product_descriptor: None,
-        },
-    );
+    stamps::apply(&mut element, &stamps::Request { product_descriptor: None });
     structural::resolve_includes(&mut element, &cache)?;
     let content = content_elements(&element)?;
     let layout = plan_layout(request, &content, |module| states_package(&cache, &module.name))?;

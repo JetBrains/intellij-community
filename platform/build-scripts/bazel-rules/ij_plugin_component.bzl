@@ -20,9 +20,8 @@ each configured target, and the component differs for each mode. So a consumer t
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
-load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":content_module_jar.bzl", "declare_spans", "merge_order_jars", "module_output_jar", "pack_jar")
-load(":dist_plugin_descriptor.bzl", "dist_neutral_product_transition")
+load(":dist_plugin_descriptor.bzl", "DistPublishStampsInfo", "dist_neutral_product_transition")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":ij_plugin_library_jars.bzl", _library_jars = "library_jars", _remove_version_from_jar = "remove_version")
 load(":ij_plugin_module.bzl", "PluginModuleInfo")
@@ -122,6 +121,7 @@ target, so a consumer reads both kinds of component the same way.""",
         "mode_refusals": "dict from a mode to the content modules it refuses, in `content_modules` order. A mode that refuses none is absent.",
         "components": "dict from a mode to the component of that mode. The key `\"\"` is the component of every other mode.",
         "content": "struct(module_jars, library_jars), the fields of `DistContentInfo`: every raw module jar and library of the plugin.",
+        "publish_stamps": "The `DistPublishStampsInfo` of the plugin, the same for every mode.",
     },
 )
 
@@ -222,20 +222,15 @@ def main_jar_destination(descriptor_module):
     """`lib/foo-bar.jar` for `intellij.foo.bar`: `main_jar_destination` of the `pluginlayout` crate."""
     return "lib/" + descriptor_module.removeprefix("intellij.").replace(".", "-") + ".jar"
 
-def _compatible_build_range(ctx):
-    """The `--compatible-build-range` of the plugin, as `_compatible_build_range` of `dist_plugin_descriptor.bzl` gives it.
+def _publish_stamps(ctx):
+    """The facts of the published zip of the plugin: no version suffix, and `EXACT` for `until_build = "$since_build"`.
 
-    A bundled plugin has the range of its product, so the writer stamps the version and the range from the build number,
-    as it stamps a `dist_plugin` descriptor. `until_build = "$since_build"` is `exact_version`, and so is the flag
-    `ij_plugin_force_exact_build_compatibility`, as `ij_plugin` reads it. A stated value is no range of a bundled
-    plugin, so the bridge refuses it.
+    A bundled descriptor states no version and no range, so the bridge reads neither `since_build` nor `until_build` for
+    it. `$since_build` is `exact_version` of a `dist_plugin`, and the publish step gives every other plugin its default
+    range.
     """
-    since_build = ctx.rule.attr.since_build
-    until_build = ctx.rule.attr.until_build
-    if since_build != "$auto" or until_build not in ["$auto", "$since_build"]:
-        fail("%s states since_build = '%s' and until_build = '%s'. A bundled plugin takes the range of its product, so the bridge takes only `$auto`, and `$since_build` for `until_build`" % (ctx.label, since_build, until_build))
-    exact = until_build == "$since_build" or ctx.attr._force_exact_build_compatibility[BuildSettingInfo].value
-    return "EXACT" if exact else "NEWER_WITH_SAME_BASELINE"
+    exact = ctx.rule.attr.until_build == "$since_build"
+    return DistPublishStampsInfo(version_suffix = "", compatible_build_range = "EXACT" if exact else "")
 
 def _write_descriptor(ctx, stem, descriptor_module, content_modules):
     """Declares `DistPluginDescriptor`: the descriptor, the classpath descriptor and the layout of the plugin."""
@@ -256,9 +251,7 @@ def _write_descriptor(ctx, stem, descriptor_module, content_modules):
     for module in content_modules:
         if module.libraries:
             args.add(module.name, format = "--content-module-with-packed-deps=%s")
-    args.add(ctx.file._build_number_file, format = "--build-number-file=%s")
-    args.add(_compatible_build_range(ctx), format = "--compatible-build-range=%s")
-    inputs = [descriptor_module.jar] + [module.jar for module in content_modules] + [ctx.file._build_number_file]
+    inputs = [descriptor_module.jar] + [module.jar for module in content_modules]
     ctx.actions.run(
         # The mnemonic of every plugin descriptor, so a strategy or an execution-info override reaches all of them.
         mnemonic = "DistPluginDescriptor",
@@ -267,7 +260,6 @@ def _write_descriptor(ctx, stem, descriptor_module, content_modules):
         executable = ctx.executable._writer,
         tools = dist_tool_inputs(ctx.attr._writer),
         arguments = [args],
-        execution_requirements = installer_stamps_execution_requirements(ctx),
         progress_message = "Writing the plugin descriptor of %{label}",
     )
     return struct(descriptor = descriptor, classpath_descriptor = classpath_descriptor, layout = layout)
@@ -503,6 +495,7 @@ def _plugin_component(ctx):
         main_module = main_module,
         mode_refusals = mode_refusals,
         components = components,
+        publish_stamps = _publish_stamps(ctx),
         content = struct(
             module_jars = depset([module.jar for module in modules]),
             library_jars = depset([library for module in modules for library in module.libraries]),
@@ -523,16 +516,11 @@ On an `ij_plugin` target it returns `IjPluginComponentInfo`. It reaches the modu
     attr_aspects = ["descriptor_module", "content_modules"],
     requires = [ij_plugin_mode_reach_aspect],
     attrs = {
-        "_build_number_file": attr.label(allow_single_file = True, default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file")),
-        "_force_exact_build_compatibility": attr.label(
-            default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_force_exact_build_compatibility"),
-            providers = [BuildSettingInfo],
-        ),
         "_collector": attr.label(default = "//platform/build-scripts/bazel-rules:dist_collector", executable = True, cfg = "exec"),
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),
         "_trace_spans": attr.label(default = "//platform/build-scripts/bazel-rules:trace_spans", providers = [BuildSettingInfo]),
         "_writer": attr.label(default = "//platform/build-scripts/bazel-rules:plugin_descriptor_writer", executable = True, cfg = "exec"),
-    } | INSTALLER_STAMPS_ATTRS,
+    },
 )
 
 # The attribute of a consumer that takes `ij_plugin` targets. The reset to no stamp class keeps one configured target
@@ -549,9 +537,9 @@ def ij_plugin_component(target, stamp_class):
 
     Returns:
         `struct(name, manifest, payload, plugin_classpath_part, plugin_classpath_prefix, placement, runtime_layout,
-        output_groups, content)`. The first five are the fields of `IntellijDevComponentInfo`, `placement` has the
-        fields of `DistPlacementInfo`, `runtime_layout` has the fields of `DistRuntimeLayoutInfo`, and `content` has the
-        fields of `DistContentInfo`.
+        output_groups, content, publish_stamps)`. The first five are the fields of `IntellijDevComponentInfo`,
+        `placement` has the fields of `DistPlacementInfo`, `runtime_layout` has the fields of `DistRuntimeLayoutInfo`,
+        `content` has the fields of `DistContentInfo`, and `publish_stamps` is a `DistPublishStampsInfo`.
     """
     if IjPluginComponentInfo not in target:
         fail("%s is no `ij_plugin` target" % target.label)
@@ -567,4 +555,5 @@ def ij_plugin_component(target, stamp_class):
         runtime_layout = component.runtime_layout,
         output_groups = component.output_groups,
         content = info.content,
+        publish_stamps = info.publish_stamps,
     )

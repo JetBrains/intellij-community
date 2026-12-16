@@ -4,9 +4,15 @@ The leaf writes the descriptor that the plugin's main jar receives. A leaf that 
 classpath descriptor from a separate target in the neutral product configuration. Both plugin tiers read the files
 through `DistPluginDescriptorInfo`. The plugin descriptor writer is the one producer of the text.
 
-Modelled on two neighbours, each for what it already settled. `ij_plugin` for the per-plugin grain and for the build
-number arriving as a declared file. `content_module_jar` for the provider, for the `manual` tag and for a packer named
-directly rather than pushed in through a flag.
+Modelled on two neighbours, each for what it already settled. `ij_plugin` for the per-plugin grain.
+`content_module_jar` for the provider, for the `manual` tag and for a packer named directly rather than pushed in through
+a flag.
+
+**No installer stamp.** A bundled plugin states no version and no since and until range. The run time gives a bundled
+plugin without a version the build number of the IDE, and it checks no range of a bundled plugin. So the leaf reads no
+flag of an installer build, and its action keeps one key across installer builds. `dist plugin-repository` stamps the
+version and the range into the main jar of a published plugin zip. The leaf gives it the facts of the plugin through
+`DistPublishStampsInfo`: the version suffix and the stated range.
 
 **Remote-cacheable on purpose.** These actions read tens of small XML files, not a platform's gigabytes, so
 `_LOCAL_DISK_CACHE_ONLY` of `intellij_dist.bzl` does not apply here and `local` is not set. A cheap hermetic action
@@ -17,17 +23,36 @@ load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
 load("//build:dist_product_info.bzl", "DIST_MARKETPLACE_NAMES")
 load("//build:host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
-load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "IdeBuildNumberProvider")
 load(":content_module_jar.bzl", "library_entries")
 load(":dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS")
 load(":dist_product_content.bzl", "descriptor_rows", "module_descriptor_rows")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 
-# The flag that `ij_plugin` reads too. With it, every leaf states the exact build as its range.
-_FORCE_EXACT_BUILD_COMPATIBILITY_ATTR = attr.label(
-    default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_force_exact_build_compatibility"),
-    providers = [BuildSettingInfo],
+# The two inputs of a retained `product-descriptor` besides the pinned build date. `build.txt` gives the baseline of the
+# release version. The `ide_build_number` flag gives only the EAP flag: a build without it is a snapshot.
+_RETAINED_PRODUCT_ATTRS = {
+    "_build_txt": attr.label(allow_single_file = True, default = Label("@community//:build.txt")),
+    "_ide_build_number": attr.label(
+        default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number"),
+        providers = [IdeBuildNumberProvider],
+    ),
+}
+
+DistPublishStampsInfo = provider(
+    doc = """The facts of a published plugin zip that the bundled descriptor does not state.
+
+`dist plugin-repository` stamps the main jar of the zip with the build number, this suffix and this range. A plugin
+component returns the instance of its leaf, and `context_plugin_dir` writes it into the stamps file of the pool.""",
+    fields = {
+        "version_suffix": "What the version appends to the plugin build number, such as `-IJ`. Empty for most plugins.",
+        "compatible_build_range": """`EXACT` or `NEWER_WITH_SAME_BASELINE`, or empty for the default range of the publish
+step. That default is `EXACT` for an installer build, else `NEWER_WITH_SAME_BASELINE`.""",
+    },
 )
+
+# The ranges that a plugin can state. `dist plugin-repository` reads the same two names.
+_COMPATIBLE_BUILD_RANGES = ["EXACT", "NEWER_WITH_SAME_BASELINE"]
 
 DistPluginDescriptorInfo = provider(
     doc = """One plugin's patched descriptor, and the plugin it belongs to.
@@ -48,6 +73,7 @@ DistPluginDescriptorInfo = provider(
         "stamp_class_modes": """The modes whose refusal list of this leaf is not empty, sorted.
 
         A component of the plugin states the same list, so its stamp class matches the class of this leaf.""",
+        "publish_stamps": "The `DistPublishStampsInfo` of the plugin. A plugin component returns it as it is.",
         "_declaration": "Private versioned metadata with the declared File objects and action parameters.",
         "_declaration_file": "The private metadata file. It is not a default output or an action input.",
     },
@@ -213,13 +239,16 @@ dist_plugin_descriptor_group = rule(
 )
 
 def _os_arch_stamps(ctx):
-    """The marker rows and the version suffix this leaf stamps: the stated ones, or the ones its variant gives.
+    """The marker rows and the version suffix of this leaf: the stated ones, or the ones its variant gives.
 
     Derived here and not in a macro, because every leaf sits in the package of its own plugin. The table the
     derivation reads is `DIST_MARKETPLACE_NAMES`, so a leaf states neither the table nor the pair.
 
     Args:
         ctx: the rule context.
+
+    The leaf applies the marker rows. The version suffix is a fact of the published zip only, see
+    `DistPublishStampsInfo`.
 
     Returns:
         `struct(markers, version_suffix)`.
@@ -236,6 +265,23 @@ def _os_arch_stamps(ctx):
             ctx.label,
         ), attr = "markers")
     return stamps
+
+def _publish_stamps(ctx, stamps):
+    """The `DistPublishStampsInfo` of the leaf: the version suffix, and the stated range, else `EXACT` for an exact version.
+
+    The default range of the publish step applies to a plugin that states neither, so the precedence is the one of the
+    old leaf: the stated range, then `exact_version` or the flag of an installer build, then `NEWER_WITH_SAME_BASELINE`.
+    """
+    compatible_build_range = ctx.attr.compatible_build_range
+    if compatible_build_range and compatible_build_range not in _COMPATIBLE_BUILD_RANGES:
+        fail("%s states the range '%s'. The publish step takes only %s" % (
+            ctx.label,
+            compatible_build_range,
+            " and ".join(_COMPATIBLE_BUILD_RANGES),
+        ), attr = "compatible_build_range")
+    if not compatible_build_range and ctx.attr.exact_version:
+        compatible_build_range = "EXACT"
+    return DistPublishStampsInfo(version_suffix = stamps.version_suffix, compatible_build_range = compatible_build_range)
 
 def _descriptor_request(ctx, module_name, embed_content_modules = None, reserialize_before_content_embedding = False):
     """Collects the ordered parameters and File bindings for both descriptor producers.
@@ -263,14 +309,20 @@ def _descriptor_request(ctx, module_name, embed_content_modules = None, reserial
 
     parameters = [
         ("--main-module", module_name, "formatted"),
-        ("--build-number-file", ctx.file._build_number_file, "formatted"),
-        ("--compatible-build-range", _compatible_build_range(ctx), "literal"),
     ]
 
-    # A retained `product-descriptor` takes the pinned build date as its release date, and the writer derives the rest
-    # from the build number. No leaf reads an application info, so one leaf serves every product.
+    # A retained `product-descriptor` takes the pinned build date as its release date, the baseline of `build.txt` as its
+    # release version, and `eap` for a build without `ide_build_number`. No leaf reads an application info or the file
+    # of an installer stamp, so one leaf serves every product and every installer build.
+    retained_inputs = []
     if ctx.attr.retain_product_descriptor:
-        parameters.append(("--build-date-seconds", DIST_PINNED_BUILD_DATE_IN_SECONDS, "literal"))
+        snapshot = not ctx.attr._ide_build_number[IdeBuildNumberProvider].build_number
+        parameters.extend([
+            ("--build-date-seconds", DIST_PINNED_BUILD_DATE_IN_SECONDS, "literal"),
+            ("--build-number-file", ctx.file._build_txt, "formatted"),
+            ("--eap", str(snapshot).lower(), "literal"),
+        ])
+        retained_inputs.append(ctx.file._build_txt)
     parameters.extend([
         ("--retain-product-descriptor", str(ctx.attr.retain_product_descriptor).lower(), "literal"),
         ("--embed-content-modules", str(embed_content_modules).lower(), "literal"),
@@ -286,8 +338,6 @@ def _descriptor_request(ctx, module_name, embed_content_modules = None, reserial
     else:
         parameters.insert(1, ("--source-in-jar", ctx.attr.descriptor_entry + "=" + source_jar.path, "literal"))
     stamps = _os_arch_stamps(ctx)
-    if stamps.version_suffix:
-        parameters.append(("--version-suffix", stamps.version_suffix, "formatted"))
     parameters.extend([
         ("--marker", stamps.markers, "repeated"),
         ("--refused-content-module", ctx.attr.refused_content_modules, "repeated"),
@@ -296,11 +346,12 @@ def _descriptor_request(ctx, module_name, embed_content_modules = None, reserial
 
     source_file = source if source != None else source_jar
     source_label = ctx.attr.descriptor.label if source != None else jars.descriptor_jar_label
-    inputs = [source_file, ctx.file._build_number_file]
+    inputs = [source_file] + retained_inputs
     sources = [
         _descriptor_source_binding("descriptor" if source != None else "descriptor_jar", source_label, ctx.attr.descriptor_entry if source_jar != None else None, [source_file]),
-        _descriptor_source_binding("build_number", ctx.attr._build_number_file.label, None, [ctx.file._build_number_file]),
     ]
+    if retained_inputs:
+        sources.append(_descriptor_source_binding("build_number", ctx.attr._build_txt.label, None, retained_inputs))
 
     # One answer per load path. The writer seeds the files first and puts a jar entry in only when the path is
     # absent. So a load path two declarations answer is refused here, where every declaration is visible.
@@ -335,19 +386,6 @@ def _descriptor_request(ctx, module_name, embed_content_modules = None, reserial
                 parameters.append(("--plugin-descriptor-in-jar", load_path + "=" + jar.path, "literal"))
         inputs.extend(library.jars)
     return struct(parameters = tuple(parameters), inputs = tuple(inputs), sources = tuple(sources), stamps = stamps)
-
-def _compatible_build_range(ctx):
-    """The since and until range of the leaf: the stated one, `EXACT` for an exact version, else `NEWER_WITH_SAME_BASELINE`.
-
-    The flag `ij_plugin_force_exact_build_compatibility` also gives `EXACT`. An installer build sets it, as
-    `isIncludePluginsInBuiltinCustomRepository` of `patchPluginXml` does for a build with an artifacts server.
-    The distribution bundles every plugin, and the run time checks no range of a bundled plugin. So the EAP flag of
-    the product selects no range here, and one leaf serves an EAP and a release product.
-    """
-    if ctx.attr.compatible_build_range:
-        return ctx.attr.compatible_build_range
-    exact = ctx.attr.exact_version or ctx.attr._force_exact_build_compatibility[BuildSettingInfo].value
-    return "EXACT" if exact else "NEWER_WITH_SAME_BASELINE"
 
 def _descriptor_source_binding(attribute, label, load_path, files):
     return struct(attribute = attribute, label = label, load_path = load_path, files = tuple(files))
@@ -465,8 +503,8 @@ def _descriptor_action(ctx, request, output, tool, mnemonic, progress_message, r
         param_file_format = "multiline",
         param_file_arg = "--flagfile=%s",
         use_param_file_always = True,
-        # The descriptor states the build number.
-        execution_requirements = installer_stamps_execution_requirements(ctx),
+        # The action reads no installer stamp, so both caches keep it.
+        execution_requirements = {},
     )
     args = ctx.actions.args()
     args.set_param_file_format(action.param_file_format)
@@ -588,6 +626,7 @@ def _dist_plugin_descriptor_impl(ctx):
             mode_refusals = {mode: list(modules) for mode, modules in ctx.attr.mode_refused_content_modules.items()},
             embeds_content_modules = ctx.attr.embed_content_modules,
             stamp_class_modes = sorted(_refusing_modes(ctx.attr)),
+            publish_stamps = _publish_stamps(ctx, request.stamps),
             _declaration = declaration,
             _declaration_file = metadata,
         ),
@@ -675,13 +714,16 @@ Two shapes. `os-arch:<osId>:<marketplaceName>` is the OS and architecture depend
 occurrence of a plain string, and an unknown shape fails the action rather than emitting an unpatched text.""",
         ),
         "version_suffix": attr.string(
-            doc = """What the layout appends to the IDE build version - `PluginLayout.versionSuffix`.
+            doc = """What the published zip appends to the plugin build number - `PluginLayout.versionSuffix`.
 
-Empty for a layout that stamps the build version unchanged, which is nearly every one. A per-variant deviation: an
-OS-specific plugin states the marketplace operating system and architecture in its version.""",
+A fact of the published zip only, see `DistPublishStampsInfo`. The bundled descriptor states no version. Empty for nearly
+every layout. A variant of one platform gives the suffix of that platform, so it states none.""",
         ),
         "compatible_build_range": attr.string(
-            doc = """Range constraint override.""",
+            doc = """The since and until range of the published zip: `EXACT` or `NEWER_WITH_SAME_BASELINE`.
+
+A fact of the published zip only, see `DistPublishStampsInfo`. It wins over `exact_version` and over the default range of
+the publish step. The bundled descriptor states no range.""",
         ),
         "refused_content_modules": attr.string_list(
             doc = """The content modules the product's filter refuses. Normally empty.
@@ -704,14 +746,8 @@ list of the mode `dist_stamp_class` names, and the rules place no jar of such a 
             default = True,
             doc = "False for a layout that scrambles paths: it embeds no content module descriptor, and the assembly agrees.",
         ),
-        "exact_version": attr.bool(doc = "`PluginLayout.pluginCompatibilityExactVersion`."),
+        "exact_version": attr.bool(doc = "`PluginLayout.pluginCompatibilityExactVersion`: the published zip states the range `EXACT`."),
         "retain_product_descriptor": attr.bool(doc = "`PluginLayout.retainProductDescriptorForBundledPlugin`."),
-        "_force_exact_build_compatibility": _FORCE_EXACT_BUILD_COMPATIBILITY_ATTR,
-        "_build_number_file": attr.label(
-            allow_single_file = True,
-            default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
-            doc = "The `ide_build_number` flag as a file, else `build.txt`, as `ij_plugin` reads them. The build number is a declared file, never a path a tool computes.",
-        ),
         "_writer": attr.label(
             doc = """The plugin descriptor writer.
 
@@ -731,7 +767,7 @@ critical path of the build.""",
             doc = "Set by the macro to the separate classpath descriptor target when the leaf embeds no content modules.",
             providers = [DistPluginClasspathDescriptorInfo],
         ),
-    } | INSTALLER_STAMPS_ATTRS,
+    } | _RETAINED_PRODUCT_ATTRS,
 )
 
 def _dist_plugin_classpath_descriptor_impl(ctx):
@@ -806,6 +842,7 @@ _dist_plugin_classpath_descriptor = rule(
         "variant": attr.string(),
         "platforms": attr.string_list(),
         "markers": attr.string_list(),
+        # The facts of the published zip. This target writes no zip, so it takes them only to check them as the leaf does.
         "version_suffix": attr.string(),
         "compatible_build_range": attr.string(),
         "refused_content_modules": attr.string_list(),
@@ -813,17 +850,12 @@ _dist_plugin_classpath_descriptor = rule(
         "separate_jar": attr.string_list(),
         "exact_version": attr.bool(),
         "retain_product_descriptor": attr.bool(),
-        "_force_exact_build_compatibility": _FORCE_EXACT_BUILD_COMPATIBILITY_ATTR,
-        "_build_number_file": attr.label(
-            allow_single_file = True,
-            default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
-        ),
         "_writer": attr.label(
             default = Label("//platform/build-scripts/bazel-rules:plugin_descriptor_writer"),
             executable = True,
             cfg = "exec",
         ),
-    } | DIST_STAMP_CLASS_FLAG_ATTR | INSTALLER_STAMPS_ATTRS | {
+    } | DIST_STAMP_CLASS_FLAG_ATTR | _RETAINED_PRODUCT_ATTRS | {
         "_allowlist_function_transition": attr.label(default = Label("@bazel_tools//tools/allowlists/function_transition_allowlist")),
     },
 )
@@ -873,9 +905,10 @@ def dist_plugin_descriptor_os_arch_stamps(variant):
     """The marker row and the version suffix a one-platform layout variant takes.
 
     Both are mechanical. The row states the `<!-- OS/ARCH-DEPENDENCY-PLACEHOLDER -->` replacement, whose text
-    `osArchDescriptorMarker` owns, and a plugin bundled for one platform states that platform in its version. So the
+    `osArchDescriptorMarker` owns, and a published plugin of one platform states that platform in its version. So the
     plan states neither, and `osArchStamps` of `distPluginDescriptorPlan.kt` verifies the layout against the same
-    pair. A layout that disagrees is held out by name, which is why deriving both here is safe.
+    pair. A layout that disagrees is held out by name, which is why deriving both here is safe. The suffix goes to the
+    published zip only, see `DistPublishStampsInfo`.
 
     The spellings come from `DIST_MARKETPLACE_NAMES`: `OsFamily.osId` and `JvmArchitecture.marketplaceName`, keyed
     by the token `HOST_PLATFORMS` spells. Generated, because no rule can read an enum.

@@ -99,6 +99,8 @@ class BazelDistExport(
  * the build publishes no plugin. [pluginIndex] is the plugin index of the published plugins, and [pluginRoot] holds the
  * packages of the main repository in the runfiles, with the pools of the index below them. [artifacts] is the artifact
  * directory of Bazel, or `null`: the files that the build publishes beside the installers, with their artifact names.
+ * [pluginCompatibleBuildRange] is the range of a published plugin whose pool states none, `EXACT` or
+ * `NEWER_WITH_SAME_BASELINE`, as Bazel wrote [publishedPlugins] with it.
  */
 @ApiStatus.Internal
 class BazelDistInstallerInputs(
@@ -109,6 +111,7 @@ class BazelDistInstallerInputs(
   @JvmField val artifacts: Path? = null,
   @JvmField val publishedPlugins: Path? = null,
   @JvmField val pluginBundles: Path? = null,
+  @JvmField val pluginCompatibleBuildRange: String? = null,
 )
 
 /**
@@ -183,6 +186,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
     artifacts = optional(root, "artifacts")?.let(resolve),
     publishedPlugins = publishedPlugins,
     pluginBundles = optional(root, "pluginBundles")?.let(resolve),
+    pluginCompatibleBuildRange = optional(root, "pluginCompatibleBuildRange"),
   )
 }
 
@@ -701,6 +705,7 @@ private fun runPluginRepository(
       "--index=$index",
       "--root=${checkNotNull(inputs.pluginRoot)}",
       "--build-number=$buildNumber",
+      "--compatible-build-range=${checkNotNull(inputs.pluginCompatibleBuildRange) { "The published plugins of Bazel need their compatible build range" }}",
       "--product-code=${context.applicationInfo.productCode}",
       "--autoupload=${context.paths.projectHome.resolve("build/plugins-autoupload.txt")}",
       "--keymaps=${context.paths.communityHomeDir.resolve("platform/platform-resources/src/keymaps")}",

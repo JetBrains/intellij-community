@@ -42,10 +42,14 @@ _ide_stability_level(
 )
 
 # If set, forces `ij_plugin` rule to set `until-build` attribute to the same value as `since-build`.
+# `ide_published_plugins` of `//build` reads it for the range of a published plugin zip.
 bool_flag(
     name = "ij_plugin_force_exact_build_compatibility",
     build_setting_default = False,
-    visibility = ["//platform/build-scripts/bazel-rules:__pkg__"],
+    visibility = [
+        "//platform/build-scripts/bazel-rules:__pkg__",
+        "@@//build:__pkg__",
+    ],
 )
 
 # The build date of the IDE in seconds since the epoch, as `SOURCE_DATE_EPOCH` gives it to the build scripts.

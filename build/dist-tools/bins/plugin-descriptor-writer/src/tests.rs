@@ -3,7 +3,8 @@
 //! The request surface of the plugin mode.
 //!
 //! These cases cover three things. They cover the spelling of the options that the rule states, and the scalars that
-//! this binary computes from the build number. They also cover the refusal of a request that the rule cannot state.
+//! this binary computes for a retained `product-descriptor`. They also cover the refusal of a request that the rule
+//! cannot state.
 //! The curated cases of `descriptorxml`, `stamps` and `structural` gate the bytes. `./build/dist.cmd snapshot diff`
 //! gates them over a composed distribution.
 
@@ -20,9 +21,6 @@ fn path(dir: &Path, name: &str) -> String {
 
 /// `DIST_PINNED_BUILD_DATE_IN_SECONDS`: 2026-01-01T00:00:00Z.
 const PINNED_BUILD_DATE: &str = "--build-date-seconds=1767225600";
-
-/// The range that the rule states for every plugin without an exact version.
-const DEV_RANGE: &str = "--compatible-build-range=NEWER_WITH_SAME_BASELINE";
 
 #[test]
 fn the_whole_request_is_patched() {
@@ -44,8 +42,6 @@ fn the_whole_request_is_patched() {
         format!("--out={}", path_string(&output)),
         "--main-module=intellij.example".to_owned(),
         format!("--source={}", path_string(&source)),
-        format!("--build-number-file={}", build_number_file(dir, "263.SNAPSHOT")),
-        DEV_RANGE.to_owned(),
         "--retain-product-descriptor=false".to_owned(),
         "--embed-content-modules=true".to_owned(),
         "--refused-content-module=dropped".to_owned(),
@@ -55,15 +51,11 @@ fn the_whole_request_is_patched() {
     ];
     assert_eq!(run_request(dir, &request), 0);
 
-    // `263.SNAPSHOT` with the fixed snapshot segment gives the version. The range comes from the **build number** and
-    // not from that version, the way the assembly calls `getCompatiblePlatformVersionRange`. `263.SNAPSHOT` matches no
-    // numeric shape, so both ends are the build number itself. That is what `//build:idea_air_dist` stamps today.
+    // A bundled plugin states no version and no range: the run time gives it the build number of the IDE.
     assert_eq!(
         read_text(&output),
         "<idea-plugin xmlns:xi=\"http://www.w3.org/2001/XInclude\">
   <id>a</id>
-  <version>263.99999999.0</version>
-  <idea-version since-build=\"263.SNAPSHOT\" until-build=\"263.SNAPSHOT\" />
   <description><![CDATA[<b>x</b>]]></description>
   <extensions />
   <content>
@@ -114,8 +106,6 @@ fn a_reserialized_output_is_written_next_to_the_descriptor() {
         read_text(&reserialized),
         "<idea-plugin>
   <id>a</id>
-  <version>263.100.5</version>
-  <idea-version since-build=\"263.100\" until-build=\"263.*\" />
   <content>
     <module name=\"a.b\">&lt;idea-plugin package=&quot;a.b&quot;&gt;
   &lt;description&gt;&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt;&lt;/description&gt;
@@ -148,20 +138,25 @@ impl Plugin {
         self.dir.path()
     }
 
-    /// The request with the build number `263.100.5`.
+    /// The request of a plugin that drops `product-descriptor`.
     fn request(&self) -> Vec<String> {
-        minimal_request(self.dir(), &self.source, &self.output, "263.100.5")
+        minimal_request(&self.source, &self.output)
     }
 
-    /// The request with the build number `263.100.5` that retains `product-descriptor`.
+    /// The request that retains `product-descriptor`, with `build.txt` at `263.SNAPSHOT` and no EAP.
     fn retained_request(&self) -> Vec<String> {
-        self.retained_request_with_build_number("263.100.5")
+        self.retained_request_with("263.SNAPSHOT", false)
     }
 
-    /// The request with `build_number` that retains `product-descriptor`.
-    fn retained_request_with_build_number(&self, build_number: &str) -> Vec<String> {
-        let mut request = minimal_request(self.dir(), &self.source, &self.output, build_number);
-        request.extend(["--retain-product-descriptor=true".to_owned(), PINNED_BUILD_DATE.to_owned()]);
+    /// The request that retains `product-descriptor`, with `build.txt` at `build_number` and the EAP flag `eap`.
+    fn retained_request_with(&self, build_number: &str, eap: bool) -> Vec<String> {
+        let mut request = self.request();
+        request.extend([
+            "--retain-product-descriptor=true".to_owned(),
+            PINNED_BUILD_DATE.to_owned(),
+            format!("--build-number-file={}", build_number_file(self.dir(), build_number)),
+            format!("--eap={eap}"),
+        ]);
         request
     }
 
@@ -187,32 +182,23 @@ impl Plugin {
     }
 }
 
-/// The request of a plugin that drops `product-descriptor`. It names no application info.
-fn minimal_request(dir: &Path, source: &Path, output: &Path, build_number: &str) -> Vec<String> {
+/// The request of a plugin that drops `product-descriptor`. It names no application info and no build number.
+fn minimal_request(source: &Path, output: &Path) -> Vec<String> {
     vec![
         format!("--out={}", path_string(output)),
         "--main-module=intellij.example".to_owned(),
         format!("--source={}", path_string(source)),
-        format!("--build-number-file={}", build_number_file(dir, build_number)),
-        DEV_RANGE.to_owned(),
     ]
 }
 
-/// Without `--reserialized-output`, no second file is written. No `.SNAPSHOT`, so the version is the build number.
-/// The range is `NEWER_WITH_SAME_BASELINE`: the number without its last segment, and the baseline with a star.
+/// Without `--reserialized-output`, no second file is written. The descriptor gets no version and no range.
 #[test]
 fn a_minimal_request_writes_one_descriptor() {
     let plugin = Plugin::new(PLUGIN_A);
     assert_eq!(plugin.run(&plugin.request()), 0);
-    assert_eq!(
-        plugin.output_text(),
-        "<idea-plugin>\n  <id>a</id>\n  <version>263.100.5</version>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n</idea-plugin>"
-    );
+    assert_eq!(plugin.output_text(), "<idea-plugin>\n  <id>a</id>\n</idea-plugin>");
     let entries = std::fs::read_dir(plugin.dir()).unwrap().count();
-    assert_eq!(
-        entries, 4,
-        "the source, the build number, the flag file and the output are the only files"
-    );
+    assert_eq!(entries, 3, "the source, the flag file and the output are the only files");
 }
 
 /// Every rule passes its options in one flag file, so direct arguments are refused.
@@ -239,37 +225,17 @@ fn a_missing_flag_file_is_refused() {
     assert_eq!(run_arguments(&[flagfile]), 1);
 }
 
-/// `EXACT` pins both ends to the build number (`CompatibleBuildRange.EXACT` of `PluginXmlPatcher.kt`). The rule states it
-/// for a layout with `pluginCompatibilityExactVersion`.
+/// A bundled plugin states no version and no range, so the rule states no build number, no range and no version
+/// suffix. The writer refuses each one as unknown.
 #[test]
-fn an_exact_range_pins_both_ends() {
-    let plugin = Plugin::new(PLUGIN_A);
-    let mut request = plugin.request();
-    request.retain(|line| line != DEV_RANGE);
-    request.extend(lines(&["--compatible-build-range=EXACT", "--version-suffix=-IJ"]));
-    assert_eq!(plugin.run(&request), 0);
-    let got = plugin.output_text();
-    assert!(got.contains("<version>263.100.5-IJ</version>"), "{got}");
-    assert!(got.contains("since-build=\"263.100.5\" until-build=\"263.100.5\""), "{got}");
-}
-
-/// The rule states `EXACT` or `NEWER_WITH_SAME_BASELINE`. Every other name of `CompatibleBuildRange` is refused like an
-/// unknown one, and so is a request without a range.
-#[test]
-fn a_compatible_build_range_other_than_the_stated_ones_is_refused() {
-    for range in [
-        Some("RESTRICTED_TO_SAME_RELEASE"),
-        Some("ANY_WITH_SAME_BASELINE"),
-        Some("SAME_RELEASE"),
-        Some(""),
-        None,
+fn a_version_stamp_option_is_refused() {
+    for option in [
+        "--build-number-file=build.txt",
+        "--compatible-build-range=EXACT",
+        "--compatible-build-range=NEWER_WITH_SAME_BASELINE",
+        "--version-suffix=-IJ",
     ] {
-        let plugin = Plugin::new(PLUGIN_A);
-        let mut request = plugin.request();
-        request.retain(|line| line != DEV_RANGE);
-        request.extend(range.map(|range| format!("--compatible-build-range={range}")));
-        assert_eq!(plugin.run(&request), 1, "{range:?}");
-        require_absent(&plugin.output);
+        assert_one_more_option_is_refused(option);
     }
 }
 
@@ -303,11 +269,9 @@ fn an_unknown_option_is_refused() {
 fn a_valueless_or_repeated_option_is_refused() {
     for request in [
         &["--out"][..],
-        &["--compatible-build-range"][..],
         &["--retain-product-descriptor"][..],
         &["--refused-content-module"][..],
         &["--out=a", "--out=b"][..],
-        &["--compatible-build-range=EXACT", "--compatible-build-range=EXACT"][..],
         &["--retain-product-descriptor=true", "--retain-product-descriptor=false"][..],
         &["--source=a.xml", "--source=b.xml"][..],
     ] {
@@ -338,11 +302,12 @@ fn assert_one_more_option_is_refused(option: &str) {
     require_absent(&plugin.output);
 }
 
-/// Only a retained `product-descriptor` reads the build date. The rule states it for no other plugin, so the writer
-/// refuses it as unknown.
+/// Only a retained `product-descriptor` reads the build date and the EAP flag. The rule states them for no other plugin,
+/// so the writer refuses each one as unknown.
 #[test]
 fn a_build_date_without_a_retained_product_descriptor_is_refused() {
     assert_one_more_option_is_refused(PINNED_BUILD_DATE);
+    assert_one_more_option_is_refused("--eap=true");
 }
 
 /// The descriptor writer reads no application info, so the rule states no application info option. The writer
@@ -371,15 +336,15 @@ fn a_missing_required_option_is_refused() {
     write_file(dir.join("plugin.xml"), "<idea-plugin/>");
     let source_option = format!("--source={source}");
     for complete in [
-        &["--out=o", "--main-module=m", &source_option, "--build-number-file=b", DEV_RANGE][..],
+        &["--out=o", "--main-module=m", &source_option][..],
         &[
             "--out=o",
             "--main-module=m",
             &source_option,
-            "--build-number-file=b",
-            DEV_RANGE,
             "--retain-product-descriptor=true",
             PINNED_BUILD_DATE,
+            "--build-number-file=b",
+            "--eap=false",
         ][..],
     ] {
         require_each_option(dir, complete);
@@ -441,8 +406,6 @@ fn a_source_in_a_jar_is_read() {
         format!("--out={}", path_string(&output)),
         "--main-module=intellij.example".to_owned(),
         format!("--source-in-jar=META-INF/plugin.xml={jar}"),
-        format!("--build-number-file={}", build_number_file(dir, "263.100.5")),
-        DEV_RANGE.to_owned(),
     ];
     assert_eq!(run_request(dir, &request), 0);
     assert!(read_text(&output).contains("<id>from.jar</id>"));
@@ -466,7 +429,7 @@ fn a_plugin_descriptor_in_a_jar_is_read() {
         &[("META-INF/extra.xml", "<idea-plugin><from-jar/></idea-plugin>")],
     );
     let output = dir.join("plugin.out.xml");
-    let mut request = minimal_request(dir, &source, &output, "263.100.5");
+    let mut request = minimal_request(&source, &output);
     request.push(format!("--plugin-descriptor-in-jar=META-INF/extra.xml={first}"));
     request.push(format!("--plugin-descriptor-in-jar=META-INF/extra.xml={second}"));
     assert_eq!(run_request(dir, &request), 0);
@@ -517,22 +480,11 @@ fn a_failed_stage_writes_no_output() {
     }
 }
 
-/// A build number that the semantic-version check of the platform refuses must fail here too, and not reach a jar
-/// (`computePluginBuildNumber` of `SnapshotBuildNumber.kt`).
-#[test]
-fn a_build_number_that_is_not_semantic_is_refused() {
-    let dir = TempDir::new();
-    let dir = dir.path();
-    let source = dir.join("plugin.xml");
-    write_file(&source, "<idea-plugin/>");
-    assert_eq!(run_request(dir, &minimal_request(dir, &source, &dir.join("o.xml"), "263.x.1")), 1);
-}
-
 #[test]
 fn an_unreadable_source_fails() {
     let dir = TempDir::new();
     let dir = dir.path();
-    let request = minimal_request(dir, &dir.join("absent.xml"), &dir.join("o.xml"), "263.100.5");
+    let request = minimal_request(&dir.join("absent.xml"), &dir.join("o.xml"));
     assert_eq!(run_request(dir, &request), 1);
 }
 
@@ -587,34 +539,30 @@ fn invalid_modes_are_refused() {
     }
 }
 
-/// The stamps of a retained `product-descriptor` come from the build number and the pinned build date, and the writer
-/// reads no application info. `271` is the release 2027.1, so the release version is `2027100`. A `.SNAPSHOT` build
-/// number sets `eap`, and a numeric one clears it. The range is the stated one in both cases.
+/// The stamps of a retained `product-descriptor` come from `build.txt`, the pinned build date and the EAP flag of the
+/// rule, and the writer reads no application info. `271` is the release 2027.1, so the release version is `2027100`.
+/// The descriptor gets no version and no range.
 #[test]
-fn the_stamps_come_from_the_build_number_and_the_build_date() {
-    for (build_number, descriptor, range) in [
+fn the_stamps_come_from_the_baseline_the_build_date_and_the_rule() {
+    for (build_number, eap, descriptor) in [
         (
             "271.SNAPSHOT",
+            true,
             r#"<product-descriptor code="X" release-date="20260101" release-version="2027100" eap="true" />"#,
-            r#"since-build="271.SNAPSHOT" until-build="271.SNAPSHOT""#,
         ),
         (
-            "263.100.5",
+            "263.SNAPSHOT",
+            false,
             r#"<product-descriptor code="X" release-date="20260101" release-version="2026300" />"#,
-            r#"since-build="263.100" until-build="263.*""#,
         ),
     ] {
         let plugin = Plugin::new(
             r#"<idea-plugin><id>a</id><product-descriptor code="X" release-date="__DATE__" release-version="__VERSION__" eap="true"/></idea-plugin>"#,
         );
-        assert_eq!(
-            plugin.run(&plugin.retained_request_with_build_number(build_number)),
-            0,
-            "{build_number}"
-        );
+        assert_eq!(plugin.run(&plugin.retained_request_with(build_number, eap)), 0, "{build_number}");
         let got = plugin.output_text();
         assert!(got.contains(descriptor), "{build_number}:\n{got}");
-        assert!(got.contains(range), "{build_number}:\n{got}");
+        assert!(!got.contains("version>") && !got.contains("idea-version"), "{build_number}:\n{got}");
     }
 }
 
@@ -622,7 +570,7 @@ fn the_stamps_come_from_the_build_number_and_the_build_date() {
 #[test]
 fn a_stated_release_date_wins() {
     let plugin = Plugin::new(r#"<idea-plugin><id>a</id><product-descriptor code="X" release-date="20270401"/></idea-plugin>"#);
-    assert_eq!(plugin.run(&plugin.retained_request_with_build_number("271.SNAPSHOT")), 0);
+    assert_eq!(plugin.run(&plugin.retained_request_with("271.SNAPSHOT", true)), 0);
     let got = plugin.output_text();
     assert!(
         got.contains(r#"<product-descriptor code="X" release-date="20270401" eap="true" release-version="2027100" />"#),
@@ -630,10 +578,10 @@ fn a_stated_release_date_wins() {
     );
 }
 
-/// The rule states no stamp value, so the three old stamp options are unknown.
+/// The rule states no release date and no release version, so the two old stamp options are unknown.
 #[test]
 fn the_old_stamp_options_are_refused() {
-    for option in ["--eap=true", "--release-date=20260101", "--release-version=2026300"] {
+    for option in ["--release-date=20260101", "--release-version=2026300"] {
         assert_one_more_option_is_refused(option);
     }
 }
@@ -649,13 +597,16 @@ fn a_bad_stamp_input_is_refused() {
     assert_eq!(plugin.run(&request), 1);
     require_absent(&plugin.output);
 
+    let plugin = Plugin::new(PLUGIN_A);
+    let mut request = plugin.retained_request();
+    request.retain(|line| line != "--eap=false");
+    request.push("--eap=yes".to_owned());
+    assert_eq!(plugin.run(&request), 1);
+    require_absent(&plugin.output);
+
     for build_number in ["2027.1", "27.1", "27a.1"] {
         let plugin = Plugin::new(PLUGIN_A);
-        assert_eq!(
-            plugin.run(&plugin.retained_request_with_build_number(build_number)),
-            1,
-            "{build_number}"
-        );
+        assert_eq!(plugin.run(&plugin.retained_request_with(build_number, false)), 1, "{build_number}");
         require_absent(&plugin.output);
     }
 }

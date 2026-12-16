@@ -38,6 +38,19 @@ use super::{Attribute, Element, Namespace, Node};
 /// - a duplicate attribute, a document without a root element, and a comment between two parts of one text run. Aalto
 ///   ends the text node at such a comment, and the reader would join the two parts.
 pub fn read(text: &str) -> Result<Element> {
+    read_with(text, false)
+}
+
+/// Parses a descriptor that [`super::write`] wrote, and keeps each CDATA section as a CDATA node.
+///
+/// A text run whose text is in CDATA sections only, apart from whitespace, becomes one [`Node::CData`]. A run that mixes
+/// text and CDATA becomes one text node, as in [`read`]. So `write(read_written(write(tree)))` gives the bytes of
+/// `write(tree)`, and a tool that patches a written descriptor changes no byte outside its patch.
+pub fn read_written(text: &str) -> Result<Element> {
+    read_with(text, true)
+}
+
+fn read_with(text: &str, keep_cdata: bool) -> Result<Element> {
     // `quick-xml` removes a UTF-8 byte order mark without an event, so the check is here.
     if text.starts_with('\u{feff}') {
         bail!("line 1, offset 0: a byte order mark is not supported");
@@ -46,6 +59,7 @@ pub fn read(text: &str) -> Result<Element> {
         xml: quick_xml::Reader::from_str(text),
         input: text,
         root_namespaces: Vec::new(),
+        keep_cdata,
     };
     reader.read_document()
 }
@@ -55,6 +69,8 @@ struct Reader<'a> {
     input: &'a str,
     /// The declarations of the root element, the only element that can state one.
     root_namespaces: Vec<Namespace>,
+    /// Whether a run of CDATA sections stays a CDATA node, see [`read_written`].
+    keep_cdata: bool,
 }
 
 impl<'a> Reader<'a> {
@@ -163,13 +179,26 @@ impl<'a> Reader<'a> {
         let mut run = String::new();
         // A comment after text is harmless until more text follows it in the same run.
         let mut comment_after_text = false;
+        // What the run holds besides whitespace: text, CDATA, or both. It decides the node of `read_written`.
+        let mut has_text = false;
+        let mut has_cdata = false;
         loop {
             let piece = match self.next_event()? {
-                Event::Text(text) => text.xml10_content().into_owned(),
-                Event::CData(text) => text.xml10_content().into_owned(),
+                Event::Text(text) => {
+                    let text = text.xml10_content().into_owned();
+                    has_text |= !is_all_xml_whitespace(&text);
+                    text
+                }
+                Event::CData(text) => {
+                    has_cdata = true;
+                    text.xml10_content().into_owned()
+                }
                 // A character reference is no predefined entity, so it is refused here too.
                 Event::GeneralRef(reference) => match resolve_xml_entity(&reference) {
-                    Some(expansion) => expansion.to_owned(),
+                    Some(expansion) => {
+                        has_text = true;
+                        expansion.to_owned()
+                    }
                     None => {
                         return Err(self.error(&format!("the reference &{}; in text is not supported", &*reference)));
                     }
@@ -179,14 +208,16 @@ impl<'a> Reader<'a> {
                     continue;
                 }
                 Event::Start(start) => {
-                    flush(&mut run, element);
+                    flush(&mut run, element, self.keep_cdata && has_cdata && !has_text);
+                    (has_text, has_cdata) = (false, false);
                     comment_after_text = false;
                     let child = self.read_element(&start, false, false)?;
                     element.children.push(Node::Element(child));
                     continue;
                 }
                 Event::Empty(start) => {
-                    flush(&mut run, element);
+                    flush(&mut run, element, self.keep_cdata && has_cdata && !has_text);
+                    (has_text, has_cdata) = (false, false);
                     comment_after_text = false;
                     let child = self.read_element(&start, true, false)?;
                     element.children.push(Node::Element(child));
@@ -194,7 +225,7 @@ impl<'a> Reader<'a> {
                 }
                 // The reader checks that the end tag matches the start tag.
                 Event::End(_) => {
-                    flush(&mut run, element);
+                    flush(&mut run, element, self.keep_cdata && has_cdata && !has_text);
                     return Ok(());
                 }
                 Event::Eof => return Err(self.error(&format!("the element {:?} does not end", element.name))),
@@ -241,10 +272,11 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Moves the run into the tree as a text node, unless it is whitespace only.
-fn flush(run: &mut String, element: &mut Element) {
+/// Moves the run into the tree as a text node, or as a CDATA node with `cdata`, unless it is whitespace only.
+fn flush(run: &mut String, element: &mut Element, cdata: bool) {
     if !is_all_xml_whitespace(run) {
-        element.children.push(Node::Text(std::mem::take(run)));
+        let text = std::mem::take(run);
+        element.children.push(if cdata { Node::CData(text) } else { Node::Text(text) });
     }
     run.clear();
 }

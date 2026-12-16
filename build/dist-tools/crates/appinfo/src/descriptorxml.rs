@@ -11,14 +11,14 @@
 //! The two halves are asymmetric on purpose:
 //!
 //! - the reader drops a comment, the XML declaration and every whitespace-only text run. It folds a CDATA section into
-//!   plain text.
+//!   plain text. [`read_written`] keeps a CDATA section, for a tool that patches a descriptor that the writer wrote.
 //! - the writer indents with two spaces and trims each text run. It prints a CDATA section only where the patch put
 //!   one back.
 
 mod read;
 mod write;
 
-pub use read::read;
+pub use read::{read, read_written};
 pub use write::write;
 
 /// One namespace declaration: a prefix and the URI it binds. An empty prefix is the default namespace.
@@ -48,8 +48,9 @@ pub enum Node {
     Element(Element),
     /// A text run. The reader never produces a whitespace-only one.
     Text(String),
-    /// A text run the writer frames as `<![CDATA[…]]>`. The reader never produces one, because the platform's stream
-    /// reader coalesces text. Only the patch creates one, for `description`, `change-notes` and an embedded module.
+    /// A text run the writer frames as `<![CDATA[…]]>`. [`read`] never produces one, because the platform's stream
+    /// reader coalesces text. The patch creates one, for `description`, `change-notes` and an embedded module, and
+    /// [`read_written`] keeps one that the writer wrote.
     CData(String),
 }
 
