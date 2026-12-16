@@ -4,11 +4,8 @@
 package com.intellij.devkit.compose.showcase.swing
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import com.intellij.platform.compose.swing.components.ComboBox
 import com.intellij.platform.compose.swing.components.Comment
 import com.intellij.platform.compose.swing.components.SegmentedButton
@@ -19,6 +16,7 @@ import com.intellij.util.ui.UIUtil
 import org.jetbrains.compose.swing.components.Label
 import org.jetbrains.compose.swing.components.layout.ScrollPane
 import org.jetbrains.compose.swing.components.selection.ListBox
+import org.jetbrains.compose.swing.components.selection.rememberListState
 import org.jetbrains.compose.swing.components.style.horizontalAlignment
 import org.jetbrains.compose.swing.foundation.graphics.RoundedCornerShape
 import org.jetbrains.compose.swing.foundation.graphics.background
@@ -57,7 +55,8 @@ internal class ShowcasePage(val title: String, val description: String, val cont
 /** A list of the [pages] on the left, and the selected page on the right. The first page shows when the list opens. */
 @Composable
 internal fun ShowcasePages(pages: List<ShowcasePage>, modifier: SwingModifier = SwingModifier) {
-  var selectedPage by remember { mutableIntStateOf(0) }
+  val listState = rememberListState(setOf(0))
+  val selectedPage = listState.selectedIndices.firstOrNull() ?: 0
   val titles = remember(pages) { pages.map { it.title } }
   // The row paints the panel background, so the page list looks the same in every tab, whatever the tab paints behind it.
   Row(
@@ -74,8 +73,7 @@ internal fun ShowcasePages(pages: List<ShowcasePage>, modifier: SwingModifier = 
           items = titles,
           // The child of a scroll pane takes no padding, so an empty border keeps the first and the last item off the edges.
           style = { border(JBUI.Borders.empty(LIST_GAP, 0)) },
-          selectedIndices = setOf(selectedPage),
-          onSelectionChange = { indices -> indices.firstOrNull()?.let { selectedPage = it } },
+          state = listState,
           selectionMode = ListSelectionModel.SINGLE_SELECTION,
         ) { title -> PageListItem(title, isSelected) }
       }

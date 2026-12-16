@@ -41,17 +41,10 @@
 - setValue(java.lang.Object):V
 *f:com.intellij.platform.compose.swing.WidthBasedLayoutKt
 - *sf:widthBasedLayout(org.jetbrains.compose.swing.foundation.layout.ConstrainedScope,org.jetbrains.compose.swing.modifier.SwingModifier):org.jetbrains.compose.swing.modifier.SwingModifier
-*f:com.intellij.platform.compose.swing.components.ActionLinkKt
-- *sf:ActionLink(java.lang.String,kotlin.jvm.functions.Function0,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,androidx.compose.runtime.Composer,I,I):V
-*f:com.intellij.platform.compose.swing.components.BrowserLinkKt
-- *sf:BrowserLink(java.lang.String,java.lang.String,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,androidx.compose.runtime.Composer,I,I):V
-- *sf:BrowserLink(java.lang.String,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,androidx.compose.runtime.Composer,I,I):V
 *f:com.intellij.platform.compose.swing.components.ComboBoxKt
 - *sf:ComboBox(kotlin.reflect.KClass,java.util.List,java.lang.Object,kotlin.jvm.functions.Function1,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,kotlin.jvm.functions.Function4,androidx.compose.runtime.Composer,I,I):V
 *f:com.intellij.platform.compose.swing.components.CommentKt
 - *sf:Comment(java.lang.String,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,I,androidx.compose.runtime.Composer,I,I):V
-*f:com.intellij.platform.compose.swing.components.DropDownLinkKt
-- *sf:DropDownLink(java.util.List,java.lang.Object,kotlin.jvm.functions.Function1,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,Z,androidx.compose.runtime.Composer,I,I):V
 *:com.intellij.platform.compose.swing.components.FormAlign
 *e:com.intellij.platform.compose.swing.components.FormAlignX
 - java.lang.Enum
@@ -111,6 +104,11 @@
 *f:com.intellij.platform.compose.swing.components.FormScope$ComposeDefaultImpls
 - sf:FormGroup$default(java.lang.String,Z,kotlin.jvm.functions.Function3,com.intellij.platform.compose.swing.components.FormScope,androidx.compose.runtime.Composer,I,I):V
 - sf:FormRow$default(java.lang.String,java.lang.String,Z,com.intellij.platform.compose.swing.components.FormGap,com.intellij.platform.compose.swing.components.FormGap,com.intellij.platform.compose.swing.components.FormLabelPosition,I,kotlin.jvm.functions.Function3,com.intellij.platform.compose.swing.components.FormScope,androidx.compose.runtime.Composer,I,I):V
+*f:com.intellij.platform.compose.swing.components.LinkKt
+- *sf:ActionLink(java.lang.String,kotlin.jvm.functions.Function0,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,androidx.compose.runtime.Composer,I,I):V
+- *sf:BrowserLink(java.lang.String,java.lang.String,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,androidx.compose.runtime.Composer,I,I):V
+- *sf:BrowserLink(java.lang.String,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,androidx.compose.runtime.Composer,I,I):V
+- *sf:DropDownLink(java.util.List,java.lang.Object,kotlin.jvm.functions.Function1,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,Z,androidx.compose.runtime.Composer,I,I):V
 *f:com.intellij.platform.compose.swing.components.OptionButtonKt
 - *sf:OptionButton(java.lang.String,kotlin.jvm.functions.Function0,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,Z,java.util.List,Z,androidx.compose.runtime.Composer,I,I):V
 *f:com.intellij.platform.compose.swing.components.SearchTextFieldKt
@@ -131,6 +129,8 @@
 - *sf:TitledSeparator(java.lang.String,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,androidx.compose.runtime.Composer,I,I):V
 *f:com.intellij.platform.compose.swing.components.layout.ScrollPaneKt
 - *sf:ScrollPane(org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,org.jetbrains.compose.swing.components.layout.ScrollState,I,I,javax.swing.border.Border,Z,kotlin.jvm.functions.Function3,androidx.compose.runtime.Composer,I,I):V
+*f:com.intellij.platform.compose.swing.components.selection.TableKt
+- *sf:Table(java.util.List,kotlin.jvm.functions.Function1,org.jetbrains.compose.swing.modifier.SwingModifier,org.jetbrains.compose.swing.style.SwingStyle,org.jetbrains.compose.swing.components.selection.TableState,I,Z,javax.swing.RowFilter,java.lang.Integer,I,Z,kotlin.jvm.functions.Function3,androidx.compose.runtime.Composer,I,I,I):V
 *:com.intellij.platform.compose.swing.components.style.ActionLinkStyleScope
 - org.jetbrains.compose.swing.components.style.ButtonStyleScope
 *f:com.intellij.platform.compose.swing.components.style.ActionLinkStylesKt

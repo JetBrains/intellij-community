@@ -4,10 +4,11 @@ package com.intellij.platform.compose.swing.components
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import org.jetbrains.compose.swing.components.text.TextField
 import com.intellij.platform.compose.swing.components.style.Outline
 import com.intellij.platform.compose.swing.components.style.errorOutline
 import com.intellij.platform.compose.swing.components.style.outline
+import org.jetbrains.compose.swing.components.text.TextField
+import org.jetbrains.compose.swing.components.text.rememberDocumentState
 import org.jetbrains.compose.swing.test.onNodeOfType
 import org.jetbrains.compose.swing.test.runComposeSwingTest
 import org.junit.jupiter.api.Test
@@ -26,7 +27,7 @@ class OutlineStyleTest {
   @Test
   fun anErrorOutlineIsTheOneTheIdePaints() = runComposeSwingTest {
     setContent {
-      TextField(value = "", onValueChange = {}, style = { outline(Outline.ERROR) })
+      TextField(state = rememberDocumentState(""), style = { outline(Outline.ERROR) })
     }
 
     assertEquals("error", onNodeOfType<JTextField>().fetch().outlineProperty())
@@ -35,7 +36,7 @@ class OutlineStyleTest {
   @Test
   fun aWarningOutlineIsItsOwnValue() = runComposeSwingTest {
     setContent {
-      TextField(value = "", onValueChange = {}, style = { outline(Outline.WARNING) })
+      TextField(state = rememberDocumentState(""), style = { outline(Outline.WARNING) })
     }
 
     assertEquals("warning", onNodeOfType<JTextField>().fetch().outlineProperty())
@@ -46,7 +47,7 @@ class OutlineStyleTest {
     var rejected by mutableStateOf(true)
 
     setContent {
-      TextField(value = "", onValueChange = {}, style = { errorOutline(rejected) })
+      TextField(state = rememberDocumentState(""), style = { errorOutline(rejected) })
     }
 
     assertEquals("error", onNodeOfType<JTextField>().fetch().outlineProperty())

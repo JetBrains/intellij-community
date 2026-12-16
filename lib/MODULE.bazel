@@ -6077,17 +6077,24 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_swing-swing-ui-0_1_0-alpha07_http",
-    downloaded_file_path = "swing-ui-0.1.0-alpha07.jar",
-    sha256 = "ee9979f798de338fe1526b9f4c6c33cb3442481ebdb05dbfacfe9c93a41667e3",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha07/swing-ui-0.1.0-alpha07.jar",
+    name = "org_jetbrains_compose_swing-swing-ui-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-0.1.0-alpha08.jar",
+    sha256 = "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha08/swing-ui-0.1.0-alpha08.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_9_0_http",
-    downloaded_file_path = "kotlinx-coroutines-swing-1.9.0.jar",
-    sha256 = "ce506d82f3642651a39fc706f3d2928d846772a64c92e749f018d7f0f216826f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.9.0/kotlinx-coroutines-swing-1.9.0.jar",
+    name = "org_jetbrains_compose_swing-swing-ui-core-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-core-0.1.0-alpha08.jar",
+    sha256 = "db29e0928c5a9d284101f5227b379a1478f5ce94ec6514ad4e0d0df41dc5142b",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-core/0.1.0-alpha08/swing-ui-core-0.1.0-alpha08.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-style-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-style-0.1.0-alpha08.jar",
+    sha256 = "d82706e955f17109c98ed9e0df616edffdc64d411174100ccf9af6aa5de91e2a",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-style/0.1.0-alpha08/swing-ui-style-0.1.0-alpha08.jar",
 )
 
 http_file(
@@ -6098,17 +6105,59 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_swing-swing-ui-0_1_0-alpha07-sources_http",
-    downloaded_file_path = "swing-ui-0.1.0-alpha07-sources.jar",
-    sha256 = "da7cf67ea4691d3c0694c4316f5055ea3a8f5158af51d309d7f02fe5061cedb5",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha07/swing-ui-0.1.0-alpha07-sources.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_11_0_http",
+    downloaded_file_path = "kotlinx-coroutines-swing-1.11.0.jar",
+    sha256 = "7f658fe952b56176111faad8ac275268904608915d6c79374fa0c80fb288fb60",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.11.0/kotlinx-coroutines-swing-1.11.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_9_0-sources_http",
-    downloaded_file_path = "kotlinx-coroutines-swing-1.9.0-sources.jar",
-    sha256 = "a4d814120947a9bf94a539529851ea452eb9184435db57ede99a52d3966e38a2",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.9.0/kotlinx-coroutines-swing-1.9.0-sources.jar",
+    name = "org_jetbrains_compose_swing-swing-ui-components-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-components-0.1.0-alpha08.jar",
+    sha256 = "1e709e89c79a595f44c40fb99f98a2cb824bcc6f7d8a061513c748f45df9ca33",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-components/0.1.0-alpha08/swing-ui-components-0.1.0-alpha08.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-animation-core-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-animation-core-0.1.0-alpha08.jar",
+    sha256 = "fbda5baba6936d9d0dbe1918740ed6afe6fe0438199e44f95c02ad2c9eec8202",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-animation-core/0.1.0-alpha08/swing-ui-animation-core-0.1.0-alpha08.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-svg-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-svg-0.1.0-alpha08.jar",
+    sha256 = "a2805db911d93becd8ca4b7d6e534d6643fb300033fbd223f9c669cdd04a4d3c",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-svg/0.1.0-alpha08/swing-ui-svg-0.1.0-alpha08.jar",
+)
+
+http_file(
+    name = "com_github_weisj-jsvg-2_2_0_http",
+    downloaded_file_path = "jsvg-2.2.0.jar",
+    sha256 = "abc17a201f9cba7f690f1f68e9c0e9dacf225a8727922226b2b480c0d11c99e9",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-0.1.0-alpha08-sources.jar",
+    sha256 = "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha08/swing-ui-0.1.0-alpha08-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-core-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-core-0.1.0-alpha08-sources.jar",
+    sha256 = "aee47784ca4d349740d78c1328233e421f6509b8aebabe3458a5f5bbdde0b2b9",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-core/0.1.0-alpha08/swing-ui-core-0.1.0-alpha08-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-style-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-style-0.1.0-alpha08-sources.jar",
+    sha256 = "9ab909a8091a8e422b750839edb9f6c7c0aed0c1b64a8793946f2c5284466d44",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-style/0.1.0-alpha08/swing-ui-style-0.1.0-alpha08-sources.jar",
 )
 
 http_file(
@@ -6119,38 +6168,73 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha07_http",
-    downloaded_file_path = "swing-ui-animation-0.1.0-alpha07.jar",
-    sha256 = "1f8ebd2334015cf4e307843cde39dc4975ddd36b860b9d311dfd68d2be19e040",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha07/swing-ui-animation-0.1.0-alpha07.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_11_0-sources_http",
+    downloaded_file_path = "kotlinx-coroutines-swing-1.11.0-sources.jar",
+    sha256 = "b1c9feab47fe4bbd9840aced64a896ebdf1e3c1287f6a400a263cd1f6046338d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.11.0/kotlinx-coroutines-swing-1.11.0-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha07-sources_http",
-    downloaded_file_path = "swing-ui-animation-0.1.0-alpha07-sources.jar",
-    sha256 = "978e1041cd548a633eb3ce03bfa31472fd0ad79da6ab5681b7404f1b3a42dc52",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha07/swing-ui-animation-0.1.0-alpha07-sources.jar",
+    name = "org_jetbrains_compose_swing-swing-ui-components-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-components-0.1.0-alpha08-sources.jar",
+    sha256 = "4045d8e9996474f2026876818d61496cf6c16196060dc265d286e04ea2c54f39",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-components/0.1.0-alpha08/swing-ui-components-0.1.0-alpha08-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha07_http",
-    downloaded_file_path = "swing-ui-foundation-0.1.0-alpha07.jar",
-    sha256 = "2ce3b6f32373c4acaf6b93e3f652e74fab637a164f718604c07df72ad14a91e8",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha07/swing-ui-foundation-0.1.0-alpha07.jar",
+    name = "org_jetbrains_compose_swing-swing-ui-animation-core-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-animation-core-0.1.0-alpha08-sources.jar",
+    sha256 = "43b65a08ce417167a12ebfc3f097b89dd5e88459f61a8d285d796cf2fd4f1f45",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-animation-core/0.1.0-alpha08/swing-ui-animation-core-0.1.0-alpha08-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha07-sources_http",
-    downloaded_file_path = "swing-ui-foundation-0.1.0-alpha07-sources.jar",
-    sha256 = "124be0a9ba8862cdf9967795719dec52e7d5051fbc17645b375041ef9c4002e6",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha07/swing-ui-foundation-0.1.0-alpha07-sources.jar",
+    name = "org_jetbrains_compose_swing-swing-ui-svg-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-svg-0.1.0-alpha08-sources.jar",
+    sha256 = "90edae171aca3c8befe0ad0f1eed48fcdb94db47bd2b0bb932c3032fb052ba55",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-svg/0.1.0-alpha08/swing-ui-svg-0.1.0-alpha08-sources.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha07_http",
-    downloaded_file_path = "swing-ui-test-0.1.0-alpha07.jar",
-    sha256 = "dcd30f7fe367c9543ea571c7590c7f629d4c99be931a9b580364f0876bbd5559",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha07/swing-ui-test-0.1.0-alpha07.jar",
+    name = "com_github_weisj-jsvg-2_2_0-sources_http",
+    downloaded_file_path = "jsvg-2.2.0-sources.jar",
+    sha256 = "a0d5b259c2c29e0dff14bf19d989d12ce195ca90c1ccb00185064905f762b2df",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-animation-0.1.0-alpha08.jar",
+    sha256 = "f8c38021c74d92648114444c163cdd98af348397bcc1fc76bba03d968c92a092",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha08/swing-ui-animation-0.1.0-alpha08.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-animation-0.1.0-alpha08-sources.jar",
+    sha256 = "2e57f3f12bf0be6212c9ed1e8784fedf32ed4aed5bdacb7992e588c9f1bbc9c0",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha08/swing-ui-animation-0.1.0-alpha08-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-foundation-0.1.0-alpha08.jar",
+    sha256 = "fe6e867e980dd5e16b69e5339a2038c77e682ba60f82ade6e17139388f477582",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha08/swing-ui-foundation-0.1.0-alpha08.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-foundation-0.1.0-alpha08-sources.jar",
+    sha256 = "74b6ca5cf366befbcd8aac098efdf875ef9badee4a936bfc2ac853c8cd4e1075",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha08/swing-ui-foundation-0.1.0-alpha08-sources.jar",
+)
+
+http_file(
+    name = "org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha08_http",
+    downloaded_file_path = "swing-ui-test-0.1.0-alpha08.jar",
+    sha256 = "77d9842b1577e0b79e2d9bfee15a1de113a277b9e6fb7b5b4182b703d75ad1c9",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha08/swing-ui-test-0.1.0-alpha08.jar",
 )
 
 http_file(
@@ -6161,17 +6245,17 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_9_0_http",
-    downloaded_file_path = "kotlinx-coroutines-test-jvm-1.9.0.jar",
-    sha256 = "68b87fa90db3dab1e794ff6078364087c07f87e5e4a4d0c8d3272a222ee8fe7e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.9.0/kotlinx-coroutines-test-jvm-1.9.0.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_11_0_http",
+    downloaded_file_path = "kotlinx-coroutines-test-jvm-1.11.0.jar",
+    sha256 = "d4f7ee71da708af4719dceb6d3200c8f9dc5146ea1a812cb628ed53c64196f96",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.11.0/kotlinx-coroutines-test-jvm-1.11.0.jar",
 )
 
 http_file(
-    name = "org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha07-sources_http",
-    downloaded_file_path = "swing-ui-test-0.1.0-alpha07-sources.jar",
-    sha256 = "72178f0acb89e2890320c688418dae9cc0dea7be466236ab7ee2c125ec98299b",
-    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha07/swing-ui-test-0.1.0-alpha07-sources.jar",
+    name = "org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha08-sources_http",
+    downloaded_file_path = "swing-ui-test-0.1.0-alpha08-sources.jar",
+    sha256 = "dde46df1b8501b7aa30f0060e4f3d3608c77d4b39def8aecc669a243c958e7a7",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha08/swing-ui-test-0.1.0-alpha08-sources.jar",
 )
 
 http_file(
@@ -6182,10 +6266,10 @@ http_file(
 )
 
 http_file(
-    name = "org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_9_0-sources_http",
-    downloaded_file_path = "kotlinx-coroutines-test-jvm-1.9.0-sources.jar",
-    sha256 = "0a0e99d246d333fd250086cd401a45c903872558ac00b9ebc62cd2ae6206bfd2",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.9.0/kotlinx-coroutines-test-jvm-1.9.0-sources.jar",
+    name = "org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_11_0-sources_http",
+    downloaded_file_path = "kotlinx-coroutines-test-jvm-1.11.0-sources.jar",
+    sha256 = "7159352cfc943f007fcc0003d986656538644cac3dcd8af1c9c775ca0f73f87c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.11.0/kotlinx-coroutines-test-jvm-1.11.0-sources.jar",
 )
 
 http_file(
@@ -8587,20 +8671,6 @@ http_file(
     downloaded_file_path = "jsr305-3.0.2-sources.jar",
     sha256 = "1c9e85e272d0708c6a591dc74828c71603053b48cc75ae83cce56912a2aa063b",
     url = "https://cache-redirector.jetbrains.com/maven-central/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2-sources.jar",
-)
-
-http_file(
-    name = "com_github_weisj-jsvg-2_2_0_http",
-    downloaded_file_path = "jsvg-2.2.0.jar",
-    sha256 = "abc17a201f9cba7f690f1f68e9c0e9dacf225a8727922226b2b480c0d11c99e9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar",
-)
-
-http_file(
-    name = "com_github_weisj-jsvg-2_2_0-sources_http",
-    downloaded_file_path = "jsvg-2.2.0-sources.jar",
-    sha256 = "a0d5b259c2c29e0dff14bf19d989d12ce195ca90c1ccb00185064905f762b2df",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0-sources.jar",
 )
 
 http_file(

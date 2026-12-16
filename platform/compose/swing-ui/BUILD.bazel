@@ -19,6 +19,7 @@ content_module_jar(module = ":swing")
 ### auto-generated section `build intellij.platform.compose.swing` start
 create_kotlinc_options(
     name = "custom_swing",
+    opt_in = ["org.jetbrains.compose.swing.annotations.SwingComponentLibraryApi"],
     warn = "error",
     x_explicit_api_mode = "strict",
 )
@@ -70,6 +71,7 @@ jps_module(
 ### auto-generated section `build intellij.platform.compose.swing.tests` start
 create_kotlinc_options(
     name = "custom_swing-tests",
+    opt_in = ["org.jetbrains.compose.swing.annotations.SwingComponentLibraryApi"],
     warn = "error",
 )
 

@@ -61,7 +61,7 @@ private class SwingComposeShowcaseDialog(project: Project?, @NlsSafe dialogTitle
 @Composable
 private fun SwingComposeShowcase() {
   var selectedTab by remember { mutableIntStateOf(0) }
-  TabbedPane(selectedIndex = selectedTab, onSelectedIndexChange = { selectedTab = it }) {
+  TabbedPane(selectedIndex = selectedTab, onSelectedIndexChange = { if (it >= 0) selectedTab = it }) {
     AnimationsTab(SwingModifier.tab("Animations"))
     LayoutsTab(SwingModifier.tab("Layouts"))
   }

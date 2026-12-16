@@ -9,16 +9,34 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="org.jetbrains.compose.swing.swing-ui" type="repository">
-        <properties maven-id="org.jetbrains.compose.swing:swing-ui:0.1.0-alpha07">
+        <properties maven-id="org.jetbrains.compose.swing:swing-ui:0.1.0-alpha08">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha07/swing-ui-0.1.0-alpha07.jar">
-              <sha256sum>ee9979f798de338fe1526b9f4c6c33cb3442481ebdb05dbfacfe9c93a41667e3</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha08/swing-ui-0.1.0-alpha08.jar">
+              <sha256sum>c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.9.0/kotlinx-coroutines-swing-1.9.0.jar">
-              <sha256sum>ce506d82f3642651a39fc706f3d2928d846772a64c92e749f018d7f0f216826f</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-core/0.1.0-alpha08/swing-ui-core-0.1.0-alpha08.jar">
+              <sha256sum>db29e0928c5a9d284101f5227b379a1478f5ce94ec6514ad4e0d0df41dc5142b</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-style/0.1.0-alpha08/swing-ui-style-0.1.0-alpha08.jar">
+              <sha256sum>d82706e955f17109c98ed9e0df616edffdc64d411174100ccf9af6aa5de91e2a</sha256sum>
             </artifact>
             <artifact url="file://$MAVEN_REPOSITORY$/androidx/tracing/tracing-desktop/2.0.0/tracing-desktop-2.0.0.jar">
               <sha256sum>cc3c640b8ee4e3b74d2bc0532e829f546b2fe55c6dd8ee4a8e57583453244d8e</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.11.0/kotlinx-coroutines-swing-1.11.0.jar">
+              <sha256sum>7f658fe952b56176111faad8ac275268904608915d6c79374fa0c80fb288fb60</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-components/0.1.0-alpha08/swing-ui-components-0.1.0-alpha08.jar">
+              <sha256sum>1e709e89c79a595f44c40fb99f98a2cb824bcc6f7d8a061513c748f45df9ca33</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-animation-core/0.1.0-alpha08/swing-ui-animation-core-0.1.0-alpha08.jar">
+              <sha256sum>fbda5baba6936d9d0dbe1918740ed6afe6fe0438199e44f95c02ad2c9eec8202</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-svg/0.1.0-alpha08/swing-ui-svg-0.1.0-alpha08.jar">
+              <sha256sum>a2805db911d93becd8ca4b7d6e534d6643fb300033fbd223f9c669cdd04a4d3c</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar">
+              <sha256sum>abc17a201f9cba7f690f1f68e9c0e9dacf225a8727922226b2b480c0d11c99e9</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -30,51 +48,76 @@
             <dependency maven-id="androidx.collection:collection-jvm" />
             <dependency maven-id="androidx.compose.runtime:runtime-desktop" />
             <dependency maven-id="androidx.lifecycle:lifecycle-runtime-compose-desktop" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-foundation" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-animation" />
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha07/swing-ui-0.1.0-alpha07.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.9.0/kotlinx-coroutines-swing-1.9.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha08/swing-ui-0.1.0-alpha08.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-core/0.1.0-alpha08/swing-ui-core-0.1.0-alpha08.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-style/0.1.0-alpha08/swing-ui-style-0.1.0-alpha08.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/tracing/tracing-desktop/2.0.0/tracing-desktop-2.0.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.11.0/kotlinx-coroutines-swing-1.11.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-components/0.1.0-alpha08/swing-ui-components-0.1.0-alpha08.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-animation-core/0.1.0-alpha08/swing-ui-animation-core-0.1.0-alpha08.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-svg/0.1.0-alpha08/swing-ui-svg-0.1.0-alpha08.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha07/swing-ui-0.1.0-alpha07-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.9.0/kotlinx-coroutines-swing-1.9.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui/0.1.0-alpha08/swing-ui-0.1.0-alpha08-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-core/0.1.0-alpha08/swing-ui-core-0.1.0-alpha08-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-style/0.1.0-alpha08/swing-ui-style-0.1.0-alpha08-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/androidx/tracing/tracing-desktop/2.0.0/tracing-desktop-2.0.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.11.0/kotlinx-coroutines-swing-1.11.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-components/0.1.0-alpha08/swing-ui-components-0.1.0-alpha08-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-animation-core/0.1.0-alpha08/swing-ui-animation-core-0.1.0-alpha08-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-svg/0.1.0-alpha08/swing-ui-svg-0.1.0-alpha08-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="org.jetbrains.compose.swing.swing-ui-foundation" type="repository">
-        <properties maven-id="org.jetbrains.compose.swing:swing-ui-foundation:0.1.0-alpha07">
+        <properties maven-id="org.jetbrains.compose.swing:swing-ui-foundation:0.1.0-alpha08">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha07/swing-ui-foundation-0.1.0-alpha07.jar">
-              <sha256sum>2ce3b6f32373c4acaf6b93e3f652e74fab637a164f718604c07df72ad14a91e8</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha08/swing-ui-foundation-0.1.0-alpha08.jar">
+              <sha256sum>fe6e867e980dd5e16b69e5339a2038c77e682ba60f82ade6e17139388f477582</sha256sum>
             </artifact>
           </verification>
           <exclude>
             <dependency maven-id="org.jetbrains.kotlin:kotlin-stdlib" />
             <dependency maven-id="org.jetbrains:annotations" />
             <dependency maven-id="androidx.annotation:annotation-jvm" />
+            <dependency maven-id="androidx.collection:collection-jvm" />
+            <dependency maven-id="androidx.compose.runtime:runtime-annotation-jvm" />
+            <dependency maven-id="androidx.compose.runtime:runtime-desktop" />
             <dependency maven-id="org.jetbrains.compose.swing:swing-ui" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-core" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-animation-core" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-style" />
+            <dependency maven-id="androidx.tracing:tracing-desktop" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-swing" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-core" />
+            <dependency maven-id="org.jspecify:jspecify" />
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha07/swing-ui-foundation-0.1.0-alpha07.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha08/swing-ui-foundation-0.1.0-alpha08.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha07/swing-ui-foundation-0.1.0-alpha07-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-foundation/0.1.0-alpha08/swing-ui-foundation-0.1.0-alpha08-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
     <orderEntry type="module-library" exported="">
       <library name="org.jetbrains.compose.swing.swing-ui-animation" type="repository">
-        <properties maven-id="org.jetbrains.compose.swing:swing-ui-animation:0.1.0-alpha07">
+        <properties maven-id="org.jetbrains.compose.swing:swing-ui-animation:0.1.0-alpha08">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha07/swing-ui-animation-0.1.0-alpha07.jar">
-              <sha256sum>1f8ebd2334015cf4e307843cde39dc4975ddd36b860b9d311dfd68d2be19e040</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha08/swing-ui-animation-0.1.0-alpha08.jar">
+              <sha256sum>f8c38021c74d92648114444c163cdd98af348397bcc1fc76bba03d968c92a092</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -86,14 +129,73 @@
             <dependency maven-id="androidx.compose.runtime:runtime-desktop" />
             <dependency maven-id="org.jetbrains.compose.swing:swing-ui" />
             <dependency maven-id="org.jetbrains.compose.swing:swing-ui-foundation" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-core" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-animation-core" />
+            <dependency maven-id="androidx.lifecycle:lifecycle-runtime-compose-desktop" />
+            <dependency maven-id="androidx.lifecycle:lifecycle-runtime-desktop" />
+            <dependency maven-id="androidx.lifecycle:lifecycle-common-jvm" />
+            <dependency maven-id="org.jspecify:jspecify" />
+            <dependency maven-id="androidx.arch.core:core-common" />
+            <dependency maven-id="androidx.annotation:annotation" />
+            <dependency maven-id="androidx.tracing:tracing-desktop" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-core" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-swing" />
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha07/swing-ui-animation-0.1.0-alpha07.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha08/swing-ui-animation-0.1.0-alpha08.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha07/swing-ui-animation-0.1.0-alpha07-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-animation/0.1.0-alpha08/swing-ui-animation-0.1.0-alpha08-sources.jar!/" />
+        </SOURCES>
+      </library>
+    </orderEntry>
+    <orderEntry type="module-library" scope="RUNTIME">
+      <library name="org.jetbrains.compose.swing.swing-ui-test" type="repository">
+        <properties maven-id="org.jetbrains.compose.swing:swing-ui-test:0.1.0-alpha08">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha08/swing-ui-test-0.1.0-alpha08.jar">
+              <sha256sum>77d9842b1577e0b79e2d9bfee15a1de113a277b9e6fb7b5b4182b703d75ad1c9</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.4.20/kotlin-test-2.4.20.jar">
+              <sha256sum>fa281d657898a34f6b0c7383f374f0a0161e61b6cea0095f135d917721d63f22</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.11.0/kotlinx-coroutines-test-jvm-1.11.0.jar">
+              <sha256sum>d4f7ee71da708af4719dceb6d3200c8f9dc5146ea1a812cb628ed53c64196f96</sha256sum>
+            </artifact>
+          </verification>
+          <exclude>
+            <dependency maven-id="org.jetbrains.kotlin:kotlin-stdlib" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-swing" />
+            <dependency maven-id="org.jetbrains:annotations" />
+            <dependency maven-id="androidx.annotation:annotation-jvm" />
+            <dependency maven-id="androidx.collection:collection-jvm" />
+            <dependency maven-id="androidx.compose.runtime:runtime-desktop" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-foundation" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-core" />
+            <dependency maven-id="androidx.lifecycle:lifecycle-runtime-compose-desktop" />
+            <dependency maven-id="androidx.lifecycle:lifecycle-runtime-desktop" />
+            <dependency maven-id="androidx.lifecycle:lifecycle-common-jvm" />
+            <dependency maven-id="org.jspecify:jspecify" />
+            <dependency maven-id="androidx.arch.core:core-common" />
+            <dependency maven-id="androidx.annotation:annotation" />
+            <dependency maven-id="androidx.tracing:tracing-desktop" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-core" />
+          </exclude>
+        </properties>
+        <CLASSES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha08/swing-ui-test-0.1.0-alpha08.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.4.20/kotlin-test-2.4.20.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.11.0/kotlinx-coroutines-test-jvm-1.11.0.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha08/swing-ui-test-0.1.0-alpha08-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.4.20/kotlin-test-2.4.20-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.11.0/kotlinx-coroutines-test-jvm-1.11.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

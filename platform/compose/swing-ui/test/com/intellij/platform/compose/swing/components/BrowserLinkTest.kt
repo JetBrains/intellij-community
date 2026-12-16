@@ -24,12 +24,12 @@ class BrowserLinkTest {
     }
 
     onNodeOfType<IdeaBrowserLink>().apply {
-      assertBrowserLinkMatches(IdeaBrowserLink(url), fetch())
+      assertBrowserLinkMatches(IdeaBrowserLink(url, url), fetch())
     }
     url = "https://updated.example"
     awaitIdle()
 
-    val expected = IdeaBrowserLink(url)
+    val expected = IdeaBrowserLink(url, url)
     onNodeOfType<IdeaBrowserLink>().apply {
       assertBrowserLinkMatches(expected, fetch())
       // The reference component is given the composed one's bounds so both rasterize at one size.

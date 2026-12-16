@@ -7662,17 +7662,25 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.compose.swing/swing-ui-0.1.0-alpha07.jar_copy",
-    src = "@org_jetbrains_compose_swing-swing-ui-0_1_0-alpha07_http//file",
-    out = "org.jetbrains.compose.swing/swing-ui-0.1.0-alpha07.jar",
+    name = "org.jetbrains.compose.swing/swing-ui-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-0.1.0-alpha08.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.kotlinx/kotlinx-coroutines-swing-1.9.0.jar_copy",
-    src = "@org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_9_0_http//file",
-    out = "org.jetbrains.kotlinx/kotlinx-coroutines-swing-1.9.0.jar",
+    name = "org.jetbrains.compose.swing/swing-ui-core-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-core-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-core-0.1.0-alpha08.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.jetbrains.compose.swing/swing-ui-style-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-style-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-style-0.1.0-alpha08.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -7685,27 +7693,79 @@ copy_file(
     visibility = ["//visibility:public"],
 )
 
+copy_file(
+    name = "org.jetbrains.kotlinx/kotlinx-coroutines-swing-1.11.0.jar_copy",
+    src = "@org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_11_0_http//file",
+    out = "org.jetbrains.kotlinx/kotlinx-coroutines-swing-1.11.0.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.jetbrains.compose.swing/swing-ui-components-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-components-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-components-0.1.0-alpha08.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.jetbrains.compose.swing/swing-ui-animation-core-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-animation-core-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-animation-core-0.1.0-alpha08.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.jetbrains.compose.swing/swing-ui-svg-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-svg-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-svg-0.1.0-alpha08.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "com.github.weisj/jsvg-2.2.0.jar_copy",
+    src = "@com_github_weisj-jsvg-2_2_0_http//file",
+    out = "com.github.weisj/jsvg-2.2.0.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
 java_library(
     name = "libraries-compose-swing-org-jetbrains-compose-swing-swing-ui",
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":org_jetbrains_compose_swing-swing-ui-0_1_0-alpha07_http_import",
-        ":org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_9_0_http_import",
+        ":org_jetbrains_compose_swing-swing-ui-0_1_0-alpha08_http_import",
+        ":org_jetbrains_compose_swing-swing-ui-core-0_1_0-alpha08_http_import",
+        ":org_jetbrains_compose_swing-swing-ui-style-0_1_0-alpha08_http_import",
         ":androidx_tracing-tracing-desktop-2_0_0_http_import",
+        ":org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_11_0_http_import",
+        ":org_jetbrains_compose_swing-swing-ui-components-0_1_0-alpha08_http_import",
+        ":org_jetbrains_compose_swing-swing-ui-animation-core-0_1_0-alpha08_http_import",
+        ":org_jetbrains_compose_swing-swing-ui-svg-0_1_0-alpha08_http_import",
+        ":com_github_weisj-jsvg-2_2_0_http_import",
     ],
 )
 
 jvm_import(
-    name = "org_jetbrains_compose_swing-swing-ui-0_1_0-alpha07_http_import",
-    jar = "@org_jetbrains_compose_swing-swing-ui-0_1_0-alpha07_http//file",
-    source_jar = "@org_jetbrains_compose_swing-swing-ui-0_1_0-alpha07-sources_http//file",
+    name = "org_jetbrains_compose_swing-swing-ui-0_1_0-alpha08_http_import",
+    jar = "@org_jetbrains_compose_swing-swing-ui-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-0_1_0-alpha08-sources_http//file",
 )
 
 jvm_import(
-    name = "org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_9_0_http_import",
-    jar = "@org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_9_0_http//file",
-    source_jar = "@org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_9_0-sources_http//file",
+    name = "org_jetbrains_compose_swing-swing-ui-core-0_1_0-alpha08_http_import",
+    jar = "@org_jetbrains_compose_swing-swing-ui-core-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-core-0_1_0-alpha08-sources_http//file",
+)
+
+jvm_import(
+    name = "org_jetbrains_compose_swing-swing-ui-style-0_1_0-alpha08_http_import",
+    jar = "@org_jetbrains_compose_swing-swing-ui-style-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-style-0_1_0-alpha08-sources_http//file",
 )
 
 jvm_import(
@@ -7714,40 +7774,70 @@ jvm_import(
     source_jar = "@androidx_tracing-tracing-desktop-2_0_0-sources_http//file",
 )
 
+jvm_import(
+    name = "org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_11_0_http_import",
+    jar = "@org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_11_0_http//file",
+    source_jar = "@org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_11_0-sources_http//file",
+)
+
+jvm_import(
+    name = "org_jetbrains_compose_swing-swing-ui-components-0_1_0-alpha08_http_import",
+    jar = "@org_jetbrains_compose_swing-swing-ui-components-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-components-0_1_0-alpha08-sources_http//file",
+)
+
+jvm_import(
+    name = "org_jetbrains_compose_swing-swing-ui-animation-core-0_1_0-alpha08_http_import",
+    jar = "@org_jetbrains_compose_swing-swing-ui-animation-core-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-animation-core-0_1_0-alpha08-sources_http//file",
+)
+
+jvm_import(
+    name = "org_jetbrains_compose_swing-swing-ui-svg-0_1_0-alpha08_http_import",
+    jar = "@org_jetbrains_compose_swing-swing-ui-svg-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-svg-0_1_0-alpha08-sources_http//file",
+)
+
+jvm_import(
+    name = "com_github_weisj-jsvg-2_2_0_http_import",
+    jar = "@com_github_weisj-jsvg-2_2_0_http//file",
+    source_jar = "@com_github_weisj-jsvg-2_2_0-sources_http//file",
+)
+
 copy_file(
-    name = "org.jetbrains.compose.swing/swing-ui-animation-0.1.0-alpha07.jar_copy",
-    src = "@org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha07_http//file",
-    out = "org.jetbrains.compose.swing/swing-ui-animation-0.1.0-alpha07.jar",
+    name = "org.jetbrains.compose.swing/swing-ui-animation-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-animation-0.1.0-alpha08.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-compose-swing-org-jetbrains-compose-swing-swing-ui-animation",
-    jar = "@org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha07_http//file",
-    source_jar = "@org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha07-sources_http//file",
+    jar = "@org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-animation-0_1_0-alpha08-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.compose.swing/swing-ui-foundation-0.1.0-alpha07.jar_copy",
-    src = "@org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha07_http//file",
-    out = "org.jetbrains.compose.swing/swing-ui-foundation-0.1.0-alpha07.jar",
+    name = "org.jetbrains.compose.swing/swing-ui-foundation-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-foundation-0.1.0-alpha08.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-compose-swing-org-jetbrains-compose-swing-swing-ui-foundation",
-    jar = "@org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha07_http//file",
-    source_jar = "@org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha07-sources_http//file",
+    jar = "@org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-foundation-0_1_0-alpha08-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "org.jetbrains.compose.swing/swing-ui-test-0.1.0-alpha07.jar_copy",
-    src = "@org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha07_http//file",
-    out = "org.jetbrains.compose.swing/swing-ui-test-0.1.0-alpha07.jar",
+    name = "org.jetbrains.compose.swing/swing-ui-test-0.1.0-alpha08.jar_copy",
+    src = "@org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha08_http//file",
+    out = "org.jetbrains.compose.swing/swing-ui-test-0.1.0-alpha08.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -7761,29 +7851,28 @@ copy_file(
 )
 
 copy_file(
-    name = "org.jetbrains.kotlinx/kotlinx-coroutines-test-jvm-1.9.0.jar_copy",
-    src = "@org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_9_0_http//file",
-    out = "org.jetbrains.kotlinx/kotlinx-coroutines-test-jvm-1.9.0.jar",
+    name = "org.jetbrains.kotlinx/kotlinx-coroutines-test-jvm-1.11.0.jar_copy",
+    src = "@org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_11_0_http//file",
+    out = "org.jetbrains.kotlinx/kotlinx-coroutines-test-jvm-1.11.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 java_library(
-    name = "libraries-compose-swing-test-org-jetbrains-compose-swing-swing-ui-test",
+    name = "libraries-compose-swing-org-jetbrains-compose-swing-swing-ui-test",
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha07_http_import",
+        ":org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha08_http_import",
         ":org_jetbrains_kotlin-kotlin-test-2_4_20_http_import",
-        ":org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_9_0_http_import",
-        ":org_jetbrains_kotlinx-kotlinx-coroutines-swing-1_9_0_http_import",
+        ":org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_11_0_http_import",
     ],
 )
 
 jvm_import(
-    name = "org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha07_http_import",
-    jar = "@org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha07_http//file",
-    source_jar = "@org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha07-sources_http//file",
+    name = "org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha08_http_import",
+    jar = "@org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha08_http//file",
+    source_jar = "@org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha08-sources_http//file",
 )
 
 jvm_import(
@@ -7793,9 +7882,20 @@ jvm_import(
 )
 
 jvm_import(
-    name = "org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_9_0_http_import",
-    jar = "@org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_9_0_http//file",
-    source_jar = "@org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_9_0-sources_http//file",
+    name = "org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_11_0_http_import",
+    jar = "@org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_11_0_http//file",
+    source_jar = "@org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_11_0-sources_http//file",
+)
+
+java_library(
+    name = "libraries-compose-swing-test-org-jetbrains-compose-swing-swing-ui-test",
+    visibility = ["//visibility:public"],
+    exports = [
+        # do not sort,
+        ":org_jetbrains_compose_swing-swing-ui-test-0_1_0-alpha08_http_import",
+        ":org_jetbrains_kotlin-kotlin-test-2_4_20_http_import",
+        ":org_jetbrains_kotlinx-kotlinx-coroutines-test-jvm-1_11_0_http_import",
+    ],
 )
 
 copy_file(
@@ -10630,14 +10730,6 @@ jvm_import(
     name = "libraries-jsr305-jsr305",
     jar = "@com_google_code_findbugs-jsr305-3_0_2_http//file",
     source_jar = "@com_google_code_findbugs-jsr305-3_0_2-sources_http//file",
-    visibility = ["//visibility:public"],
-)
-
-copy_file(
-    name = "com.github.weisj/jsvg-2.2.0.jar_copy",
-    src = "@com_github_weisj-jsvg-2_2_0_http//file",
-    out = "com.github.weisj/jsvg-2.2.0.jar",
-    allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 

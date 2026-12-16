@@ -421,7 +421,7 @@ internal data class FormCellMark(
 
 /** The row a control is composed in. [FormScope.FormRow] declares it to the form's panel for each control. */
 internal data class FormRowElement(val row: FormRowMark) : ParentLayoutElement {
-  override val parentProtocol: ParentProtocol get() = FormParentProtocol
+  override val parentProtocol: ParentProtocol<*> get() = FormParentProtocol
 
   override val name: String get() = "formRow"
 
@@ -431,13 +431,13 @@ internal data class FormRowElement(val row: FormRowMark) : ParentLayoutElement {
 private fun SwingModifier.formRow(row: FormRowMark): SwingModifier = this then FormRowElement(row)
 
 /** The parents a [FormMark] is declared for: the panel of a [FormPanel], and no other. */
-private val FormParentProtocol: ParentProtocol = parentProtocolOf("FormPanel row") { it.layout is FormGridLayout }
+private val FormParentProtocol: ParentProtocol<JPanel> = parentProtocolOf<JPanel>("FormPanel row") { it.layout is FormGridLayout }
 
 /** Declares [mark] to the form the component stands in. A later mark on the same chain replaces an earlier one. */
 private fun SwingModifier.formMark(mark: FormMark): SwingModifier = this then FormMarkElement(mark)
 
 private data class FormMarkElement(private val mark: FormMark) : ParentDataModifier {
-  override val parentProtocol: ParentProtocol get() = FormParentProtocol
+  override val parentProtocol: ParentProtocol<*> get() = FormParentProtocol
 
   override val name: String get() = "formMark"
 
@@ -451,7 +451,7 @@ private data class FormMarkElement(private val mark: FormMark) : ParentDataModif
  * so options of different kinds combine, and a repeated kind keeps its last value.
  */
 private sealed class FormCellElement : ParentDataModifier {
-  final override val parentProtocol: ParentProtocol get() = FormParentProtocol
+  final override val parentProtocol: ParentProtocol<*> get() = FormParentProtocol
 
   override val key: Any get() = this::class
 

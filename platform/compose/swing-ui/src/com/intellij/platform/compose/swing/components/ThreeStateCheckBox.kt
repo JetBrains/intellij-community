@@ -6,8 +6,8 @@ import com.intellij.openapi.util.NlsContexts
 import com.intellij.platform.compose.swing.components.style.ThreeStateCheckBoxKind
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.compose.swing.components.style.ButtonStyleScope
+import org.jetbrains.compose.swing.components.modifier.listener.actionListener
 import org.jetbrains.compose.swing.modifier.SwingModifier
-import org.jetbrains.compose.swing.modifier.listener.actionListener
 import org.jetbrains.compose.swing.node.SwingNode
 import org.jetbrains.compose.swing.node.declare
 import org.jetbrains.compose.swing.node.rememberMirrorState

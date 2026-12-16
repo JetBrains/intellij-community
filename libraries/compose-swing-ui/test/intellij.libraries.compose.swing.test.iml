@@ -6,42 +6,49 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="org.jetbrains.compose.swing.swing-ui-test" type="repository">
-        <properties maven-id="org.jetbrains.compose.swing:swing-ui-test:0.1.0-alpha07">
+        <properties maven-id="org.jetbrains.compose.swing:swing-ui-test:0.1.0-alpha08">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha07/swing-ui-test-0.1.0-alpha07.jar">
-              <sha256sum>dcd30f7fe367c9543ea571c7590c7f629d4c99be931a9b580364f0876bbd5559</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha08/swing-ui-test-0.1.0-alpha08.jar">
+              <sha256sum>77d9842b1577e0b79e2d9bfee15a1de113a277b9e6fb7b5b4182b703d75ad1c9</sha256sum>
             </artifact>
             <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.4.20/kotlin-test-2.4.20.jar">
               <sha256sum>fa281d657898a34f6b0c7383f374f0a0161e61b6cea0095f135d917721d63f22</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.9.0/kotlinx-coroutines-test-jvm-1.9.0.jar">
-              <sha256sum>68b87fa90db3dab1e794ff6078364087c07f87e5e4a4d0c8d3272a222ee8fe7e</sha256sum>
-            </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.9.0/kotlinx-coroutines-swing-1.9.0.jar">
-              <sha256sum>ce506d82f3642651a39fc706f3d2928d846772a64c92e749f018d7f0f216826f</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.11.0/kotlinx-coroutines-test-jvm-1.11.0.jar">
+              <sha256sum>d4f7ee71da708af4719dceb6d3200c8f9dc5146ea1a812cb628ed53c64196f96</sha256sum>
             </artifact>
           </verification>
           <exclude>
             <dependency maven-id="org.jetbrains.kotlin:kotlin-stdlib" />
             <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-swing" />
             <dependency maven-id="org.jetbrains:annotations" />
-            <dependency maven-id="org.jetbrains.compose.swing:swing-ui" />
+            <dependency maven-id="androidx.annotation:annotation-jvm" />
+            <dependency maven-id="androidx.collection:collection-jvm" />
             <dependency maven-id="androidx.compose.runtime:runtime-desktop" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-foundation" />
+            <dependency maven-id="org.jetbrains.compose.swing:swing-ui-core" />
             <dependency maven-id="androidx.lifecycle:lifecycle-runtime-compose-desktop" />
+            <dependency maven-id="androidx.lifecycle:lifecycle-runtime-desktop" />
+            <dependency maven-id="androidx.lifecycle:lifecycle-common-jvm" />
+            <dependency maven-id="org.jspecify:jspecify" />
+            <dependency maven-id="androidx.arch.core:core-common" />
+            <dependency maven-id="androidx.annotation:annotation" />
+            <dependency maven-id="androidx.tracing:tracing-desktop" />
+            <dependency maven-id="org.jetbrains.kotlinx:kotlinx-coroutines-core" />
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha07/swing-ui-test-0.1.0-alpha07.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha08/swing-ui-test-0.1.0-alpha08.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.4.20/kotlin-test-2.4.20.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.9.0/kotlinx-coroutines-test-jvm-1.9.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.9.0/kotlinx-coroutines-swing-1.9.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.11.0/kotlinx-coroutines-test-jvm-1.11.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha07/swing-ui-test-0.1.0-alpha07-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/compose/swing/swing-ui-test/0.1.0-alpha08/swing-ui-test-0.1.0-alpha08-sources.jar!/" />
           <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-test/2.4.20/kotlin-test-2.4.20-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.9.0/kotlinx-coroutines-test-jvm-1.9.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-swing/1.9.0/kotlinx-coroutines-swing-1.9.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm/1.11.0/kotlinx-coroutines-test-jvm-1.11.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

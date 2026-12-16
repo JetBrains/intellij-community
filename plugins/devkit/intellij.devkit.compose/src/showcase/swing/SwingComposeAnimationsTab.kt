@@ -36,10 +36,10 @@ import org.jetbrains.compose.swing.animation.AnimatedContentTransitionScope.Slid
 import org.jetbrains.compose.swing.animation.AnimatedVisibility
 import org.jetbrains.compose.swing.animation.ContentTransform
 import org.jetbrains.compose.swing.animation.Crossfade
-import org.jetbrains.compose.swing.animation.DimensionToVector
+import org.jetbrains.compose.swing.animation.core.DimensionToVector
 import org.jetbrains.compose.swing.animation.EnterTransition
 import org.jetbrains.compose.swing.animation.ExitTransition
-import org.jetbrains.compose.swing.animation.PointToVector
+import org.jetbrains.compose.swing.animation.core.PointToVector
 import org.jetbrains.compose.swing.animation.SizeTransform
 import org.jetbrains.compose.swing.animation.animateColor
 import org.jetbrains.compose.swing.animation.animateColorAsState
@@ -116,7 +116,7 @@ import org.jetbrains.compose.swing.modifier.SwingModifier
 import org.jetbrains.compose.swing.modifier.interaction.onFocus
 import org.jetbrains.compose.swing.modifier.interaction.onPointerEvent
 import org.jetbrains.compose.swing.modifier.keyboard.onKeyStroke
-import org.jetbrains.compose.swing.modifier.listener.actionListener
+import org.jetbrains.compose.swing.components.modifier.listener.actionListener
 import org.jetbrains.compose.swing.node.SwingNode
 import org.jetbrains.compose.swing.style.ContainerStyleScope
 import org.jetbrains.compose.swing.style.SwingStyle

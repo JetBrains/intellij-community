@@ -72,12 +72,12 @@ private val AutoHideOnDisableDescriptor =
     name = "autoHideOnDisable",
     read = { it.autoHideOnDisable },
     write = { link, value -> link.autoHideOnDisable = value },
+    restores = RestorePolicy.DeclaredPropertyOnly,
   )
 
 // The setter shows or hides the link from the value it is handed. Putting the value back runs that again, so the
 // link ends up as visible as the value says, not as visible as it was found.
-private val AutoHideOnDisableProperty =
-  stylePropertyOf(AutoHideOnDisableDescriptor, restores = RestorePolicy.DeclaredPropertyOnly)
+private val AutoHideOnDisableProperty = stylePropertyOf(AutoHideOnDisableDescriptor)
 
 private val VisitedProperty =
   stylePropertyOf(
@@ -113,8 +113,8 @@ private val IconProperty =
       name = "icon",
       read = { ActionLinkIcon.Held(it.icon) },
       write = { link, value -> value.writeTo(link) },
+      alsoOverwrites = listOf(IconTextGapDescriptor, HorizontalTextPositionDescriptor),
     ),
-    alsoOverwrites = listOf(IconTextGapDescriptor, HorizontalTextPositionDescriptor),
   )
 
 /** An icon a link is given, and the icon a link was found carrying. */

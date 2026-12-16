@@ -12,11 +12,9 @@ import com.intellij.openapi.wm.ex.IdeFocusTraversalPolicy
 import com.intellij.ui.dsl.gridLayout.GridLayout
 import com.intellij.util.ui.JBUI
 import org.jetbrains.annotations.ApiStatus
-import java.awt.BorderLayout
 import java.awt.event.ContainerAdapter
 import java.awt.event.ContainerEvent
 import javax.swing.JComponent
-import javax.swing.JPanel
 import kotlin.reflect.KMutableProperty0
 
 /**
