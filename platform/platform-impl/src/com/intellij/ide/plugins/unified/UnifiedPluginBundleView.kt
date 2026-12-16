@@ -589,18 +589,23 @@ private class BundleMemberGridLayout(private val availableWidth: () -> Int) : La
     val width = availableWidth()
     val columns = ((width + gap) / (JBUI.scale(MIN_MEMBER_COLUMN_WIDTH) + gap)).coerceAtLeast(1)
     val cellWidth = ((width - gap * (columns - 1)) / columns).coerceAtMost(JBUI.scale(MAX_MEMBER_WIDTH))
-    val cellHeight = cells.maxOf { it.preferredSize.height }
-    if (placeComponents) {
-      cells.forEachIndexed { index, component ->
-        val offset = (index % columns) * (cellWidth + gap)
-        val x = if (target.componentOrientation.isLeftToRight) offset else target.width - cellWidth - offset
-        val y = (index / columns) * (cellHeight + gap)
-        component.setBounds(x, y, cellWidth, cellHeight)
+    val leftToRight = target.componentOrientation.isLeftToRight
+    var y = 0
+    for (row in cells.chunked(columns)) {
+      var rowHeight = 0
+      row.forEachIndexed { column, component ->
+        val cardHeight = component.preferredSize.height
+        rowHeight = maxOf(rowHeight, cardHeight)
+        if (placeComponents) {
+          val offset = column * (cellWidth + gap)
+          val x = if (leftToRight) offset else target.width - cellWidth - offset
+          component.setBounds(x, y, cellWidth, cardHeight)
+        }
       }
+      y += rowHeight + gap
     }
-    val rows = (cells.size + columns - 1) / columns
     val usedColumns = minOf(columns, cells.size)
-    return Dimension(usedColumns * (cellWidth + gap) - gap, rows * (cellHeight + gap) - gap)
+    return Dimension(usedColumns * (cellWidth + gap) - gap, y - gap)
   }
 }
 

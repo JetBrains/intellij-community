@@ -148,6 +148,10 @@ internal class UnifiedPluginsPageRealRowsTest {
         val groups = listOf(bundle.included, bundle.recommended).map { group ->
           group.map { id -> factory.row(PluginSectionId.Marketplace, members.rows.getValue(id)).component }
         }
+        val cardWithError = factory.row(PluginSectionId.Marketplace, members.rows.getValue(bundle.included[1]))
+        val normalHeight = cardWithError.component.preferredSize.height
+        val errorHeight = JBUI.scale(32)
+        cardWithError.setHeight(normalHeight + errorHeight)
         val scrollPane = view.component as JBScrollPane
         for ((width, columns) in listOf(280 to 1, 540 to 1, 720 to 2, 1180 to 3, 280 to 1)) {
           scrollPane.setSize(JBUI.scale(width), JBUI.scale(160))
@@ -156,9 +160,13 @@ internal class UnifiedPluginsPageRealRowsTest {
           for (group in groups) {
             val first = group.first()
             assertThat(group.filter { it.y == first.y }).containsExactlyElementsOf(group.take(columns))
-            assertThat(group[columns].y).isGreaterThanOrEqualTo(first.y + first.height)
-            assertThat(group[columns].x).isEqualTo(first.x)
             assertThat(group.map { it.width }).containsOnly(first.width)
+            assertThat(group.map { it.height }).containsExactlyElementsOf(group.map { it.preferredSize.height })
+            val gap = JBUI.scale(UnifiedPluginsPageView.ROW_GAP)
+            for ((above, below) in group.chunked(columns).zipWithNext()) {
+              assertThat(below.first().x).isEqualTo(above.first().x)
+              assertThat(below.first().y).isEqualTo(above.maxOf { it.y + it.height } + gap)
+            }
             assertThat(first.width).isBetween(1, JBUI.scale(360))
             if (width == 540 || width == 1180) assertThat(first.width).isEqualTo(JBUI.scale(360))
             for ((left, right) in group.take(columns).zipWithNext()) {
@@ -172,6 +180,12 @@ internal class UnifiedPluginsPageRealRowsTest {
           assertThat(factory.keyboardOrder).containsExactlyElementsOf(groups.flatten())
         }
         assertThat(groups[0][0].width).isLessThan(JBUI.scale(360))
+        val nextCard = groups[0][2]
+        val yWithError = nextCard.y
+        cardWithError.setHeight(normalHeight)
+        layoutRecursively(scrollPane)
+        assertThat(cardWithError.component.height).isEqualTo(normalHeight)
+        assertThat(nextCard.y).isEqualTo(yWithError - errorHeight)
       }
     }
   }
