@@ -16,11 +16,12 @@
 package org.jetbrains.jps.builders.java.dependencyView;
 
 import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.util.io.CaseInsensitiveEnumeratorStringDescriptor;
 import com.intellij.util.io.DataExternalizer;
 import com.intellij.util.io.IOUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.DataInput;
 import java.io.DataOutput;
@@ -32,19 +33,25 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.function.Supplier;
 
-public class ObjectObjectPersistentMultiMapletTest extends UsefulTestCase {
+import static org.assertj.core.api.Assertions.assertThat;
+
+public class ObjectObjectPersistentMultiMapletTest {
   private static final Supplier<Collection<IntValueStreamable>> COLLECTION_FACTORY = ArrayList::new;
 
+  @TempDir
+  private File tempDir;
+
+  @Test
   public void testReplaceWithEqualButNotSameKey() throws IOException {
-    File file = FileUtil.createTempFile(getTestDirectoryName(), null);
+    File file = FileUtil.createTempFile(tempDir, "replaceWithEqualButNotSameKey", null);
     ObjectObjectPersistentMultiMaplet<String, IntValueStreamable> maplet = new ObjectObjectPersistentMultiMaplet<>(
       file, new CaseInsensitiveEnumeratorStringDescriptor(), new IntValueExternalizer(), COLLECTION_FACTORY
     );
     try {
       maplet.put("a", new IntValueStreamable(1));
-      assertEquals(1, assertOneElement(maplet.get("a")).value);
+      assertThat(maplet.get("a")).extracting(v -> v.value).containsExactly(1);
       maplet.replace("A", Collections.singletonList(new IntValueStreamable(2)));
-      assertEquals(2, assertOneElement(maplet.get("a")).value);
+      assertThat(maplet.get("a")).extracting(v -> v.value).containsExactly(2);
     }
     finally {
       maplet.close();

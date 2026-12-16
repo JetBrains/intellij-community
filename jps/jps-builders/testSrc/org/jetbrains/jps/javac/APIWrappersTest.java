@@ -1,7 +1,7 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.jps.javac;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import javax.annotation.processing.Filer;
 import javax.annotation.processing.ProcessingEnvironment;
@@ -10,8 +10,12 @@ import javax.tools.Diagnostic;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 
-public class APIWrappersTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
 
+public class APIWrappersTest {
+
+  @Test
   public void testWrapperMethodsMatchAPIMethods() {
     checkMethodSignatures(APIWrappers.ProcessingEnvironmentWrapper.class, ProcessingEnvironment.class);
     checkMethodSignatures(APIWrappers.ProcessorWrapper.class, Processor.class);

@@ -173,7 +173,6 @@ jvm_library(
         "//java/java-syntax:syntax",
         "//platform/editor-ui-api:editor-ui",
         "//platform/lang-api:lang",
-        "//libraries/junit4",
         "//jps/jps-builders/testFramework",
         "//libraries/junit6",
     ],

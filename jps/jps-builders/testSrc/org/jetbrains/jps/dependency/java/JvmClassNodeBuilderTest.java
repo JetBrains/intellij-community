@@ -6,9 +6,9 @@ import com.intellij.openapi.application.ex.PathManagerEx;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.platform.bazel.runfiles.BazelLabel;
 import com.intellij.testFramework.common.BazelTestUtil;
-import junit.framework.TestCase;
 import org.jetbrains.jps.util.Iterators;
 import org.jetbrains.org.objectweb.asm.ClassReader;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
@@ -18,10 +18,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /**
  * @author Eugene Zhuravlev
  */
-public class JvmClassNodeBuilderTest extends TestCase {
+public class JvmClassNodeBuilderTest {
 
   private final File myWorkDir;
 
@@ -35,6 +39,7 @@ public class JvmClassNodeBuilderTest extends TestCase {
     }
   }
 
+  @Test
   public void testClassParsing() throws IOException {
     File dataFile = new File(myWorkDir, "I.class");
     final ClassReader reader = new FailSafeClassReader(FileUtil.loadFileBytes(dataFile));
@@ -52,6 +57,7 @@ public class JvmClassNodeBuilderTest extends TestCase {
     assertEquals("bar", methods.iterator().next().getName());
   }
 
+  @Test
   public void testRecurseIterator() {
     // dependencies
     Map<String, Iterable<String>> nodes = new HashMap<>();
@@ -70,9 +76,9 @@ public class JvmClassNodeBuilderTest extends TestCase {
   }
 
   private static void runTraversal(String message, String expected, Iterable<String> sequence) {
-    assertEquals("1. " + message, expected, traverse(sequence));
-    assertEquals("2. " + message, expected, traverse(sequence));
-    assertEquals("3. " + message, expected, traverse(sequence));
+    assertEquals(expected, traverse(sequence), "1. " + message);
+    assertEquals(expected, traverse(sequence), "2. " + message);
+    assertEquals(expected, traverse(sequence), "3. " + message);
   }
 
   private static String traverse(Iterable<String> sequence) {

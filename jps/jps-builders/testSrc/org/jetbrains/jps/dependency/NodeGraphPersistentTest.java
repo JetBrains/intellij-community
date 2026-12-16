@@ -1,8 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.jps.dependency;
 
-import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import org.jetbrains.jps.dependency.diff.DiffCapable;
 import org.jetbrains.jps.dependency.impl.Containers;
 import org.jetbrains.jps.dependency.impl.DependencyGraphImpl;
@@ -13,6 +11,8 @@ import org.jetbrains.jps.dependency.java.JvmClass;
 import org.jetbrains.jps.dependency.serializer.JvmClassTestUtil;
 import org.jetbrains.jps.incremental.storage.graph.PersistentMapletFactory;
 import org.jetbrains.jps.util.Iterators;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
@@ -23,10 +23,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class NodeGraphPersistentTest extends BasePlatformTestCase {
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class NodeGraphPersistentTest {
+  @TempDir
+  private File tempDirectory;
+
+  @Test
   public void testPersistentNodeGraph() throws IOException {
     // Create and fill out the graph
-    File tempDirectory = FileUtil.createTempDirectory("persistent", "map");
     try (DependencyGraphImpl graph = new DependencyGraphImpl(new PersistentMapletFactory(tempDirectory.getAbsolutePath()))) {
       NodeSource aSrc = createNodeSource("A");
       NodeSource bSrc = createNodeSource("B");
@@ -44,7 +51,7 @@ public class NodeGraphPersistentTest extends BasePlatformTestCase {
 
       // Check graph
       List<NodeSource> nodeSourcesFromGraph = Iterators.collect(graph.getSources(), new ArrayList<>());
-      assertContainsElements(nodeSourcesFromGraph, aSrc, bSrc);
+      assertThat(nodeSourcesFromGraph).contains(aSrc, bSrc);
 
       JvmClass jvmClassFromGraph = graph.getNodes(nodeSourcesFromGraph.get(0), JvmClass.class).iterator().next();
       JvmClass jvmClassFromGraphByDifferentSource = graph.getNodes(nodeSourcesFromGraph.get(1), JvmClass.class).iterator().next();
@@ -52,14 +59,11 @@ public class NodeGraphPersistentTest extends BasePlatformTestCase {
 
       JvmClassTestUtil.checkJvmClassEquals(jvmClassNode, jvmClassFromGraph);
     }
-    finally {
-      FileUtil.delete(tempDirectory);
-    }
   }
 
+  @Test
   public void testIntegrateNodesWithSameID() throws IOException {
     // Create and fill out the graph
-    File tempDirectory = FileUtil.createTempDirectory("persistent", "map");
     try (DependencyGraphImpl graph = new DependencyGraphImpl(new PersistentMapletFactory(tempDirectory.getAbsolutePath()))) {
       NodeSource aSrc = createNodeSource("A");
       NodeSource bSrc = createNodeSource("B");
@@ -75,7 +79,7 @@ public class NodeGraphPersistentTest extends BasePlatformTestCase {
 
       // Check graph
       Set<NodeSource> sourcesFromGraph = Iterators.collect(graph.getSources(), new HashSet<>());
-      assertContainsElements(sourcesFromGraph, aSrc, bSrc);
+      assertThat(sourcesFromGraph).contains(aSrc, bSrc);
 
       Set<Node<?, ?>> nodesFromGraph = Iterators.collect(Iterators.flat(Iterators.map(graph.getSources(), s1 -> graph.getNodes(s1))), Containers.createCustomPolicySet(DiffCapable::isSame, DiffCapable::diffHashCode));
       assertEquals(2, nodesFromGraph.size());
@@ -102,9 +106,6 @@ public class NodeGraphPersistentTest extends BasePlatformTestCase {
       assertEquals(2, nodesFromGraphAfterChange.size());
       assertTrue(nodesFromGraphAfterChange.contains(clsNodeAChanged));
       assertTrue(nodesFromGraphAfterChange.contains(clsNodeB));
-    }
-    finally {
-      FileUtil.delete(tempDirectory);
     }
   }
 

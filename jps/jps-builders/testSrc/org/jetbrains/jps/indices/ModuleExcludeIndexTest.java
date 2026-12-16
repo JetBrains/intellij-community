@@ -2,14 +2,20 @@
 package org.jetbrains.jps.indices;
 
 import com.intellij.openapi.util.io.FileFilters;
-import com.intellij.openapi.util.io.FileUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.jps.indices.impl.ModuleExcludeIndexImpl;
-import org.jetbrains.jps.model.JpsJavaModelTestCase;
+import org.jetbrains.jps.model.JpsModel;
+import org.jetbrains.jps.model.JpsProject;
+import org.jetbrains.jps.model.impl.JpsModelImpl;
 import org.jetbrains.jps.model.java.JavaSourceRootType;
+import org.jetbrains.jps.model.java.JpsJavaExtensionService;
 import org.jetbrains.jps.model.java.JpsJavaModuleExtension;
+import org.jetbrains.jps.model.java.JpsJavaModuleType;
 import org.jetbrains.jps.model.module.JpsModule;
 import org.jetbrains.jps.util.JpsPathUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.FileFilter;
@@ -17,16 +23,23 @@ import java.nio.file.Path;
 import java.util.Collection;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
+public class ModuleExcludeIndexTest {
+  private JpsModel myModel;
+  private JpsProject myProject;
+  @TempDir
   private File myRoot;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myRoot = FileUtil.createTempDirectory("excludes", null);
+  @BeforeEach
+  void setUp() {
+    myModel = new JpsModelImpl();
+    myProject = myModel.getProject();
   }
 
+  @Test
   public void testProjectOutput() {
     File out = new File(myRoot, "out");
     getJavaService().getOrCreateProjectExtension(myProject).setOutputUrl(JpsPathUtil.pathToUrl(out.getAbsolutePath()));
@@ -38,10 +51,11 @@ public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
 
     assertNotExcluded(myRoot);
     assertExcluded(out);
-    assertEmpty(getModuleExcludes(module1));
+    assertThat(getModuleExcludes(module1)).isEmpty();
     assertThat(getModuleExcludes(module2)).containsExactlyInAnyOrder(out.toPath());
   }
 
+  @Test
   public void testModuleOutput() {
     File out = new File(myRoot, "out");
     JpsModule module = addModule();
@@ -55,9 +69,10 @@ public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
 
     extension.setExcludeOutput(false);
     assertNotExcluded(out);
-    assertEmpty(getModuleExcludes(module));
+    assertThat(getModuleExcludes(module)).isEmpty();
   }
 
+  @Test
   public void testExcludedFolder() {
     File exc = new File(myRoot, "exc");
     JpsModule module = addModule();
@@ -68,6 +83,7 @@ public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
     assertThat(getModuleExcludes(module)).containsExactlyInAnyOrder(exc.toPath());
   }
 
+  @Test
   public void testContentRootUnderExcluded() {
     File contentRoot = new File(myRoot, "project");
     File excluded = new File(contentRoot, "exc");
@@ -85,6 +101,7 @@ public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
     assertFalse(index.isExcludedFromModule(unexcluded, module));
   }
 
+  @Test
   public void testInnerModules() {
     File outerRoot = new File(myRoot, "outer");
     File inner1Root = new File(outerRoot, "inner1");
@@ -99,8 +116,8 @@ public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
     assertNotExcluded(inner1Root);
     assertNotExcluded(inner2Root);
     assertThat(getModuleExcludes(outer)).containsExactlyInAnyOrder(inner1Root.toPath(), inner2Root.toPath());
-    assertEmpty(getModuleExcludes(inner1));
-    assertEmpty(getModuleExcludes(inner2));
+    assertThat(getModuleExcludes(inner1)).isEmpty();
+    assertThat(getModuleExcludes(inner2)).isEmpty();
     ModuleExcludeIndexImpl index = createIndex();
     assertTrue(index.isExcludedFromModule(inner1Root, outer));
     assertTrue(index.isExcludedFromModule(inner2Root, outer));
@@ -108,6 +125,7 @@ public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
     assertFalse(index.isExcludedFromModule(inner2Root, inner2));
   }
 
+  @Test
   public void testInnerModuleUnderExcludedRoot() {
     File outerRoot = new File(myRoot, "outer");
     File exc = new File(outerRoot, "exc");
@@ -120,12 +138,13 @@ public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
     assertNotExcluded(outerRoot);
     assertNotExcluded(innerRoot);
     assertThat(getModuleExcludes(outer)).containsExactlyInAnyOrder(exc.toPath(), innerRoot.toPath());
-    assertEmpty(getModuleExcludes(inner));
+    assertThat(getModuleExcludes(inner)).isEmpty();
     ModuleExcludeIndexImpl index = createIndex();
     assertTrue(index.isExcludedFromModule(innerRoot, outer));
     assertFalse(index.isExcludedFromModule(innerRoot, inner));
   }
 
+  @Test
   public void testSourceRootUnderExcluded() {
     File project = new File(myRoot, "project");
     File exc = new File(project, "exc");
@@ -140,6 +159,7 @@ public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
     assertExcluded(src);
   }
 
+  @Test
   public void testExcludeByPattern() {
     File root1 = new File(myRoot, "root1");
     File root2 = new File(myRoot, "root2");
@@ -163,6 +183,18 @@ public class ModuleExcludeIndexTest extends JpsJavaModelTestCase {
     assertTrue(moduleFilter.accept(new File(root2, "a.txt")));
     assertFalse(moduleFilter.accept(new File(root1, "a.txt")));
     assertFalse(moduleFilter.accept(new File(root1, "dir/a.txt")));
+  }
+
+  private JpsModule addModule() {
+    return addModule("m");
+  }
+
+  private JpsModule addModule(String name) {
+    return myProject.addModule(name, JpsJavaModuleType.INSTANCE);
+  }
+
+  private static JpsJavaExtensionService getJavaService() {
+    return JpsJavaExtensionService.getInstance();
   }
 
   private static void addSourceRoot(JpsModule module, File src) {
