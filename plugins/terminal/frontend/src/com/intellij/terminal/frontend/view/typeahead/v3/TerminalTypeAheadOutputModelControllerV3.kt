@@ -5,17 +5,17 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.terminal.frontend.view.typeahead.TerminalLogicalPosition
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAheadOutputModelController
+import com.intellij.terminal.frontend.view.typeahead.findLineStartOffset
 import com.intellij.terminal.frontend.view.typeahead.getCursorPosition
 import com.intellij.terminal.frontend.view.typeahead.logicalPositionToOffset
 import kotlinx.coroutines.CoroutineScope
-import org.jetbrains.plugins.terminal.block.output.TextStyleAdapter
 import org.jetbrains.plugins.terminal.block.util.TerminalDataContextUtils.isReworkedTerminalEditor
-import org.jetbrains.plugins.terminal.session.impl.StyleRange
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCursorPositionChangedEvent
+import org.jetbrains.plugins.terminal.session.impl.dto.toDto
 import org.jetbrains.plugins.terminal.view.TerminalLineIndex
-import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
+import org.jetbrains.plugins.terminal.view.impl.updateContent
 import kotlin.collections.lastOrNull
 
 internal class TerminalTypeAheadOutputModelControllerV3(
@@ -28,6 +28,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
 ) : TerminalTypeAheadOutputModelController {
   override val model: MutableTerminalOutputModel = outputModel
   private val predictionQueue: ArrayDeque<TerminalTypeAheadPrediction> = ArrayDeque()
+  private var realLineState: RealLineState? = null
   private var softRightBorder: TerminalLogicalPosition? = null
   private var lastConfirmedEpochId: Int = 0
   private var activeEpochId: Int = 1
@@ -51,15 +52,113 @@ internal class TerminalTypeAheadOutputModelControllerV3(
   }
 
   override fun updateContent(event: TerminalContentUpdatedEvent) {
-    TODO("not implemented")
+    updateRealLineState(event)
+    val prediction = if (realLineState?.isPredictionShown == true) {
+      predictionQueue.first { it.id == lastShownPredictionId }
+    }
+    else {
+      null
+    }
+    val displayEvent = if (prediction != null) preserveShownPrediction(event, prediction) else event
+    updateOutputModel { outputModel.updateContent(displayEvent) }
   }
 
   override fun updateCursorPosition(event: TerminalCursorPositionChangedEvent) {
-    TODO("not implemented")
+    realLineState = realLineState?.let { state ->
+      state.copy(
+        cursorPosition = TerminalLogicalPosition(event.logicalLineIndex, event.columnIndex),
+        hasLineBreak = state.hasLineBreak || event.logicalLineIndex > state.startPosition.lineIndex,
+        isLinePresent = state.isLinePresent || event.logicalLineIndex >= state.startPosition.lineIndex,
+      )
+    }
+    if (realLineState?.isPredictionShown != true) {
+      updateOutputModel { outputModel.updateCursorPosition(event.logicalLineIndex, event.columnIndex) }
+    }
   }
 
   override fun applyPendingUpdates() {
     TODO("not implemented")
+  }
+
+  private fun updateRealLineState(event: TerminalContentUpdatedEvent) {
+    val state = realLineState ?: return
+    val cursorPosition = TerminalLogicalPosition(event.cursorLogicalLineIndex, event.cursorColumnIndex)
+    val relativeLineIndex = state.startPosition.lineIndex - event.startLineLogicalIndex
+    if (relativeLineIndex < 0) {
+      realLineState = state.copy(cursorPosition = cursorPosition, hasLineBreak = true, isLinePresent = true)
+      return
+    }
+
+    val lineStart = event.findLineStartOffset(relativeLineIndex)
+    if (lineStart == null) {
+      realLineState = state.copy(
+        text = "",
+        cursorPosition = cursorPosition,
+        hasLineBreak = cursorPosition.lineIndex > state.startPosition.lineIndex,
+        isLinePresent = cursorPosition.lineIndex >= state.startPosition.lineIndex,
+      )
+      return
+    }
+    val lineBreak = event.text.indexOf('\n', lineStart)
+    val lineEnd = if (lineBreak == -1) event.text.length else lineBreak
+    val startOffset = lineStart + minOf(state.startPosition.columnIndex, lineEnd - lineStart)
+    val endOffset = if (isAlternateBuffer) {
+      lineStart + minOf(hardRightBorder!!.columnIndex, lineEnd - lineStart)
+    }
+    else {
+      lineEnd
+    }
+    realLineState = state.copy(
+      text = event.text.substring(startOffset, endOffset),
+      cursorPosition = cursorPosition,
+      hasLineBreak = lineBreak != -1 || cursorPosition.lineIndex > state.startPosition.lineIndex,
+      isLinePresent = true,
+    )
+  }
+
+  private fun preserveShownPrediction(
+    event: TerminalContentUpdatedEvent,
+    prediction: TerminalTypeAheadPrediction,
+  ): TerminalContentUpdatedEvent {
+    val hasLineBreak = prediction.text.endsWith('\n')
+    val cursorPosition = if (hasLineBreak) {
+      TerminalLogicalPosition(prediction.startPosition.lineIndex + 1, 0)
+    }
+    else {
+      prediction.cursorPosition
+    }
+    val displayEvent = event.copy(
+      cursorLogicalLineIndex = cursorPosition.lineIndex,
+      cursorColumnIndex = cursorPosition.columnIndex,
+    )
+    val relativeLineIndex = prediction.startPosition.lineIndex - event.startLineLogicalIndex
+    if (relativeLineIndex < 0) return displayEvent
+
+    val lineStart = event.findLineStartOffset(relativeLineIndex)
+                    ?: TODO("Handle content updates without the line of a shown prediction.")
+    val lineBreak = event.text.indexOf('\n', lineStart)
+    val lineEnd = if (lineBreak == -1) event.text.length else lineBreak
+    val replaceStart = lineStart + minOf(prediction.startPosition.columnIndex, lineEnd - lineStart)
+    val replaceEnd = if (isAlternateBuffer) {
+      lineStart + minOf(hardRightBorder!!.columnIndex, lineEnd - lineStart)
+    }
+    else if (hasLineBreak && lineBreak != -1) {
+      lineEnd + 1
+    }
+    else {
+      lineEnd
+    }
+    val padding = (prediction.startPosition.columnIndex - (lineEnd - lineStart)).coerceAtLeast(0)
+    val replacementText = " ".repeat(padding) + prediction.text
+    val shownStart = outputModel.logicalPositionToOffset(prediction.startPosition)
+    val shownTextLength = prediction.text.length - if (hasLineBreak) 1 else 0
+    val shownStyles = outputModel.getStylesInRange(shownStart, shownStart + shownTextLength.toLong()).map { style ->
+      style.toDto().copy(
+        startOffset = style.startOffset + padding,
+        endOffset = style.endOffset + padding,
+      )
+    }
+    return displayEvent.replaceText(replaceStart, replaceEnd, replacementText, shownStyles)
   }
 
   private fun handleTyping(string: String) {
@@ -119,6 +218,9 @@ internal class TerminalTypeAheadOutputModelControllerV3(
   }
 
   private fun appendPrediction(prediction: TerminalTypeAheadPrediction) {
+    if (realLineState == null) {
+      realLineState = captureRealLineState(prediction.startPosition)
+    }
     predictionQueue.addLast(prediction.copy(
       id = ++lastPredictionId,
       epochId = activeEpochId,
@@ -137,6 +239,26 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     } ?: return
     applyPredictionToModel(prediction, rightBorder = if (isAlternateBuffer) hardRightBorder!!.columnIndex else null)
     lastShownPredictionId = prediction.id
+    realLineState?.isPredictionShown = true
+  }
+
+  private fun captureRealLineState(startPosition: TerminalLogicalPosition): RealLineState {
+    val lineIndex = TerminalLineIndex.of(startPosition.lineIndex)
+    val lineStart = outputModel.getStartOfLine(lineIndex)
+    val lineEnd = outputModel.getEndOfLine(lineIndex)
+    val startOffset = lineStart + startPosition.columnIndex.toLong()
+    val endOffset = if (isAlternateBuffer) {
+      (lineStart + hardRightBorder!!.columnIndex.toLong()).coerceAtMost(lineEnd)
+    }
+    else {
+      lineEnd
+    }
+    return RealLineState(
+      startPosition = startPosition,
+      text = outputModel.getText(startOffset, endOffset).toString(),
+      cursorPosition = outputModel.getCursorPosition(),
+      hasLineBreak = lineIndex < outputModel.lastLineIndex,
+    )
   }
 
   private fun applyPredictionToModel(prediction: TerminalTypeAheadPrediction, rightBorder: Int?) {
@@ -158,7 +280,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
         }
 
         val textLength = prediction.text.length - if (hasLineBreak) 1 else 0
-        val styles = getStylesInRange(replaceOffset, minOf(replaceEndOffset, lineEnd, replaceOffset + textLength.toLong()))
+        val styles = outputModel.getStylesInRange(replaceOffset, minOf(replaceEndOffset, lineEnd, replaceOffset + textLength.toLong()))
         outputModel.replaceContent(replaceOffset, (replaceEndOffset - replaceOffset).toInt(), prediction.text, styles)
 
         if (hasLineBreak) {
@@ -168,28 +290,6 @@ internal class TerminalTypeAheadOutputModelControllerV3(
         else {
           outputModel.updateCursorPosition(outputModel.logicalPositionToOffset(prediction.cursorPosition))
         }
-      }
-    }
-  }
-
-  /** Clips existing styles to the range and returns offsets relative to [startOffset]. */
-  private fun getStylesInRange(startOffset: TerminalOffset, endOffset: TerminalOffset): List<StyleRange> {
-    if (startOffset >= endOffset) return emptyList()
-
-    val documentStartOffset = (startOffset - outputModel.startOffset).toInt()
-    val documentEndOffset = (endOffset - outputModel.startOffset).toInt()
-    val highlightings = outputModel.getHighlightings()
-    return buildList {
-      for (index in highlightings.findHighlightingIndex(documentStartOffset) until highlightings.size) {
-        val highlighting = highlightings[index]
-        if (highlighting.startOffset >= documentEndOffset) break
-        val adapter = highlighting.textAttributesProvider as? TextStyleAdapter ?: continue
-        add(StyleRange(
-          startOffset = (highlighting.startOffset.coerceAtLeast(documentStartOffset) - documentStartOffset).toLong(),
-          endOffset = (highlighting.endOffset.coerceAtMost(documentEndOffset) - documentStartOffset).toLong(),
-          style = adapter.style,
-          ignoreContrastAdjustment = adapter.ignoreContrastAdjustment,
-        ))
       }
     }
   }
@@ -238,6 +338,19 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       cursorPosition = cursorPosition,
     )
   }
+
+  /** Stores the real text of the tracked area before predictions change the displayed model. */
+  private data class RealLineState(
+    val startPosition: TerminalLogicalPosition,
+    val text: String,
+    val cursorPosition: TerminalLogicalPosition,
+    /** Whether the logical line has a separator after it in the real model. */
+    val hasLineBreak: Boolean,
+    /** False when a content update removes the tracked line. */
+    val isLinePresent: Boolean = true,
+    var isPredictionShown: Boolean = false,
+  )
+
   companion object {
     private val LOG = logger<TerminalTypeAheadOutputModelControllerV3>()
   }
