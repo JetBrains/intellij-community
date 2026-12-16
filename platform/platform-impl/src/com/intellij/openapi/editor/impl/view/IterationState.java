@@ -192,38 +192,6 @@ public final class IterationState {
       useOnlyFullLineHighlighters,
       useOnlyFontOrForegroundAffectingHighlighters,
       useFoldRegions,
-      iterateBackwards
-    );
-  }
-
-  /**
-   * Iterates over the text of {@code document} with the syntax highlighting of {@code highlighter}.
-   * The markup, the guarded blocks, the folding, the soft wraps, the selection and the carets come from {@code editor}.
-   * So they must belong to {@code document}.
-   */
-  @ApiStatus.Internal
-  public IterationState(
-    @NotNull EditorEx editor,
-    @NotNull DocumentText document,
-    @NotNull EditorHighlighter highlighter,
-    int start,
-    int end,
-    @Nullable CaretData caretData,
-    boolean useOnlyFullLineHighlighters,
-    boolean useOnlyFontOrForegroundAffectingHighlighters,
-    boolean useFoldRegions,
-    boolean iterateBackwards
-  ) {
-    this(
-      editor,
-      document,
-      highlighter,
-      start,
-      end,
-      caretData,
-      useOnlyFullLineHighlighters,
-      useOnlyFontOrForegroundAffectingHighlighters,
-      useFoldRegions,
       iterateBackwards,
       Appearance.of(editor),
       null
@@ -231,8 +199,10 @@ public final class IterationState {
   }
 
   /**
-   * Creates an iteration that takes the values of {@code appearance}, and does not read them from the editor.
-   * The other arguments are the same as in the constructor without {@code appearance}.
+   * Iterates over the text of {@code document} with the syntax highlighting of {@code highlighter}.
+   * The markup, the guarded blocks, the folding, the soft wraps, the selection and the carets come from {@code editor}.
+   * So they must belong to {@code document}.
+   * The iteration takes the values of {@code appearance}, and does not read them from the editor.
    * A painter that creates several iterations in one paint computes {@code appearance} once for all of them.
    * With {@code attributesCache}, the steps with equal attributes share them, also across the iterations of the cache.
    * Without it, each step gets new attributes.
