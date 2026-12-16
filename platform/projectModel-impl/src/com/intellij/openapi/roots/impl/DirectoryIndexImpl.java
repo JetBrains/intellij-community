@@ -19,6 +19,7 @@ import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
 import com.intellij.platform.backend.workspace.WorkspaceModel;
 import com.intellij.platform.workspace.jps.entities.ModuleEntity;
 import com.intellij.projectModel.ModuleDependenciesGraphService;
+import com.intellij.serviceContainer.NonInjectable;
 import com.intellij.util.Query;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.containers.ContainerUtil;
@@ -29,6 +30,7 @@ import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileInternalInfo
 import com.intellij.workspaceModel.ide.legacyBridge.ModuleBridges;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Collections;
@@ -44,17 +46,18 @@ public final class DirectoryIndexImpl extends DirectoryIndex implements Disposab
 
   private final Project myProject;
   private final WorkspaceFileIndexEx myWorkspaceFileIndex;
-
+  private final @Nullable Runnable myBeforeOrderEntryGraph;
   private volatile boolean myDisposed;
   private volatile RootIndex myRootIndex;
 
-  /**
-   * This constructor is used in Analyzer to initialize with a pre-built OrderEntryGraph
-   * */
-  public DirectoryIndexImpl(@NotNull Project project, @NotNull RootIndex rootIndex, @NotNull WorkspaceFileIndexEx workspaceFileIndex) {
+  /** The analyzer supplies its file index and receives no VFS events. */
+  @NonInjectable
+  public DirectoryIndexImpl(@NotNull Project project,
+                            @NotNull WorkspaceFileIndexEx workspaceFileIndex,
+                            @Nullable Runnable beforeOrderEntryGraph) {
     myWorkspaceFileIndex = workspaceFileIndex;
     myProject = project;
-    myRootIndex = rootIndex;
+    myBeforeOrderEntryGraph = beforeOrderEntryGraph;
   }
 
   /**
@@ -64,6 +67,7 @@ public final class DirectoryIndexImpl extends DirectoryIndex implements Disposab
   public DirectoryIndexImpl(@NotNull Project project) {
     myWorkspaceFileIndex = (WorkspaceFileIndexEx)WorkspaceFileIndex.getInstance(project);
     myProject = project;
+    myBeforeOrderEntryGraph = null;
     var connection = project.getMessageBus().connect();
     connection.subscribe(VirtualFileManager.VFS_CHANGES_BG, new BulkFileListenerBackgroundable() {
       @Override
@@ -115,12 +119,10 @@ public final class DirectoryIndexImpl extends DirectoryIndex implements Disposab
     return myWorkspaceFileIndex.getDirectoriesByPackageName(packageName, includeLibrarySources);
   }
 
-  @NotNull
-  @ApiStatus.Internal
-  public RootIndex getRootIndex() {
+  private @NotNull RootIndex getRootIndex() {
     RootIndex rootIndex = myRootIndex;
     if (rootIndex == null) {
-      myRootIndex = rootIndex = new RootIndex(myProject);
+      myRootIndex = rootIndex = new RootIndex(myProject, myBeforeOrderEntryGraph);
     }
     return rootIndex;
   }

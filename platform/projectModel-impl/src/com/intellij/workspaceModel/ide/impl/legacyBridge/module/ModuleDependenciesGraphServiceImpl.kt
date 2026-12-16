@@ -10,6 +10,7 @@ import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
 import com.intellij.platform.workspace.jps.entities.InheritedSdkDependency
 import com.intellij.platform.workspace.jps.entities.LibraryDependency
+import com.intellij.platform.workspace.jps.entities.LibraryId
 import com.intellij.platform.workspace.jps.entities.ModuleDependency
 import com.intellij.platform.workspace.jps.entities.ModuleDependencyItem
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
@@ -65,39 +66,20 @@ internal class ModuleDependenciesGraphServiceImpl(private val project: Project):
     val owner = if (fileIndex.isInSourceContent(file)) fileIndex.getModuleForFile(file)?.findModuleEntity(snapshot)?.symbolicId else null
     if (libraries.isEmpty() && sdks.isEmpty() && owner == null) return emptyList()
 
-    // A module exports no SDK, so a file that is only in an SDK needs no search in the module dependencies.
-    val canBeExported = libraries.isNotEmpty() || owner != null
-    val exporters = HashMap<ModuleId, Boolean>()
-
-    fun exportsFile(moduleId: ModuleId): Boolean {
-      exporters[moduleId]?.let { return it }
-      // A module in a dependency cycle does not export the file through itself.
-      exporters[moduleId] = false
-      val result = snapshot.resolve(moduleId)?.dependencies.orEmpty().any { dependency ->
-        when (dependency) {
-          is LibraryDependency -> dependency.exported && dependency.library in libraries
-          is ModuleDependency -> dependency.exported && (dependency.module == owner || exportsFile(dependency.module))
-          else -> false
-        }
-      }
-      exporters[moduleId] = result
-      return result
+    val exporters by lazy(LazyThreadSafetyMode.NONE) {
+      if (owner == null && libraries.isEmpty()) emptySet()
+      else workspaceModel.entityStorage.cachedValue(loadedDependentsGraph).exporters(owner, libraries)
     }
-
     return moduleEntity.dependencies.filter { dependency ->
       when (dependency) {
         is LibraryDependency -> dependency.library in libraries
         is SdkDependency -> dependency.sdk in sdks
         is InheritedSdkDependency -> sdks.any { isProjectSdk(project, it) }
-        is ModuleDependency -> canBeExported && (dependency.module == owner || exportsFile(dependency.module))
+        is ModuleDependency -> dependency.module == owner || dependency.module in exporters
         is ModuleSourceDependency -> moduleEntity.symbolicId == owner
-        else -> false
       }
     }
   }
-
-  private val loadedDependentsGraph = CachedValue { storage -> buildLoadedDependents(storage) }
-  private val unloadedDirectDependentsGraph = CachedValue { storage -> buildUnloadedDirectDependents(storage) }
 
   private data class ModuleDependencyEdge(
     val dependent: ModuleEntity,
@@ -109,7 +91,28 @@ internal class ModuleDependenciesGraphServiceImpl(private val project: Project):
     val libraryDependents: Map<SymbolicEntityId<*>, Map<ModuleId, Int>>,
     val libraryDirectDependents: Map<SymbolicEntityId<*>, List<ModuleDependencyEdge>>,
     val inheritedSdkDependents: List<ModuleEntity>,
-  )
+  ) {
+    fun exporters(owner: ModuleId?, libraries: Set<LibraryId>): Set<ModuleId> {
+      val result = HashSet<ModuleId>()
+      val queue = ArrayDeque<ModuleId>()
+      fun enqueue(module: ModuleId) {
+        if (result.add(module)) queue.add(module)
+      }
+
+      if (owner != null) enqueue(owner)
+      for (library in libraries) {
+        for (edge in libraryDirectDependents[library].orEmpty()) {
+          if (edge.exported) enqueue(edge.dependent.symbolicId)
+        }
+      }
+      while (queue.isNotEmpty()) {
+        for (edge in moduleDirectDependents[queue.removeFirst()].orEmpty()) {
+          if (edge.exported) enqueue(edge.dependent.symbolicId)
+        }
+      }
+      return result
+    }
+  }
 
   private class UnloadedDirectDependents(
     val moduleDirectDependents: Map<ModuleId, List<ModuleEntity>>,
@@ -185,6 +188,9 @@ internal class ModuleDependenciesGraphServiceImpl(private val project: Project):
   }
 
   companion object {
+    private val loadedDependentsGraph = CachedValue { storage -> buildLoadedDependents(storage) }
+    private val unloadedDirectDependentsGraph = CachedValue { storage -> buildUnloadedDirectDependents(storage) }
+
     private fun isProjectSdk(project: Project, sdk: SdkId): Boolean {
       val rootManager = ProjectRootManager.getInstance(project)
       return sdk.name == rootManager.projectSdkName && sdk.type == rootManager.projectSdkTypeName

@@ -72,13 +72,8 @@ public final class RootIndex {
   private final Project myProject;
   private final Lazy<OrderEntryGraph> myOrderEntryGraphLazy;
 
-  public RootIndex(@NotNull Project project, @Nullable OrderEntryGraph graph) {
-    myProject = project;
-    myOrderEntryGraphLazy = graph == null ? LazyKt.lazy(() -> calculateOrderEntryGraph()) : LazyKt.lazyOf(graph);
-  }
-
   @SuppressWarnings("deprecation")
-  RootIndex(@NotNull Project project) {
+  RootIndex(@NotNull Project project, @Nullable Runnable beforeOrderEntryGraph) {
     myProject = project;
 
     ThreadingAssertions.assertReadAccess();
@@ -90,7 +85,10 @@ public final class RootIndex {
     if (workspaceModelTopics != null) {
       LOG.assertTrue(workspaceModelTopics.getModulesAreLoaded(), "Directory index can only be queried after project initialization");
     }
-    myOrderEntryGraphLazy = LazyKt.lazy(() -> calculateOrderEntryGraph());
+    myOrderEntryGraphLazy = LazyKt.lazy(() -> {
+      if (beforeOrderEntryGraph != null) beforeOrderEntryGraph.run();
+      return calculateOrderEntryGraph();
+    });
   }
 
   private RootInfo buildRootInfo(Project project) {
@@ -280,8 +278,7 @@ public final class RootIndex {
     return RootFileValidityChecker.ensureValid(file, container, null);
   }
 
-  @ApiStatus.Internal
-  public @NotNull OrderEntryGraph getOrderEntryGraph() {
+  private @NotNull OrderEntryGraph getOrderEntryGraph() {
     return myOrderEntryGraphLazy.getValue();
   }
 
@@ -294,8 +291,7 @@ public final class RootIndex {
   /// A reverse dependency graph of (library, jdk, module, module source) -> (module).
   ///
   /// Each edge carries with it the associated OrderEntry that caused the dependency.
-  @ApiStatus.Internal
-  public static final class OrderEntryGraph {
+  private static final class OrderEntryGraph {
     private static class Edge {
       private final Module myKey;
       private final ModuleOrderEntry myOrderEntry; // Order entry from myKey -> the node containing the edge

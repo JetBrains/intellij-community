@@ -7,6 +7,7 @@ import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileVisitor
+import com.intellij.openapi.vfs.impl.CoreVirtualFilePointerManager
 import com.intellij.openapi.vfs.pointers.VirtualFilePointer
 import com.intellij.openapi.vfs.pointers.VirtualFilePointerManager
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
@@ -41,13 +42,20 @@ internal class FileContainerDescription(val urls: List<VirtualFileUrl>, private 
   }
 
   fun getFiles(): Array<VirtualFile> {
+    // The core manager does not track changes to the file tree.
+    if (virtualFilePointerManager is CoreVirtualFilePointerManager) return computeFiles()
     val cachedResults = cachedFilesList.get()
-    return if (cachedResults.second == virtualFilePointerManager.modificationCount) cachedResults.first else cacheVirtualFilePointersData()
+    val stamp = virtualFilePointerManager.modificationCount
+    if (cachedResults.second == stamp) return cachedResults.first
+
+    val files = computeFiles()
+    if (stamp == virtualFilePointerManager.modificationCount) {
+      cachedFilesList.set(Pair(files, stamp))
+    }
+    return files
   }
 
-  private fun cacheVirtualFilePointersData(): Array<VirtualFile> {
-    val timestampBefore = virtualFilePointerManager.modificationCount // snapshot at the beginning
-
+  private fun computeFiles(): Array<VirtualFile> {
     val cachedFiles: MutableList<VirtualFile> = ArrayList(virtualFilePointersList.size)
     val cachedDirectories: MutableList<VirtualFile> = ArrayList(virtualFilePointersList.size / 3)
     var allFilesAreDirs = true
@@ -102,20 +110,7 @@ internal class FileContainerDescription(val urls: List<VirtualFileUrl>, private 
         }
       }
     }
-    val files = if (allFilesAreDirs) VfsUtilCore.toVirtualFileArray(cachedDirectories) else VfsUtilCore.toVirtualFileArray(cachedFiles)
-
-    val timestampAfter = virtualFilePointerManager.modificationCount // snapshot at the end
-    if (timestampBefore == timestampAfter) {
-      // Sometimes we may overwrite more recent results. This is fine. This should not happen often, cache will be re-calculated on the following query.
-      cachedFilesList.set(Pair(files, timestampAfter))
-    }
-    // else {
-    // we don't know what we have calculated just now. This might happen, because  findFileByUrl might load (not yet loaded) children
-    // and increment the counter, or because the client didn't hold RA and another VFS event has occurred. Either way, don't cache
-    // and don't log an error, because incrementing VFS counter from findFileByUrl is expected (though, not desired) behavior.
-    // thisLogger().error("Race detected: fileManager.modificationCount has changed during method invocation. Probably, missing ReadAction?")
-    // }
-    return files
+    return VfsUtilCore.toVirtualFileArray(if (allFilesAreDirs) cachedDirectories else cachedFiles)
   }
 }
 

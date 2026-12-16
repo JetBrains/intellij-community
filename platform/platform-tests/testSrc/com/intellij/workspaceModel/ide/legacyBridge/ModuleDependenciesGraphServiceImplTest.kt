@@ -510,6 +510,25 @@ class ModuleDependenciesGraphServiceImplTest {
   }
 
   @Test
+  fun `both dependencies in an export cycle give the library to the user`() {
+    val root = projectModel.baseProjectDir.newVirtualDirectory("lib-classes")
+    val library = projectModel.addProjectLevelLibrary("lib") { it.addRoot(root, OrderRootType.CLASSES) }
+    val a = projectModel.createModule("a")
+    val b = projectModel.createModule("b")
+    val user = projectModel.createModule("user")
+    ModuleRootModificationUtil.addDependency(a, b, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(b, a, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(a, library, DependencyScope.COMPILE, true)
+    ModuleRootModificationUtil.addDependency(user, a, DependencyScope.COMPILE, false)
+    ModuleRootModificationUtil.addDependency(user, b, DependencyScope.TEST, false)
+
+    assertThat(dependenciesWithFile(user, root)).containsExactly(
+      ModuleDependency(a.findModuleEntity()!!.symbolicId, false, EntityDependencyScope.COMPILE, false),
+      ModuleDependency(b.findModuleEntity()!!.symbolicId, false, EntityDependencyScope.TEST, false),
+    )
+  }
+
+  @Test
   fun `dependencies with a source file are the module source and the dependency on a module that gives the file`() {
     val owner = projectModel.createModule("owner")
     val exporter = projectModel.createModule("exporter")
