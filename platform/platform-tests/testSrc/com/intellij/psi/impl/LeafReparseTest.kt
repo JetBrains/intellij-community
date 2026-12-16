@@ -15,6 +15,8 @@ import com.intellij.lexer.Lexer
 import com.intellij.lexer.LexerBase
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileTypes.ExtensionFileNameMatcher
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.FileTypeManager
@@ -22,9 +24,11 @@ import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.fileTypes.impl.FileTypeManagerImpl
 import com.intellij.openapi.project.Project
 import com.intellij.psi.FileViewProvider
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.TokenType
+import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.impl.source.tree.canReplaceLeafInNode
 import com.intellij.psi.impl.source.tree.canReplaceToken
 import com.intellij.psi.impl.source.tree.previousTokenTexts
@@ -43,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -142,6 +147,16 @@ class LeafReparseTest {
   }
 
   @Test
+  fun aLeafGetsACopyOfTheDocumentText() = onEdt {
+    val file = createFile("x #c\ny")
+    commit(file) { it.insertString(4, "d") }
+    val comment = file.node.findLeafElementAt(3)!!
+    assertEquals("#cd", comment.text)
+    // A view of the document text keeps the whole document text reachable.
+    assertInstanceOf(String::class.java, (comment as LeafElement).chars)
+  }
+
+  @Test
   fun bruteForceGivesTheTreeOfAFullParse() = onEdt {
     val support = ChildrenReparseTestSupport(project, open = { text, _ -> createFile(text) }, editor = { error("no editor") },
                                              defaultFileName = "a.words")
@@ -154,6 +169,13 @@ class LeafReparseTest {
     val file = createFileWithDocument(project, "a.words", text)
     assertEquals(WordLanguage, file.language)
     return file
+  }
+
+  private fun commit(file: PsiFile, change: (Document) -> Unit) {
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val document = documentManager.getDocument(file)!!
+    WriteCommandAction.runWriteCommandAction(project) { change(document) }
+    documentManager.commitDocument(document)
   }
 
   private fun onEdt(action: () -> Unit) {

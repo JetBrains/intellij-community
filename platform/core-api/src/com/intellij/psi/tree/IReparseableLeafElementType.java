@@ -31,7 +31,8 @@ public interface IReparseableLeafElementType<T extends ASTNode> {
    * and (if yes) return a new leaf of the same type with the new text. The reparse process would then just replace the old leaf with
    * the new one. Otherwise, null should be returned, and a full-blown reparse process will happen instead.
    * @param leaf the leaf element where the text change has occurred
-   * @param newText the updated text inside the leaf's range
+   * @param newText the updated text inside the leaf's range.
+   *                The incremental reparse gives a copy of the document text, so the new leaf can keep this text.
    * @return a replacement leaf with newText text, if it's correct to do such a replacement, or null otherwise
    */
   @Nullable

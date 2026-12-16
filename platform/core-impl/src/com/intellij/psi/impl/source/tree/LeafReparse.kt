@@ -67,8 +67,7 @@ fun nextTokenText(leaf: ASTNode, lookahead: Int, tokenNode: (ASTNode) -> ASTNode
 
 /**
  * Returns a new leaf of the element type of [leaf] with [newText], or null if the new leaf has another class than [leaf].
- * The new leaf holds a copy of [newText], because the new text can be a view of the document,
- * and the leaf must not keep the document text reachable.
+ * The new leaf holds [newText] as a string, so a caller can give a view of a larger text.
  * See [IReparseableLeafElementType.reparseLeaf].
  */
 fun copyLeafWithText(leaf: ASTNode, newText: CharSequence): ASTNode? {

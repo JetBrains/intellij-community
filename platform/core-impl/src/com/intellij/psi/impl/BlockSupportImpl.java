@@ -639,7 +639,8 @@ public final class BlockSupportImpl extends BlockSupport {
       }
       else {
         assert elementType instanceof IReparseableLeafElementType;
-        newNode = tryReparseLeaf((IReparseableLeafElementType<?>)elementType, node, newTextStr);
+        // The new text can be a view of the whole document text. A new leaf that keeps the view keeps the document text reachable.
+        newNode = tryReparseLeaf((IReparseableLeafElementType<?>)elementType, node, newTextStr.toString());
       }
 
       if (newNode == null) {
