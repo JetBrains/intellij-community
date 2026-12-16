@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
  */
 @ApiStatus.Internal
 @VisibleToClasses(
+  "com.intellij.execution.process.IjentPtyProcessControlTest",
   "com.intellij.execution.wsl.WslIjentManager",
   "com.intellij.execution.wsl.WslIjentUtil",
   "com.intellij.platform.ijent.functional.processes.EelExecuteProcessTest",
@@ -34,10 +35,7 @@ class IjentChildProcessAdapter(
     ijentChildProcess,
   )
 
-  override fun killProcessTree(): Boolean {
-    destroy()
-    return true
-  }
+  override fun killProcessTree(): Boolean = delegate.killProcessTree()
 
   override fun toString(): String = "${javaClass.simpleName}($ijentChildProcess)"
 

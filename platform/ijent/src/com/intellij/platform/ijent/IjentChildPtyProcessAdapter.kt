@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.ijent
 
+import com.intellij.execution.process.ProcessTreeKiller
 import com.intellij.execution.process.PtyProcessControl
-import com.intellij.execution.process.SelfKiller
 import com.intellij.platform.eel.EelProcess
 import com.intellij.platform.eel.EelProcessManagementApi
 import com.intellij.platform.util.annotations.VisibleToClasses
@@ -30,7 +30,7 @@ class IjentChildPtyProcessAdapter(
   private val coroutineScope: CoroutineScope,
   private val ijentChildProcess: EelProcess,
   private val processManagement: EelProcessManagementApi? = null,
-) : Process(), PtyProcessControl, SelfKiller {
+) : Process(), PtyProcessControl, ProcessTreeKiller {
   private val delegate = IjentChildProcessAdapterDelegate(
     coroutineScope,
     ijentChildProcess,
@@ -103,4 +103,7 @@ class IjentChildPtyProcessAdapter(
 
   override fun tryDestroyGracefully(): Boolean =
     delegate.tryDestroyGracefully()
+
+  override fun killProcessTree(): Boolean =
+    delegate.killProcessTree()
 }

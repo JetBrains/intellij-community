@@ -2,9 +2,11 @@ package com.intellij.execution.process
 
 import com.intellij.platform.eel.EelPosixProcess
 import com.intellij.platform.eel.EelProcess
+import com.intellij.platform.eel.EelWindowsProcess
 import com.intellij.platform.eel.SafeDeferred
 import com.intellij.platform.eel.provider.utils.asEelChannel
 import com.intellij.platform.eel.provider.utils.consumeAsEelChannel
+import com.intellij.platform.ijent.IjentChildProcessAdapter
 import com.intellij.platform.ijent.IjentChildPtyProcessAdapter
 import com.intellij.platform.ijent.spi.IjentThreadPool
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -15,6 +17,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.yield
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -89,7 +92,51 @@ internal class IjentPtyProcessControlTest {
     assertThat(adapter.isAlive).isFalse()
   }
 
+  @Test
+  fun `PTY and non-PTY adapters implement ProcessTreeKiller and send kill on killProcessTree`(): Unit =
+    timeoutRunBlocking(context = IjentThreadPool.coroutineContext) {
+      val posixProcess = remoteProcess()
+      coEvery { posixProcess.kill() } just Runs
+      val ptyAdapter = IjentChildPtyProcessAdapter(this, posixProcess)
+      val processAdapter = IjentChildProcessAdapter(this, posixProcess)
+
+      assertThat(ptyAdapter).isInstanceOf(ProcessTreeKiller::class.java)
+      assertThat(processAdapter).isInstanceOf(ProcessTreeKiller::class.java)
+
+      assertThat(ptyAdapter.killProcessTree()).isTrue()
+      assertThat(processAdapter.killProcessTree()).isTrue()
+      yield()
+
+      coVerify(exactly = 2) { posixProcess.kill() }
+    }
+
+  @Test
+  fun `tryDestroyGracefully interrupts POSIX processes and returns false on Windows`(): Unit =
+    timeoutRunBlocking(context = IjentThreadPool.coroutineContext) {
+      val posixProcess = remoteProcess()
+      coEvery { posixProcess.interrupt() } just Runs
+      val posixAdapter = IjentChildPtyProcessAdapter(this, posixProcess)
+
+      val windowsProcess = windowsRemoteProcess()
+      val windowsPtyAdapter = IjentChildPtyProcessAdapter(this, windowsProcess)
+      val windowsProcessAdapter = IjentChildProcessAdapter(this, windowsProcess)
+
+      assertThat(posixAdapter.tryDestroyGracefully()).isTrue()
+      assertThat(windowsPtyAdapter.tryDestroyGracefully()).isFalse()
+      assertThat(windowsProcessAdapter.tryDestroyGracefully()).isFalse()
+      yield()
+
+      coVerify(exactly = 1) { posixProcess.interrupt() }
+      coVerify(exactly = 0) { windowsProcess.interrupt() }
+    }
+
   private fun remoteProcess(): EelPosixProcess = mockk {
+    every { stdout } returns ByteArrayInputStream(byteArrayOf()).consumeAsEelChannel()
+    every { stderr } returns ByteArrayInputStream(byteArrayOf()).consumeAsEelChannel()
+    every { stdin } returns ByteArrayOutputStream().asEelChannel()
+  }
+
+  private fun windowsRemoteProcess(): EelWindowsProcess = mockk {
     every { stdout } returns ByteArrayInputStream(byteArrayOf()).consumeAsEelChannel()
     every { stderr } returns ByteArrayInputStream(byteArrayOf()).consumeAsEelChannel()
     every { stdin } returns ByteArrayOutputStream().asEelChannel()

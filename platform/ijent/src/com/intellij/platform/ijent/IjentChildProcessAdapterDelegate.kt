@@ -12,7 +12,6 @@ import com.intellij.platform.eel.terminate
 import com.intellij.platform.ijent.spi.IjentThreadPool
 import com.intellij.platform.util.annotations.VisibleToClasses
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -80,6 +79,11 @@ internal class IjentChildProcessAdapterDelegate(
     }
   }
 
+  fun killProcessTree(): Boolean {
+    destroyForcibly()
+    return true
+  }
+
   fun isAlive(): Boolean = when (ijentChildProcess.exitCode.state) {
     SafeDeferred.State.Active -> true
     is SafeDeferred.State.Finished<*> -> false
@@ -111,12 +115,14 @@ internal class IjentChildProcessAdapterDelegate(
     body()
   }
 
-  @OptIn(DelicateCoroutinesApi::class)
-  fun tryDestroyGracefully(): Boolean {
-    coroutineScope.launch {
-      ijentChildProcess.interrupt()
+  fun tryDestroyGracefully(): Boolean = when (ijentChildProcess) {
+    is EelPosixProcess -> {
+      coroutineScope.launch {
+        ijentChildProcess.interrupt()
+      }
+      true
     }
-    return true
+    is EelWindowsProcess -> false
   }
 
   fun supportsNormalTermination(): Boolean = when (ijentChildProcess) {

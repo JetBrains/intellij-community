@@ -109,13 +109,13 @@ public class KillableProcessHandler extends OSProcessHandler implements Killable
 
   @Override
   protected void doDestroyProcess() {
+    boolean gracefulTerminationAttempted;
     if (myProcess instanceof SelfKiller selfKiller) {
-      if (!selfKiller.tryDestroyGracefully()) {
-        super.doDestroyProcess();
-      }
-      return;
+      gracefulTerminationAttempted = shouldKillProcessSoftly() && selfKiller.tryDestroyGracefully();
     }
-    boolean gracefulTerminationAttempted = shouldKillProcessSoftly() && canDestroyProcessGracefully() && destroyProcessGracefully();
+    else {
+      gracefulTerminationAttempted = shouldKillProcessSoftly() && canDestroyProcessGracefully() && destroyProcessGracefully();
+    }
     // The process can end while the graceful termination looks for it. The default destroy then kills nothing,
     // but it closes the output streams before the readers drain them.
     if (!gracefulTerminationAttempted && myProcess.isAlive()) {
@@ -245,7 +245,7 @@ public class KillableProcessHandler extends OSProcessHandler implements Killable
 
   @Override
   public boolean canKillProcess() {
-    return processCanBeKilledByOS(getProcess()) || getProcess() instanceof ProcessTreeKiller;
+    return true;
   }
 
   @Override
@@ -254,8 +254,11 @@ public class KillableProcessHandler extends OSProcessHandler implements Killable
       // execute 'kill -SIGKILL <pid>' on Unix
       killProcessTree(getProcess());
     }
-    else if (getProcess() instanceof ProcessTreeKiller) {
-      ((ProcessTreeKiller)getProcess()).killProcessTree();
+    else if (getProcess() instanceof ProcessTreeKiller processTreeKiller) {
+      processTreeKiller.killProcessTree();
+    }
+    else {
+      getProcess().destroyForcibly();
     }
   }
 }
