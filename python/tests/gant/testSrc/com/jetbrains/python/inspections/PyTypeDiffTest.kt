@@ -1266,6 +1266,33 @@ class PyTypeDiffTest : PyCodeInsightTestCase() {
     assertNotHighlighted(tooltip, "Sequence")
   }
 
+  // Unrelated containers with the same number of type arguments are aligned position by position, so the diff
+  // shows that only the container is wrong.
+  @Test
+  @TestFor(classes = [PyTypeCheckerInspection::class])
+  fun `unrelated container of the same arity highlights only the container`() {
+    val tooltip = tooltipFor("""
+      a: set[int] = [123]
+    """)
+    assertProvided(tooltip, "list")
+    assertExpected(tooltip, "set")
+    assertNotHighlighted(tooltip, "int")
+  }
+
+  // A member of the same class is a better partner than an unrelated container of the same shape.
+  @Test
+  @TestFor(classes = [PyTypeCheckerInspection::class])
+  fun `a union member of a related class is paired before an unrelated one`() {
+    val tooltip = tooltipFor("""
+      x: set[int]
+      a: list[int] | set[str] = x
+    """)
+    assertProvided(tooltip, "int")
+    assertExpected(tooltip, "str")
+    assertNotHighlighted(tooltip, "set")
+    assertNotHighlighted(tooltip, "list")
+  }
+
   @Test
   @TestFor(issues = ["PY-92092"])
   fun `generic named tuple aligns the type arguments of its class`() {
