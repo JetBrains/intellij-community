@@ -360,6 +360,43 @@ when (val ov = other?.v) { null -> false; else -> v == ov }
 // Actual:   the null branch stays   // SENSELESS_NULL_IN_WHEN
 ```
 
+### Actions with the same result
+
+Two providers can offer the same change at one caret: a compiler quick fix, an inspection fix, and an intention.
+The Alt+Enter menu merges two items only when they have the same class and the same text (`IntentionActionWithTextCaching.equals`).
+Two items with different text and the same result look like two different changes to the user.
+Look for these sources of a duplicate:
+- a migration inspection or an inspection with the level `INFORMATION` next to a compiler diagnostic of the same problem;
+- an inspection fix next to an intention for the same element;
+- two inspections that report the same element, for example one based on a diagnostic and one intention-like.
+
+For each pair, write one quick fix test with all the providers on, and the full action list at the caret:
+`// K2_TOOL:` for each inspection, `// KEEP_ACTIONS_LIST_ORDER`, and `// K2_ACTIONS_LIST:`.
+The list must show the change once. Without such a test, a new provider adds a duplicate item, and no test fails.
+
+Remove a duplicate in one of these ways:
+- Give both providers the same fix class with the same text, for example `LocalQuickFix.from(<intention>)` in the inspection.
+- Skip the weaker provider on the fly where the other one covers the element, and keep it for a batch run.
+
+Before you share a fix, run each fix on the same inputs and compare the results.
+Name each changed expectation of an existing test in the report.
+
+KTIJ-41630, value class without an explicit `inline`.
+The compiler quick fix "Add 'inline' modifier" and the fix "Add explicit 'inline' modifier" of `ImplicitInlineValueClassMigration` made the same change.
+The same check found three more pairs: "Add interpolation prefix" and the intention "Convert to multi-dollar string",
+"Remove redundant interpolation prefix" and "Remove multi-dollar prefix", and the `@JvmInline` replacement of two inspections.
+
+```kotlin
+// LANGUAGE_VERSION: 2.5
+value class Color(val rgb: Int)   // INLINE_VALUE_CLASS_WITHOUT_EXPLICIT_INLINE_ERROR
+// Expected: Alt+Enter shows "Add 'inline' modifier" once
+// Actual:   "Add 'inline' modifier" and "Add explicit 'inline' modifier"
+
+fun f() = $$"abc"                 // REDUNDANT_INTERPOLATION_PREFIX
+// Expected: one item that removes the prefix
+// Actual:   "Remove redundant interpolation prefix" and "Remove multi-dollar prefix"
+```
+
 ### Java
 
 Vary these:

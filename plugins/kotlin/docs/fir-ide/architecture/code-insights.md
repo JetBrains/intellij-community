@@ -306,6 +306,7 @@ For each category that applies, add a negative test, a fix, or both.
 | Suppression | An inspection that inspects other elements in one visit must check suppression for each reported element. |
 | User intent | Do not report a name `_`, or code where the user handles the concern explicitly. |
 | Performance | Do not search indexes or references in the visitor. Compute expensive fix data only when the fix runs. |
+| Duplicate items | A compiler quick fix, an intention, or another inspection can make the same change. Share one fix class with one text, or skip the inspection on the fly. Add a quick fix test with `K2_ACTIONS_LIST`. See [Actions with the same result](test-data-coverage.md#actions-with-the-same-result). |
 
 ### Check on a real project
 
@@ -564,7 +565,7 @@ For each category that applies, add a negative test, a fix, or both.
 | Generics | Compare argument types with the substituted `call.signature` parameters, not with the `call.symbol` parameters. Test a generic callee with an explicit type argument. |
 | Diagnostic changes | The compiler can move or split a diagnostic. Register every diagnostic class, and pin `LANGUAGE_VERSION` in tests that depend on it. |
 | Action text | The text names the real change. It is specific enough for the Fix All label. Names with backticks render correctly. |
-| Priority and duplicates | Set the priority through `Presentation`. Do not offer the same fix from two factories. Remove duplicate targets. |
+| Priority and duplicates | Set the priority through `Presentation`. Do not offer the same fix from two factories. Remove duplicate targets. An inspection or an intention with the same result as the fix shares its class and text, so the menu shows one item. Check it with `K2_ACTIONS_LIST`. See [Actions with the same result](test-data-coverage.md#actions-with-the-same-result). |
 | Fix All | Running the fix on all diagnostics in a file gives correct code. No duplicate declarations or parameters. |
 | Existing annotations | A fix that adds an annotation adds the argument to an entry that the target already has. Most annotations, such as `@OptIn`, are not repeatable. Test each target with the annotation already there. See [Annotations that the target already has](test-data-coverage.md#annotations-that-the-target-already-has). |
 | Compiler rules | An availability check that copies a compiler rule ports all of the rule. Use the upper bounds of a type parameter, and compare classes without type arguments where the compiler does so. Before you write a type check, look for a shared helper, such as `isPossiblySubTypeOf` in `typeUtils.kt`. See [Compiler rules that the action repeats](test-data-coverage.md#compiler-rules-that-the-action-repeats). |

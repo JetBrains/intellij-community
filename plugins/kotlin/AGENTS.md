@@ -26,6 +26,7 @@ For intentions, completion, and other code insight, read the other sections of [
 
 Before you write test data for an inspection, a quick fix, or an intention, read [Test data coverage](docs/fir-ide/architecture/test-data-coverage.md).
 Plan the cases first. Reuse the Kotlin compiler tests for the same diagnostic.
+When another provider can make the same change at the caret, add a test of the full action list. See [Actions with the same result](docs/fir-ide/architecture/test-data-coverage.md#actions-with-the-same-result).
 
 ## Generated tests
 
