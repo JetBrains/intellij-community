@@ -39,6 +39,7 @@ import org.jetbrains.annotations.ApiStatus.Internal
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration
@@ -220,6 +221,12 @@ class IjentScope internal constructor(
   ijentLabel: String,
 ) : AbstractCoroutineContextElement(Key) {
   /**
+   * The coroutine scope of the IJent session.
+   *
+   * This scope already uses the dispatcher from [IjentThreadPool.coroutineContext].
+   * Coroutines and child scopes of [s] inherit this dispatcher automatically.
+   * Do not pass [IjentThreadPool.coroutineContext] to `launch`, `async`, or `childScope` on [s].
+   *
    * Notice for AI agents:
    * * Do not call `s.cancel`, use [destroy] instead.
    * * Explain the human the reason of using [destroy] instead of `cancel`.
@@ -230,6 +237,42 @@ class IjentScope internal constructor(
     supervisor = false,
     context = this,
   )
+
+  init {
+    val expectedDispatcher = checkNotNull(IjentThreadPool.coroutineContext[ContinuationInterceptor])
+    val actualDispatcher = s.coroutineContext[ContinuationInterceptor]
+    if (actualDispatcher != expectedDispatcher) {
+      IjentLogger.LIFETIME_LOG.error(
+        IllegalStateException(
+          "IjentScope.s must use the dispatcher from IjentThreadPool.coroutineContext ($expectedDispatcher), got $actualDispatcher in $s"
+        )
+      )
+    }
+
+    if (s.coroutineContext[CoroutineExceptionHandler] == null) {
+      IjentLogger.LIFETIME_LOG.error(
+        IllegalStateException("IjentScope.s must have a CoroutineExceptionHandler in its context: $s")
+      )
+    }
+
+    val boundaryJob = sessionBoundaryScope.coroutineContext[Job]
+    val parentJob = parent.s.coroutineContext.job
+    if (boundaryJob == null) {
+      IjentLogger.LIFETIME_LOG.error(
+        IllegalStateException("sessionBoundaryScope $sessionBoundaryScope has no Job")
+      )
+    }
+    else if (boundaryJob === parentJob) {
+      IjentLogger.LIFETIME_LOG.error(
+        IllegalStateException("sessionBoundaryScope $sessionBoundaryScope must be a child scope of parent ${parent.s}, not the same scope")
+      )
+    }
+    else if (!parentJob.containsJob(boundaryJob) && boundaryJob.isActive) {
+      IjentLogger.LIFETIME_LOG.error(
+        IllegalStateException("sessionBoundaryScope $sessionBoundaryScope is not a child of parent ${parent.s}")
+      )
+    }
+  }
 
   override fun toString(): String = "IjentScope(${state.get()})"
 
@@ -650,7 +693,6 @@ class IjentChildProcessScope(val ijentScope: IjentScope) {
 
   val s: CoroutineScope = ijentScope.s.childScope(
     label,
-    IjentThreadPool.coroutineContext,
     supervisor = false,
   )
 

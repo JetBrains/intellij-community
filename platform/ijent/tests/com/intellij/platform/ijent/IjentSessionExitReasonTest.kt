@@ -4,6 +4,7 @@ package com.intellij.platform.ijent
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelPlatform
 import com.intellij.platform.eel.EelUnavailableException
+import com.intellij.platform.ijent.spi.IjentThreadPool
 import com.intellij.platform.util.coroutines.childScope
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -17,6 +18,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import java.util.Collections
 import kotlin.time.Duration.Companion.ZERO
 
 /** [awaitEnd] on real IJent scopes, in the virtual time of [runTest]. */
@@ -50,8 +52,11 @@ class IjentSessionExitReasonTest {
     // A bare scope has no completion handler, so a raw throw records no exit reason.
     // `destroy` records the bug as the exit reason, and `resolveExitReason` wraps it for the caller.
     val failure = IllegalStateException("Not an IJent failure")
-    val handledFailures = mutableListOf<Throwable>()
-    val boundary = backgroundScope.childScope("boundary", CoroutineExceptionHandler { _, e -> handledFailures += e })
+    val handledFailures = Collections.synchronizedList(mutableListOf<Throwable>())
+    val boundary = backgroundScope.childScope(
+      "boundary",
+      IjentThreadPool.coroutineContext + CoroutineExceptionHandler { _, e -> handledFailures += e },
+    )
     val ijentScope = IjentScope(ParentOfIjentScopes(backgroundScope), boundary, "IjentSessionExitReasonTest")
     ijentScope.destroy(failure)
     val start = testScheduler.timeSource.markNow()

@@ -334,8 +334,6 @@ class IjentSessionProcessMediator private constructor(
       exitsOnStdinEof: Boolean = true,
       foreignStderrLog: IjentForeignStderrLog = IjentForeignStderrLog.Default,
     ): IjentSessionProcessMediator {
-      val context = IjentThreadPool.coroutineContext
-
       val lastStderrMessages = MutableSharedFlow<String?>(
         replay = 30,
         extraBufferCapacity = 0,
@@ -352,7 +350,7 @@ class IjentSessionProcessMediator private constructor(
       val mediator = IjentSessionProcessMediator(ijentProcessScope, process, exitsOnStdinEof)
 
       val awaiterScope = ijentProcessScope.s.launch(
-        context = context + ijentProcessScope.s.coroutineNameAppended("exit awaiter scope"),
+        context = ijentProcessScope.s.coroutineNameAppended("exit awaiter scope"),
         start = CoroutineStart.UNDISPATCHED,
       ) {
         @Suppress("checkedExceptions")
@@ -383,7 +381,7 @@ class IjentSessionProcessMediator private constructor(
       }
 
       val finalizerScope = ijentProcessScope.s.launch(
-        context = context + ijentProcessScope.s.coroutineNameAppended("finalizer scope"),
+        context = ijentProcessScope.s.coroutineNameAppended("finalizer scope"),
         start = CoroutineStart.UNDISPATCHED,
       ) {
         IjentSessionMediatorUtils.ijentProcessFinalizer(ijentLabel) { ijentProcessFinalizer(ijentLabel, mediator) }

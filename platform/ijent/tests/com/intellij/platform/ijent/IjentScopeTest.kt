@@ -9,6 +9,7 @@ import com.intellij.platform.eel.testFramework.bodyLimitedCoroutineScope
 import com.intellij.platform.eel.testFramework.executeAndCollectLoggedErrors
 import com.intellij.platform.eel.testFramework.executeAndReturnLoggedError
 import com.intellij.platform.ijent.spi.IjentThreadPool
+import com.intellij.platform.util.coroutines.childScope
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.util.DebugAttachDetectorArgs
 import io.kotest.assertions.throwables.shouldNotThrowAny
@@ -19,6 +20,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveAtLeastSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
@@ -48,6 +50,7 @@ import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -82,19 +85,103 @@ class IjentScopeTest {
   @TestFactory
   fun `the dispatcher is always replaced to IjentThreadPool`() = differentDispatchersTest {
     bodyLimitedCoroutineScope {
-      ParentOfIjentScopes(this).createIjentScope("IjentScopeTest").s
-        .launch {
-          repeat(123) {
-            val err = executeAndReturnLoggedError(collectMessagesWithoutExceptions = true) {
-              IjentThreadPool.checkCurrentThreadIsInPool()
+      val ijentScope = ParentOfIjentScopes(this).createIjentScope("IjentScopeTest")
+      for (scope in listOf(ijentScope.s, IjentChildProcessScope(ijentScope).s)) {
+        scope
+          .launch {
+            repeat(123) {
+              val err = executeAndReturnLoggedError(collectMessagesWithoutExceptions = true) {
+                IjentThreadPool.checkCurrentThreadIsInPool()
+              }
+              if (err != null) {
+                throw err
+              }
+              yield()
             }
-            if (err != null) {
-              throw err
-            }
-            yield()
           }
+          .join()
+      }
+      ijentScope.destroy(IntendedExit("The test is over", null))
+    }
+  }
+
+  @TestFactory
+  fun `constructor logs an error for a wrong dispatcher without preventing execution`() = differentDispatchersTest {
+    bodyLimitedCoroutineScope {
+      val parent = ParentOfIjentScopes(this)
+      val boundary = childScope("boundary", Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
+      lateinit var ijentScope: IjentScope
+      val loggedError = executeAndReturnLoggedError {
+        ijentScope = IjentScope(parent, boundary, "IjentScopeTest")
+      }
+
+      loggedError.shouldBeInstanceOf<IllegalStateException>().message.shouldContain("IjentThreadPool.coroutineContext")
+      ijentScope.s.async { 42 }.await() shouldBe 42
+      ijentScope.destroy(IntendedExit("The test is over", null))
+      ijentScope.resolveExitReason().shouldBeInstanceOf<IntendedExit>()
+      boundary.cancel()
+    }
+  }
+
+  @TestFactory
+  fun `constructor logs errors for invalid boundary context without preventing execution`() = differentDispatchersTest {
+    bodyLimitedCoroutineScope {
+      val parent = ParentOfIjentScopes(this)
+
+      run {
+        val rootWithoutHandler = CoroutineScope(SupervisorJob())
+        try {
+          val boundary = rootWithoutHandler.childScope("no-handler", IjentThreadPool.coroutineContext.minusKey(CoroutineExceptionHandler))
+          lateinit var ijentScope: IjentScope
+          val loggedError = executeAndReturnLoggedError {
+            ijentScope = IjentScope(ParentOfIjentScopes(rootWithoutHandler), boundary, "IjentScopeTest")
+          }
+          loggedError.shouldBeInstanceOf<IllegalStateException>().message.shouldContain("CoroutineExceptionHandler")
+          ijentScope.s.async { 42 }.await() shouldBe 42
         }
-        .join()
+        finally {
+          rootWithoutHandler.cancel()
+        }
+      }
+
+      run {
+        val joblessBoundary = object : CoroutineScope {
+          override val coroutineContext: CoroutineContext = IjentThreadPool.coroutineContext
+        }
+        lateinit var ijentScope: IjentScope
+        val loggedError = executeAndReturnLoggedError {
+          ijentScope = IjentScope(parent, joblessBoundary, "IjentScopeTest")
+        }
+        loggedError.shouldBeInstanceOf<IllegalStateException>().message.shouldContain("no Job")
+        ijentScope.s.async { 42 }.await() shouldBe 42
+        ijentScope.destroy(IntendedExit("The test is over", null))
+      }
+
+      run {
+        val sameAsParent = childScope("same-as-parent", IjentThreadPool.coroutineContext)
+        lateinit var ijentScope: IjentScope
+        val loggedError = executeAndReturnLoggedError {
+          ijentScope = IjentScope(ParentOfIjentScopes(sameAsParent), sameAsParent, "IjentScopeTest")
+        }
+        loggedError.shouldBeInstanceOf<IllegalStateException>().message.shouldContain("child scope of parent")
+        ijentScope.s.async { 42 }.await() shouldBe 42
+        sameAsParent.cancel()
+      }
+
+      run {
+        val unrelatedBoundary = CoroutineScope(SupervisorJob() + IjentThreadPool.coroutineContext)
+        try {
+          lateinit var ijentScope: IjentScope
+          val loggedError = executeAndReturnLoggedError {
+            ijentScope = IjentScope(parent, unrelatedBoundary, "IjentScopeTest")
+          }
+          loggedError.shouldBeInstanceOf<IllegalStateException>().message.shouldContain("not a child of parent")
+          ijentScope.s.async { 42 }.await() shouldBe 42
+        }
+        finally {
+          unrelatedBoundary.cancel()
+        }
+      }
     }
   }
 
