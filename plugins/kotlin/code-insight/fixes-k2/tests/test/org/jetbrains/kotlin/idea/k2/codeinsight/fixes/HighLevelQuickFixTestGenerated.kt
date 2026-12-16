@@ -2009,6 +2009,12 @@ abstract class HighLevelQuickFixTestGenerated {
         fun testSimple() {
             runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/simple.kt")
         }
+
+        @Test
+        @TestMetadata("withMigrationInspection.kt")
+        fun testWithMigrationInspection() {
+            runTest("../../../idea/tests/testData/quickfix/addInlineToValueClass/withMigrationInspection.kt")
+        }
     }
 
     @TestApplication
