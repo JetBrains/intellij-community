@@ -2,20 +2,27 @@
 package com.intellij.sh.run
 
 import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.ide.TrustedFilesService
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.productMode.ProductMode
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
+import com.intellij.sh.psi.ShFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -43,7 +50,10 @@ internal class ShRunFileActionTest {
     private val moduleFixture = projectFixture.moduleFixture()
     private val sourceRootFixture = moduleFixture.sourceRootFixture()
     private val scriptFixture = sourceRootFixture.psiFileFixture("action.sh", "echo test")
+    private val shebangFixture = sourceRootFixture.psiFileFixture("tool.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val emptyShebangFixture = sourceRootFixture.psiFileFixture("empty-shebang.txt", "#!\n")
+    private val untrustedShebangFixture = sourceRootFixture.psiFileFixture("untrusted.py", "#!/usr/bin/env python3\nprint(1)\n")
+    private val claimedShebangFixture = sourceRootFixture.psiFileFixture("claimed.py", "#!/usr/bin/env python3\nprint(1)\n")
   }
 
   @TestDisposable
@@ -83,6 +93,24 @@ internal class ShRunFileActionTest {
 
     assertThat(starter.files).containsExactly(scriptFixture.get())
     assertThat(runner.titles).containsExactly("action.sh")
+  }
+
+  @Test
+  fun `the terminal runs a file of another language with a shebang directly when the starter supplies no configuration`(): Unit = timeoutRunBlocking {
+    val file = shebangFixture.get()
+    val starter = installStarter(fits = false)
+    val path = readAction {
+      assertThat(file).isNotInstanceOf(ShFile::class.java)
+      file.virtualFile.toNioPath()
+    }.asEelPath()
+
+    perform(file)
+
+    val (command, workingDirectory) = runner.ran.await()
+    assertThat(starter.files).containsExactly(file)
+    assertThat(command).isEqualTo(ShTerminalCommandBuilder.quotePath(path.toString(), path.descriptor.osFamily))
+    assertThat(workingDirectory).isEqualTo(path.parent.toString())
+    assertThat(runner.titles).containsExactly("tool.py")
   }
 
   @Test
@@ -145,6 +173,56 @@ internal class ShRunFileActionTest {
     assertThat(modifyEvent.presentation.isEnabledAndVisible).isTrue()
   }
 
+  @Test
+  fun `the gutter actions are hidden for an untrusted file of another language`(): Unit = timeoutRunBlocking {
+    installStarter(fits = true)
+    val file = untrustedShebangFixture.get()
+    val context = dataContext(file)
+    val runAction = ShRunFileAction()
+    val modifyAction = ShModifyRunConfigurationAction()
+    assertThat(isEnabledAndVisible(runAction, context)).isTrue()
+    assertThat(isEnabledAndVisible(modifyAction, context)).isTrue()
+
+    val virtualFile = file.virtualFile!!
+    val application = ApplicationManager.getApplication()
+    val trustService = application.service<TrustedFilesService>()
+    application.registerOrReplaceServiceInstance(TrustedFilesService::class.java, object : TrustedFilesService by trustService {
+      override fun isTrusted(file: VirtualFile, project: Project): Boolean =
+        file != virtualFile && trustService.isTrusted(file, project)
+    }, disposable)
+
+    assertThat(isEnabledAndVisible(runAction, context)).isFalse()
+    assertThat(isEnabledAndVisible(modifyAction, context)).isFalse()
+  }
+
+  /** A language plugin, such as Python, claims its files through [ShRunnerAdditionalCondition]. */
+  @Test
+  fun `the gutter actions are hidden for a file of another language that a language plugin claims`(): Unit = timeoutRunBlocking {
+    installStarter(fits = true)
+    val file = claimedShebangFixture.get()
+    val context = dataContext(file)
+    val runAction = ShRunFileAction()
+    val modifyAction = ShModifyRunConfigurationAction()
+    assertThat(isEnabledAndVisible(runAction, context)).isTrue()
+    assertThat(isEnabledAndVisible(modifyAction, context)).isTrue()
+    assertThat(readAction { ShRunLineMarkerContributor().getInfo(file.findElementAt(0)!!) }).isNotNull()
+
+    ShRunnerAdditionalCondition.EP.point.registerExtension(object : ShRunnerAdditionalCondition {
+      override fun isRunningProhibitedForElement(element: PsiElement): Boolean = element.containingFile == file
+      override fun isRunningProhibitedForFile(file: PsiFile): Boolean = file == claimedShebangFixture.get()
+    }, disposable)
+
+    assertThat(isEnabledAndVisible(runAction, context)).isFalse()
+    assertThat(isEnabledAndVisible(modifyAction, context)).isFalse()
+    assertThat(readAction { ShRunLineMarkerContributor().getInfo(file.findElementAt(0)!!) }).isNull()
+  }
+
+  private suspend fun isEnabledAndVisible(action: AnAction, context: DataContext): Boolean {
+    val event = TestActionEvent.createTestEvent(action, context)
+    readAction { action.update(event) }
+    return event.presentation.isEnabledAndVisible
+  }
+
   private fun installStarter(fits: Boolean): FakeStarter {
     val starter = FakeStarter(fits)
     projectFixture.get().registerOrReplaceServiceInstance(ShRunConfigurationStarter::class.java, starter, disposable)
@@ -163,9 +241,9 @@ internal class ShRunFileActionTest {
     }
   }
 
-  private suspend fun perform() {
+  private suspend fun perform(file: PsiFile = scriptFixture.get()) {
     val action = ShRunFileAction()
-    val dataContext = dataContext()
+    val dataContext = dataContext(file)
     withContext(Dispatchers.EDT) {
       action.actionPerformed(TestActionEvent.createTestEvent(action, dataContext))
     }
@@ -204,11 +282,11 @@ private class FakeStarter(private val fits: Boolean) : ShRunConfigurationStarter
 
 private class FakeRunner : ShRunner {
   val titles = ConcurrentLinkedQueue<String>()
-  val ran = CompletableDeferred<Unit>()
+  val ran = CompletableDeferred<Pair<String, String>>()
 
   override fun run(project: Project, command: String, workingDirectory: String, title: String, activateToolWindow: Boolean) {
     titles.add(title)
-    ran.complete(Unit)
+    ran.complete(command to workingDirectory)
   }
 
   override fun isAvailable(project: Project): Boolean = true

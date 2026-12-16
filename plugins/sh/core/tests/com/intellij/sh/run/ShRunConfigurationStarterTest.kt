@@ -29,6 +29,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.options.ex.SingleConfigurableEditor
@@ -48,6 +49,7 @@ import com.intellij.psi.SingleRootFileViewProvider
 import com.intellij.psi.impl.source.PsiPlainTextFileImpl
 import com.intellij.sh.ShFileType
 import com.intellij.sh.ShLanguage
+import com.intellij.sh.parser.ShShebangParserUtil
 import com.intellij.sh.psi.ShFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TestActionEvent
@@ -124,6 +126,8 @@ internal class ShRunConfigurationStarterTest {
     private val longShellShebangFixture = sourceRootFixture.psiFileFixture("tool.sh", "#!/usr/bin/env -S uv run --script\necho 1\n")
     private val temporaryShebangFixture = sourceRootFixture.psiFileFixture("temporary.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val savedShebangFixture = sourceRootFixture.psiFileFixture("saved.py", "#!/usr/bin/env python3\nprint(1)\n")
+    private val matchingShebangFixture = sourceRootFixture.psiFileFixture("matching.py", "#!/usr/bin/env python3\nprint(1)\n")
+    private val removedShebangFixture = sourceRootFixture.psiFileFixture("removed.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val temporaryShellFixture = sourceRootFixture.psiFileFixture("temporary.sh", "#!/bin/bash\necho 1\n")
     private val contextShellFixture = sourceRootFixture.psiFileFixture("context.sh", "#!/bin/bash\necho 1\n")
     private val savedShellFixture = sourceRootFixture.psiFileFixture("saved.sh", "#!/bin/bash\necho 1\n")
@@ -238,6 +242,21 @@ internal class ShRunConfigurationStarterTest {
       assertThat(file.isValid).isTrue()
       assertThat(file.virtualFile).isSameAs(virtualFile)
       assertThat(virtualFile.parent).isNull()
+      file
+    }
+
+    assertIneligible(file)
+  }
+
+  @Test
+  fun `a file of another language without a parent directory gets no configuration`(): Unit = timeoutRunBlocking {
+    val virtualFile = MockVirtualFile("parentless.txt", "#!/usr/bin/env python3\nprint(1)\n")
+    val file = readAction {
+      val file = PsiPlainTextFileImpl(SingleRootFileViewProvider(PsiManager.getInstance(project), virtualFile, true, PlainTextFileType.INSTANCE))
+      assertThat(file.isValid).isTrue()
+      assertThat(file.virtualFile).isSameAs(virtualFile)
+      assertThat(virtualFile.parent).isNull()
+      assertThat(ShShebangParserUtil.readShebang(file)).isEqualTo("/usr/bin/env python3")
       file
     }
 
@@ -811,6 +830,7 @@ internal class ShRunConfigurationStarterTest {
       assertThat(settings.isTemporary).isTrue()
       assertThat(settings.name).isEqualTo("hello.py")
       assertThat(configuration.isExecuteScriptFile).isTrue()
+      assertThat(configuration.isExecuteInTerminal).isTrue()
       assertThat(configuration.scriptPath).isEqualTo(file.virtualFile.path)
       assertThat(configuration.scriptWorkingDirectory).isEqualTo(file.virtualFile.parent.path)
       assertThat(configuration.interpreterPath).isEqualTo("/usr/bin/env")
@@ -823,6 +843,51 @@ internal class ShRunConfigurationStarterTest {
       withContext(Dispatchers.EDT) {
         runManager.removeConfiguration(settings)
       }
+    }
+  }
+
+  @Test
+  fun `the first gutter run of a file of another language with a shebang uses the terminal`(): Unit = timeoutRunBlocking {
+    val file = shebangFixture.get()
+    val (scriptPath, directory) = readAction { file.virtualFile.path to file.virtualFile.parent.path }
+    val terminalRun = CompletableDeferred<Triple<String, String, String>>()
+    interceptTerminalRuns { command, workingDirectory, title ->
+      terminalRun.complete(Triple(command, workingDirectory, title))
+    }
+    val runManager = RunManager.getInstance(project)
+    assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).isEmpty()
+
+    performGutterAction(ShRunFileAction(), file)
+
+    val (command, workingDirectory, title) = terminalRun.await()
+    val osFamily = project.getEelDescriptor().osFamily
+    val interpreter = ShTerminalCommandBuilder.quotePath("/usr/bin/env", osFamily)
+    val script = ShTerminalCommandBuilder.quotePath(scriptPath, osFamily)
+    assertThat(command).isEqualTo("$interpreter python3 $script")
+    assertThat(workingDirectory).isEqualTo(directory)
+    assertThat(title).isEqualTo("hello.py")
+    val settings = runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).single()
+    assertThat(settings.isTemporary).isTrue()
+    assertThat((settings.configuration as ShRunConfiguration).isExecuteInTerminal).isTrue()
+  }
+
+  @Test
+  fun `the file context menu offers no Shell Script configuration for a file of another language with a shebang`(): Unit = timeoutRunBlocking {
+    val file = shebangFixture.get()
+    val producer = RunConfigurationProducer.EP_NAME.extensionList.single { it.configurationType == ShConfigurationType.getInstance() }
+
+    readAction {
+      assertThat(file).isNotInstanceOf(ShFile::class.java)
+      val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
+      assertThat(producer.findOrCreateConfigurationFromContext(context)).isNull()
+    }
+
+    val settings = starter.prepare(file)!!
+    assertThat(RunManager.getInstance(project).hasSettings(settings)).isTrue()
+    readAction {
+      val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
+      assertThat(producer.findExistingConfiguration(context)).isNull()
+      assertThat(producer.findOrCreateConfigurationFromContext(context)).isNull()
     }
   }
 
@@ -840,6 +905,80 @@ internal class ShRunConfigurationStarterTest {
         runManager.removeConfiguration(settings)
       }
     }
+  }
+
+  @Test
+  fun `a saved configuration with the script path and parent directory of a file of another language matches the file`(): Unit = timeoutRunBlocking {
+    val file = matchingShebangFixture.get()
+    val (path, directory) = readAction { file.virtualFile.path to file.virtualFile.parent.path }
+    val runManager = RunManager.getInstance(project)
+    val saved = withContext(Dispatchers.EDT) {
+      runManager.createConfiguration("Run the Python tool", ShConfigurationType.getInstance()).also {
+        val configuration = it.configuration as ShRunConfiguration
+        configuration.isExecuteScriptFile = true
+        configuration.scriptPath = path
+        configuration.scriptWorkingDirectory = directory
+        configuration.interpreterPath = "/usr/local/bin/python3"
+        runManager.addConfiguration(it)
+      }
+    }
+
+    assertThat(starter.prepare(file)).isSameAs(saved)
+    assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(saved)
+    assertThat((saved.configuration as ShRunConfiguration).interpreterPath).isEqualTo("/usr/local/bin/python3")
+  }
+
+  @Test
+  fun `command mode breaks the association with a file of another language`(): Unit = timeoutRunBlocking {
+    val file = matchingShebangFixture.get()
+    val settings = starter.prepare(file)!!
+    withContext(Dispatchers.EDT) {
+      RunManager.getInstance(project).makeStable(settings)
+      val configuration = settings.configuration as ShRunConfiguration
+      configuration.isExecuteScriptFile = false
+      configuration.scriptText = "python3 matching.py"
+    }
+
+    assertGutterCreatesMatchingConfiguration(file, settings)
+  }
+
+  @Test
+  fun `another script path breaks the association with a file of another language`(): Unit = timeoutRunBlocking {
+    val file = matchingShebangFixture.get()
+    val otherPath = readAction { shebangFixture.get().virtualFile.path }
+    val settings = starter.prepare(file)!!
+    withContext(Dispatchers.EDT) {
+      RunManager.getInstance(project).makeStable(settings)
+      (settings.configuration as ShRunConfiguration).scriptPath = otherPath
+    }
+
+    assertGutterCreatesMatchingConfiguration(file, settings)
+  }
+
+  @Test
+  fun `another working directory breaks the association with a file of another language`(): Unit = timeoutRunBlocking {
+    val file = matchingShebangFixture.get()
+    val settings = starter.prepare(file)!!
+    withContext(Dispatchers.EDT) {
+      RunManager.getInstance(project).makeStable(settings)
+      (settings.configuration as ShRunConfiguration).scriptWorkingDirectory = project.basePath!!
+    }
+
+    assertGutterCreatesMatchingConfiguration(file, settings)
+  }
+
+  @Test
+  fun `a file of another language loses its gutter icon after a removal of the shebang and keeps its configuration`(): Unit = timeoutRunBlocking {
+    val file = removedShebangFixture.get()
+    val settings = starter.prepare(file)!!
+    assertThat(readAction { ShRunLineMarkerContributor().getInfo(file.findElementAt(0)!!) }).isNotNull()
+
+    setText(file, "print(1)\n")
+
+    assertThat(readAction { ShRunLineMarkerContributor().getInfo(file.findElementAt(0)!!) }).isNull()
+    assertThat(readAction { starter.canConfigure(file) }).isFalse()
+    assertThat(starter.prepare(file)).isNull()
+    assertThat(RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(settings)
   }
 
   @Test
