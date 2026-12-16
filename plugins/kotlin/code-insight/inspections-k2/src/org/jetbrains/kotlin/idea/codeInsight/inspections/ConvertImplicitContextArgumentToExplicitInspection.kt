@@ -285,7 +285,7 @@ private fun KtCallExpression.resolvesToSameSymbol(
     identifier: String,
     expectedPsi: PsiElement,
 ): Boolean {
-    val fragment = KtPsiFactory(project).createExpressionCodeFragment(identifier.quoteIfNeeded(), this)
+    val fragment = KtPsiFactory(project).createExpressionCodeFragment(identifier, this)
     val expr = fragment.getContentElement() as? KtSimpleNameExpression ?: return false
     return analyze(expr) {
         expr.resolveSuccessfulSymbol()?.psi == expectedPsi
