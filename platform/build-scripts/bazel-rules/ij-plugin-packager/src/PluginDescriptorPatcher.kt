@@ -15,6 +15,8 @@ import kotlin.io.path.pathString
  * The `xi:include` elements of `plugin.xml` and of the inlined content module descriptors are replaced, see [inlineXIncludes].
  * The descriptor file in the JAR of a content module stays unchanged.
  * If [targetPlatform] is not `null`, `<dependencies>` gets its OS and architecture plugins, see [loadWithOsArchDependencies].
+ * If [isEap] is not `null`, the `eap` attribute of `<product-descriptor>` is set to `true` for an EAP build and removed for a release build,
+ * as in the build scripts.
  * @param descriptorJar the JAR with `plugin.xml`
  * @param mainJarSources the JARs merged into the output JAR with `plugin.xml`; [descriptorJar] is the first of them
  * @param contentModules maps from a name of a content module to the text of its descriptor
@@ -25,6 +27,7 @@ internal fun patchPluginDescriptor(
   pluginVersion: String?,
   sinceBuild: String?,
   untilBuild: String?,
+  isEap: Boolean?,
   contentModules: Map<String, ContentModuleData>,
   skippedContentModuleNames: Set<String>,
   descriptorJar: Path,
@@ -34,6 +37,9 @@ internal fun patchPluginDescriptor(
   val pluginDescriptorRoot = if (targetPlatform == null) JDOMUtil.load(originalContent) else loadWithOsArchDependencies(originalContent, targetPlatform)
   inlineXIncludes(pluginDescriptorRoot, mainJarSources, PLUGIN_DESCRIPTOR_ENTRY_NAME)
   insertVersionAndCompatibilityRange(pluginDescriptorRoot, pluginVersion = pluginVersion, sinceBuild = sinceBuild, untilBuild = untilBuild)
+  if (isEap != null) {
+    setProductDescriptorEapAttribute(pluginDescriptorRoot, isEap)
+  }
   embedContentModules(pluginDescriptorRoot, contentModules, skippedContentModuleNames, mainJarSources, descriptorJar.pathString)
   val patchedData = JDOMUtil.write(pluginDescriptorRoot)
   return patchedData.toByteArray()
@@ -190,6 +196,16 @@ private fun insertVersionAndCompatibilityRange(rootElement: Element, pluginVersi
   }
   if (pluginVersion != null) {
     getOrCreateTag(rootElement, "version").text = pluginVersion
+  }
+}
+
+private fun setProductDescriptorEapAttribute(rootElement: Element, isEap: Boolean) {
+  val productDescriptor = rootElement.getChild("product-descriptor") ?: return
+  if (isEap) {
+    productDescriptor.setAttribute("eap", "true")
+  }
+  else {
+    productDescriptor.removeAttribute("eap")
   }
 }
 

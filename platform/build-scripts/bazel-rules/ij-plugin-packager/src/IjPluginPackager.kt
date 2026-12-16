@@ -58,7 +58,8 @@ import kotlin.io.path.readText
  *   `$auto` computes the value from the build number;
  * * `--until_build build`: updates `until-build` attribute in `<idea-version>` tag in `plugin.xml` with the provided value;
  *   `$auto` computes the value from the build number, `$since_build` uses the value of `since-build`;
- * * `--ide_stability_level level`: the stability level of the IDE, for example `release`; it changes the computed `until-build`;
+ * * `--ide_stability_level level`: the stability level of the IDE, for example `release`; it changes the computed `until-build`.
+ *   It also sets the `eap` attribute of `<product-descriptor>` in `plugin.xml`: the attribute is removed for `release` and set to `true` for other levels;
  * * `--exact_build_compatibility` (takes no value): sets `until-build` to the value of `since-build`;
  * * `--target_platform os_arch`: builds the variant of a platform-specific plugin for an entry of `IJ_TARGET_PLATFORMS`, for example
  *   `linux_x64`. The version gets the `-<os>-<arch>` suffix in the Marketplace names, for example `-linux-x86_64`, and `<dependencies>` in
@@ -226,6 +227,7 @@ object IjPluginPackager {
         pluginVersion = versionAttributes.pluginVersion?.let { it + (targetPlatform?.versionSuffix ?: "") },
         sinceBuild = versionAttributes.sinceBuild,
         untilBuild = versionAttributes.untilBuild,
+        isEap = ideStabilityLevel?.let { it != "release" },
         contentModules = contentModules.associateBy { it.moduleElement.name },
         skippedContentModuleNames = skippedContentModuleNames,
         descriptorJar = descriptorJar,

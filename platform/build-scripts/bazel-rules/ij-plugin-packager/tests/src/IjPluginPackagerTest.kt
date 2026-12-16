@@ -1634,6 +1634,29 @@ internal class IjPluginPackagerTest {
   }
 
   @Test
+  fun setsEapAttributeOfProductDescriptor(@TempDir tempDirectory: Path) {
+    val pluginXml = """<idea-plugin><id>my.plugin</id><product-descriptor code="PMY" release-date="20260101" release-version="20261" eap="true"/></idea-plugin>"""
+    assertEquals(
+      """
+        <idea-plugin>
+          <id>my.plugin</id>
+          <product-descriptor code="PMY" release-date="20260101" release-version="20261" eap="true" />
+        </idea-plugin>
+      """.trimIndent(),
+      packPluginWithStabilityLevel(tempDirectory.resolve("eap"), pluginXml.replace(" eap=\"true\"", ""), "EAP"),
+    )
+    assertEquals(
+      """
+        <idea-plugin>
+          <id>my.plugin</id>
+          <product-descriptor code="PMY" release-date="20260101" release-version="20261" />
+        </idea-plugin>
+      """.trimIndent(),
+      packPluginWithStabilityLevel(tempDirectory.resolve("release"), pluginXml, "release"),
+    )
+  }
+
+  @Test
   fun computesVersionAttributes() {
     assertEquals(VersionAttributes("263.12345.0", "263.12345", "263.*"), versionAttributes("263.12345"))
     assertEquals(VersionAttributes("263.1234.56", "263.1234", "263.1234.*"), versionAttributes("263.1234.56", stabilityLevel = "EAP"))
@@ -1701,6 +1724,21 @@ internal class IjPluginPackagerTest {
         "--target_platform",
         targetPlatform,
       ),
+      baseDir = tempDirectory,
+    )
+    return readZipEntry(tempDirectory.resolve("output/lib/descriptor.jar"), "META-INF/plugin.xml")
+  }
+
+  private fun packPluginWithStabilityLevel(tempDirectory: Path, pluginXml: String, stabilityLevel: String): String? {
+    directoryContent {
+      zip("descriptor.jar") {
+        dir("META-INF") {
+          file("plugin.xml", pluginXml)
+        }
+      }
+    }.generate(tempDirectory.resolve("input"))
+    IjPluginPackager.packPlugin(
+      args = listOf("output", "--descriptor_module", "descriptor:input/descriptor.jar", "--ide_stability_level", stabilityLevel),
       baseDir = tempDirectory,
     )
     return readZipEntry(tempDirectory.resolve("output/lib/descriptor.jar"), "META-INF/plugin.xml")
