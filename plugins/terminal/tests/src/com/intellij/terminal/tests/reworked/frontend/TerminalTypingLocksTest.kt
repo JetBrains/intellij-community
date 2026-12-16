@@ -27,7 +27,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.JBTerminalSystemSettingsProvider
 import org.jetbrains.plugins.terminal.TerminalProjectOptionsProvider
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
-import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
 import org.junit.jupiter.api.Test
@@ -179,17 +178,17 @@ internal class TerminalTestFixture(
   }
 
   /**
-   * Types [text] char by char. After each char, waits until the char is at the old cursor offset and the cursor is after it.
-   * At the right margin, the cursor can move past a line break, because ConPTY does not mark the wrapped row.
+   * Types [text] char by char. After each char, waits until the output text changes and the char is before the cursor.
+   * The check skips line breaks before the cursor, because ConPTY can break the line at the right margin until the next char.
    */
   suspend fun type(text: String) {
     for (char in text) {
       val outputModel = view.outputModels.active.value
-      val offset = outputModel.cursorOffset
+      val stamp = outputModel.modificationStamp
 
       typeChar(char)
 
-      while (!outputModel.hasTypedChar(char, offset)) {
+      while (outputModel.modificationStamp == stamp || outputModel.charBeforeCursor() != char) {
         delay(50.milliseconds)
       }
     }
@@ -197,8 +196,8 @@ internal class TerminalTestFixture(
     dispatchPendingEdtEvents()
   }
 
-  private fun TerminalOutputModel.hasTypedChar(char: Char, offset: TerminalOffset): Boolean {
-    return cursorOffset > offset && endOffset > offset && getText(offset, offset + 1L).single() == char
+  private fun TerminalOutputModel.charBeforeCursor(): Char? {
+    return getText(startOffset, cursorOffset).lastOrNull { it != '\n' }
   }
 
   private fun typeChar(keyChar: Char) {
