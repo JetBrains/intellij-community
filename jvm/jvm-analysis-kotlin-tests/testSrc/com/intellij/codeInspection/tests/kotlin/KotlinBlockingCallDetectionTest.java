@@ -2,31 +2,36 @@
 package com.intellij.codeInspection.tests.kotlin;
 
 import com.intellij.codeInspection.blockingCallsDetection.BlockingMethodInNonBlockingContextInspection;
+import com.intellij.openapi.application.PathManager;
 import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import java.io.File;
 
 import static com.intellij.codeInspection.blockingCallsDetection.BlockingMethodInNonBlockingContextInspection.DEFAULT_BLOCKING_ANNOTATIONS;
 import static com.intellij.codeInspection.blockingCallsDetection.BlockingMethodInNonBlockingContextInspection.DEFAULT_NONBLOCKING_ANNOTATIONS;
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaModuleCodeInsightFixture;
 
-public class KotlinBlockingCallDetectionTest extends JavaCodeInsightFixtureTestCase {
-  @Override
-  protected boolean runInDispatchThread() {
-    return false;
+@TestApplication
+public class KotlinBlockingCallDetectionTest {
+  private final TestFixture<JavaCodeInsightTestFixture> fixture =
+    javaModuleCodeInsightFixture(PathManager.getHomePath().replace(File.separatorChar, '/'));
+
+  @BeforeEach
+  void setUp() {
+    BlockingMethodInNonBlockingContextInspection myInspection = new BlockingMethodInNonBlockingContextInspection();
+    myInspection.myBlockingAnnotations = DEFAULT_BLOCKING_ANNOTATIONS;
+    myInspection.myNonBlockingAnnotations = DEFAULT_NONBLOCKING_ANNOTATIONS;
+    fixture.get().enableInspections(myInspection);
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    EdtTestUtil.runInEdtAndWait(() -> {
-      super.setUp();
-      BlockingMethodInNonBlockingContextInspection myInspection = new BlockingMethodInNonBlockingContextInspection();
-      myInspection.myBlockingAnnotations = DEFAULT_BLOCKING_ANNOTATIONS;
-      myInspection.myNonBlockingAnnotations = DEFAULT_NONBLOCKING_ANNOTATIONS;
-      myFixture.enableInspections(myInspection);
-    });
-  }
-
+  @Test
   public void testKotlinAnnotationDetection() {
+    JavaCodeInsightTestFixture myFixture = fixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.addClass("package org.jetbrains.annotations;\n" +
                          "public @interface Blocking {}");
@@ -47,7 +52,9 @@ public class KotlinBlockingCallDetectionTest extends JavaCodeInsightFixtureTestC
     myFixture.testHighlighting(true, false, true, "TestKotlinAnnotationDetection.kt");
   }
 
+  @Test
   public void testKotlinThrowsTypeDetection() {
+    JavaCodeInsightTestFixture myFixture = fixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.addClass("package org.jetbrains.annotations;\n" +
                          "public @interface NonBlocking {}");
@@ -68,7 +75,9 @@ public class KotlinBlockingCallDetectionTest extends JavaCodeInsightFixtureTestC
     myFixture.checkHighlighting(true, false, true);
   }
 
+  @Test
   public void testDelegatingConstructor() {
+    JavaCodeInsightTestFixture myFixture = fixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
       myFixture.addClass("package org.jetbrains.annotations;\n" +
                          "public @interface Blocking {}");

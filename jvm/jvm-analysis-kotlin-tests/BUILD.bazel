@@ -75,7 +75,6 @@ jvm_library(
         "//platform/testFramework",
         "//plugins/kotlin/test-framework",
         "//java/java-syntax:syntax",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//platform/scratch/plugin",
     ],
