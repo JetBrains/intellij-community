@@ -12,6 +12,7 @@ public class PyReparseableEndOfLineCommentType extends PyReparseableTokenTypeWit
 
   @Override
   public boolean isReparseable(@NotNull String newText) {
-    return newText.startsWith("#");
+    // A line break ends the comment, and the text after it is code.
+    return newText.startsWith("#") && newText.indexOf('\n') < 0 && newText.indexOf('\r') < 0;
   }
 }
