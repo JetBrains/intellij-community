@@ -924,6 +924,11 @@ public abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated extends A
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassExtensionParameters.kt");
             }
 
+            @TestMetadata("frameInlineClassFields.kt")
+            public void testFrameInlineClassFields() throws Exception {
+                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassFields.kt");
+            }
+
             @TestMetadata("frameInlineClassInlineMember.kt")
             public void testFrameInlineClassInlineMember() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassInlineMember.kt");
@@ -947,11 +952,6 @@ public abstract class K2IdeK2CodeKotlinEvaluateExpressionTestGenerated extends A
             @TestMetadata("frameInlineClassLambdaSetValue.kt")
             public void testFrameInlineClassLambdaSetValue() throws Exception {
                 runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassLambdaSetValue.kt");
-            }
-
-            @TestMetadata("frameInlineClassFields.kt")
-            public void testFrameInlineClassFields() throws Exception {
-                runTest("../testData/evaluation/singleBreakpoint/frame/frameInlineClassFields.kt");
             }
 
             @TestMetadata("frameInlineClassLocalLambdaCapture.kt")
