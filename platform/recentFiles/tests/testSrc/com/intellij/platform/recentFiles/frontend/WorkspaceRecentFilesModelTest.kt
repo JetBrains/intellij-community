@@ -49,7 +49,7 @@ import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.projectWorkspaceFixture
 import fleet.rpc.client.RpcClientDisconnectedException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -71,7 +71,7 @@ import org.junit.jupiter.api.Test
 
 @TestApplication
 internal class WorkspaceRecentFilesModelTest {
-  private val fixture = twoProjectWorkspaceFixture()
+  private val fixture = projectWorkspaceFixture("app", "lib")
   private val otherProject = projectFixture()
 
   @Test
@@ -79,15 +79,15 @@ internal class WorkspaceRecentFilesModelTest {
     val setup = fixture.get()
     val history = setup.workspace.service<WorkspaceEditorHistory>()
     setup.workspace.messageBus.connect(this).subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, RecentlySelectedEditorListener())
-    val model = FrontendRecentFilesModel.getInstanceAsync(setup.hostProject)
-    assertSame(model, FrontendRecentFilesModel.getInstance(setup.memberProject))
-    val one = setup.createFile(setup.hostProject, "one.txt")
-    val two = setup.createFile(setup.memberProject, "two.txt")
-    val three = setup.createFile(setup.hostProject, "three.txt")
+    val model = FrontendRecentFilesModel.getInstanceAsync(setup.members[0])
+    assertSame(model, FrontendRecentFilesModel.getInstance(setup.members[1]))
+    val one = setup.createFile(setup.members[0], "one.txt")
+    val two = setup.createFile(setup.members[1], "two.txt")
+    val three = setup.createFile(setup.members[0], "three.txt")
     withContext(Dispatchers.EDT) {
-      setup.hostManager.open(EditorOpenRequest(one, EditorTabActivation.SELECT))
-      setup.memberManager.open(EditorOpenRequest(two, EditorTabActivation.SELECT))
-      setup.hostManager.open(EditorOpenRequest(three, EditorTabActivation.SELECT))
+      setup.memberFileEditorManagers[0].open(EditorOpenRequest(one, EditorTabActivation.SELECT))
+      setup.memberFileEditorManagers[1].open(EditorOpenRequest(two, EditorTabActivation.SELECT))
+      setup.memberFileEditorManagers[0].open(EditorOpenRequest(three, EditorTabActivation.SELECT))
       waitUntil("The workspace records all three files") { history.entries().map { it.file } == listOf(one, two, three) }
       for (project in setup.workspace.projects) {
         setup.activate(project)
@@ -96,9 +96,9 @@ internal class WorkspaceRecentFilesModelTest {
         assertEquals(two, rows[initialFileIndex(rows.first(), rows.size)].virtualFile)
       }
 
-      setup.memberManager.open(EditorOpenRequest(two, EditorTabActivation.SELECT))
+      setup.memberFileEditorManagers[1].open(EditorOpenRequest(two, EditorTabActivation.SELECT))
       waitUntil("The workspace records the second selection") { history.entries().lastOrNull()?.file == two }
-      val rows = FrontendRecentFilesModel.getInstance(setup.hostProject).getRecentFiles(RECENTLY_OPENED)
+      val rows = FrontendRecentFilesModel.getInstance(setup.members[0]).getRecentFiles(RECENTLY_OPENED)
       assertEquals(listOf(two, three, one), rows.map { it.virtualFile })
       assertEquals(three, rows[initialFileIndex(rows.first(), rows.size)].virtualFile)
       assertEquals(0, initialFileIndex(rows.first(), 1))
@@ -108,39 +108,39 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `the last eligible owner opens and closes a shared file`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val file = setup.createFile(setup.hostProject, "shared.txt")
-    val model = FrontendRecentFilesModel.getInstanceAsync(setup.hostProject)
+    val file = setup.createFile(setup.members[0], "shared.txt")
+    val model = FrontendRecentFilesModel.getInstanceAsync(setup.members[0])
     setup.workspace.messageBus.connect(this).subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, RecentlySelectedEditorListener())
     val history = setup.workspace.service<WorkspaceEditorHistory>()
     withContext(Dispatchers.EDT) {
-      setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
-      setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
-      waitUntil("The member selected the shared file last") { history.entries().lastOrNull()?.project === setup.memberProject }
+      setup.memberFileEditorManagers[0].open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      setup.memberFileEditorManagers[1].open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      waitUntil("The member selected the shared file last") { history.entries().lastOrNull()?.project === setup.members[1] }
       val row = model.getRecentFiles(RECENTLY_OPENED).single()
-      assertSame(setup.memberProject, row.project)
-      assertSame(setup.memberProject, model.getRecentFiles(RECENTLY_OPENED_UNPINNED).first().project)
+      assertSame(setup.members[1], row.project)
+      assertSame(setup.members[1], model.getRecentFiles(RECENTLY_OPENED_UNPINNED).first().project)
       closeEditorForFile(row)
-      assertEquals(1, setup.hostManager.getAllComposites(file).size)
-      assertEquals(0, setup.memberManager.getAllComposites(file).size)
+      assertEquals(1, setup.memberFileEditorManagers[0].getAllComposites(file).size)
+      assertEquals(0, setup.memberFileEditorManagers[1].getAllComposites(file).size)
       model.hideFiles(RECENTLY_OPENED, listOf(row))
-      assertSame(setup.hostProject, model.getRecentFiles(RECENTLY_OPENED).single().project)
+      assertSame(setup.members[0], model.getRecentFiles(RECENTLY_OPENED).single().project)
 
       openEditorForFiles(listOf(row), FileEditorManagerImpl.OpenMode.DEFAULT)
-      waitUntil("The file opens in its own project") { setup.workspaceManager.selectedComposite?.project === setup.memberProject }
-      assertEquals(1, setup.hostManager.getAllComposites(file).size)
-      assertEquals(1, setup.memberManager.getAllComposites(file).size)
+      waitUntil("The file opens in its own project") { setup.workspaceFileEditorManager.selectedComposite?.project === setup.members[1] }
+      assertEquals(1, setup.memberFileEditorManagers[0].getAllComposites(file).size)
+      assertEquals(1, setup.memberFileEditorManagers[1].getAllComposites(file).size)
     }
   }
 
   @Test
   fun `the quick popup keeps each window only with visible tabs`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val file = setup.createFile(setup.memberProject, "split.txt")
-    val model = FrontendRecentFilesModel.getInstanceAsync(setup.memberProject)
+    val file = setup.createFile(setup.members[1], "split.txt")
+    val model = FrontendRecentFilesModel.getInstanceAsync(setup.members[1])
     setup.workspace.messageBus.connect(this).subscribe(FileEditorManagerListener.WORKSPACE_FILE_EDITOR_MANAGER, RecentlySelectedEditorListener())
     withContext(Dispatchers.EDT) {
-      setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
-      val first = checkNotNull(setup.workspaceManager.currentWindow)
+      setup.memberFileEditorManagers[1].open(EditorOpenRequest(file, EditorTabActivation.SELECT))
+      val first = checkNotNull(setup.workspaceFileEditorManager.currentWindow)
       val second = checkNotNull(first.split(JSplitPane.HORIZONTAL_SPLIT, true, file, false))
       val settings = UISettings.getInstance()
       val placement = settings.editorTabPlacement
@@ -148,13 +148,13 @@ internal class WorkspaceRecentFilesModelTest {
         settings.editorTabPlacement = SwingConstants.TOP
         val rows = model.getRecentFiles(RECENTLY_OPENED_UNPINNED)
         assertEquals(setOf(first, second), rows.map { it.editorWindow }.toSet())
-        assertEquals(listOf(setup.memberProject, setup.memberProject), rows.map { it.project })
-        assertEquals(setup.workspaceManager.getTabSelectionHistory().map { it.first }, rows.map { it.editorWindow })
-        val active = checkNotNull(setup.workspaceManager.currentWindow)
+        assertEquals(listOf(setup.members[1], setup.members[1]), rows.map { it.project })
+        assertEquals(setup.workspaceFileEditorManager.getTabSelectionHistory().map { it.first }, rows.map { it.editorWindow })
+        val active = checkNotNull(setup.workspaceFileEditorManager.currentWindow)
         assertEquals(1, initialFileIndex(rows.single { it.editorWindow === active }, rows.size))
         assertEquals(0, initialFileIndex(rows.single { it.editorWindow !== active }, rows.size))
-        assertEquals(emptyList<VirtualFile>(), collectFilesFromFrontendEditorSelectionHistory(setup.hostProject))
-        assertEquals(listOf(file, file), collectFilesFromFrontendEditorSelectionHistory(setup.memberProject))
+        assertEquals(emptyList<VirtualFile>(), collectFilesFromFrontendEditorSelectionHistory(setup.members[0]))
+        assertEquals(listOf(file, file), collectFilesFromFrontendEditorSelectionHistory(setup.members[1]))
         settings.editorTabPlacement = UISettings.TABS_NONE
         assertEquals(null, model.getRecentFiles(RECENTLY_OPENED_UNPINNED).single().editorWindow)
       }
@@ -167,10 +167,10 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `with a tab limit of one the quick popup shows and hides the opened files`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val one = setup.createFile(setup.hostProject, "one.txt")
-    val two = setup.createFile(setup.memberProject, "two.txt")
+    val one = setup.createFile(setup.members[0], "one.txt")
+    val two = setup.createFile(setup.members[1], "two.txt")
     val history = setup.workspace.service<WorkspaceEditorHistory>()
-    val model = FrontendRecentFilesModel.getInstanceAsync(setup.hostProject)
+    val model = FrontendRecentFilesModel.getInstanceAsync(setup.members[0])
     withContext(Dispatchers.EDT) {
       val settings = UISettings.getInstance()
       val limit = settings.editorTabLimit
@@ -178,12 +178,12 @@ internal class WorkspaceRecentFilesModelTest {
       try {
         settings.editorTabPlacement = SwingConstants.TOP
         settings.editorTabLimit = 1
-        setup.hostManager.open(EditorOpenRequest(one, EditorTabActivation.SELECT))
-        setup.memberManager.open(EditorOpenRequest(two, EditorTabActivation.SELECT))
-        checkNotNull(checkNotNull(setup.workspaceManager.currentWindow).split(JSplitPane.HORIZONTAL_SPLIT, true, two, false))
+        setup.memberFileEditorManagers[0].open(EditorOpenRequest(one, EditorTabActivation.SELECT))
+        setup.memberFileEditorManagers[1].open(EditorOpenRequest(two, EditorTabActivation.SELECT))
+        checkNotNull(checkNotNull(setup.workspaceFileEditorManager.currentWindow).split(JSplitPane.HORIZONTAL_SPLIT, true, two, false))
         waitUntil("The workspace records both files") { history.entries().map { it.file } == listOf(one, two) }
-        assertTrue(setup.hostManager.getAllComposites(one).isEmpty())
-        assertEquals(listOf(two, two), setup.workspaceManager.getTabSelectionHistory().map { it.second.file })
+        assertTrue(setup.memberFileEditorManagers[0].getAllComposites(one).isEmpty())
+        assertEquals(listOf(two, two), setup.workspaceFileEditorManager.getTabSelectionHistory().map { it.second.file })
 
         val rows = model.getRecentFiles(RECENTLY_OPENED_UNPINNED)
         assertEquals(listOf(two, one), rows.map { it.virtualFile })
@@ -200,7 +200,7 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `a hidden edited file comes back only after its next change`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val a = setup.hostProject
+    val a = setup.members[0]
     val one = setup.createFile(a, "one.txt")
     val two = setup.createFile(a, "two.txt")
     val model = FrontendRecentFilesModel.getInstanceAsync(a)
@@ -232,7 +232,7 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `a reset keeps the files that the frontend added`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val b = setup.memberProject
+    val b = setup.members[1]
     val local = setup.createFile(b, "local.txt")
     val server = setup.createFile(b, "server.txt")
     val removed = setup.createFile(b, "removed.txt")
@@ -258,8 +258,8 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `the newest event goes on top whatever made it and an echo keeps the order`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val a = setup.hostProject
-    val b = setup.memberProject
+    val a = setup.members[0]
+    val b = setup.members[1]
     val tab = setup.createFile(a, "tab.txt")
     val light = LightVirtualFile("light.txt", "text")
     val session = setup.createFile(b, "session.txt")
@@ -287,8 +287,8 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `a later event of the model puts its file above every known order`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val a = setup.hostProject
-    val b = setup.memberProject
+    val a = setup.members[0]
+    val b = setup.members[1]
     val a0 = setup.createFile(a, "a0.txt")
     val b1 = setup.createFile(b, "b1.txt")
     val a2 = setup.createFile(a, "a2.txt")
@@ -322,8 +322,8 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `a cold client receives the workspace order before a metadata refresh and a project reset`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val a = setup.hostProject
-    val b = setup.memberProject
+    val a = setup.members[0]
+    val b = setup.members[1]
     val one = setup.createFile(a, "one.txt")
     val two = setup.createFile(b, "two.txt")
     val three = setup.createFile(a, "three.txt")
@@ -364,7 +364,7 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `each connection subscribes before the fetch and stops before the next connection`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val project = setup.memberProject
+    val project = setup.members[1]
     val state = FrontendRecentFilesMutableState(project)
     val local = Connection(project)
     val disconnected = Connection(project, disconnect = true)
@@ -418,8 +418,8 @@ internal class WorkspaceRecentFilesModelTest {
   @RegistryKey(key = "switcher.typing.debounce.interval.ms", value = "20")
   fun `typing belongs to its workspace and a later selection keeps the edit order`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val a = setup.hostProject
-    val b = setup.memberProject
+    val a = setup.members[0]
+    val b = setup.members[1]
     val one = setup.createFile(a, "one.txt")
     val two = setup.createFile(b, "two.txt")
     val other = otherProject.get()
@@ -446,7 +446,7 @@ internal class WorkspaceRecentFilesModelTest {
       val documents = setup.workspace.service<WorkspaceDocumentHistory>()
       documents.loadState(WorkspaceDocumentHistory.State(listOf(one.path, two.path)))
       setup.workspace.service<WorkspaceEditorHistory>().moveToTop(a, two)
-      setup.hostManager.open(EditorOpenRequest(one, EditorTabActivation.SELECT))
+      setup.memberFileEditorManagers[0].open(EditorOpenRequest(one, EditorTabActivation.SELECT))
       val rows = model.getRecentFiles(RECENTLY_EDITED)
       assertEquals(listOf(two, one), rows.map { it.virtualFile })
       assertSame(b, rows.first().project)
@@ -457,8 +457,8 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `a member that rejoins gets a fresh subscription`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val a = setup.hostProject
-    val b = setup.memberProject
+    val a = setup.members[0]
+    val b = setup.members[1]
     val one = LightVirtualFile("one.txt", "test")
     val two = LightVirtualFile("two.txt", "test")
     val three = LightVirtualFile("three.txt", "test")
@@ -486,26 +486,26 @@ internal class WorkspaceRecentFilesModelTest {
   fun `one open tab uses the most recent thirty files across both projects`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
     val history = setup.workspace.service<WorkspaceEditorHistory>()
-    val model = FrontendRecentFilesModel.getInstanceAsync(setup.hostProject)
-    val active = setup.createFile(setup.memberProject, "active.txt")
+    val model = FrontendRecentFilesModel.getInstanceAsync(setup.members[0])
+    val active = setup.createFile(setup.members[1], "active.txt")
     val older = List(35) { LightVirtualFile("file$it.txt", "text") }
     withContext(Dispatchers.EDT) {
       for ((index, file) in older.withIndex()) {
-        history.moveToTop(if (index % 2 == 0) setup.hostProject else setup.memberProject, file)
+        history.moveToTop(if (index % 2 == 0) setup.members[0] else setup.members[1], file)
       }
-      setup.memberManager.open(EditorOpenRequest(active, EditorTabActivation.SELECT))
+      setup.memberFileEditorManagers[1].open(EditorOpenRequest(active, EditorTabActivation.SELECT))
       waitUntil("The editor history includes the active tab") { history.entries().lastOrNull()?.file == active }
       val rows = model.getRecentFiles(RECENTLY_OPENED_UNPINNED)
       assertEquals(listOf(active) + older.asReversed().take(29), rows.map { it.virtualFile })
-      assertSame(setup.workspaceManager.currentWindow, rows.first().editorWindow)
+      assertSame(setup.workspaceFileEditorManager.currentWindow, rows.first().editorWindow)
     }
   }
 
   @Test
   fun `a hidden file gives its place within the limit to the next recent file`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val a = setup.hostProject
-    val b = setup.memberProject
+    val a = setup.members[0]
+    val b = setup.members[1]
     val one = setup.createFile(a, "one.txt")
     val two = setup.createFile(b, "two.txt")
     val three = setup.createFile(a, "three.txt")
@@ -534,8 +534,8 @@ internal class WorkspaceRecentFilesModelTest {
   @Test
   fun `restored paths use the last editor or the only project with a presentation`(): Unit = timeoutRunBlocking {
     val setup = fixture.get()
-    val a = setup.hostProject
-    val b = setup.memberProject
+    val a = setup.members[0]
+    val b = setup.members[1]
     val shared = setup.createFile(a, "shared.txt")
     val older = setup.createFile(a, "older.txt")
     val history = setup.workspace.service<WorkspaceEditorHistory>()

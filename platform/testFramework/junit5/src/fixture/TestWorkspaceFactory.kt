@@ -7,10 +7,10 @@ import com.intellij.openapi.workspace.impl.WorkspaceFactory
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Path
 
-/** Gives a [TwoProjectTestWorkspace] for a project under [hostDirectory]. */
+/** Gives a [TestWorkspace] for a project under [hostDirectory]. */
 @TestOnly
-internal class TwoProjectTestWorkspaceFactory(private val hostDirectory: Path) : WorkspaceFactory {
+internal class TestWorkspaceFactory(private val hostDirectory: Path) : WorkspaceFactory {
   override fun createWorkspace(project: Project, identityFile: Path): Workspace? {
-    return if (identityFile.startsWith(hostDirectory)) TwoProjectTestWorkspace(project) else null
+    return if (identityFile.startsWith(hostDirectory)) TestWorkspace(project) else null
   }
 }

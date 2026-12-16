@@ -632,15 +632,28 @@ Representative usage:
 
 - `community/platform/testFramework/junit5/test/fixture/FileEditorManagerFixtureTest.kt`
 
-### `twoProjectWorkspaceFixture()`
+### `projectWorkspaceFixture(...)`
 
-It opens two projects of one workspace in one frame record, each with a real `FileEditorManagerImpl`. The `WorkspaceFileEditorManager` of the workspace answers from these managers.
-The host project is the active project at the start of a test.
+It opens a workspace in one frame record: a host project that owns the frame, and one member project for each member
+name. Each project has a real `FileEditorManagerImpl`, and the `WorkspaceFileEditorManager` of the workspace answers
+from these managers.
+As in a JetBrains Light workspace, `Workspace.projects` lists the open members in the order of the names, not the host.
+The host is the active project at the start.
 A test opens a file without the focus and calls `activate(project)` to change the active project.
+
+- `projectWorkspaceFixture()`: a workspace with no project.
+- `projectWorkspaceFixture("lib")`: one member.
+- `projectWorkspaceFixture("a", "b")`: two members, and so on.
+- `closeMember(member)` closes a member and removes it from `Workspace.projects`. It first waits for the startup
+  activities of the workspace, because a close during a startup activity can hang.
+
+The framework opens each fixture field before each test, so give a test class one workspace fixture with the members
+that its tests need. Two workspaces that close at the same time can hang.
 
 Representative usage:
 
-- `community/platform/platform-tests/testSrc/com/intellij/openapi/fileEditor/WorkspaceFileEditorManagerTwoProjectTest.kt`
+- `community/platform/platform-impl/testSrc/com/intellij/openapi/fileEditor/WorkspaceFileEditorManagerTwoProjectTest.kt`
+- `community/platform/platform-impl/testSrc/com/intellij/openapi/fileEditor/history/WorkspaceDocumentHistoryTest.kt`, with two members
 
 ## Code Insight Fixtures
 

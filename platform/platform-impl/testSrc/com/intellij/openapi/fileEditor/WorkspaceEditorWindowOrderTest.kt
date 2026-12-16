@@ -16,8 +16,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
-import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.ProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.projectWorkspaceFixture
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test
 /** The order reads of a window of the one tree: the tab limit, the selection on a close and Reopen Closed Tab. */
 @TestApplication
 internal class WorkspaceEditorWindowOrderTest {
-  private val fixture = twoProjectWorkspaceFixture()
+  private val fixture = projectWorkspaceFixture("lib")
 
   @Test
   fun tabLimitClosesTheOldestTabOfEachProject(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
@@ -33,9 +33,9 @@ internal class WorkspaceEditorWindowOrderTest {
     val settings = UISettings.getInstance().state
     val oldLimit = settings.editorTabLimit
     try {
-      val a1 = open(setup, setup.hostManager, "a1.txt")
-      val b1 = open(setup, setup.memberManager, "b1.txt")
-      val b2 = open(setup, setup.memberManager, "b2.txt")
+      val a1 = open(setup, setup.hostFileEditorManager, "a1.txt")
+      val b1 = open(setup, setup.memberFileEditorManagers[0], "b1.txt")
+      val b2 = open(setup, setup.memberFileEditorManagers[0], "b2.txt")
       val window = windowOf(setup, a1)
       assertThat(window.composites().toList()).containsExactly(a1, b1, b2)
       window.setSelectedComposite(b2, focusEditor = false)
@@ -43,7 +43,7 @@ internal class WorkspaceEditorWindowOrderTest {
       awaitOrder(setup, a1.file, b1.file, b2.file)
       settings.editorTabLimit = 3
 
-      val a2 = open(setup, setup.hostManager, "a2.txt")
+      val a2 = open(setup, setup.hostFileEditorManager, "a2.txt")
 
       // the trim closes a1, the oldest tab of the workspace, and keeps b1
       assertThat(window.composites().toList()).containsExactlyInAnyOrder(b1, b2, a2)
@@ -62,12 +62,12 @@ internal class WorkspaceEditorWindowOrderTest {
     try {
       settings.activeMruEditorOnClose = true
       settings.openTabsAtTheEnd = true
-      val b1 = open(setup, setup.memberManager, "b1.txt")
-      val a2 = open(setup, setup.hostManager, "a2.txt")
+      val b1 = open(setup, setup.memberFileEditorManagers[0], "b1.txt")
+      val a2 = open(setup, setup.hostFileEditorManager, "a2.txt")
       val window = windowOf(setup, b1)
       window.setSelectedComposite(b1, focusEditor = false)
-      val b2 = open(setup, setup.memberManager, "b2.txt")
-      val a1 = open(setup, setup.hostManager, "a1.txt")
+      val b2 = open(setup, setup.memberFileEditorManagers[0], "b2.txt")
+      val a1 = open(setup, setup.hostFileEditorManager, "a1.txt")
       // the tab order is b1, a2, b2, a1, and the workspace order is a2, b1, b2, a1
       awaitOrder(setup, a2.file, b1.file, b2.file, a1.file)
       // the tab selected before a1 goes, so the close of a1 reads the workspace order
@@ -87,45 +87,45 @@ internal class WorkspaceEditorWindowOrderTest {
   @Test
   fun reopenClosedTabOpensInItsProject(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
-    val a1 = open(setup, setup.hostManager, "a1.txt")
-    val b1 = open(setup, setup.memberManager, "b1.txt")
+    val a1 = open(setup, setup.hostFileEditorManager, "a1.txt")
+    val b1 = open(setup, setup.memberFileEditorManagers[0], "b1.txt")
     val window = windowOf(setup, a1)
     window.closeTabs(listOf(b1), EditorClosePurpose.PROGRAM)
 
     window.restoreClosedTab()
 
     val reopened = window.composites().single { it.file == b1.file }
-    assertThat(reopened.project).isSameAs(setup.memberProject)
-    assertThat(setup.memberManager.openFiles).contains(b1.file)
+    assertThat(reopened.project).isSameAs(setup.members[0])
+    assertThat(setup.memberFileEditorManagers[0].openFiles).contains(b1.file)
   }
 
   @Test
   fun reopenClosedTabSkipsAClosedProject(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
-    val a0 = open(setup, setup.hostManager, "a0.txt")
-    val a1 = open(setup, setup.hostManager, "a1.txt")
-    val b1 = open(setup, setup.memberManager, "b1.txt")
+    val a0 = open(setup, setup.hostFileEditorManager, "a0.txt")
+    val a1 = open(setup, setup.hostFileEditorManager, "a1.txt")
+    val b1 = open(setup, setup.memberFileEditorManagers[0], "b1.txt")
     val window = windowOf(setup, a0)
     window.closeTabs(listOf(a1), EditorClosePurpose.PROGRAM)
     window.closeTabs(listOf(b1), EditorClosePurpose.PROGRAM)
 
-    (setup.workspaceManager as WorkspaceFileEditorManagerImpl).memberClosing(setup.memberProject)
+    (setup.workspaceFileEditorManager as WorkspaceFileEditorManagerImpl).memberClosing(setup.members[0])
     window.restoreClosedTab()
 
     assertThat(window.composites().map { it.file }.toList()).containsExactlyInAnyOrder(a0.file, a1.file)
     assertThat(window.composites().all { it.project === setup.hostProject }).isTrue()
   }
 
-  private suspend fun open(setup: TwoProjectWorkspace, manager: FileEditorManagerImpl, name: String): EditorComposite {
+  private suspend fun open(setup: ProjectWorkspaceFixture, manager: FileEditorManagerImpl, name: String): EditorComposite {
     return manager.open(EditorOpenRequest(setup.createFile(manager.project, name), EditorTabActivation.SELECT)) as EditorComposite
   }
 
-  private fun windowOf(setup: TwoProjectWorkspace, composite: EditorComposite): EditorWindow {
-    return setup.workspaceManager.windowOf(composite)!!
+  private fun windowOf(setup: ProjectWorkspaceFixture, composite: EditorComposite): EditorWindow {
+    return setup.workspaceFileEditorManager.windowOf(composite)!!
   }
 
   /** Waits until the workspace order ends with [files], oldest first. The history records a selection later. */
-  private suspend fun awaitOrder(setup: TwoProjectWorkspace, vararg files: VirtualFile) {
+  private suspend fun awaitOrder(setup: ProjectWorkspaceFixture, vararg files: VirtualFile) {
     val history = setup.workspace.service<WorkspaceEditorHistory>()
     val expected = files.toList()
     waitUntil({ "The workspace order is ${history.entries().map { it.file.name }}, not ${expected.map { it.name }}" }) {

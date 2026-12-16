@@ -12,7 +12,6 @@ import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.collectEditorSelectionChanges
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LoggedErrorProcessor
@@ -20,7 +19,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.projectWorkspaceFixture
 import com.intellij.util.ui.EDT
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -41,13 +40,13 @@ import kotlin.time.Duration.Companion.seconds
 @TestApplication
 @Suppress("DEPRECATION")
 internal class FileEditorManagerWorkspaceSelectionTest {
-  private val fixture = twoProjectWorkspaceFixture()
+  private val fixture = projectWorkspaceFixture("lib")
 
   @Test
   fun `a move between two projects gives two filtered events`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val host = setup.hostProject
-    val member = setup.memberProject
+    val member = setup.members[0]
     val a = setup.createFile(host, "a.txt")
     val b = setup.createFile(member, "b.txt")
     val events = mutableListOf<String>()
@@ -64,20 +63,20 @@ internal class FileEditorManagerWorkspaceSelectionTest {
       }
     })
 
-    setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
-    waitUntil(timeout = 5.seconds) { "workspace of app: null -> a.txt" in events }
+    setup.hostFileEditorManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
+    waitUntil(timeout = 5.seconds) { "workspace of host: null -> a.txt" in events }
     events.clear()
 
-    setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
+    setup.memberFileEditorManagers[0].open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
     setup.activate(member)
     waitUntil(timeout = 5.seconds) { events.any { it.startsWith("workspace of") } }
 
     assertThat(events).containsExactly(
-      "app: a.txt -> null",
+      "host: a.txt -> null",
       "lib: null -> b.txt",
       "workspace of lib: a.txt -> b.txt",
     )
-    assertThat(setup.hostManager.selectedEditor).isNull()
+    assertThat(setup.hostFileEditorManager.selectedEditor).isNull()
   }
 
   @Test
@@ -97,7 +96,7 @@ internal class FileEditorManagerWorkspaceSelectionTest {
       }
     })
 
-    setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
+    setup.hostFileEditorManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
     waitUntil(timeout = 5.seconds) { contexts.any { it.startsWith("workspace") } }
 
     assertThat(contexts).containsExactly("project: EDT, write intent", "workspace: EDT, write intent")
@@ -107,7 +106,7 @@ internal class FileEditorManagerWorkspaceSelectionTest {
   fun `a move between two projects deselects and selects one editor each and clears the flow of the old project`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val host = setup.hostProject
-    val member = setup.memberProject
+    val member = setup.members[0]
     val a = setup.createFile(host, "a.txt")
     val b = setup.createFile(member, "b.txt")
     val c = setup.createFile(member, "c.txt")
@@ -119,31 +118,31 @@ internal class FileEditorManagerWorkspaceSelectionTest {
       }
     })
     // the editor of a new tab gets `selectNotify` from its composite too, so the switch goes to a tab that is open already
-    setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
-    setup.memberManager.open(EditorOpenRequest(c, EditorTabActivation.FOCUS))
+    setup.memberFileEditorManagers[0].open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
+    setup.memberFileEditorManagers[0].open(EditorOpenRequest(c, EditorTabActivation.FOCUS))
     setup.activate(member)
     waitUntil(timeout = 5.seconds) { workspaceSelection.lastOrNull() == c }
-    setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
+    setup.hostFileEditorManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
     setup.activate(host)
     waitUntil(timeout = 5.seconds) { workspaceSelection.lastOrNull() == a }
     notifications.clear()
 
-    setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
+    setup.memberFileEditorManagers[0].open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
     setup.activate(member)
     waitUntil(timeout = 5.seconds) { workspaceSelection.lastOrNull() == b }
 
     assertThat(notifications).containsExactly("deselect a.txt", "select b.txt")
     waitUntil("The flow of the host must follow the workspace selection", timeout = 5.seconds) {
-      setup.hostManager.selectedEditorFlow.value == null
+      setup.hostFileEditorManager.selectedEditorFlow.value == null
     }
-    assertThat(setup.memberManager.selectedEditorFlow.value?.file).isEqualTo(b)
+    assertThat(setup.memberFileEditorManagers[0].selectedEditorFlow.value?.file).isEqualTo(b)
   }
 
   @Test
   fun `a switch of the active project with no tab change keeps the selection of the one tree`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val host = setup.hostProject
-    val member = setup.memberProject
+    val member = setup.members[0]
     val a = setup.createFile(host, "a.txt")
     val b = setup.createFile(member, "b.txt")
     val workspaceSelection = mutableListOf<String>()
@@ -152,19 +151,19 @@ internal class FileEditorManagerWorkspaceSelectionTest {
         workspaceSelection.add("${event.oldFile?.name} -> ${event.newFile?.name}")
       }
     })
-    setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
-    setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
+    setup.hostFileEditorManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
+    setup.memberFileEditorManagers[0].open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
     waitUntil(timeout = 5.seconds) { workspaceSelection.lastOrNull() == "a.txt -> b.txt" }
     workspaceSelection.clear()
 
     for (project in listOf(host, member, host)) {
       setup.activate(project)
       withContext(Dispatchers.Default) {}
-      assertThat(setup.workspaceManager.selectedComposite?.file).describedAs("the getter").isEqualTo(b)
-      assertThat(setup.workspaceManager.selectedCompositeFlow.value?.file).describedAs("the flow").isEqualTo(b)
-      assertThat(setup.memberManager.selectedEditorFlow.value?.file).describedAs("the flow of the member").isEqualTo(b)
-      assertThat(withContext(Dispatchers.Default) { setup.memberManager.currentFile }).describedAs("the background read").isEqualTo(b)
-      assertThat(withContext(Dispatchers.Default) { setup.hostManager.currentFile }).describedAs("the background read of the host").isNull()
+      assertThat(setup.workspaceFileEditorManager.selectedComposite?.file).describedAs("the getter").isEqualTo(b)
+      assertThat(setup.workspaceFileEditorManager.selectedCompositeFlow.value?.file).describedAs("the flow").isEqualTo(b)
+      assertThat(setup.memberFileEditorManagers[0].selectedEditorFlow.value?.file).describedAs("the flow of the member").isEqualTo(b)
+      assertThat(withContext(Dispatchers.Default) { setup.memberFileEditorManagers[0].currentFile }).describedAs("the background read").isEqualTo(b)
+      assertThat(withContext(Dispatchers.Default) { setup.hostFileEditorManager.currentFile }).describedAs("the background read of the host").isNull()
     }
     assertThat(workspaceSelection).describedAs("one tree has one selected tab, so a project switch changes no selection").isEmpty()
   }
@@ -172,14 +171,14 @@ internal class FileEditorManagerWorkspaceSelectionTest {
   @Test
   fun `the selection chain does not notify the editor of a disposed project`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
-    val member = setup.memberProject
+    val member = setup.members[0]
     val b = setup.createFile(member, "b.txt")
     val notifications = registerRecordingEditors(disposable, setOf(b))
-    setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
-    val composite = checkNotNull(setup.memberManager.getComposite(b)) { "No composite of $b" }
+    setup.memberFileEditorManagers[0].open(EditorOpenRequest(b, EditorTabActivation.FOCUS))
+    val composite = checkNotNull(setup.memberFileEditorManagers[0].getComposite(b)) { "No composite of $b" }
     composite.waitForAvailable()
     val state = SelectionState(composite, checkNotNull(composite.selectedWithProvider) { "No selected editor of $b" })
-    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(member, save = false)
+    setup.closeMember(member)
     notifications.clear()
 
     val selection = MutableSharedFlow<SelectionState?>()
@@ -202,10 +201,10 @@ internal class FileEditorManagerWorkspaceSelectionTest {
     val host = setup.hostProject
     val a = setup.createFile(host, "a.txt")
     registerRecordingEditors(disposable, setOf(a), FileEditorPolicy.PLACE_AFTER_DEFAULT_EDITOR)
-    setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
-    val composite = checkNotNull(setup.hostManager.getComposite(a)) { "No composite of $a" }
+    setup.hostFileEditorManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
+    val composite = checkNotNull(setup.hostFileEditorManager.getComposite(a)) { "No composite of $a" }
     composite.waitForAvailable()
-    val workspaceManager = setup.workspaceManager as WorkspaceFileEditorManagerImpl
+    val workspaceManager = setup.workspaceFileEditorManager as WorkspaceFileEditorManagerImpl
     waitUntil(timeout = 5.seconds) { workspaceManager.editorSelectionFlow.value?.composite === composite }
 
     // the close of the host keeps its tabs, so the tab of `a` stays the selected tab of the tree
@@ -224,8 +223,8 @@ internal class FileEditorManagerWorkspaceSelectionTest {
   fun `a background read of the selected editor logs no warning`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val a = setup.createFile(setup.hostProject, "a.txt")
-    setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
-    waitUntil(timeout = 5.seconds) { setup.workspaceManager.selectedCompositeFlow.value?.file == a }
+    setup.hostFileEditorManager.open(EditorOpenRequest(a, EditorTabActivation.FOCUS))
+    waitUntil(timeout = 5.seconds) { setup.workspaceFileEditorManager.selectedCompositeFlow.value?.file == a }
     val warnings = CopyOnWriteArrayList<String>()
     val processor = object : LoggedErrorProcessor() {
       override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
@@ -237,7 +236,7 @@ internal class FileEditorManagerWorkspaceSelectionTest {
     }
 
     val editor = LoggedErrorProcessor.executeWith(processor).use {
-      withContext(Dispatchers.Default) { setup.hostManager.selectedEditor }
+      withContext(Dispatchers.Default) { setup.hostFileEditorManager.selectedEditor }
     }
 
     assertThat(editor?.file).isEqualTo(a)

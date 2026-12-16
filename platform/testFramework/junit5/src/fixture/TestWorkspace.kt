@@ -12,17 +12,17 @@ import com.intellij.openapi.workspace.impl.ProjectWorkspaceComponentManager
 import com.intellij.openapi.workspace.workspace
 import org.jetbrains.annotations.TestOnly
 
-/** A workspace of several projects. Its projects are the open projects of this workspace, with the host first. */
+/** The workspace of [projectWorkspaceFixture]. Its projects are the open projects of this workspace, without the host. */
 @TestOnly
 @OptIn(LegacyWorkspaceHostApi::class)
-internal class TwoProjectTestWorkspace(override val hostProject: Project) : Workspace, DelegatingComponentManagerEx {
+internal class TestWorkspace(override val hostProject: Project) : Workspace, DelegatingComponentManagerEx {
   private val container = ProjectWorkspaceComponentManager(hostProject = hostProject)
 
   override val delegateComponentManager: ComponentManagerEx
     get() = container
 
   override val projects: List<Project>
-    get() = ProjectManager.getInstance().openProjects.filter { it.workspace === this }.sortedBy { it !== hostProject }
+    get() = ProjectManager.getInstance().openProjects.filter { it.workspace === this && it !== hostProject }
 
   init {
     container.initForWorkspace(this)

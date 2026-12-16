@@ -21,7 +21,6 @@ import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
 import com.intellij.openapi.fileEditor.history.PlaceInfo as HistoryPlaceInfo
 import com.intellij.openapi.fileEditor.history.RecentPlacesListener as HistoryPlacesListener
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -29,7 +28,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
-import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.projectWorkspaceFixture
 import com.intellij.testFramework.replaceService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,17 +41,17 @@ internal class WorkspaceDocumentHistoryTest {
   @TestDisposable
   private lateinit var disposable: Disposable
 
-  private val workspaceFixture = twoProjectWorkspaceFixture()
+  private val workspaceFixture = projectWorkspaceFixture("a", "b")
   private val projectCFixture = projectFixture()
   private val pathFixture = tempPathFixture()
 
-  /** The host of the workspace. */
+  /** The first member of the workspace. */
   private val projectA: Project
-    get() = workspaceFixture.get().hostProject
+    get() = workspaceFixture.get().members[0]
 
-  /** The member of the workspace. */
+  /** The second member of the workspace. */
   private val projectB: Project
-    get() = workspaceFixture.get().memberProject
+    get() = workspaceFixture.get().members[1]
 
   /** A project of another workspace. */
   private val projectC: Project
@@ -207,7 +206,7 @@ internal class WorkspaceDocumentHistoryTest {
   }
 
   private suspend fun closeProjectB() {
-    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(projectB, save = false)
+    workspaceFixture.get().closeMember(projectB)
   }
 
   private fun makeNavigationChange(project: Project, newState: FileEditorState) {

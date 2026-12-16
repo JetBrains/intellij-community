@@ -37,8 +37,8 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
-import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.ProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.projectWorkspaceFixture
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -46,34 +46,35 @@ import org.junit.jupiter.api.Test
 /** The tabs of two member projects in the one tree of the workspace. */
 @TestApplication
 internal class WorkspaceOneWindowTest {
-  private val fixture = twoProjectWorkspaceFixture()
+  // the second member serves the Back test
+  private val fixture = projectWorkspaceFixture("lib", "other")
 
   @Test
   fun tabsOfTwoProjectsShareOneWindow(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val (a, b) = openOneTabInEachProject(setup)
 
-    val window = setup.workspaceManager.windows.single()
+    val window = setup.workspaceFileEditorManager.windows.single()
     assertThat(window.composites().toList()).containsExactly(a, b)
-    assertThat(window.composites().map { it.project }.toList()).containsExactly(setup.hostProject, setup.memberProject)
+    assertThat(window.composites().map { it.project }.toList()).containsExactly(setup.hostProject, setup.members[0])
   }
 
   @Test
   fun projectCloseOfTheMemberClosesItsTabsInEachWindow(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
-    val mainTab = setup.memberManager.open(EditorOpenRequest(setup.createFile(setup.memberProject, "b1.txt"), EditorTabActivation.SELECT)) as EditorComposite
-    val fileInDetachedWindow = setup.createFile(setup.memberProject, "b2.txt")
-    val detachedTab = setup.memberManager.open(EditorOpenRequest(fileInDetachedWindow, EditorTabActivation.SELECT, EditorTabPlace.NewWindow(false))) as EditorComposite
-    val detachedWindow = setup.workspaceManager.windowOf(detachedTab)!!
+    val mainTab = setup.memberFileEditorManagers[0].open(EditorOpenRequest(setup.createFile(setup.members[0], "b1.txt"), EditorTabActivation.SELECT)) as EditorComposite
+    val fileInDetachedWindow = setup.createFile(setup.members[0], "b2.txt")
+    val detachedTab = setup.memberFileEditorManagers[0].open(EditorOpenRequest(fileInDetachedWindow, EditorTabActivation.SELECT, EditorTabPlace.NewWindow(false))) as EditorComposite
+    val detachedWindow = setup.workspaceFileEditorManager.windowOf(detachedTab)!!
     try {
       assertThat(detachedWindow.owner.isFloating).isTrue()
-      assertThat(setup.workspaceManager.windowOf(mainTab)).isNotSameAs(detachedWindow)
+      assertThat(setup.workspaceFileEditorManager.windowOf(mainTab)).isNotSameAs(detachedWindow)
 
-      setup.memberManager.closeBlocking(EditorCloseRequest.All(EditorClosePurpose.PROJECT_CLOSED))
+      setup.memberFileEditorManagers[0].closeBlocking(EditorCloseRequest.All(EditorClosePurpose.PROJECT_CLOSED))
 
-      assertThat(setup.workspaceManager.windows.flatMap { it.composites().toList() }).isEmpty()
+      assertThat(setup.workspaceFileEditorManager.windows.flatMap { it.composites().toList() }).isEmpty()
       assertThat(detachedWindow.composites().toList()).isEmpty()
-      assertThat(setup.memberManager.openFiles).isEmpty()
+      assertThat(setup.memberFileEditorManagers[0].openFiles).isEmpty()
     }
     finally {
       // a text editor is released on the EDT, so the tabs close before the fixture ends
@@ -86,20 +87,20 @@ internal class WorkspaceOneWindowTest {
     val setup = fixture.get()
     val (a, b) = openOneTabInEachProject(setup)
 
-    (setup.workspaceManager as WorkspaceFileEditorManagerImpl).memberClosing(setup.memberProject)
+    (setup.workspaceFileEditorManager as WorkspaceFileEditorManagerImpl).memberClosing(setup.members[0])
 
-    assertThat(setup.workspaceManager.windows.flatMap { it.composites().toList() }).containsExactly(a)
+    assertThat(setup.workspaceFileEditorManager.windows.flatMap { it.composites().toList() }).containsExactly(a)
     assertThat(b.isDisposeStarted).isTrue()
-    assertThat(setup.memberManager.openFiles).isEmpty()
+    assertThat(setup.memberFileEditorManagers[0].openFiles).isEmpty()
   }
 
   @Test
   fun trimToSizeClosesThePreviewTabOfTheMemberAndKeepsThePinnedTabOfTheHost(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val file = setup.createFile(setup.hostProject, "shared.txt")
-    val a = setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, pin = true)) as EditorComposite
-    val b = setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, preview = EditorTabPreview.FORCED_PREVIEW)) as EditorComposite
-    val window = setup.workspaceManager.windowOf(a)!!
+    val a = setup.hostFileEditorManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT, pin = true)) as EditorComposite
+    val b = setup.memberFileEditorManagers[0].open(EditorOpenRequest(file, EditorTabActivation.SELECT, preview = EditorTabPreview.FORCED_PREVIEW)) as EditorComposite
+    val window = setup.workspaceFileEditorManager.windowOf(a)!!
     assertThat(window.composites().toList()).containsExactly(a, b)
     assertThat(a.isPinned).isTrue()
     assertThat(b.isPreview).isTrue()
@@ -107,8 +108,8 @@ internal class WorkspaceOneWindowTest {
     window.trimToSize(fileToIgnore = null, transferFocus = false)
 
     assertThat(window.composites().toList()).containsExactly(a)
-    assertThat(setup.hostManager.openFiles).containsExactly(file)
-    assertThat(setup.memberManager.openFiles).isEmpty()
+    assertThat(setup.hostFileEditorManager.openFiles).containsExactly(file)
+    assertThat(setup.memberFileEditorManagers[0].openFiles).isEmpty()
   }
 
   @Test
@@ -116,10 +117,10 @@ internal class WorkspaceOneWindowTest {
     val setup = fixture.get()
     openOneTabInEachProject(setup)
 
-    val windows = setup.workspaceManager.windows
+    val windows = setup.workspaceFileEditorManager.windows
     assertThat(windows).isNotEmpty()
     assertThat(FileEditorManagerEx.getInstanceEx(setup.hostProject).windows).containsExactly(*windows)
-    assertThat(FileEditorManagerEx.getInstanceEx(setup.memberProject).windows).containsExactly(*windows)
+    assertThat(FileEditorManagerEx.getInstanceEx(setup.members[0]).windows).containsExactly(*windows)
   }
 
   @Test
@@ -127,16 +128,16 @@ internal class WorkspaceOneWindowTest {
   fun closeFileOfTheMemberClosesItsTabAfterTheTabOfTheHost(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val file = setup.createFile(setup.hostProject, "shared.txt")
-    val a = setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
-    val b = setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
-    val window = setup.workspaceManager.windowOf(a)!!
+    val a = setup.hostFileEditorManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
+    val b = setup.memberFileEditorManagers[0].open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
+    val window = setup.workspaceFileEditorManager.windowOf(a)!!
     assertThat(window.composites().toList()).containsExactly(a, b)
 
-    setup.memberManager.closeFile(file)
+    setup.memberFileEditorManagers[0].closeFile(file)
 
     assertThat(window.composites().toList()).containsExactly(a)
-    assertThat(setup.hostManager.openFiles).containsExactly(file)
-    assertThat(setup.memberManager.openFiles).isEmpty()
+    assertThat(setup.hostFileEditorManager.openFiles).containsExactly(file)
+    assertThat(setup.memberFileEditorManagers[0].openFiles).isEmpty()
   }
 
   @Test
@@ -146,9 +147,9 @@ internal class WorkspaceOneWindowTest {
     val disposable = Disposer.newDisposable()
     try {
       val hostClosed = closedFilesOf(setup.hostProject, disposable)
-      val memberClosed = closedFilesOf(setup.memberProject, disposable)
+      val memberClosed = closedFilesOf(setup.members[0], disposable)
 
-      setup.workspaceManager.windowOf(b)!!.closeTabs(listOf(b), EditorClosePurpose.PROGRAM)
+      setup.workspaceFileEditorManager.windowOf(b)!!.closeTabs(listOf(b), EditorClosePurpose.PROGRAM)
 
       assertThat(memberClosed).containsExactly(b.file)
       assertThat(hostClosed).isEmpty()
@@ -162,24 +163,24 @@ internal class WorkspaceOneWindowTest {
   fun selectionMakesTheProjectActive(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val (a, b) = openOneTabInEachProject(setup)
-    val window = setup.workspaceManager.windowOf(b)!!
+    val window = setup.workspaceFileEditorManager.windowOf(b)!!
     window.setSelectedComposite(a, focusEditor = false)
     awaitActiveProject(setup, setup.hostProject)
 
     window.setSelectedComposite(b, focusEditor = false)
 
-    awaitActiveProject(setup, setup.memberProject)
+    awaitActiveProject(setup, setup.members[0])
   }
 
   @Test
   fun openWithFocusMakesTheProjectActive(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val (a, b) = openOneTabInEachProject(setup)
-    awaitActiveProject(setup, setup.memberProject)
+    awaitActiveProject(setup, setup.members[0])
 
-    setup.hostManager.open(EditorOpenRequest(a.file, EditorTabActivation.FOCUS))
+    setup.hostFileEditorManager.open(EditorOpenRequest(a.file, EditorTabActivation.FOCUS))
 
-    assertThat(setup.workspaceManager.windowOf(a)).isNotNull().isSameAs(setup.workspaceManager.windowOf(b))
+    assertThat(setup.workspaceFileEditorManager.windowOf(a)).isNotNull().isSameAs(setup.workspaceFileEditorManager.windowOf(b))
     awaitActiveProject(setup, setup.hostProject)
   }
 
@@ -187,7 +188,7 @@ internal class WorkspaceOneWindowTest {
   fun closeAllClosesTheTabsOfBothProjects(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val (a, b) = openOneTabInEachProject(setup)
-    val window = setup.workspaceManager.windowOf(a)!!
+    val window = setup.workspaceFileEditorManager.windowOf(a)!!
     assertThat(window.composites().toList()).containsExactly(a, b)
     val context = SimpleDataContext.builder()
       .add(CommonDataKeys.PROJECT, setup.hostProject)
@@ -196,9 +197,9 @@ internal class WorkspaceOneWindowTest {
 
     CloseAllEditorsAction().actionPerformed(TestActionEvent.createTestEvent(context))
 
-    assertThat(setup.workspaceManager.windows.flatMap { it.composites().toList() }).isEmpty()
-    assertThat(setup.hostManager.openFiles).isEmpty()
-    assertThat(setup.memberManager.openFiles).isEmpty()
+    assertThat(setup.workspaceFileEditorManager.windows.flatMap { it.composites().toList() }).isEmpty()
+    assertThat(setup.hostFileEditorManager.openFiles).isEmpty()
+    assertThat(setup.memberFileEditorManagers[0].openFiles).isEmpty()
   }
 
   @Test
@@ -206,15 +207,15 @@ internal class WorkspaceOneWindowTest {
     val setup = fixture.get()
     val file = setup.createFile(setup.hostProject, "shared.txt")
 
-    val a = setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
-    val b = setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
+    val a = setup.hostFileEditorManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
+    val b = setup.memberFileEditorManagers[0].open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
 
     assertThat(b).isNotSameAs(a)
-    val window = setup.workspaceManager.windowOf(a)!!
+    val window = setup.workspaceFileEditorManager.windowOf(a)!!
     assertThat(window.composites().toList()).containsExactly(a, b)
-    assertThat(window.composites().map { it.project }.toList()).containsExactly(setup.hostProject, setup.memberProject)
-    assertThat(setup.hostManager.openFiles).containsExactly(file)
-    assertThat(setup.memberManager.openFiles).containsExactly(file)
+    assertThat(window.composites().map { it.project }.toList()).containsExactly(setup.hostProject, setup.members[0])
+    assertThat(setup.hostFileEditorManager.openFiles).containsExactly(file)
+    assertThat(setup.memberFileEditorManagers[0].openFiles).containsExactly(file)
   }
 
   @Test
@@ -222,7 +223,7 @@ internal class WorkspaceOneWindowTest {
   fun selectionAcrossProjectsGivesTheNullRuleEvents(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val events = ArrayList<String>()
-    for (project in listOf(setup.hostProject, setup.memberProject)) {
+    for (project in listOf(setup.hostProject, setup.members[0])) {
       project.messageBus.connect(disposable).subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
         override fun selectionChanged(event: FileEditorManagerEvent) {
           events.add("${project.name}: ${event.oldFile?.name} -> ${event.newFile?.name}")
@@ -235,30 +236,30 @@ internal class WorkspaceOneWindowTest {
       }
     })
     val (a, b) = openOneTabInEachProject(setup)
-    val window = setup.workspaceManager.windowOf(b)!!
+    val window = setup.workspaceFileEditorManager.windowOf(b)!!
     window.setSelectedComposite(a, focusEditor = false)
-    waitUntil({ "The events are $events" }) { "workspace of app: b.txt -> a.txt" in events }
+    waitUntil({ "The events are $events" }) { "workspace of host: b.txt -> a.txt" in events }
     events.clear()
 
     window.setSelectedComposite(b, focusEditor = false)
 
-    val expected = listOf("app: a.txt -> null", "lib: null -> b.txt", "workspace of lib: a.txt -> b.txt")
+    val expected = listOf("host: a.txt -> null", "lib: null -> b.txt", "workspace of lib: a.txt -> b.txt")
     waitUntil({ "The events are $events, not $expected" }) { events.containsAll(expected) }
     assertThat(events).containsExactly(*expected.toTypedArray())
-    assertThat(setup.hostManager.selectedEditor).isNull()
-    assertThat(setup.memberManager.selectedEditor?.file).isEqualTo(b.file)
+    assertThat(setup.hostFileEditorManager.selectedEditor).isNull()
+    assertThat(setup.memberFileEditorManagers[0].selectedEditor?.file).isEqualTo(b.file)
   }
 
   @Test
   fun closeEditorActionClosesTheTabOfTheProjectOfTheContext(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val file = setup.createFile(setup.hostProject, "shared.txt")
-    val a = setup.hostManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
-    val b = setup.memberManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
-    val window = setup.workspaceManager.windowOf(a)!!
+    val a = setup.hostFileEditorManager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
+    val b = setup.memberFileEditorManagers[0].open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
+    val window = setup.workspaceFileEditorManager.windowOf(a)!!
     assertThat(window.composites().toList()).containsExactly(a, b)
     val context = SimpleDataContext.builder()
-      .add(CommonDataKeys.PROJECT, setup.memberProject)
+      .add(CommonDataKeys.PROJECT, setup.members[0])
       .add(CommonDataKeys.VIRTUAL_FILE, file)
       .add(EditorWindow.DATA_KEY, window)
       .build()
@@ -266,21 +267,21 @@ internal class WorkspaceOneWindowTest {
     CloseEditorAction().actionPerformed(TestActionEvent.createTestEvent(context))
 
     assertThat(window.composites().toList()).containsExactly(a)
-    assertThat(setup.hostManager.openFiles).containsExactly(file)
-    assertThat(setup.memberManager.openFiles).isEmpty()
+    assertThat(setup.hostFileEditorManager.openFiles).containsExactly(file)
+    assertThat(setup.memberFileEditorManagers[0].openFiles).isEmpty()
   }
 
   @Test
   fun sameFileNameQualifiesOnlyTheMemberProject(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
-    val a = setup.hostManager.open(EditorOpenRequest(setup.createFile(setup.hostProject, "Main.txt"), EditorTabActivation.SELECT)) as EditorComposite
-    val other = setup.hostManager.open(EditorOpenRequest(setup.createFile(setup.hostProject, "Other.txt"), EditorTabActivation.SELECT)) as EditorComposite
-    val b = setup.memberManager.open(EditorOpenRequest(setup.createFile(setup.memberProject, "Main.txt"), EditorTabActivation.SELECT)) as EditorComposite
-    val window = setup.workspaceManager.windowOf(a)!!
+    val a = setup.hostFileEditorManager.open(EditorOpenRequest(setup.createFile(setup.hostProject, "Main.txt"), EditorTabActivation.SELECT)) as EditorComposite
+    val other = setup.hostFileEditorManager.open(EditorOpenRequest(setup.createFile(setup.hostProject, "Other.txt"), EditorTabActivation.SELECT)) as EditorComposite
+    val b = setup.memberFileEditorManagers[0].open(EditorOpenRequest(setup.createFile(setup.members[0], "Main.txt"), EditorTabActivation.SELECT)) as EditorComposite
+    val window = setup.workspaceFileEditorManager.windowOf(a)!!
     assertThat(window.composites().toList()).containsExactly(a, other, b)
 
     val expectedA = "Main.txt"
-    val expectedB = LangBundle.message("editor.tab.title.qualified", setup.memberProject.name, "Main.txt")
+    val expectedB = LangBundle.message("editor.tab.title.qualified", setup.members[0].name, "Main.txt")
     waitUntil({ "The tab texts are ${tabTexts(window)}, not $expectedA and $expectedB" }) {
       tabText(window, a) == expectedA && tabText(window, b) == expectedB
     }
@@ -292,14 +293,14 @@ internal class WorkspaceOneWindowTest {
     val setup = fixture.get()
     val (hostTab, memberTab) = openOneTabInEachProject(setup)
 
-    val hostTooltip = setup.hostManager.getFileTooltipHtml(hostTab.file, hostTab).toString()
+    val hostTooltip = setup.hostFileEditorManager.getFileTooltipHtml(hostTab.file, hostTab).toString()
     assertThat(hostTooltip).startsWith("<html>").endsWith("</html>")
     assertThat(hostTooltip).doesNotContain("Project: ${setup.hostProject.name}")
 
-    val memberTooltip = setup.memberManager.getFileTooltipHtml(memberTab.file, memberTab).toString()
+    val memberTooltip = setup.memberFileEditorManagers[0].getFileTooltipHtml(memberTab.file, memberTab).toString()
     assertThat(memberTooltip).startsWith("<html>").endsWith("</html>")
     assertThat(memberTooltip)
-      .contains("<div>Project: ${setup.memberProject.name}</div>")
+      .contains("<div>Project: ${setup.members[0].name}</div>")
       .doesNotContain("<br>")
     assertThat(memberTooltip.indexOf("<html>")).isEqualTo(memberTooltip.lastIndexOf("<html>"))
     assertThat(memberTooltip.indexOf("</html>")).isEqualTo(memberTooltip.lastIndexOf("</html>"))
@@ -321,20 +322,20 @@ internal class WorkspaceOneWindowTest {
       }
       EditorTabTitleProvider.EP_NAME.point.registerExtension(provider, LoadingOrder.FIRST, disposable)
 
-      val tooltip = setup.memberManager.getFileTooltipHtml(memberTab.file, memberTab).toString()
+      val tooltip = setup.memberFileEditorManagers[0].getFileTooltipHtml(memberTab.file, memberTab).toString()
       assertThat(tooltip)
         .contains("Source project: source")
-        .doesNotContain("Project: ${setup.memberProject.name}")
+        .doesNotContain("Project: ${setup.members[0].name}")
     }
 
   @Test
   fun tabRowProjectIsTheProjectOfTheSelectedTab(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val (a, b) = openOneTabInEachProject(setup)
-    val window = setup.workspaceManager.windowOf(a)!!
+    val window = setup.workspaceFileEditorManager.windowOf(a)!!
 
     window.setSelectedComposite(b, focusEditor = false)
-    assertThat(projectOfTabRow(window)).isSameAs(setup.memberProject)
+    assertThat(projectOfTabRow(window)).isSameAs(setup.members[0])
 
     window.setSelectedComposite(a, focusEditor = false)
     assertThat(projectOfTabRow(window)).isSameAs(setup.hostProject)
@@ -347,14 +348,14 @@ internal class WorkspaceOneWindowTest {
   @Test
   fun backSelectsTheTabOfTheOtherProject(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
-    val (a, b) = openOneTabInEachProject(setup)
-    val window = setup.workspaceManager.windowOf(b)!!
+    val (a, b) = openOneTabInEachMember(setup)
+    val window = setup.workspaceFileEditorManager.windowOf(b)!!
     window.setSelectedComposite(a, focusEditor = false)
-    awaitActiveProject(setup, setup.hostProject)
+    awaitActiveProject(setup, setup.members[0])
     // the tab row changes the selection in a command, so the command records the place of a as a back place
     window.setSelectedComposite(b, focusEditor = false)
-    awaitActiveProject(setup, setup.memberProject)
-    val history = IdeDocumentHistory.getInstance(setup.memberProject)
+    awaitActiveProject(setup, setup.members[1])
+    val history = IdeDocumentHistory.getInstance(setup.members[1])
     assertThat(history.backPlaces.lastOrNull()?.file).isEqualTo(a.file)
 
     history.back()
@@ -367,17 +368,17 @@ internal class WorkspaceOneWindowTest {
   fun detachedWindowTakesTabsOfBothProjects(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val fileA = setup.createFile(setup.hostProject, "a.txt")
-    val fileB = setup.createFile(setup.memberProject, "b.txt")
-    val a = setup.hostManager.openFile(fileA, FileEditorOpenRequest.defaults().withOpenMode(FileEditorOpenMode.NEW_WINDOW)) as EditorComposite
-    val window = setup.workspaceManager.windowOf(a)!!
+    val fileB = setup.createFile(setup.members[0], "b.txt")
+    val a = setup.hostFileEditorManager.openFile(fileA, FileEditorOpenRequest.defaults().withOpenMode(FileEditorOpenMode.NEW_WINDOW)) as EditorComposite
+    val window = setup.workspaceFileEditorManager.windowOf(a)!!
     try {
       assertThat(window.owner.isFloating).isTrue()
 
-      val b = setup.memberManager.open(EditorOpenRequest(fileB, EditorTabActivation.SELECT, window.tabPlace())) as EditorComposite
+      val b = setup.memberFileEditorManagers[0].open(EditorOpenRequest(fileB, EditorTabActivation.SELECT, window.tabPlace())) as EditorComposite
 
-      assertThat(setup.workspaceManager.windowOf(b)).isSameAs(window)
+      assertThat(setup.workspaceFileEditorManager.windowOf(b)).isSameAs(window)
       assertThat(window.composites().toList()).containsExactly(a, b)
-      assertThat(window.composites().map { it.project }.toList()).containsExactly(setup.hostProject, setup.memberProject)
+      assertThat(window.composites().map { it.project }.toList()).containsExactly(setup.hostProject, setup.members[0])
     }
     finally {
       // a text editor is released on the EDT, so the tabs close before the fixture ends
@@ -422,16 +423,23 @@ internal class WorkspaceOneWindowTest {
     return result
   }
 
-  private fun activeProjectOf(setup: TwoProjectWorkspace): Project = WindowManagerEx.getInstanceEx().getActiveProject(setup.hostProject)
+  private fun activeProjectOf(setup: ProjectWorkspaceFixture): Project = WindowManagerEx.getInstanceEx().getActiveProject(setup.hostProject)
 
   /** Waits until [expected] is the active project. The selection reaches the active project later, on a thread of the scope of the tree. */
-  private suspend fun awaitActiveProject(setup: TwoProjectWorkspace, expected: Project) {
+  private suspend fun awaitActiveProject(setup: ProjectWorkspaceFixture, expected: Project) {
     waitUntil({ "The active project is ${activeProjectOf(setup)}, not $expected" }) { activeProjectOf(setup) === expected }
   }
 
-  private suspend fun openOneTabInEachProject(setup: TwoProjectWorkspace): kotlin.Pair<EditorComposite, EditorComposite> {
-    val a = setup.hostManager.open(EditorOpenRequest(setup.createFile(setup.hostProject, "a.txt"), EditorTabActivation.SELECT)) as EditorComposite
-    val b = setup.memberManager.open(EditorOpenRequest(setup.createFile(setup.memberProject, "b.txt"), EditorTabActivation.SELECT)) as EditorComposite
+  /** The history of the workspace records only the places of its members, so the test of Back opens a tab in each member. */
+  private suspend fun openOneTabInEachMember(setup: ProjectWorkspaceFixture): kotlin.Pair<EditorComposite, EditorComposite> {
+    val a = setup.memberFileEditorManagers[0].open(EditorOpenRequest(setup.createFile(setup.members[0], "a.txt"), EditorTabActivation.SELECT)) as EditorComposite
+    val b = setup.memberFileEditorManagers[1].open(EditorOpenRequest(setup.createFile(setup.members[1], "b.txt"), EditorTabActivation.SELECT)) as EditorComposite
+    return a to b
+  }
+
+  private suspend fun openOneTabInEachProject(setup: ProjectWorkspaceFixture): kotlin.Pair<EditorComposite, EditorComposite> {
+    val a = setup.hostFileEditorManager.open(EditorOpenRequest(setup.createFile(setup.hostProject, "a.txt"), EditorTabActivation.SELECT)) as EditorComposite
+    val b = setup.memberFileEditorManagers[0].open(EditorOpenRequest(setup.createFile(setup.members[0], "b.txt"), EditorTabActivation.SELECT)) as EditorComposite
     return a to b
   }
 

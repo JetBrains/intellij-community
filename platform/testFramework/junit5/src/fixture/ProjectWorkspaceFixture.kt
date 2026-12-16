@@ -18,6 +18,10 @@ import com.intellij.openapi.project.ProjectCloseListener
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.startup.StartupManager
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.ex.WindowManagerEx
+import com.intellij.openapi.workspace.Workspace
 import com.intellij.openapi.workspace.WorkspaceMembersListener
 import com.intellij.openapi.workspace.impl.WorkspaceFactory
 import com.intellij.openapi.workspace.workspace
@@ -28,44 +32,109 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Path
+import kotlin.io.path.Path
+import kotlin.io.path.createParentDirectories
+import kotlin.io.path.writeText
 
 /**
- * Opens two projects of one workspace in one frame record, each with a real [FileEditorManagerImpl]. The
- * [WorkspaceFileEditorManager] of the workspace answers from these managers.
+ * The workspace of [projectWorkspaceFixture]: its host, its members, their file editor managers and the workspace file
+ * editor manager. The host is the active project at the start.
  */
 @TestOnly
-fun twoProjectWorkspaceFixture(hostName: String = "app", memberName: String = "lib"): TestFixture<TwoProjectWorkspace> {
+class ProjectWorkspaceFixture internal constructor(
+  val workspace: Workspace,
+  /** The frame owner and the host of [workspace]. `Workspace.projects` does not list it. */
+  val hostProject: Project,
+  /** The file editor manager of [hostProject]. */
+  val hostFileEditorManager: FileEditorManagerImpl,
+  /** The frame guests of [hostProject], in the order of the member names. A closed member stays in this list. */
+  val members: List<Project>,
+  /** The file editor managers of [members], in the same order. */
+  val memberFileEditorManagers: List<FileEditorManagerImpl>,
+  val workspaceFileEditorManager: WorkspaceFileEditorManager,
+) {
+  /** Gives the file editor manager of [project]. The project must be [hostProject] or one of [members]. */
+  fun fileEditorManagerOf(project: Project): FileEditorManagerImpl {
+    if (project === hostProject) return hostFileEditorManager
+    val index = members.indexOfFirst { it === project }
+    require(index >= 0) { "The project is not of this workspace: $project" }
+    return memberFileEditorManagers[index]
+  }
+
+  /** Makes [project] the active project of the frame. */
+  fun activate(project: Project) {
+    WindowManagerEx.getInstanceEx().setActiveProject(project)
+  }
+
+  /**
+   * Closes [member], which removes it from the projects of [workspace]. First it waits for the startup activities of the
+   * host and of each member, as the teardown does. A close during a startup activity can hang: the index waits on the EDT
+   * for a read action, and that read action waits for a write action that needs the EDT.
+   */
+  suspend fun closeMember(member: Project) {
+    require(members.any { it === member }) { "The project is not a member of this workspace: $member" }
+    for (project in listOf(hostProject) + members) {
+      if (!project.isDisposed) {
+        project.awaitStartupActivities()
+      }
+    }
+    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(member, save = false)
+  }
+
+  /** Writes a file under the base path of [project], with its parent directories, and gives its virtual file. */
+  suspend fun createFile(project: Project, relativePath: String, text: String = "content of $relativePath"): VirtualFile {
+    val path = Path(checkNotNull(project.basePath) { "The project has no base path: $project" }).resolve(relativePath)
+    val file = withContext(Dispatchers.IO) {
+      path.createParentDirectories()
+      path.writeText(text)
+      LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path)
+    }
+    return checkNotNull(file) { "Can't find $path" }
+  }
+}
+
+/**
+ * Opens a workspace in one frame record: a host project that owns the frame, and one member project for each of
+ * [memberNames]. Each project has a real [FileEditorManagerImpl], and the [WorkspaceFileEditorManager] of the workspace
+ * answers from these managers. The host is the active project at the start.
+ *
+ * As in a JetBrains Light workspace, `Workspace.projects` lists the open members in the order of [memberNames], and it
+ * does not list the host. With no member name, the workspace has no project. A test that closes a member removes it
+ * from the projects of the workspace.
+ */
+@TestOnly
+fun projectWorkspaceFixture(vararg memberNames: String, hostName: String = "host"): TestFixture<ProjectWorkspaceFixture> {
   val hostPathFixture = workspaceHostPathFixture(hostName)
   val hostProjectFixture = projectFixture(pathFixture = hostPathFixture, openProjectTask = allowedTask(hostName), openAfterCreation = true)
   val startedHostFixture = hostProjectFixture.startedFixture()
-  val memberProjectFixture = startedHostFixture.workspaceMemberFixture(memberName)
   val hostManagerFixture = startedHostFixture.fileEditorManagerFixture()
-  val memberManagerFixture = memberProjectFixture.fileEditorManagerFixture()
+  val memberFixtures = memberNames.map { startedHostFixture.workspaceMemberFixture(it) }
+  val memberManagerFixtures = memberFixtures.map { it.fileEditorManagerFixture() }
   return testFixture {
     val hostProject = startedHostFixture.init()
-    val memberProject = memberProjectFixture.init()
+    val members = memberFixtures.map { it.init() }
     val hostManager = hostManagerFixture.init()
-    val memberManager = memberManagerFixture.init()
+    val memberManagers = memberManagerFixtures.map { it.init() }
     val workspace = hostProject.workspace
-    check(memberProject.workspace === workspace && workspace is TwoProjectTestWorkspace) {
-      "The member did not join the workspace of the host"
+    check(workspace is TestWorkspace && members.all { it.workspace === workspace }) {
+      "A member did not join the workspace of the host"
     }
     val workspaceManager = WorkspaceFileEditorManager.getInstance(workspace)
-    val result = TwoProjectWorkspace(workspace, hostProject, memberProject, hostManager, memberManager, workspaceManager)
+    val result = ProjectWorkspaceFixture(workspace, hostProject, hostManager, members, memberManagers, workspaceManager)
     result.activate(hostProject)
+    val managers = memberManagers + hostManager
     // the unit-test mode does not start the close listener of a manager, see `FileEditorManagerImpl.postInit`
     val closeConnection = application.messageBus.connect()
     closeConnection.subscribe(ProjectCloseListener.TOPIC, object : ProjectCloseListener {
       override fun projectClosing(project: Project) {
-        listOf(hostManager, memberManager).firstOrNull { it.project === project }
-          ?.closeBlocking(EditorCloseRequest.All(EditorClosePurpose.PROJECT_CLOSED))
+        managers.firstOrNull { it.project === project }?.closeBlocking(EditorCloseRequest.All(EditorClosePurpose.PROJECT_CLOSED))
       }
     })
     initialized(result) {
       closeConnection.disconnect()
       withContext(Dispatchers.UiWithModelAccess) {
         edtWriteAction {
-          for (manager in listOf(memberManager, hostManager)) {
+          for (manager in managers) {
             if (!manager.project.isDisposed) {
               manager.closeAllFiles()
             }
@@ -84,7 +153,7 @@ private fun workspaceHostPathFixture(name: String): TestFixture<Path> {
     val disposable = Disposer.newDisposable()
     // the name is private in `ProjectWorkspaceManagerImpl`
     ExtensionPointName<WorkspaceFactory>("com.intellij.workspaceFactory").point
-      .registerExtension(TwoProjectTestWorkspaceFactory(path), LoadingOrder.FIRST, disposable)
+      .registerExtension(TestWorkspaceFactory(path), LoadingOrder.FIRST, disposable)
     initialized(path) {
       Disposer.dispose(disposable)
     }

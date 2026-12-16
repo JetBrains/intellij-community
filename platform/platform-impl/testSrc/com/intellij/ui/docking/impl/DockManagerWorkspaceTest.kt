@@ -29,7 +29,6 @@ import com.intellij.openapi.fileEditor.workspace.impl.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.projectEditorTree
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
@@ -40,10 +39,10 @@ import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
+import com.intellij.testFramework.junit5.fixture.ProjectWorkspaceFixture
 import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.projectWorkspaceFixture
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.docking.DockContainer
 import com.intellij.ui.docking.DockContainer.ContentResponse
@@ -75,7 +74,7 @@ internal class DockManagerWorkspaceTest {
     openAfterCreation = true,
   )
   private val managerFixture = projectFixture.fileEditorManagerFixture()
-  private val twoProjectFixture = twoProjectWorkspaceFixture()
+  private val twoProjectFixture = projectWorkspaceFixture("lib")
 
   @Test
   fun `a window id after a restore is new`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
@@ -135,9 +134,9 @@ internal class DockManagerWorkspaceTest {
     val setup = twoProjectFixture.get()
     withDetachedContainer(setup) { container, window ->
       val fileA1 = setup.createFile(setup.hostProject, "a1.txt")
-      setup.hostManager.open(EditorOpenRequest(fileA1, EditorTabActivation.SELECT, window.tabPlace()))
-      val b1 = setup.memberManager.open(EditorOpenRequest(setup.createFile(setup.memberProject, "b1.txt"), EditorTabActivation.SELECT)) as EditorComposite
-      val bKey = requireNotNull(setup.workspaceManager.windowOf(b1)!!.tabbedPane.editorTabs.tabs.firstOrNull { it.editorTabKey?.file == b1.file }?.editorTabKey)
+      setup.hostFileEditorManager.open(EditorOpenRequest(fileA1, EditorTabActivation.SELECT, window.tabPlace()))
+      val b1 = setup.memberFileEditorManagers[0].open(EditorOpenRequest(setup.createFile(setup.members[0], "b1.txt"), EditorTabActivation.SELECT)) as EditorComposite
+      val bKey = requireNotNull(setup.workspaceFileEditorManager.windowOf(b1)!!.tabbedPane.editorTabs.tabs.firstOrNull { it.editorTabKey?.file == b1.file }?.editorTabKey)
       val tabs = window.tabbedPane.editorTabs
       tabs.size = Dimension(1000, 600)
       tabs.doLayout()
@@ -155,11 +154,11 @@ internal class DockManagerWorkspaceTest {
     val setup = twoProjectFixture.get()
     withDetachedContainer(setup) { container, window ->
       val fileA1 = setup.createFile(setup.hostProject, "a1.txt")
-      val a1 = setup.hostManager.open(EditorOpenRequest(fileA1, EditorTabActivation.SELECT, window.tabPlace())) as EditorComposite
-      val fileB1 = setup.createFile(setup.memberProject, "b1.txt")
-      setup.memberManager.open(EditorOpenRequest(fileB1, EditorTabActivation.SELECT, window.tabPlace()))
+      val a1 = setup.hostFileEditorManager.open(EditorOpenRequest(fileA1, EditorTabActivation.SELECT, window.tabPlace())) as EditorComposite
+      val fileB1 = setup.createFile(setup.members[0], "b1.txt")
+      setup.memberFileEditorManagers[0].open(EditorOpenRequest(fileB1, EditorTabActivation.SELECT, window.tabPlace()))
 
-      (setup.workspaceManager as WorkspaceFileEditorManagerImpl).memberClosing(setup.memberProject)
+      (setup.workspaceFileEditorManager as WorkspaceFileEditorManagerImpl).memberClosing(setup.members[0])
 
       assertThat(window.composites().toList()).containsExactly(a1)
       assertThat(DockManager.getInstance(setup.hostProject).containers).contains(container)
@@ -172,24 +171,24 @@ internal class DockManagerWorkspaceTest {
     val setup = twoProjectFixture.get()
     withDetachedContainer(setup) { container, window ->
       val fileA1 = setup.createFile(setup.hostProject, "a1.txt")
-      setup.hostManager.open(EditorOpenRequest(fileA1, EditorTabActivation.SELECT, window.tabPlace()))
-      val fileB1 = setup.createFile(setup.memberProject, "b1.txt")
-      setup.memberManager.open(EditorOpenRequest(fileB1, EditorTabActivation.SELECT, window.tabPlace()))
+      setup.hostFileEditorManager.open(EditorOpenRequest(fileA1, EditorTabActivation.SELECT, window.tabPlace()))
+      val fileB1 = setup.createFile(setup.members[0], "b1.txt")
+      setup.memberFileEditorManagers[0].open(EditorOpenRequest(fileB1, EditorTabActivation.SELECT, window.tabPlace()))
 
       val files = fileElementsOf(container.state)
 
       assertThat(files).hasSize(2)
-      assertThat(files.map { it.getAttributeValue("member") }).containsExactly(null, setup.memberProject.workspace.memberKey(setup.memberProject))
+      assertThat(files.map { it.getAttributeValue("member") }).containsExactly(null, setup.members[0].workspace.memberKey(setup.members[0]))
     }
   }
 
   /** Runs [action] with a detached editor container of the one tree of [setup], registered in the dock manager. */
   private suspend fun withDetachedContainer(
-    setup: TwoProjectWorkspace,
+    setup: ProjectWorkspaceFixture,
     action: suspend (DockableEditorTabbedContainer, EditorWindow) -> Unit,
   ) {
     coroutineScope {
-      val container = createEditorDockContainer(requireNotNull(projectEditorTree(setup.hostManager.project)), false, childScope("test dock"), false)
+      val container = createEditorDockContainer(requireNotNull(projectEditorTree(setup.hostFileEditorManager.project)), false, childScope("test dock"), false)
       val dockDisposable = Disposer.newDisposable(disposable)
       Disposer.register(dockDisposable, container)
       try {
@@ -210,10 +209,10 @@ internal class DockManagerWorkspaceTest {
   fun `the close of a member removes the factory of the member`(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = twoProjectFixture.get()
     val dockManager = DockManager.getInstance(setup.workspace) as DockManagerImpl
-    val memberFactory = LoadRecordingFactory(setup.memberProject)
-    dockManager.register(LoadRecordingFactory.TYPE, memberFactory, setup.memberProject)
+    val memberFactory = LoadRecordingFactory(setup.members[0])
+    dockManager.register(LoadRecordingFactory.TYPE, memberFactory, setup.members[0])
 
-    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(setup.memberProject, save = false)
+    setup.closeMember(setup.members[0])
     dockManager.restoreWindowsOf(setup.hostProject, Element("state").addContent(recordingWindow(id = "8", name = "own")), false)
 
     // the type has no factory, so the restore skips the window
@@ -227,10 +226,10 @@ internal class DockManagerWorkspaceTest {
     val dockManager = DockManager.getInstance(setup.workspace) as DockManagerImpl
     val hostFactory = LoadRecordingFactory(setup.hostProject)
     dockManager.register(LoadRecordingFactory.TYPE, hostFactory, setup.hostProject)
-    val memberFactory = LoadRecordingFactory(setup.memberProject)
-    dockManager.register(LoadRecordingFactory.TYPE, memberFactory, setup.memberProject)
+    val memberFactory = LoadRecordingFactory(setup.members[0])
+    dockManager.register(LoadRecordingFactory.TYPE, memberFactory, setup.members[0])
 
-    ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(setup.memberProject, save = false)
+    setup.closeMember(setup.members[0])
     val state = Element("state").addContent(recordingWindow(id = "8", name = "own"))
     val error = runCatching { dockManager.restoreWindowsOf(setup.hostProject, state, false) }.exceptionOrNull()
 

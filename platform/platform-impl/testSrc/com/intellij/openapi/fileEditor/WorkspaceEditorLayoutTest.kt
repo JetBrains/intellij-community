@@ -24,8 +24,8 @@ import com.intellij.platform.fileEditor.writeWindow
 import com.intellij.platform.ide.ideFingerprint
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.junit5.fixture.TwoProjectWorkspace
-import com.intellij.testFramework.junit5.fixture.twoProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.ProjectWorkspaceFixture
+import com.intellij.testFramework.junit5.fixture.projectWorkspaceFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.yield
@@ -37,17 +37,17 @@ import javax.swing.JSplitPane
 /** The saved layout of a workspace with two members. */
 @TestApplication
 internal class WorkspaceEditorLayoutTest {
-  private val fixture = twoProjectWorkspaceFixture()
+  private val fixture = projectWorkspaceFixture("lib")
 
   @Test
   fun fileEntryWritesTheMemberKey(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val hostFile = setup.createFile(setup.hostProject, "a.txt")
-    val memberFile = setup.createFile(setup.memberProject, "b.txt")
-    val memberKey = FileUtil.toSystemIndependentName(checkNotNull(setup.memberProject.basePath))
+    val memberFile = setup.createFile(setup.members[0], "b.txt")
+    val memberKey = FileUtil.toSystemIndependentName(checkNotNull(setup.members[0].basePath))
 
-    val hostElement = writtenFileElement(setup, setup.hostManager, hostFile)
-    val memberElement = writtenFileElement(setup, setup.memberManager, memberFile)
+    val hostElement = writtenFileElement(setup, setup.hostFileEditorManager, hostFile)
+    val memberElement = writtenFileElement(setup, setup.memberFileEditorManagers[0], memberFile)
 
     assertThat(hostElement.getAttributeValue("member")).isNull()
     assertThat(memberElement.getAttributeValue("member")).isEqualTo(memberKey)
@@ -58,7 +58,7 @@ internal class WorkspaceEditorLayoutTest {
   @Test
   fun entryHoldsTheEditorState(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
-    val manager = setup.hostManager
+    val manager = setup.hostFileEditorManager
     val file = setup.createFile(setup.hostProject, "c.txt", "0123456789")
     val composite = manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
     composite.waitForAvailable()
@@ -82,9 +82,9 @@ internal class WorkspaceEditorLayoutTest {
   fun stateHoldsTheTabsOfBothMembers(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val hostFile = setup.createFile(setup.hostProject, "a.txt")
-    val memberFile = setup.createFile(setup.memberProject, "b.txt")
-    setup.hostManager.open(EditorOpenRequest(hostFile, EditorTabActivation.SELECT))
-    setup.memberManager.open(EditorOpenRequest(memberFile, EditorTabActivation.SELECT))
+    val memberFile = setup.createFile(setup.members[0], "b.txt")
+    setup.hostFileEditorManager.open(EditorOpenRequest(hostFile, EditorTabActivation.SELECT))
+    setup.memberFileEditorManagers[0].open(EditorOpenRequest(memberFile, EditorTabActivation.SELECT))
 
     val state = checkNotNull(workspaceManagerImpl(setup).getState())
     val leaf = checkNotNull(state.getChild("leaf")) { "The state has no split: one window" }
@@ -96,15 +96,15 @@ internal class WorkspaceEditorLayoutTest {
   @Test
   fun fileEditorManagerHasNoState(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
-    assertThat(setup.hostManager).isNotInstanceOf(PersistentStateComponent::class.java)
-    assertThat(setup.workspaceManager).isInstanceOf(PersistentStateComponent::class.java)
+    assertThat(setup.hostFileEditorManager).isNotInstanceOf(PersistentStateComponent::class.java)
+    assertThat(setup.workspaceFileEditorManager).isInstanceOf(PersistentStateComponent::class.java)
   }
 
   @Test
   fun hostRestoreKeepsTheTabsOfAMemberPending(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val a1 = setup.createFile(setup.hostProject, "a1.txt")
-    val b = setup.createFile(setup.memberProject, "b.txt")
+    val b = setup.createFile(setup.members[0], "b.txt")
     val a2 = setup.createFile(setup.hostProject, "a2.txt")
     val memberKey = memberKeyOf(setup)
     val workspaceManager = workspaceManagerImpl(setup)
@@ -113,9 +113,9 @@ internal class WorkspaceEditorLayoutTest {
       .addContent(savedFileElement(b, memberKey = memberKey))
       .addContent(savedFileElement(a2, memberKey = null))))
 
-    assertThat(setup.hostManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
 
-    val window = setup.workspaceManager.windows.single { it.pendingTabs.isNotEmpty() }
+    val window = setup.workspaceFileEditorManager.windows.single { it.pendingTabs.isNotEmpty() }
     assertThat(window.composites().map { it.file }.toList()).containsExactly(a1, a2)
     assertThat(window.composites().map { it.project }.toList()).containsOnly(setup.hostProject)
     val pendingTab = window.pendingTabs.single()
@@ -132,18 +132,18 @@ internal class WorkspaceEditorLayoutTest {
   fun pendingTabKeepsTheEditorStateOfItsFile(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val a = setup.createFile(setup.hostProject, "a.txt")
-    val b = setup.createFile(setup.memberProject, "b.txt")
-    val memberHistory = EditorHistoryManager.getInstance(setup.memberProject)
-    setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.SELECT))
-    setup.memberManager.close(EditorCloseRequest.File(b, EditorClosePurpose.PROGRAM, moveFocus = true))
+    val b = setup.createFile(setup.members[0], "b.txt")
+    val memberHistory = EditorHistoryManager.getInstance(setup.members[0])
+    setup.memberFileEditorManagers[0].open(EditorOpenRequest(b, EditorTabActivation.SELECT))
+    setup.memberFileEditorManagers[0].close(EditorCloseRequest.File(b, EditorClosePurpose.PROGRAM, moveFocus = true))
     // the order drops the record of b, as a trim by the files of another member does
-    setup.memberProject.workspace.service<WorkspaceEditorHistory>().remove(setup.memberProject, b)
+    setup.members[0].workspace.service<WorkspaceEditorHistory>().remove(setup.members[0], b)
     assertThat(memberHistory.getSelectedProvider(b)).isNotNull()
 
     workspaceManagerImpl(setup).loadState(Element("state").addContent(Element("leaf")
       .addContent(savedFileElement(a, memberKey = null))
       .addContent(savedFileElement(b, memberKey = memberKeyOf(setup)))))
-    assertThat(setup.hostManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
     memberHistory.getState()
 
     assertThat(memberHistory.getSelectedProvider(b)).isNotNull()
@@ -154,8 +154,8 @@ internal class WorkspaceEditorLayoutTest {
     val setup = fixture.get()
     val (a1, b, a2) = loadStateWithAMemberTabInTheMiddle(setup)
 
-    assertThat(setup.hostManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
-    assertThat(setup.memberManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.memberFileEditorManagers[0].restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
 
     assertLiveTabsInOneWindow(setup, a1, b, a2)
   }
@@ -165,10 +165,10 @@ internal class WorkspaceEditorLayoutTest {
     val setup = fixture.get()
     loadStateWithAMemberTabInTheMiddle(setup)
 
-    assertThat(setup.hostManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
-    assertThat(setup.memberManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.memberFileEditorManagers[0].restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
 
-    val tabs = setup.workspaceManager.windows.single().tabbedPane.tabs.tabs
+    val tabs = setup.workspaceFileEditorManager.windows.single().tabbedPane.tabs.tabs
     assertThat(tabs).hasSize(3)
     assertThat(tabs).allMatch { it.canBeDraggedOut() }
   }
@@ -176,17 +176,17 @@ internal class WorkspaceEditorLayoutTest {
   @Test
   fun windowOfOnlyMemberTabsIsCurrentAfterTheMemberRestore(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
-    val b = setup.createFile(setup.memberProject, "b.txt")
+    val b = setup.createFile(setup.members[0], "b.txt")
     workspaceManagerImpl(setup).loadState(Element("state").addContent(Element("leaf")
       .addContent(savedFileElement(b, memberKey = memberKeyOf(setup)))))
 
-    assertThat(setup.hostManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
-    assertThat(setup.memberManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.memberFileEditorManagers[0].restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
 
     // with no current window, the splitters show the empty state above the tabs
-    val window = setup.workspaceManager.windows.single()
+    val window = setup.workspaceFileEditorManager.windows.single()
     assertThat(window.composites().map { it.file }.toList()).containsExactly(b)
-    assertThat(setup.workspaceManager.mainSplitters?.currentWindow).isSameAs(window)
+    assertThat(setup.workspaceFileEditorManager.mainSplitters?.currentWindow).isSameAs(window)
   }
 
   @Test
@@ -194,13 +194,13 @@ internal class WorkspaceEditorLayoutTest {
     val setup = fixture.get()
     val (a1, b, a2) = loadStateWithAMemberTabInTheMiddle(setup)
 
-    val memberRestore = async { setup.memberManager.restoreTabs(requestFocus = false, isLazyComposite = false) }
+    val memberRestore = async { setup.memberFileEditorManagers[0].restoreTabs(requestFocus = false, isLazyComposite = false) }
     // the restore of the member starts and waits for the layout of the host
     repeat(100) { yield() }
     assertThat(memberRestore.isCompleted).isFalse()
-    assertThat(setup.hostManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
     // the restore of the host gave the tab of the member a live tab, so no tab is pending
-    assertThat(setup.workspaceManager.windows.single().pendingTabs).isEmpty()
+    assertThat(setup.workspaceFileEditorManager.windows.single().pendingTabs).isEmpty()
     assertThat(memberRestore.await()).isTrue()
 
     assertLiveTabsInOneWindow(setup, a1, b, a2)
@@ -210,12 +210,12 @@ internal class WorkspaceEditorLayoutTest {
   fun stateKeepsTheTabsOfAClosedMember(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val (a1, b, a2) = loadStateWithAMemberTabInTheMiddle(setup)
-    setup.hostManager.restoreTabs(requestFocus = false, isLazyComposite = false)
-    setup.memberManager.restoreTabs(requestFocus = false, isLazyComposite = false)
+    setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)
+    setup.memberFileEditorManagers[0].restoreTabs(requestFocus = false, isLazyComposite = false)
 
-    workspaceManagerImpl(setup).memberClosing(setup.memberProject)
+    workspaceManagerImpl(setup).memberClosing(setup.members[0])
 
-    val window = setup.workspaceManager.windows.single()
+    val window = setup.workspaceFileEditorManager.windows.single()
     assertThat(window.composites().map { it.file }.toList()).containsExactly(a1, a2)
     assertThat(window.pendingTabs.map { it.index }).containsExactly(1)
     assertSavedLeaf(setup, a1, b, a2)
@@ -225,11 +225,11 @@ internal class WorkspaceEditorLayoutTest {
   fun closedMemberTabsOpenAgain(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val (a1, b, a2) = loadStateWithAMemberTabInTheMiddle(setup)
-    setup.hostManager.restoreTabs(requestFocus = false, isLazyComposite = false)
-    setup.memberManager.restoreTabs(requestFocus = false, isLazyComposite = false)
-    workspaceManagerImpl(setup).memberClosing(setup.memberProject)
+    setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)
+    setup.memberFileEditorManagers[0].restoreTabs(requestFocus = false, isLazyComposite = false)
+    workspaceManagerImpl(setup).memberClosing(setup.members[0])
 
-    assertThat(setup.memberManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    assertThat(setup.memberFileEditorManagers[0].restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
 
     assertLiveTabsInOneWindow(setup, a1, b, a2)
   }
@@ -238,17 +238,17 @@ internal class WorkspaceEditorLayoutTest {
   fun emptyWindowGivesPendingTabsToTheCurrentWindow(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
     val a = setup.createFile(setup.hostProject, "a.txt")
-    val b = setup.createFile(setup.memberProject, "b.txt")
-    val hostComposite = setup.hostManager.open(EditorOpenRequest(a, EditorTabActivation.SELECT)) as EditorComposite
-    val leftWindow = setup.workspaceManager.windowOf(hostComposite)!!
+    val b = setup.createFile(setup.members[0], "b.txt")
+    val hostComposite = setup.hostFileEditorManager.open(EditorOpenRequest(a, EditorTabActivation.SELECT)) as EditorComposite
+    val leftWindow = setup.workspaceFileEditorManager.windowOf(hostComposite)!!
     val rightWindow = checkNotNull(leftWindow.split(orientation = JSplitPane.HORIZONTAL_SPLIT, forceSplit = true, virtualFile = null, focusNew = true))
-    setup.memberManager.open(EditorOpenRequest(b, EditorTabActivation.SELECT, place = rightWindow.tabPlace()))
+    setup.memberFileEditorManagers[0].open(EditorOpenRequest(b, EditorTabActivation.SELECT, place = rightWindow.tabPlace()))
     rightWindow.closeTabs(rightWindow.composites().filter { it.project === setup.hostProject }.toList(), EditorClosePurpose.PROGRAM)
     assertThat(rightWindow.composites().map { it.file }.toList()).containsExactly(b)
 
-    workspaceManagerImpl(setup).memberClosing(setup.memberProject)
+    workspaceManagerImpl(setup).memberClosing(setup.members[0])
 
-    assertThat(setup.workspaceManager.windows.toList()).containsExactly(leftWindow)
+    assertThat(setup.workspaceFileEditorManager.windows.toList()).containsExactly(leftWindow)
     val state = checkNotNull(workspaceManagerImpl(setup).getState())
     assertThat(state.getChild("splitter")).isNull()
     val fileElements = checkNotNull(state.getChild("leaf")).getChildren("file")
@@ -257,9 +257,9 @@ internal class WorkspaceEditorLayoutTest {
   }
 
   /** Loads a saved layout of one window with the tabs a1 of the host, b of the member and a2 of the host. */
-  private suspend fun loadStateWithAMemberTabInTheMiddle(setup: TwoProjectWorkspace): List<VirtualFile> {
+  private suspend fun loadStateWithAMemberTabInTheMiddle(setup: ProjectWorkspaceFixture): List<VirtualFile> {
     val a1 = setup.createFile(setup.hostProject, "a1.txt")
-    val b = setup.createFile(setup.memberProject, "b.txt")
+    val b = setup.createFile(setup.members[0], "b.txt")
     val a2 = setup.createFile(setup.hostProject, "a2.txt")
     workspaceManagerImpl(setup).loadState(Element("state").addContent(Element("leaf")
       .addContent(savedFileElement(a1, memberKey = null))
@@ -269,27 +269,27 @@ internal class WorkspaceEditorLayoutTest {
   }
 
   /** The one window holds the live tabs a1, b and a2 in this order, b of the member, and no pending tab. */
-  private fun assertLiveTabsInOneWindow(setup: TwoProjectWorkspace, a1: VirtualFile, b: VirtualFile, a2: VirtualFile) {
-    val window = setup.workspaceManager.windows.single()
+  private fun assertLiveTabsInOneWindow(setup: ProjectWorkspaceFixture, a1: VirtualFile, b: VirtualFile, a2: VirtualFile) {
+    val window = setup.workspaceFileEditorManager.windows.single()
     assertThat(window.composites().map { it.file }.toList()).containsExactly(a1, b, a2)
-    assertThat(window.composites().toList()[1].project).isSameAs(setup.memberProject)
+    assertThat(window.composites().toList()[1].project).isSameAs(setup.members[0])
     assertThat(window.pendingTabs).isEmpty()
-    assertThat(setup.memberManager.openFiles).containsExactly(b)
+    assertThat(setup.memberFileEditorManagers[0].openFiles).containsExactly(b)
     assertSavedLeaf(setup, a1, b, a2)
   }
 
-  private fun assertSavedLeaf(setup: TwoProjectWorkspace, vararg files: VirtualFile) {
+  private fun assertSavedLeaf(setup: ProjectWorkspaceFixture, vararg files: VirtualFile) {
     val leaf = checkNotNull(checkNotNull(workspaceManagerImpl(setup).getState()).getChild("leaf"))
     assertThat(leaf.getChildren("file").map { parseFileEntry(it, ideFingerprint()).url }).containsExactly(*files.map { it.url }.toTypedArray())
   }
 
-  private fun workspaceManagerImpl(setup: TwoProjectWorkspace): WorkspaceFileEditorManagerImpl {
-    return setup.workspaceManager as WorkspaceFileEditorManagerImpl
+  private fun workspaceManagerImpl(setup: ProjectWorkspaceFixture): WorkspaceFileEditorManagerImpl {
+    return setup.workspaceFileEditorManager as WorkspaceFileEditorManagerImpl
   }
 
   /** The key of the member project in the saved layout. */
-  private fun memberKeyOf(setup: TwoProjectWorkspace): String {
-    return FileUtil.toSystemIndependentName(checkNotNull(setup.memberProject.basePath))
+  private fun memberKeyOf(setup: ProjectWorkspaceFixture): String {
+    return FileUtil.toSystemIndependentName(checkNotNull(setup.members[0].basePath))
   }
 
   /** A saved `file` element of [file] with no editor state. */
@@ -302,14 +302,14 @@ internal class WorkspaceEditorLayoutTest {
   }
 
   /** Opens [file] through [manager] and gives the `file` element that the save of its window writes. */
-  private suspend fun writtenFileElement(setup: TwoProjectWorkspace, manager: FileEditorManagerImpl, file: VirtualFile): Element {
+  private suspend fun writtenFileElement(setup: ProjectWorkspaceFixture, manager: FileEditorManagerImpl, file: VirtualFile): Element {
     return writtenFileElement(setup, manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite)
   }
 
   /** Gives the `file` element of [composite] that the save of its window writes. */
-  private fun writtenFileElement(setup: TwoProjectWorkspace, composite: EditorComposite): Element {
+  private fun writtenFileElement(setup: ProjectWorkspaceFixture, composite: EditorComposite): Element {
     val file = composite.file
-    val window = setup.workspaceManager.windowOf(composite)!!
+    val window = setup.workspaceFileEditorManager.windowOf(composite)!!
     val leaf = Element("leaf")
     writeWindow(leaf, window, emptyMap())
     return leaf.getChildren("file").single { parseFileEntry(it, ideFingerprint()).url == file.url }
