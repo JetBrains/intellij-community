@@ -48,7 +48,7 @@ pub(crate) struct PartJar {
 pub(crate) struct Member {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub module: String,
-    /// The label of a library container. The assembly maps it to a JPS library through `bazel-targets.json`.
+    /// The label of a library container, or of one jar of it. The assembly maps it to its container, see `libraries`.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub library: String,
     /// The files of the library in execution-root form. The assembly writes one entry for each file, as `JarPackager`

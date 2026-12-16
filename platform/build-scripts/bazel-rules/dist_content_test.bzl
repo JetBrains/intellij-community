@@ -93,6 +93,10 @@ def _fake_packed_impl(ctx):
             library_jars = tuple(libraries),
             native_lib_dir = ctx.attr.native_lib_dir,
             native_trees = native_trees,
+            runtime_facts = struct(
+                modules = {member.module_name: {"dependencies": [{"library": library.label} for library in libraries]} if libraries else {}},
+                libraries = {library.label: [jar.basename for jar in library.jars] for library in libraries},
+            ),
         ),
     ]
 
@@ -123,6 +127,7 @@ def _fake_platform_jar_impl(ctx):
             member_jars = (),
             member_modules = (),
             library_jars = (),
+            runtime_facts = struct(modules = {}, libraries = {}),
         ),
     ]
 
@@ -227,11 +232,12 @@ def _platform_payload_test_impl(ctx):
     )
     asserts.equals(env, [packed.relative_path], payload.core_classpath_jar_names)
 
-    # What each packed jar merges, sorted by destination. The runtime module repository orders it by the platform jar rule.
+    # What each packed jar merges and the facts of its modules, sorted by destination. The runtime module repository
+    # orders it by the platform jar rule.
     asserts.equals(
         env,
         sorted([
-            struct(destination = info.relative_path, member_modules = info.member_modules, library_jars = info.library_jars)
+            struct(destination = info.relative_path, member_modules = info.member_modules, library_jars = info.library_jars, runtime_facts = info.runtime_facts)
             for info in [packed, nested, natives]
         ], key = lambda entry: entry.destination),
         payload.layout,
@@ -286,16 +292,24 @@ def _runtime_module_repository_test_impl(ctx):
     asserts.equals(env, [by_module["test.natives"], by_module["test.packed"], "lib/ext/nested.jar"], [jar["destination"] for jar in part["jars"]])
     asserts.equals(env, [{"module": "test.packed"}], [member for member in part["jars"][1]["members"] if "module" in member])
 
-    # The assembly reads the part, bazel-targets.json and the module facts, and writes the layout and the selected facts.
-    # The generator reads the layout, the selected facts and the core descriptor, and writes the two predeclared files.
+    # The facts of the part, written at analysis from the payload: the facts of every member module.
+    facts = [action for action in actions if action.mnemonic == "FileWrite" and action.outputs.to_list()[0].basename.endswith(".platform.runtime-facts.json")]
+    asserts.equals(env, 1, len(facts))
+    facts_content = json.decode(facts[0].content) if facts else {"modules": {}}
+    asserts.equals(env, ["test.natives", "test.packed"], sorted(facts_content["modules"]))
+
+    # The assembly reads the part and its facts, and writes the layout and the selected facts. The generator reads the
+    # layout, the selected facts and the core descriptor, and writes the two predeclared files.
     assemblies = [action for action in actions if action.mnemonic == "DistRuntimeLayout"]
     asserts.equals(env, 1, len(assemblies))
     layout = target[OutputGroupInfo].runtime_module_repository_layout.to_list()
     asserts.equals(env, 2, len(layout))
     if assemblies:
         asserts.true(env, "--part=" + parts[0].outputs.to_list()[0].path in assemblies[0].argv)
-        asserts.true(env, "--module-facts=" + ctx.file.module_facts.path in assemblies[0].argv)
-        asserts.true(env, ctx.file.module_facts in assemblies[0].inputs.to_list())
+        if facts:
+            facts_file = facts[0].outputs.to_list()[0]
+            asserts.true(env, "--facts=" + facts_file.path in assemblies[0].argv)
+            asserts.true(env, facts_file in assemblies[0].inputs.to_list())
         asserts.equals(env, layout, assemblies[0].outputs.to_list())
     generators = [action for action in actions if action.mnemonic == "DistRuntimeModuleRepository"]
     asserts.equals(env, 1, len(generators))
@@ -304,7 +318,8 @@ def _runtime_module_repository_test_impl(ctx):
         generator_inputs = generators[0].inputs.to_list()
         for file in layout + [ctx.file.core_descriptor]:
             asserts.true(env, file in generator_inputs, file.path)
-        asserts.false(env, ctx.file.module_facts in generator_inputs, "the generator reads only the selected facts")
+        for action in facts:
+            asserts.false(env, action.outputs.to_list()[0] in generator_inputs, "the generator reads only the selected facts")
         asserts.equals(env, [], [file.path for file in generator_inputs if file.is_directory])
         asserts.equals(env, generators[0].outputs.to_list(), target[DefaultInfo].files.to_list())
     return analysistest.end(env)
@@ -314,7 +329,6 @@ _runtime_module_repository_test = analysistest.make(
     attrs = {
         "payload": attr.label(mandatory = True, providers = [DistPlatformPayloadInfo]),
         "core_descriptor": attr.label(mandatory = True, allow_single_file = True),
-        "module_facts": attr.label(mandatory = True, allow_single_file = True),
     },
 )
 
@@ -939,7 +953,7 @@ def dist_content_test_suite(name):
 
     fixture = name + "_tool"
     _tool_fixture(name = fixture, tags = ["manual"])
-    repository_files = [name + "_repository_core.xml", name + "_repository_targets.json", name + "_repository_facts.json"]
+    repository_files = [name + "_repository_core.xml"]
     for file in repository_files:
         fixture_file(name = file + "_file", out = file, content = "{}\n", tags = ["manual"])
     repository = name + "_runtime_module_repository"
@@ -950,8 +964,6 @@ def dist_content_test_suite(name):
         core_descriptor = ":" + repository_files[0],
         first_jars = [],
         last_jars = ["ext/nested.jar"],
-        runtime_module_facts = ":" + repository_files[2],
-        bazel_targets_json = ":" + repository_files[1],
         tags = ["manual"],
     )
     tests.append(repository + "_test")
@@ -960,7 +972,6 @@ def dist_content_test_suite(name):
         target_under_test = ":" + repository,
         payload = ":" + payload,
         core_descriptor = ":" + repository_files[0],
-        module_facts = ":" + repository_files[2],
     )
 
     # The platform jar rule refuses a named jar that the payload does not pack, and a library-only jar outside `last_jars`.
@@ -976,8 +987,6 @@ def dist_content_test_suite(name):
             core_descriptor = ":" + repository_files[0],
             first_jars = first_jars,
             last_jars = last_jars,
-            runtime_module_facts = ":" + repository_files[2],
-            bazel_targets_json = ":" + repository_files[1],
             tags = ["manual"],
         )
         tests.append(failing_repository + "_test")

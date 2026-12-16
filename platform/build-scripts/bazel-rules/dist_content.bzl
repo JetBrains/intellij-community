@@ -33,9 +33,10 @@ DistPlatformPayloadInfo = provider(
 
         A packed jar is on the core classpath when it is a direct child of `lib/` and `module_system_loaded` does not
         name it. The plan generator checks this rule against the rule of the production build.""",
-        "layout": """list of struct(destination, member_modules, library_jars), sorted by destination: what each packed
-        jar merges, in merge order, as `ContentModuleJarInfo` and `DistPlatformJarInfo` state it. The runtime module
-        repository reads it as the layout of the core plugin.""",
+        "layout": """list of struct(destination, member_modules, library_jars, runtime_facts), sorted by destination:
+        what each packed jar merges, in merge order, and the runtime module facts of its modules, as
+        `ContentModuleJarInfo` and `DistPlatformJarInfo` state them. The runtime module repository reads it as the
+        layout of the core plugin.""",
     },
 )
 
@@ -88,7 +89,7 @@ def _dist_platform_payload_impl(ctx):
             native_lib_dir = native_lib_dir,
             core_classpath = core_classpath,
         ))
-        layout.append(struct(destination = info.relative_path, member_modules = info.member_modules, library_jars = info.library_jars))
+        layout.append(struct(destination = info.relative_path, member_modules = info.member_modules, library_jars = info.library_jars, runtime_facts = info.runtime_facts))
 
     packed = depset(packed_jars)
 

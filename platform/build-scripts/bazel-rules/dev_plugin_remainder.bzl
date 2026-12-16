@@ -14,6 +14,7 @@ load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
 load(":java_glob.bzl", "executable_destinations")
 load(":native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "library_overlay_aspect", "library_overlays", "native_files_signing_for", "sign_library_jar")
+load(":runtime_module_facts.bzl", "ij_plugin_mode_reach_aspect", "merge_runtime_facts", "runtime_facts", "runtime_facts_file")
 
 def _graph_info_init(**_kwargs):
     fail("DevPluginGraphInfo must come from dev_plugin_file_graph")
@@ -85,6 +86,8 @@ DevPluginArtifactCatalogueInfo = provider(
         "overlays": """List of the overlay Files of the library jars of `artifacts`, empty without signing. The catalogue
         names the overlay of each jar, and every packing action reads them.""",
         "libraries": "Dictionary from stable library IDs to the ordered member artifact IDs the rule expanded from the container.",
+        "runtime_facts": """struct(modules, libraries): the runtime module facts of every module of `artifact_inputs`, see
+        `runtime_facts`. The plan places the modules when it runs, so the facts cover every candidate.""",
     },
 )
 
@@ -452,6 +455,7 @@ _CompiledArtifactInputsInfo = provider(
         "libraries": "The resolved libraries dictionary: one library container target per library ID.",
         "overlays": """Dictionary from the path of a library jar of `archives` and `libraries` to the overlay File of its
         signed native entries. Empty without signing. The checks of the overlays are validation outputs of this target.""",
+        "module_targets": "The module targets of the module jars that `inputs` names by their output file.",
     },
 )
 
@@ -479,6 +483,7 @@ def _compiled_artifact_inputs_impl(ctx):
             archives = ctx.attr.archive_inputs,
             libraries = ctx.attr.libraries,
             overlays = overlays,
+            module_targets = ctx.attr.module_targets,
         ),
         OutputGroupInfo(_validation = depset(checks)),
     ]
@@ -488,7 +493,12 @@ _compiled_artifact_inputs = rule(
     # A rule transition: a Starlark transition on a label-keyed dict attribute crashes Bazel 9.1.
     cfg = _module_transition,
     attrs = {
-        "artifact_inputs": attr.label_keyed_string_dict(allow_files = True),
+        "artifact_inputs": attr.label_keyed_string_dict(allow_files = True, aspects = [ij_plugin_mode_reach_aspect]),
+        "module_targets": attr.label_list(
+            aspects = [ij_plugin_mode_reach_aspect],
+            doc = """The module target of each module jar that `artifact_inputs` names by its output file `<target>.jar`.
+An aspect reaches a target and not its output file, so the runtime module facts of such a module come from here.""",
+        ),
         "archive_inputs": attr.label_keyed_string_dict(
             allow_files = [".jar"],
             doc = """The library jars the plan names jar by jar, mapped to stable artifact IDs. They are in the neutral
@@ -662,6 +672,7 @@ def _dev_plugin_artifact_catalogue_impl(ctx):
             artifacts = artifacts,
             libraries = libraries,
             overlays = [overlays[file.path] for file in artifacts.values() if file.path in overlays],
+            runtime_facts = runtime_facts(list(compiled.inputs.keys()) + compiled.module_targets, "artifact_inputs", skip_others = True),
         ),
         DistContentInfo(module_jars = depset(content_module_jars), library_jars = depset(content_library_jars)),
     ]
@@ -698,9 +709,18 @@ def dev_plugin_artifact_catalogue(name, artifact_inputs = {}, archive_inputs = {
     """
     compiled_inputs = name + "_compiled_inputs"
     compiled_attrs = {"testonly": kwargs["testonly"]} if "testonly" in kwargs else {}
+
+    # A module jar named by its output file: the implicit output `<target>.jar` of the module target. Its artifact ID is
+    # the module name, which holds neither `/` nor `:`, unlike the ID of a library jar.
+    module_targets = [
+        label.removesuffix(".jar")
+        for label, identifier in artifact_inputs.items()
+        if label.endswith(".jar") and "/" not in identifier and ":" not in identifier
+    ]
     _compiled_artifact_inputs(
         name = compiled_inputs,
         artifact_inputs = artifact_inputs,
+        module_targets = module_targets,
         archive_inputs = archive_inputs,
         libraries = libraries,
         tags = ["manual"],
@@ -883,10 +903,12 @@ def _dev_plugin_remainder_from_plan_impl(ctx):
     catalogue_content = artifact_catalogue[DistContentInfo]
     reused_member_jars = []
     reused_library_jars = []
+    facts = [binding.runtime_facts]
     for target in ctx.attr.independent_artifacts:
         info = target[ContentModuleJarInfo]
         reused_member_jars.extend(info.member_jars)
         reused_library_jars.extend(info.library_jars)
+        facts.append(info.runtime_facts)
     content = DistContentInfo(
         module_jars = depset(reused_member_jars, transitive = [catalogue_content.module_jars]),
         library_jars = depset(reused_library_jars, transitive = [catalogue_content.library_jars]),
@@ -974,6 +996,7 @@ def _dev_plugin_remainder_from_plan_impl(ctx):
     return _remainder_providers(ctx, ctx.attr.graph, placed, metadata, assets, classpath_descriptor, independent_artifacts, content, refused_modules, descriptor_target[DistPluginDescriptorInfo], neutral_part) + [
         DistRuntimeLayoutInfo(
             part = runtime_layout,
+            facts = runtime_facts_file(ctx, ctx.label.name, merge_runtime_facts(ctx.label, facts)),
             descriptor = classpath_descriptor,
             descriptor_module = descriptor_target[DistPluginDescriptorInfo].plugin_main_module,
         ),

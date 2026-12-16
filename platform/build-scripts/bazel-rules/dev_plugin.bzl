@@ -29,6 +29,7 @@ load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_ATTRS", "DIST_STAMP_CLASS_
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
 load(":java_glob.bzl", "executable_destinations")
 load(":native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "library_overlay_aspect", "library_overlays", "native_files_signing_for", "sign_library_jar")
+load(":runtime_module_facts.bzl", "ij_plugin_mode_reach_aspect", "merge_runtime_facts", "runtime_facts", "runtime_facts_file")
 
 DistRuntimeLayoutInfo = provider(
     doc = """The layout part of one plugin component: which modules and libraries each of its jars merges.
@@ -38,6 +39,7 @@ DistRuntimeLayoutInfo = provider(
     from its resolved plan file.""",
     fields = {
         "part": "The part `File`, in the part format of `runtime-layout`.",
+        "facts": "The facts `File` of the member modules of the part, see `runtime_facts_file`.",
         "descriptor": "The classpath descriptor whose `<content>` order the part follows. The part names it by its path.",
         "descriptor_module": "The JPS module whose resources hold the descriptor, the module the part names the plugin by.",
     },
@@ -58,6 +60,8 @@ DevPluginInputsInfo = provider(
         refuses it.""",
         "library_overlays": """dict of the path of a library jar to the overlay `File` of its signed native entries. Empty
         without signing. The checks of the overlays are validation outputs of the inputs target.""",
+        "runtime_facts": """struct(modules, libraries): the runtime module facts of `modules` and of the modules of each
+        reused content module jar, see `runtime_facts`. A test-only module states only a jar, so it has none.""",
     },
 )
 
@@ -163,6 +167,7 @@ def _dev_plugin_inputs_impl(ctx):
     content_module_jars = list(module_jars.values())
     content_library_jars = list(libraries.values())
     content_jars = {}
+    facts = [runtime_facts(ctx.attr.modules.keys(), "modules")]
     for target in ctx.attr.content_module_jars:
         info = target[ContentModuleJarInfo]
         jar = info.jar
@@ -174,6 +179,7 @@ def _dev_plugin_inputs_impl(ctx):
         content_jars[info.module_name] = struct(jar = jar, metadata = metadata, member_modules = info.member_modules, library_jars = info.library_jars)
         content_module_jars.extend(info.member_jars)
         content_library_jars.extend(info.library_jars)
+        facts.append(info.runtime_facts)
 
     files = {}
     for target, token in ctx.attr.file_targets.items():
@@ -206,6 +212,7 @@ def _dev_plugin_inputs_impl(ctx):
             content = DistContentInfo(module_jars = depset(content_module_jars), library_jars = depset(content_library_jars)),
             packed_jars = packed_jars,
             library_overlays = overlays,
+            runtime_facts = merge_runtime_facts(ctx.label, facts),
         ),
         OutputGroupInfo(_validation = depset(checks)),
     ]
@@ -218,6 +225,7 @@ _dev_plugin_inputs = rule(
         "modules": attr.label_keyed_string_dict(
             doc = "Every module a jar merges, valued by its JPS module name.",
             providers = [_KtJvmInfo],
+            aspects = [ij_plugin_mode_reach_aspect],
         ),
         "test_module_jars": attr.label_keyed_string_dict(
             doc = """The test jar of every test-only module a jar merges, valued by its JPS module name.
@@ -589,6 +597,7 @@ def _dev_plugin_impl(ctx):
     )
 
     # Written at analysis, and built only when a runtime module repository asks for it.
+    facts_file = runtime_facts_file(ctx, ctx.label.name, inputs.runtime_facts)
     runtime_layout = ctx.actions.declare_file(ctx.label.name + ".runtime-layout.json")
     ctx.actions.write(runtime_layout, json.encode({
         "descriptorModule": main_module,
@@ -607,7 +616,7 @@ def _dev_plugin_impl(ctx):
     placement = DistPlacementInfo(files = placed_files, trees = placed_trees, executables = executables)
     return [
         DefaultInfo(files = depset([manifest, classpath]), runfiles = ctx.runfiles(transitive_files = payload)),
-        DistRuntimeLayoutInfo(part = runtime_layout, descriptor = classpath_descriptor, descriptor_module = main_module),
+        DistRuntimeLayoutInfo(part = runtime_layout, facts = facts_file, descriptor = classpath_descriptor, descriptor_module = main_module),
         # The raw content, published beside the packed component: `dist_plugin_content` unions it per product for
         # the reference that lays the plugin out without packing it.
         inputs.content,

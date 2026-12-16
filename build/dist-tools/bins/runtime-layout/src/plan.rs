@@ -6,8 +6,8 @@ use anyhow::bail;
 use planfile::contract::{AssetKind, Catalogue};
 use planfile::{PlanFile, SourceKind};
 
+use crate::libraries::apparent_label;
 use crate::part::{Member, PLUGIN_ORDER, Part, PartJar};
-use crate::targets::apparent_label;
 
 /// Derives the part of a complex plugin from its resolved plan file and its input catalogue.
 ///

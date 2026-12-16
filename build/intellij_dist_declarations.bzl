@@ -618,8 +618,6 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             last_jars = order.last,
             plugins = ":" + repository + "_parts",
             ide_properties = [":%s_product_files/idea.properties" % name],
-            runtime_module_facts = tables.runtime_module_facts,
-            bazel_targets_json = tables.bazel_targets_json,
             tags = ["manual"],
             **frontend_attrs
         )

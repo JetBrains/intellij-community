@@ -4,15 +4,15 @@
 //! `RuntimeModuleRepositoryLayout` of `RuntimeModuleRepositoryMain`. It lists the files of each plugin of a
 //! distribution, in the order in which `JarPackager` reports them.
 //!
-//! Each producer of plugin jars states what its jars merge in a part file. The assembly joins the parts, maps each
-//! library container to its library in the project model, and derives the order of the entries:
+//! Each producer of plugin jars states what its jars merge in a part file, and the runtime module facts of its modules
+//! in a facts file. The assembly joins the parts, gives each library container its runtime module, folds a library into
+//! the module that alone depends on it, and derives the order of the entries. It also writes the module facts of the
+//! layout to `--selected-facts`, see `facts` and `libraries`:
 //!
 //! ```text
-//! runtime-layout --part=<file>... [--frontend-only-part=<file>...] --bazel-targets=<file> --output=<file> \
-//!   [--module-facts=<file> --selected-facts=<file>]
+//! runtime-layout --part=<file>... [--frontend-only-part=<file>...] --facts=<file>... --output=<file> \
+//!   --selected-facts=<file>
 //! ```
-//!
-//! With `--module-facts`, the assembly also writes the module facts of the layout to `--selected-facts`, see `facts`.
 //!
 //! A complex plugin states no jar at analysis time. Its part is derived from the resolved plan file and the input
 //! catalogue of its chain:
@@ -29,9 +29,9 @@
 mod assemble;
 mod descriptor;
 mod facts;
+mod libraries;
 mod part;
 mod plan;
-mod targets;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -64,18 +64,14 @@ fn run_assemble(args: Vec<OsString>) -> anyhow::Result<()> {
     let mut options = cli::parse(args)?;
     let part_files = values(&mut options, "--part")?;
     let frontend_only_files = values(&mut options, "--frontend-only-part")?;
-    let bazel_targets = options.require("--bazel-targets")?;
+    let facts_files = values(&mut options, "--facts")?;
     let output = options.require("--output")?;
-    let module_facts = options.take("--module-facts")?;
-    let selected_facts = options.take("--selected-facts")?;
+    let selected_facts = options.require("--selected-facts")?;
     options.finish()?;
     if part_files.is_empty() {
         bail!("--part is required");
     }
-    if module_facts.is_some() != selected_facts.is_some() {
-        bail!("--module-facts and --selected-facts go together");
-    }
-    let libraries = targets::read_library_index(Path::new(&bazel_targets))?;
+    let facts = facts::read_facts(&facts_files)?;
     let mut parts = Vec::with_capacity(part_files.len() + frontend_only_files.len());
     for (files, frontend_only) in [(part_files.as_slice(), false), (frontend_only_files.as_slice(), true)] {
         for file in files {
@@ -91,12 +87,13 @@ fn run_assemble(args: Vec<OsString>) -> anyhow::Result<()> {
             parts.push(assembled);
         }
     }
-    let result = assemble(&parts, &libraries)?;
-    write_json(Path::new(&output), &result, true)?;
-    if let (Some(module_facts), Some(selected_facts)) = (module_facts, selected_facts) {
-        let table = facts::read_facts(Path::new(&module_facts))?;
-        write_json(Path::new(&selected_facts), &facts::select_facts(&table, &result)?, true)?;
-    }
+    let assembly = assemble(&parts, &facts)?;
+    write_json(Path::new(&output), &assembly.layout, true)?;
+    write_json(
+        Path::new(&selected_facts),
+        &facts::select_facts(&facts, &assembly.layout, &assembly.folded)?,
+        true,
+    )?;
     Ok(())
 }
 

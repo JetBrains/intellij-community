@@ -40,6 +40,7 @@ load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//build:host_platforms.bzl", "HOST_PLATFORMS")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "add_signing_arguments", "check_native_files_signatures", "library_overlay_aspect", "library_overlays", "native_files_signing_for")
+load(":runtime_module_facts.bzl", "ij_plugin_mode_reach_aspect", "runtime_facts")
 
 ContentModuleJarInfo = provider(
     doc = """A packed `lib/<module>.jar` of the platform distribution, and what went into it.
@@ -78,6 +79,7 @@ ContentModuleJarInfo = provider(
         "native_lib_dir": "string: the `lib/` subdirectory that receives the native tree, empty without natives.",
         "native_trees": """dict of string to struct(tree, metadata): the native tree of each `HOST_PLATFORMS` token, with
         the metadata of the action that wrote it. Empty without natives.""",
+        "runtime_facts": "struct(modules, libraries): the runtime module facts of the merged modules, see `runtime_facts`.",
     },
 )
 
@@ -512,6 +514,7 @@ def _content_module_jar_impl(ctx):
             library_jars = tuple(library_entries),
             native_lib_dir = natives.lib_dir if natives else "",
             native_trees = native_trees,
+            runtime_facts = runtime_facts(merged_targets, "module"),
         ),
     ]
 
@@ -535,14 +538,17 @@ A label rather than a name, so the jar's name, its own output and the significan
 attribute. `KtJvmInfo.module_name` is what carries the name, which both the JPS and the `kt_jvm_library` backend set.""",
             mandatory = True,
             providers = [_KtJvmInfo],
+            aspects = [ij_plugin_mode_reach_aspect],
         ),
         "modules_before": attr.label_list(
             doc = "Modules whose output is merged before the owner's own, in merge order.",
             providers = [_KtJvmInfo],
+            aspects = [ij_plugin_mode_reach_aspect],
         ),
         "modules_after": attr.label_list(
             doc = "Modules whose output is merged after the owner's own, in merge order.",
             providers = [_KtJvmInfo],
+            aspects = [ij_plugin_mode_reach_aspect],
         ),
         "libraries": attr.label_list(
             doc = """Libraries merged into the jar, in merge order.
@@ -632,6 +638,7 @@ DistPlatformJarInfo = provider(
         "member_jars": "tuple of File: the own jar of every merged module.",
         "member_modules": "tuple of string: the same members by JPS module name.",
         "library_jars": "tuple of struct(label, jars): the merged libraries, one entry per container.",
+        "runtime_facts": "struct(modules, libraries): the runtime module facts of the merged modules, see `runtime_facts`.",
     },
 )
 
@@ -688,6 +695,7 @@ def _dist_platform_jar_impl(ctx):
             member_jars = tuple([member.jar for member in members]),
             member_modules = tuple([member.name for member in members]),
             library_jars = tuple(libraries),
+            runtime_facts = runtime_facts(ctx.attr.modules, "modules"),
         ),
     ]
 
@@ -701,7 +709,7 @@ stamped application info.""",
     implementation = _dist_platform_jar_impl,
     attrs = {
         "relative_output_file": attr.string(mandatory = True),
-        "modules": attr.label_list(providers = [_KtJvmInfo], doc = "The merged modules. Empty for a library-only jar."),
+        "modules": attr.label_list(providers = [_KtJvmInfo], aspects = [ij_plugin_mode_reach_aspect], doc = "The merged modules. Empty for a library-only jar."),
         "libraries": attr.label_list(providers = [[JavaInfo]], cfg = _jvm_platform_transition, aspects = [library_overlay_aspect]),
         "patches": attr.label_keyed_string_dict(
             allow_files = True,

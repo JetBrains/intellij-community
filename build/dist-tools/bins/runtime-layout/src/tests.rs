@@ -1,29 +1,36 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 use tempfile::TempDir;
 use testkit::Run;
 
 use crate::assemble::{AssembledPart, Layout, PluginLayout, assemble};
 use crate::descriptor::ContentModule;
+use crate::facts::RuntimeFacts;
+use crate::libraries::{Libraries, PlacedLibrary, apparent_label, fold_owners, library_id};
 use crate::part::{LAYOUT_ORDER, Member, PLUGIN_ORDER, Part, PartJar};
 use crate::run;
-use crate::targets::{JpsLibrary, LibraryIndex, MODULE_LIBRARY_KIND, PROJECT_LIBRARY_KIND, apparent_label, read_library_index};
 
-const TEST_TARGETS: &str = r#"{
+/// `p.main` depends on the library `a` and on `b`, which only it names. `p.other` depends on `shared`, whose jar the
+/// libraries `shared1` and `shared2` hold too.
+const TEST_FACTS: &str = r#"{
   "modules": {
-    "p.main": {"productionTargets": ["//p:main"], "moduleLibraries": {"b": {"target": "@lib//:p-main-b", "jars": ["external/lib+/b.jar"], "jarTargets": ["@lib//:b/b-1.0.jar"]}}},
-    "p.other": {"productionTargets": [], "moduleLibraries": {"shared": {"target": "@lib//:p-other-shared", "jars": ["external/lib+/shared.jar"], "jarTargets": ["@lib//:shared.jar"]}}}
+    "p.main": {"dependencies": [{"library": "@@lib+//:a"}, {"library": "@@lib+//:p-main-b"}, {"module": "p.other"}]},
+    "p.other": {"dependencies": [{"library": "@@lib+//:p-other-shared"}, {"library": "@@lib+//:a"}]},
+    "intellij.idea.customization": {"dependencies": [{"module": "b", "contentModule": true}, {"library": "@@lib+//:alpha"}]},
+    "intellij.platform.util": {"dependencies": [{"library": "@@lib+//:alpha"}]},
+    "p.content": {}
   },
-  "projectLibraries": {
-    "a": {"target": "@lib//:a", "jars": ["external/lib+/a1.jar", "external/lib+/a2.jar"], "jarTargets": ["@lib//:a/a1.jar", "@lib//:a/a2.jar"]},
-    "alpha": {"target": "@lib//:alpha", "jars": ["external/lib+/alpha.jar"], "jarTargets": ["@lib//:alpha.jar"]},
-    "zeta": {"target": "@lib//libs/zeta:zeta", "jars": ["external/lib+/zeta.jar"], "jarTargets": ["@lib//libs/zeta:zeta.jar"]},
-    "shared1": {"target": "@lib//:shared1", "jars": ["external/lib+/shared.jar"], "jarTargets": ["@lib//:shared.jar"]},
-    "shared2": {"target": "@lib//:shared2", "jars": ["external/lib+/shared.jar"], "jarTargets": ["@lib//:shared.jar"]}
-  },
-  "pluginDistributionTargets": {}
+  "libraries": {
+    "@@lib+//:a": ["a1.jar", "a2.jar"],
+    "@@lib+//:alpha": ["alpha.jar"],
+    "@@lib+//:p-main-b": ["b-1.0.jar"],
+    "@@lib+//:p-other-shared": ["shared.jar"],
+    "@@lib+//:shared1": ["shared.jar"],
+    "@@lib+//:shared2": ["shared.jar"]
+  }
 }"#;
 
 const TEST_PLAN: &str = r#"{
@@ -86,9 +93,8 @@ impl Files {
     }
 }
 
-fn test_index() -> LibraryIndex {
-    let files = Files::new();
-    read_library_index(Path::new(&files.write("bazel-targets.json", TEST_TARGETS))).unwrap()
+fn test_facts() -> RuntimeFacts {
+    serde_json::from_str(TEST_FACTS).unwrap()
 }
 
 fn modules(names: &[&str]) -> Vec<Member> {
@@ -173,9 +179,10 @@ fn assemble_one(part: Part, content: Vec<ContentModule>) -> Layout {
             content,
             ..AssembledPart::default()
         }],
-        &test_index(),
+        &test_facts(),
     )
     .unwrap()
+    .layout
 }
 
 /// The jars of `intellij.dev` as `dev_plugin` states them: its own jars in plan order, then the reused content module
@@ -324,11 +331,11 @@ fn plugin_jars_keep_plan_order() {
         "module:p.reused@modules/p.reused.jar",
         "module:p.main@p.jar",
         "module:p.other@p.jar",
-        "projectLibrary:a@p.jar!a1.jar",
-        "projectLibrary:a@p.jar!a2.jar",
+        "projectLibrary:lib.a@p.jar!a1.jar",
+        "projectLibrary:lib.a@p.jar!a2.jar",
         "moduleLibrary:p.main@b.jar!b.jar",
-        "projectLibrary:zeta@zeta.jar",
-        "projectLibrary:alpha@alpha.jar!alpha.jar",
+        "projectLibrary:lib.libs.zeta.zeta@zeta.jar",
+        "projectLibrary:lib.alpha@alpha.jar!alpha.jar",
     ];
     assert_eq!(actual, expected);
 }
@@ -352,7 +359,7 @@ fn layout_order_and_frontend_only_plugins() {
         vec![jar("lib/frontend.jar", modules(&["intellij.frontend.split.customization"]))],
     );
     let parts = [in_part_order(platform.clone(), false), in_part_order(frontend, true)];
-    let result = assemble(&parts, &test_index()).unwrap();
+    let result = assemble(&parts, &test_facts()).unwrap().layout;
     assert_eq!(
         entry_modules(&result.plugins[0]),
         [
@@ -369,65 +376,125 @@ fn layout_order_and_frontend_only_plugins() {
     assert_eq!(frontend_plugin.entries[0].relative_output_file.as_deref(), Some("frontend.jar"));
 
     let duplicate = [in_part_order(platform.clone(), false), in_part_order(platform, false)];
-    let error = assemble(&duplicate, &test_index()).unwrap_err();
+    let Err(error) = assemble(&duplicate, &test_facts()) else {
+        panic!("a duplicate plugin was accepted");
+    };
     assert!(error.to_string().contains("two parts"), "a duplicate plugin was accepted: {error}");
 }
 
 #[test]
 fn library_resolution() {
-    let index = test_index();
-    let project = |name: &str| JpsLibrary::new(PROJECT_LIBRARY_KIND, name);
-    let module = |name: &str| JpsLibrary::new(MODULE_LIBRARY_KIND, name);
-    let cases: [(Member, &[&str], JpsLibrary); 9] = [
-        (library("@lib//:a", &[]), &[], project("a")),
-        (library("@@lib+//:a", &[]), &[], project("a")),
-        (library("@@lib+//libs/zeta:zeta", &[]), &[], project("zeta")),
-        (library("@lib//:p-main-b", &[]), &[], module("p.main")),
+    let facts = test_facts();
+    let libraries = Libraries::new(&facts).unwrap();
+    let cases: [(Member, &[&str], &str); 6] = [
+        (library("@lib//:a", &[]), &[], "@lib//:a"),
+        (library("@@lib+//:a", &[]), &[], "@lib//:a"),
+        (library("@lib//:a/a2.jar", &["external/lib+/a2.jar"]), &["p.main"], "@lib//:a"),
         (
-            library("@@lib+//:b/b-1.0.jar", &["bazel-out/bin/external/lib+/b/b-1.0.jar"]),
-            &[],
-            module("p.main"),
-        ),
-        (library("@lib//:a/a2.jar", &["external/lib+/a2.jar"]), &[], project("a")),
-        (
-            library("//unknown:label", &["external/lib+/a1.jar", "external/lib+/a2.jar"]),
-            &[],
-            project("a"),
-        ),
-        (library("@lib//:shared.jar", &[]), &["p.main", "p.other"], module("p.other")),
-        (
-            library("//unknown:label", &["external/lib+/shared.jar"]),
+            library("@lib//:shared.jar", &["external/lib+/shared.jar"]),
             &["p.other"],
-            module("p.other"),
+            "@lib//:p-other-shared",
+        ),
+        // No module of the part depends on a container of the jar, so the label is a library of its own.
+        (
+            library("@lib//:a/a2.jar", &["external/lib+/a2.jar"]),
+            &["p.unrelated"],
+            "@lib//:a/a2.jar",
+        ),
+        (
+            library("//unknown:label", &["external/lib+/other.jar"]),
+            &["p.main"],
+            "//unknown:label",
         ),
     ];
-    for (member, jar_modules, expected) in cases {
-        match index.resolve(&member, jar_modules) {
-            Ok(library) => assert_eq!(library, expected, "{member:?}"),
+    for (member, part_modules, expected) in cases {
+        match libraries.resolve(&member, part_modules) {
+            Ok(label) => assert_eq!(label, expected, "{member:?}"),
             Err(error) => panic!("resolve({member:?}) failed: {error:#}"),
         }
     }
-    for (member, message) in [
-        (library("//unknown:label", &[]), "states no jar"),
-        (library("@lib//libs/zeta", &[]), "does not name its target"),
-        (library("//unknown:label", &["external/lib+/other.jar"]), "neither is its jar"),
-        (library("//unknown:label", &["external/lib+/shared.jar"]), "belongs to 3 libraries"),
-        (library("@lib//:shared.jar", &[]), "and 0 of them are module libraries"),
-        (
-            library("//unknown:label", &["external/lib+/a1.jar", "external/lib+/alpha.jar"]),
-            "different libraries",
-        ),
-    ] {
-        let error = index.resolve(&member, &["p.main"]).unwrap_err();
-        assert!(
-            format!("{error:#}").contains(message),
-            "resolve({member:?}) error = {error:#}, expected {message:?}"
-        );
-    }
-    let error = index.resolve(&library("@lib//:shared.jar", &[]), &["p.main"]).unwrap_err();
+    let error = libraries.resolve(&library("@lib//libs/zeta", &[]), &[]).unwrap_err();
+    assert!(format!("{error:#}").contains("does not name its target"), "{error:#}");
+
+    let mut ambiguous = test_facts();
+    ambiguous
+        .modules
+        .get_mut("p.main")
+        .unwrap()
+        .dependencies
+        .push(serde_json::from_str(r#"{"library": "@@lib+//:shared1"}"#).unwrap());
+    let libraries = Libraries::new(&ambiguous).unwrap();
+    let error = libraries
+        .resolve(&library("@lib//:shared.jar", &["external/lib+/shared.jar"]), &["p.main", "p.other"])
+        .unwrap_err();
     assert_eq!(
         error.to_string(),
-        "the jar @lib//:shared.jar belongs to 3 libraries of bazel-targets.json, and 0 of them are module libraries of the modules of its jar"
+        "the jar @lib//:shared.jar belongs to 3 libraries, and 2 of them are dependencies of the modules of its part"
+    );
+}
+
+#[test]
+fn library_ids_come_from_labels() {
+    for (label, expected) in [
+        ("@@lib+//:kotlin-stdlib", "lib.kotlin-stdlib"),
+        ("@@//plugins/webp/lib:webp-libwebp", "_main.plugins.webp.lib.webp-libwebp"),
+        ("@@community+//platform/x:y", "community.platform.x.y"),
+        (
+            "@ultimate_lib//:org.apache.maven/maven-model-3.9.11.jar",
+            "ultimate_lib.org.apache.maven.maven-model-3.9.11.jar",
+        ),
+    ] {
+        assert_eq!(library_id(label).unwrap(), expected, "{label}");
+    }
+}
+
+/// A library folds into its only dependent when the layout places it with that module: in a jar of the module, or in a
+/// library-only jar in `lib/` itself or beside a jar of the module.
+#[test]
+fn libraries_fold_into_their_only_dependent() {
+    let part = plugin_part(
+        "p.main",
+        "plugins/p",
+        vec![
+            jar("lib/p.jar", modules(&["p.main"])),
+            jar("lib/b.jar", vec![]),
+            jar("lib/modules/p.other.jar", modules(&["p.other"])),
+            jar("lib/modules/shared.jar", vec![]),
+            jar("lib/jps/a.jar", vec![]),
+            jar("lib/x.jar", modules(&["p.x"])),
+        ],
+    );
+    let placed = |destination: &'static str, label: &'static str| PlacedLibrary {
+        part: &part,
+        destination,
+        label,
+    };
+    let dependents = BTreeMap::from([
+        ("@lib//:in-jar".to_owned(), BTreeSet::from(["p.main".to_owned()])),
+        ("@lib//:in-lib".to_owned(), BTreeSet::from(["p.other".to_owned()])),
+        ("@lib//:beside".to_owned(), BTreeSet::from(["p.other".to_owned()])),
+        ("@lib//:subdirectory".to_owned(), BTreeSet::from(["p.main".to_owned()])),
+        ("@lib//:other-jar".to_owned(), BTreeSet::from(["p.main".to_owned()])),
+        ("@lib//:two".to_owned(), BTreeSet::from(["p.main".to_owned(), "p.other".to_owned()])),
+    ]);
+    let owners = fold_owners(
+        &[
+            placed("lib/p.jar", "@lib//:in-jar"),
+            placed("lib/b.jar", "@lib//:in-lib"),
+            placed("lib/modules/shared.jar", "@lib//:beside"),
+            placed("lib/jps/a.jar", "@lib//:subdirectory"),
+            placed("lib/x.jar", "@lib//:other-jar"),
+            placed("lib/p.jar", "@lib//:two"),
+        ],
+        &dependents,
+    );
+    assert_eq!(
+        owners,
+        BTreeMap::from([
+            ("@lib//:in-jar".to_owned(), "p.main".to_owned()),
+            ("@lib//:in-lib".to_owned(), "p.other".to_owned()),
+            ("@lib//:beside".to_owned(), "p.other".to_owned()),
+        ])
     );
 }
 
@@ -460,26 +527,6 @@ fn apparent_label_spells_the_bazel_targets_form() {
     }
 }
 
-/// The converter writes every field that the tool reads, and never `null`. A file with another shape fails.
-#[test]
-fn bazel_targets_json_must_have_the_converter_shape() {
-    let files = Files::new();
-    for (targets, message) in [
-        (
-            r#"{"modules": {}, "projectLibraries": {"a": {"target": null, "jars": [], "jarTargets": []}}}"#,
-            "invalid type: null, expected a string",
-        ),
-        (
-            r#"{"modules": {}, "projectLibraries": {"a": {"target": "@lib//:a", "jars": []}}}"#,
-            "missing field `jarTargets`",
-        ),
-        (r#"{"projectLibraries": {}}"#, "missing field `modules`"),
-    ] {
-        let error = read_library_index(Path::new(&files.write("bazel-targets.json", targets))).unwrap_err();
-        assert!(format!("{error:#}").contains(message), "{targets}: {error:#}");
-    }
-}
-
 fn run_tool(args: &[String]) -> Run {
     testkit::run_tool(run, args)
 }
@@ -502,13 +549,14 @@ fn assemble_command() {
         "platform.json",
         r#"{"descriptorModule":"intellij.idea.customization","directory":"","order":"layout","jars":[{"destination":"lib/util.jar","members":[{"module":"intellij.platform.util"}]},{"destination":"lib/app.jar","members":[{"module":"intellij.idea.customization"},{"library":"@@lib+//:alpha","jars":["external/lib+/alpha.jar"]}]}]}"#,
     );
-    let targets = files.write("bazel-targets.json", TEST_TARGETS);
+    let facts = files.write("facts.json", TEST_FACTS);
     let output = files.path("layout.json").display().to_string();
     let result = run_tool(&[
         format!("--part={platform}"),
         format!("--part={part}"),
-        format!("--bazel-targets={targets}"),
+        format!("--facts={facts}"),
         format!("--output={output}"),
+        format!("--selected-facts={}", files.path("selected.json").display()),
     ]);
     assert_eq!((result.code, result.errors.as_str()), (0, ""), "a run that succeeds writes nothing");
     let expected = r#"{
@@ -531,10 +579,11 @@ fn assemble_command() {
         },
         {
           "kind": "projectLibrary",
-          "name": "alpha",
+          "name": "lib.alpha",
           "path": "lib/app.jar",
           "relativeOutputFile": "app.jar",
-          "libraryFile": "alpha.jar"
+          "libraryFile": "alpha.jar",
+          "label": "@lib//:alpha"
         }
       ]
     },
@@ -562,7 +611,8 @@ fn assemble_command() {
     assert_eq!(std::fs::read_to_string(&output).unwrap(), expected);
 }
 
-/// With `--module-facts`, the assembly writes the facts of the modules and the project libraries of the layout.
+/// The assembly writes the facts of the modules and the library runtime modules of the layout. `alpha` has one
+/// dependent in the layout, and the layout places it in the jar of that module, so it folds into it.
 #[test]
 fn assemble_command_selects_the_module_facts() {
     let files = Files::new();
@@ -570,18 +620,13 @@ fn assemble_command_selects_the_module_facts() {
         "platform.json",
         r#"{"descriptorModule":"intellij.idea.customization","directory":"","order":"layout","jars":[{"destination":"lib/app.jar","members":[{"module":"intellij.idea.customization"},{"library":"@@lib+//:alpha","jars":["external/lib+/alpha.jar"]}]}]}"#,
     );
-    let targets = files.write("bazel-targets.json", TEST_TARGETS);
-    let module_facts = files.write(
-        "module-facts.json",
-        r#"{"modules":{"intellij.idea.customization":{"dependencies":[{"module":"b","contentModule":true},{"library":"alpha"}]},"unrelated":{}},"projectLibraries":["alpha","zeta"]}"#,
-    );
+    let facts = files.write("facts.json", TEST_FACTS);
     let output = files.path("layout.json").display().to_string();
     let selected = files.path("selected.json").display().to_string();
     let args = [
         format!("--part={platform}"),
-        format!("--bazel-targets={targets}"),
+        format!("--facts={facts}"),
         format!("--output={output}"),
-        format!("--module-facts={module_facts}"),
         format!("--selected-facts={selected}"),
     ];
     let result = run_tool(&args);
@@ -593,29 +638,25 @@ fn assemble_command_selects_the_module_facts() {
         {
           "module": "b",
           "contentModule": true
-        },
-        {
-          "library": "alpha"
         }
       ]
     }
   },
-  "projectLibraries": [
-    "alpha"
-  ]
+  "projectLibraries": []
 }
 "#;
     assert_eq!(std::fs::read_to_string(&selected).unwrap(), expected);
 
-    let result = run_tool(&args[..4]);
+    let result = run_tool(&args[..3]);
     assert_eq!(result.code, 1);
-    assert_eq!(result.errors, "ERROR: --module-facts and --selected-facts go together\n");
+    assert_eq!(result.errors, "ERROR: --selected-facts is required\n");
 }
 
 #[test]
 fn invalid_input() {
     let files = Files::new();
-    let targets = files.write("bazel-targets.json", TEST_TARGETS);
+    let facts = files.write("facts.json", TEST_FACTS);
+    let selected = format!("--selected-facts={}", files.path("selected.json").display());
     for (part, message) in [
         (
             r#"{"version":1,"descriptorModule":"p","directory":"","order":"layout","jars":[]}"#,
@@ -653,8 +694,9 @@ fn invalid_input() {
         let part_file = files.write("part.json", part);
         let args = [
             format!("--part={part_file}"),
-            format!("--bazel-targets={targets}"),
+            format!("--facts={facts}"),
             format!("--output={}", files.path("layout.json").display()),
+            selected.clone(),
         ];
         let result = run_tool(&args);
         assert!(
@@ -667,34 +709,36 @@ fn invalid_input() {
     }
     for (args, message) in [
         (
-            vec![format!("--bazel-targets={targets}"), "--output=out.json".to_owned()],
+            vec![format!("--facts={facts}"), "--output=out.json".to_owned(), selected.clone()],
             "ERROR: --part is required\n",
         ),
         (
             vec!["--part=a.json".to_owned(), "--output=out.json".to_owned()],
-            "ERROR: --bazel-targets is required\n",
+            "ERROR: --selected-facts is required\n",
         ),
         (
             vec![
                 "--part=a.json".to_owned(),
-                format!("--bazel-targets={targets}"),
-                format!("--bazel-targets={targets}"),
                 "--output=out.json".to_owned(),
+                "--output=out.json".to_owned(),
+                selected.clone(),
             ],
-            "ERROR: --bazel-targets must be specified at most once\n",
+            "ERROR: --output must be specified at most once\n",
         ),
         (
             vec![
-                format!("--bazel-targets={targets}"),
+                format!("--facts={facts}"),
                 "--output=out.json".to_owned(),
+                selected.clone(),
                 "--unknown=x".to_owned(),
             ],
             "ERROR: unknown option: --unknown\n",
         ),
         (
             vec![
-                format!("--bazel-targets={targets}"),
+                format!("--facts={facts}"),
                 "--output=out.json".to_owned(),
+                selected,
                 "part.json".to_owned(),
             ],
             "ERROR: expected an option in the form --key=value, but got \"part.json\"\n",
@@ -766,7 +810,7 @@ fn project_library_jar_starts_the_layout_pass() {
             "moduleLibrary:p.main",
             "module:p.embedded",
             "module:p.reused",
-            "projectLibrary:alpha"
+            "projectLibrary:lib.alpha"
         ]
     );
 }
@@ -783,7 +827,7 @@ fn layout_part_keeps_its_part_order() {
             jar("lib/ext/platform-main.jar", modules(&["intellij.platform.main"])),
         ],
     );
-    let result = assemble(&[in_part_order(part, false)], &test_index()).unwrap();
+    let result = assemble(&[in_part_order(part, false)], &test_facts()).unwrap().layout;
     assert_eq!(
         entry_modules(&result.plugins[0]),
         [

@@ -536,7 +536,7 @@ def _remainder_from_plan_test_impl(ctx):
     asserts.equals(env, ["true" if ctx.attr.separate_classpath_descriptor else "false"], classpath_reserialize)
     asserts.equals(env, [] if ctx.attr.separate_classpath_descriptor else [classpath_descriptor], reserialized_output)
     actions = analysistest.target_actions(env)
-    asserts.equals(env, ["PackDevPluginRemainder", "DistRuntimeLayoutPart"], [action.mnemonic for action in actions])
+    asserts.equals(env, ["PackDevPluginRemainder", "DistRuntimeLayoutPart", "FileWrite"], [action.mnemonic for action in actions])
     action = actions[0]
     asserts.equals(env, ctx.attr.graph[0].label, remainder.graph.label)
     asserts.equals(env, ["lib/test.jar"], remainder.outputs.keys())
@@ -678,9 +678,9 @@ _SPLIT_PART_ATTRS = {
 _split_part_test = analysistest.make(_split_part_test_impl, config_settings = _PRODUCT_CONFIG, attrs = _SPLIT_PART_ATTRS)
 
 def _split_chain_remainder_test_impl(ctx):
-    """The chain of a split remainder packs nothing. It derives only its runtime layout part."""
+    """The chain of a split remainder packs nothing. It derives only its runtime layout part, and writes its facts."""
     env = analysistest.begin(ctx)
-    asserts.equals(env, ["DistRuntimeLayoutPart"], [action.mnemonic for action in analysistest.target_actions(env)])
+    asserts.equals(env, ["DistRuntimeLayoutPart", "FileWrite"], [action.mnemonic for action in analysistest.target_actions(env)])
     return analysistest.end(env)
 
 _split_chain_remainder_test = analysistest.make(_split_chain_remainder_test_impl, config_settings = _PRODUCT_CONFIG)
