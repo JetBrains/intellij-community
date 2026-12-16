@@ -2,6 +2,7 @@
 package com.intellij.sh.run
 
 // @spec plugins/sh/spec/air-chat-code-block-run-configuration.spec.md
+// @spec plugins/sh/spec/markdown-code-block-run-configuration.spec.md
 // @spec plugins/sh/spec/shell-file-run-configuration-association.spec.md
 // @spec plugins/sh/spec/shebang-file-run-configuration-association.spec.md
 // @spec plugins/sh/spec/shared-run-configuration.spec.md
@@ -22,6 +23,7 @@ import com.intellij.execution.ui.FrameRunConfigurations
 import com.intellij.ide.TrustedFiles
 import com.intellij.ide.TrustedFilesService
 import com.intellij.lang.Language
+import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.mock.MockVirtualFile
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.AnAction
@@ -38,6 +40,7 @@ import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.options.ex.SingleConfigurableEditor
+import com.intellij.openapi.project.BaseProjectDirectories
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.util.Disposer
@@ -138,6 +141,9 @@ internal class ShRunConfigurationStarterTest {
     private val noShebangShellFixture = sourceRootFixture.psiFileFixture("removed.sh", "#!/bin/bash -e\necho 1\n")
     private val editedShellFixture = sourceRootFixture.psiFileFixture("edited.sh", "#!/bin/zsh\necho 1\n")
     private val canceledEditFixture = sourceRootFixture.psiFileFixture("cancel-edit.sh", "#!/bin/bash\necho 1\n")
+    private val projectDirectoryMarkdownFixture = sourceRootFixture.psiFileFixture("project-directory.md", "```bash\npwd\n```\n")
+    private val fileDirectoryMarkdownFixture = sourceRootFixture.psiFileFixture("file-directory.md", "```bash\npwd\n```\n")
+    private val editedMarkdownFixture = sourceRootFixture.psiFileFixture("edited.md", "```bash\npwd\n```\n")
   }
 
   private val project get() = projectFixture.get()
@@ -835,6 +841,53 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `a Markdown block gets a new configuration when the saved command changes`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    val name = "README.md: bash"
+    val edited = starter.prepareCommand("pwd", directory, name, "bash")
+    val editedConfiguration = edited.configuration as ShRunConfiguration
+    withContext(Dispatchers.EDT) {
+      runManager.makeStable(edited)
+      editedConfiguration.scriptText = "pwd -P"
+    }
+
+    val replacement = starter.prepareCommand("pwd", directory, name, "bash")
+
+    assertThat(replacement).isNotSameAs(edited)
+    assertThat(replacement.isTemporary).isTrue()
+    assertThat((replacement.configuration as ShRunConfiguration).scriptText).isEqualTo("pwd")
+    assertThat(editedConfiguration.scriptText).isEqualTo("pwd -P")
+    assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactlyInAnyOrder(edited, replacement)
+  }
+
+  @Test
+  fun `a Markdown block gets a new configuration when its saved configuration switches to script file mode`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    val name = "README.md: bash"
+    val script = scriptFixture.get()
+    val scriptPath = readAction { script.virtualFile.path }
+    val edited = starter.prepareCommand("pwd", directory, name, "bash")
+    val editedConfiguration = edited.configuration as ShRunConfiguration
+    withContext(Dispatchers.EDT) {
+      runManager.makeStable(edited)
+      editedConfiguration.scriptPath = scriptPath
+      editedConfiguration.isExecuteScriptFile = true
+    }
+
+    val replacement = starter.prepareCommand("pwd", directory, name, "bash")
+
+    assertThat(replacement).isNotSameAs(edited)
+    assertThat(replacement.isTemporary).isTrue()
+    val replacementConfiguration = replacement.configuration as ShRunConfiguration
+    assertThat(replacementConfiguration.isExecuteScriptFile).isFalse()
+    assertThat(replacementConfiguration.scriptText).isEqualTo("pwd")
+    assertThat(editedConfiguration.isExecuteScriptFile).isTrue()
+    assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactlyInAnyOrder(edited, replacement)
+  }
+
+  @Test
   fun `a command configuration runs in the terminal without the environment and the before-run tasks of the template`(): Unit = timeoutRunBlocking {
     val runManager = RunManager.getInstance(project)
     val directory = project.basePath!!
@@ -1027,6 +1080,79 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `moving a Markdown file keeps its configuration when the run uses the project directory`(): Unit = timeoutRunBlocking {
+    val markdown = projectDirectoryMarkdownFixture.get()
+    val file = readAction { markdown.virtualFile }
+    val projectDirectories = BaseProjectDirectories.getInstance(project)
+    val originalDirectory = readAction { requireNotNull(projectDirectories.getBaseDirectoryFor(file)?.canonicalPath) }
+    val original = starter.prepareCommand("pwd", originalDirectory, "${file.name}: bash", "bash")
+
+    moveMarkdownFile(file)
+
+    val (projectDirectory, fileDirectory) = readAction {
+      requireNotNull(projectDirectories.getBaseDirectoryFor(file)?.canonicalPath) to file.parent.canonicalPath
+    }
+    assertThat(projectDirectory).isEqualTo(originalDirectory).isNotEqualTo(fileDirectory)
+    assertThat(starter.prepareCommand("pwd", projectDirectory, "${file.name}: bash", "bash")).isSameAs(original)
+    assertThat(RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance()))
+      .singleElement().isSameAs(original)
+  }
+
+  @Test
+  fun `moving a Markdown file gives it a new configuration when the run uses the file directory`(): Unit = timeoutRunBlocking {
+    val markdown = fileDirectoryMarkdownFixture.get()
+    val file = readAction { markdown.virtualFile }
+    val originalDirectory = readAction { requireNotNull(file.parent.canonicalPath) }
+    val original = starter.prepareCommand("pwd", originalDirectory, "${file.name}: bash", "bash")
+
+    moveMarkdownFile(file)
+
+    val newDirectory = readAction { requireNotNull(file.parent.canonicalPath) }
+    assertThat(newDirectory).isNotEqualTo(originalDirectory)
+    val moved = starter.prepareCommand("pwd", newDirectory, "${file.name}: bash", "bash")
+
+    assertThat(moved).isNotSameAs(original)
+    assertThat((moved.configuration as ShRunConfiguration).scriptWorkingDirectory).isEqualTo(newDirectory)
+    assertThat((original.configuration as ShRunConfiguration).scriptWorkingDirectory).isEqualTo(originalDirectory)
+    assertThat(RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance()))
+      .containsExactlyInAnyOrder(original, moved)
+  }
+
+  @Test
+  fun `editing text around a Markdown block keeps its configuration`(): Unit = timeoutRunBlocking {
+    val file = editedMarkdownFixture.get()
+    val (originalText, directory) = readAction { file.text to requireNotNull(file.virtualFile.parent.canonicalPath) }
+    val injectionManager = InjectedLanguageManager.getInstance(project)
+
+    suspend fun prepareBlock(): RunnerAndConfigurationSettings {
+      val command = readAction {
+        val element = requireNotNull(injectionManager.findInjectedElementAt(file, file.text.indexOf("pwd")))
+        element.containingFile.text.trimEnd()
+      }
+      return starter.prepareCommand(command, directory, "edited.md: bash", "bash")
+    }
+
+    val original = prepareBlock()
+    assertThat((original.configuration as ShRunConfiguration).scriptText).isEqualTo("pwd")
+
+    val textWithHeading = "# Working directory\n\n$originalText"
+    setText(file, textWithHeading)
+    assertThat(prepareBlock()).isSameAs(original)
+
+    setText(file, "$textWithHeading\nThe command prints the working directory.\n")
+    assertThat(prepareBlock()).isSameAs(original)
+    assertThat(RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance()))
+      .singleElement().isSameAs(original)
+  }
+
+  private suspend fun moveMarkdownFile(file: VirtualFile) {
+    edtWriteAction {
+      val directory = file.parent.createChildDirectory(this, "moved-${file.nameWithoutExtension}")
+      file.move(this, directory)
+    }
+  }
+
+  @Test
   fun `the same command in another working directory gets its own configuration`(): Unit = timeoutRunBlocking {
     val directory = project.basePath!!
     val otherDirectory = Path.of(directory, "build").toString()
@@ -1035,6 +1161,7 @@ internal class ShRunConfigurationStarterTest {
     try {
       assertThat(second).isNotSameAs(first)
       assertThat((second.configuration as ShRunConfiguration).scriptWorkingDirectory).isEqualTo(otherDirectory)
+      assertThat((first.configuration as ShRunConfiguration).scriptWorkingDirectory).isEqualTo(directory)
       assertThat(starter.prepareCommand("pwd", otherDirectory, "pwd", "bash")).isSameAs(second)
     }
     finally {

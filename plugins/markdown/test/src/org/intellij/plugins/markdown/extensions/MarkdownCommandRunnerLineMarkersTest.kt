@@ -1,8 +1,11 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.intellij.plugins.markdown.extensions
 
+// @spec plugins/sh/spec/markdown-code-block-run-configuration.spec.md
+
 import com.intellij.codeInsight.daemon.impl.LineMarkersPass.getDisplayedLineMarkers
 import com.intellij.icons.AllIcons
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.ide.actions.runAnything.activity.CommandRunAnythingProvider
 import com.intellij.ide.actions.runAnything.activity.RunAnythingProvider
 import com.intellij.ide.actions.runAnything.activity.RunAnythingProviderBase
@@ -32,13 +35,19 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.BaseProjectDirectories
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.rpc.lite.LiteRemoteApiProviderService
+import com.intellij.platform.rpc.lite.RemoteApiProvider
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.EditorTestFixture
 import com.intellij.testFramework.junit5.TestApplication
@@ -46,15 +55,20 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.util.concurrency.annotations.RequiresEdt
+import fleet.rpc.RemoteApi
+import fleet.rpc.RemoteApiDescriptor
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.CommandRunnerExtension
+import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.MarkdownCodeFenceRunner
+import org.intellij.plugins.markdown.extensions.jcef.commandRunner.MarkdownCommandWorkingDirectoryPaths
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.MarkdownRunnerContext
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.PreviewCommandRunnability
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.getMarkdownCommandWorkingDirectoryPaths
+import org.intellij.plugins.markdown.injection.aliases.CodeFenceLanguageGuesser
 import org.intellij.plugins.markdown.settings.MarkdownSettings
 import org.intellij.plugins.markdown.ui.preview.BrowserPipe
 import org.intellij.plugins.markdown.ui.preview.MarkdownHtmlPanel
@@ -74,6 +88,7 @@ import java.awt.Point
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import javax.swing.JComponent
+import javax.swing.JPanel
 import javax.swing.SwingUtilities
 
 @TestApplication
@@ -172,6 +187,103 @@ class MarkdownCommandRunnerLineMarkersTest {
       awaitRunner()
       assertEquals("pwd", capturingRunner.capturedCommand?.trim())
     }
+  }
+
+  /**
+   * The trust check runs in a coroutine, so the runner returns before the dialog. The test waits for the dialog.
+   * A run after the refusal would fail the test, because the test project has no Terminal tool window.
+   */
+  @Test
+  fun `a shell block in an untrusted project asks for trust before the run, and a refusal keeps the project untrusted`(): Unit = timeoutRunBlocking(timeout = 30.seconds) {
+    val shellLanguage = CodeFenceLanguageGuesser.guessLanguageForExecution("bash")
+    val shellRunner = registeredRunners.first { it.isApplicable(shellLanguage) }
+    val project = myFixture.project
+    val file = myFixture.file.virtualFile
+    val directory = file.parent.path
+    val context = MarkdownRunnerContext(
+      sourceFileUrl = file.url,
+      showTargetChooser = false,
+      component = JPanel(),
+      x = 0,
+      y = 0,
+      workingDirectoryPaths = MarkdownCommandWorkingDirectoryPaths(directory, directory, "/foo"),
+      fenceLanguage = "bash",
+    )
+    val dialogMessage = CompletableDeferred<String>()
+    val trustCheck = Disposer.newDisposable(disposable, "trust check")
+    TrustedProjectsTestUtil.enableTrustedProjectsCheck(trustCheck)
+    val previousDialog = TestDialogManager.setTestDialog(TestDialog { message ->
+      dialogMessage.complete(message)
+      Messages.NO
+    })
+    TrustedProjects.setProjectTrusted(project, false)
+    try {
+      withContext(Dispatchers.EDT) { shellRunner.run("pwd", project, context) }
+
+      assertEquals(MarkdownBundle.message("markdown.untrusted.project.dialog.text"), dialogMessage.await())
+      withContext(Dispatchers.EDT) {}
+      assertFalse(TrustedProjects.isProjectTrusted(project))
+    }
+    finally {
+      TrustedProjects.setProjectTrusted(project, true)
+      Disposer.dispose(trustCheck)
+      TestDialogManager.setTestDialog(previousDialog)
+    }
+  }
+
+  @Test
+  fun `a Markdown configuration name includes the file name and fence language`() =
+    checkConfigurationName("README.md", "bash", "README.md: bash")
+
+  @Test
+  fun `a Markdown configuration name uses the first word of the info string as written`() =
+    checkConfigurationName("README.md", "Bash title=build", "README.md: Bash")
+
+  @Test
+  fun `a Markdown configuration name uses only the file name without a fence language`() =
+    checkConfigurationName("README.md", null, "README.md")
+
+  @Test
+  fun `a Markdown configuration name omits parent directories`() =
+    checkConfigurationName("docs/build/README.md", "bash", "README.md: bash")
+
+  private fun checkConfigurationName(filePath: String, fenceLanguage: String?, expectedName: String): Unit = timeoutRunBlocking {
+    val requestedName = CompletableDeferred<String>()
+    val provider = object : RemoteApiProvider {
+      override suspend fun <T : RemoteApi<Unit>> resolve(descriptor: RemoteApiDescriptor<T>): T = tryResolve(descriptor)
+
+      override fun <T : RemoteApi<Unit>> tryResolve(descriptor: RemoteApiDescriptor<T>): T = descriptor.clientStub { method, arguments ->
+        when (method) {
+          "isProjectTrusted" -> true
+          "editCommand" -> {
+            requestedName.complete(arguments[3] as String)
+            Unit
+          }
+          else -> error("Unexpected remote API call: $method")
+        }
+      }
+    }
+    ExtensionTestUtil.maskExtensions(RemoteApiProvider.EP_NAME, listOf(provider), disposable, fireEvents = false)
+    ApplicationManager.getApplication().replaceService(
+      LiteRemoteApiProviderService::class.java, LiteRemoteApiProviderService(this), disposable,
+    )
+    val shellRunner = registeredRunners.single { it.javaClass.simpleName == "ShMarkdownRunner" }
+    val project = myFixture.project
+    val directory = requireNotNull(project.basePath)
+    withContext(Dispatchers.EDT) {
+      val context = MarkdownRunnerContext(
+        sourceFileUrl = "file:///$filePath",
+        showTargetChooser = false,
+        component = JPanel(),
+        x = 0,
+        y = 0,
+        workingDirectoryPaths = MarkdownCommandWorkingDirectoryPaths(directory, directory, ""),
+        fenceLanguage = fenceLanguage,
+      )
+      shellRunner.modifyRunConfiguration("pwd", project, context)
+    }
+
+    assertEquals(expectedName, requestedName.await())
   }
 
   @Test

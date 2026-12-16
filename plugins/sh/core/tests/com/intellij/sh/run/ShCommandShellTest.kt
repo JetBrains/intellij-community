@@ -2,6 +2,7 @@
 package com.intellij.sh.run
 
 // @spec plugins/sh/spec/air-chat-code-block-run-configuration.spec.md
+// @spec plugins/sh/spec/markdown-code-block-run-configuration.spec.md
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
