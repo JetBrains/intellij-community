@@ -675,6 +675,30 @@ Start with 150–200 milliseconds of Direct Delay and zero UI Delay.
 Direct Delay delays transport traffic; UI Delay periodically blocks the UI thread.
 Use delays beyond the rollback interval as a separate recovery experiment.
 
+### Diagnostic logging
+
+V3 records its controller events at DEBUG level.
+In the client, open **Help | Diagnostic Tools | Debug Log Settings** and add this category:
+
+```text
+#com.intellij.terminal.frontend.view.typeahead.v3.TerminalTypeAheadOutputModelControllerV3
+```
+
+The records appear in the client's `idea.log`.
+Each record includes a controller identifier to separate terminal views within the process.
+The identifier is diagnostic and does not persist across restarts.
+
+The shared fields show the active epoch, trusted epoch, queue size, displayed prediction, suspension state, and buffer kind.
+Candidate records add prediction identifiers, positions, lengths, and transition flags.
+The logs exclude input text, output text, and hyperlink destinations.
+Message construction occurs only when DEBUG logging is enabled.
+
+Follow the records from typing through operation selection, queue insertion, confirmation, and display.
+Rejection records distinguish different origins, different cursors or transitions, and different text.
+Reset records identify content mismatch, cursor mismatch, or an explicit flush.
+A timeout record precedes the flush when the rollback timer expires.
+Other records show suspension, resumed prediction, boundary updates, and preservation of a prediction during a real update.
+
 ### Documentation integration
 
 When the Terminal OpenSpec root is available, this design belongs to a decision-only change unless accompanying behavior changes require spec deltas.
