@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.refactoring.rename;
 
-import com.intellij.lang.Language;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
@@ -23,6 +22,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.GroovyLanguage;
+import org.jetbrains.plugins.groovy.lang.psi.impl.synthetic.GrLightMethodBuilder;
 import org.jetbrains.plugins.groovy.lang.psi.impl.synthetic.GrRenameableLightElement;
 import org.jetbrains.plugins.groovy.lang.psi.impl.synthetic.GroovyScriptClass;
 import org.jetbrains.plugins.groovy.refactoring.GroovyRefactoringBundle;
@@ -44,10 +44,9 @@ public final class GrLightElementRenamer extends RenamePsiElementProcessor {
 
   @Override
   public boolean canProcessElement(@NotNull PsiElement element) {
-    if (!(element instanceof LightElement)) return false;
-    if (element instanceof GrRenameableLightElement) return false;
-    final Language language = element.getLanguage();
-    return GroovyLanguage.INSTANCE.equals(language);
+    if (element instanceof GrLightMethodBuilder method && method.isConstructor() && method.getContainingClass() != null) return false;
+    return element instanceof LightElement && !(element instanceof GrRenameableLightElement)
+           && GroovyLanguage.INSTANCE.equals(element.getLanguage());
   }
 
   /**
@@ -59,8 +58,6 @@ public final class GrLightElementRenamer extends RenamePsiElementProcessor {
     public ModPlanGrLightElementRenameProvider() {
       super(new GrLightElementRenamer());
     }
-
-
 
     /**
      * Refuses the rename, as {@link #substituteElementToRename} does, but with no error hint: the engine has no editor. The default

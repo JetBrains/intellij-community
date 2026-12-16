@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.lang.psi.impl.synthetic;
 
 import com.intellij.navigation.ItemPresentation;
@@ -146,8 +146,9 @@ public class GrLightMethodBuilder extends LightElement implements GrMethod, Orig
   }
 
   @Override
-  public PsiElement setName(@NlsSafe @NotNull String name) throws IncorrectOperationException {
-    throw new IncorrectOperationException("Please don't rename light methods");
+  public PsiElement setName(@NlsSafe @NotNull String name) {
+    myName = name;
+    return this;
   }
 
   @Override

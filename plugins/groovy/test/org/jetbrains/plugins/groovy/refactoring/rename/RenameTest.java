@@ -96,6 +96,16 @@ public class RenameTest implements BaseTest {
   }
 
   @Test
+  public void lightMethod() {
+    doTest();
+  }
+
+  @Test
+  public void lightMethodRef() {
+    doTest();
+  }
+
+  @Test
   public void parameterIsNotAUsageOfGroovyParameter() {
     JavaCodeInsightTestFixture fixture = getFixture();
     fixture.configureByText(GroovyFileType.GROOVY_FILE_TYPE, """

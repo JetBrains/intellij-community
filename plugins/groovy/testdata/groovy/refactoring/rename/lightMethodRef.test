@@ -1,0 +1,60 @@
+import groovy.transform.Canonical
+import groovy.transform.Sortable
+
+def aggregate = ["b", "a"]
+def atc = ["atc2", "atc1"]
+
+@Sortable
+@Canonical
+class Elem {
+    String atc
+    String aggregat
+
+    @Override
+    String toString() {
+        return "$aggregat ($atc)"
+    }
+}
+
+
+List<Elem> tuples = new ArrayList<>(aggregate.size())
+for (int i = 0; i < aggregate.size(); i++) {
+    String currentAggregat = aggregate[i]
+    String currentATC = atc[i]
+    tuples.add(new Elem<caret>(currentATC, currentAggregat))
+}
+
+tuples.sort()
+
+println(tuples)
+
+-----
+import groovy.transform.Canonical
+import groovy.transform.Sortable
+
+def aggregate = ["b", "a"]
+def atc = ["atc2", "atc1"]
+
+@Sortable
+@Canonical
+class newName {
+    String atc
+    String aggregat
+
+    @Override
+    String toString() {
+        return "$aggregat ($atc)"
+    }
+}
+
+
+List<newName> tuples = new ArrayList<>(aggregate.size())
+for (int i = 0; i < aggregate.size(); i++) {
+    String currentAggregat = aggregate[i]
+    String currentATC = atc[i]
+    tuples.add(new newName(currentATC, currentAggregat))
+}
+
+tuples.sort()
+
+println(tuples)
