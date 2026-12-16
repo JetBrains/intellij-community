@@ -32,6 +32,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiUtilCore
+import com.intellij.ui.ComponentUtil
 import com.intellij.ui.LightweightHint
 import com.intellij.ui.ScreenUtil
 import com.intellij.ui.awt.AnchoredPoint
@@ -119,7 +120,7 @@ class CodeFloatingToolbar(
   /**
    * The toolbar button under the mouse, or `null` when the mouse is over no button of the shown toolbar.
    * A mouse entry into a button sets a new [ButtonHover] only when [hasMenuPopupBeenOpened] is `true`.
-   * Each new [ButtonHover] starts the hover delay again.
+   * Each new [ButtonHover] starts the hover delay again. When the toolbar hides, the value becomes `null`.
    */
   private val buttonHover = MutableStateFlow<ButtonHover?>(null)
 
@@ -239,6 +240,7 @@ class CodeFloatingToolbar(
   override suspend fun createHint(): LightweightHint? {
     val hint = super.createHint() ?: return null
     hasMenuPopupBeenOpened = false
+    hint.addHintListener { buttonHover.value = null }
     val buttons = UIUtil.findComponentsOfType(hint.component, ActionButton::class.java)
     buttons.forEach { button ->
       if (button.presentation.getClientProperty(ActionUtil.HIDE_DROPDOWN_ICON) == null) {
@@ -407,6 +409,9 @@ class CodeFloatingToolbar(
       // The exit event then waits in the EDT queue until the delay ends.
       // The cancel from collectLatest comes from another thread, usually after the EDT runs this block.
       if (buttonHover.value !== hover) return@withContext
+      // The hint popup can close without `LightweightHint.hide()`, for example when another window opens.
+      // Then no `hintHidden` event resets the hover.
+      if (!ComponentUtil.isShowing(hover.button, false)) return@withContext
       when {
         !hover.button.presentation.isPopupGroup -> activeMenuPopup?.cancel()
         !hover.button.isSelected -> writeIntentReadAction(hover.button::click)

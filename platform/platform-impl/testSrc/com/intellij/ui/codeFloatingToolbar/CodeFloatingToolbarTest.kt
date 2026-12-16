@@ -28,6 +28,7 @@ import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.ui.ComponentUtil
 import com.intellij.ui.popup.PopupDispatcher
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CompletableDeferred
@@ -37,7 +38,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.TestCoroutineScheduler
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -81,20 +82,13 @@ internal class CodeFloatingToolbarTest {
     val trackedGroup = createTrackedDropdownGroup("Tracked", invocations)
 
     withToolbarFixture(extraActions = listOf(trackedGroup)) { toolbar, scheduler, disposable ->
-      val extractButton = findButton(toolbar, "Extract")
       val firstTrackedButton = findButton(toolbar, "Tracked")
-
-      val openPopup = FakePopup(disposable)
-      withContext(Dispatchers.EDT) {
-        toolbar.attachPopupToButton(extractButton, openPopup.popup)
-        openPopup.fireBeforeShown()
-        openPopup.popup.cancel()
-      }
+      openAndCloseMenu(toolbar, findButton(toolbar, "Extract"), disposable)
 
       // The hint requests wait 50ms before the toolbar hides.
       toolbar.scheduleHide()
       advanceHoverTime(scheduler, 50)
-      showToolbar(toolbar)
+      showToolbar(toolbar, scheduler)
       val trackedButton = findButton(toolbar, "Tracked")
       assertThat(trackedButton).describedAs("The toolbar must create new buttons when it shows again").isNotSameAs(firstTrackedButton)
 
@@ -103,6 +97,52 @@ internal class CodeFloatingToolbarTest {
 
       assertThat(invocations.get())
         .describedAs("A menu opened before the toolbar shows again must not make the hover open a menu")
+        .isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun `hovering over popup group button opens no menu when toolbar hides during hover delay`(): Unit = timeoutRunBlocking {
+    val invocations = AtomicInteger(0)
+    val trackedGroup = createTrackedDropdownGroup("Tracked", invocations)
+
+    withToolbarFixture(extraActions = listOf(trackedGroup)) { toolbar, scheduler, disposable ->
+      val trackedButton = findButton(toolbar, "Tracked")
+      openAndCloseMenu(toolbar, findButton(toolbar, "Extract"), disposable)
+
+      dispatchHover(trackedButton, MouseEvent.MOUSE_ENTERED)
+      advanceHoverTime(scheduler, 100)
+      // The hint requests wait 50ms before the toolbar hides.
+      toolbar.scheduleHide()
+      advanceHoverTime(scheduler, 50)
+      assertThat(withContext(Dispatchers.EDT) { toolbar.hintComponent }).describedAs("The toolbar must hide").isNull()
+      advanceHoverTime(scheduler, 500)
+
+      assertThat(invocations.get())
+        .describedAs("A hover over a button of a hidden toolbar must not open a menu")
+        .isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun `hovering over popup group button opens no menu when button stops showing during hover delay`(): Unit = timeoutRunBlocking {
+    val invocations = AtomicInteger(0)
+    val trackedGroup = createTrackedDropdownGroup("Tracked", invocations)
+
+    withToolbarFixture(extraActions = listOf(trackedGroup)) { toolbar, scheduler, disposable ->
+      val trackedButton = findButton(toolbar, "Tracked")
+      openAndCloseMenu(toolbar, findButton(toolbar, "Extract"), disposable)
+
+      dispatchHover(trackedButton, MouseEvent.MOUSE_ENTERED)
+      advanceHoverTime(scheduler, 100)
+      // The hint popup closes with no hide event, as it does when another window opens.
+      withContext(Dispatchers.EDT) {
+        ComponentUtil.forceMarkAsShowing(checkNotNull(toolbar.hintComponent), false)
+      }
+      advanceHoverTime(scheduler, 500)
+
+      assertThat(invocations.get())
+        .describedAs("A hover over a button that no longer shows must not open a menu")
         .isEqualTo(0)
     }
   }
@@ -231,7 +271,8 @@ internal class CodeFloatingToolbarTest {
   ): Unit = coroutineScope {
     val testDisposable = Disposer.newDisposable("CodeFloatingToolbarTest")
     val scheduler = TestCoroutineScheduler()
-    val toolbarScope = childScope("CodeFloatingToolbar", UnconfinedTestDispatcher(scheduler))
+    // As in production, the toolbar coroutines do not run inside the EDT events that resume them.
+    val toolbarScope = childScope("CodeFloatingToolbar", StandardTestDispatcher(scheduler))
     try {
       val actionGroupId = "Test.Floating.CodeToolbar"
       val extractGroup = RefactorDropdownActionGroup().apply {
@@ -271,9 +312,7 @@ internal class CodeFloatingToolbarTest {
           Disposer.register(testDisposable, it)
         }
       }
-      showToolbar(toolbar)
-      val hintComponent = withContext(Dispatchers.EDT) { toolbar.hintComponent }
-      assertThat(hintComponent).describedAs("CodeFloatingToolbar must show its hint for the selection").isNotNull()
+      showToolbar(toolbar, scheduler)
 
       block(toolbar, scheduler, testDisposable)
     }
@@ -285,15 +324,37 @@ internal class CodeFloatingToolbarTest {
         }
       }
       toolbarScope.cancel()
+      // The cancelled toolbar coroutines complete only when the scheduler runs them.
+      scheduler.advanceUntilIdle()
     }
   }
 
-  private suspend fun showToolbar(toolbar: CodeFloatingToolbar) {
+  /**
+   * Shows [toolbar] and marks its hint as showing, because the hint popup does not show in a headless run.
+   */
+  private suspend fun showToolbar(toolbar: CodeFloatingToolbar, scheduler: TestCoroutineScheduler) {
     val shown = CompletableDeferred<Unit>()
     withContext(Dispatchers.EDT) {
       toolbar.show { shown.complete(Unit) }
     }
+    scheduler.runCurrent()
     shown.await()
+    withContext(Dispatchers.EDT) {
+      val hintComponent = checkNotNull(toolbar.hintComponent) { "CodeFloatingToolbar must show its hint for the selection" }
+      ComponentUtil.forceMarkAsShowing(hintComponent, true)
+    }
+  }
+
+  /**
+   * Opens and closes a toolbar menu of [button], so that the hover can open a menu.
+   */
+  private suspend fun openAndCloseMenu(toolbar: CodeFloatingToolbar, button: ActionButton, parentDisposable: Disposable) {
+    val popup = FakePopup(parentDisposable)
+    withContext(Dispatchers.EDT) {
+      toolbar.attachPopupToButton(button, popup.popup)
+      popup.fireBeforeShown()
+      popup.popup.cancel()
+    }
   }
 
   private suspend fun findButton(toolbar: CodeFloatingToolbar, text: String): ActionButton {
