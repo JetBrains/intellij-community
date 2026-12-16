@@ -4,6 +4,7 @@ package com.intellij.terminal.frontend.view.typeahead.v3
 import org.jetbrains.plugins.terminal.block.output.TextStyleAdapter
 import org.jetbrains.plugins.terminal.session.impl.StyleRange
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
+import org.jetbrains.plugins.terminal.session.impl.dto.Osc8HyperlinkDto
 import org.jetbrains.plugins.terminal.session.impl.dto.StyleRangeDto
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
@@ -30,12 +31,22 @@ internal fun TerminalOutputModel.getStylesInRange(startOffset: TerminalOffset, e
   }
 }
 
-/** Replaces a text range and its styles. The [replacementStyles] offsets are relative to [replacementText]. */
+/** Clips hyperlinks to the range and returns offsets relative to [startOffset]. */
+internal fun TerminalOutputModel.getHyperlinksInRange(startOffset: TerminalOffset, endOffset: TerminalOffset): List<Osc8HyperlinkDto> {
+  return getOsc8Hyperlinks().mapNotNull { link ->
+    val start = maxOf(link.startOffset, startOffset)
+    val end = minOf(link.endOffset, endOffset)
+    if (start < end) Osc8HyperlinkDto(start - startOffset, end - startOffset, link.uri) else null
+  }
+}
+
+/** Replaces a text range. The offsets in [replacementStyles] and [replacementHyperlinks] are relative to [replacementText]. */
 internal fun TerminalContentUpdatedEvent.replaceText(
   startOffset: Int,
   endOffset: Int,
   replacementText: String,
   replacementStyles: List<StyleRangeDto>,
+  replacementHyperlinks: List<Osc8HyperlinkDto> = emptyList(),
 ): TerminalContentUpdatedEvent {
   val shift = replacementText.length.toLong() - (endOffset - startOffset)
   val updatedStyles = buildList {
@@ -64,6 +75,11 @@ internal fun TerminalContentUpdatedEvent.replaceText(
       if (link.startOffset < startOffset) {
         add(link.copy(endOffset = link.endOffset.coerceAtMost(startOffset.toLong())))
       }
+    }
+    for (link in replacementHyperlinks) {
+      add(link.copy(startOffset = link.startOffset + startOffset, endOffset = link.endOffset + startOffset))
+    }
+    for (link in osc8Hyperlinks) {
       if (link.endOffset > endOffset) {
         add(link.copy(
           startOffset = link.startOffset.coerceAtLeast(endOffset.toLong()) + shift,
