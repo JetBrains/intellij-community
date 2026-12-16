@@ -15880,6 +15880,18 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("topLevelPropertyReceiverOfCallableReferenceWithBuilderMemberName.kt")
+            fun testTopLevelPropertyReceiverOfCallableReferenceWithBuilderMemberName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelPropertyReceiverOfCallableReferenceWithBuilderMemberName.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelPropertyReceiverOfCallableReferenceWithBuilderMemberNameInSet.kt")
+            fun testTopLevelPropertyReceiverOfCallableReferenceWithBuilderMemberNameInSet() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelPropertyReceiverOfCallableReferenceWithBuilderMemberNameInSet.kt")
+            }
+
+            @Test
             @TestMetadata("topLevelPropertyWithBuilderMemberName.kt")
             fun testTopLevelPropertyWithBuilderMemberName() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelPropertyWithBuilderMemberName.kt")

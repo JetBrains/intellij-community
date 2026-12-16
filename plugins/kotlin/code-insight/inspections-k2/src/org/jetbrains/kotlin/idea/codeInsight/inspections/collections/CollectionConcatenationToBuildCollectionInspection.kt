@@ -194,10 +194,10 @@ class CollectionConcatenationToBuildCollectionInspection :
             val isCallee = (parent as? KtCallExpression)?.calleeExpression == reference
             val referenceOrCall = if (isCallee) parent else reference
             if ((referenceOrCall.parent as? KtQualifiedExpression)?.selectorExpression == referenceOrCall) return@anyDescendantOfType false
-            val callableReference = parent as? KtCallableReferenceExpression
-            if (callableReference != null && (callableReference.callableReference != reference || callableReference.receiverExpression != null)) {
-                return@anyDescendantOfType false
-            }
+            // The receiver of `size::plus` is a variable reference.
+            // The name after `::` of a reference with a receiver does not resolve in the builder scope.
+            val callableReference = (parent as? KtCallableReferenceExpression)?.takeIf { it.callableReference == reference }
+            if (callableReference?.receiverExpression != null) return@anyDescendantOfType false
             val argumentCount = (parent as? KtCallExpression)?.valueArguments?.size ?: 0
             fun KaCallableSymbol.hasKindOfReference(): Boolean = when {
                 callableReference != null -> true
