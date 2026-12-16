@@ -62,28 +62,27 @@ open class BaseProjectDirectoriesImpl(val project: Project, scope: CoroutineScop
   private suspend fun updateTreeAndFireChanges(change: VersionedStorageChange) {
     // A VFS rename or move changes the entity URLs before the VFS applies the event, in the same write action.
     // The read action starts after that write action, so each URL resolves to the file at its new path.
-    val (removedDirectories, addedDirectories) = readAction {
+    val (removedDirectories, addedDirectories, treeRebuildNeeded) = readAction {
       val oldPossibleRoots = hashSetOf<VirtualFile>()
       val newPossibleRoots = hashSetOf<VirtualFile>()
       processChange(change, oldPossibleRoots, newPossibleRoots)
-      oldPossibleRoots.filterNot { dir ->
+      val removedRoots = oldPossibleRoots.filterNot { dir ->
         change.storageAfter.getVirtualFileUrlIndex()
           .findEntitiesByVirtualFile(dir, project.workspaceModel.getVirtualFileUrlManager())
           .any { baseDirectoryOf(it) == dir }
-      } to newPossibleRoots
+      }
+      Triple(removedRoots, newPossibleRoots, isTreeRebuildNeeded(change))
     }
-    if (removedDirectories.isEmpty() && addedDirectories.isEmpty()) return
-    val rootUrlChanged = hasChangedRootUrl(change)
+    if (!treeRebuildNeeded && removedDirectories.isEmpty() && addedDirectories.isEmpty()) return
 
     val oldRoots: Set<VirtualFile>
     val newRoots: Set<VirtualFile>
 
     synchronized(lock) {
       oldRoots = virtualFilesTree.getRoots()
-      if (rootUrlChanged) {
-        // The tree keys each directory by its path at the time of the insertion, and a rename or a move does not update the key.
-        // A new tree takes each key from the current path.
-        virtualFilesTree = VirtualFilePrefixTree.createSet().also { it.addAll(virtualFilesTree) }
+      if (treeRebuildNeeded) {
+        // A new tree takes each key from the current path, and it drops each deleted directory.
+        virtualFilesTree = VirtualFilePrefixTree.createSet().also { tree -> tree.addAll(virtualFilesTree.filter { it.isValid }) }
       }
       removedDirectories.forEach { virtualFilesTree.remove(it) }
       addedDirectories.forEach { virtualFilesTree.add(it) }
@@ -99,9 +98,28 @@ open class BaseProjectDirectoriesImpl(val project: Project, scope: CoroutineScop
     }
   }
 
-  private fun hasChangedRootUrl(change: VersionedStorageChange): Boolean {
-    return change.getChanges(ContentRootEntity::class.java).any { it is EntityChange.Replaced && it.oldEntity.url != it.newEntity.url } ||
-           change.getChanges(ProjectRootEntity::class.java).any { it is EntityChange.Replaced && it.oldEntity.root != it.newEntity.root }
+  /**
+   * Returns `true` when the tree can keep a directory that is not a base directory any more.
+   *
+   * The tree keys each directory by its path at the time of the insertion.
+   * A rename or a move does not update the key, so a new root URL makes the key out of date.
+   * A removed root whose URL resolves to no directory gives no directory to remove.
+   * This occurs when a write action deletes the directory before the read action of [updateTreeAndFireChanges].
+   */
+  private fun isTreeRebuildNeeded(change: VersionedStorageChange): Boolean {
+    return change.getChanges(ContentRootEntity::class.java).any {
+      when (it) {
+        is EntityChange.Added -> false
+        is EntityChange.Removed -> it.oldEntity.getBaseDirectory() == null
+        is EntityChange.Replaced -> it.oldEntity.url != it.newEntity.url
+      }
+    } || change.getChanges(ProjectRootEntity::class.java).any {
+      when (it) {
+        is EntityChange.Added -> false
+        is EntityChange.Removed -> it.oldEntity.root.virtualFile == null
+        is EntityChange.Replaced -> it.oldEntity.root != it.newEntity.root
+      }
+    }
   }
 
   private fun ContentRootEntity.getBaseDirectory(): VirtualFile? {
