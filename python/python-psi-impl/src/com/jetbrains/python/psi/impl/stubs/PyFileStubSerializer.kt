@@ -12,6 +12,7 @@ import com.intellij.psi.tree.IFileElementType
 import com.jetbrains.python.psi.PyFileElementType
 import com.jetbrains.python.psi.stubs.PyDunderAll
 import com.jetbrains.python.psi.stubs.PyFileStub
+import org.jetbrains.annotations.ApiStatus
 import java.util.BitSet
 
 /**
@@ -19,7 +20,8 @@ import java.util.BitSet
  * [externalId] stays the id of the former `IStubFileElementType` of the language, so the stored stubs keep their ids.
  * A dialect with its own [PyFileElementType] delegates to [write] and [read], so the format has one home.
  */
-internal class PyFileStubSerializer(private val fileElementType: IFileElementType, private val externalId: String) :
+@ApiStatus.Internal
+class PyFileStubSerializer(private val fileElementType: IFileElementType, private val externalId: String) :
   StubSerializer<PyFileStub> {
   override fun getExternalId(): String = externalId
 
