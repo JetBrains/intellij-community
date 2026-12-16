@@ -24,7 +24,7 @@ internal class TerminalTypeAheadOperations(
   /**
    * Inserts [text] at the cursor actual position. The primary buffer ignores the hard right border.
    * The alternate buffer requires a known, exclusive right border. A cursor transition ends the result with a newline.
-   * The cursor moves to the start of the next line. Text after the transition is discarded.
+   * The cursor stays at the end of the retained text before the newline. Text after the transition is discarded.
    * The caller supplies a single-line state with a nonnegative start column.
    *
    * @return the resulting state, or null if the input or state is unsupported.
@@ -105,7 +105,7 @@ internal class TerminalTypeAheadOperations(
     }
     val isWrapped = isAlternateBuffer && cursorColumn >= hardRightBorder!!.columnIndex
     val newCursorPosition = if (isWrapped) {
-      TerminalLogicalPosition(startPosition.lineIndex + 1, 0)
+      cursorPosition.copy(columnIndex = startPosition.columnIndex + lineText.length)
     }
     else {
       cursorPosition.copy(columnIndex = cursorColumn.toInt())

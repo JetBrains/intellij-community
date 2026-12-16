@@ -6,11 +6,15 @@ import com.intellij.openapi.project.Project
 import com.intellij.terminal.frontend.view.typeahead.TerminalLogicalPosition
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAheadOutputModelController
 import com.intellij.terminal.frontend.view.typeahead.getCursorPosition
+import com.intellij.terminal.frontend.view.typeahead.logicalPositionToOffset
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.plugins.terminal.block.output.TextStyleAdapter
 import org.jetbrains.plugins.terminal.block.util.TerminalDataContextUtils.isReworkedTerminalEditor
+import org.jetbrains.plugins.terminal.session.impl.StyleRange
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCursorPositionChangedEvent
 import org.jetbrains.plugins.terminal.view.TerminalLineIndex
+import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.impl.MutableTerminalOutputModel
 import kotlin.collections.lastOrNull
 
@@ -81,10 +85,7 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       return
     }
 
-    recordPrediction(state.copy(
-      text = state.text + '\n',
-      cursorPosition = TerminalLogicalPosition(state.startPosition.lineIndex + 1, 0),
-    ))
+    recordPrediction(state.copy(text = state.text + '\n'))
   }
 
   private fun recordPrediction(prediction: TerminalTypeAheadPrediction?) {
@@ -121,6 +122,12 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     predictionQueue.addLast(prediction.copy(
       id = ++lastPredictionId,
       epochId = activeEpochId,
+      text = if (isAlternateBuffer) {
+        prediction.text.padEnd(hardRightBorder!!.columnIndex - prediction.startPosition.columnIndex)
+      }
+      else {
+        prediction.text
+      },
     ))
   }
 
@@ -128,14 +135,61 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     val prediction = predictionQueue.lastOrNull {
       it.epochId <= lastConfirmedEpochId && it.id > lastShownPredictionId
     } ?: return
+    applyPredictionToModel(prediction, rightBorder = if (isAlternateBuffer) hardRightBorder!!.columnIndex else null)
     lastShownPredictionId = prediction.id
-    applyPredictionToModel(prediction)
   }
 
-  private fun applyPredictionToModel(prediction: TerminalTypeAheadPrediction) {
+  private fun applyPredictionToModel(prediction: TerminalTypeAheadPrediction, rightBorder: Int?) {
     outputModel.withTypeAhead {
       updateOutputModel {
-        // TODO: Apply the predicted state to the output model.
+        val lineIndex = TerminalLineIndex.of(prediction.startPosition.lineIndex)
+        val lineStart = outputModel.getStartOfLine(lineIndex)
+        val lineEnd = outputModel.getEndOfLine(lineIndex)
+        val hasLineBreak = prediction.text.endsWith('\n')
+        val replaceOffset = lineStart + prediction.startPosition.columnIndex.toLong()
+        val replaceEndOffset = if (rightBorder != null) {
+          (lineStart + rightBorder.toLong()).coerceAtMost(lineEnd)
+        }
+        else if (hasLineBreak && lineIndex < outputModel.lastLineIndex) {
+          outputModel.getStartOfLine(lineIndex + 1)
+        }
+        else {
+          lineEnd
+        }
+
+        val textLength = prediction.text.length - if (hasLineBreak) 1 else 0
+        val styles = getStylesInRange(replaceOffset, minOf(replaceEndOffset, lineEnd, replaceOffset + textLength.toLong()))
+        outputModel.replaceContent(replaceOffset, (replaceEndOffset - replaceOffset).toInt(), prediction.text, styles)
+
+        if (hasLineBreak) {
+          val nextLineStart = outputModel.getStartOfLine(lineIndex + 1)
+          outputModel.updateCursorPosition(nextLineStart)
+        }
+        else {
+          outputModel.updateCursorPosition(outputModel.logicalPositionToOffset(prediction.cursorPosition))
+        }
+      }
+    }
+  }
+
+  /** Clips existing styles to the range and returns offsets relative to [startOffset]. */
+  private fun getStylesInRange(startOffset: TerminalOffset, endOffset: TerminalOffset): List<StyleRange> {
+    if (startOffset >= endOffset) return emptyList()
+
+    val documentStartOffset = (startOffset - outputModel.startOffset).toInt()
+    val documentEndOffset = (endOffset - outputModel.startOffset).toInt()
+    val highlightings = outputModel.getHighlightings()
+    return buildList {
+      for (index in highlightings.findHighlightingIndex(documentStartOffset) until highlightings.size) {
+        val highlighting = highlightings[index]
+        if (highlighting.startOffset >= documentEndOffset) break
+        val adapter = highlighting.textAttributesProvider as? TextStyleAdapter ?: continue
+        add(StyleRange(
+          startOffset = (highlighting.startOffset.coerceAtLeast(documentStartOffset) - documentStartOffset).toLong(),
+          endOffset = (highlighting.endOffset.coerceAtMost(documentEndOffset) - documentStartOffset).toLong(),
+          style = adapter.style,
+          ignoreContrastAdjustment = adapter.ignoreContrastAdjustment,
+        ))
       }
     }
   }
@@ -156,7 +210,11 @@ internal class TerminalTypeAheadOutputModelControllerV3(
         prediction.startPosition.lineIndex == prediction.cursorPosition.lineIndex) {
       return prediction
     }
-    val cursorPosition = prediction?.cursorPosition ?: outputModel.getCursorPosition()
+    val cursorPosition = when {
+      prediction == null -> outputModel.getCursorPosition()
+      prediction.text.endsWith('\n') -> TerminalLogicalPosition(prediction.startPosition.lineIndex + 1, 0)
+      else -> prediction.cursorPosition
+    }
     return getModelState(cursorPosition)
   }
 
