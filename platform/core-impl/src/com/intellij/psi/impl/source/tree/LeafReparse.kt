@@ -6,7 +6,9 @@ package com.intellij.psi.impl.source.tree
 import com.intellij.lang.ASTFactory
 import com.intellij.lang.ASTNode
 import com.intellij.lexer.Lexer
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IReparseableLeafElementType
 import org.jetbrains.annotations.ApiStatus
@@ -73,6 +75,37 @@ fun nextTokenText(leaf: ASTNode, lookahead: Int, tokenNode: (ASTNode) -> ASTNode
 fun copyLeafWithText(leaf: ASTNode, newText: CharSequence): ASTNode? {
   val newLeaf = ASTFactory.leaf(leaf.elementType, newText.toString())
   return if (newLeaf.javaClass == leaf.javaClass) newLeaf else null
+}
+
+/**
+ * Returns true if the message of an error element can hold the text of [leaf].
+ * A parser can name the current token in its errors, for example `':' expected, got '"b"'`.
+ * Such an error is an empty error element just before the token, or an error element around it.
+ * Only the nodes that [isSkipped] accepts can be between the empty error element and the token, usually whitespace and comments.
+ * The walk does not parse a lazy node.
+ */
+fun isNamedByError(leaf: ASTNode, isSkipped: (ASTNode) -> Boolean): Boolean {
+  var parent = leaf.treeParent
+  while (parent != null) {
+    if (parent.elementType == TokenType.ERROR_ELEMENT) return true
+    parent = parent.treeParent
+  }
+  var node: ASTNode = leaf
+  while (true) {
+    ProgressManager.checkCanceled()
+    val previous = node.treePrev
+    if (previous == null) {
+      node = node.treeParent ?: return false
+      continue
+    }
+    var last: ASTNode = previous
+    while (!isSkipped(last) && !(last is LazyParseableElement && !last.isParsed)) {
+      last = last.lastChildNode ?: break
+    }
+    if (last.elementType == TokenType.ERROR_ELEMENT) return true
+    if (last.textLength > 0 && !isSkipped(last)) return false
+    node = last
+  }
 }
 
 /**
