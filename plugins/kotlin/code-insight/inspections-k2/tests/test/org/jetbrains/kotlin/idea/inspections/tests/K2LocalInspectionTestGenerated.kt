@@ -15856,6 +15856,24 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("topLevelFunctionCallWithDefinitelyNotNullGenericExtensionName.kt")
+            fun testTopLevelFunctionCallWithDefinitelyNotNullGenericExtensionName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionCallWithDefinitelyNotNullGenericExtensionName.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelFunctionCallWithGenericExtensionName.kt")
+            fun testTopLevelFunctionCallWithGenericExtensionName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionCallWithGenericExtensionName.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelFunctionReferenceWithAnyBoundGenericExtensionName.kt")
+            fun testTopLevelFunctionReferenceWithAnyBoundGenericExtensionName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionReferenceWithAnyBoundGenericExtensionName.kt")
+            }
+
+            @Test
             @TestMetadata("topLevelFunctionReferenceWithBuilderExtensionName.kt")
             fun testTopLevelFunctionReferenceWithBuilderExtensionName() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionReferenceWithBuilderExtensionName.kt")
@@ -15895,6 +15913,12 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("topLevelPropertyWithBuilderMemberName.kt")
             fun testTopLevelPropertyWithBuilderMemberName() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelPropertyWithBuilderMemberName.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelRunWithGenericExtensionName.kt")
+            fun testTopLevelRunWithGenericExtensionName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelRunWithGenericExtensionName.kt")
             }
         }
 
@@ -16002,6 +16026,12 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("singleMapTo.kt")
             fun testSingleMapTo() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/list/singleMapTo.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelFunctionCallWithBoundedGenericExtensionName.kt")
+            fun testTopLevelFunctionCallWithBoundedGenericExtensionName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/list/topLevelFunctionCallWithBoundedGenericExtensionName.kt")
             }
 
             @Test

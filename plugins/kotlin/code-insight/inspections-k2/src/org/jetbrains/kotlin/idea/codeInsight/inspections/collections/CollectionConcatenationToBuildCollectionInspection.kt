@@ -28,7 +28,9 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaVariableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.findClass
+import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType
 import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
@@ -46,7 +48,9 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.getImplicitReceiverInfo
 import org.jetbrains.kotlin.idea.codeinsight.utils.getTopmostParenthesizedExpressionOrSelf
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtBlockExpression
@@ -183,10 +187,15 @@ class CollectionConcatenationToBuildCollectionInspection :
         val scope = containingKtFile.scopeContext(this).compositeScope()
         val builderReceiverSupertypes = collectionType.builderReceiverSupertypeClassIds
 
-        fun KaCallableSymbol.isExtensionOfBuilderReceiver(): Boolean {
-            val receiverType = receiverParameter?.returnType ?: return false
-            return receiverType.expandedSymbol?.classId in builderReceiverSupertypes
+        fun KaType.acceptsBuilderReceiver(): Boolean = when (this) {
+            // `fun <T> T.bump()` accepts the builder receiver when the receiver satisfies each bound of `T`
+            is KaTypeParameterType -> symbol.upperBounds.all { it.acceptsBuilderReceiver() }
+            is KaDefinitelyNotNullType -> original.acceptsBuilderReceiver()
+            else -> expandedSymbol?.classId in builderReceiverSupertypes
         }
+
+        fun KaCallableSymbol.isExtensionOfBuilderReceiver(): Boolean =
+            receiverParameter?.returnType?.acceptsBuilderReceiver() == true
 
         val element = this
         return anyDescendantOfType<KtNameReferenceExpression> { reference ->
@@ -211,10 +220,14 @@ class CollectionConcatenationToBuildCollectionInspection :
             if (!builderHasName) return@anyDescendantOfType false
 
             val target = reference.mainReference.resolveToSymbol() ?: return@anyDescendantOfType false
+            // `run { }` becomes `T.run { }` inside the builder lambda, and only the receiver of the block changes
+            if ((target as? KaCallableSymbol)?.callableId == KOTLIN_RUN) return@anyDescendantOfType false
             if (target.psi?.let { element.isAncestor(it, strict = false) } == true) return@anyDescendantOfType false
             reference.getImplicitReceiverInfo() == null
         }
     }
+
+    private val KOTLIN_RUN: CallableId = CallableId(StandardNames.BUILT_INS_PACKAGE_FQ_NAME, Name.identifier("run"))
 
     private fun KaFunctionSymbol.acceptsArgumentCount(argumentCount: Int): Boolean {
         val requiredCount = valueParameters.count { !it.hasDefaultValue && !it.isVararg }
