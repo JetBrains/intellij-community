@@ -88,11 +88,21 @@ public final class Zip64ExtraField implements JBZipExtraField {
   public void parseFromCentralDirectoryData(final byte @NotNull [] buffer, int offset,
                                             final int length)
     throws ZipException {
-    mySize = new ZipUInt64(buffer, offset);
-    offset += DWORD;
-    myCompressedSize = new ZipUInt64(buffer, offset);
-    offset += DWORD;
-    myHeaderOffset = new ZipUInt64(buffer, offset);
+    // the field holds only the values whose central directory counterparts overflow, so it may be shorter than three values
+    int remaining = length;
+    if (remaining >= DWORD) {
+      mySize = new ZipUInt64(buffer, offset);
+      offset += DWORD;
+      remaining -= DWORD;
+    }
+    if (remaining >= DWORD) {
+      myCompressedSize = new ZipUInt64(buffer, offset);
+      offset += DWORD;
+      remaining -= DWORD;
+    }
+    if (remaining >= DWORD) {
+      myHeaderOffset = new ZipUInt64(buffer, offset);
+    }
   }
   /**
    * The uncompressed size stored in this extra field.
