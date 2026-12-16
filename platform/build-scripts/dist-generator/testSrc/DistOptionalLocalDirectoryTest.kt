@@ -101,6 +101,28 @@ class DistOptionalLocalDirectoryTest {
   }
 
   @Test
+  fun `platform directories can share the plugin root`(@TempDir checkout: Path) {
+    val spec = LayoutAssetSpec(
+      sources = listOf(
+        LayoutAssetSource.OptionalLocalDirectory("out/bundle-plugins/linux-aarch64"),
+        LayoutAssetSource.OptionalLocalDirectory("out/bundle-plugins/linux-x86_64"),
+      ),
+      assets = listOf(
+        LayoutAsset(destination = "linux-aarch64/air-worktree", sources = listOf(0)),
+        LayoutAsset(destination = "linux-x86_64/air-worktree", sources = listOf(1)),
+      ),
+    )
+
+    val operation = bind(checkout, spec).operations.single()
+
+    assertThat(operation.layoutAssets!!.root).isEmpty()
+    assertThat(operation.layoutAssets!!.assets.map { it.destination }).containsExactly(
+      "linux-aarch64/air-worktree",
+      "linux-x86_64/air-worktree",
+    )
+  }
+
+  @Test
   fun `a tree at the plugin root cannot share the callback with another destination`(@TempDir checkout: Path) {
     val spec = LayoutAssetSpec(
       sources = listOf(
