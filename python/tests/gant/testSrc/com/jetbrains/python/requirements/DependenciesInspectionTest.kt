@@ -210,6 +210,28 @@ class DependenciesInspectionTest {
   }
 
   /**
+   * A requirement with extras is satisfied by the installed package of its name. The requirement without extras shows
+   * that the file is inspected at all.
+   */
+  @TestFor(issues = ["PY-88127"])
+  @Test
+  fun testAPyProjectTomlRequirementWithExtrasIsSatisfiedByTheInstalledPackage(): Unit = timeoutRunBlocking {
+    val provider = TestPackageManagerProvider().withPackageInstalled(PythonPackage("uvicorn", "0.35.0", false))
+
+    val highlights = highlight(provider, """
+      [project]
+      dependencies = [
+        "uvicorn[standard]>=0.35.0",
+        "mypy",
+      ]
+    """.trimIndent(), providerType = RequirementsProviderType.PYPROJECT_TOML)
+
+    // The requirement strings of pyproject.toml are injected fragments, which add highlights below the weak warning.
+    assertThat(highlights.filter { it.severity >= HighlightSeverity.WEAK_WARNING }.map { it.description })
+      .containsExactly(PyBundle.message("INSP.dependencies.package.not.installed", "mypy"))
+  }
+
+  /**
    * A requirement whose environment marker does not match the interpreter is not for it, as pip skips it. The
    * requirement on the second line shows that the file is inspected at all.
    */
@@ -274,13 +296,14 @@ class DependenciesInspectionTest {
     provider: TestPackageManagerProvider,
     requirements: String,
     otherFiles: Map<String, String> = emptyMap(),
-    configuredFile: String = RequirementsProviderType.REQUIREMENTS_TXT.filename,
+    providerType: RequirementsProviderType = RequirementsProviderType.REQUIREMENTS_TXT,
+    configuredFile: String = providerType.filename,
   ): List<HighlightInfo> {
     py.initTestPackageManager(provider)
     py.fixture.enableInspections(DependenciesInspection::class.java)
-    py.fixture.addFileToProject(RequirementsProviderType.REQUIREMENTS_TXT.filename, requirements)
+    py.fixture.addFileToProject(providerType.filename, requirements)
     otherFiles.forEach { (name, text) -> py.fixture.addFileToProject(name, text) }
-    py.setDependencyRoot(RequirementsProviderType.REQUIREMENTS_TXT)
+    py.setDependencyRoot(providerType)
     withContext(Dispatchers.EDT) { py.fixture.configureFromTempProjectFile(configuredFile) }
     return py.fixture.doHighlighting()
   }
