@@ -87,7 +87,6 @@ jvm_library(
         "//plugins/properties/properties-psi-impl:backend-psi",
         "//plugins/sh/plugin:plugin-main",
         "//json/networknt.wrapper",
-        "//libraries/junit4",
         "//plugins/yaml/syntax",
         "//platform/syntax/syntax-psi:psi",
         "//platform/testFramework/junit5",
