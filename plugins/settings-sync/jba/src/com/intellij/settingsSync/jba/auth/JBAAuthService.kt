@@ -63,6 +63,9 @@ import java.awt.EventQueue.invokeLater
 import java.awt.event.ActionEvent
 import java.util.ServiceLoader
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.swing.AbstractAction
 import javax.swing.Action
 import javax.swing.JButton
@@ -79,21 +82,57 @@ private val LOG = logger<JBAAuthService>()
 private const val JBA_USER_ID = "jba"
 private const val JBA_PROVIDER_CODE = "jba"
 
+private const val ACCESS_TOKEN_TIMEOUT_SECONDS = 30L
+
 class JBAAuthService(private val cs: CoroutineScope) : SettingsSyncAuthService {
+  /** Set when the server keeps rejecting our access tokens; cleared by a new login. */
   @Volatile
-  private var invalidatedIdToken: String? = null
+  private var authInvalidated = false
 
   private val listenForLogoutLazy = lazy {
     listenForLogout()
   }
 
-  internal fun isTokenValid(token: String?): Boolean {
-    return token != null && token != invalidatedIdToken
+  /** Logged in to JBA / AuthN, and the server has not rejected our tokens since. */
+  internal val isLoggedIn: Boolean
+    get() {
+      listenForLogoutLazy.value
+      return !authInvalidated && getAccountInfoService()?.userData != null
+    }
+
+  /** Whether the server has rejected our tokens, so the user has to log in again. */
+  internal val isAuthInvalidated: Boolean
+    get() = authInvalidated
+
+  /**
+   * A global access token for the Settings Sync backend. Blocks; call it off the EDT.
+   * The platform caches the token; [forceReissue] bypasses that cache.
+   */
+  internal fun getGlobalAccessToken(forceReissue: Boolean): JBAccountInfoService.AccessTokenResult {
+    listenForLogoutLazy.value
+    val accountInfoService = getAccountInfoService() ?: return JBAccountInfoService.AuthRequired.INSTANCE
+    return try {
+      accountInfoService.getGlobalAccessToken(SETTINGS_SYNC_AUDIENCE, forceReissue).get(ACCESS_TOKEN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    }
+    catch (_: TimeoutException) {
+      JBAccountInfoService.AccessTokenResult.RequestFailed(null, "Timed out after $ACCESS_TOKEN_TIMEOUT_SECONDS s")
+    }
+    catch (e: ExecutionException) {
+      JBAccountInfoService.AccessTokenResult.RequestFailed(null, e.cause?.message ?: e.message ?: "Access token request failed")
+    }
+    catch (_: CancellationException) {
+      // e.g. remote development: the controlling client handling the request has disconnected
+      JBAccountInfoService.AccessTokenResult.RequestFailed(null, "Access token request was cancelled")
+    }
   }
 
   private fun listenForLogout() {
     val messageBusConnection = application.messageBus.connect(cs)
     messageBusConnection.subscribe(AuthStateListener.TOPIC, AuthStateListener { jbaData ->
+      if (jbaData != null) {
+        // a new login: try its tokens
+        authInvalidated = false
+      }
       if (jbaData == null && RemoteCommunicatorHolder.getAuthService() == this) {
         if (SettingsSyncSettings.getInstance().syncEnabled) {
           SettingsSyncSettings.getInstance().syncEnabled = false
@@ -122,13 +161,6 @@ class JBAAuthService(private val cs: CoroutineScope) : SettingsSyncAuthService {
     }
   }
 
-  val idToken: String?
-    get() {
-      val token = getAccountInfoService()?.idToken
-      if (!isTokenValid(token)) return null
-      listenForLogoutLazy.value
-      return token
-    }
   override val providerCode: String
     get() = JBA_PROVIDER_CODE
   override val providerName: String
@@ -148,7 +180,7 @@ class JBAAuthService(private val cs: CoroutineScope) : SettingsSyncAuthService {
       LOG.error("JBA auth service is not available!")
       return null
     }
-    if (isTokenValid(accountInfoService.idToken)) {
+    if (isLoggedIn) {
       return fromJBAData(accountInfoService.userData)
     }
 
@@ -181,10 +213,12 @@ class JBAAuthService(private val cs: CoroutineScope) : SettingsSyncAuthService {
         }
         if (retval == null) {
           // user may authorize via Manage Licenses dialog
-          val updatedAccountService = getAccountInfoService()
-          if (updatedAccountService != null && isTokenValid(updatedAccountService.idToken)) {
-            return@coroutineScope fromJBAData(updatedAccountService.userData)
+          if (isLoggedIn) {
+            return@coroutineScope fromJBAData(getAccountInfoService()?.userData)
           }
+        }
+        else {
+          authInvalidated = false
         }
         return@coroutineScope retval
       } catch (ex: Throwable) {
@@ -194,11 +228,12 @@ class JBAAuthService(private val cs: CoroutineScope) : SettingsSyncAuthService {
     }
   }
 
-  fun invalidateJBA(idToken: String) {
-    if (invalidatedIdToken == idToken) return
+  /** The server keeps rejecting our access tokens: the user has to log in again. */
+  fun invalidateAuth() {
+    if (authInvalidated) return
 
-    LOG.warn("Invalidating JBA Token")
-    invalidatedIdToken = idToken
+    LOG.warn("Invalidating JBA authentication")
+    authInvalidated = true
     SettingsSyncEvents.Companion.getInstance().fireLoginStateChanged()
   }
 
