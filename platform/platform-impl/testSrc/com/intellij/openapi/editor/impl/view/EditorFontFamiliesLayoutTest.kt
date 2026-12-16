@@ -130,7 +130,13 @@ internal class EditorFontFamiliesLayoutTest {
     val viewSnapshot = view.snapshotForTextLayout
     var count = 0
     cache.getLineLayout(viewSnapshot, 0).forEachChunk { chunk ->
-      count += cache.ensureLayout(chunk, viewSnapshot, 0, 0).size
+      val fragments = cache.ensureLayout(
+        chunk,
+        viewSnapshot,
+        0,
+        0,
+      )
+      count += fragments.size
     }
     return count
   }

@@ -39,18 +39,38 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
     int lineStartOffset = document.lineStartOffset(line);
     int lineEndOffset = document.lineEndOffset(line);
     if (lineEndOffset <= lineStartOffset) {
-      return createLayout(Collections.emptyList(), viewSnapshot, line, false);
+      return createLayout(
+        Collections.emptyList(),
+        viewSnapshot,
+        line,
+        false
+      );
     }
     if (skipBidiLayout) {
       List<BidiRunUtil.LevelRun> runs = Collections.singletonList(
         new BidiRunUtil.LevelRun(0, lineEndOffset - lineStartOffset, (byte) 0)
       );
-      return createLayout(runs, viewSnapshot, line, false);
+      return createLayout(
+        runs,
+        viewSnapshot,
+        line,
+        false
+      );
     }
     char[] chars = CharArrayUtil.fromSequence(document.chars(), lineStartOffset, lineEndOffset);
     boolean bidiText = BidiRunUtil.needsBidiRuns(viewSnapshot, chars);
-    List<BidiRunUtil.LevelRun> runs = BidiRunUtil.createRuns(viewSnapshot, chars, lineStartOffset, bidiText);
-    return createLayout(runs, viewSnapshot, line, bidiText);
+    List<BidiRunUtil.LevelRun> runs = BidiRunUtil.createRuns(
+      viewSnapshot,
+      chars,
+      lineStartOffset,
+      bidiText
+    );
+    return createLayout(
+      runs,
+      viewSnapshot,
+      line,
+      bidiText
+    );
   }
 
   /**
@@ -116,9 +136,24 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
     assert !DocumentTextUtil.isInsideSurrogatePair(document, lineStartOffset + endOffset);
     SubRun[] runs = startOffset == endOffset
                     ? SubRun.EMPTY_ARRAY
-                    : subRuns(cache, viewSnapshot, line, startOffset, endOffset, quickEvaluationListener);
+                    : subRuns(
+                      cache,
+                      viewSnapshot,
+                      line,
+                      startOffset,
+                      endOffset,
+                      quickEvaluationListener
+                    );
     reorderRunsVisually(runs);
-    return new VisualOrderIterator(cache, viewSnapshot, line, startOffset, startVisualColumn, startX, runs);
+    return new VisualOrderIterator(
+      cache,
+      viewSnapshot,
+      line,
+      startOffset,
+      startVisualColumn,
+      startX,
+      runs
+    );
   }
 
   /**
@@ -157,7 +192,12 @@ sealed abstract class DocumentLineLayout implements DocumentLineState permits Si
       } else {
         visualStartColumn = startColumn;
       }
-      runArray[i] = LineBidiRun.create(run, visualStartColumn, text, lineStartOffset);
+      runArray[i] = LineBidiRun.create(
+        run,
+        visualStartColumn,
+        text,
+        lineStartOffset
+      );
     }
     return new MultiChunkLayout(runArray, bidiText);
   }

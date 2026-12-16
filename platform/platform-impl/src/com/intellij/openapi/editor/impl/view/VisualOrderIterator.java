@@ -102,7 +102,12 @@ final class VisualOrderIterator implements Iterator<PositionedLineFragment> {
    */
   private LineFragment[] fragmentsOf(SubChunk chunk, byte level) {
     return switch (chunk) {
-      case LineChunk lineChunk -> cache.ensureLayout(lineChunk, viewSnapshot, line, level);
+      case LineChunk lineChunk -> cache.ensureLayout(
+        lineChunk,
+        viewSnapshot,
+        line,
+        level
+      );
       case ChunkSlice slice -> slice.fragments();
     };
   }

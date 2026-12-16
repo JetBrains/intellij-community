@@ -52,8 +52,19 @@ final class LineBidiRun {
   ) {
     int startOffset = levelRun.startOffset();
     int endOffset = levelRun.endOffset();
-    List<LineChunk> chunks = createChunks(startOffset, endOffset, text, startOffsetInText);
-    return new LineBidiRun(startOffset, endOffset, levelRun.level(), visualStartLogicalColumn, chunks);
+    List<LineChunk> chunks = createChunks(
+      startOffset,
+      endOffset,
+      text,
+      startOffsetInText
+    );
+    return new LineBidiRun(
+      startOffset,
+      endOffset,
+      levelRun.level(),
+      visualStartLogicalColumn,
+      chunks
+    );
   }
 
   /**
@@ -144,13 +155,27 @@ final class LineBidiRun {
       if (chunk.getStartOffset() >= end) {
         break;
       }
-      SubChunk subChunk = chunk.subChunk(cache, viewSnapshot, line, start, end, getLevel(), quickEvaluationListener);
+      SubChunk subChunk = chunk.subChunk(
+        cache,
+        viewSnapshot,
+        line,
+        start,
+        end,
+        getLevel(),
+        quickEvaluationListener
+      );
       subChunks.add(subChunk);
     }
     int visualColumn = (isRtl() ? end == getEndOffset() : start == getStartOffset())
                        ? getVisualStartLogicalColumn()
                        : viewSnapshot.offsetToLogicalColumn(line, isRtl() ? end : start);
-    return new SubRun(start, end, getLevel(), visualColumn, subChunks);
+    return new SubRun(
+      start,
+      end,
+      getLevel(),
+      visualColumn,
+      subChunks
+    );
   }
 
   private static int alignToCodePointBoundary(CharSequence text, int offset) {

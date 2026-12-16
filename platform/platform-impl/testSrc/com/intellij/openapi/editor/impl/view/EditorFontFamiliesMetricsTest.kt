@@ -247,7 +247,12 @@ internal class EditorFontFamiliesMetricsTest {
     val viewSnapshot = view.snapshotForTextLayout
     for (line in lines) {
       cache.getLineLayout(viewSnapshot, line).forEachChunk {
-        cache.ensureLayout(it, viewSnapshot, line, 0)
+        cache.ensureLayout(
+          it,
+          viewSnapshot,
+          line,
+          0,
+        )
       }
     }
   }

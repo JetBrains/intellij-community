@@ -102,7 +102,13 @@ final class BidiRunUtil {
     return runs;
   }
 
-  private static void addRuns(@NotNull List<LevelRun> runs, char[] text, int start, int end, int flags) {
+  private static void addRuns(
+    @NotNull List<LevelRun> runs,
+    char[] text,
+    int start,
+    int end,
+    int flags
+  ) {
     if (start < end && !Bidi.requiresBidi(text, start, end)) {
       addOrMergeRun(runs, new LevelRun(start, end, (byte) 0));
       return;
@@ -118,7 +124,13 @@ final class BidiRunUtil {
     addRunsNoTabs(runs, text, afterLastTabPosition, end, flags);
   }
 
-  private static void addRunsNoTabs(@NotNull List<LevelRun> runs, char[] text, int start, int end, int flags) {
+  private static void addRunsNoTabs(
+    @NotNull List<LevelRun> runs,
+    char[] text,
+    int start,
+    int end,
+    int flags
+  ) {
     if (start >= end) {
       return;
     }

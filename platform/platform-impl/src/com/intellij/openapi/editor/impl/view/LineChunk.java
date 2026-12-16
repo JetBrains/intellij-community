@@ -126,7 +126,13 @@ final class LineChunk implements SubChunk {
     List<LineFragment> newFragments = new ArrayList<>();
     List<TextFontsKey> unresolvedKeys = new SmartList<>();
     DocumentText document = viewSnapshot.document();
-    IterationState it = new IterationState(fontSources, document, viewSnapshot.highlighter(), start, end);
+    IterationState it = new IterationState(
+      fontSources,
+      document,
+      viewSnapshot.highlighter(),
+      start,
+      end
+    );
     EditorFontResolver fontResolver = viewSnapshot.fontResolver();
     FontFallbackIterator ffi = new FontFallbackIterator(
       fontResolver.editorFonts(),
@@ -158,7 +164,12 @@ final class LineChunk implements SubChunk {
       FontFamilies fontFamilies = attributes.getFontFamilies();
       FontSizeEm fontSizeEm = stickyLayout ? null : attributes.getFontSizeEm();
       if (fontFamilies != lastFontFamilies || fontSizeEm != lastFontSizeEm) {
-        lastFonts = fontsOf(fontFamilies, fontSizeEm, fontResolver, unresolvedKeys);
+        lastFonts = fontsOf(
+          fontFamilies,
+          fontSizeEm,
+          fontResolver,
+          unresolvedKeys
+        );
         lastFontFamilies = fontFamilies;
         lastFontSizeEm = fontSizeEm;
         maxAscent = Math.max(maxAscent, lastFonts.ascent());
@@ -245,7 +256,12 @@ final class LineChunk implements SubChunk {
     if (start == getStartOffset() && end == getEndOffset()) {
       return this;
     }
-    LineFragment[] laidOut = cache.ensureLayout(this, viewSnapshot, line, level);
+    LineFragment[] laidOut = cache.ensureLayout(
+      this,
+      viewSnapshot,
+      line,
+      level
+    );
     int firstIndex = 0;
     int firstOffset = getStartOffset();
     while (firstOffset + laidOut[firstIndex].getLength() <= start) {
@@ -309,6 +325,24 @@ final class LineChunk implements SubChunk {
   }
 
   /**
+   * Returns the fonts of the font families and the font size in em.
+   * An unresolved key gets the editor fonts, and the method adds the key to {@code unresolvedKeys}.
+   */
+  private static TextFonts fontsOf(
+    @Nullable FontFamilies fontFamilies,
+    @Nullable FontSizeEm fontSizeEm,
+    EditorFontResolver fontResolver,
+    List<TextFontsKey> unresolvedKeys
+  ) {
+    TextFonts fonts = fontResolver.resolvedFonts(fontFamilies, fontSizeEm);
+    if (fonts == null) {
+      unresolvedKeys.add(Objects.requireNonNull(TextFontsKey.of(fontFamilies, fontSizeEm)));
+      return fontResolver.editorFonts();
+    }
+    return fonts;
+  }
+
+  /**
    * The class of the text of a chunk. The layout of a chunk with printable ASCII text, maybe with tabs, needs no font fallback.
    */
   enum TextClass {
@@ -328,24 +362,6 @@ final class LineChunk implements SubChunk {
       }
       return hasTabs ? PRINTABLE_ASCII_WITH_TABS : PRINTABLE_ASCII;
     }
-  }
-
-  /**
-   * Returns the fonts of the font families and the font size in em.
-   * An unresolved key gets the editor fonts, and the method adds the key to {@code unresolvedKeys}.
-   */
-  private static TextFonts fontsOf(
-    @Nullable FontFamilies fontFamilies,
-    @Nullable FontSizeEm fontSizeEm,
-    EditorFontResolver fontResolver,
-    List<TextFontsKey> unresolvedKeys
-  ) {
-    TextFonts fonts = fontResolver.resolvedFonts(fontFamilies, fontSizeEm);
-    if (fonts == null) {
-      unresolvedKeys.add(Objects.requireNonNull(TextFontsKey.of(fontFamilies, fontSizeEm)));
-      return fontResolver.editorFonts();
-    }
-    return fonts;
   }
 
   /**

@@ -115,22 +115,6 @@ final class TextLayoutCache implements Disposable {
     return layout;
   }
 
-  /**
-   * Creates the layout of the logical line {@code line} of the document text of {@code viewSnapshot}.
-   * The editor hears about a line that needs bidi runs.
-   */
-  private DocumentLineLayout newLineLayout(
-    EditorViewSnapshot viewSnapshot,
-    int line,
-    boolean skipBidiLayout
-  ) {
-    DocumentLineLayout layout = DocumentLineLayout.create(viewSnapshot, line, skipBidiLayout);
-    if (layout.hasBidiText()) {
-      myView.getEditor().bidiTextFound();
-    }
-    return layout;
-  }
-
   boolean hasCachedLayoutFor(int line) {
     return getCachedLineLayout(line) != null;
   }
@@ -165,12 +149,17 @@ final class TextLayoutCache implements Disposable {
     int line,
     byte level
   ) {
-    onChunkAccess(chunk);
     LineFragment[] known = chunk.getFragments();
+    onChunkAccess(chunk);
     if (known != null) {
       return known;
     }
-    return layOut(chunk, viewSnapshot, line, level);
+    return layOut(
+      chunk,
+      viewSnapshot,
+      line,
+      level
+    );
   }
 
   /**
@@ -310,6 +299,22 @@ final class TextLayoutCache implements Disposable {
       case DocumentLineState.LeftToRightText _ -> true;
       case null -> false;
     };
+  }
+
+  /**
+   * Creates the layout of the logical line {@code line} of the document text of {@code viewSnapshot}.
+   * The editor hears about a line that needs bidi runs.
+   */
+  private DocumentLineLayout newLineLayout(
+    EditorViewSnapshot viewSnapshot,
+    int line,
+    boolean skipBidiLayout
+  ) {
+    DocumentLineLayout layout = DocumentLineLayout.create(viewSnapshot, line, skipBidiLayout);
+    if (layout.hasBidiText()) {
+      myView.getEditor().bidiTextFound();
+    }
+    return layout;
   }
 
   /**

@@ -98,7 +98,14 @@ final class MultiChunkLayout extends DocumentLineLayout {
       if (run.getStartOffset() >= endOffset) {
         break;
       }
-      SubRun subRun = run.subRun(cache, viewSnapshot, line, startOffset, endOffset, quickEvaluationListener);
+      SubRun subRun = run.subRun(
+        cache,
+        viewSnapshot,
+        line,
+        startOffset,
+        endOffset,
+        quickEvaluationListener
+      );
       subRuns.add(subRun);
     }
     return subRuns.toArray(SubRun.EMPTY_ARRAY);

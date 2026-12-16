@@ -56,7 +56,11 @@ internal class TextLayoutCacheTest {
 
     assertNull(cache.getCachedLineLayout(0), "The cache must drop the layouts of the earlier inputs")
     editor.reinitSettings()
-    assertTrue(error.message!!.contains("tab fragment"), "The message must name the tab fragment, but it was '${error.message}'")
+    val message = error.message!!
+    assertTrue(
+      message.contains("tab fragment"),
+      "The message must name the tab fragment, but it was '$message'",
+    )
   }
 
   @Test
@@ -74,7 +78,11 @@ internal class TextLayoutCacheTest {
 
     editor.reinitSettings()
     assertNotSame(layout, newLayout)
-    assertTrue(error.message!!.contains("tab fragment"), "The message must name the tab fragment, but it was '${error.message}'")
+    val message = error.message!!
+    assertTrue(
+      message.contains("tab fragment"),
+      "The message must name the tab fragment, but it was '$message'",
+    )
   }
 
   @Test
@@ -139,7 +147,16 @@ internal class TextLayoutCacheTest {
     val document = viewSnapshot.document()
     val length = document.lineEndOffset(line) - document.lineStartOffset(line)
     val layout = cache.getLineLayout(viewSnapshot, line)
-    return layout.getFragmentsInVisualOrder(cache, viewSnapshot, line, 0, length, 0, 0f, null)
+    return layout.getFragmentsInVisualOrder(
+      cache,
+      viewSnapshot,
+      line,
+      0,
+      length,
+      0,
+      0f,
+      null,
+    )
   }
 
   private fun isLaidOut(editor: EditorImpl, line: Int): Boolean {

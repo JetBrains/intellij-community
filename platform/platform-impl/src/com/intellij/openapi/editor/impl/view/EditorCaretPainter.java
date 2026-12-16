@@ -215,7 +215,12 @@ public final class EditorCaretPainter {
           Color withedOpacity = withOpacity(ColorUtil.isDark(caretColor) ? CARET_LIGHT : CARET_DARK, opacity);
           int targetVisualColumn = caret.getVisualPosition().column - (isRtl ? 1 : 0);
           EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
-          var fragments = VisualLineFragmentsIterator.create(myView, viewSnapshot, caret.getVisualLineStart(), false);
+          var fragments = VisualLineFragmentsIterator.create(
+            myView,
+            viewSnapshot,
+            caret.getVisualLineStart(),
+            false
+          );
           for (var fragment : fragments) {
             if (fragment.getInlay() != null) {
               continue;

@@ -43,10 +43,13 @@ internal class DocumentLineLayoutTest {
   @Test
   fun `a long line has its chunks from the start, and a chunk ends at a code point boundary`() {
     val text = "x".repeat(LineBidiRun.CHUNK_CHARACTERS - 1) + "\ud83d\ude00" + "y"
-    val layout = DocumentLineLayout.create(viewSnapshotOf(text, rtlEnabled = false), 0, false)
+    val viewSnapshot = viewSnapshotOf(text, rtlEnabled = false)
+    val layout = DocumentLineLayout.create(viewSnapshot, 0, false)
     val chunks = mutableListOf<Pair<Int, Int>>()
 
-    layout.forEachChunk { chunks.add(it.startOffset to it.endOffset) }
+    layout.forEachChunk {
+      chunks.add(it.startOffset to it.endOffset)
+    }
 
     val border = LineBidiRun.CHUNK_CHARACTERS - 1
     assertEquals(listOf(0 to border, border to text.length), chunks)

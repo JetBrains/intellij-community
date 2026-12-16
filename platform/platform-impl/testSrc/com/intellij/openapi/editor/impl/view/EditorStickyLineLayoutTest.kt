@@ -70,7 +70,16 @@ internal class EditorStickyLineLayoutTest {
     val document = viewSnapshot.document()
     val length = document.lineEndOffset(RESIZED_LINE) - document.lineStartOffset(RESIZED_LINE)
     val layout = cache.getLineLayout(viewSnapshot, RESIZED_LINE)
-    val fragments = layout.getFragmentsInVisualOrder(cache, viewSnapshot, RESIZED_LINE, 0, length, 0, 0f, null)
+    val fragments = layout.getFragmentsInVisualOrder(
+      cache,
+      viewSnapshot,
+      RESIZED_LINE,
+      0,
+      length,
+      0,
+      0f,
+      null,
+    )
     var width = 0f
     fragments.forEachRemaining {
       width = it.endX

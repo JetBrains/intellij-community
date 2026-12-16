@@ -644,7 +644,13 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     int maxOffset = iterator.getVisualLineStartOffset();
     int leftInset = myView.getInsets().left;
     EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
-    for (var fragment : VisualLineFragmentsIterator.create(myView, viewSnapshot, iterator, quickEvaluationListener)) {
+    var fragments = VisualLineFragmentsIterator.create(
+      myView,
+      viewSnapshot,
+      iterator,
+      quickEvaluationListener
+    );
+    for (var fragment : fragments) {
       x = fragment.getEndX() - leftInset;
       maxOffset = Math.max(maxOffset, fragment.getMaxOffset());
     }
@@ -772,7 +778,8 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
   }
 
   /**
-   * Takes the new layout of the text from {@code startOffset} to {@code endOffset} of {@code document}, the document text of the view snapshot.
+   * Takes the new layout of the text from {@code startOffset} to {@code endOffset} of {@code document}.
+   * {@code document} is the document text of the view snapshot.
    * The manager applies the layout at the next size query, so a paint and a document listener can call it.
    */
   void textLayoutPerformed(DocumentText document, int startOffset, int endOffset) {

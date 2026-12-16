@@ -30,7 +30,12 @@ internal class LineChunkTest {
     val cache = view.textLayoutCache
 
     cache.getLineLayout(viewSnapshot, 1).forEachChunk {
-      cache.ensureLayout(it, viewSnapshot, 1, 0)
+      cache.ensureLayout(
+        it,
+        viewSnapshot,
+        1,
+        0,
+      )
     }
 
     assertEquals(listOf(2), highlighter.iteratorStartOffsets)
@@ -38,7 +43,13 @@ internal class LineChunkTest {
 
   @Test
   fun `a guarded block changes no font of a chunk layout`(): Unit = withEditor("abcdef") { editor ->
-    val bold = TextAttributes(null, null, null, null, Font.BOLD)
+    val bold = TextAttributes(
+      null,
+      null,
+      null,
+      null,
+      Font.BOLD,
+    )
     editor.markupModel.addRangeHighlighter(
       0,
       4,
@@ -53,7 +64,13 @@ internal class LineChunkTest {
     var fragmentCount = 0
 
     cache.getLineLayout(viewSnapshot, 0).forEachChunk {
-      fragmentCount += cache.ensureLayout(it, viewSnapshot, 0, 0).size
+      val fragments = cache.ensureLayout(
+        it,
+        viewSnapshot,
+        0,
+        0,
+      )
+      fragmentCount += fragments.size
     }
 
     assertEquals(2, fragmentCount, "The bold text and the plain text must make one fragment each")
@@ -65,7 +82,8 @@ internal class LineChunkTest {
   private fun withEditor(text: String, test: (EditorImpl) -> Unit): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val factory = EditorFactory.getInstance()
-      val editor = factory.createEditor(factory.createDocument(text)) as EditorImpl
+      val document = factory.createDocument(text)
+      val editor = factory.createEditor(document) as EditorImpl
       try {
         test(editor)
       } finally {

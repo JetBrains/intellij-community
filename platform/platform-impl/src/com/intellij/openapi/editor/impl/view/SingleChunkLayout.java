@@ -61,9 +61,23 @@ final class SingleChunkLayout extends DocumentLineLayout {
     if (chunk == null) {
       return SubRun.EMPTY_ARRAY;
     }
-    SubChunk subChunk = chunk.subChunk(cache, viewSnapshot, line, startOffset, endOffset, (byte) 0, quickEvaluationListener);
+    SubChunk subChunk = chunk.subChunk(
+      cache,
+      viewSnapshot,
+      line,
+      startOffset,
+      endOffset,
+      (byte) 0,
+      quickEvaluationListener
+    );
     int visualStartColumn = startOffset == 0 ? 0 : viewSnapshot.offsetToLogicalColumn(line, startOffset);
-    SubRun subRun = new SubRun(startOffset, endOffset, (byte) 0, visualStartColumn, new SmartList<>(subChunk));
+    SubRun subRun = new SubRun(
+      startOffset,
+      endOffset,
+      (byte) 0,
+      visualStartColumn,
+      new SmartList<>(subChunk)
+    );
     return new SubRun[]{subRun};
   }
 }

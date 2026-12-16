@@ -150,7 +150,13 @@ final class EditorCoordinateMapper {
     int visualLine = offsetToVisualLine(document, offset, beforeSoftWrap);
     VisualColumnSearch search = new VisualColumnSearch(line, column, pos.leansForward, offset, visualLine);
     EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
-    for (var fragment : VisualLineFragmentsIterator.create(myView, viewSnapshot, offset, beforeSoftWrap)) {
+    var fragments = VisualLineFragmentsIterator.create(
+      myView,
+      viewSnapshot,
+      offset,
+      beforeSoftWrap
+    );
+    for (var fragment : fragments) {
       VisualPosition position = search.accept(fragment);
       if (position != null) {
         return position;
@@ -194,7 +200,14 @@ final class EditorCoordinateMapper {
     boolean firstFragment = true;
     int endColumn = 0; // the visual column after the fragments before
     EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
-    for (var fragment : VisualLineFragmentsIterator.createAligned(myView, viewSnapshot, visualLineStartOffset, false, state)) {
+    var fragments = VisualLineFragmentsIterator.createAligned(
+      myView,
+      viewSnapshot,
+      visualLineStartOffset,
+      false,
+      state
+    );
+    for (var fragment : fragments) {
       if (fragment.getStartVisualColumn() < endColumn) {
         return null;
       }
@@ -262,7 +275,13 @@ final class EditorCoordinateMapper {
     LogicalPosition delayedResult = null;
     boolean delayedInlay = false;
     EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
-    for (var fragment : VisualLineFragmentsIterator.create(myView, viewSnapshot, offset, false)) {
+    var fragments = VisualLineFragmentsIterator.create(
+      myView,
+      viewSnapshot,
+      offset,
+      false
+    );
+    for (var fragment : fragments) {
       FoldRegion foldRegion = fragment.getFoldRegion();
       if (foldRegion instanceof CustomFoldRegion) {
         return new LogicalPosition(fragment.getStartLogicalLine(), fragment.getStartLogicalColumn());
@@ -489,7 +508,13 @@ final class EditorCoordinateMapper {
       int maxOffset = 0;
       int visualLineStartOffset = visualLineToOffset(document, visualLine);
       EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
-      var fragments = VisualLineFragmentsIterator.createAligned(myView, viewSnapshot, visualLineStartOffset, false, state);
+      var fragments = VisualLineFragmentsIterator.createAligned(
+        myView,
+        viewSnapshot,
+        visualLineStartOffset,
+        false,
+        state
+      );
       for (var fragment : fragments) {
         if (fragment.getFoldRegion() instanceof CustomFoldRegion) {
           return new VisualPosition(visualLine, 0);
@@ -587,7 +612,13 @@ final class EditorCoordinateMapper {
       int maxOffset = 0;
       int visualLineStartOffset = visualLineToOffset(document, visualLine);
       EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
-      var fragments = VisualLineFragmentsIterator.createAligned(myView, viewSnapshot, visualLineStartOffset, false, state);
+      var fragments = VisualLineFragmentsIterator.createAligned(
+        myView,
+        viewSnapshot,
+        visualLineStartOffset,
+        false,
+        state
+      );
       for (var fragment : fragments) {
         if (fragment.getFoldRegion() instanceof CustomFoldRegion) {
           return new Point2D.Double(fragment.getStartX(), y);
@@ -642,7 +673,14 @@ final class EditorCoordinateMapper {
     float x = getStartX(visualLine, state);
     boolean firstFragment = true;
     EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
-    for (var fragment : VisualLineFragmentsIterator.createAligned(myView, viewSnapshot, offset, beforeSoftWrap, state)) {
+    var fragments = VisualLineFragmentsIterator.createAligned(
+      myView,
+      viewSnapshot,
+      offset,
+      beforeSoftWrap,
+      state
+    );
+    for (var fragment : fragments) {
       if (firstFragment && offset == visualLineStartOffset && !leanTowardsLargerOffsets ||
           fragment.getFoldRegion() instanceof CustomFoldRegion) {
         x = fragment.getStartX();

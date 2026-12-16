@@ -182,14 +182,16 @@ internal class EditorSizeManagerTest {
    */
   @Test
   fun `a pending layout of an older document text goes away at the next document change`(): Unit = fixture.runTest {
-    initNarrowLettersText("<caret>aaaa\n" + "bbbb\n".repeat(10) + "i".repeat(NARROW_LETTERS))
+    val text = "<caret>aaaa\n" + "bbbb\n".repeat(10) + "i".repeat(NARROW_LETTERS)
+    initNarrowLettersText(text)
     preferredWidth()
     val view = (editor as EditorImpl).view
     val oldText = view.publishedSnapshot.document()
     WriteCommandAction.runWriteCommandAction(project) {
       editor.document.deleteString(5, 30)
     }
-    val lastLineStart = oldText.lineStartOffset(oldText.lineCount() - 1)
+    val lastLine = oldText.lineCount() - 1
+    val lastLineStart = oldText.lineStartOffset(lastLine)
     view.sizeManager.textLayoutPerformed(oldText, lastLineStart, oldText.length())
 
     WriteCommandAction.runWriteCommandAction(project) {

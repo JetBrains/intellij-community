@@ -27,8 +27,9 @@ internal class EditorBidiTextTest {
   fun `a layout of a line with RTL text marks the editor`(): Unit = fixture.runTest {
     initText("abc\na $RTL_TEXT b")
     editor.settings.isRtlEnabled = true
+    val rtlLineStart = editor.document.getLineStartOffset(1)
 
-    editor.offsetToXY(editor.document.getLineStartOffset(1) + 1)
+    editor.offsetToXY(rtlLineStart + 1)
 
     assertEquals(true, editor.getUserData(EditorImpl.CONTAINS_BIDI_TEXT))
   }
