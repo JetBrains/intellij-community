@@ -1,6 +1,6 @@
 # Inline rather than `.workspace = true`: BT links this crate through a path dependency, and rules_rs reads the
-# `[package]` and `[dependencies]` of such a crate without its workspace. Keep the values equal to `[workspace.package]`
-# and `[workspace.dependencies]`.
+# `[package]` and `[dependencies]` of such a crate without its workspace. Keep the values equal to `[workspace.package]`.
+# Keep the version of a crate that `[workspace.dependencies]` also names equal to that entry.
 [package]
 name = "checkout-files"
 version = "0.1.0"

@@ -130,7 +130,6 @@ crc32fast = "1.5.2"
 flate2 = "1.1.10"
 getrandom = "0.4.3"
 httpdate = "1.0.3"
-ignore = "0.4.34"
 libc = "0.2.189"
 lzma-rust2 = { version = "0.16.5", default-features = false, features = ["std", "xz"] }
 memmap2 = "0.9.11"
@@ -163,7 +162,6 @@ planfile = { path = "crates/planfile" }
 platform = { path = "crates/platform" }
 pluginlayout = { path = "crates/pluginlayout" }
 pluginpack = { path = "crates/pluginpack" }
-prompt = { path = "crates/prompt" }
 test-plan = { path = "crates/test-plan" }
 # Dev-only: only `[dev-dependencies]` name it.
 testkit = { path = "crates/testkit" }
