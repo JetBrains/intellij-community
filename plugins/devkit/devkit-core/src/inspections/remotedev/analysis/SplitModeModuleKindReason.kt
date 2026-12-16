@@ -33,7 +33,7 @@ internal sealed interface ModuleKindReason {
    * The descriptor has a frontend dependency and the dependency on `intellij.platform.backend.baseline`.
    * Nothing excludes JetBrains Light.
    */
-  data class MonolithLight(val frontendEvidence: KindEvidence?, val backendBaselineEvidence: KindEvidence?) : ModuleKindReason
+  data class LightMonolith(val frontendEvidence: KindEvidence?, val backendBaselineEvidence: KindEvidence?) : ModuleKindReason
 
   /** The analysis found no frontend or backend dependency. */
   data class NoPlatformDependencies(val target: AnalysisTarget) : ModuleKindReason
@@ -41,10 +41,10 @@ internal sealed interface ModuleKindReason {
 
 /**
  * A dependency of the [kind] side and the path to it.
- * The [kind] is [ModuleKind.FRONTEND], [ModuleKind.BACKEND], [ModuleKind.BACKEND_BASELINE], or [ModuleKind.MONOLITH].
+ * The [kind] is [ModuleKind.FRONTEND], [ModuleKind.BACKEND], [ModuleKind.LIGHT_BACKEND], or [ModuleKind.MONOLITH].
  *
  * @property lightExclusion the path to `intellij.platform.rpc`, which never loads in JetBrains Light.
- * It turns a [ModuleKind.BACKEND_BASELINE] dependency into backend evidence.
+ * It turns a [ModuleKind.LIGHT_BACKEND] dependency into backend evidence.
  */
 internal data class KindEvidence(
   val kind: ModuleKind,
@@ -106,7 +106,7 @@ internal fun ModuleKindReason.toPlainText(): @NlsSafe String {
       frontendEvidence?.toPlainText(),
       backendEvidence?.toPlainText(),
     ).joinToString("\n\n")
-    is ModuleKindReason.MonolithLight -> listOfNotNull(
+    is ModuleKindReason.LightMonolith -> listOfNotNull(
       frontendEvidence?.toPlainText(),
       backendBaselineEvidence?.toPlainText(),
     ).joinToString("\n\n")
@@ -127,10 +127,11 @@ internal fun getEvidenceKindName(kind: ModuleKind): @NlsSafe String {
   return when (kind) {
     ModuleKind.FRONTEND -> "Frontend"
     ModuleKind.BACKEND -> "Backend"
-    ModuleKind.BACKEND_BASELINE -> "Backend baseline"
+    // The evidence of the kind is a path to the marker module `intellij.platform.backend.baseline`, so the label names the marker.
+    ModuleKind.LIGHT_BACKEND -> "Backend baseline"
     ModuleKind.MONOLITH -> "Monolith"
-    ModuleKind.LITE_FRONTEND,
-    ModuleKind.MONOLITH_LIGHT,
+    ModuleKind.LIGHT_FRONTEND,
+    ModuleKind.LIGHT_MONOLITH,
     ModuleKind.MIXED,
     ModuleKind.SHARED,
     is ModuleKind.Composite,

@@ -133,13 +133,13 @@ internal object SplitModeModuleKindResolver {
         SplitModeApiRestrictionsService.ModuleKind.MIXED,
         dependencyAnalysis.buildMixedReasoning(),
       )
-      dependencyAnalysis.hasMonolithLightDependencies -> ResolvedModuleKind(
-        SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
-        dependencyAnalysis.buildMonolithLightReasoning(),
+      dependencyAnalysis.hasLightMonolithDependencies -> ResolvedModuleKind(
+        SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
+        dependencyAnalysis.buildLightMonolithReasoning(),
       )
-      dependencyAnalysis.hasOwnBackendBaselineKind -> ResolvedModuleKind(
-        SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE),
+      dependencyAnalysis.hasOwnLightBackendKind -> ResolvedModuleKind(
+        SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+        dependencyAnalysis.buildOwnReasoning(SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND),
       )
       dependencyAnalysis.hasOwnFrontendEvidence -> dependencyAnalysis.resolveFrontendKind()
       dependencyAnalysis.hasOwnBackendEvidence -> ResolvedModuleKind(
@@ -181,11 +181,11 @@ private class DependencyAnalysis(
   val hasMixedDependencies: Boolean = hasOwnFrontendEvidence && hasOwnBackendEvidence
 
   /** The marker with a frontend dependency loads only in the monolith IDE and in the local JetBrains Light. */
-  val hasMonolithLightDependencies: Boolean = ownBackendBaselineEvidence != null
+  val hasLightMonolithDependencies: Boolean = ownBackendBaselineEvidence != null
                                               && hasOwnFrontendEvidence
                                               && !hasOwnBackendEvidence
 
-  val hasOwnBackendBaselineKind: Boolean = ownBackendBaselineEvidence != null
+  val hasOwnLightBackendKind: Boolean = ownBackendBaselineEvidence != null
                                            && !hasOwnFrontendEvidence
                                            && !hasOwnBackendEvidence
 
@@ -201,14 +201,14 @@ private class DependencyAnalysis(
   }
 
   /**
-   * Resolves a frontend module to [SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND]
+   * Resolves a frontend module to [SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND]
    * when it does not depend on `intellij.platform.rpc`.
    */
   fun resolveFrontendKind(): ResolvedModuleKind {
     val evidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.FRONTEND)
     val kind =
       if (hasOwnRpcEvidence) SplitModeApiRestrictionsService.ModuleKind.FRONTEND
-      else SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND
+      else SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND
     return ResolvedModuleKind(kind, ModuleKindReason.OwnDependency(evidence, isRpcMissing = !hasOwnRpcEvidence))
   }
 
@@ -219,10 +219,10 @@ private class DependencyAnalysis(
     )
   }
 
-  fun buildMonolithLightReasoning(): ModuleKindReason {
-    return ModuleKindReason.MonolithLight(
+  fun buildLightMonolithReasoning(): ModuleKindReason {
+    return ModuleKindReason.LightMonolith(
       frontendEvidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.FRONTEND),
-      backendBaselineEvidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE),
+      backendBaselineEvidence = findOwnEvidence(SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND),
     )
   }
 
@@ -240,6 +240,6 @@ private class DependencyAnalysis(
       return null
     }
     val markerEvidence = ownBackendBaselineEvidence ?: return null
-    return KindEvidence(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE, markerEvidence, lightExclusion = ownFacts.rpcEvidence)
+    return KindEvidence(SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND, markerEvidence, lightExclusion = ownFacts.rpcEvidence)
   }
 }

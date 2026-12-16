@@ -15,9 +15,9 @@ internal fun getExplicitPlatformDependencyName(moduleKind: SplitModeApiRestricti
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> FRONTEND_PLATFORM_MODULE_BASE_NAME
     SplitModeApiRestrictionsService.ModuleKind.BACKEND -> BACKEND_PLATFORM_MODULE_BASE_NAME
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH -> MONOLITH_PLATFORM_MODULE_BASE_NAME
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
-    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,
     is SplitModeApiRestrictionsService.ModuleKind.Composite,
@@ -81,9 +81,9 @@ internal fun isRpcImpliedByPredefinedDependency(
   return when (predefinedModuleKind) {
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> true
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
-    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,
@@ -92,13 +92,13 @@ internal fun isRpcImpliedByPredefinedDependency(
   }
 }
 
-internal fun isLiteModuleKind(moduleKind: SplitModeApiRestrictionsService.ModuleKind): Boolean {
+internal fun isLightFrontendModuleKind(moduleKind: SplitModeApiRestrictionsService.ModuleKind): Boolean {
   return when (moduleKind) {
-    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND -> true
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND -> true
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,

@@ -150,9 +150,9 @@ internal fun getPresentableModuleKind(kind: ModuleKind): @NlsSafe String {
   val presentableId = when (kind) {
     ModuleKind.FRONTEND -> ModuleKind.FRONTEND.id
     ModuleKind.BACKEND -> ModuleKind.BACKEND.id
-    ModuleKind.BACKEND_BASELINE -> ModuleKind.BACKEND_BASELINE.id
-    ModuleKind.MONOLITH_LIGHT -> ModuleKind.MONOLITH_LIGHT.id
-    ModuleKind.LITE_FRONTEND -> ModuleKind.LITE_FRONTEND.id
+    ModuleKind.LIGHT_BACKEND -> ModuleKind.LIGHT_BACKEND.id
+    ModuleKind.LIGHT_MONOLITH -> ModuleKind.LIGHT_MONOLITH.id
+    ModuleKind.LIGHT_FRONTEND -> ModuleKind.LIGHT_FRONTEND.id
     ModuleKind.SHARED -> ModuleKind.SHARED.id
     ModuleKind.MONOLITH,
     ModuleKind.MIXED,
@@ -166,9 +166,9 @@ private fun getCompatibilityTarget(kind: ModuleKind): String {
   val messageKey = when (kind) {
     ModuleKind.FRONTEND -> "inlay.split.mode.module.kind.compatibility.frontend"
     ModuleKind.BACKEND -> "inlay.split.mode.module.kind.compatibility.backend"
-    ModuleKind.BACKEND_BASELINE -> "inlay.split.mode.module.kind.compatibility.backend.baseline"
-    ModuleKind.MONOLITH_LIGHT -> "inlay.split.mode.module.kind.compatibility.monolith.light"
-    ModuleKind.LITE_FRONTEND -> "inlay.split.mode.module.kind.compatibility.lite.frontend"
+    ModuleKind.LIGHT_BACKEND -> "inlay.split.mode.module.kind.compatibility.light.backend"
+    ModuleKind.LIGHT_MONOLITH -> "inlay.split.mode.module.kind.compatibility.light.monolith"
+    ModuleKind.LIGHT_FRONTEND -> "inlay.split.mode.module.kind.compatibility.lite.frontend"
     ModuleKind.SHARED -> "inlay.split.mode.module.kind.compatibility.shared"
     ModuleKind.MONOLITH,
     ModuleKind.MIXED,

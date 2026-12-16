@@ -287,9 +287,9 @@ private fun createPredefinedDependencyFacts(
         createPredefinedDependencyInfo(SplitModeApiRestrictionsService.ModuleKind.MONOLITH, descriptorName, pluginId, predefinedModuleKind),
     )
     SplitModeApiRestrictionsService.ModuleKind.SHARED -> DependencyFacts()
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
-    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     is SplitModeApiRestrictionsService.ModuleKind.Composite,
       -> error("Unsupported predefined module kind: ${predefinedModuleKind.moduleKind}")
@@ -399,9 +399,9 @@ private class DependencyFactsAccumulator(
         backendEvidence = pickPreferredEvidence(backendEvidence, dependencyInfo, ::isExplicitBackendDependency)
       }
       null,
-      SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-      SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
-      SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+      SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+      SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
+      SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
       SplitModeApiRestrictionsService.ModuleKind.MIXED,
       SplitModeApiRestrictionsService.ModuleKind.SHARED,
       is SplitModeApiRestrictionsService.ModuleKind.Composite,

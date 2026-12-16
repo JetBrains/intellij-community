@@ -233,7 +233,7 @@ internal class DescriptorsIncludingContentModuleCodeVisionProviderTest {
   }
 
   @Test
-  fun testLiteFrontendContentModule() {
+  fun testLightFrontendContentModule() {
     createModuleWithModuleDescriptor("declaring.module", "declaring.module.xml", """
       <idea-plugin>
         <content>
@@ -255,7 +255,7 @@ internal class DescriptorsIncludingContentModuleCodeVisionProviderTest {
   }
 
   @Test
-  fun testBackendBaselineContentModule() {
+  fun testLightBackendContentModule() {
     createModuleWithModuleDescriptor("declaring.module", "declaring.module.xml", """
       <idea-plugin>
         <content>

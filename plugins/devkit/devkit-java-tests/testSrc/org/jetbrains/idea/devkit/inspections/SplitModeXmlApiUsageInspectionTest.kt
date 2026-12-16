@@ -993,7 +993,7 @@ No frontend or backend dependencies were found for descriptor 'plugin.xml' in mo
   }
 
   @Test
-  fun testIndexExtensionInBackendBaselineModule() {
+  fun testIndexExtensionInLightBackendModule() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.101",
       descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
@@ -1003,9 +1003,9 @@ No frontend or backend dependencies were found for descriptor 'plugin.xml' in mo
             <module name="intellij.platform.backend.baseline"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.fileBasedIndex' should be used in 'backend' module type. Actual module type is 'backendBaseline'.
+            <<warning descr="'com.intellij.fileBasedIndex' should be used in 'backend' module type. Actual module type is 'lightBackend'.
 
-$BACKEND_BASELINE_HINT
+$LIGHT_BACKEND_HINT
 
 Computed module kind reasoning:
 
@@ -1020,7 +1020,7 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
   }
 
   @Test
-  fun testSharedExtensionInBackendBaselineModule() {
+  fun testSharedExtensionInLightBackendModule() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.102",
       descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
@@ -1030,7 +1030,7 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
             <module name="intellij.platform.backend.baseline"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'shared' module type. Actual module type is 'backendBaseline'.
+            <<warning descr="'com.intellij.lang.parserDefinition' should be used in 'shared' module type. Actual module type is 'lightBackend'.
 
 Computed module kind reasoning:
 
@@ -1045,7 +1045,7 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
   }
 
   @Test
-  fun testFrontendExtensionInBackendBaselineModule() {
+  fun testFrontendExtensionInLightBackendModule() {
     val pluginXml = addModuleWithXmlDescriptor(
       moduleName = "unique.module.name.103",
       descriptorRelativePathToResourcesDirectory = "META-INF/plugin.xml",
@@ -1055,7 +1055,7 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
             <module name="intellij.platform.backend.baseline"/>
           </dependencies>
           <extensions defaultExtensionNs="com.intellij">
-            <<warning descr="'com.intellij.toolWindow' should be used in 'frontend' module type. Actual module type is 'backendBaseline'.
+            <<warning descr="'com.intellij.toolWindow' should be used in 'frontend' module type. Actual module type is 'lightBackend'.
 
 Computed module kind reasoning:
 
@@ -1099,7 +1099,7 @@ Backend baseline dependency 'intellij.platform.backend.baseline' from descriptor
   }
 }
 
-private const val BACKEND_BASELINE_HINT: String =
+private const val LIGHT_BACKEND_HINT: String =
   "The module depends on intellij.platform.backend.baseline, so it also loads in JetBrains Light. " +
-  "An API is allowed in such a module only when its entry in ApiRestrictions.json5 lists backendBaseline. " +
+  "An API is allowed in such a module only when its entry in ApiRestrictions.json5 lists lightBackend. " +
   "An API that reads or registers an IDE index never lists it."

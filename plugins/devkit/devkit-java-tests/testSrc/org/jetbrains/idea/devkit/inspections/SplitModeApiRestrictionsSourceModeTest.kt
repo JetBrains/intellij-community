@@ -110,31 +110,31 @@ internal class SplitModeApiRestrictionsSourceModeTest {
   }
 
   @Test
-  fun testBackendBaselineTargetAcceptsBackendBackendBaselineAndMonolithLight() {
+  fun testLightBackendTargetAcceptsBackendLightBackendAndLightMonolith() {
     withApiRestrictionsSourceMode(
       "project",
       """
         [
-          {"apiName": "custom.split.mode.api", "targetModules": ["backendBaseline"]}
+          {"apiName": "custom.split.mode.api", "targetModules": ["lightBackend"]}
         ]
       """.trimIndent(),
     ) { service ->
       val targetKind = service.getCodeApiKind("custom.split.mode.api", null)!!
-      assertEquals(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE, targetKind)
+      assertEquals(SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND, targetKind)
       assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND))
-      assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE))
-      assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT))
+      assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND))
+      assertTrue(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH))
       assertFalse(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.FRONTEND))
     }
   }
 
   @Test
-  fun testBackendTargetRejectsBackendBaselineAndMonolithLight() {
+  fun testBackendTargetRejectsLightBackendAndLightMonolith() {
     val targetKind = SplitModeApiRestrictionsService.ModuleKind.BACKEND
-    assertFalse(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE))
-    assertFalse(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT))
-    assertTrue(SplitModeApiRestrictionsService.ModuleKind.FRONTEND.accepts(SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT))
-    assertTrue(SplitModeApiRestrictionsService.ModuleKind.SHARED.accepts(SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT))
+    assertFalse(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND))
+    assertFalse(targetKind.accepts(SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH))
+    assertTrue(SplitModeApiRestrictionsService.ModuleKind.FRONTEND.accepts(SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH))
+    assertTrue(SplitModeApiRestrictionsService.ModuleKind.SHARED.accepts(SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH))
   }
 
   @Test

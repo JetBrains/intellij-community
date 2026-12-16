@@ -30,7 +30,7 @@ import org.jetbrains.idea.devkit.inspections.remotedev.analysis.ResolvedModuleKi
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeAnalysisFlags
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeApiRestrictionsService
 import org.jetbrains.idea.devkit.inspections.remotedev.analysis.SplitModeModuleKindResolver
-import org.jetbrains.idea.devkit.inspections.remotedev.analysis.isLiteModuleKind
+import org.jetbrains.idea.devkit.inspections.remotedev.analysis.isLightFrontendModuleKind
 import org.jetbrains.idea.devkit.module.PluginModuleType
 import org.jetbrains.idea.devkit.util.DescriptorUtil
 
@@ -90,21 +90,21 @@ internal object SplitModeInspectionUtil {
   }
 
   /**
-   * Adds the hint of the backend baseline rule after the [hint] of the API entry, with an empty line between them.
+   * Adds the hint of the [SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND] rule after the [hint] of the API entry, with an empty line between them.
    * The rule applies to a module behind `intellij.platform.backend.baseline` and to an API that a backend module may use.
-   * The hint does not apply to a frontend or a shared API, because `backendBaseline` in its entry does not help.
+   * The hint does not apply to a frontend or a shared API, because `lightBackend` in its entry does not help.
    */
   private fun withModuleKindHint(
     hint: @Nls String?,
     expectedModuleKind: SplitModeApiRestrictionsService.ModuleKind,
     actualModuleKind: ResolvedModuleKind,
   ): @Nls String? {
-    val isBackendBaselineModule = actualModuleKind.kind == SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE
-                                  || actualModuleKind.kind == SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT
-    if (!isBackendBaselineModule || !expectedModuleKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND)) {
+    val isBehindMarker = actualModuleKind.kind == SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND
+                         || actualModuleKind.kind == SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH
+    if (!isBehindMarker || !expectedModuleKind.accepts(SplitModeApiRestrictionsService.ModuleKind.BACKEND)) {
       return hint
     }
-    val moduleKindHint = DevKitBundle.message("inspection.remote.dev.backend.baseline.hint")
+    val moduleKindHint = DevKitBundle.message("inspection.remote.dev.light.backend.hint")
     return if (hint.isNullOrBlank()) moduleKindHint else "$hint\n\n$moduleKindHint"
   }
 
@@ -177,17 +177,17 @@ internal object SplitModeInspectionUtil {
     if (shouldSuppressForPredefinedModuleKind(file, restrictionsService)) {
       return false
     }
-    if (shouldSuppressForLiteModuleKind(file)) {
+    if (shouldSuppressForLightFrontendModuleKind(file)) {
       return false
     }
     return true
   }
 
   /**
-   * Returns `true` when [file] belongs to a module of a lite kind. The split-mode inspections do not check such a module.
+   * Returns `true` when [file] belongs to a [SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND] module. The split-mode inspections do not check such a module.
    * Call it only after [ensureRestrictionsServiceIsLoaded], because the module kind depends on the predefined module kinds.
    */
-  fun shouldSuppressForLiteModuleKind(file: PsiFile): Boolean {
+  fun shouldSuppressForLightFrontendModuleKind(file: PsiFile): Boolean {
     val moduleAnalysis = if (file is XmlFile) {
       SplitModeModuleKindResolver.getOrComputeDescriptorAnalysis(file)
     }
@@ -195,7 +195,7 @@ internal object SplitModeInspectionUtil {
       val module = ModuleUtilCore.findModuleForPsiElement(file) ?: return false
       SplitModeModuleKindResolver.getOrComputeModuleAnalysis(module)
     }
-    return isLiteModuleKind(moduleAnalysis.resolvedModuleKind.kind)
+    return isLightFrontendModuleKind(moduleAnalysis.resolvedModuleKind.kind)
   }
 
   /**

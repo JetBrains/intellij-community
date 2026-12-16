@@ -29,7 +29,7 @@ internal class MissingFrontendOrBackendRuntimeDependencyInspection : DevKitPlugi
            && SplitModeQodanaInspectionScopeLimiter.getInstance(inspectedFile.project).shouldInspectFileInQodanaMode(inspectedFile)
            && !SplitModeInspectionUtil.shouldSuppressForTestSupportModule(inspectedFile)
            && SplitModeInspectionUtil.ensureRestrictionsServiceIsLoaded(SplitModeApiRestrictionsService.getInstance(inspectedFile.project))
-           && !SplitModeInspectionUtil.shouldSuppressForLiteModuleKind(inspectedFile)
+           && !SplitModeInspectionUtil.shouldSuppressForLightFrontendModuleKind(inspectedFile)
   }
 
   override fun checkDomElement(element: DomElement, holder: DomElementAnnotationHolder, helper: DomHighlightingHelper) {

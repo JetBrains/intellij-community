@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 @TestApplication
-internal class SplitModeLiteModuleKindTest : SplitModeModuleKindTestBase() {
+internal class SplitModeLightFrontendModuleKindTest : SplitModeModuleKindTestBase() {
   @Test
-  fun testFrontendModuleWithoutRpcIsLiteFrontendAndNotInspected() {
+  fun testFrontendModuleWithoutRpcIsLightFrontendAndNotInspected() {
     val descriptor = addContentModule(
       "lite.module.frontend",
       """
@@ -33,7 +33,7 @@ internal class SplitModeLiteModuleKindTest : SplitModeModuleKindTestBase() {
     val resolvedModuleKind = runReadActionBlocking {
       SplitModeModuleKindResolver.getOrComputeDescriptorAnalysis(descriptor as XmlFile).resolvedModuleKind
     }
-    assertEquals(ModuleKind.LITE_FRONTEND, resolvedModuleKind.kind)
+    assertEquals(ModuleKind.LIGHT_FRONTEND, resolvedModuleKind.kind)
     assertEquals(
       """
         Frontend dependency 'intellij.platform.frontend' from descriptor 'lite.module.frontend.xml' in module 'lite.module.frontend'
@@ -150,11 +150,11 @@ internal class SplitModeLiteModuleKindTest : SplitModeModuleKindTestBase() {
       """.trimIndent(),
     )
 
-    assertModuleKind(ModuleKind.LITE_FRONTEND, descriptor)
+    assertModuleKind(ModuleKind.LIGHT_FRONTEND, descriptor)
   }
 
   @Test
-  fun testPredefinedModuleKindWinsOverLiteKind() {
+  fun testPredefinedModuleKindWinsOverLightFrontendKind() {
     val descriptor = addContentModule(
       "intellij.platform.frontend.split",
       """

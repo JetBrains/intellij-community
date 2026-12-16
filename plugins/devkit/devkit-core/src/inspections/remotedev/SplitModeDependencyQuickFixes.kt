@@ -116,9 +116,9 @@ internal object SplitModeDependencyQuickFixes {
       SplitModeApiRestrictionsService.ModuleKind.BACKEND,
         -> hasRuntimeDependencyToRemove(availableDependencies, desiredModuleKind)
             || hasCompileDependencyToRemove(availableDependencies, desiredModuleKind)
-      SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-      SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
-      SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+      SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+      SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
+      SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
       SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
       SplitModeApiRestrictionsService.ModuleKind.MIXED,
       SplitModeApiRestrictionsService.ModuleKind.SHARED,
@@ -142,9 +142,9 @@ internal object SplitModeDependencyQuickFixes {
         && !hasCompileDependencyToRemove(availableDependencies, desiredModuleKind)
         && isExplicitDependencyActionable(availableDependencies, desiredModuleKind)
       }
-      SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-      SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
-      SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+      SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+      SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
+      SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
       SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
       SplitModeApiRestrictionsService.ModuleKind.MIXED,
       SplitModeApiRestrictionsService.ModuleKind.SHARED,
@@ -678,9 +678,9 @@ private fun shouldRemoveResolvedDependency(
   return when (desiredModuleKind) {
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND -> !loadsInSplitFrontend(dependencyKind)
     SplitModeApiRestrictionsService.ModuleKind.BACKEND -> !loadsInSplitBackend(dependencyKind)
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
-    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,
@@ -692,13 +692,13 @@ private fun shouldRemoveResolvedDependency(
 private fun loadsInSplitFrontend(kind: SplitModeApiRestrictionsService.ModuleKind): Boolean {
   return when (kind) {
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
-    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,
     is SplitModeApiRestrictionsService.ModuleKind.Composite,
       -> true
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
-    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
       -> false
@@ -708,13 +708,13 @@ private fun loadsInSplitFrontend(kind: SplitModeApiRestrictionsService.ModuleKin
 private fun loadsInSplitBackend(kind: SplitModeApiRestrictionsService.ModuleKind): Boolean {
   return when (kind) {
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,
     is SplitModeApiRestrictionsService.ModuleKind.Composite,
       -> true
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
-    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
-    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
       -> false
@@ -776,11 +776,11 @@ private fun SplitModeApiRestrictionsService.ModuleKind.toFixableSplitKinds(): Li
     SplitModeApiRestrictionsService.ModuleKind.FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.BACKEND,
       -> listOf(this)
-    // A backend module satisfies a backendBaseline target.
-    SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE -> listOf(SplitModeApiRestrictionsService.ModuleKind.BACKEND)
+    // A backend module satisfies a lightBackend target.
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND -> listOf(SplitModeApiRestrictionsService.ModuleKind.BACKEND)
     is SplitModeApiRestrictionsService.ModuleKind.Composite -> moduleKinds.flatMap { it.toFixableSplitKinds() }.distinct()
-    SplitModeApiRestrictionsService.ModuleKind.MONOLITH_LIGHT,
-    SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_MONOLITH,
+    SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND,
     SplitModeApiRestrictionsService.ModuleKind.MONOLITH,
     SplitModeApiRestrictionsService.ModuleKind.MIXED,
     SplitModeApiRestrictionsService.ModuleKind.SHARED,

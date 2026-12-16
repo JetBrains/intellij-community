@@ -7,12 +7,12 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 @TestApplication
-internal class SplitModeBackendBaselineModuleKindTest : SplitModeModuleKindTestBase() {
+internal class SplitModeLightBackendModuleKindTest : SplitModeModuleKindTestBase() {
   @Test
-  fun testMarkerAloneIsBackendBaseline() {
+  fun testMarkerAloneIsLightBackend() {
     val descriptor = addContentModule("a", descriptorWithDependencies("intellij.platform.backend.baseline"))
 
-    val resolvedModuleKind = assertModuleKind(ModuleKind.BACKEND_BASELINE, descriptor)
+    val resolvedModuleKind = assertModuleKind(ModuleKind.LIGHT_BACKEND, descriptor)
     assertEquals(MARKER_LINE, resolvedModuleKind.reasoning)
   }
 
@@ -32,10 +32,10 @@ internal class SplitModeBackendBaselineModuleKindTest : SplitModeModuleKindTestB
   }
 
   @Test
-  fun testMarkerWithFrontendDependencyIsMonolithLight() {
+  fun testMarkerWithFrontendDependencyIsLightMonolith() {
     val descriptor = addContentModule("a", descriptorWithDependencies("intellij.platform.backend.baseline", "intellij.platform.frontend"))
 
-    val resolvedModuleKind = assertModuleKind(ModuleKind.MONOLITH_LIGHT, descriptor)
+    val resolvedModuleKind = assertModuleKind(ModuleKind.LIGHT_MONOLITH, descriptor)
     assertEquals("Frontend dependency 'intellij.platform.frontend' from descriptor 'a.xml' in module 'a'\n\n$MARKER_LINE", resolvedModuleKind.reasoning)
   }
 
@@ -71,15 +71,15 @@ internal class SplitModeBackendBaselineModuleKindTest : SplitModeModuleKindTestB
   }
 
   @Test
-  fun testTransitiveMarkerIsBackendBaseline() {
+  fun testTransitiveMarkerIsLightBackend() {
     addContentModule("b", descriptorWithDependencies("intellij.platform.backend.baseline"))
     val descriptor = addContentModule("a", descriptorWithDependencies("b"))
 
-    assertModuleKind(ModuleKind.BACKEND_BASELINE, descriptor)
+    assertModuleKind(ModuleKind.LIGHT_BACKEND, descriptor)
   }
 
   @Test
-  fun testRequiredContentModuleWithMarkerMakesPluginBackendBaseline() {
+  fun testRequiredContentModuleWithMarkerMakesPluginLightBackend() {
     val pluginDescriptor = addPluginModule(
       "baseline.plugin",
       """
@@ -92,7 +92,7 @@ internal class SplitModeBackendBaselineModuleKindTest : SplitModeModuleKindTestB
     )
     addContentModule("baseline.plugin.content", descriptorWithDependencies("intellij.platform.backend.baseline"))
 
-    assertModuleKind(ModuleKind.BACKEND_BASELINE, pluginDescriptor)
+    assertModuleKind(ModuleKind.LIGHT_BACKEND, pluginDescriptor)
   }
 
   @Test

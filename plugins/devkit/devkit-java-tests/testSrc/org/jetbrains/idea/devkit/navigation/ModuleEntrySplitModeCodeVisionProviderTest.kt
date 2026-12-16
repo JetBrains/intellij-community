@@ -65,13 +65,13 @@ internal class ModuleEntrySplitModeCodeVisionProviderTest {
   }
 
   @Test
-  fun testBackendBaselineEntry() {
+  fun testLightBackendEntry() {
     createContentModule("baseline.module", "intellij.platform.backend.baseline")
 
     testCodeVision("root.plugin", "plugin.xml", """
       <idea-plugin>
         <content>
-          <module name="baseline.module"/>/*<# [BackendBaseline] #>*/
+          <module name="baseline.module"/>/*<# [LightBackend] #>*/
         </content>
       </idea-plugin>
       """.trimIndent())

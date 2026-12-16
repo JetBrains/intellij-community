@@ -263,8 +263,8 @@ private class ReasonHtmlBuilder(
         reason.frontendEvidence?.let { add(evidenceChain(it)) }
         reason.backendEvidence?.let { add(evidenceChain(it)) }
       }
-      is ModuleKindReason.MonolithLight -> buildList {
-        add(text(DevKitBundle.message("inlay.split.mode.reason.popup.monolith.light")))
+      is ModuleKindReason.LightMonolith -> buildList {
+        add(text(DevKitBundle.message("inlay.split.mode.reason.popup.light.monolith")))
         reason.frontendEvidence?.let { add(evidenceChain(it)) }
         reason.backendBaselineEvidence?.let { add(evidenceChain(it)) }
       }
@@ -405,14 +405,14 @@ private class ReasonHtmlBuilder(
   private fun kindIcon(kind: ModuleKind): HtmlChunk {
     return when (kind) {
       ModuleKind.FRONTEND,
-      ModuleKind.LITE_FRONTEND,
+      ModuleKind.LIGHT_FRONTEND,
         -> icon("frontend", DevkitCoreIcons.FrontendModule)
       ModuleKind.BACKEND,
-      ModuleKind.BACKEND_BASELINE,
+      ModuleKind.LIGHT_BACKEND,
         -> icon("backend", DevkitCoreIcons.BackendModule)
       ModuleKind.SHARED -> icon("shared", DevkitCoreIcons.SharedModule)
       ModuleKind.MONOLITH,
-      ModuleKind.MONOLITH_LIGHT,
+      ModuleKind.LIGHT_MONOLITH,
       ModuleKind.MIXED,
       is ModuleKind.Composite,
         -> moduleIcon()

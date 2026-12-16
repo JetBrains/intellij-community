@@ -43,9 +43,9 @@ object SplitModeModuleKindIcons {
       kindId == SplitModeApiRestrictionsService.ModuleKind.SHARED && followsSharedModuleNamingConvention(descriptorFileName) -> SharedModule
       kindId == SplitModeApiRestrictionsService.ModuleKind.SHARED -> null
       kindId == SplitModeApiRestrictionsService.ModuleKind.FRONTEND
-      || kindId == SplitModeApiRestrictionsService.ModuleKind.LITE_FRONTEND -> FrontendModule
+      || kindId == SplitModeApiRestrictionsService.ModuleKind.LIGHT_FRONTEND -> FrontendModule
       kindId == SplitModeApiRestrictionsService.ModuleKind.BACKEND
-      || kindId == SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE -> BackendModule
+      || kindId == SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND -> BackendModule
       else -> null
     }
   }
@@ -86,7 +86,7 @@ object SplitModeModuleKindIcons {
     return when {
       explicitDependencyKinds.size > 1 -> SplitModeApiRestrictionsService.ModuleKind.MIXED
       explicitDependencyKinds.size == 1 -> explicitDependencyKinds.single()
-      directDependencyNames.any(::isBackendBaselineDependency) -> SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE
+      directDependencyNames.any(::isBackendBaselineDependency) -> SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND
       else -> inferModuleKindFromFileName(descriptorFile.name)
     }
   }
@@ -111,7 +111,7 @@ object SplitModeModuleKindIcons {
       descriptorFileName == "plugin.xml" -> SplitModeApiRestrictionsService.ModuleKind.SHARED
       descriptorFileName.endsWith(".frontend.xml") || descriptorFileName.endsWith(".frontend.split.xml") -> SplitModeApiRestrictionsService.ModuleKind.FRONTEND
       descriptorFileName.endsWith(".backend.xml") || descriptorFileName.endsWith(".backend.split.xml") -> SplitModeApiRestrictionsService.ModuleKind.BACKEND
-      descriptorFileName.endsWith(".backend.baseline.xml") -> SplitModeApiRestrictionsService.ModuleKind.BACKEND_BASELINE
+      descriptorFileName.endsWith(".backend.baseline.xml") -> SplitModeApiRestrictionsService.ModuleKind.LIGHT_BACKEND
       followsSharedModuleNamingConvention(descriptorFileName) -> SplitModeApiRestrictionsService.ModuleKind.SHARED
       else -> null
     }
