@@ -5,8 +5,8 @@ import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.sudo.LocalSudoCommandProvider
 import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
-import org.junit.Assume.assumeTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
@@ -14,7 +14,7 @@ import kotlin.test.assertNotNull
 class LocalSudoCommandProviderTest {
   @Test
   fun `macOS sudoCommand quotes all arguments including double ampersand and escapes backslashes before quotes`() {
-    assumeTrue("macOS only", OS.CURRENT == OS.macOS)
+    assumeTrue(OS.CURRENT == OS.macOS, "macOS only")
 
     val command = GeneralCommandLine(
       "/usr/bin/printf",
@@ -53,7 +53,7 @@ class LocalSudoCommandProviderTest {
 
   @Test
   fun `macOS osascript evaluates escaped arguments verbatim`() {
-    assumeTrue("macOS only", OS.CURRENT == OS.macOS)
+    assumeTrue(OS.CURRENT == OS.macOS, "macOS only")
 
     val args = listOf(
       "&&",
