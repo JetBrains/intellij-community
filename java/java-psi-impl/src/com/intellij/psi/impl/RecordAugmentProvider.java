@@ -17,11 +17,13 @@ import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiRecordHeader;
 import com.intellij.psi.PsiTypeElement;
 import com.intellij.psi.augment.PsiAugmentProvider;
+import com.intellij.psi.impl.java.stubs.PsiRecordComponentStub;
 import com.intellij.psi.impl.light.LightMethod;
 import com.intellij.psi.impl.light.LightRecordCanonicalConstructor;
 import com.intellij.psi.impl.light.LightRecordField;
 import com.intellij.psi.impl.light.LightRecordMethod;
 import com.intellij.psi.impl.source.PsiExtensibleClass;
+import com.intellij.psi.impl.source.PsiRecordComponentImpl;
 import com.intellij.psi.util.AccessModifier;
 import com.intellij.psi.util.JavaPsiRecordUtil;
 import com.intellij.util.IncorrectOperationException;
@@ -84,8 +86,10 @@ public final class RecordAugmentProvider extends PsiAugmentProvider implements D
     if (hasConstructor(aClass, ownMethods)) return null;
 
     PsiElementFactory factory = JavaPsiFacade.getElementFactory(recordHeader.getProject());
-    String sb = className + recordHeader.getText() + "{"
-                + StringUtil.join(recordHeader.getRecordComponents(), c -> "this." + c.getName() + "=" + c.getName() + ";", "\n")
+    PsiRecordComponent[] components = recordHeader.getRecordComponents();
+    // LightRecordConstructorParameter takes the type and the annotations from the record component
+    String sb = className + "(" + StringUtil.join(components, c -> getParameterText(c), ",") + "){"
+                + StringUtil.join(components, c -> "this." + c.getName() + "=" + c.getName() + ";", "\n")
                 + "}";
     PsiMethod nonPhysical;
     try {
@@ -174,17 +178,44 @@ public final class RecordAugmentProvider extends PsiAugmentProvider implements D
   }
 
   private static boolean hasForbiddenType(@NotNull PsiRecordComponent component) {
-    PsiTypeElement typeElement = component.getTypeElement();
-    return typeElement == null || typeElement.getText().equals(JavaKeywords.RECORD);
+    String typeText = getDeclaredTypeText(component);
+    return typeText == null || typeText.equals(JavaKeywords.RECORD);
   }
 
   private static @Nullable String getTypeText(@NotNull PsiRecordComponent component) {
-    PsiTypeElement typeElement = component.getTypeElement();
-    if (typeElement == null) return null;
-    String typeText = typeElement.getText();
+    String typeText = getDeclaredTypeText(component);
+    if (typeText == null) return null;
     if (typeText.endsWith("...")) {
       typeText = typeText.substring(0, typeText.length() - 3) + "[]";
     }
     return typeText;
+  }
+
+  /**
+   * Returns the text of the constructor parameter for the record component, without the declaration annotations.
+   * The text keeps the brackets of a C-style array, which come after the name.
+   */
+  private static @NotNull String getParameterText(@NotNull PsiRecordComponent component) {
+    PsiRecordComponentStub stub = component instanceof PsiRecordComponentImpl ? ((PsiRecordComponentImpl)component).getStub() : null;
+    if (stub != null) {
+      // The stub type includes the C-style brackets
+      return stub.getType().annotatedText() + " " + component.getName();
+    }
+    PsiTypeElement typeElement = component.getTypeElement();
+    String text = component.getText();
+    return typeElement == null ? text : text.substring(typeElement.getStartOffsetInParent());
+  }
+
+  /**
+   * Returns the type text of the record component as declared, with the type annotations.
+   * When the AST is not loaded, reads the stub.
+   */
+  private static @Nullable String getDeclaredTypeText(@NotNull PsiRecordComponent component) {
+    PsiRecordComponentStub stub = component instanceof PsiRecordComponentImpl ? ((PsiRecordComponentImpl)component).getStub() : null;
+    if (stub != null) {
+      return stub.getType().annotatedText();
+    }
+    PsiTypeElement typeElement = component.getTypeElement();
+    return typeElement == null ? null : typeElement.getText();
   }
 }

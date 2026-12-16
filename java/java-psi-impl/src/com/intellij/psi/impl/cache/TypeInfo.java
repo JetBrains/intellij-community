@@ -217,12 +217,22 @@ public /*sealed*/ abstract class TypeInfo {
             arrayCount++;
             curContainer = curContainer.forArrayElement();
           }
+          // In 'int... a[]', the brackets after the name make an array of the ellipsis type. The ellipsis must come last: 'int[]...'
+          boolean ellipsis = child instanceof DerivedTypeInfo && child.getKind() == TypeKind.ELLIPSIS;
+          if (ellipsis) {
+            child = ((DerivedTypeInfo)child).child();
+            curContainer = curContainer.forArrayElement();
+          }
           child.appendAnnotatedText(curContainer, sb);
           curContainer = container;
           for (int i = 0; i < arrayCount; i++) {
             curContainer.appendImmediateText(sb);
             sb.append("[]");
             curContainer = curContainer.forArrayElement();
+          }
+          if (ellipsis) {
+            curContainer.appendImmediateText(sb);
+            sb.append("...");
           }
           break;
         case ELLIPSIS:

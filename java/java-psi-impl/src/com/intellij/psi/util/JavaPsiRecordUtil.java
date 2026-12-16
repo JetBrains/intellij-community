@@ -8,6 +8,7 @@ import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiParameter;
+import com.intellij.psi.PsiParameterList;
 import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.SyntheticElement;
@@ -15,6 +16,7 @@ import com.intellij.psi.impl.light.LightCompactConstructorParameter;
 import com.intellij.psi.impl.light.LightRecordCanonicalConstructor;
 import com.intellij.psi.impl.light.LightRecordField;
 import com.intellij.psi.impl.source.DummyHolder;
+import com.intellij.psi.impl.source.PsiParameterListImpl;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
@@ -120,7 +122,7 @@ public final class JavaPsiRecordUtil {
    * @return {@code true} if {@code method} is a compact constructor; {@code false} otherwise.
    */
   public static boolean isCompactConstructor(@NotNull PsiMethod method) {
-    return method.isConstructor() && !(method instanceof LightRecordCanonicalConstructor) && method.getParameterList().getText() == null;
+    return method.isConstructor() && !(method instanceof LightRecordCanonicalConstructor) && !hasParameterList(method);
   }
 
   /**
@@ -144,7 +146,13 @@ public final class JavaPsiRecordUtil {
     if (!method.isConstructor()) return false;
     PsiClass aClass = method.getContainingClass();
     if (aClass == null || !aClass.isRecord()) return false;
-    return method.getParameterList().getText() == null || hasCanonicalSignature(method, aClass.getRecordComponents());
+    return !hasParameterList(method) || hasCanonicalSignature(method, aClass.getRecordComponents());
+  }
+
+  private static boolean hasParameterList(@NotNull PsiMethod method) {
+    PsiParameterList parameterList = method.getParameterList();
+    // PsiParameterListImpl always comes from a declared parameter list, and its text can load the AST
+    return parameterList instanceof PsiParameterListImpl || parameterList.getText() != null;
   }
 
   private static boolean hasCanonicalSignature(@NotNull PsiMethod method, PsiRecordComponent[] components) {

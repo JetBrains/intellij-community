@@ -1,11 +1,16 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.psi.impl.cache;
 
+import com.intellij.lang.ASTNode;
 import com.intellij.lang.LighterAST;
 import com.intellij.lang.LighterASTNode;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.psi.JavaPsiFacade;
+import com.intellij.psi.PsiEllipsisType;
+import com.intellij.psi.PsiJavaFile;
+import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiType;
+import com.intellij.psi.impl.PsiFileEx;
 import com.intellij.psi.impl.cache.TypeInfo;
 import com.intellij.psi.impl.source.PsiJavaFileImpl;
 import com.intellij.psi.impl.source.tree.JavaElementType;
@@ -19,6 +24,10 @@ import org.junit.jupiter.api.Test;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
 public class TypeInfoTest {
@@ -99,6 +108,29 @@ public class TypeInfoTest {
   @Test
   public void testGenericNested2() {
     doTest("List1<Outer.@Anno2 Middle.@Anno @Anno1 Inner,Outer.@Anno2 Middle.@Anno1 @Anno2 Inner>");
+  }
+
+  @Test
+  public void testVarargsParameterWithCStyleArray() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    PsiJavaFile file = (PsiJavaFile)myFixture.addFileToProject("Varargs.java", "class Varargs { void m(int... ab[]) {} }");
+    ReadAction.runBlocking(() -> {
+      assertFalse(((PsiFileEx)file).isContentsLoaded());
+      PsiMethod method = file.getClasses()[0].getMethods()[0];
+      PsiType fromStub = method.getParameterList().getParameters()[0].getType();
+      assertEquals("int[]...", fromStub.getCanonicalText());
+      assertInstanceOf(PsiEllipsisType.class, fromStub);
+      assertTrue(method.isVarArgs());
+      assertFalse(((PsiFileEx)file).isContentsLoaded());
+
+      // A strong reference keeps the AST, so the type comes from it
+      ASTNode fileNode = file.getNode();
+      PsiType fromAst = method.getParameterList().getParameters()[0].getType();
+      assertEquals("int[]...", fromAst.getCanonicalText());
+      assertInstanceOf(PsiEllipsisType.class, fromAst);
+      assertTrue(method.isVarArgs());
+      assertNotNull(fileNode);
+    });
   }
 
   private void doTest(String typeText) {

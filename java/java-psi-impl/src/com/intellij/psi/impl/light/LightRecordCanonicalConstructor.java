@@ -11,16 +11,21 @@ import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiParameterList;
 import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiSubstitutor;
+import com.intellij.psi.PsiType;
 import com.intellij.psi.SyntheticElement;
 import com.intellij.psi.impl.ElementPresentationUtil;
+import com.intellij.psi.util.CachedValueProvider;
+import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.JavaPsiRecordUtil;
+import com.intellij.psi.util.MethodSignature;
+import com.intellij.psi.util.MethodSignatureBackedByPsiMethod;
+import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.ui.IconManager;
 import com.intellij.ui.PlatformIcons;
 import com.intellij.ui.icons.RowIcon;
 import com.intellij.util.BitUtil;
 import com.intellij.util.VisibilityIcons;
-import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -85,10 +90,28 @@ public class LightRecordCanonicalConstructor extends LightMethod implements Synt
 
       @Override
       public PsiParameter @NotNull [] getParameters() {
-        return ContainerUtil.map2Array(super.getParameters(), PsiParameter.class,
-                                       p -> new LightRecordConstructorParameter(p, this, mySubstitutor));
+        PsiParameter[] prototypes = super.getParameters();
+        PsiParameter[] parameters = new PsiParameter[prototypes.length];
+        for (int i = 0; i < prototypes.length; i++) {
+          parameters[i] = new LightRecordConstructorParameter(prototypes[i], this, mySubstitutor, i);
+        }
+        return parameters;
       }
     };
+  }
+
+  /**
+   * Builds the signature from the parameters of this constructor, which take their types from the record components.
+   */
+  @Override
+  public @NotNull MethodSignature getSignature(@NotNull PsiSubstitutor substitutor) {
+    if (substitutor == PsiSubstitutor.EMPTY) {
+      return CachedValuesManager.getCachedValue(this, () -> {
+        MethodSignature signature = MethodSignatureBackedByPsiMethod.create(this, PsiSubstitutor.EMPTY);
+        return CachedValueProvider.Result.create(signature, PsiModificationTracker.MODIFICATION_COUNT);
+      });
+    }
+    return MethodSignatureBackedByPsiMethod.create(this, substitutor);
   }
 
   @Override
@@ -99,12 +122,24 @@ public class LightRecordCanonicalConstructor extends LightMethod implements Synt
 
   public static class LightRecordConstructorParameter extends LightParameterWrapper {
     private final @NotNull LightParameterListWrapper myWrapper;
+    private final @NotNull PsiSubstitutor mySubstitutor;
+    private final int myIndex;
 
     private LightRecordConstructorParameter(@NotNull PsiParameter p,
                                             @NotNull LightParameterListWrapper wrapper,
-                                            @NotNull PsiSubstitutor substitutor) {
+                                            @NotNull PsiSubstitutor substitutor,
+                                            int index) {
       super(p, substitutor);
       myWrapper = wrapper;
+      mySubstitutor = substitutor;
+      myIndex = index;
+    }
+
+    @Override
+    public @NotNull PsiType getType() {
+      PsiRecordComponent recordComponent = getRecordComponent();
+      if (recordComponent == null) return super.getType();
+      return mySubstitutor.substitute(recordComponent.getType());
     }
 
     @Override
@@ -116,12 +151,9 @@ public class LightRecordCanonicalConstructor extends LightMethod implements Synt
       PsiClass psiClass = PsiTreeUtil.getParentOfType(this, PsiClass.class);
       if (psiClass == null) return null;
       PsiRecordComponent[] recordComponents = psiClass.getRecordComponents();
-      for (PsiRecordComponent recordComponent : recordComponents) {
-        if (Objects.equals(recordComponent.getName(), this.getName())) {
-          return recordComponent;
-        }
-      }
-      return null;
+      if (myIndex >= recordComponents.length) return null;
+      PsiRecordComponent recordComponent = recordComponents[myIndex];
+      return Objects.equals(recordComponent.getName(), getName()) ? recordComponent : null;
     }
 
     @Override

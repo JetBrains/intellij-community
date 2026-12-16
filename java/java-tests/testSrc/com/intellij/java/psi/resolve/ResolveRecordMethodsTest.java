@@ -1,8 +1,12 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.java.psi.resolve;
 
+import com.intellij.lang.ASTNode;
 import com.intellij.lang.jvm.JvmParameter;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.VirtualFileFilter;
 import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
@@ -13,10 +17,19 @@ import com.intellij.psi.PsiNewExpression;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiReference;
+import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
+import com.intellij.psi.PsiTypeElement;
 import com.intellij.psi.PsiTypes;
+import com.intellij.psi.impl.PsiFileEx;
+import com.intellij.psi.impl.PsiManagerEx;
+import com.intellij.psi.impl.PsiModificationTrackerImpl;
 import com.intellij.psi.impl.light.LightRecordCanonicalConstructor;
 import com.intellij.psi.impl.light.LightRecordMethod;
+import com.intellij.psi.util.JavaPsiRecordUtil;
+import com.intellij.psi.util.MethodSignature;
+import com.intellij.psi.util.MethodSignatureBackedByPsiMethod;
+import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.LightResolveFixture;
@@ -27,6 +40,7 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static com.intellij.testFramework.LightResolveFixtureKt.lightResolveFixture;
@@ -36,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
@@ -150,6 +165,162 @@ public class ResolveRecordMethodsTest {
       PsiNewExpression expr = PsiTreeUtil.findElementOfClassAtOffset(myFixture.getFile(), offset, PsiNewExpression.class, false);
       assertEquals(constructor, expr.resolveConstructor());
     });
+  }
+
+  @Test
+  public void testAugmentsFromStubsDoNotLoadAst() {
+    LightJavaCodeInsightTestFixture myFixture = resolveFixture.get().getFixture();
+    PsiJavaFile file = (PsiJavaFile)myFixture.addFileToProject("StubRecord.java", """
+      import java.lang.annotation.*;
+      import java.util.List;
+      
+      record StubRecord(@Deprecated String a, @T String b, List<@T String> c, int @T [] d, String... e) {}
+      
+      @Target(ElementType.TYPE_USE)
+      @interface T {}
+      """);
+    PsiManagerEx.getInstanceEx(myFixture.getProject())
+      .setAssertOnFileLoadingFilter(file.getVirtualFile()::equals, myFixture.getTestRootDisposable());
+    List<PsiType> parameterTypes = ReadAction.computeBlocking(() -> {
+      assertFalse(((PsiFileEx)file).isContentsLoaded());
+      PsiClass record = file.getClasses()[0];
+      record.getMethods();
+      record.getFields();
+      PsiParameter[] parameters = record.getConstructors()[0].getParameterList().getParameters();
+      List<PsiType> types = ContainerUtil.map(parameters, PsiParameter::getType);
+      assertFalse(((PsiFileEx)file).isContentsLoaded());
+      return types;
+    });
+    PsiManagerEx.getInstanceEx(myFixture.getProject())
+      .setAssertOnFileLoadingFilter(VirtualFileFilter.NONE, myFixture.getTestRootDisposable());
+    // The annotated canonical text reads the text of the annotations of the modifier list, and this can load the AST
+    assertEquals(List.of("java.lang.String", "java.lang.@T String", "java.util.List<java.lang.@T String>", "int @T []", "java.lang.String..."),
+                 ReadAction.computeBlocking(() -> ContainerUtil.map(parameterTypes, t -> t.getCanonicalText(true))));
+    // The augments built from the stubs stay cached until the next PSI change
+    List<String> fromStubs = ReadAction.computeBlocking(() -> describeMembers(file.getClasses()[0]));
+    // A strong reference keeps the AST, so the next augments come from it
+    ASTNode fileNode = ReadAction.computeBlocking(() -> file.getNode());
+    assertTrue(((PsiFileEx)file).isContentsLoaded());
+    WriteAction.runAndWait(() -> ((PsiModificationTrackerImpl)PsiModificationTracker.getInstance(myFixture.getProject())).incCounter());
+    List<String> fromAst = ReadAction.computeBlocking(() -> describeMembers(file.getClasses()[0]));
+    assertNotNull(fileNode);
+    assertEquals(String.join("\n", fromAst), String.join("\n", fromStubs));
+    assertEquals(6 + 5, fromStubs.size());
+  }
+
+  @Test
+  public void testCanonicalConstructorParameterTypesWithDuplicateComponentNames() {
+    LightJavaCodeInsightTestFixture myFixture = resolveFixture.get().getFixture();
+    PsiJavaFile file = (PsiJavaFile)myFixture.addFileToProject("DuplicateRecord.java", "record DuplicateRecord(int a, String a) {}");
+    ReadAction.runBlocking(() -> {
+      PsiParameter[] parameters = file.getClasses()[0].getConstructors()[0].getParameterList().getParameters();
+      assertEquals(List.of("int", "java.lang.String"), ContainerUtil.map(parameters, p -> p.getType().getCanonicalText()));
+    });
+  }
+
+  @Test
+  public void testExplicitConstructorsFromStubsDoNotLoadAst() {
+    LightJavaCodeInsightTestFixture myFixture = resolveFixture.get().getFixture();
+    PsiJavaFile file = (PsiJavaFile)myFixture.addFileToProject("ExplicitConstructors.java", """
+      record Canonical(int a) { Canonical(int a) { this.a = a; } }
+      record NonCanonical(int a) { NonCanonical() { this(1); } }
+      record Compact(int a) { Compact { } }
+      """);
+    PsiManagerEx.getInstanceEx(myFixture.getProject())
+      .setAssertOnFileLoadingFilter(file.getVirtualFile()::equals, myFixture.getTestRootDisposable());
+    ReadAction.runBlocking(() -> {
+      assertFalse(((PsiFileEx)file).isContentsLoaded());
+      List<String> constructors = new ArrayList<>();
+      for (PsiClass record : file.getClasses()) {
+        for (PsiMethod constructor : record.getConstructors()) {
+          constructors.add(record.getName() +
+                           " synthetic=" + (constructor instanceof LightRecordCanonicalConstructor) +
+                           " compact=" + JavaPsiRecordUtil.isCompactConstructor(constructor) +
+                           " canonical=" + JavaPsiRecordUtil.isCanonicalConstructor(constructor));
+        }
+      }
+      assertThat(constructors).containsExactlyInAnyOrder(
+        "Canonical synthetic=false compact=false canonical=true",
+        "NonCanonical synthetic=false compact=false canonical=false",
+        "NonCanonical synthetic=true compact=false canonical=true",
+        "Compact synthetic=false compact=true canonical=true");
+      assertFalse(((PsiFileEx)file).isContentsLoaded());
+    });
+  }
+
+  @Test
+  public void testCanonicalConstructorSignatureWithCStyleArray() {
+    LightJavaCodeInsightTestFixture myFixture = resolveFixture.get().getFixture();
+    PsiJavaFile file = (PsiJavaFile)myFixture.addFileToProject("ArrayRecord.java", "record ArrayRecord(int a[], int[] b[]) {}");
+    ReadAction.runBlocking(() -> {
+      // A strong reference keeps the AST, so the constructor comes from it
+      ASTNode fileNode = file.getNode();
+      PsiMethod constructor = file.getClasses()[0].getConstructors()[0];
+      List<String> expected = List.of("int[]", "int[][]");
+      assertEquals(expected, ContainerUtil.map(constructor.getParameterList().getParameters(), p -> p.getType().getCanonicalText()));
+      assertEquals(expected,
+                   ContainerUtil.map(constructor.getSignature(PsiSubstitutor.EMPTY).getParameterTypes(), t -> t.getCanonicalText()));
+      assertNotNull(fileNode);
+    });
+  }
+
+  @Test
+  public void testCanonicalConstructorSignatureKeepsTypeAnnotations() {
+    LightJavaCodeInsightTestFixture myFixture = resolveFixture.get().getFixture();
+    PsiJavaFile file = (PsiJavaFile)myFixture.addFileToProject("AnnotatedRecord.java", """
+      import java.lang.annotation.*;
+      
+      record AnnotatedRecord(@T int a, @T String... b) {}
+      
+      @Target(ElementType.TYPE_USE)
+      @interface T {}
+      """);
+    ReadAction.runBlocking(() -> {
+      PsiMethod constructor = file.getClasses()[0].getConstructors()[0];
+      MethodSignature signature = constructor.getSignature(PsiSubstitutor.EMPTY);
+      assertEquals(List.of("@T int", "java.lang.@T String[]"),
+                   ContainerUtil.map(signature.getParameterTypes(), t -> t.getCanonicalText(true)));
+      assertSame(constructor, ((MethodSignatureBackedByPsiMethod)signature).getMethod());
+    });
+  }
+
+  @Test
+  public void testVarargsComponentWithCStyleArrayFromStubs() {
+    LightJavaCodeInsightTestFixture myFixture = resolveFixture.get().getFixture();
+    PsiJavaFile file = (PsiJavaFile)myFixture.addFileToProject("VarargsArrayRecord.java", "record VarargsArrayRecord(int... a[]) {}");
+    List<String> fromStubs = ReadAction.computeBlocking(() -> {
+      assertFalse(((PsiFileEx)file).isContentsLoaded());
+      List<String> members = describeMembers(file.getClasses()[0]);
+      assertFalse(((PsiFileEx)file).isContentsLoaded());
+      return members;
+    });
+    assertThat(fromStubs).containsExactlyInAnyOrder(
+      "method int[][] a() varargs=false",
+      "method VarargsArrayRecord([] int[]... a) varargs=true",
+      "field int[][] a");
+    ReadAction.runBlocking(() -> {
+      PsiMethod constructor = file.getClasses()[0].getConstructors()[0];
+      assertEquals(List.of("int[][]"),
+                   ContainerUtil.map(constructor.getSignature(PsiSubstitutor.EMPTY).getParameterTypes(), t -> t.getCanonicalText()));
+    });
+  }
+
+  private static List<String> describeMembers(PsiClass aClass) {
+    List<String> result = new ArrayList<>();
+    for (PsiMethod method : aClass.getMethods()) {
+      PsiTypeElement returnTypeElement = method.getReturnTypeElement();
+      String parameters = StringUtil.join(method.getParameterList().getParameters(), p ->
+        ContainerUtil.map(p.getAnnotations(), PsiAnnotation::getQualifiedName) + " " + p.getType().getCanonicalText(true) + " " + p.getName(),
+        ", ");
+      result.add("method " + (returnTypeElement == null ? "" : returnTypeElement.getType().getCanonicalText(true) + " ") +
+                 method.getName() + "(" + parameters + ") varargs=" + method.isVarArgs());
+    }
+    for (PsiField field : aClass.getFields()) {
+      // LightRecordField.getType() reads the record component, and the type element belongs to the generated field
+      PsiTypeElement typeElement = field.getTypeElement();
+      result.add("field " + (typeElement == null ? "" : typeElement.getType().getCanonicalText(true) + " ") + field.getName());
+    }
+    return result;
   }
 
   private static void assertNavigatesToFirstRecordComponent(PsiClass record, PsiElement target) {

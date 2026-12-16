@@ -24,6 +24,7 @@ import com.intellij.psi.JavaTokenType;
 import com.intellij.psi.PsiAnnotation;
 import com.intellij.psi.PsiAnnotationOwner;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiCodeBlock;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiFile;
@@ -304,7 +305,18 @@ public class ConvertRecordToClassFix extends PsiUpdateModCommandAction<PsiElemen
         }
         result.append(ctorComment.getText()).append("\n");
       }
-      result.append(canonicalConstructor.getText());
+      PsiRecordHeader recordHeader = psiClass.getRecordHeader();
+      PsiCodeBlock body = canonicalConstructor.getBody();
+      if (recordHeader == null || body == null) {
+        result.append(canonicalConstructor.getText());
+        return;
+      }
+      // The header text keeps the declaration annotations and the formatting of the record components
+      String modifiers = canonicalConstructor.getModifierList().getText();
+      if (!modifiers.isEmpty()) {
+        result.append(modifiers).append(' ');
+      }
+      result.append(psiClass.getName()).append(recordHeader.getText()).append(body.getText());
     }
   }
 
