@@ -43,6 +43,23 @@ This specification covers standalone `.sh` files with or without a shebang.
 - A shebang is optional.
   [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a standalone trusted shell file on disk gets a configuration`; `a shell file without a shebang gets the default shell`)
 
+## Interpreter
+
+If the shebang contains multiple space-separated words, the IDE treats the last word as an option when it has no path separator.
+The IDE uses the preceding text as the interpreter. For example, `#!/usr/bin/env bash` gives `/usr/bin/env` and `bash`.
+Without a separate option, the IDE uses the full shebang text after `#!` as the interpreter.
+Without a shebang, the IDE uses the default shell and leaves the interpreter options empty.
+
+| Shebang | Interpreter | Options | Tests |
+| --- | --- | --- | --- |
+| `#!/bin/bash` | `/bin/bash` | Empty | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the editor dialog fills in the script path, parent directory, and interpreter for a new configuration`) |
+| `#!/bin/zsh -e` | `/bin/zsh` | `-e` | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a temporary configuration of a shell file gets the interpreter of a changed shebang`) |
+| `#!/usr/bin/env bash` | `/usr/bin/env` | `bash` | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file takes the last word of its shebang as the option when the word has no path separator`) |
+| `#!/usr/bin/env -S uv run --script` | `/usr/bin/env -S uv run` | `--script` | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file takes the last word of its shebang as the option when the word has no path separator`) |
+| No shebang | The default shell | Empty | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file without a shebang gets the default shell`) |
+
+A file of another language splits its shebang at the first word. So the same shebang `#!/usr/bin/env -S uv run --script` in a `.py` file gives `/usr/bin/env` and `-S uv run --script`. See [Shebang File Run Configuration Association](shebang-file-run-configuration-association.spec.md#interpreter).
+
 ## Association Rules
 
 A Shell Script configuration matches the file when all three conditions hold:
@@ -75,7 +92,7 @@ The user can save a configuration with `/project` as its working directory and r
 | Run a file without a shebang. | No match. | The new configuration uses the default shell and leaves the interpreter options empty. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file without a shebang gets the default shell`; `a shell file without a shebang ignores terminal startup arguments`) |
 | Run when the configuration service cannot configure the file. | The service supplies no configuration. | The IDE can run the file directly in the terminal. | [@test] ../core/tests/com/intellij/sh/run/ShRunFileActionTest.kt (`a file without a run configuration runs directly`) |
 
-For a new configuration, the IDE reads the interpreter and its options from the shebang when the file has one.
+When the user runs the configuration from the run configuration list, the IDE uses the settings stored in that configuration.
 
 ## Modify Run Configuration Dialog
 
@@ -91,11 +108,8 @@ If no configuration matches, the dialog opens a new one with the script path, th
 | --- | --- | --- | --- |
 | **OK** | The dialog contains a new configuration. | The IDE adds and selects a saved configuration (`isTemporary == false`). | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`OK in the editor dialog adds a new configuration of a file as a saved configuration`) |
 | **OK** | The dialog contains an existing temporary configuration. | The IDE saves the same configuration (`isTemporary == false`). | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`OK in the editor dialog saves the existing temporary configuration of a file`) |
-| **Cancel** | The user has made no changes with **Apply**. | The configuration list stays as it was. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`Cancel in the editor dialog adds no configuration`) |
-| **Apply** | The dialog contains a new configuration. | The IDE adds the configuration to the list and keeps the dialog open. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`Apply adds the new file configuration and keeps the editor dialog open`) |
-| **Cancel** | The user has clicked **Apply** on a new configuration. | The configuration that **Apply** added stays in the list. **Cancel** discards only the changes that the user has not applied. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`Cancel after Apply keeps the new file configuration that Apply added`) |
 
-The design specifies the **Cancel** behavior after **Apply**. See UX-3913, Handoff, Saved configurations: "Apply saves without closing. Cancel discards unapplied changes."
+See the [shared configuration editor rules](shared-run-configuration.spec.md#edit-configurations) for the buttons.
 
 ## Changes to Files and Configurations
 

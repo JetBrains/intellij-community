@@ -120,6 +120,8 @@ internal class ShRunConfigurationStarterTest {
     private val textFixture = sourceRootFixture.psiFileFixture("starter.txt", "echo test")
     private val shebangFixture = sourceRootFixture.psiFileFixture("hello.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val longShebangFixture = sourceRootFixture.psiFileFixture("tool.py", "#!/usr/bin/env -S uv run --script\nprint(1)\n")
+    private val envShellFixture = sourceRootFixture.psiFileFixture("env.sh", "#!/usr/bin/env bash\necho 1\n")
+    private val longShellShebangFixture = sourceRootFixture.psiFileFixture("tool.sh", "#!/usr/bin/env -S uv run --script\necho 1\n")
     private val temporaryShebangFixture = sourceRootFixture.psiFileFixture("temporary.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val savedShebangFixture = sourceRootFixture.psiFileFixture("saved.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val temporaryShellFixture = sourceRootFixture.psiFileFixture("temporary.sh", "#!/bin/bash\necho 1\n")
@@ -879,6 +881,17 @@ internal class ShRunConfigurationStarterTest {
         runManager.removeConfiguration(settings)
       }
     }
+  }
+
+  @Test
+  fun `a shell file takes the last word of its shebang as the option when the word has no path separator`(): Unit = timeoutRunBlocking {
+    val env = starter.prepare(envShellFixture.get())!!.configuration as ShRunConfiguration
+    assertThat(env.interpreterPath).isEqualTo("/usr/bin/env")
+    assertThat(env.interpreterOptions).isEqualTo("bash")
+
+    val long = starter.prepare(longShellShebangFixture.get())!!.configuration as ShRunConfiguration
+    assertThat(long.interpreterPath).isEqualTo("/usr/bin/env -S uv run")
+    assertThat(long.interpreterOptions).isEqualTo("--script")
   }
 
   @Test
