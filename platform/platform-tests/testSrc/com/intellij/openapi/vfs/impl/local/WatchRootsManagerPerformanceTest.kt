@@ -9,11 +9,8 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.local.FileWatcherTestUtil.NATIVE_PROCESS_DELAY
 import com.intellij.openapi.vfs.local.FileWatcherTestUtil.refresh
-import com.intellij.openapi.vfs.local.FileWatcherTestUtil.shutdown
-import com.intellij.openapi.vfs.local.FileWatcherTestUtil.startup
 import com.intellij.openapi.vfs.local.FileWatcherTestUtil.wait
 import com.intellij.testFramework.PerformanceUnitTest
-import com.intellij.testFramework.RunAll
 import com.intellij.testFramework.SkipSlowTestLocally
 import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.testFramework.rules.TempDirectoryExtension
@@ -26,7 +23,6 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import java.util.TreeSet
-import kotlin.test.assertFalse
 
 @SkipSlowTestLocally
 @PerformanceUnitTest
@@ -52,8 +48,6 @@ class WatchRootsManagerPerformanceTest {
     runInEdtAndWait { fs.refresh(false) }
 
     watcher = (fs as LocalFileSystemImpl).fileWatcher
-    assertFalse(watcher.isOperational)
-    startup(watcher)
 
     LOG.debug("================== setting up ${testName} ==================")
   }
@@ -62,15 +56,10 @@ class WatchRootsManagerPerformanceTest {
     val testName = testInfo.testMethod.get().name.removePrefix("test")
     LOG.debug("================== tearing down ${testName} ==================")
 
-    RunAll(
-      { if (this::watcher.isInitialized) shutdown(watcher) },
-      {
-        runInEdtAndWait {
-          if (this::vfsTempDir.isInitialized) runWriteAction { vfsTempDir.delete(this) }
-          if (this::fs.isInitialized) (fs as LocalFileSystemImpl).cleanupForNextTest()
-        }
-      },
-    ).run()
+    runInEdtAndWait {
+      if (this::vfsTempDir.isInitialized) runWriteAction { vfsTempDir.delete(this) }
+      if (this::fs.isInitialized) (fs as LocalFileSystemImpl).cleanupForNextTest()
+    }
 
     LOG.debug("================== tearing down ${testName} ==================")
   }
