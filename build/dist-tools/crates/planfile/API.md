@@ -69,6 +69,9 @@ collector and the remainder packer read these files, so both refuse with one tex
 | an asset row with a producer other than `remainder` and `independent`, or without a producer | `unknown asset producer`, or `missing field` |
 | a catalogue artifact with a kind other than `file` and `directory`, or without a kind | `unknown artifact root kind`, or `missing field` |
 
+A catalogue artifact can name an `overlay`: the archive of the signed native entries of a library jar. The native files
+tool writes it, and the remainder packer applies it. An absent `overlay` is the empty text.
+
 ## The asset and link-graph rules (`planfile::validate`)
 
 The rules read no file. The remainder packer applies them in its plan step. The collector applies them again to the

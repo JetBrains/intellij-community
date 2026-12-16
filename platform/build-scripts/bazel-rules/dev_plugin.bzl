@@ -20,6 +20,7 @@ target platform of the product.
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
+load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load(":content_module_jar.bzl", "ContentModuleJarInfo", "declare_spans", "library_entries", "merge_order_jars", "module_output_jar", "pack_jar")
 load(":dev_plugin_source_tree.bzl", "source_tree_entries", "source_tree_prefix")
@@ -27,6 +28,7 @@ load(":dist_content.bzl", "DistContentInfo")
 load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_ATTRS", "DIST_STAMP_CLASS_FLAG_ATTR", "DistPluginDescriptorInfo", "dist_check_stamp_class", "dist_mode_refusals", "dist_neutral_product_transition", "dist_stamp_class_transition")
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
 load(":java_glob.bzl", "executable_destinations")
+load(":native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "library_overlay_aspect", "library_overlays", "native_files_signing_for", "sign_library_jar")
 
 DistRuntimeLayoutInfo = provider(
     doc = """The layout part of one plugin component: which modules and libraries each of its jars merges.
@@ -54,6 +56,8 @@ DevPluginInputsInfo = provider(
         "packed_jars": """dict of destination to `struct(jar, metadata, spans)`: every jar of `jars` that does not merge the main
         module, packed in the neutral configuration. A jar that names an undeclared token is left out, and the component
         refuses it.""",
+        "library_overlays": """dict of the path of a library jar to the overlay `File` of its signed native entries. Empty
+        without signing. The checks of the overlays are validation outputs of the inputs target.""",
     },
 )
 
@@ -76,12 +80,13 @@ def _resolved_jar_inputs(tokens, module_jars, libraries):
             jars.append(jar)
     return struct(module_jars = jars, module_names = names, library_entries = entries)
 
-def _pack_plugin_jar(ctx, stem, destination, resolved, descriptor = None, descriptor_module = None):
+def _pack_plugin_jar(ctx, stem, destination, resolved, overlays, descriptor = None, descriptor_module = None):
     """Packs one jar of a simple plugin at `<stem>/<destination>`, its metadata at `<stem>.metadata/<destination>.json`.
 
     Both rules of this file declare their jars under the stem of the component, so a jar keeps its path whichever rule
-    packs it.
+    packs it. `overlays` maps the path of a library jar to the overlay of its signed native entries.
     """
+    library_jars = merge_order_jars(resolved.library_entries)
     output = ctx.actions.declare_file(stem + "/" + destination)
     metadata = ctx.actions.declare_file(stem + ".metadata/" + destination + ".json")
     spans = declare_spans(ctx, stem + "/" + destination[:-len(".jar")])
@@ -90,7 +95,7 @@ def _pack_plugin_jar(ctx, stem, destination, resolved, descriptor = None, descri
         output = output,
         spans = spans,
         module_jars = resolved.module_jars,
-        library_jars = merge_order_jars(resolved.library_entries),
+        library_jars = library_jars,
         merged_module_names = resolved.module_names,
         mnemonic = "PackDevPluginJar",
         progress_message = "Packing %s of %%{label}" % destination,
@@ -98,6 +103,7 @@ def _pack_plugin_jar(ctx, stem, destination, resolved, descriptor = None, descri
         descriptor = descriptor,
         descriptor_module = descriptor_module,
         metadata = metadata,
+        library_overlays = {jar.path: overlays[jar.path] for jar in library_jars if jar.path in overlays},
     )
     return struct(jar = output, metadata = metadata, spans = spans)
 
@@ -135,6 +141,23 @@ def _dev_plugin_inputs_impl(ctx):
             fail("%s is neither a library container nor one jar file" % target.label, attr = "libraries")
         libraries[token] = struct(label = str(target.label), jars = tuple(files))
 
+    # A library container reaches its jars through `library_overlay_aspect`, as in `content_module_jar`. A jar file label
+    # has no library target, so this rule signs it.
+    overlays = {}
+    checks = []
+    signing = native_files_signing_for(ctx, "all", "")
+    if signing:
+        for index, (target, token) in enumerate(ctx.attr.libraries.items()):
+            if JavaInfo in target:
+                signed = library_overlays(ctx.label, [target], libraries[token].jars)
+                overlays.update(signed.files)
+                checks += signed.checks
+            else:
+                jar = libraries[token].jars[0]
+                signed = sign_library_jar(ctx, signing, jar, "%s.native_overlay/%d/%s" % (ctx.label.name, index, jar.basename))
+                overlays[jar.path] = signed.overlay
+                checks.append(signed.check)
+
     # The raw content, for the reference that lays the plugin out without packing it: the plugin's own module jars and
     # libraries, plus what each reused content module jar merged. Its recipe travels with it, see `ContentModuleJarInfo`.
     content_module_jars = list(module_jars.values())
@@ -171,7 +194,7 @@ def _dev_plugin_inputs_impl(ctx):
             continue
         resolved = _resolved_jar_inputs(tokens, module_jars, libraries)
         if resolved != None:
-            packed_jars[destination] = _pack_plugin_jar(ctx, ctx.attr.output_stem, destination, resolved)
+            packed_jars[destination] = _pack_plugin_jar(ctx, ctx.attr.output_stem, destination, resolved, overlays)
 
     return [
         DefaultInfo(files = depset()),
@@ -182,7 +205,9 @@ def _dev_plugin_inputs_impl(ctx):
             files = files,
             content = DistContentInfo(module_jars = depset(content_module_jars), library_jars = depset(content_library_jars)),
             packed_jars = packed_jars,
+            library_overlays = overlays,
         ),
+        OutputGroupInfo(_validation = depset(checks)),
     ]
 
 _dev_plugin_inputs = rule(
@@ -204,6 +229,10 @@ the component.""",
         "libraries": attr.label_keyed_string_dict(
             doc = "Every library container or jar file a jar merges, valued by the token `jars` names it with.",
             allow_files = [".jar"],
+            # As in `libraries` of `content_module_jar`: one configured library target, so the plugin shares the
+            # `SignNativeFiles` action of each jar with every content module jar.
+            cfg = _jvm_platform_transition,
+            aspects = [library_overlay_aspect],
         ),
         "content_module_jars": attr.label_list(
             doc = "The `content_module_jar` targets of the content modules no `jars` entry merges.",
@@ -219,7 +248,12 @@ the component.""",
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),
         "_trace_spans": attr.label(default = "//platform/build-scripts/bazel-rules:trace_spans", providers = [BuildSettingInfo]),
         "_allowlist_function_transition": attr.label(default = Label("@bazel_tools//tools/allowlists/function_transition_allowlist")),
-    },
+        "_native_files": attr.label(
+            default = "//platform/build-scripts/bazel-rules:native_files",
+            executable = True,
+            cfg = "exec",
+        ),
+    } | NATIVE_FILES_SIGNING_ATTRS,
 )
 
 DevPluginDescriptorJarsInfo = provider(
@@ -250,6 +284,7 @@ def _dev_plugin_descriptor_jars_impl(ctx):
                 ctx.attr.output_stem,
                 destination,
                 resolved,
+                inputs.library_overlays,
                 descriptor = descriptor_info.descriptor,
                 descriptor_module = ctx.attr.main_module,
             )

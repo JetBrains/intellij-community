@@ -2,6 +2,7 @@
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
+load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//build:host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
 load(":content_module_jar.bzl", "ContentModuleJarInfo", "library_entries", "module_output_jar")
@@ -12,6 +13,7 @@ load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_ATTRS", "DIST_STAMP_CLASS_
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
 load(":java_glob.bzl", "executable_destinations")
+load(":native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "library_overlay_aspect", "library_overlays", "native_files_signing_for", "sign_library_jar")
 
 def _graph_info_init(**_kwargs):
     fail("DevPluginGraphInfo must come from dev_plugin_file_graph")
@@ -80,6 +82,8 @@ DevPluginArtifactCatalogueInfo = provider(
     fields = {
         "catalogue": "File containing the versioned artifact catalogue.",
         "artifacts": "Dictionary from stable artifact IDs to declared Files. A library member is `<library ID>/<jar basename>`.",
+        "overlays": """List of the overlay Files of the library jars of `artifacts`, empty without signing. The catalogue
+        names the overlay of each jar, and every packing action reads them.""",
         "libraries": "Dictionary from stable library IDs to the ordered member artifact IDs the rule expanded from the container.",
     },
 )
@@ -446,13 +450,37 @@ _CompiledArtifactInputsInfo = provider(
         "inputs": "The resolved artifact_inputs dictionary.",
         "archives": "The resolved archive_inputs dictionary: one library jar per artifact ID.",
         "libraries": "The resolved libraries dictionary: one library container target per library ID.",
+        "overlays": """Dictionary from the path of a library jar of `archives` and `libraries` to the overlay File of its
+        signed native entries. Empty without signing. The checks of the overlays are validation outputs of this target.""",
     },
 )
 
 def _compiled_artifact_inputs_impl(ctx):
+    overlays = {}
+    checks = []
+    signing = native_files_signing_for(ctx, "all", "")
+    if signing:
+        # A library container reaches its jars through `library_overlay_aspect`, as in `content_module_jar`. An archive
+        # is a jar file of a download repository, with no library target, so this rule signs it.
+        for target in ctx.attr.libraries:
+            jars = library_entries(ctx, [target], attr_name = "libraries")[0].jars
+            signed = library_overlays(ctx.label, [target], jars)
+            overlays.update(signed.files)
+            checks += signed.checks
+        for index, target in enumerate(ctx.attr.archive_inputs):
+            jar = _artifact_file(target)
+            signed = sign_library_jar(ctx, signing, jar, "%s.native_overlay/%d/%s" % (ctx.label.name, index, jar.basename))
+            overlays[jar.path] = signed.overlay
+            checks.append(signed.check)
     return [
         DefaultInfo(files = depset()),
-        _CompiledArtifactInputsInfo(inputs = ctx.attr.artifact_inputs, archives = ctx.attr.archive_inputs, libraries = ctx.attr.libraries),
+        _CompiledArtifactInputsInfo(
+            inputs = ctx.attr.artifact_inputs,
+            archives = ctx.attr.archive_inputs,
+            libraries = ctx.attr.libraries,
+            overlays = overlays,
+        ),
+        OutputGroupInfo(_validation = depset(checks)),
     ]
 
 _compiled_artifact_inputs = rule(
@@ -470,9 +498,18 @@ label, and the content boundary accepts one file per label.""",
         "libraries": attr.label_keyed_string_dict(
             providers = [JavaInfo],
             doc = "Library containers mapped to stable library IDs. The catalogue expands each to its member jars.",
+            # As in `libraries` of `content_module_jar`: one configured library target, so the plugin shares the
+            # `SignNativeFiles` action of each jar with every content module jar.
+            cfg = _jvm_platform_transition,
+            aspects = [library_overlay_aspect],
         ),
         "_allowlist_function_transition": attr.label(default = "@bazel_tools//tools/allowlists/function_transition_allowlist"),
-    },
+        "_native_files": attr.label(
+            default = "//platform/build-scripts/bazel-rules:native_files",
+            executable = True,
+            cfg = "exec",
+        ),
+    } | NATIVE_FILES_SIGNING_ATTRS,
 )
 
 def _descriptor_primary_file(target):
@@ -509,10 +546,18 @@ def _catalogue_id(value):
         fail("invalid catalogue ID: %r" % value)
     return value
 
-def _write_catalogue(ctx, artifacts, libraries):
+def _write_catalogue(ctx, artifacts, libraries, overlays):
+    """Writes the catalogue. `overlays` maps the path of a library jar to the overlay of its signed native entries."""
+    rows = []
+    for identifier, file in artifacts.items():
+        row = {"id": identifier, "kind": "directory" if file.is_directory else "file", "root": file.path}
+        overlay = overlays.get(file.path)
+        if overlay != None:
+            row["overlay"] = overlay.path
+        rows.append(row)
     record = {
         "version": 1,
-        "artifacts": [{"id": identifier, "kind": "directory" if file.is_directory else "file", "root": file.path} for identifier, file in artifacts.items()],
+        "artifacts": rows,
     }
     if libraries:
         record["libraries"] = [{"id": identifier, "files": [{"artifact": member} for member in members]} for identifier, members in libraries.items()]
@@ -593,7 +638,8 @@ def _dev_plugin_artifact_catalogue_impl(ctx):
         identifier = _catalogue_id(identifier)
         libraries[identifier] = _library_members(ctx, identifier, target, artifacts, libraries, members_by_path)
         content_library_jars.append(library_entries(ctx, [target], attr_name = "libraries")[0])
-    catalogue = _write_catalogue(ctx, artifacts, libraries)
+    overlays = compiled.overlays
+    catalogue = _write_catalogue(ctx, artifacts, libraries, overlays)
 
     # The raw content: the compiled module jars, the library containers and the archives, all in the neutral product
     # configuration. A compiled input is a module target or the `<target>.jar` output file of one; both give the module's
@@ -615,6 +661,7 @@ def _dev_plugin_artifact_catalogue_impl(ctx):
             catalogue = catalogue,
             artifacts = artifacts,
             libraries = libraries,
+            overlays = [overlays[file.path] for file in artifacts.values() if file.path in overlays],
         ),
         DistContentInfo(module_jars = depset(content_module_jars), library_jars = depset(content_library_jars)),
     ]
@@ -844,7 +891,7 @@ def _dev_plugin_remainder_from_plan_impl(ctx):
         module_jars = depset(reused_member_jars, transitive = [catalogue_content.module_jars]),
         library_jars = depset(reused_library_jars, transitive = [catalogue_content.library_jars]),
     )
-    inputs = depset([projection, binding.catalogue], transitive = [depset(binding.artifacts.values())])
+    inputs = depset([projection, binding.catalogue], transitive = [depset(binding.artifacts.values() + binding.overlays)])
     for source in inputs.to_list():
         for artifact in independent_artifacts.to_list():
             if _overlapping_artifacts(source, artifact):
@@ -1003,7 +1050,7 @@ def _dev_plugin_neutral_remainder_impl(ctx):
     graph = ctx.attr.graph[DevPluginGraphInfo]
     reused_jars = _reused_jars(ctx)
     binding = _catalogue_binding(ctx, ctx.attr.artifact_catalogue, reused_jars)
-    inputs = depset([graph.projection, binding.catalogue], transitive = [depset(binding.artifacts.values())])
+    inputs = depset([graph.projection, binding.catalogue], transitive = [depset(binding.artifacts.values() + binding.overlays)])
     for source in inputs.to_list():
         for artifact in reused_jars.values():
             if _overlapping_artifacts(source, artifact):
@@ -1112,7 +1159,7 @@ def _dev_plugin_descriptor_remainder_impl(ctx):
     graph = ctx.attr.graph[DevPluginGraphInfo]
     reused_jars = _reused_jars(ctx)
     binding = _catalogue_binding(ctx, ctx.attr.artifact_catalogue, reused_jars)
-    inputs = depset([graph.projection, binding.catalogue], transitive = [depset(binding.artifacts.values())])
+    inputs = depset([graph.projection, binding.catalogue], transitive = [depset(binding.artifacts.values() + binding.overlays)])
     for source in inputs.to_list():
         for artifact in reused_jars.values():
             if _overlapping_artifacts(source, artifact):

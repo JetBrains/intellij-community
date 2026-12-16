@@ -1,7 +1,7 @@
 """Analysis tests for the directly packed plugin component of `dev_plugin.bzl`."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
-load("@rules_java//java:defs.bzl", "JavaInfo", "java_common")
+load("@rules_java//java:defs.bzl", "JavaInfo", "java_common", "java_import")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load(":content_module_jar.bzl", "ContentModuleJarInfo", "content_module_jar", "content_module_jar_target_name")
 load(":dev_plugin.bzl", "DistRuntimeLayoutInfo", "dev_plugin")
@@ -17,6 +17,8 @@ load(
     "dist_plugin_descriptor_target_name",
 )
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
+load(":native_files_signing.bzl", "native_files_signing")
+load(":test_fixtures.bzl", "fixture_file")
 
 # The application info of the fixture product, an EAP product without a release date.
 
@@ -25,6 +27,11 @@ _PACKAGE = "//platform/build-scripts/bazel-rules/dev-plugin-tests"
 _SUITE = "dev_plugin_tests"
 _STAMP_CLASS_FLAG = str(Label("//build:dist_stamp_class"))
 _TRACE_SPANS = str(Label("//platform/build-scripts/bazel-rules:trace_spans"))
+_SIGNING = str(Label("//platform/build-scripts/bazel-rules:native_files_signing"))
+_SIGNING_CREDENTIALS = str(Label("//platform/build-scripts/bazel-rules:native_files_signing_credentials"))
+
+# The signing of the overlay test. `config_settings` takes a fixed label, so the suite declares the target under this name.
+_SIGNING_FIXTURE = "dev_plugin_test_signing"
 _EMPTY_JAR = "PK\005\006" + ("\000" * 18)
 _MAIN_MODULE = "test.dev.plugin"
 _SPLIT_MODULE = "test.dev.split"
@@ -353,6 +360,37 @@ _dev_plugin_inputs_test = analysistest.make(
         "test_jar": attr.label(mandatory = True, allow_single_file = [".jar"]),
     },
     config_settings = {_STAMP_CLASS_FLAG: "monolith"},
+)
+
+def _overlay_inputs_test_impl(ctx):
+    """With signing on, an `overlay=` line follows the `library=` line of each library jar of a packed jar: a jar of a
+    library container, signed by the aspect, and a jar file token, signed by the inputs target. The overlay is an input,
+    and its check is a validation output."""
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    packs = [action for action in analysistest.target_actions(env) if action.mnemonic == "PackDevPluginJar"]
+    asserts.equals(env, 1, len(packs))
+    argv = packs[0].argv[1:]
+    inputs = [file.path for file in packs[0].inputs.to_list()]
+    libraries = [argument for argument in argv if argument.startswith("library=")]
+    asserts.equals(env, 2, len(libraries))
+    for library in libraries:
+        jar = library[len("library="):]
+        following = argv[argv.index(library) + 1]
+        name = jar.split("/")[-1]
+        asserts.true(env, following.startswith("overlay=") and following.endswith("/%s.zip" % name), str(argv))
+        asserts.true(env, following[len("overlay="):] in inputs, "the overlay %s is not an input" % following)
+    checks = [file for file in target[OutputGroupInfo]._validation.to_list() if file.basename.endswith(".signatures")]
+    asserts.equals(env, 2, len(checks))
+    return analysistest.end(env)
+
+_overlay_inputs_test = analysistest.make(
+    _overlay_inputs_test_impl,
+    config_settings = {
+        _STAMP_CLASS_FLAG: "monolith",
+        _SIGNING: str(Label(_PACKAGE + ":" + _SIGNING_FIXTURE)),
+        _SIGNING_CREDENTIALS: "/credentials",
+    },
 )
 
 _DEV_PLUGIN_ATTRS = {
@@ -793,6 +831,40 @@ def dev_plugin_test_suite(name):
             modules = [":" + owner, ":" + split],
             spans = spans,
         )
+
+    # With signing on, each library jar of a packed jar takes the overlay of its signed native entries.
+    fixture_file(name = _SIGNING_FIXTURE + "_client", out = _SIGNING_FIXTURE + "/codesign-client", content = "", tags = ["manual"])
+    native_files_signing(
+        name = _SIGNING_FIXTURE,
+        client = ":" + _SIGNING_FIXTURE + "/codesign-client",
+        client_version = "1",
+        mac_certificate = "00",
+        mac_certificate_property = "mac",
+        mac_identity = "identity",
+        windows_certificate = "00",
+        windows_certificate_property = "windows",
+        tags = ["manual"],
+    )
+    overlay_import = name + "_overlay_import"
+    java_import(name = overlay_import, jars = [":bar-2.0.jar"], tags = ["manual"])
+    overlay_component = name + "_overlay_component"
+    dev_plugin(
+        name = overlay_component,
+        main_module = _MAIN_MODULE,
+        descriptor = descriptor,
+        plugin_directory = "plugins/overlay-plugin",
+        modules = modules,
+        libraries = [_PACKAGE + ":" + overlay_import, single_token],
+        jars = {
+            "lib/overlay-plugin.jar": [_MAIN_MODULE, _SPLIT_MODULE],
+            "lib/libraries.jar": [_PACKAGE + ":" + overlay_import, single_token],
+        },
+        classpath_jars = ["lib/overlay-plugin.jar", "lib/libraries.jar"],
+        tags = ["manual"],
+    )
+    tests.append(overlay_component + "_inputs_test")
+    _overlay_inputs_test(name = tests[-1], target_under_test = ":" + overlay_component + "_inputs")
+
     tests.append(component + "_inputs_test")
     _dev_plugin_inputs_test(
         name = tests[-1],

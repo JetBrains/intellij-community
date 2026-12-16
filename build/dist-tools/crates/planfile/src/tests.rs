@@ -36,6 +36,7 @@ fn file_artifact(id: &str) -> Artifact {
         id: id.to_owned(),
         kind: ArtifactKind::File,
         root: format!("inputs/{}", id.replace('/', "_")),
+        overlay: String::new(),
     }
 }
 
@@ -44,6 +45,7 @@ fn directory_artifact(id: &str) -> Artifact {
         id: id.to_owned(),
         kind: ArtifactKind::Directory,
         root: format!("inputs/{id}"),
+        overlay: String::new(),
     }
 }
 

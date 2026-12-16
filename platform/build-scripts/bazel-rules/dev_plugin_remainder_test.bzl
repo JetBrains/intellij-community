@@ -1,7 +1,7 @@
 """Focused provider wiring tests for generated plugin components."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
-load("@rules_java//java:defs.bzl", "JavaInfo", "java_common")
+load("@rules_java//java:defs.bzl", "JavaInfo", "java_common", "java_import")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load(":content_module_jar.bzl", "ContentModuleJarInfo", "content_module_jar", "content_module_jar_target_name")
 load(":dev_plugin.bzl", "DistRuntimeLayoutInfo")
@@ -16,6 +16,8 @@ load(
     "dist_stamp_class_consumer_transition",
 )
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
+load(":native_files_signing.bzl", "native_files_signing")
+load(":test_fixtures.bzl", "fixture_file")
 
 # The application info of the fixture product, an EAP product without a release date.
 _EMPTY_JAR = "PK\005\006" + ("\000" * 18)
@@ -24,6 +26,12 @@ _PACKAGE = "//platform/build-scripts/bazel-rules/dev-plugin-remainder-tests"
 _SUITE = "dev_plugin_remainder_tests"
 
 _STAMP_CLASS_FLAG = str(Label("//build:dist_stamp_class"))
+
+_SIGNING = str(Label("//platform/build-scripts/bazel-rules:native_files_signing"))
+_SIGNING_CREDENTIALS = str(Label("//platform/build-scripts/bazel-rules:native_files_signing_credentials"))
+
+# The signing of the overlay test. `config_settings` takes a fixed label, so the suite declares the target under this name.
+_SIGNING_FIXTURE = "dev_plugin_remainder_test_signing"
 
 # A chain states no product, so a test of a remainder or a component sets the mode the way a consumer of a monolith
 # product does.
@@ -330,6 +338,39 @@ _archive_catalogue_test = analysistest.make(
     attrs = {
         "archive": attr.label(mandatory = True, allow_single_file = [".jar"], doc = "The library jar the catalogue names as an archive."),
         "artifact_ids": attr.string_list(default = ["compiled", "archive", "raw"], doc = "The catalogue IDs in their order."),
+    },
+)
+
+def _overlay_catalogue_test_impl(ctx):
+    """With signing on, the catalogue names the overlay of each library jar: a member jar of a library container and an
+    archive. A compiled module and a resource take none. The overlays are inputs of each packing action."""
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    catalogue = target[DevPluginArtifactCatalogueInfo]
+    writes = [action for action in analysistest.target_actions(env) if catalogue.catalogue in action.outputs.to_list()]
+    asserts.equals(env, 1, len(writes))
+    rows = {row["id"]: row for row in json.decode(writes[0].content)["artifacts"]}
+    member = "@lib//:signed/" + ctx.file.library_jar.basename
+    asserts.equals(env, sorted(["compiled", "archive", "raw", member]), sorted(rows.keys()))
+    for identifier in ["compiled", "raw"]:
+        asserts.false(env, "overlay" in rows[identifier], str(rows[identifier]))
+    overlays = []
+    for identifier, jar in [(member, ctx.file.library_jar), ("archive", ctx.file.archive)]:
+        overlay = rows[identifier].get("overlay", "")
+        asserts.true(env, overlay.endswith(".native_overlay/%s.zip" % jar.basename) or overlay.endswith("/%s.zip" % jar.basename), str(rows[identifier]))
+        overlays.append(overlay)
+    asserts.equals(env, sorted(overlays), sorted([file.path for file in catalogue.overlays]))
+    return analysistest.end(env)
+
+_overlay_catalogue_test = analysistest.make(
+    _overlay_catalogue_test_impl,
+    config_settings = _PRODUCT_CONFIG | {
+        _SIGNING: str(Label(_PACKAGE + ":" + _SIGNING_FIXTURE)),
+        _SIGNING_CREDENTIALS: "/credentials",
+    },
+    attrs = {
+        "archive": attr.label(mandatory = True, allow_single_file = [".jar"], doc = "The archive input."),
+        "library_jar": attr.label(mandatory = True, allow_single_file = [".jar"], doc = "The jar of the library container."),
     },
 )
 
@@ -1038,6 +1079,39 @@ def dev_plugin_remainder_test_suite(name):
         name = archive_catalogue_test,
         target_under_test = ":" + archive_catalogue,
         archive = ":" + archive,
+    )
+
+    # With signing on, each library jar gets the overlay of its signed native entries: a library container through the
+    # aspect, an archive through a signing action of the catalogue.
+    fixture_file(name = _SIGNING_FIXTURE + "_client", out = _SIGNING_FIXTURE + "/codesign-client", content = "", tags = ["manual"])
+    native_files_signing(
+        name = _SIGNING_FIXTURE,
+        client = ":" + _SIGNING_FIXTURE + "/codesign-client",
+        client_version = "1",
+        mac_certificate = "00",
+        mac_certificate_property = "mac",
+        mac_identity = "identity",
+        windows_certificate = "00",
+        windows_certificate_property = "windows",
+        tags = ["manual"],
+    )
+    overlay_jar = name + "_overlay_jar"
+    _jar_file(name = overlay_jar, tags = ["manual"])
+    java_import(name = overlay_jar + "_import", jars = [":" + overlay_jar + ".jar"], tags = ["manual"])
+    overlay_catalogue = name + "_overlay_catalogue"
+    dev_plugin_artifact_catalogue(
+        name = overlay_catalogue,
+        artifact_inputs = {":" + archive_compiled: "compiled"},
+        archive_inputs = {":" + archive: "archive"},
+        resource_inputs = {":" + raw: "raw"},
+        libraries = {":" + overlay_jar + "_import": "@lib//:signed"},
+    )
+    overlay_catalogue_test = overlay_catalogue + "_test"
+    _overlay_catalogue_test(
+        name = overlay_catalogue_test,
+        target_under_test = ":" + overlay_catalogue,
+        archive = ":" + archive,
+        library_jar = ":" + overlay_jar + ".jar",
     )
     resource_jar_catalogue = name + "_resource_jar_catalogue"
     dev_plugin_artifact_catalogue(
@@ -1853,6 +1927,7 @@ def dev_plugin_remainder_test_suite(name):
         ] + optional_source_tree_tests + [
             library_catalogue_test,
             archive_catalogue_test,
+            overlay_catalogue_test,
             resource_jar_catalogue_test,
             unsafe_source_tree_graph_test,
         ] + remainder_tests + outputs_tests + placement_tests + [

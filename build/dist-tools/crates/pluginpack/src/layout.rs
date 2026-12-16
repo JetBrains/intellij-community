@@ -11,7 +11,7 @@ use anyhow::{Context as _, Result, anyhow, bail};
 use javaglob::JavaGlob;
 use planfile::contract::{ArtifactKind, LayoutAsset, LayoutAssets, LayoutTransform, LayoutTransformKind, Reference};
 
-use crate::execute::{Action, Resolved, Resolver, resolve_transport_file};
+use crate::execute::{Action, OverlayEntries, Resolved, Resolver, resolve_transport_file};
 use crate::layout_archive::{EntryKind, LayoutArchive};
 use crate::layout_writer::{Content, EntriesWriter, LayoutWriter, TreeFiles, TreeNode, TreeWriter};
 use crate::paths;
@@ -153,10 +153,16 @@ impl Resolver<'_> {
             for index in &asset.sources {
                 inputs.push(self.layout_input(&layout.inputs[*index])?);
             }
+            let artifact = &layout.inputs[asset.sources[0]].artifact;
             let result = match &asset.transform {
-                None => Self::copy_asset(&inputs[0], asset, writer),
+                None => self
+                    .refuse_signed_copy(artifact)
+                    .and_then(|()| Self::copy_asset(&inputs[0], asset, writer)),
                 Some(transform) => match transform.kind {
-                    LayoutTransformKind::ArchiveTree => self.extract_archive(&inputs[0], asset, transform, writer),
+                    LayoutTransformKind::ArchiveTree => match self.overlay(artifact) {
+                        Ok(overlay) => self.extract_archive(&inputs[0], overlay.as_deref(), asset, transform, writer),
+                        Err(error) => Err(error),
+                    },
                 },
             };
             result.with_context(|| format!("layout asset {:?}", asset.destination))?;
@@ -230,9 +236,13 @@ impl Resolver<'_> {
     /// that matches any stripped entry name. With mappings, an entry that no mapping matches is dropped. The include
     /// rules drop an entry before the mapping is selected, so a dropped entry selects no mapping. Only the selection
     /// needs a first visit of the archive, so a transform without mappings visits the archive once.
+    ///
+    /// An entry of `overlay` replaces the content of the archive entry of the same name, before any strip or mapping. It
+    /// changes nothing else: the entry keeps its place, its mode and its selection.
     fn extract_archive(
         &mut self,
         input: &LayoutInput,
+        overlay: Option<&OverlayEntries>,
         asset: &LayoutAsset,
         transform: &LayoutTransform,
         writer: &mut dyn LayoutWriter,
@@ -301,6 +311,10 @@ impl Resolver<'_> {
                 EntryKind::Directory => writer.directory(&target),
                 EntryKind::File => {
                     let executable = has_executable_bit(mode) || executables.iter().any(|matcher| matcher.matches(&stripped));
+                    if let Some(signed) = overlay.and_then(|overlay| overlay.get(&entry.name)) {
+                        let mut read = || Ok(signed.clone());
+                        return writer.file(&target, Content::Read(&mut read), executable);
+                    }
                     let mut read = || entry.content().with_context(|| format!("{}: {}", file.display(), entry.name));
                     writer.file(&target, Content::Read(&mut read), executable)
                 }

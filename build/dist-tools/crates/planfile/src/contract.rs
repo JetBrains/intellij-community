@@ -129,6 +129,10 @@ pub struct Artifact {
     pub kind: ArtifactKind,
     #[serde(default)]
     pub root: String,
+    /// The archive of the signed native entries of a library jar, or empty. The native files tool writes it in the
+    /// action `SignNativeFiles`. The packer writes each of its entries in place of the jar entry of the same name.
+    #[serde(default)]
+    pub overlay: String,
 }
 
 /// The kind of a declared input. The reader refuses every other text by name.

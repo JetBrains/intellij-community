@@ -282,6 +282,48 @@ _OVERLAY_ATTRS = ["exports", "runtime_deps", "packed_deps"]
 
 _NO_OVERLAYS = LibraryOverlayInfo(overlays = depset(), signing = False)
 
+def sign_library_jar(ctx, signing, jar, prefix):
+    """Declares the `SignNativeFiles` action that writes the overlay of the signed native entries of the library jar `jar`.
+
+    A jar without such an entry gets an empty overlay, and the signing client does not run for it.
+
+    Args:
+        ctx: the context of a rule or an aspect with `NATIVE_FILES_SIGNING_ATTRS` and the `_native_files` tool.
+        signing: the `NativeFilesSigningInfo` of `native_files_signing_for`.
+        jar: the library jar.
+        prefix: the path prefix of the outputs, unique in the package.
+
+    Returns:
+        `struct(jar, overlay, check)`: the jar, its overlay zip and the stamp of the check of the overlay.
+    """
+    tool = ctx.executable._native_files
+    tools = dist_tool_inputs(ctx.attr._native_files)
+    overlay = ctx.actions.declare_file(prefix + ".zip")
+    signed_files = ctx.actions.declare_file(prefix + ".signed_files.txt")
+    args = ctx.actions.args()
+    args.add(jar, format = "--library=%s")
+    args.add(overlay, format = "--overlay=%s")
+    add_signing_arguments(args, signing, signed_files)
+    ctx.actions.run(
+        mnemonic = "SignNativeFiles",
+        inputs = depset([jar], transitive = [signing.inputs]),
+        outputs = [overlay, signed_files],
+        executable = tool,
+        tools = tools,
+        execution_requirements = SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS,
+        arguments = [args],
+        progress_message = "Signing the native entries of %s of %%{label}" % jar.basename,
+    )
+    check = check_native_files_signatures(
+        ctx,
+        signing,
+        prefix + ".signatures",
+        [struct(output = overlay, signed_files = signed_files)],
+        tool,
+        tools,
+    )
+    return struct(jar = jar, overlay = overlay, check = check)
+
 def _library_overlay_aspect_impl(target, ctx):
     signing = native_files_signing_for(ctx, "all", "")
     if not signing:
@@ -293,35 +335,8 @@ def _library_overlay_aspect_impl(target, ctx):
             transitive += [dep[LibraryOverlayInfo].overlays for dep in value if LibraryOverlayInfo in dep]
     own = []
     if ctx.rule.kind in _LIBRARY_KINDS and JavaInfo in target:
-        tool = ctx.executable._native_files
-        tools = dist_tool_inputs(ctx.attr._native_files)
         for jar in target[JavaInfo].runtime_output_jars:
-            prefix = "%s.native_overlay/%s" % (ctx.label.name, jar.basename)
-            overlay = ctx.actions.declare_file(prefix + ".zip")
-            signed_files = ctx.actions.declare_file(prefix + ".signed_files.txt")
-            args = ctx.actions.args()
-            args.add(jar, format = "--library=%s")
-            args.add(overlay, format = "--overlay=%s")
-            add_signing_arguments(args, signing, signed_files)
-            ctx.actions.run(
-                mnemonic = "SignNativeFiles",
-                inputs = depset([jar], transitive = [signing.inputs]),
-                outputs = [overlay, signed_files],
-                executable = tool,
-                tools = tools,
-                execution_requirements = SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS,
-                arguments = [args],
-                progress_message = "Signing the native entries of %s of %%{label}" % jar.basename,
-            )
-            check = check_native_files_signatures(
-                ctx,
-                signing,
-                prefix + ".signatures",
-                [struct(output = overlay, signed_files = signed_files)],
-                tool,
-                tools,
-            )
-            own.append(struct(jar = jar, overlay = overlay, check = check))
+            own.append(sign_library_jar(ctx, signing, jar, "%s.native_overlay/%s" % (ctx.label.name, jar.basename)))
     return [LibraryOverlayInfo(overlays = depset(own, transitive = transitive), signing = True)]
 
 library_overlay_aspect = aspect(

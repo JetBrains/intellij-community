@@ -13,6 +13,8 @@ them. The table lists the refused shapes.
 | Refused input | Error |
 | --- | --- |
 | a catalogue of a version other than 1 | `unsupported artifact catalogue version` |
+| an `overlay` of a directory artifact, or an `overlay` path that is not clean | `invalid overlay` |
+| a plain copy of a file artifact whose overlay holds an entry: a copy operation, or a layout asset without a transform | `is copied as it is, but it has signed native entries` |
 | a jar or copy mode other than 0644 and 0755, also mode zero | `unsupported file mode` |
 | a layout archive named `.tgz`, or any name other than `.zip`, `.jar`, `.zip.zst` and `.tar.gz` | `unsupported layout archive` |
 | a `.zip.zst` with data after its one zstd frame | `the archive holds data after its zstd frame` |
@@ -27,6 +29,10 @@ them. The table lists the refused shapes.
 | a plan file with `preparations`, because a plan file holds `operations` only | the `planfile` error ``unknown field `preparations` `` |
 
 A jar operation writes no directory record. A directory of a non-class file is an index row of `__index__`.
+
+The overlay of a file artifact replaces the content of the entries of the same name. A library source of a jar operation
+takes it as `jarpack::LibraryOverlay`. An `archive-tree` layout asset reads the overlay entry in place of the archive
+entry, before the strip and the mapping. The entry keeps its place, its mode and its selection.
 
 Every asset is below the plugin directory, and the remainder writes only plugin files. The crate has no transport
 root, such as the former `.distribution-root/`.

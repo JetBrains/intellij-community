@@ -83,6 +83,12 @@ pub fn plan(recipe: &Recipe, catalogue: &Catalogue) -> Result<Execution> {
         if !clean_root(&artifact.root) {
             bail!("invalid root for {:?}", artifact.id);
         }
+        if !artifact.overlay.is_empty() && (artifact.kind != ArtifactKind::File || !clean_root(&artifact.overlay)) {
+            bail!(
+                "invalid overlay for {:?}: only a file input takes an overlay, with a clean path",
+                artifact.id
+            );
+        }
         let absolute =
             fscopy::absolute_path(Path::new(&artifact.root)).with_context(|| format!("invalid or duplicate root for {:?}", artifact.id))?;
         if !roots.insert(absolute) {

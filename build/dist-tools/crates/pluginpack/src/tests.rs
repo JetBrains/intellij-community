@@ -9,6 +9,7 @@
 )]
 
 mod materialization;
+mod overlays;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -67,6 +68,7 @@ pub(crate) fn file_artifact(id: &str, root: impl AsRef<Path>) -> Artifact {
         id: id.to_owned(),
         kind: ArtifactKind::File,
         root: root.as_ref().to_string_lossy().into_owned(),
+        overlay: String::new(),
     }
 }
 

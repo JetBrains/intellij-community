@@ -5,12 +5,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use anyhow::{Context as _, Result, bail};
 use distpath::path_identity;
 use filemeta::{Entry, EntryType};
-use jarpack::{ManifestMode, MergeSpec};
-use planfile::contract::{ArtifactKind, Asset, AssetKind, Manifest, Operation, Producer, Reference, Source};
+use jarpack::{LibraryOverlay, ManifestMode, MergeSpec};
+use planfile::contract::{ArtifactKind, Asset, AssetKind, Filter, Manifest, Operation, Producer, Reference, Source};
 
 use crate::layout_archive::LayoutArchive;
 use crate::paths::{self, FileId};
@@ -140,11 +141,14 @@ impl Execution {
                 Operation::LayoutTree { destination, layout } => {
                     operations.extend(resolver.layout_tree(destination, layout).with_context(|| destination.clone())?);
                 }
-                Operation::Copy { destination, mode, input } => operations.push(Resolved {
-                    destination: destination.clone(),
-                    mode: *mode,
-                    action: Action::Copy(resolver.resolve(input)?),
-                }),
+                Operation::Copy { destination, mode, input } => {
+                    resolver.refuse_signed_copy(&input.artifact).with_context(|| destination.clone())?;
+                    operations.push(Resolved {
+                        destination: destination.clone(),
+                        mode: *mode,
+                        action: Action::Copy(resolver.resolve(input)?),
+                    });
+                }
                 Operation::Jar {
                     destination,
                     mode,
@@ -166,11 +170,20 @@ impl Execution {
                                 let patch = jarpack::Source::patch(entry.clone(), resolver.resolve(input)?);
                                 spec.sources.push(patch.with_manifest(manifest_mode(*manifest)));
                             }
-                            Source::Archive { input, filter, manifest } => spec.sources.push(jarpack::Source::Jar {
-                                path: resolver.resolve(input)?,
-                                filter: source_filter(*filter),
-                                manifest: Some(manifest_mode(*manifest)),
-                            }),
+                            Source::Archive { input, filter, manifest } => {
+                                spec.sources.push(jarpack::Source::Jar {
+                                    path: resolver.resolve(input)?,
+                                    filter: source_filter(*filter),
+                                    manifest: Some(manifest_mode(*manifest)),
+                                });
+                                let overlay = &self.artifacts[&input.artifact].overlay;
+                                if !overlay.is_empty() && *filter == Filter::Library {
+                                    spec.library_overlays.push(LibraryOverlay {
+                                        source: spec.sources.len() - 1,
+                                        path: PathBuf::from(overlay),
+                                    });
+                                }
+                            }
                         }
                     }
                     operations.push(Resolved {
@@ -267,7 +280,12 @@ pub(crate) struct Resolver<'a> {
     pub(crate) transport_roots: HashMap<String, PathBuf>,
     /// The opened layout archives by their physical path.
     pub(crate) archives: HashMap<PathBuf, LayoutArchive>,
+    /// The entries of each read overlay by their name, by the artifact ID.
+    overlays: HashMap<String, Rc<OverlayEntries>>,
 }
+
+/// The file entries of an overlay by their name.
+pub(crate) type OverlayEntries = HashMap<String, Vec<u8>>;
 
 impl<'a> Resolver<'a> {
     fn new(execution: &'a Execution) -> Self {
@@ -276,7 +294,46 @@ impl<'a> Resolver<'a> {
             cache: HashMap::new(),
             transport_roots: HashMap::new(),
             archives: HashMap::new(),
+            overlays: HashMap::new(),
         }
+    }
+
+    /// The file entries of the overlay of the artifact `id` by their name, or `None` for an artifact without an overlay.
+    pub(crate) fn overlay(&mut self, id: &str) -> Result<Option<Rc<OverlayEntries>>> {
+        let artifact = &self.execution.artifacts[id];
+        if artifact.overlay.is_empty() {
+            return Ok(None);
+        }
+        if let Some(entries) = self.overlays.get(id) {
+            return Ok(Some(Rc::clone(entries)));
+        }
+        // The native files tool writes the overlay with the jar writer, so the jar reader reads it, as the merge does.
+        let path = PathBuf::from(&artifact.overlay);
+        let jar = jarpack::Jar::open(&path).with_context(|| format!("the overlay of {id}"))?;
+        let mut entries = HashMap::new();
+        for entry in jar.entries() {
+            let data = jar.data(&entry).with_context(|| format!("the overlay of {id}"))?;
+            entries.insert(entry.name.to_owned(), data.into_owned());
+        }
+        let entries = Rc::new(entries);
+        self.overlays.insert(id.to_owned(), Rc::clone(&entries));
+        Ok(Some(entries))
+    }
+
+    /// Refuses a plain copy of the artifact `id` when its overlay holds an entry. The copy would ship the jar with the
+    /// unsigned native entries, so the plan must merge or extract the jar instead.
+    pub(crate) fn refuse_signed_copy(&mut self, id: &str) -> Result<()> {
+        if let Some(entries) = self.overlay(id)?
+            && !entries.is_empty()
+        {
+            let mut names: Vec<&str> = entries.keys().map(String::as_str).collect();
+            names.sort_unstable();
+            bail!(
+                "the input {id} is copied as it is, but it has signed native entries: {}",
+                names.join(", ")
+            );
+        }
+        Ok(())
     }
 
     /// Returns the physical path of the regular file that the reference names.
