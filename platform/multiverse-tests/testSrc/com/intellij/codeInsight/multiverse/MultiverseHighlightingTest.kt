@@ -641,6 +641,38 @@ class MultiverseHighlightingTest {
     }
   }
 
+  // A listener of the editor context event can read the new contexts from the cache
+  @Test
+  fun testEditorContextEventComesAfterCacheWrite(): Unit = runTest {
+    fixture.configureByText(JavaFileType.INSTANCE, "class C {}")
+    val document = editor.document
+    val editorContextManager = EditorContextManager.getInstance(project)
+    val eventContexts = ArrayList<Pair<EditorSelectedContexts, EditorSelectedContexts?>>()
+    project.messageBus.connect(testRootDisposable).subscribe(EditorContextManager.topic, object : EditorContextManager.ChangeEventListener {
+      override fun editorContextsChanged(event: EditorContextManager.ChangeEvent) {
+        if (event.editor.document == document) {
+          eventContexts.add(event.newContexts to editorContextManager.getCachedEditorContexts(event.editor))
+        }
+      }
+    })
+
+    withContext(Dispatchers.EDT) {
+      val factory = EditorFactory.getInstance()
+      val newEditor = factory.createEditor(document, project)
+      try {
+        editorContextManager.getEditorContexts(newEditor)
+
+        assertThat(eventContexts).describedAs("the new editor gets its contexts with an event").isNotEmpty()
+        for ((newContexts, cachedContexts) in eventContexts) {
+          assertThat(cachedContexts).describedAs("the cache holds the new contexts when the event comes").isSameAs(newContexts)
+        }
+      }
+      finally {
+        factory.releaseEditor(newEditor)
+      }
+    }
+  }
+
   // IJPL-248901: ProjectModel contexts must be identified by their stable symbolic id
   // (ModuleId / LibraryId / SdkId), NOT by the EntityPointer. An EntityPointer's id encodes the
   // entity's slot in the current WorkspaceModel storage (arrayId in the high 32 bits), so the same

@@ -92,15 +92,16 @@ internal class EditorContextManagerImpl(
       return SingleEditorContext(defaultContext())
     }
 
+    var computedContext: EditorSelectedContexts? = null
     val context = currentContextCache.computeIfAbsent(editor) {
       val preferredContext = CodeInsightContextManager.getInstance(project).getPreferredContext(file)
-      val contexts = SingleEditorContext(preferredContext)
+      SingleEditorContext(preferredContext).also { computedContext = it }
+    }
 
-      fireEvent(editor, contexts)
-
-      log.trace { "editor context for $editor is set to $contexts" }
-
-      contexts
+    // a listener can read the new contexts from the cache, so the event goes after the write
+    if (computedContext === context) {
+      log.trace { "editor context for $editor is set to $context" }
+      fireEvent(editor, context)
     }
 
     if (ApplicationManager.getApplication().isUnitTestMode) {
