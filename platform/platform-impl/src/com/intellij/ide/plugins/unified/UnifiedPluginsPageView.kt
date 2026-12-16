@@ -152,7 +152,7 @@ internal class UnifiedPluginsPageView @RequiresEdt constructor(
     }, ::onSectionRealizationChanged)
   }
   private val bundleDetails = bundleSection?.let {
-    UnifiedPluginBundleDetailsView(onBundleAction, bundleMemberRowFactory) { occurrenceId, row ->
+    UnifiedPluginBundleDetailsView(bundleDensity, onBundleAction, bundleMemberRowFactory) { occurrenceId, row ->
       detailsPresenter?.beforeRowRelease(occurrenceId, row)
     }
   }

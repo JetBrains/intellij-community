@@ -343,10 +343,13 @@ internal class UnifiedPluginBundleSectionView @RequiresEdt constructor(
 
 // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
 internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
+  density: UnifiedPluginsPageDensityVariant,
   private val requestAction: ((UnifiedPluginBundleItem) -> Unit)?,
   private val rowFactory: PluginRowFactory?,
   beforeRowRelease: (PluginOccurrenceId, PluginRow) -> Unit,
 ) : AutoCloseable {
+  private val rowMetrics = UnifiedPluginRowMetrics.forCompactRows(density.compactRows)
+  private val memberIconSize = (PluginLogo.height() * density.pluginIconScale).toInt()
   private val contents = JPanel(ListLayout.vertical(10)).apply {
     background = PluginManagerConfigurable.MAIN_BG_COLOR
     border = JBUI.Borders.empty(16)
@@ -517,14 +520,18 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
       heading.text = title
       val components = if (ids.isEmpty()) listOf(emptyLabel) else ids.map { id ->
         memberRows[id]?.row?.component ?: placeholders.getOrPut(id) {
-          JPanel(BorderLayout(JBUI.scale(8), 0)).apply {
+          JPanel(BorderLayout(JBUI.scale(rowMetrics.iconGap), 0)).apply {
             isOpaque = false
-            border = JBUI.Borders.empty(8, 16)
-            add(JBLabel(pluginIcon(id, null, 32)), BorderLayout.WEST)
-            add(bundleLabel(id.idString), BorderLayout.CENTER)
+            border = rowMetrics.contentBorder(outerHorizontalInset = 0)
+            val icon = pluginIcon(id, null, memberIconSize)
+            add(JBLabel(icon).apply {
+              verticalAlignment = SwingConstants.TOP
+              preferredSize = Dimension(icon.iconWidth, maxOf(icon.iconHeight, JBUI.scale(rowMetrics.coreHeight)))
+            }, BorderLayout.LINE_START)
+            add(bundleLabel(id.idString).apply { verticalAlignment = SwingConstants.TOP }, BorderLayout.CENTER)
             add(bundleLabel(IdeBundle.message("plugin.bundles.member.not.installed")).apply {
               foreground = UIUtil.getContextHelpForeground()
-            }, BorderLayout.EAST)
+            }, BorderLayout.LINE_END)
           }
         }
       }

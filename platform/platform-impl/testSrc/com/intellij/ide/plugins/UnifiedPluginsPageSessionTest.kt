@@ -2005,6 +2005,7 @@ internal class UnifiedPluginsPageSessionTest {
     try {
       val content = session.getComponent()
       waitForPluginIds(content, setOf(included.model.pluginId.idString, recommended.model.pluginId.idString))
+      val regularRows = componentsOfType(content, ListPluginComponent::class.java).associateBy { it.getPluginModel().pluginId }
       fun navigationBundle() = componentsOfType(content, JToggleButton::class.java)
         .singleOrNull { it.accessibleContext.accessibleName?.startsWith("Navigation, Team") == true }
       waitUntilAssertSucceeds { assertThat(navigationBundle()).isNotNull() }
@@ -2014,6 +2015,12 @@ internal class UnifiedPluginsPageSessionTest {
       fun memberRow(id: PluginId) = componentsOfType(overview, ListPluginComponent::class.java).single { it.getPluginModel().pluginId == id }
       val includedRow = memberRow(included.model.pluginId)
       val recommendedRow = memberRow(recommended.model.pluginId)
+      for (member in listOf(includedRow, recommendedRow)) {
+        val regular = regularRows.getValue(member.getPluginModel().pluginId)
+        assertThat(member.selectionInsets).isEqualTo(JBUI.emptyInsets())
+        assertThat(member.insets.left).isCloseTo(regular.insets.left - regular.selectionInsets.left, within(1))
+        assertThat(member.insets.right).isCloseTo(regular.insets.right - regular.selectionInsets.right, within(1))
+      }
       val cards = overview.parent
       cards.setSize(JBUI.scale(450), JBUI.scale(160))
       cards.doLayout()

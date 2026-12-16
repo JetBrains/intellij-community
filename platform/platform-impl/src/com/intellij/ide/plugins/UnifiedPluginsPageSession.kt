@@ -328,6 +328,7 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
           host, listModel, searchListener,
           onSelectionChanged = {},
           onRowActivated = { occurrenceId, fromMouse -> view.openBundleMemberDetails(occurrenceId, fromMouse) },
+          useOuterRowInsets = false,
         )
       },
     )

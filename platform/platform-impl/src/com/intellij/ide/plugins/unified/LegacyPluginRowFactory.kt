@@ -37,6 +37,7 @@ internal class LegacyPluginRowFactory @RequiresEdt constructor(
   onSelectAllRequested: ((PluginOccurrenceId) -> Unit)? = null,
   onKeyboardControlFocus: ((JComponent) -> Unit)? = null,
   private val onRowActivated: ((occurrenceId: PluginOccurrenceId, fromMouse: Boolean) -> Unit)? = null,
+  private val useOuterRowInsets: Boolean = true,
 ) : PluginRowFactory {
   private val sectionContexts = HashMap<PluginSectionId, SectionContext>()
   private val eventHandler = UnifiedPluginRowEventHandler(
@@ -89,6 +90,7 @@ internal class LegacyPluginRowFactory @RequiresEdt constructor(
       registerInstallingWithoutGroup = occurrenceId.sectionId == PluginSectionId.Installing,
       leadingAction = detailsButton,
     )
+    if (!useOuterRowInsets) component.removeOuterHorizontalInsets()
     detailsButton?.let { showDetailsButtonOnHover(component, it) }
     component.isFocusable = true
     try {

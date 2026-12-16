@@ -7,6 +7,7 @@ import com.intellij.ide.plugins.PluginBundleDescriptorReader
 import com.intellij.ide.plugins.UnifiedPluginBundleItem
 import com.intellij.ide.plugins.UnifiedPluginsPageDensityVariant
 import com.intellij.ide.plugins.newui.PluginNodeModelBuilderFactory
+import com.intellij.ide.plugins.newui.UnifiedPluginRowMetrics
 import com.intellij.ide.ui.LafManager
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.AnAction
@@ -108,7 +109,7 @@ internal class UnifiedPluginsPageRealRowsTest {
       val factory = RecordingRowFactory()
       val ids = bundle.included + bundle.recommended
       val members = BundleMemberModels(rows = ids.associateWith { item(it.idString) })
-      UnifiedPluginBundleDetailsView(null, factory) { _, _ -> }.use { view ->
+      UnifiedPluginBundleDetailsView(UnifiedPluginsPageDensityVariant.Baseline, null, factory) { _, _ -> }.use { view ->
         view.render(bundle, members, PluginBundleActionState.READY)
         val groups = listOf(bundle.included, bundle.recommended).map { group ->
           group.map { id -> factory.row(PluginSectionId.Marketplace, members.rows.getValue(id)).component }
@@ -138,6 +139,35 @@ internal class UnifiedPluginsPageRealRowsTest {
         }
         assertThat(groups[0][0].width).isLessThan(JBUI.scale(360))
       }
+    }
+  }
+
+  @Test
+  fun `bundle entries without a plugin model use regular row spacing`(): Unit = timeoutRunBlocking {
+    data class Layout(val iconLocation: Point, val iconHeight: Int, val iconGap: Int, val rowHeight: Int)
+
+    val pluginId = "sample.plugin"
+    val bundle = UnifiedPluginBundleItem(descriptor = PluginBundleDescriptorReader.read("""
+      {"id":"sample","name":"Sample","vendor":"Team","version":"1.0","description":"","included":["$pluginId"]}
+    """.trimIndent().byteInputStream()))
+    for (density in listOf(UnifiedPluginsPageDensityVariant.Baseline, UnifiedPluginsPageDensityVariant.Icons32)) {
+      val layout = withContext(Dispatchers.UI) {
+        UnifiedPluginBundleDetailsView(density, null, null) { _, _ -> }.use { view ->
+          view.render(bundle, BundleMemberModels(), PluginBundleActionState.READY)
+          view.component.setSize(JBUI.scale(440), JBUI.scale(240))
+          layoutRecursively(view.component)
+          val name = UIUtil.uiTraverser(view.component).filter(JBLabel::class.java).toList().single { it.text == pluginId }
+          val row = name.parent
+          val icon = row.components.filterIsInstance<JBLabel>().single { it.icon != null }
+          Layout(icon.location, icon.icon.iconHeight, name.x - icon.x - icon.width, row.height)
+        }
+      }
+      val metrics = UnifiedPluginRowMetrics.forCompactRows(density.compactRows)
+      val verticalInset = JBUI.scale(metrics.verticalInset)
+      assertThat(layout.iconLocation).isEqualTo(Point(JBUI.scale(8), verticalInset))
+      assertThat(layout.iconHeight).isEqualTo(JBUI.scale(if (density.compactRows) 32 else 40))
+      assertThat(layout.iconGap).isEqualTo(JBUI.scale(metrics.iconGap))
+      assertThat(layout.rowHeight).isEqualTo(2 * verticalInset + JBUI.scale(metrics.coreHeight))
     }
   }
 

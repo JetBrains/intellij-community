@@ -201,6 +201,8 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
   )
 - Keep bundle actions in the keyboard focus order. Keep focus on the current control when the user presses a bundle action with the mouse.
 - Show Included and Recommended entries with the standard plugin rows and actions when the plugin model is available.
+- Use the regular row padding inside the highlight. Extend the highlight to both edges of each card.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`bundle members open plugin details in the same pane and return to the list`)
 - Lay out Included and Recommended entries in grids. Keep descriptor order from one row to the next.
 - Limit each plugin row to 360 pixels at the default UI scale. Fit more columns as the pane widens.
   [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageRealRowsTest.kt (`bundle member grids wrap on resize and cap row widths`)
@@ -217,9 +219,10 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 - Keep the bundle selected in the list. Use the selected member's plugin model and source for the plugin details and actions.
 - Focus the selected bundle after a click on the eye. Focus the Back link after keyboard activation.
 - Show a Back link with the bundle name. Back restores the member list, its scroll position, and focus on the selected member.
-- Keep row controls available for direct actions. Entries without a plugin model show their ID and status.
+- Keep row controls available for direct actions.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`bundle members open plugin details in the same pane and return to the list`)
-
+- Show the plugin ID and status when the plugin model is missing. Match the other bundle cards' padding, row height, and icon size.
+  [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageRealRowsTest.kt (`bundle entries without a plugin model use regular row spacing`)
 
 ## First Install Preview
 
