@@ -43,17 +43,18 @@ internal object EditorTabGroupingProvider {
     JBColor(JBColor.namedColor(light), JBColor.namedColor(dark))
   }
 
-  /**
-   * Returns the group of [file]: the synthetic Agents group for known AIR editor tabs,
-   * otherwise the parent directory group.
-   *
-   * The result does not depend on a setting, so the caller can memoize it. The caller must
-   * check [EditorTabGroupingSettings.groupByDirectory] itself.
-   */
-  fun resolveDirectoryGroup(file: VirtualFile, project: Project): TabGroup? {
-    if (isAirEditorTabClass(file.javaClass.name)) {
-      return agentsTabGroup()
+  fun resolveGroup(tab: TabFile, byProject: Boolean): TabGroup? {
+    val (file, project) = tab
+    // A user can change the project of an Air session. We can miss that change, so agent sessions always stay separate.
+    if (tab.isAgent) return agentsTabGroup()
+    if (byProject) {
+      val identity = project.projectFilePath ?: project.basePath ?: project.locationHash
+      return TabGroup(project.name, "project:$identity")
     }
+    return resolveDirectoryGroup(file, project)
+  }
+
+  fun resolveDirectoryGroup(file: VirtualFile, project: Project): TabGroup? {
     val parent = file.parent ?: return null
     val contentRoot = ProjectFileIndex.getInstance(project).getContentRootForFile(file) ?: return null
     val relative = parent.path.removePrefix(contentRoot.path).trimStart('/')

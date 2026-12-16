@@ -20,22 +20,21 @@ internal fun isTabGroupingActive(
 }
 
 /**
- * Clusters [tabs] by group: the Agents group first, then other shown groups by display name
- * (then key as tiebreaker), ungrouped tabs appended last. A group is shown only when at least
- * two tabs have its key. Within each cluster, tabs are sorted by tab text when
- * [sortAlphabetically] is true.
+ * Puts Agents first, then groups by name and key, then the remaining tabs.
+ * A group needs [minimumGroupSize] tabs. [sortAlphabetically] sorts the tabs in each group by text.
  */
 internal fun clusterTabsByGroup(
   tabs: List<TabInfo>,
   groupResolver: (TabInfo) -> TabGroup?,
   sortAlphabetically: Boolean,
+  minimumGroupSize: Int = 2,
 ): List<TabInfo> {
   val resolvedGroups = tabs.associateWith(groupResolver)
   val visibleGroupKeys = resolvedGroups.values.asSequence()
     .filterNotNull()
     .groupingBy { it.key }
     .eachCount()
-    .filterValues { it > 1 }
+    .filterValues { it >= minimumGroupSize }
     .keys
   val ungrouped = mutableListOf<TabInfo>()
   val byGroup = LinkedHashMap<TabGroup, MutableList<TabInfo>>()
@@ -141,8 +140,9 @@ internal fun computeUngroupedDropPositions(
   tabs: List<Pair<Boolean, String?>>,
   draggedIsPinned: Boolean,
   excludeIdx: Int,
+  minimumGroupSize: Int = 2,
 ): IntRange {
-  val visibleGroups = visibleGroupKeys(tabs, excludeIdx)
+  val visibleGroups = visibleGroupKeys(tabs, excludeIdx, minimumGroupSize)
   var remainingSize = 0
   var partitionCount = 0
   var lastInPartition = -1
@@ -170,8 +170,11 @@ internal fun computeUngroupedDropPositions(
   return insertPos..insertPos
 }
 
-/** Returns the (isPinned, groupKey) pairs that at least two tabs share, so the group is shown. */
-private fun visibleGroupKeys(tabs: List<Pair<Boolean, String?>>, excludeIdx: Int = -1): Set<Pair<Boolean, String>> {
+private fun visibleGroupKeys(
+  tabs: List<Pair<Boolean, String?>>,
+  excludeIdx: Int,
+  minimumGroupSize: Int,
+): Set<Pair<Boolean, String>> {
   val counts = HashMap<Pair<Boolean, String>, Int>()
   for (i in tabs.indices) {
     if (i == excludeIdx) continue
@@ -180,7 +183,7 @@ private fun visibleGroupKeys(tabs: List<Pair<Boolean, String?>>, excludeIdx: Int
     val pair = isPinned to key
     counts[pair] = (counts[pair] ?: 0) + 1
   }
-  return counts.entries.mapNotNullTo(HashSet()) { if (it.value > 1) it.key else null }
+  return counts.entries.mapNotNullTo(HashSet()) { if (it.value >= minimumGroupSize) it.key else null }
 }
 
 internal fun disambiguateVisibleGroupName(group: TabGroup, visibleGroups: List<TabGroup>): String {
@@ -188,7 +191,7 @@ internal fun disambiguateVisibleGroupName(group: TabGroup, visibleGroups: List<T
   if (conflicts.isEmpty()) return group.name
   // Synthetic keys such as air:agents are not filesystem paths. Keep the display name and let
   // path-based peers expand instead of showing the raw key.
-  if ('/' !in group.key) return group.name
+  if (group.key.startsWith("project:") || '/' !in group.key) return group.name
   val hasSyntheticConflict = conflicts.any { '/' !in it.key }
   val parts = group.key.split('/')
   for (startIdx in parts.indices.reversed()) {
@@ -205,7 +208,8 @@ internal fun computeUngroupedInsertIndex(
   tabs: List<Pair<Boolean, String?>>,
   isPinned: Boolean,
   currentIdx: Int,
+  minimumGroupSize: Int = 2,
 ): Int? {
-  val positions = computeUngroupedDropPositions(tabs, isPinned, currentIdx)
+  val positions = computeUngroupedDropPositions(tabs, isPinned, currentIdx, minimumGroupSize)
   return if (currentIdx in positions) null else currentIdx.coerceIn(positions.first, positions.last)
 }

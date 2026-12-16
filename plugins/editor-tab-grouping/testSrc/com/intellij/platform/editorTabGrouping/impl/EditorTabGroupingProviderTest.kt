@@ -8,6 +8,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.util.PlatformUtils
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -30,6 +31,18 @@ class EditorTabGroupingProviderTest {
   private lateinit var project: MockProjectEx
   private lateinit var fileIndex: StubProjectFileIndex
   private var savedGroupByDirectory: Boolean = false
+
+  @Test
+  fun `only JetBrains Light uses the project grouping preference`() {
+    val settings = EditorTabGroupingSettings()
+    assertTrue(settings.groupByProjectFor(PlatformUtils.LIGHT_PREFIX))
+    settings.groupByProject = false
+    assertFalse(settings.groupByProjectFor(PlatformUtils.LIGHT_PREFIX))
+    settings.loadState(EditorTabGroupingSettings.State().apply { groupByProject = true })
+    assertFalse(settings.groupByProjectFor(PlatformUtils.IDEA_PREFIX))
+    assertFalse(settings.groupByProjectFor(PlatformUtils.JETBRAINS_CLIENT_PREFIX))
+    assertTrue(settings.groupByDirectory)
+  }
 
   @BeforeEach
   fun setUp() {
@@ -126,6 +139,17 @@ class EditorTabGroupingProviderTest {
     assertFalse(isAirEditorTabClass("com.intellij.testFramework.LightVirtualFile"))
     assertFalse(isAirEditorTabClass("com.example.SomeOtherFile"))
     assertFalse(isAirEditorTabClass(""))
+  }
+
+  @Test
+  fun `an agent session stays in Agents when the project changes in either mode`() {
+    val session = TabFile(LightVirtualFile("session"), project, isAgent = true)
+    val moved = session.copy(project = MockProjectEx(disposable))
+    for (byProject in listOf(true, false)) {
+      assertEquals(agentsTabGroup(), EditorTabGroupingProvider.resolveGroup(session, byProject))
+      assertEquals(agentsTabGroup(), EditorTabGroupingProvider.resolveGroup(moved, byProject))
+    }
+    assertEquals(0, fileIndex.contentRootCallCount)
   }
 
   @Test

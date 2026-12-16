@@ -164,6 +164,21 @@ class ClusterTabsByGroupTest {
   private fun tab(name: String): TabInfo = TabInfo(JLabel(name)).apply { setText(name) }
 
   @Test
+  fun `single project tabs sort after Agents and accept drops from the same project`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val alpha = tab("a")
+      val beta = tab("b")
+      val agent = tab("session")
+      val groups = mapOf(alpha to GA, beta to GB, agent to agentsTabGroup())
+      val ordered = clusterTabsByGroup(listOf(beta, alpha, agent), groups::get, sortAlphabetically = false, minimumGroupSize = 1)
+      assertEquals(listOf(agent, alpha, beta), ordered)
+      val snapshot = TabGroupingSnapshot(ordered, 1, groups::get)
+      assertEquals(1..1, snapshot.dropRange(alpha, GA.key))
+      assertEquals(1..2, snapshot.dropRange(tab("external"), GA.key))
+    }
+  }
+
+  @Test
   fun `named groups sorted by display name`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val z1 = tab("z1")

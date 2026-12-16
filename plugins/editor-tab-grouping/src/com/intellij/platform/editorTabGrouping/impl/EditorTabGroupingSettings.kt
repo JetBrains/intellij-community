@@ -8,12 +8,17 @@ import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.components.SimplePersistentStateComponent
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
+import com.intellij.util.PlatformUtils
+
+internal fun isJetBrainsLight(prefix: String = PlatformUtils.getPlatformPrefix()): Boolean =
+  prefix == PlatformUtils.LIGHT_PREFIX
 
 @Service
 @State(name = "EditorTabGroupingSettings", storages = [Storage("editor.xml")], category = SettingsCategory.UI)
 internal class EditorTabGroupingSettings : SimplePersistentStateComponent<EditorTabGroupingSettings.State>(State()) {
   internal class State : BaseState() {
     var groupByDirectory: Boolean by property(true)
+    var groupByProject: Boolean by property(true)
     var showGroupNames: Boolean by property(false)
     var collapseGroups: Boolean by property(false)
     var groupLabelStyleOrdinal: Int by property(GroupLabelStyle.RAIL.ordinal)
@@ -24,6 +29,14 @@ internal class EditorTabGroupingSettings : SimplePersistentStateComponent<Editor
     set(value) {
       state.groupByDirectory = value
     }
+
+  var groupByProject: Boolean
+    get() = groupByProjectFor(PlatformUtils.getPlatformPrefix())
+    set(value) {
+      state.groupByProject = value
+    }
+
+  internal fun groupByProjectFor(prefix: String): Boolean = isJetBrainsLight(prefix) && state.groupByProject
 
   var showGroupNames: Boolean
     get() = state.showGroupNames

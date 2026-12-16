@@ -19,25 +19,37 @@ internal class EditorTabGroupingConfigurable : EditorTabsOptionsCustomSection {
 
   override fun createComponent(): JComponent {
     val settings = EditorTabGroupingSettings.getInstance()
+    val light = isJetBrainsLight()
     val islandsEnabled = if (IslandsState.isEnabled()) ComponentPredicate.TRUE else ComponentPredicate.FALSE
     return panel {
       group(EditorTabGroupingBundle.message("settings.group.title")) {
-        lateinit var groupByDirectory: JCheckBox
+        lateinit var groupingEnabled: JCheckBox
         row {
-          groupByDirectory = checkBox(EditorTabGroupingBundle.message("settings.group.by.directory"))
+          val label = if (light) EditorTabGroupingBundle.message("settings.group.enabled")
+                      else EditorTabGroupingBundle.message("settings.group.by.directory")
+          groupingEnabled = checkBox(label)
             .bindSelected(settings::groupByDirectory)
             .component
+        }
+        if (light) {
+          indent {
+            row {
+              checkBox(EditorTabGroupingBundle.message("settings.group.by.project"))
+                .bindSelected(settings::groupByProject)
+                .enabledIf(groupingEnabled.selected)
+            }
+          }
         }
         row {
           checkBox(EditorTabGroupingBundle.message("settings.show.group.names"))
             .bindSelected(settings::showGroupNames)
-            .enabledIf(groupByDirectory.selected and islandsEnabled)
+            .enabledIf(groupingEnabled.selected and islandsEnabled)
         }
         row {
           checkBox(EditorTabGroupingBundle.message("settings.collapse.groups"))
             .bindSelected(settings::collapseGroups)
             .comment(EditorTabGroupingBundle.message("settings.collapse.groups.description"))
-            .enabledIf(groupByDirectory.selected)
+            .enabledIf(groupingEnabled.selected)
         }
         buttonsGroup(EditorTabGroupingBundle.message("settings.group.label.style")) {
           row {
@@ -47,7 +59,7 @@ internal class EditorTabGroupingConfigurable : EditorTabsOptionsCustomSection {
             radioButton(EditorTabGroupingBundle.message("settings.group.label.style.rail"), GroupLabelStyle.RAIL)
           }
         }.bind(settings::groupLabelStyle)
-          .enabledIf(groupByDirectory.selected and islandsEnabled)
+          .enabledIf(groupingEnabled.selected and islandsEnabled)
       }
     }.also { panel = it }
   }

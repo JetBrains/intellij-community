@@ -13,6 +13,9 @@ import com.intellij.openapi.fileEditor.impl.EditorTabsFactory
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.createEditorTabListOptions
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectNameListener
+import com.intellij.openapi.roots.ModuleRootEvent
+import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
@@ -24,6 +27,7 @@ import com.intellij.ui.tabs.JBTabs
 import com.intellij.ui.tabs.TabInfo
 import com.intellij.ui.tabs.TabsListener
 import com.intellij.ui.tabs.impl.TabListOptions
+import com.intellij.util.messages.SimpleMessageBusConnection
 import com.intellij.util.ui.JBUI
 import java.awt.Graphics
 import java.util.Collections
@@ -38,12 +42,13 @@ private const val GROUP_LABEL_EXTRA_PX = 1
 internal open class GroupingJBEditorTabs(
   project: Project?,
   parentDisposable: Disposable,
-  coroutineScope: CoroutineScope,
+  private val groupingScope: CoroutineScope,
   tabListOptions: TabListOptions,
   window: EditorWindow,
   private val isIslandsTheme: () -> Boolean = IslandsState::isEnabled,
-  resolver: DirectoryGroupResolver = DirectoryGroupResolver(project),
-) : EditorTabs(project, parentDisposable, coroutineScope, tabListOptions, window) {
+  resolver: DirectoryGroupResolver = DirectoryGroupResolver(),
+  private val groupByProject: () -> Boolean = EditorTabGroupingSettings.getInstance()::groupByProject,
+) : EditorTabs(project, parentDisposable, groupingScope, tabListOptions, window) {
 
   private val groupHeaderFontSize = JBUI.Fonts.miniFont().size.toFloat()
 
@@ -72,31 +77,45 @@ internal open class GroupingJBEditorTabs(
         collapser.tabSelected(newInfo)
       }
     })
-    if (project != null) subscribeToFileClose(project, parentDisposable)
   }
 
+  private val fallbackProject = project
+  private val ownerConnections = mutableMapOf<Project, SimpleMessageBusConnection>()
+  private val tabFiles = mutableMapOf<Any, TabFile>()
+
   @Suppress("SplitModeApiUsage")
-  private fun subscribeToFileClose(project: Project, parentDisposable: Disposable) {
-    val connection = project.messageBus.connect(parentDisposable)
+  private fun subscribeToProject(project: Project): SimpleMessageBusConnection {
+    val connection = project.messageBus.connect(groupingScope)
+    connection.subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
+      override fun rootsChanged(event: ModuleRootEvent) {
+        controller.scheduleInvalidation(owner = project)
+      }
+    })
+    connection.subscribe(ProjectNameListener.TOPIC, object : ProjectNameListener {
+      override fun nameChanged(newName: String?) {
+        controller.scheduleInvalidation(owner = project, projectNameChanged = true)
+      }
+    })
     connection.subscribe(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER, object : FileEditorManagerListener.Before {
       override fun beforeFileClosed(source: FileEditorManager, file: VirtualFile) {
-        if (tabs.any { tabFile(it) == file }) collapser.fileCloseStarted()
+        if (TabFile(file, project) in tabFiles.values) collapser.fileCloseStarted()
       }
     })
     connection.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
       override fun fileClosed(source: FileEditorManager, file: VirtualFile) = collapser.fileCloseFinished()
     })
+    return connection
   }
 
-  private var snapshot = TabGroupingSnapshot(emptyList()) { null }
-  private val controller = TabGroupingController(project, coroutineScope, resolver) {
+  private var snapshot = TabGroupingSnapshot(emptyList(), 2) { null }
+  private val controller = TabGroupingController(groupingScope, resolver) {
     rebuildSnapshot()
     rearrangeTabsByGroup(rebuildCache = false)
     collapser.update()
     revalidate()
     repaint()
   }
-  private var dragCandidate: VirtualFile? = null
+  private var dragCandidate: TabInfo? = null
 
   private val collapser = TabGroupCollapser(CollapseHost())
   private val collapseAnimation = TabGroupCollapseAnimation(this, parentDisposable)
@@ -115,14 +134,36 @@ internal open class GroupingJBEditorTabs(
   internal val dropRangeBuildCount: Int get() = snapshot.dropRangeBuildCount
 
   private fun invalidateGroupCache() {
-    val files = tabs.asSequence().filter { it !== dropInfo }.mapNotNull { tabFile(it) }.toMutableSet()
-    dragCandidate?.let(files::add)
-    controller.refresh(files, settings.groupByDirectory)
+    val keys = mutableSetOf<Any>()
+    if (settings.groupByDirectory) {
+      tabs.asSequence().filter { it !== dropInfo }.mapNotNullTo(keys) { it.`object` }
+      dragCandidate?.`object`?.let(keys::add)
+    }
+    tabFiles.keys.retainAll(keys)
+    for (key in keys) {
+      if (key in tabFiles) continue
+      tabFiles[key] = when (key) {
+        is EditorTabKey -> key.tabFile() ?: continue
+        is VirtualFile -> TabFile(key, fallbackProject ?: continue)
+        else -> continue
+      }
+    }
+    val files = tabFiles.values.toSet()
+    updateSubscriptions(files)
+    controller.refresh(files, settings.groupByDirectory, groupByProject())
     rebuildSnapshot()
   }
 
+  private fun updateSubscriptions(files: Set<TabFile>) {
+    val owners = files.mapTo(mutableSetOf()) { it.project }
+    for (owner in ownerConnections.keys - owners) ownerConnections.remove(owner)?.disconnect()
+    for (owner in owners) {
+      if (!owner.isDisposed) ownerConnections.getOrPut(owner) { subscribeToProject(owner) }
+    }
+  }
+
   private fun rebuildSnapshot() {
-    snapshot = TabGroupingSnapshot(tabs.filter { it !== dropInfo }, controller::group)
+    snapshot = TabGroupingSnapshot(tabs.filter { it !== dropInfo }, controller.minimumGroupSize, ::groupForDirectly)
     invalidateLayoutCaches()
     updateGroupTooltips()
     collapser.updateLabels()
@@ -160,12 +201,11 @@ internal open class GroupingJBEditorTabs(
 
   fun groupFor(info: TabInfo): TabGroup? = snapshot.groups[info]
 
-  private fun memoizedGroup(file: VirtualFile): TabGroup? = controller.group(file)
-
   private fun getGroupedInsertionIndex(file: VirtualFile, currentTabIndex: Int, isPinned: Boolean): Int? {
     if (!isGroupingActive()) return null
     val visibleInfos = getVisibleInfos()
-    val group = memoizedGroup(file) ?: return null
+    val tab = tabFiles.values.singleOrNull { it.file == file } ?: return null
+    val group = controller.group(tab) ?: return null
     val groupIndices = visibleInfos.indices.filter { i ->
       val info = visibleInfos[i]
       info.isPinned == isPinned && groupFor(info)?.key == group.key
@@ -240,7 +280,7 @@ internal open class GroupingJBEditorTabs(
 
   private fun moveToGroupEnd(info: TabInfo) {
     if (!isGroupingActive() || controller.isDragging) return
-    val file = tabFile(info)
+    val file = tabFiles[info.`object`]
     if (file != null && !controller.isResolved(file)) return
     if (collapser.hasCollapsedGroups) {
       // The index math below uses the index of all tabs, and a move needs the index of the visible tabs.
@@ -258,11 +298,11 @@ internal open class GroupingJBEditorTabs(
       return
     }
     val groupSize = visibleGroupSize(info.isPinned, group.key)
-    if (groupSize == 1) {
+    if (groupSize < snapshot.minimumGroupSize) {
       moveUngroupedToEnd(info)
       return
     }
-    if (groupSize == 2) {
+    if (groupSize == snapshot.minimumGroupSize) {
       rearrangeTabsByGroup(rebuildCache = false)
       return
     }
@@ -293,7 +333,7 @@ internal open class GroupingJBEditorTabs(
   private fun moveUngroupedToEnd(info: TabInfo) {
     val currentIdx = (0 until tabCount).indexOfFirst { getTabAt(it) == info }
     if (currentIdx < 0) return
-    val insertIdx = computeUngroupedInsertIndex(currentTabGroups(), info.isPinned, currentIdx) ?: return
+    val insertIdx = computeUngroupedInsertIndex(currentTabGroups(), info.isPinned, currentIdx, snapshot.minimumGroupSize) ?: return
     if (currentIdx == insertIdx) return
     rearranging = true
     try {
@@ -406,7 +446,7 @@ internal open class GroupingJBEditorTabs(
   }
 
   internal fun rearrangeTabsByGroup(rebuildCache: Boolean = true) {
-    if (!settings.groupByDirectory || controller.isDragging) return
+    if (controller.isDragging) return
     if (rebuildCache) invalidateGroupCache()
     if (!isGroupingActive()) return
     rearranging = true
@@ -414,7 +454,7 @@ internal open class GroupingJBEditorTabs(
       val (pinned, unpinned) = (0 until tabCount).map { getTabAt(it) }.partition { it.isPinned }
 
       fun List<TabInfo>.clusterByGroup(): List<TabInfo> =
-        clusterTabsByGroup(this, ::groupFor, UISettings.getInstance().sortTabsAlphabetically)
+        clusterTabsByGroup(this, ::groupFor, UISettings.getInstance().sortTabsAlphabetically, snapshot.minimumGroupSize)
 
       val reordered = pinned.clusterByGroup() + unpinned.clusterByGroup()
       applyTabOrder(reordered)
@@ -472,7 +512,7 @@ internal open class GroupingJBEditorTabs(
 
   override fun startDropOver(tabInfo: TabInfo, point: com.intellij.ui.awt.RelativePoint): java.awt.Image {
     controller.previewStateChanged(true)
-    dragCandidate = tabFile(tabInfo)
+    dragCandidate = tabInfo
     invalidateGroupCache()
     return super.startDropOver(tabInfo, point)
   }
@@ -494,7 +534,7 @@ internal open class GroupingJBEditorTabs(
   // Resolves the group of a tab that the group cache does not hold, such as a drag source from
   // another window. The memo keeps a ReadAction off every mouse-move event during DnD.
   private fun groupForDirectly(info: TabInfo): TabGroup? =
-    tabFile(info)?.let { memoizedGroup(it) }
+    tabFiles[info.`object`]?.let(controller::group)
 
   private fun groupIndexRange(isPinned: Boolean, groupKey: String, excluding: TabInfo? = null): IntRange {
     val tabs = currentTabGroups()
@@ -525,7 +565,8 @@ internal open class GroupingJBEditorTabs(
     return snapshot.tabGroups
   }
 
-  private fun isVisibleGroup(isPinned: Boolean, groupKey: String): Boolean = visibleGroupSize(isPinned, groupKey) > 1
+  internal fun isVisibleGroup(isPinned: Boolean, groupKey: String): Boolean =
+    visibleGroupSize(isPinned, groupKey) >= snapshot.minimumGroupSize
 
   internal fun isGroupingActive(excluding: TabInfo? = null): Boolean {
     return snapshot.isActive(settings.groupByDirectory, excluding)
@@ -565,7 +606,7 @@ internal open class GroupingJBEditorTabs(
     override val hasWindowSelection: Boolean get() = hasWindowSelection()
     override val visibleTabs: List<TabInfo> get() = getVisibleInfos()
 
-    override fun isGroupResolved(info: TabInfo): Boolean = tabFile(info)?.let(controller::isResolved) ?: true
+    override fun isGroupResolved(info: TabInfo): Boolean = tabFiles[info.`object`]?.let(controller::isResolved) ?: true
 
     override fun applyOrder(order: List<TabInfo>) = sortTabsTo(order)
 
@@ -587,7 +628,7 @@ internal class GroupingEditorTabsFactory : EditorTabsFactory {
     GroupingJBEditorTabs(
       project = hostProject,
       parentDisposable = parentDisposable,
-      coroutineScope = coroutineScope,
+      groupingScope = coroutineScope,
       tabListOptions = createEditorTabListOptions(),
       window = window,
     )

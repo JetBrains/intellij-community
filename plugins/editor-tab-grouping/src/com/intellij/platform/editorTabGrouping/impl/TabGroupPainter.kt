@@ -100,7 +100,7 @@ internal class TabGroupPainter(private val tabs: GroupingJBEditorTabs) {
       val groupKey = grp?.let { it.key to info.isPinned }
       if (groupKey != previousGroup) segment++
       previousGroup = groupKey
-      if (grp == null) continue
+      if (grp == null || !tabs.isVisibleGroup(info.isPinned, grp.key)) continue
       val b = label.bounds
 
       val primaryMin: Int
@@ -148,11 +148,8 @@ internal class TabGroupPainter(private val tabs: GroupingJBEditorTabs) {
       if (cur == null || laneCoord < cur) topLane[gp] = laneCoord
     }
 
-    val visibleGroupKeys = totalGroupCounts.filterValues { it > 1 }.keys
-
     val displayNames = if (effectiveShowGroupNames()) {
       val allGroups = outlines.entries.asSequence()
-        .filter { (it.key.groupKey to it.key.pinned) in visibleGroupKeys }
         .map { it.value.group }
         .distinctBy { it.key }
         .toList()
@@ -203,10 +200,7 @@ internal class TabGroupPainter(private val tabs: GroupingJBEditorTabs) {
 
       g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
 
-      for ((key, bounds) in data.outlines) {
-        val gp = key.groupKey to key.pinned
-        if ((data.totalGroupCounts[gp] ?: 0) <= 1) continue
-
+      for (bounds in data.outlines.values) {
         g.color = bounds.color
 
         if (isHorizontalTabs) {
@@ -318,8 +312,7 @@ internal class TabGroupPainter(private val tabs: GroupingJBEditorTabs) {
 
       for ((key, bounds) in data.outlines) {
         val gp = key.groupKey to key.pinned
-        val groupCount = data.totalGroupCounts[gp] ?: 0
-        if (groupCount <= 1) continue
+        val groupCount = data.totalGroupCounts.getValue(gp)
         if (data.topLane[gp] != key.laneCoord) continue
 
         val displayName = data.displayNames[bounds.group.key] ?: bounds.group.name

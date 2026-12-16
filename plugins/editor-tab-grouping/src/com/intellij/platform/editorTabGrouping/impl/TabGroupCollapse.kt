@@ -291,7 +291,7 @@ internal class TabGroupCollapser(private val host: TabGroupCollapseHost) {
     val snapshot = host.snapshot
     val result = LinkedHashMap<String, TabGroup>()
     for ((key, members) in snapshot.members) {
-      if (members.size > 1) snapshot.groups[members.first()]?.let { result.putIfAbsent(key.second, it) }
+      if (members.size >= snapshot.minimumGroupSize) snapshot.groups[members.first()]?.let { result.putIfAbsent(key.second, it) }
     }
     return result.values.toList()
   }

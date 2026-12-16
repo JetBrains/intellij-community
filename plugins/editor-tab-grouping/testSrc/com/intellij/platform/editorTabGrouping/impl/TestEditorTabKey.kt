@@ -4,11 +4,12 @@ package com.intellij.platform.editorTabGrouping.impl
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.fileEditor.EditorTabKey
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.awt.RelativePoint
 
-/** A key of a tab with no window. It gives only [file], also as `VIRTUAL_FILE`. */
-internal class TestEditorTabKey(override val file: VirtualFile) : EditorTabKey {
+/** A key of a tab with no window. */
+internal class TestEditorTabKey(override val file: VirtualFile, private val project: Project) : EditorTabKey {
   override val isPinned: Boolean get() = false
   override val isPreview: Boolean get() = false
 
@@ -22,5 +23,6 @@ internal class TestEditorTabKey(override val file: VirtualFile) : EditorTabKey {
 
   override fun uiDataSnapshot(sink: DataSink) {
     sink[CommonDataKeys.VIRTUAL_FILE] = file
+    sink[CommonDataKeys.PROJECT] = project
   }
 }

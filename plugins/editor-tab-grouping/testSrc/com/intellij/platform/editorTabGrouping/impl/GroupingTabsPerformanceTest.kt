@@ -72,6 +72,33 @@ class GroupingTabsPerformanceTest {
   }
 
   @Test
+  fun `one project tab gets a label without an index lookup and loses it in directory mode`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      var byProject = true
+      val tabs = TestGroupingJBEditorTabs(project, tabsDisposable, this, TabListOptions(), isIslandsTheme = true) { byProject }
+      tabs.size = Dimension(800, 400)
+      tabs.font = JLabel().font
+      val single = tab("single", "/project/Alpha/File.kt")
+      tabs.setTabsFromWindow(listOf(single))
+      tabs.doLayout()
+      paintOnce(tabs)
+      assertTrue(tabs.isGroupingActive())
+      assertFalse(tabs.isGroupingActive(excluding = single))
+      assertEquals(1, tabs.labelPaints.size)
+      assertEquals(0, fileIndex.contentRootCallCount)
+
+      byProject = false
+      tabs.rearrangeTabsByGroup()
+      tabs.doLayout()
+      tabs.resetCounters()
+      paintOnce(tabs)
+      assertFalse(tabs.isGroupingActive())
+      assertTrue(tabs.labelPaints.isEmpty())
+      assertEquals("Alpha", tabs.groupFor(single)?.name)
+    }
+  }
+
+  @Test
   fun `disabled grouping performs no index lookups`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       EditorTabGroupingSettings.getInstance().groupByDirectory = false
@@ -134,8 +161,8 @@ class GroupingTabsPerformanceTest {
 
   @Test
   fun `production resolver queries the index away from EDT`(): Unit = timeoutRunBlocking {
-    val files = withContext(Dispatchers.EDT) { listOf(makeFile("/project/Alpha/a.kt")) }
-    val resolved = DirectoryGroupResolver(project).resolve(files)
+    val files = withContext(Dispatchers.EDT) { listOf(TabFile(makeFile("/project/Alpha/a.kt"), project)) }
+    val resolved = DirectoryGroupResolver().resolve(files, byProject = false)
     assertEquals("Alpha", resolved.getValue(files.single())?.name)
     assertEquals(0, fileIndex.edtLookupCount)
   }

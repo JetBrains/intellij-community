@@ -127,12 +127,12 @@ internal fun createTestEditorWindow(project: MockProjectEx, parentDisposable: Di
 }
 
 /** Resolves the groups at once, or after the [gate] completes. */
-internal class TestGroupResolver(private val project: MockProjectEx) : DirectoryGroupResolver(project) {
+internal class TestGroupResolver : DirectoryGroupResolver() {
   var gate: CompletableDeferred<Unit>? = null
 
-  override suspend fun resolve(files: List<VirtualFile>): Map<VirtualFile, TabGroup?> {
+  override suspend fun resolve(files: List<TabFile>, byProject: Boolean): Map<TabFile, TabGroup?> {
     gate?.await()
-    return files.associateWith { EditorTabGroupingProvider.resolveDirectoryGroup(it, project) }
+    return files.associateWith { EditorTabGroupingProvider.resolveGroup(it, byProject) }
   }
 }
 
@@ -148,10 +148,12 @@ internal class TestGroupingJBEditorTabs private constructor(
   tabListOptions: TabListOptions,
   isIslandsTheme: Boolean,
   private val testResolver: TestGroupResolver,
+  groupByProject: () -> Boolean,
 ) : GroupingJBEditorTabs(
   project, parentDisposable, coroutineScope, tabListOptions, createTestEditorWindow(project, parentDisposable),
   isIslandsTheme = { isIslandsTheme },
   resolver = testResolver,
+  groupByProject = groupByProject,
 ) {
   constructor(
     project: MockProjectEx,
@@ -159,7 +161,8 @@ internal class TestGroupingJBEditorTabs private constructor(
     coroutineScope: CoroutineScope,
     tabListOptions: TabListOptions,
     isIslandsTheme: Boolean,
-  ) : this(project, parentDisposable, coroutineScope, tabListOptions, isIslandsTheme, TestGroupResolver(project))
+    groupByProject: () -> Boolean = { false },
+  ) : this(project, parentDisposable, coroutineScope, tabListOptions, isIslandsTheme, TestGroupResolver(), groupByProject)
 
   /** While it is set and not complete, the groups of new tabs stay unresolved, as they do in the IDE for a moment. */
   var resolutionGate: CompletableDeferred<Unit>?

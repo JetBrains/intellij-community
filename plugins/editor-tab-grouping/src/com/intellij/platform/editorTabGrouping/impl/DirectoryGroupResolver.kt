@@ -2,18 +2,15 @@
 package com.intellij.platform.editorTabGrouping.impl
 
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Resolves directory membership without accessing Swing. */
-internal open class DirectoryGroupResolver(private val project: Project?) {
-  open suspend fun resolve(files: List<VirtualFile>): Map<VirtualFile, TabGroup?> = withContext(Dispatchers.Default) {
-    val project = project ?: return@withContext emptyMap()
+/** Resolves tab groups without accessing Swing. */
+internal open class DirectoryGroupResolver {
+  open suspend fun resolve(files: List<TabFile>, byProject: Boolean): Map<TabFile, TabGroup?> = withContext(Dispatchers.Default) {
     readAction {
-      files.associateWith { file ->
-        if (file.isValid && !project.isDisposed) EditorTabGroupingProvider.resolveDirectoryGroup(file, project) else null
+      files.associateWith { tab ->
+        if (tab.file.isValid && !tab.project.isDisposed) EditorTabGroupingProvider.resolveGroup(tab, byProject) else null
       }
     }
   }

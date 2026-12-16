@@ -2,10 +2,10 @@
 package com.intellij.platform.editorTabGrouping.impl
 
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,13 +23,15 @@ import org.junit.jupiter.api.Timeout
 @TestApplication
 @Timeout(30)
 class TabGroupingControllerTest {
+  private val project = projectFixture()
+
   private class Request {
-    val result = CompletableDeferred<Map<VirtualFile, TabGroup?>>()
+    val result = CompletableDeferred<Map<TabFile, TabGroup?>>()
   }
 
-  private class Resolver(private val ignoreCancellation: Boolean = false) : DirectoryGroupResolver(null) {
+  private class Resolver(private val ignoreCancellation: Boolean = false) : DirectoryGroupResolver() {
     val requests = Channel<Request>(Channel.UNLIMITED)
-    override suspend fun resolve(files: List<VirtualFile>): Map<VirtualFile, TabGroup?> {
+    override suspend fun resolve(files: List<TabFile>, byProject: Boolean): Map<TabFile, TabGroup?> {
       val request = Request()
       requests.send(request)
       return if (ignoreCancellation) withContext(NonCancellable) { request.result.await() } else request.result.await()
@@ -41,21 +43,36 @@ class TabGroupingControllerTest {
     val resolver = Resolver()
     val scope = this
     withContext(Dispatchers.EDT) {
-      val controller = TabGroupingController(null, scope, resolver) {}
-      controller.refresh(setOf(LightVirtualFile("a")), false)
+      val controller = TabGroupingController(scope, resolver) {}
+      controller.refresh(setOf(TabFile(LightVirtualFile("a"), project.get())), false)
       assertEquals(0, controller.retainedFileCount)
     }
     assertFalse(resolver.requests.tryReceive().isSuccess)
   }
 
   @Test
+  fun `project grouping skips file paths and ignores directory moves`(): Unit = timeoutRunBlocking {
+    val file = object : LightVirtualFile("file") {
+      override fun getPath(): String = error("Project grouping must not read the file path")
+    }
+    val tab = TabFile(file, project.get())
+    val controller = TabGroupingController(this, DirectoryGroupResolver()) {}
+    withContext(Dispatchers.EDT) { controller.refresh(setOf(tab), true, groupByProject = true) }
+    controller.awaitResolution()
+    withContext(Dispatchers.EDT) {
+      controller.invalidate(listOf("/moved"))
+      assertEquals(tab.project.name, controller.group(tab)?.name)
+    }
+  }
+
+  @Test
   fun `closed files are removed from the cache`(): Unit = timeoutRunBlocking {
-    val file = LightVirtualFile("a")
+    val file = TabFile(LightVirtualFile("a"), project.get())
     val resolver = Resolver()
     val published = Channel<Unit>(Channel.UNLIMITED)
     val scope = this
     val controller = withContext(Dispatchers.EDT) {
-      TabGroupingController(null, scope, resolver) { published.trySend(Unit) }.also { it.refresh(setOf(file), true) }
+      TabGroupingController(scope, resolver) { published.trySend(Unit) }.also { it.refresh(setOf(file), true) }
     }
     resolver.requests.receive().result.complete(mapOf(file to TabGroup("A", "A")))
     published.receive()
@@ -69,12 +86,12 @@ class TabGroupingControllerTest {
 
   @Test
   fun `stale resolution cannot replace newer membership`(): Unit = timeoutRunBlocking {
-    val file = LightVirtualFile("a")
+    val file = TabFile(LightVirtualFile("a"), project.get())
     val resolver = Resolver(ignoreCancellation = true)
     val published = Channel<Unit>(Channel.UNLIMITED)
     val scope = this
     val controller = withContext(Dispatchers.EDT) {
-      TabGroupingController(null, scope, resolver) { published.trySend(Unit) }.also { it.refresh(setOf(file), true) }
+      TabGroupingController(scope, resolver) { published.trySend(Unit) }.also { it.refresh(setOf(file), true) }
     }
     val old = resolver.requests.receive()
     withContext(Dispatchers.EDT) { controller.invalidate() }
@@ -88,12 +105,12 @@ class TabGroupingControllerTest {
 
   @Test
   fun `disabling cancels pending resolution`(): Unit = timeoutRunBlocking {
-    val file = LightVirtualFile("a")
+    val file = TabFile(LightVirtualFile("a"), project.get())
     val resolver = Resolver()
     val scope = this
     val published = Channel<Unit>(Channel.UNLIMITED)
     val controller = withContext(Dispatchers.EDT) {
-      TabGroupingController(null, scope, resolver) { published.trySend(Unit) }.also { it.refresh(setOf(file), true) }
+      TabGroupingController(scope, resolver) { published.trySend(Unit) }.also { it.refresh(setOf(file), true) }
     }
     val pending = resolver.requests.receive()
     withContext(Dispatchers.EDT) { controller.refresh(setOf(file), false) }
@@ -107,12 +124,12 @@ class TabGroupingControllerTest {
 
   @Test
   fun `resolution publication waits for drag and preview completion`(): Unit = timeoutRunBlocking {
-    val file = LightVirtualFile("a")
+    val file = TabFile(LightVirtualFile("a"), project.get())
     val resolver = Resolver()
     val scope = this
     val published = Channel<Unit>(Channel.UNLIMITED)
     val controller = withContext(Dispatchers.EDT) {
-      TabGroupingController(null, scope, resolver) { published.trySend(Unit) }.also {
+      TabGroupingController(scope, resolver) { published.trySend(Unit) }.also {
         it.dragStateChanged(true)
         it.previewStateChanged(true)
         it.refresh(setOf(file), true)
@@ -133,7 +150,7 @@ class TabGroupingControllerTest {
     val resolver = Resolver()
     val published = Channel<Unit>(Channel.UNLIMITED)
     withContext(Dispatchers.EDT) {
-      TabGroupingController(null, scope, resolver) { published.trySend(Unit) }.refresh(setOf(LightVirtualFile("a")), true)
+      TabGroupingController(scope, resolver) { published.trySend(Unit) }.refresh(setOf(TabFile(LightVirtualFile("a"), project.get())), true)
     }
     val request = resolver.requests.receive()
     owner.cancelAndJoin()
