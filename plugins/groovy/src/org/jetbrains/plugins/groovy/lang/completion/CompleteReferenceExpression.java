@@ -1,7 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.lang.completion;
 
-import com.intellij.codeInsight.completion.CompletionParameters;
+import com.intellij.codeInsight.completion.BaseCompletionParameters;
 import com.intellij.codeInsight.completion.JavaClassNameCompletionContributor;
 import com.intellij.codeInsight.completion.PrefixMatcher;
 import com.intellij.codeInsight.lookup.LookupElement;
@@ -33,6 +33,7 @@ import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.Consumer;
 import icons.JetgroovyIcons;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.plugins.groovy.GroovyLanguage;
@@ -53,6 +54,7 @@ import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.GrTypeDefini
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.members.GrMethod;
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.typedef.members.GrReflectedMethod;
 import org.jetbrains.plugins.groovy.lang.psi.impl.GrTraitType;
+import org.jetbrains.plugins.groovy.lang.psi.impl.GroovyFileBaseImpl;
 import org.jetbrains.plugins.groovy.lang.psi.impl.GroovyPsiManager;
 import org.jetbrains.plugins.groovy.lang.psi.impl.GroovyResolveResultImpl;
 import org.jetbrains.plugins.groovy.lang.psi.impl.PsiImplUtil;
@@ -85,15 +87,29 @@ public final class CompleteReferenceExpression {
   private final PrefixMatcher myMatcher;
   private final Consumer<LookupElement> myConsumer;
   private final GrReferenceExpressionImpl myRefExpr;
-  private final CompletionParameters myParameters;
+  private final BaseCompletionParameters myParameters;
   private final CompleteReferenceProcessor myProcessor;
+  private final @Nullable PropertyConsumer myPropertyConsumer;
 
   private CompleteReferenceExpression(@NotNull PrefixMatcher matcher,
                                       @NotNull Consumer<LookupElement> consumer,
                                       @NotNull GrReferenceExpressionImpl refExpr,
-                                      @NotNull CompletionParameters parameters) {
+                                      @NotNull BaseCompletionParameters parameters) {
+    this(matcher, consumer, null, refExpr, parameters);
+  }
+
+  /**
+   * @param propertyConsumer gets the properties for ModCompletion; when it is {@code null}, they come to {@code consumer}
+   *                         as lookup elements
+   */
+  private CompleteReferenceExpression(@NotNull PrefixMatcher matcher,
+                                      @NotNull Consumer<LookupElement> consumer,
+                                      @Nullable PropertyConsumer propertyConsumer,
+                                      @NotNull GrReferenceExpressionImpl refExpr,
+                                      @NotNull BaseCompletionParameters parameters) {
     myMatcher = matcher;
     myConsumer = consumer;
+    myPropertyConsumer = propertyConsumer;
     myParameters = parameters;
     myRefExpr = refExpr;
 
@@ -104,12 +120,76 @@ public final class CompleteReferenceExpression {
   public static void processVariants(@NotNull PrefixMatcher matcher,
                                      @NotNull Consumer<LookupElement> consumer,
                                      @NotNull GrReferenceExpressionImpl refExpr,
-                                     @NotNull CompletionParameters parameters) {
+                                     @NotNull BaseCompletionParameters parameters) {
     new CompleteReferenceExpression(matcher, consumer, refExpr, parameters).processVariantsImpl();
   }
 
-  public static void processSpecificPlace(@NotNull PrefixMatcher matcher, @NotNull GrReferenceExpressionImpl refExpr, @NotNull CompletionParameters parameters, Consumer<PsiScopeProcessor> placeSupplier, @NotNull Consumer<LookupElement> consumer) {
+  public static void processSpecificPlace(@NotNull PrefixMatcher matcher, @NotNull GrReferenceExpressionImpl refExpr, @NotNull BaseCompletionParameters parameters, Consumer<PsiScopeProcessor> placeSupplier, @NotNull Consumer<LookupElement> consumer) {
     new CompleteReferenceExpression(matcher, consumer, refExpr, parameters).processSpecificVariants(placeSupplier);
+  }
+
+  /**
+   * Collects the variants of {@code refExpr} for ModCompletion and returns the resolve results without creating lookup elements.
+   * The properties of accessors and Groovy fields are no resolve results, so they come to {@code propertyConsumer}.
+   * Like {@link #consumeCandidates()}, returns the results with an inapplicable static context when no other result matches.
+   * The attribute names of an annotation are not among the results, see {@link #findAnnotationWhoseAttributeIsCompleted}.
+   */
+  @ApiStatus.Internal
+  public static GroovyResolveResult @NotNull [] collectCandidates(@NotNull PrefixMatcher matcher,
+                                                                 @NotNull GrReferenceExpressionImpl refExpr,
+                                                                 @NotNull BaseCompletionParameters parameters,
+                                                                 @NotNull PropertyConsumer propertyConsumer) {
+    CompleteReferenceExpression completion = new CompleteReferenceExpression(matcher, element -> {}, propertyConsumer, refExpr, parameters);
+    completion.getVariantsImpl();
+    return completion.collectedCandidates();
+  }
+
+  /**
+   * Collects the variants of an unqualified {@code refExpr} from the star imports and the default imports of its file for ModCompletion,
+   * like {@link #collectCandidates}. {@link #collectCandidates} skips these imports, and the classic completion processes them in a
+   * separate step too, see {@link #processSpecificPlace}.
+   */
+  @ApiStatus.Internal
+  public static GroovyResolveResult @NotNull [] collectComplexImportCandidates(@NotNull PrefixMatcher matcher,
+                                                                              @NotNull GrReferenceExpressionImpl refExpr,
+                                                                              @NotNull BaseCompletionParameters parameters,
+                                                                              @NotNull PropertyConsumer propertyConsumer) {
+    if (refExpr.getQualifierExpression() != null || !(refExpr.getContainingFile() instanceof GroovyFileBaseImpl file)) {
+      return GroovyResolveResult.EMPTY_ARRAY;
+    }
+    CompleteReferenceExpression completion = new CompleteReferenceExpression(matcher, element -> {}, propertyConsumer, refExpr, parameters);
+    file.processComplexImports(completion.myProcessor, initialState(true), refExpr);
+    return completion.collectedCandidates();
+  }
+
+  /**
+   * Gets the properties that ModCompletion offers in place of their accessors or fields, see {@link #collectCandidates}.
+   */
+  @ApiStatus.Internal
+  public interface PropertyConsumer {
+    /**
+     * A property of a getter or a setter, or a method of an event listener.
+     *
+     * @param type the type of the property after the substitution, {@code null} for a listener method
+     */
+    void consumeProperty(@NotNull GrPropertyForCompletion property, @Nullable PsiType type);
+
+    /** A Groovy field that is a property and has no accessors of its own. */
+    void consumeFieldProperty(@NotNull GrField field, @NotNull GroovyResolveResult resolveResult);
+  }
+
+  private GroovyResolveResult @NotNull [] collectedCandidates() {
+    GroovyResolveResult[] candidates = myProcessor.getCandidates();
+    if (!myProcessor.isEmpty()) return candidates;
+    for (GroovyResolveResult candidate : candidates) {
+      if (!(candidate.getElement() instanceof PsiNamedElement named)) continue;
+      String importedName = GroovyCompletionUtil.getImportedLookupString(candidate);
+      String name = importedName != null ? importedName : named.getName();
+      if (name != null && myMatcher.prefixMatches(name)) {
+        return candidates;
+      }
+    }
+    return myProcessor.getInapplicableResults().toArray(GroovyResolveResult.EMPTY_ARRAY);
   }
 
   private void processSpecificVariants(Consumer<PsiScopeProcessor> supplier) {
@@ -143,21 +223,28 @@ public final class CompleteReferenceExpression {
   public static void processRefInAnnotation(@NotNull GrReferenceExpression refExpr,
                                             @NotNull PrefixMatcher matcher,
                                             @NotNull Consumer<LookupElement> consumer,
-                                            @NotNull CompletionParameters parameters) {
+                                            @NotNull BaseCompletionParameters parameters) {
     new CompleteReferenceExpression(matcher, consumer, (GrReferenceExpressionImpl)refExpr, parameters).processRefInAnnotationImpl();
   }
 
   private void processRefInAnnotationImpl() {
-    if (myRefExpr.getParent() instanceof GrAnnotationNameValuePair &&
-        ((GrAnnotationNameValuePair)myRefExpr.getParent()).getNameIdentifierGroovy() == null) {
-      PsiElement parent = myRefExpr.getParent().getParent();
-      if (!(parent instanceof GrAnnotation)) {
-        parent = parent.getParent();
-      }
-      if (parent instanceof GrAnnotation annotation) {
-        new AnnotationAttributeCompletionResultProcessor(annotation).process(myConsumer, myMatcher);
-      }
+    GrAnnotation annotation = findAnnotationWhoseAttributeIsCompleted(myRefExpr);
+    if (annotation != null) {
+      new AnnotationAttributeCompletionResultProcessor(annotation).process(myConsumer, myMatcher);
     }
+  }
+
+  /**
+   * The annotation whose attribute name {@code refExpr} may be: a value without a name, like {@code @Anno(va)}.
+   */
+  @ApiStatus.Internal
+  public static @Nullable GrAnnotation findAnnotationWhoseAttributeIsCompleted(@NotNull GrReferenceExpression refExpr) {
+    if (!(refExpr.getParent() instanceof GrAnnotationNameValuePair pair) || pair.getNameIdentifierGroovy() != null) return null;
+    PsiElement parent = pair.getParent();
+    if (!(parent instanceof GrAnnotation)) {
+      parent = parent.getParent();
+    }
+    return parent instanceof GrAnnotation annotation ? annotation : null;
   }
 
   private void processIfJavaLangClass(@Nullable PsiType type) {
@@ -249,6 +336,22 @@ public final class CompleteReferenceExpression {
   public static @Nullable LookupElementBuilder createPropertyLookupElement(@NotNull PsiMethod accessor,
                                                                            @Nullable PsiSubstitutor substitutor,
                                                                            @Nullable PrefixMatcher matcher) {
+    AccessorProperty property = findAccessorProperty(accessor, substitutor, matcher);
+    return property == null ? null : createPropertyLookupElement(property.property(), property.type());
+  }
+
+  private static @NotNull LookupElementBuilder createPropertyLookupElement(@NotNull GrPropertyForCompletion property,
+                                                                           @Nullable PsiType type) {
+    LookupElementBuilder builder = LookupElementBuilder.create(property, property.getName()).withIcon(JetgroovyIcons.Groovy.Property);
+    return type == null ? builder : builder.withTypeText(type.getPresentableText());
+  }
+
+  private record AccessorProperty(@NotNull GrPropertyForCompletion property, @Nullable PsiType type) {
+  }
+
+  private static @Nullable AccessorProperty findAccessorProperty(@NotNull PsiMethod accessor,
+                                                                 @Nullable PsiSubstitutor substitutor,
+                                                                 @Nullable PrefixMatcher matcher) {
     String propName;
     PsiType propType;
     final boolean getter = GroovyPropertyUtils.isSimplePropertyGetter(accessor, null);
@@ -277,17 +380,12 @@ public final class CompleteReferenceExpression {
     }
 
     final PsiType substituted = substitutor != null ? substitutor.substitute(propType) : propType;
-
-    LookupElementBuilder builder =
-      LookupElementBuilder.create(generatePropertyElement(propName, accessor, propType), propName)
-        .withIcon(JetgroovyIcons.Groovy.Property);
-    if (substituted != null) {
-      builder = builder.withTypeText(substituted.getPresentableText());
-    }
-    return builder;
+    return new AccessorProperty(generatePropertyElement(propName, accessor, propType), substituted);
   }
 
-  private static @NotNull PsiElement generatePropertyElement(@NotNull String name, @NotNull PsiMethod method, @Nullable PsiType type) {
+  private static @NotNull GrPropertyForCompletion generatePropertyElement(@NotNull String name,
+                                                                          @NotNull PsiMethod method,
+                                                                          @Nullable PsiType type) {
     PsiType nonNullType = type == null ? TypesUtil.getJavaLangObject(method) : type;
     return new GrPropertyForCompletion(method, name, nonNullType);
   }
@@ -513,6 +611,11 @@ public final class CompleteReferenceExpression {
 
     private void processPropertyFromField(@NotNull GrField field, @NotNull GroovyResolveResult resolveResult) {
       if (field.getGetters().length != 0 || field.getSetter() != null || !myPropertyNames.add(field.getName()) || myIsMap) return;
+      if (myPropertyConsumer != null) {
+        myIsEmpty = false;
+        myPropertyConsumer.consumeFieldProperty(field, resolveResult);
+        return;
+      }
 
       for (LookupElement element : GroovyCompletionUtil.createLookupElements(resolveResult, false, myMatcher, null)) {
         Icon icon = getIconForField(field);
@@ -526,10 +629,10 @@ public final class CompleteReferenceExpression {
 
     private void processProperty(@NotNull PsiMethod method, @NotNull GroovyResolveResult resolveResult) {
       if (myIsMap) return;
-      final LookupElementBuilder lookup = createPropertyLookupElement(method, resolveResult.getSubstitutor(), myMatcher);
-      if (lookup != null) {
-        if (myPropertyNames.add(lookup.getLookupString())) {
-          myConsumer.consume(lookup);
+      final AccessorProperty property = findAccessorProperty(method, resolveResult.getSubstitutor(), myMatcher);
+      if (property != null) {
+        if (myPropertyNames.add(property.property().getName())) {
+          consumeProperty(property.property(), property.type());
         }
       }
       else if (myEventListener != null) {
@@ -553,11 +656,18 @@ public final class CompleteReferenceExpression {
       for (PsiMethod listenerMethod : listenerMethods) {
         final String name = listenerMethod.getName();
         if (myPropertyNames.add(name)) {
-          LookupElementBuilder builder = LookupElementBuilder
-            .create(generatePropertyElement(name, listenerMethod, null), name)
-            .withIcon(JetgroovyIcons.Groovy.Property);
-          myConsumer.consume(builder);
+          consumeProperty(generatePropertyElement(name, listenerMethod, null), null);
         }
+      }
+    }
+
+    private void consumeProperty(@NotNull GrPropertyForCompletion property, @Nullable PsiType type) {
+      if (myPropertyConsumer != null) {
+        myIsEmpty = false;
+        myPropertyConsumer.consumeProperty(property, type);
+      }
+      else {
+        myConsumer.consume(createPropertyLookupElement(property, type));
       }
     }
 

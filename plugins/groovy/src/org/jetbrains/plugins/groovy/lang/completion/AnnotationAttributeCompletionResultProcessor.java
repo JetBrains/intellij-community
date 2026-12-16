@@ -8,6 +8,7 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
 import com.intellij.util.Consumer;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.groovy.lang.psi.api.auxiliary.modifiers.annotation.GrAnnotation;
 import org.jetbrains.plugins.groovy.lang.psi.api.types.GrCodeReferenceElement;
@@ -26,6 +27,18 @@ public class AnnotationAttributeCompletionResultProcessor {
   }
 
   public void process(@NotNull Consumer<LookupElement> consumer, @NotNull PrefixMatcher matcher) {
+    processAttributes(method -> {
+      for (LookupElement element : GroovyCompletionUtil.createLookupElements(new ElementResolveResult<>(method), false, matcher, null)) {
+        consumer.consume(element);
+      }
+    });
+  }
+
+  /**
+   * Gives the attributes of the annotation, or of the annotations an annotation collector stands for, each name once.
+   */
+  @ApiStatus.Internal
+  public void processAttributes(@NotNull Consumer<? super PsiMethod> consumer) {
     GrCodeReferenceElement ref = myAnnotation.getClassReference();
     PsiElement resolved = ref.resolve();
 
@@ -42,10 +55,7 @@ public class AnnotationAttributeCompletionResultProcessor {
           if (resolvedAliased instanceof PsiClass && ((PsiClass)resolvedAliased).isAnnotationType()) {
             for (PsiMethod method : ((PsiClass)resolvedAliased).getMethods()) {
               if (usedNames.add(method.getName())) {
-                for (LookupElement element : GroovyCompletionUtil
-                  .createLookupElements(new ElementResolveResult<>(method), false, matcher, null)) {
-                  consumer.consume(element);
-                }
+                consumer.consume(method);
               }
             }
           }
@@ -53,10 +63,7 @@ public class AnnotationAttributeCompletionResultProcessor {
       }
       else if (((PsiClass)resolved).isAnnotationType()) {
         for (PsiMethod method : ((PsiClass)resolved).getMethods()) {
-          for (LookupElement element : GroovyCompletionUtil
-            .createLookupElements(new ElementResolveResult<>(method), false, matcher, null)) {
-            consumer.consume(element);
-          }
+          consumer.consume(method);
         }
       }
     }

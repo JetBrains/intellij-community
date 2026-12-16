@@ -61,6 +61,7 @@ import com.intellij.util.Consumer;
 import com.intellij.util.SmartList;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.text.CharArrayUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
@@ -299,22 +300,9 @@ public final class GroovyCompletionUtil {
           return Collections.emptyList();
         }
 
-        final GrCodeReferenceElement importReference = statement.getImportReference();
-        if (importReference != null) {
-          boolean alias = statement.isAliasedImport();
-          for (GroovyResolveResult r : importReference.multiResolve(false)) {
-            final PsiElement resolved = r.getElement();
-            if (context.getManager().areElementsEquivalent(resolved, element) && (alias || !(element instanceof PsiClass))) {
-              return generateLookupForImportedElement(candidate, importedName);
-            }
-            else {
-              if (resolved instanceof PsiField field
-                  && element instanceof PsiMethod method && GroovyPropertyUtils.isAccessorFor(method, field)) {
-                return generateLookupForImportedElement(candidate, GroovyPropertyUtils.getAccessorPrefix(method)
-                                                                   + GroovyPropertyUtils.capitalize(importedName));
-              }
-            }
-          }
+        final String importedLookupString = getImportedLookupString(candidate);
+        if (importedLookupString != null) {
+          return generateLookupForImportedElement(candidate, importedLookupString);
         }
       }
     }
@@ -336,6 +324,32 @@ public final class GroovyCompletionUtil {
     GroovyResolveResultLookupElementDecorator groovyResolveResultLookupElementDecorator =
       new GroovyResolveResultLookupElementDecorator(typeText, tailText, setupLookupBuilder(element, builder, tailText, typeText));
     return Collections.singletonList(groovyResolveResultLookupElementDecorator);
+  }
+
+  /**
+   * The name {@code candidate} is completed under when the current file imports it by name, or {@code null} when it is completed under its
+   * own name: the name of the import for a class imported under another name ({@code import a.B as C}) and for a static member
+   * ({@code import static a.B.m as n}), and the accessor of that name for an accessor of an imported field
+   * ({@code import static a.B.f as g} gives {@code getG}).
+   */
+  @ApiStatus.Internal
+  public static @Nullable String getImportedLookupString(@NotNull GroovyResolveResult candidate) {
+    PsiElement element = candidate.getElement();
+    if (element == null || !(candidate.getCurrentFileResolveContext() instanceof GrImportStatement statement)) return null;
+    String importedName = statement.getImportedName();
+    GrCodeReferenceElement importReference = statement.getImportReference();
+    if (importedName == null || importReference == null) return null;
+    boolean alias = statement.isAliasedImport();
+    for (GroovyResolveResult r : importReference.multiResolve(false)) {
+      PsiElement resolved = r.getElement();
+      if (statement.getManager().areElementsEquivalent(resolved, element) && (alias || !(element instanceof PsiClass))) {
+        return importedName;
+      }
+      if (resolved instanceof PsiField field && element instanceof PsiMethod method && GroovyPropertyUtils.isAccessorFor(method, field)) {
+        return GroovyPropertyUtils.getAccessorPrefix(method) + GroovyPropertyUtils.capitalize(importedName);
+      }
+    }
+    return null;
   }
 
   private static boolean setterMatches(PrefixMatcher matcher, PsiMethod element, String importedName) {
@@ -410,7 +424,12 @@ public final class GroovyCompletionUtil {
     return builder;
   }
 
-  private static @Nullable String getTailText(@NotNull PsiElement element, @NotNull PsiSubstitutor substitutor) {
+  /**
+   * The text after the name of {@code element} in the completion list: the parameters of a method, the type parameters and the package of a
+   * class.
+   */
+  @ApiStatus.Internal
+  public static @Nullable String getTailText(@NotNull PsiElement element, @NotNull PsiSubstitutor substitutor) {
     if (element instanceof PsiMethod method) {
       PsiClass aClass = method.getContainingClass();
       if (aClass != null && aClass.isAnnotationType()) {
@@ -438,7 +457,11 @@ public final class GroovyCompletionUtil {
     return CodeStyle.getLanguageSettings(element.getContainingFile(), GroovyLanguage.INSTANCE).SPACE_AFTER_COMMA;
   }
 
-  private static @Nullable String getTypeText(@NotNull PsiElement element,
+  /**
+   * The type on the right of {@code element} in the completion list: the type of a variable at {@code position}, the return type of a method.
+   */
+  @ApiStatus.Internal
+  public static @Nullable String getTypeText(@NotNull PsiElement element,
                                               @NotNull PsiSubstitutor substitutor,
                                               @Nullable PsiElement position) {
     PsiType type = switch (element) {
