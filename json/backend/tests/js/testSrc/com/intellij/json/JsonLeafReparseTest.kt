@@ -18,6 +18,8 @@ import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.text.BlockSupport
 import com.intellij.psi.tree.IReparseableLeafElementType
+import com.intellij.testFramework.ChildrenReparseTestSupport
+import com.intellij.testFramework.ChildrenReparseTestSupport.Companion.createFileWithDocument
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -30,6 +32,9 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * A string, number, identifier or comment leaf of a JSON file gets a new text without a reparse of the file.
@@ -170,6 +175,24 @@ class JsonLeafReparseTest {
   }
 
   /**
+   * Makes each one-char insertion and deletion at each offset of the samples and compares the tree after the commit with a new parse.
+   * The samples have each leaf type of the leaf reparse, next to an unparsed object and an error.
+   */
+  @Test
+  fun testBruteForceGivesTheTreeOfAFullParse() = onEdt(timeout = 2.minutes) {
+    val support = ChildrenReparseTestSupport(myFixture.project, open = { text, fileName -> createFileWithDocument(myFixture.project, fileName, text) },
+                                             editor = { myFixture.editor }, defaultFileName = "a.json")
+    val samples = listOf(
+      """{"a": "b\n", "c": [1.5e3, -2]} // x""" to "a.json",
+      """{"a" 1, "b": {"c": "d"}, "e": /* f */ "g"}""" to "a.json",
+      """{key: 'v', n: +Infinity, h: 0x1F, // c""" + "\n" + """m: "a\""" + "\n" + """b"}""" to "a.json5",
+    )
+    val result = support.bruteForce(samples, chars = "a1\"' \\/*}\n")
+    result.assertNoProblem()
+    assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 200, "too few leaf reparses: ${result.kinds}")
+  }
+
+  /**
    * A bulk change makes the commit replace the reparsed leaf as a whole.
    * This replace does not mark the file, so the next commit reparses the file incrementally.
    */
@@ -253,8 +276,8 @@ class JsonLeafReparseTest {
   /** The tree of [file] without its first line, which holds the file name. */
   private fun treeText(file: PsiFile): String = DebugUtil.psiToString(file, false).substringAfter('\n')
 
-  private fun onEdt(action: () -> Unit) {
-    timeoutRunBlocking {
+  private fun onEdt(timeout: Duration = 10.seconds, action: () -> Unit) {
+    timeoutRunBlocking(timeout) {
       withContext(Dispatchers.EDT) { action() }
     }
   }

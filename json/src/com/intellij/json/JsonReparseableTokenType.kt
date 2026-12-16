@@ -12,9 +12,7 @@ import com.intellij.platform.syntax.SyntaxElementType
 import com.intellij.psi.TokenType
 import com.intellij.psi.impl.source.tree.LazyParseableElement
 import com.intellij.psi.impl.source.tree.TreeUtil
-import com.intellij.psi.impl.source.tree.copyLeafWithText
-import com.intellij.psi.impl.source.tree.nextTokenNode
-import com.intellij.psi.impl.source.tree.previousTokenNode
+import com.intellij.psi.impl.source.tree.reparseLeafWithLexerCheck
 import com.intellij.psi.tree.IReparseableLeafElementType
 import org.jetbrains.annotations.ApiStatus
 
@@ -31,12 +29,12 @@ class JsonReparseableTokenType(debugName: String, private val syntaxType: Syntax
   override fun reparseLeaf(leaf: ASTNode, newText: CharSequence): ASTNode? {
     if (!RegistryManager.getInstance().`is`("json.reparse.leaves")) return null
     val file = leaf.psi?.containingFile as? JsonFile ?: return null
-    if (file.viewProvider.languages.size != 1) return null
     if (isNamedByError(leaf)) return null
     val lexer = JsonElementFactory.findLexer(JsonDialectUtil.getLanguageOrDefaultJson(file))
-    if (!canReplaceJsonToken(lexer, syntaxType, previousTokenText(leaf), newText, nextTokenText(leaf))) return null
-
-    return copyLeafWithText(leaf, newText)
+    return reparseLeafWithLexerCheck(leaf, newText, previousTokenCount = 1, suffixLookahead = SUFFIX_LOOKAHEAD,
+                                     tokenText = ::tokenText) { previous, suffix ->
+      canReplaceJsonToken(lexer, syntaxType, previous, newText, suffix)
+    }
   }
 }
 
@@ -69,17 +67,13 @@ private fun isNamedByError(leaf: ASTNode): Boolean {
 }
 
 /**
- * Returns the text of the token before [leaf], or an empty text at the file start.
+ * Returns the text of [token] as the JSON lexer reads it.
  * An unparsed object or array stays unparsed: its last token is its closing brace.
  * Without the closing brace, it ends at the file end, and the result is its full text.
  */
-private fun previousTokenText(leaf: ASTNode): CharSequence {
-  val token = previousTokenNode(leaf) ?: return ""
+private fun tokenText(token: ASTNode): CharSequence {
   val chars = token.chars
   if (!TreeUtil.isCollapsedChameleon(token)) return chars
   val last = chars[chars.length - 1]
   return if (last == '}' || last == ']') chars.subSequence(chars.length - 1, chars.length) else chars
 }
-
-/** Returns the first [SUFFIX_LOOKAHEAD] chars of the token after [leaf], or an empty text at the file end. */
-private fun nextTokenText(leaf: ASTNode): CharSequence = nextTokenNode(leaf)?.chars?.take(SUFFIX_LOOKAHEAD) ?: ""
