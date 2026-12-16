@@ -15,12 +15,12 @@ import com.intellij.spellchecker.tokenizer.TokenConsumer;
 import com.intellij.spellchecker.tokenizer.Tokenizer;
 import com.jetbrains.python.PyStringFormatParser;
 import com.jetbrains.python.PyTokenTypes;
+import com.jetbrains.python.ast.PyAstBinaryExpression;
+import com.jetbrains.python.ast.PyAstFormattedStringElement;
+import com.jetbrains.python.ast.PyAstStringElement;
+import com.jetbrains.python.ast.PyAstStringLiteralExpression;
+import com.jetbrains.python.ast.docstring.DocStringUtilCore;
 import com.jetbrains.python.ast.docstring.SphinxMarkup;
-import com.jetbrains.python.documentation.docstrings.DocStringUtil;
-import com.jetbrains.python.psi.PyBinaryExpression;
-import com.jetbrains.python.psi.PyFormattedStringElement;
-import com.jetbrains.python.psi.PyStringElement;
-import com.jetbrains.python.psi.PyStringLiteralExpression;
 import com.jetbrains.python.psi.impl.PyStringLiteralDecoder;
 import org.jetbrains.annotations.NotNull;
 
@@ -31,19 +31,19 @@ import java.util.List;
 
 
 public final class PythonSpellcheckerStrategy extends SpellcheckingStrategy implements DumbAware {
-  private static class StringLiteralTokenizer extends Tokenizer<PyStringLiteralExpression> {
+  private static class StringLiteralTokenizer extends Tokenizer<PyAstStringLiteralExpression> {
     @Override
-    public void tokenize(@NotNull PyStringLiteralExpression element, @NotNull TokenConsumer consumer) {
+    public void tokenize(@NotNull PyAstStringLiteralExpression element, @NotNull TokenConsumer consumer) {
       final Splitter splitter = PlainTextSplitter.getInstance();
       // Sphinx cross-reference roles/directives in docstrings hold code identifiers, not prose: skip them.
-      final List<TextRange> markupRanges = DocStringUtil.getParentDefinitionDocString(element) == element
+      final List<TextRange> markupRanges = DocStringUtilCore.getParentDefinitionDocString(element) == element
                                            ? SphinxMarkup.INSTANCE.findMarkupRanges(element)
                                            : Collections.emptyList();
-      for (PyStringElement stringElement : element.getStringElements()) {
+      for (PyAstStringElement stringElement : element.getStringElements()) {
         final int stringElementShift = stringElement.getTextRange().getStartOffset() - element.getTextRange().getStartOffset();
         final List<TextRange> literalPartRanges;
         if (stringElement.isFormatted()) {
-          literalPartRanges = ((PyFormattedStringElement)stringElement).getLiteralPartRanges();
+          literalPartRanges = ((PyAstFormattedStringElement)stringElement).getLiteralPartRanges();
         }
         else {
           literalPartRanges = Collections.singletonList(stringElement.getContentRange());
@@ -128,9 +128,9 @@ public final class PythonSpellcheckerStrategy extends SpellcheckingStrategy impl
     return result;
   }
 
-  private static class FormatStringTokenizer extends Tokenizer<PyStringLiteralExpression> {
+  private static class FormatStringTokenizer extends Tokenizer<PyAstStringLiteralExpression> {
     @Override
-    public void tokenize(@NotNull PyStringLiteralExpression element, @NotNull TokenConsumer consumer) {
+    public void tokenize(@NotNull PyAstStringLiteralExpression element, @NotNull TokenConsumer consumer) {
       String stringValue = element.getStringValue();
       List<PyStringFormatParser.FormatStringChunk> chunks = PyStringFormatParser.parsePercentFormat(stringValue);
       Splitter splitter = PlainTextSplitter.getInstance();
@@ -156,13 +156,13 @@ public final class PythonSpellcheckerStrategy extends SpellcheckingStrategy impl
 
   @Override
   public @NotNull Tokenizer getTokenizer(PsiElement element) {
-    if (element instanceof PyStringLiteralExpression && !useTextLevelSpellchecking()) {
+    if (element instanceof PyAstStringLiteralExpression && !useTextLevelSpellchecking()) {
       final InjectedLanguageManager injectionManager = InjectedLanguageManager.getInstance(element.getProject());
       if (element.getTextLength() >= 2 && injectionManager.getInjectedPsiFiles(element) != null) {
         return EMPTY_TOKENIZER;
       }
       PsiElement parent = element.getParent();
-      if (parent instanceof PyBinaryExpression binaryExpression) {
+      if (parent instanceof PyAstBinaryExpression binaryExpression) {
         if (element == binaryExpression.getLeftExpression() && binaryExpression.getOperator() == PyTokenTypes.PERC) {
           return myFormatStringTokenizer;
         }

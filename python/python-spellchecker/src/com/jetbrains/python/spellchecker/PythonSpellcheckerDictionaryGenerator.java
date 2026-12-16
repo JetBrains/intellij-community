@@ -10,12 +10,12 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.spellchecker.generator.SpellCheckerDictionaryGenerator;
 import com.intellij.spellchecker.inspections.IdentifierSplitter;
-import com.jetbrains.python.codeInsight.controlflow.ScopeOwner;
-import com.jetbrains.python.psi.PyClass;
-import com.jetbrains.python.psi.PyFile;
-import com.jetbrains.python.psi.PyFunction;
-import com.jetbrains.python.psi.PyRecursiveElementVisitor;
-import com.jetbrains.python.psi.PyTargetExpression;
+import com.jetbrains.python.ast.PyAstClass;
+import com.jetbrains.python.ast.PyAstFile;
+import com.jetbrains.python.ast.PyAstFunction;
+import com.jetbrains.python.ast.PyAstRecursiveElementVisitor;
+import com.jetbrains.python.ast.PyAstTargetExpression;
+import com.jetbrains.python.ast.controlFlow.AstScopeOwner;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashSet;
@@ -40,23 +40,23 @@ public class PythonSpellcheckerDictionaryGenerator extends SpellCheckerDictionar
 
   @Override
   protected void processFile(PsiFile file, final HashSet<String> seenNames) {
-    file.accept(new PyRecursiveElementVisitor() {
+    file.accept(new PyAstRecursiveElementVisitor() {
       @Override
-      public void visitPyFunction(@NotNull PyFunction node) {
+      public void visitPyFunction(@NotNull PyAstFunction node) {
         super.visitPyFunction(node);
         processLeafsNames(node, seenNames);
       }
 
       @Override
-      public void visitPyClass(@NotNull PyClass node) {
+      public void visitPyClass(@NotNull PyAstClass node) {
         super.visitPyClass(node);
         processLeafsNames(node, seenNames);
       }
 
       @Override
-      public void visitPyTargetExpression(@NotNull PyTargetExpression node) {
+      public void visitPyTargetExpression(@NotNull PyAstTargetExpression node) {
         super.visitPyTargetExpression(node);
-        if (PsiTreeUtil.getParentOfType(node, ScopeOwner.class) instanceof PyFile) {
+        if (PsiTreeUtil.getParentOfType(node, AstScopeOwner.class) instanceof PyAstFile) {
           processLeafsNames(node, seenNames);
         }
       }
