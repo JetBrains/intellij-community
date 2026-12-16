@@ -1256,10 +1256,8 @@ class JavaInjectedFileChangesHandlerTest {
   fun `test dropped injection cache keeps no stale injected file`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
       val injector = AffixJsonInjector()
-      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
-      val hostFile = configureByText("classA.java", AFFIX_HOST_TEXT)
+      val hostFile = configureAffixHost(injector)
       val hostEditor = editor
-      hostEditor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
       val oldInjectedFile = findInjectedFileAtCaret(hostFile)
       val oldDocumentWindow = InjectedLanguageUtil.getDocumentWindow(oldInjectedFile)!!
       val oldEditorWindow = InjectedLanguageUtil.getInjectedEditorForInjectedFile(hostEditor, oldInjectedFile) as EditorWindow
@@ -1288,10 +1286,8 @@ class JavaInjectedFileChangesHandlerTest {
   fun `test injection of other language at same range clears old injected file`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
       val injector = AffixJsonInjector()
-      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
-      val hostFile = configureByText("classA.java", AFFIX_HOST_TEXT)
+      val hostFile = configureAffixHost(injector)
       val hostEditor = editor
-      hostEditor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
       val oldInjectedFile = findInjectedFileAtCaret(hostFile)
       val oldViewProvider = oldInjectedFile.viewProvider
       val oldEditorWindow = InjectedLanguageUtil.getInjectedEditorForInjectedFile(hostEditor, oldInjectedFile) as EditorWindow
@@ -1323,10 +1319,8 @@ class JavaInjectedFileChangesHandlerTest {
   fun `test cleanup clears replaced injected file of unchanged host`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     with(myFixture) {
       val injector = AffixJsonInjector()
-      InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, testRootDisposable)
-      val hostFile = configureByText("classA.java", AFFIX_HOST_TEXT)
+      val hostFile = configureAffixHost(injector)
       val hostEditor = editor
-      hostEditor.caretModel.moveToOffset(hostFile.text.indexOf("1"))
       val oldInjectedFile = findInjectedFileAtCaret(hostFile)
       val oldViewProvider = oldInjectedFile.viewProvider
       val oldEditorWindow = InjectedLanguageUtil.getInjectedEditorForInjectedFile(hostEditor, oldInjectedFile) as EditorWindow
@@ -1349,6 +1343,29 @@ class JavaInjectedFileChangesHandlerTest {
 
       assertFalse(oldEditorWindow.isValid)
       LeakHunter.checkLeak(hostEditor, oldViewProvider.javaClass) { it === oldViewProvider }
+    }
+  }
+
+  @Test
+  fun `edit that ends a host literal earlier keeps no stale injected file`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val hostFile = configureAffixHost(AffixJsonInjector())
+      findInjectedFileAtCaret(hostFile)
+
+      // the delete turns `\"a\"` into `\""`, so the literal ends after `{\"`, and the window range reaches past it
+      val start = hostFile.text.indexOf("a\\")
+      WriteCommandAction.runWriteCommandAction(project) { editor.document.deleteString(start, start + 2) }
+      PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+      runReadActionBlocking {
+        val documentManager = PsiDocumentManager.getInstance(project)
+        for (window in InjectedLanguageManager.getInstance(project).getCachedInjectedDocumentsInRange(hostFile, hostFile.textRange)) {
+          val injectedFile = documentManager.getCachedPsiFile(window) ?: continue
+          if (injectedFile.isValid) {
+            assertEquals(window.text, injectedFile.node.text, "a cached window must not keep an injected file with a stale tree")
+          }
+        }
+      }
     }
   }
 

@@ -341,17 +341,20 @@ public final class InjectedLanguageUtil extends InjectedLanguageUtilBase {
     ((InjectionRegistrarImpl)registrar).injectReference(language, prefix, suffix, host, rangeInsideHost);
   }
 
+  /**
+   * Returns the runnable that applies the reparse of {@code injectedPsiFile} at the commit of {@code hostDocument}.
+   * When the reparse fails, the runnable removes {@code injectedDocument} from the cache, so no lookup returns its stale tree.
+   */
   @ApiStatus.Internal
-  // null means failed to reparse
-  public static BooleanRunnable reparse(@NotNull PsiFile injectedPsiFile,
-                                        @NotNull DocumentWindow injectedDocument,
-                                        @NotNull PsiFile hostPsiFile,
-                                        @NotNull Document hostDocument,
-                                        @NotNull FileViewProvider hostViewProvider,
-                                        @NotNull ProgressIndicator indicator,
-                                        @NotNull ASTNode oldRoot,
-                                        @NotNull ASTNode newRoot,
-                                        @NotNull PsiDocumentManager documentManager) {
+  public static @NotNull BooleanRunnable reparse(@NotNull PsiFile injectedPsiFile,
+                                                 @NotNull DocumentWindow injectedDocument,
+                                                 @NotNull PsiFile hostPsiFile,
+                                                 @NotNull Document hostDocument,
+                                                 @NotNull FileViewProvider hostViewProvider,
+                                                 @NotNull ProgressIndicator indicator,
+                                                 @NotNull ASTNode oldRoot,
+                                                 @NotNull ASTNode newRoot,
+                                                 @NotNull PsiDocumentManager documentManager) {
     Language language = injectedPsiFile.getLanguage();
     InjectedFileViewProvider provider = (InjectedFileViewProvider)injectedPsiFile.getViewProvider();
     VirtualFile oldInjectedVFile = provider.getVirtualFile();
@@ -361,10 +364,14 @@ public final class InjectedLanguageUtil extends InjectedLanguageUtilBase {
                hostPsiFile,
                (DocumentEx)hostDocument,
                indicator, oldRoot, newRoot, documentManager);
-    if (runnable == null) {
-      InjectedEditorWindowTracker.getInstance().disposeEditorFor(injectedDocument);
+    if (runnable != null) {
+      return runnable;
     }
-    return runnable;
+    InjectedEditorWindowTracker.getInstance().disposeEditorFor(injectedDocument);
+    return () -> {
+      InjectedLanguageUtilBase.replaceFailedInjectedDocument(hostPsiFile, injectedDocument, injectedPsiFile);
+      return true;
+    };
   }
 
   public static void processTokens(@NotNull PsiFile injectedPsi,
