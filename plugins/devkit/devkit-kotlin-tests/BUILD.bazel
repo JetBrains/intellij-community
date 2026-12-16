@@ -79,7 +79,6 @@ jvm_library(
         "//plugins/kotlin/test-framework",
         "//plugins/kotlin/base/plugin",
         "//platform/execution",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//libraries/assertj-core",

@@ -5,64 +5,63 @@ import com.intellij.codeInsight.completion.CompletionContributorEP;
 import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
+import com.intellij.openapi.application.PathManager;
 import com.intellij.platform.bazel.runfiles.BazelLabel;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.TestDataPath;
-import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
 import com.intellij.testFramework.common.BazelTestUtil;
-import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.PathUtil;
 import com.intellij.util.xmlb.annotations.XCollection;
 import org.jetbrains.idea.devkit.inspections.PluginXmlDomInspection;
 import org.jetbrains.idea.devkit.kotlin.DevkitKtTestsUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
+import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaModuleCodeInsightFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 @TestDataPath("$CONTENT_ROOT/testData/codeInsight/pluginXml")
-public class KtPluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
-  @Override
-  protected boolean runInDispatchThread() {
-    return false;
-  }
-
-  @Override
-  protected void setUp() throws Exception {
-    EdtTestUtil.runInEdtAndWait(() -> {
-      super.setUp();
-      myFixture.enableInspections(PluginXmlDomInspection.class);
+@TestApplication
+public class KtPluginXmlFunctionalTest {
+  private final TestFixture<JavaCodeInsightTestFixture> codeInsightFixture =
+    javaModuleCodeInsightFixture(getTestDataPath(), true, moduleBuilder -> {
+      moduleBuilder.addLibrary("platform-util", PathUtil.getJarPathForClass(XCollection.class));
+      moduleBuilder.addLibrary("platform-analysis", PathUtil.getJarPathForClass(CompletionContributorEP.class));
     });
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().enableInspections(PluginXmlDomInspection.class);
   }
 
-  @Override
-  protected String getTestDataPath() {
+  private static String getTestDataPath() {
     if (BazelTestUtil.isUnderBazelTest()) {
       var label = BazelLabel.Companion.fromString("@community//plugins/devkit/devkit-kotlin-tests:testData");
       return BazelTestUtil.getFileFromBazelRuntime(label).resolve("codeInsight/pluginXml").toString();
     }
-    return super.getTestDataPath();
+    return PathManager.getHomePath().replace(File.separatorChar, '/') + DevkitKtTestsUtil.TESTDATA_PATH + "codeInsight/pluginXml";
   }
 
-  @Override
-  protected String getBasePath() {
-    return DevkitKtTestsUtil.TESTDATA_PATH + "codeInsight/pluginXml";
-  }
-
-  @Override
-  protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) {
-    moduleBuilder.addLibrary("platform-util", PathUtil.getJarPathForClass(XCollection.class));
-    moduleBuilder.addLibrary("platform-analysis", PathUtil.getJarPathForClass(CompletionContributorEP.class));
-  }
-
+  @Test
   public void testLanguageAttributeHighlighting() {
-    EdtTestUtil.runInEdtAndWait(() -> configureLanguageAttributeTest());
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> configureLanguageAttributeTest(myFixture));
     myFixture.testHighlighting(true, false, false, "languageAttribute.xml", "MyLanguageAttributeEPBean.kt");
   }
 
+  @Test
   public void testLanguageAttributeCompletion() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     EdtTestUtil.runInEdtAndWait(() -> {
-      configureLanguageAttributeTest();
+      configureLanguageAttributeTest(myFixture);
       myFixture.allowTreeAccessForFile(myFixture.copyFileToProject("MyLanguageAttributeEPBean.kt"));
       myFixture.configureByFile("languageAttribute.xml");
 
@@ -82,7 +81,7 @@ public class KtPluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
     assertEquals(typeText, presentation.getTypeText());
   }
 
-  private void configureLanguageAttributeTest() {
+  private static void configureLanguageAttributeTest(JavaCodeInsightTestFixture myFixture) {
     myFixture.addClass("package com.intellij.lang; " + "public class Language { " + "  protected Language(String id) {}" + "}");
     myFixture.allowTreeAccessForFile(myFixture.copyFileToProject("MyLanguage.kt"));
   }
