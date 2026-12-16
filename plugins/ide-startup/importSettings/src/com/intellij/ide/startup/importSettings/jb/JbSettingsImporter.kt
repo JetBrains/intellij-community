@@ -22,7 +22,6 @@ import com.intellij.ide.plugins.PluginInstaller
 import com.intellij.ide.plugins.PluginMainDescriptor
 import com.intellij.ide.plugins.RepositoryHelper
 import com.intellij.ide.plugins.marketplace.MarketplaceRequests
-import com.intellij.ide.plugins.newui.PluginUiModel
 import com.intellij.ide.startup.importSettings.ImportSettingsBundle
 import com.intellij.ide.startup.importSettings.data.SettingsService
 import com.intellij.ide.startup.importSettings.statistics.ImportSettingsEventsCollector
@@ -52,6 +51,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger.PLUGIN_UPDATE_SOURCES_CONFIG_FILE_NAME
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger.importPluginUpdateSourcesIntoService
+import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger.withImportedPluginUpdateSources
 import com.intellij.openapi.updateSettings.impl.UpdateCheckerFacade
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.registry.Registry
@@ -451,40 +451,41 @@ internal class JbSettingsImporter(private val configDirPath: Path, private val p
     ).toMigrate.mapTo(HashSet()) { it.pluginId }
     val pluginsMap = plugins.filter { (id, descriptor) -> descriptor == null || id in migratedIds }
     RepositoryHelper.updatePluginHostsFromConfigDir(configDirPath, LOG)
-    val updateableMap = HashMap<PluginId, IdeaPluginDescriptor?>(pluginsMap)
-    progressIndicator.text2 = ImportSettingsBundle.message("progress.details.checking.for.plugin.updates")
-    @Suppress("DEPRECATION")
-    val internalPluginUpdates = UpdateCheckerFacade.getInstance().getPluginUpdates(pluginsMap.keys, progressIndicator)
-    for (pluginId in internalPluginUpdates.pluginUpdates.all) {
-      updateableMap.remove(pluginId.id)
-    }
+    withImportedPluginUpdateSources(configDirPath, pluginsMap.keys) { installedIds ->
+      val updateableMap = HashMap<PluginId, IdeaPluginDescriptor?>(pluginsMap)
+      progressIndicator.text2 = ImportSettingsBundle.message("progress.details.checking.for.plugin.updates")
+      @Suppress("DEPRECATION")
+      val internalPluginUpdates = UpdateCheckerFacade.getInstance().getPluginUpdates(pluginsMap.keys, progressIndicator)
+      for (pluginId in internalPluginUpdates.pluginUpdates.all) {
+        updateableMap.remove(pluginId.id)
+      }
 
-    val downloadedPluginModels = mutableMapOf<PluginId, PluginUiModel>()
-    for (pluginDownloader in internalPluginUpdates.pluginUpdates.all) {
-      LOG.info("Downloading ${pluginDownloader.id}")
-      if (pluginDownloader.prepareToInstall(progressIndicator)) {
-        PluginInstaller.unpackPlugin(pluginDownloader.getFilePath(), destinationPluginsDir)
-        downloadedPluginModels[pluginDownloader.descriptor.pluginId] = pluginDownloader.uiModel
-        LOG.info("Downloaded and unpacked newer version of plugin '${pluginDownloader.id}' : ${pluginDownloader.pluginVersion}")
+      for (pluginDownloader in internalPluginUpdates.pluginUpdates.all) {
+        LOG.info("Downloading ${pluginDownloader.id}")
+        if (pluginDownloader.prepareToInstall(progressIndicator)) {
+          PluginInstaller.unpackPlugin(pluginDownloader.getFilePath(), destinationPluginsDir)
+          installedIds.add(pluginDownloader.id)
+          LOG.info("Downloaded and unpacked newer version of plugin '${pluginDownloader.id}' : ${pluginDownloader.pluginVersion}")
+        }
+        else {
+          val descriptor = pluginsMap[pluginDownloader.id] ?: continue
+          updateableMap[pluginDownloader.id] = descriptor
+          // failed to download - should copy instead
+          ImportSettingsEventsCollector.jbPluginImportConnectionError()
+          LOG.info(
+            "Failed to download a newer version of '${pluginDownloader.id}' : ${pluginDownloader.pluginVersion}. " +
+            "Will try to copy old version (${descriptor.version}) instead")
+        }
       }
-      else {
-        val descriptor = pluginsMap[pluginDownloader.id] ?: continue
-        updateableMap[pluginDownloader.id] = descriptor
-        // failed to download - should copy instead
-        ImportSettingsEventsCollector.jbPluginImportConnectionError()
-        LOG.info(
-          "Failed to download a newer version of '${pluginDownloader.id}' : ${pluginDownloader.pluginVersion}. " +
-          "Will try to copy old version (${descriptor.version}) instead")
-      }
+      checkPluginsCompatibility(updateableMap, progressIndicator)
+      progressIndicator.text2 = ImportSettingsBundle.message("progress.details.copying.plugins")
+      ConfigImportHelper.migratePlugins(
+        destinationPluginsDir,
+        updateableMap.values.toList(),
+        LOG,
+        installedIds
+      )
     }
-    checkPluginsCompatibility(updateableMap, progressIndicator)
-    progressIndicator.text2 = ImportSettingsBundle.message("progress.details.copying.plugins")
-    val copiedPluginIds = ConfigImportHelper.migratePlugins(
-      destinationPluginsDir,
-      updateableMap.values.toList(),
-      LOG
-    )
-    importPluginUpdateSourcesIntoService(configDirPath, copiedPluginIds, downloadedPluginModels)
   }
 
   private fun checkPluginsCompatibility(

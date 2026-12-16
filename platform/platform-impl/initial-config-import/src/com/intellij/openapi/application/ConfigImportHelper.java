@@ -1088,7 +1088,8 @@ public final class ConfigImportHelper {
     };
 
     pluginsToMigrate.removeIf(filter);
-    var copiedPluginIds = migratePlugins(newPluginsDir, pluginsToMigrate, log);
+    var copiedPluginIds = new HashSet<PluginId>();
+    migratePlugins(newPluginsDir, pluginsToMigrate, log, copiedPluginIds);
 
     var downloadedPluginIds = new HashSet<PluginId>();
     pluginsToDownload.removeIf(filter);
@@ -1096,7 +1097,7 @@ public final class ConfigImportHelper {
       downloadUpdatesForPlugins(newPluginsDir, options, pluginsToDownload, brokenPluginVersions, downloadedPluginIds);
 
       // migrating plugins for which we weren't able to download updates
-      copiedPluginIds.addAll(migratePlugins(newPluginsDir, pluginsToDownload, log));
+      migratePlugins(newPluginsDir, pluginsToDownload, log, copiedPluginIds);
     }
 
     if (!pluginsToDisable.isEmpty()) {
@@ -1519,14 +1520,14 @@ public final class ConfigImportHelper {
   }
 
   /**
-   * @return the IDs of plugins whose artifacts were copied
+   * @param copiedPluginIds receives the ID of each plugin whose artifact was copied.
    */
-  public static @NotNull Set<PluginId> migratePlugins(
+  public static void migratePlugins(
     Path newPluginsDir,
     List<IdeaPluginDescriptor> descriptors,
-    Logger log
+    Logger log,
+    @NotNull Set<PluginId> copiedPluginIds
   ) throws IOException {
-    var copiedPluginIds = new HashSet<PluginId>();
     for (var descriptor : descriptors) {
       var pluginPath = descriptor.getPluginPath();
       var pluginId = descriptor.getPluginId();
@@ -1546,7 +1547,6 @@ public final class ConfigImportHelper {
       }
       copiedPluginIds.add(pluginId);
     }
-    return copiedPluginIds;
   }
 
   /// @param plugins elements for which updates are successfully processed are \_removed\_ from the list; broken plugins are removed too

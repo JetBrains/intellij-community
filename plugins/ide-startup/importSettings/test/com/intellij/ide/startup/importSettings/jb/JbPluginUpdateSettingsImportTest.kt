@@ -2,22 +2,32 @@
 package com.intellij.ide.startup.importSettings.jb
 
 import com.intellij.configurationStore.saveSettings
-import com.intellij.ide.plugins.newui.PluginNodeModelBuilder
+import com.intellij.ide.plugins.PluginMainDescriptor
+import com.intellij.ide.plugins.PluginNode
+import com.intellij.ide.plugins.marketplace.MarketplacePluginDownloadService
 import com.intellij.ide.startup.importSettings.data.SettingsService
 import com.intellij.ide.startup.importSettings.data.SettingsServiceImpl
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ConfigImportHelper
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.progress.EmptyProgressIndicator
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.updateSettings.impl.InternalPluginResults
 import com.intellij.openapi.updateSettings.impl.PluginAutoUpdateService
+import com.intellij.openapi.updateSettings.impl.PluginDownloader
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSource
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceConfigMerger.importPluginUpdateSourcesIntoService
 import com.intellij.openapi.updateSettings.impl.PluginUpdateSourceService
+import com.intellij.openapi.updateSettings.impl.PluginUpdates
+import com.intellij.openapi.updateSettings.impl.UpdateCheckerFacade
 import com.intellij.openapi.updateSettings.impl.UpdateOptions
 import com.intellij.openapi.updateSettings.impl.UpdateSettings
+import com.intellij.openapi.util.BuildNumber
 import com.intellij.openapi.util.JDOMUtil
+import com.intellij.platform.testFramework.loadDescriptorInTest
 import com.intellij.platform.testFramework.plugins.PluginUpdateSourceTestUtil
 import com.intellij.platform.testFramework.plugins.buildMainJar
 import com.intellij.platform.testFramework.plugins.depends
@@ -26,11 +36,15 @@ import com.intellij.platform.testFramework.plugins.plugin
 import com.intellij.testFramework.PlatformTestUtil.useAppConfigDir
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.replaceService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Path
 import java.util.function.Function
 import kotlin.io.path.createDirectories
@@ -42,6 +56,9 @@ import kotlin.io.path.writeText
 internal class JbPluginUpdateSettingsImportTest {
   @TempDir
   lateinit var source: Path
+
+  @TestDisposable
+  private lateinit var disposable: Disposable
 
   @Test
   fun `Plugins saves only plugin update settings and preserves them during restart reload`() = withDestinationSettings { settings ->
@@ -150,24 +167,159 @@ internal class JbPluginUpdateSettingsImportTest {
   }
 
   @Test
-  fun `a downloaded replacement gets the repository that supplied it`() = withLiveUpdateSources { pluginId ->
-    writeUpdateSources()
-    val repository = "https://download.example/plugins.xml"
-    val model = PluginNodeModelBuilder(PluginId.getId("requested")).setRepositoryName(repository).build()
-
-    importPluginUpdateSourcesIntoService(source, setOf(pluginId), downloadedPluginModels = mapOf(pluginId to model))
-
-    val downloadedSource = PluginUpdateSourceService.getInstance().createCustomRepositoryPluginUpdateSourceId(repository)
-    assertSavedSources(mapOf(pluginId to downloadedSource))
-  }
-
-  @Test
   fun `an unreadable source file still allows recording downloads`() = withLiveUpdateSources { pluginId ->
     PluginUpdateSourceTestUtil.pluginUpdateSourcesFile(source).createDirectories()
     importPluginUpdateSourcesIntoService(source, setOf(pluginId), downloadedFromMarketplacePluginIds = setOf(pluginId))
 
     val service = PluginUpdateSourceService.getInstance()
     assertEquals(service.createMarketplacePluginUpdateSourceId(), service.getPersistedPluginUpdateSourceId(pluginId))
+  }
+
+  @Test
+  fun `the update check sees the imported update sources`() = useAppConfigDir {
+    timeoutRunBlocking {
+      val service = PluginUpdateSourceService.getInstance()
+      val importedSources = mapOf(
+        PluginId.getId("marketplace-entry") to service.createMarketplacePluginUpdateSourceId(),
+        PluginId.getId("custom-entry") to service.createCustomRepositoryPluginUpdateSourceId(SELECTED_SOURCE_HOST),
+      )
+      try {
+        PluginUpdateSourceTestUtil.writePluginUpdateSources(source, importedSources)
+        val oldPlugins = source.resolve("plugins").createDirectories()
+        val descriptors = HashMap<PluginId, PluginMainDescriptor?>()
+        for (id in importedSources.keys) {
+          val jar = oldPlugins.resolve("${id.idString}.jar")
+          plugin(id.idString) { dependsIntellijModulesLang() }.buildMainJar(jar)
+          descriptors[id] = loadDescriptorInTest(jar)
+        }
+
+        val sourcesSeenByUpdateCheck = HashMap<PluginId, PluginUpdateSource?>()
+        val updateCheckerStub = object : UpdateCheckerFacade by UpdateCheckerFacade.getInstance() {
+          override fun getPluginUpdates(
+            plugins: Collection<PluginId>,
+            indicator: ProgressIndicator?,
+            buildNumber: BuildNumber?,
+          ): InternalPluginResults {
+            plugins.associateWithTo(sourcesSeenByUpdateCheck) { service.getPersistedPluginUpdateSourceId(it) }
+            return InternalPluginResults.empty()
+          }
+        }
+        ApplicationManager.getApplication().replaceService(UpdateCheckerFacade::class.java, updateCheckerStub, disposable)
+
+        val destinationPlugins = source.resolve("destinationPlugins")
+        withPreloadedPluginIds {
+          JbSettingsImporter(source, oldPlugins).installPluginsForTests(EmptyProgressIndicator(), descriptors, destinationPlugins)
+        }
+
+        assertEquals(importedSources, sourcesSeenByUpdateCheck)
+        for (id in importedSources.keys) {
+          assertTrue(destinationPlugins.resolve("${id.idString}.jar").exists())
+        }
+        assertSavedSources(importedSources)
+      }
+      finally {
+        importedSources.keys.forEach { service.erasePluginUpdateSourceId(it) }
+      }
+    }
+  }
+
+  @Test
+  fun `a downloaded plugin keeps the imported update source`() = useAppConfigDir {
+    timeoutRunBlocking {
+      val service = PluginUpdateSourceService.getInstance()
+      val pluginId = PluginId.getId("downloaded")
+      val importedSource = service.createCustomRepositoryPluginUpdateSourceId(SELECTED_SOURCE_HOST)
+      try {
+        PluginUpdateSourceTestUtil.writePluginUpdateSources(source, mapOf(pluginId to importedSource))
+
+        val oldPlugins = source.resolve("plugins").createDirectories()
+        val jar = oldPlugins.resolve("${pluginId.idString}.jar")
+        plugin(pluginId.idString) { dependsIntellijModulesLang() }.buildMainJar(jar)
+        val descriptors = mapOf<PluginId, PluginMainDescriptor?>(pluginId to loadDescriptorInTest(jar))
+
+        // the update check offers a new version, so the import installs the download and does not copy the old jar
+        val newVersion = source.resolve("download/${pluginId.idString}-new.jar").createParentDirectories()
+        plugin(pluginId.idString) { dependsIntellijModulesLang() }.buildMainJar(newVersion)
+        val node = PluginNode(pluginId).apply { downloadUrl = "$SELECTED_SOURCE_HOST/${pluginId.idString}-new.jar" }
+        val downloader = PluginDownloader.createDownloader(node, SELECTED_SOURCE_HOST, null)
+          .withDownloadService(object : MarketplacePluginDownloadService() {
+            override fun downloadPlugin(pluginUrl: String, indicator: ProgressIndicator?): Path = newVersion
+          })
+        val updateCheckerStub = object : UpdateCheckerFacade by UpdateCheckerFacade.getInstance() {
+          override fun getPluginUpdates(
+            plugins: Collection<PluginId>,
+            indicator: ProgressIndicator?,
+            buildNumber: BuildNumber?,
+          ): InternalPluginResults = InternalPluginResults(PluginUpdates(listOf(downloader)))
+        }
+        ApplicationManager.getApplication().replaceService(UpdateCheckerFacade::class.java, updateCheckerStub, disposable)
+
+        val destinationPlugins = source.resolve("destinationPlugins")
+        withPreloadedPluginIds {
+          JbSettingsImporter(source, oldPlugins).installPluginsForTests(EmptyProgressIndicator(), descriptors, destinationPlugins)
+        }
+
+        assertTrue(destinationPlugins.resolve("${pluginId.idString}-new.jar").exists())
+        assertSavedSources(mapOf(pluginId to importedSource))
+      }
+      finally {
+        service.erasePluginUpdateSourceId(pluginId)
+      }
+    }
+  }
+
+  @Test
+  fun `a failed plugin copy keeps the update source of the destination`() = useAppConfigDir {
+    timeoutRunBlocking {
+      val service = PluginUpdateSourceService.getInstance()
+      val pluginId = PluginId.getId("already-installed")
+      val destinationSource = service.createCustomRepositoryPluginUpdateSourceId(DESTINATION_HOST)
+      try {
+        PluginUpdateSourceTestUtil.writePluginUpdateSources(
+          source, mapOf(pluginId to service.createCustomRepositoryPluginUpdateSourceId(SELECTED_SOURCE_HOST)))
+        service.setPluginUpdateSourceId(pluginId, destinationSource)
+
+        val oldPlugins = source.resolve("plugins").createDirectories()
+        val jar = oldPlugins.resolve("${pluginId.idString}.jar")
+        plugin(pluginId.idString) { dependsIntellijModulesLang() }.buildMainJar(jar)
+        val descriptors = mapOf<PluginId, PluginMainDescriptor?>(pluginId to loadDescriptorInTest(jar))
+
+        val updateCheckerStub = object : UpdateCheckerFacade by UpdateCheckerFacade.getInstance() {
+          override fun getPluginUpdates(
+            plugins: Collection<PluginId>,
+            indicator: ProgressIndicator?,
+            buildNumber: BuildNumber?,
+          ): InternalPluginResults = InternalPluginResults.empty()
+        }
+        ApplicationManager.getApplication().replaceService(UpdateCheckerFacade::class.java, updateCheckerStub, disposable)
+
+        // the destination already holds a file with the name of the plugin jar, so the copy fails
+        val destinationPlugins = source.resolve("destinationPlugins").createDirectories()
+        destinationPlugins.resolve("${pluginId.idString}.jar").writeText("")
+
+        assertThrows<FileAlreadyExistsException> {
+          withPreloadedPluginIds {
+            JbSettingsImporter(source, oldPlugins).installPluginsForTests(EmptyProgressIndicator(), descriptors, destinationPlugins)
+          }
+        }
+        assertSavedSources(mapOf(pluginId to destinationSource))
+      }
+      finally {
+        service.erasePluginUpdateSourceId(pluginId)
+      }
+    }
+  }
+
+  private fun withPreloadedPluginIds(test: () -> Unit) {
+    val service = SettingsService.getInstance() as SettingsServiceImpl
+    val wasPreloaded = service.pluginIdsPreloaded
+    try {
+      service.pluginIdsPreloaded = true
+      test()
+    }
+    finally {
+      service.pluginIdsPreloaded = wasPreloaded
+    }
   }
 
   private fun withFallbackPluginImport(test: () -> Unit) {

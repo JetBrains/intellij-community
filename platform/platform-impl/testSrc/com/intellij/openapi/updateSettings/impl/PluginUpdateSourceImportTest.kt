@@ -131,6 +131,60 @@ internal class PluginUpdateSourceImportTest {
       .containsExactlyInAnyOrder(marketplace, nightlyMarketplace)
   }
 
+  @Test
+  fun `keep the imported source only for the installed plugins`() {
+    val source = tempDir.resolve("source")
+    val installed = PluginId.getId("installed")
+    val skipped = PluginId.getId("skipped")
+    // this plugin has no entry in the destination, as on a new installation
+    val skippedWithoutEntry = PluginId.getId("skipped-without-entry")
+    val service = PluginUpdateSourceService.getInstance()
+    val importedSource = service.createCustomRepositoryPluginUpdateSourceId("https://imported.example")
+    val destinationSource = service.createCustomRepositoryPluginUpdateSourceId("https://destination.example")
+
+    PluginUpdateSourceTestUtil.writePluginUpdateSources(
+      source, mapOf(installed to importedSource, skipped to importedSource, skippedWithoutEntry to importedSource))
+    service.setPluginUpdateSourceId(skipped, destinationSource)
+    try {
+      PluginUpdateSourceConfigMerger.withImportedPluginUpdateSources(
+        source, setOf(installed, skipped, skippedWithoutEntry)) { installedIds ->
+        installedIds.add(installed)
+      }
+
+      assertThat(service.getPersistedPluginUpdateSourceId(installed)).isEqualTo(importedSource)
+      assertThat(service.getPersistedPluginUpdateSourceId(skipped)).isEqualTo(destinationSource)
+      assertThat(service.getPersistedPluginUpdateSourceId(skippedWithoutEntry)).isNull()
+    }
+    finally {
+      service.erasePluginUpdateSourceId(installed)
+      service.erasePluginUpdateSourceId(skipped)
+      service.erasePluginUpdateSourceId(skippedWithoutEntry)
+    }
+  }
+
+  @Test
+  fun `a revert keeps the nightly flag of the destination source`() {
+    val source = tempDir.resolve("source")
+    val skipped = PluginId.getId("skipped")
+    val service = PluginUpdateSourceService.getInstance()
+    val destinationSource = createNightlyPluginUpdateSourceId()
+
+    PluginUpdateSourceTestUtil.writePluginUpdateSources(
+      source, mapOf(skipped to service.createCustomRepositoryPluginUpdateSourceId("https://imported.example")))
+    service.setPluginUpdateSourceId(skipped, destinationSource)
+    try {
+      PluginUpdateSourceConfigMerger.withImportedPluginUpdateSources(source, setOf(skipped)) { }
+
+      // a user that is not internal reads the flag as false, so the revert must not go through PluginUpdateSource
+      TestModeFlags.runWithFlag(FORCE_INTERNAL_USER_FOR_TESTS_IN_PLUGIN_UPDATE_SOURCES, true) {
+        assertThat(service.getPersistedPluginUpdateSourceId(skipped)).isEqualTo(destinationSource)
+      }
+    }
+    finally {
+      service.erasePluginUpdateSourceId(skipped)
+    }
+  }
+
   private fun configWithUnrelatedComponent(): Element {
     val component = Element("component").setAttribute("name", "OtherSettings")
     component.setAttribute("enabled", "true")

@@ -6,7 +6,6 @@ import com.intellij.configurationStore.ForeignStateReader
 import com.intellij.configurationStore.ForeignStateReader.candidateFiles
 import com.intellij.configurationStore.deserializeState
 import com.intellij.configurationStore.serializeObjectInto
-import com.intellij.ide.plugins.newui.PluginUiModel
 import com.intellij.openapi.components.impl.stores.ComponentStorageUtil
 import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.getOrLogException
@@ -69,12 +68,47 @@ object PluginUpdateSourceConfigMerger {
 
   private data class SerializedConfig(val fullFile: Element, val state: Element?)
 
+  /**
+   * Puts the update sources of [pluginIds] into the service, and runs [install] with them.
+   * [install] must add the ID of each plugin that it installs to `installedIds`, also before it throws.
+   * The update source of each other plugin returns to the value that the service had before.
+   */
+  fun withImportedPluginUpdateSources(
+    sourceConfigDir: Path,
+    pluginIds: Set<PluginId>,
+    install: (installedIds: MutableSet<PluginId>) -> Unit,
+  ) {
+    val previousSources = stageImportedSources(sourceConfigDir, pluginIds, emptySet())
+    val installedIds = HashSet<PluginId>()
+    try {
+      install(installedIds)
+    }
+    finally {
+      // a throw here would replace the failure of install
+      runCatching {
+        PluginUpdateSourceServiceImpl.getImplInstance().mergeSerializedSources(previousSources.filterKeys { it !in installedIds })
+      }.getOrHandleException { thisLogger().error("Cannot restore the plugin update sources", it) }
+    }
+  }
+
+  /** Puts the update sources of the imported plugins into the service. */
   fun importPluginUpdateSourcesIntoService(
     sourceConfigDir: Path,
     copiedPluginIds: Set<PluginId>,
-    downloadedPluginModels: Map<PluginId, PluginUiModel> = emptyMap(),
     downloadedFromMarketplacePluginIds: Set<PluginId> = emptySet(),
   ) {
+    stageImportedSources(sourceConfigDir, copiedPluginIds, downloadedFromMarketplacePluginIds)
+  }
+
+  /**
+   * Puts the update sources of the imported plugins into the service.
+   * Returns the entry that each changed plugin had before, or null when it had no entry.
+   */
+  private fun stageImportedSources(
+    sourceConfigDir: Path,
+    copiedPluginIds: Set<PluginId>,
+    downloadedFromMarketplacePluginIds: Set<PluginId>,
+  ): Map<PluginId, XmlSerializableRepository?> {
     val copiedSources = try {
       readImportedSources(sourceConfigDir, copiedPluginIds)
     }
@@ -92,12 +126,10 @@ object PluginUpdateSourceConfigMerger {
         importedSources[pluginId] = marketplaceSource
       }
     }
-    for ((pluginId, model) in downloadedPluginModels) {
-      importedSources[pluginId] = createRepository(model)
+    if (importedSources.isEmpty()) {
+      return emptyMap()
     }
-    if (importedSources.isNotEmpty()) {
-      PluginUpdateSourceServiceImpl.getImplInstance().mergeImportedSources(importedSources)
-    }
+    return PluginUpdateSourceServiceImpl.getImplInstance().mergeImportedSources(importedSources)
   }
 
   @Throws(IOException::class)

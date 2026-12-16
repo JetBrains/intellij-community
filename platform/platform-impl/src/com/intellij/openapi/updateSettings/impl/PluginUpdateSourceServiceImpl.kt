@@ -138,10 +138,27 @@ internal class PluginUpdateSourceServiceImpl : PluginUpdateSourceService,
     return updateSourceId
   }
 
-  internal fun mergeImportedSources(importedSources: Map<PluginId, PluginUpdateSource>) {
+  /** Returns the entry that each imported plugin had before, or null when it had no entry. */
+  internal fun mergeImportedSources(importedSources: Map<PluginId, PluginUpdateSource>): Map<PluginId, XmlSerializableRepository?> {
     val serializedSources = State.fromSources(importedSources).sources
+    // keep the stored entry, because a conversion to PluginUpdateSource can drop the nightly flag
+    val previousSources = importedSources.keys.associateWith { state.sources[it.idString] }
     updateState({ copy(sources = sources + serializedSources) }) {
       "Imported plugin update sources for ${importedSources.keys}"
+    }
+    return previousSources
+  }
+
+  internal fun mergeSerializedSources(redefinedSources: Map<PluginId, XmlSerializableRepository?>) {
+    if (redefinedSources.isEmpty()) return
+    updateState({
+      copy(sources = sources.toMutableMap().apply {
+        for ((pluginId, source) in redefinedSources) {
+          if (source == null) remove(pluginId.idString) else put(pluginId.idString, source)
+        }
+      })
+    }) {
+      "Set plugin update sources of ${redefinedSources.keys}"
     }
   }
 

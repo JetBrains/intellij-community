@@ -52,9 +52,11 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Condition
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Path
 import java.time.LocalDateTime
 import java.util.concurrent.atomic.AtomicInteger
@@ -284,11 +286,28 @@ class ConfigImportHelperTest {
     val pluginWithoutPath = PluginNode(PluginId.getId("plugin-without-path"))
     val newPluginsDir = configImport.newTempDir("newConfig").resolve("plugins")
 
-    val copiedIds = ConfigImportHelper.migratePlugins(newPluginsDir, discovered + pluginWithoutPath, LOG)
+    val copiedIds = HashSet<PluginId>()
+    ConfigImportHelper.migratePlugins(newPluginsDir, discovered + pluginWithoutPath, LOG, copiedIds)
 
     assertThat(copiedIds).containsExactlyInAnyOrder(PluginId.getId("jar-plugin"), PluginId.getId("directory-plugin"))
     assertThat(newPluginsDir.resolve("jar-plugin.jar")).hasSameBinaryContentAs(oldPluginsDir.resolve("jar-plugin.jar"))
     assertThat(newPluginsDir.resolve("directory-plugin/lib/directory-plugin.jar")).hasSameBinaryContentAs(directoryPluginPath)
+  }
+
+  @Test fun `reports the plugin IDs copied before a failure`() {
+    val oldPluginsDir = configImport.newTempDir("oldPlugins")
+    plugin("a-plugin") {}.installAt(oldPluginsDir)
+    plugin("b-plugin") {}.installAt(oldPluginsDir)
+    val discovered = PluginSetTestBuilder.fromPath(oldPluginsDir).discoverPluginDescriptors().sortedBy { it.pluginId.idString }
+    val newPluginsDir = configImport.newTempDir("newConfig").resolve("plugins")
+    // the destination already holds a file with the name of the second jar, so the copy of that jar fails
+    newPluginsDir.createDirectories().resolve("b-plugin.jar").writeText("")
+
+    val copiedIds = HashSet<PluginId>()
+    assertThrows<FileAlreadyExistsException> { ConfigImportHelper.migratePlugins(newPluginsDir, discovered, LOG, copiedIds) }
+
+    assertThat(copiedIds).containsExactly(PluginId.getId("a-plugin"))
+    assertThat(newPluginsDir.resolve("a-plugin.jar")).hasSameBinaryContentAs(oldPluginsDir.resolve("a-plugin.jar"))
   }
 
   @Test fun `report plugins copied during recursive migration`() {
