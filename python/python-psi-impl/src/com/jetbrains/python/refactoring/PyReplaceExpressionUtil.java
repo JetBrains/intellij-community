@@ -157,8 +157,8 @@ public final class PyReplaceExpressionUtil implements PyElementTypes {
     final Pair<String, String> quotes = detectedQuotes != null ? detectedQuotes : Pair.create("'", "'");
     final String prefix = fullText.substring(0, textRange.getStartOffset());
     final String suffix = fullText.substring(textRange.getEndOffset(), oldExpression.getTextLength());
-    final PyExpression formatValue = getFormatValueExpression(oldExpression);
-    final PyArgumentList newStyleFormatValue = getNewStyleFormatValueExpression(oldExpression);
+    final PyExpression formatValue = (PyExpression)getFormatValueExpression(oldExpression);
+    final PyArgumentList newStyleFormatValue = (PyArgumentList)getNewStyleFormatValueExpression(oldExpression);
     final String newText = newExpression.getText();
 
     final List<SubstitutionChunk> substitutions;

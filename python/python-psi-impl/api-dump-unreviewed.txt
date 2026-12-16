@@ -1692,7 +1692,6 @@ c:com.jetbrains.python.psi.impl.PyStringLiteralExpressionImpl
 - getValue():java.lang.Object
 - isInterpolated():Z
 - subtreeChanged():V
-- valueOffsetToTextOffset(I):I
 c:com.jetbrains.python.psi.impl.PySubscriptionExpressionImpl
 - com.jetbrains.python.psi.impl.PyElementImpl
 - com.jetbrains.python.psi.PySubscriptionExpression

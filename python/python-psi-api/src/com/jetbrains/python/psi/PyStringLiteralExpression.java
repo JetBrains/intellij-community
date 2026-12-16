@@ -44,8 +44,6 @@ public interface PyStringLiteralExpression
     return (List<PyStringElement>)PyAstStringLiteralExpression.super.getStringElements();
   }
 
-  int valueOffsetToTextOffset(int valueOffset);
-
   /**
    * Checks whether this literal contains expression fragments. Formatted "f" nodes without any fragments are not considered interpolated.
    * <p>

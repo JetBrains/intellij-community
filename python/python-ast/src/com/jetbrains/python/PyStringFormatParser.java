@@ -5,13 +5,13 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.util.ObjectUtils;
-import com.jetbrains.python.psi.PyArgumentList;
-import com.jetbrains.python.psi.PyBinaryExpression;
-import com.jetbrains.python.psi.PyCallExpression;
-import com.jetbrains.python.psi.PyExpression;
-import com.jetbrains.python.psi.PyParenthesizedExpression;
-import com.jetbrains.python.psi.PyQualifiedExpression;
-import com.jetbrains.python.psi.PyStringLiteralExpression;
+import com.jetbrains.python.ast.PyAstArgumentList;
+import com.jetbrains.python.ast.PyAstBinaryExpression;
+import com.jetbrains.python.ast.PyAstCallExpression;
+import com.jetbrains.python.ast.PyAstExpression;
+import com.jetbrains.python.ast.PyAstParenthesizedExpression;
+import com.jetbrains.python.ast.PyAstQualifiedExpression;
+import com.jetbrains.python.ast.PyAstStringLiteralExpression;
 import com.jetbrains.python.psi.impl.PyStringLiteralDecoder;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -557,13 +557,13 @@ public class PyStringFormatParser {
   /**
    * Return the RHS operand of %-based string literal format expression.
    */
-  public static @Nullable PyExpression getFormatValueExpression(@NotNull PyStringLiteralExpression element) {
+  public static @Nullable PyAstExpression getFormatValueExpression(@NotNull PyAstStringLiteralExpression element) {
     final PsiElement parent = element.getParent();
-    if (parent instanceof PyBinaryExpression binaryExpr) {
+    if (parent instanceof PyAstBinaryExpression binaryExpr) {
       if (binaryExpr.isOperator("%")) {
-        PyExpression expr = binaryExpr.getRightExpression();
-        while (expr instanceof PyParenthesizedExpression) {
-          expr = ((PyParenthesizedExpression)expr).getContainedExpression();
+        PyAstExpression expr = binaryExpr.getRightExpression();
+        while (expr instanceof PyAstParenthesizedExpression) {
+          expr = ((PyAstParenthesizedExpression)expr).getContainedExpression();
         }
         return expr;
       }
@@ -574,13 +574,13 @@ public class PyStringFormatParser {
   /**
    * Return the argument list of the str.format() literal format expression.
    */
-  public static @Nullable PyArgumentList getNewStyleFormatValueExpression(@NotNull PyStringLiteralExpression element) {
+  public static @Nullable PyAstArgumentList getNewStyleFormatValueExpression(@NotNull PyAstStringLiteralExpression element) {
     final PsiElement parent = element.getParent();
-    if (parent instanceof PyQualifiedExpression qualifiedExpr) {
+    if (parent instanceof PyAstQualifiedExpression qualifiedExpr) {
       final String name = qualifiedExpr.getReferencedName();
       if (PyNames.FORMAT.equals(name)) {
         final PsiElement parent2 = qualifiedExpr.getParent();
-        if (parent2 instanceof PyCallExpression callExpr) {
+        if (parent2 instanceof PyAstCallExpression callExpr) {
           return callExpr.getArgumentList();
         }
       }

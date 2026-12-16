@@ -203,9 +203,4 @@ public class PyStringLiteralExpressionImpl extends PyElementImpl
       }
     };
   }
-
-  @Override
-  public int valueOffsetToTextOffset(int valueOffset) {
-    return createLiteralTextEscaper().getOffsetInHost(valueOffset, getStringValueTextRange());
-  }
 }

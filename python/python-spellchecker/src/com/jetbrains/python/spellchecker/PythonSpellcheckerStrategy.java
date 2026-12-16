@@ -15,8 +15,8 @@ import com.intellij.spellchecker.tokenizer.TokenConsumer;
 import com.intellij.spellchecker.tokenizer.Tokenizer;
 import com.jetbrains.python.PyStringFormatParser;
 import com.jetbrains.python.PyTokenTypes;
+import com.jetbrains.python.ast.docstring.SphinxMarkup;
 import com.jetbrains.python.documentation.docstrings.DocStringUtil;
-import com.jetbrains.python.documentation.docstrings.SphinxReferences;
 import com.jetbrains.python.psi.PyBinaryExpression;
 import com.jetbrains.python.psi.PyFormattedStringElement;
 import com.jetbrains.python.psi.PyStringElement;
@@ -37,7 +37,7 @@ public final class PythonSpellcheckerStrategy extends SpellcheckingStrategy impl
       final Splitter splitter = PlainTextSplitter.getInstance();
       // Sphinx cross-reference roles/directives in docstrings hold code identifiers, not prose: skip them.
       final List<TextRange> markupRanges = DocStringUtil.getParentDefinitionDocString(element) == element
-                                           ? SphinxReferences.INSTANCE.findMarkupRanges(element)
+                                           ? SphinxMarkup.INSTANCE.findMarkupRanges(element)
                                            : Collections.emptyList();
       for (PyStringElement stringElement : element.getStringElements()) {
         final int stringElementShift = stringElement.getTextRange().getStartOffset() - element.getTextRange().getStartOffset();
@@ -80,7 +80,7 @@ public final class PythonSpellcheckerStrategy extends SpellcheckingStrategy impl
       if (element.getParent() instanceof PsiComment) return;
       final Splitter splitter = CommentSplitter.getInstance();
       final String text = element.getText();
-      final List<TextRange> markupRanges = SphinxReferences.INSTANCE.findMarkupRanges(element);
+      final List<TextRange> markupRanges = SphinxMarkup.INSTANCE.findMarkupRanges(element);
       for (TextRange range : excludeMarkup(new TextRange(0, text.length()), markupRanges, 0)) {
         final String valueText = range.substring(text);
         consumer.consumeToken(element, valueText, false, range.getStartOffset(), TextRange.allOf(valueText), splitter);

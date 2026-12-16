@@ -176,6 +176,10 @@ public interface PyAstStringLiteralExpression extends PyAstLiteralExpression, St
     return new TextRange(0, getTextLength());
   }
 
+  default int valueOffsetToTextOffset(int valueOffset) {
+    return createLiteralTextEscaper().getOffsetInHost(valueOffset, getStringValueTextRange());
+  }
+
   @Override
   default @NotNull LiteralTextEscaper<? extends PsiLanguageInjectionHost> createLiteralTextEscaper() {
     return new LiteralTextEscaper<>(this) {

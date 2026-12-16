@@ -924,7 +924,6 @@ com.jetbrains.python.psi.PyStringLiteralExpression
 - com.jetbrains.python.psi.StringLiteralExpression
 - getStringElements():java.util.List
 - a:isInterpolated():Z
-- a:valueOffsetToTextOffset(I):I
 a:com.jetbrains.python.psi.PyStubElementType
 - com.intellij.psi.stubs.IStubElementType
 - <init>(java.lang.String):V

@@ -710,6 +710,7 @@ f:com.jetbrains.python.ast.PyAstElementKt
 - isDocString():Z
 - isValidHost():Z
 - updateText(java.lang.String):com.intellij.psi.PsiLanguageInjectionHost
+- valueOffsetToTextOffset(I):I
 *:com.jetbrains.python.ast.PyAstSubscriptionExpression
 - com.jetbrains.python.ast.PyAstCallSiteExpression
 - com.jetbrains.python.ast.PyAstQualifiedExpression

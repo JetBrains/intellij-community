@@ -14,8 +14,8 @@ import com.intellij.psi.util.PsiUtilCore
 import com.jetbrains.python.PyStringFormatParser
 import com.jetbrains.python.PyStringFormatParser.ConstantChunk
 import com.jetbrains.python.PyTokenTypes
+import com.jetbrains.python.ast.docstring.SphinxMarkup
 import com.jetbrains.python.documentation.docstrings.SphinxDocString
-import com.jetbrains.python.documentation.docstrings.SphinxReferences
 import com.jetbrains.python.psi.PyBinaryExpression
 import com.jetbrains.python.psi.PyFormattedStringElement
 import com.jetbrains.python.psi.PyStringLiteralExpression
@@ -68,7 +68,7 @@ internal class PythonTextExtractor : TextExtractor() {
         siblings.mapNotNull { TextContent.builder().build(it, TextDomain.COMMENTS) }
       ) ?: return emptyList()
       // A Sphinx role in a comment is markup, not prose.
-      val ranges = Text.allOccurrences(SphinxReferences.COMMENT_MARKUP_PATTERN, text)
+      val ranges = Text.allOccurrences(SphinxMarkup.COMMENT_MARKUP_PATTERN, text)
       val cleaned = text.excludeRanges(merged(ranges).map(TextContent.Exclusion::exclude))
       return if (cleaned == null) emptyList() else listOf(cleaned)
     }
@@ -88,7 +88,7 @@ private fun TextContent.excludeDocstringMarkup(): TextContent? {
   // The two patterns can overlap. The tag `:type` is also the name of a Sphinx role, and the tag pattern runs
   // forward to the first colon, which can be the colon of a role. `excludeRanges` rejects an overlap, so merge first.
   val ranges = Text.allOccurrences(DOCSTRING_DIRECTIVE_PATTERN, this) +
-               Text.allOccurrences(SphinxReferences.DOCSTRING_MARKUP_PATTERN, this)
+               Text.allOccurrences(SphinxMarkup.DOCSTRING_MARKUP_PATTERN, this)
   return excludeRanges(merged(ranges).map(TextContent.Exclusion::exclude))
 }
 

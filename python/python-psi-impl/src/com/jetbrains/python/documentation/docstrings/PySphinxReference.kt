@@ -12,6 +12,7 @@ import com.intellij.psi.impl.source.resolve.ResolveCache
 import com.intellij.psi.util.QualifiedName
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.PyPsiBundle
+import com.jetbrains.python.ast.docstring.SphinxMarkup
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.psi.PsiReferenceEx
 import com.jetbrains.python.psi.PyClass
@@ -25,7 +26,6 @@ import com.jetbrains.python.psi.resolve.QualifiedNameFinder
 import com.jetbrains.python.psi.resolve.RatedResolveResult
 import com.jetbrains.python.psi.types.TypeEvalContext
 import org.jetbrains.annotations.ApiStatus
-import java.util.regex.Pattern
 
 /**
  * A reference to a Python object referenced from a Sphinx Python-domain cross-reference role
@@ -124,7 +124,7 @@ internal class PySphinxReference(
 
 /**
  * Recognizes Sphinx markup inside docstrings and line comments. Turns a Python-domain target into a
- * [PySphinxReference], and reports the markup ranges that natural-language analysis must skip.
+ * [PySphinxReference]. [SphinxMarkup] reports the markup ranges that natural-language analysis must skip.
  * See the [Python domain documentation](https://www.sphinx-doc.org/en/master/usage/domains/python.html).
  */
 @ApiStatus.Internal
@@ -136,53 +136,9 @@ object SphinxReferences {
   private const val DIRECTIVE_NAMES =
     "module|currentmodule|function|decorator|decoratormethod|class|exception|attribute|data|method|staticmethod|classmethod|property|type"
 
-  /**
-   * Directives that carry prose as their argument, such as `.. note:: Close the socket.`. Only their marker is
-   * markup. Every other directive, such as `.. code-block:: python` or `.. image:: logo.png`, carries a code or a
-   * path argument, so the whole line is markup.
-   */
-  private const val PROSE_DIRECTIVE_NAMES =
-    "note|warning|tip|caution|important|attention|hint|danger|error|admonition|seealso|rubric|topic|sidebar|" +
-    "deprecated|versionadded|versionchanged|versionremoved"
-
   private val ROLE_PATTERN = Regex(":(?:py:)?(?:$ROLE_NAMES):`([^`\\n]+)`")
 
   private val DIRECTIVE_PATTERN = Regex("(?m)^[ \\t]*\\.\\.[ \\t]+(?:py:)?(?:$DIRECTIVE_NAMES)::[ \\t]+(\\S+)")
-
-  /**
-   * Any reST inline role, not just a Python-domain one. It also covers `` :ref:`label` ``, `` :doc:`/index` `` and
-   * `` :envvar:`PATH` ``. Used only for natural-language exclusion, because the target of such a role is never
-   * prose. References and tag highlighting stay narrow ([ROLE_PATTERN]) so only a Python object becomes a reference.
-   */
-  private const val ANY_ROLE = ":[\\w.+-]+(?::[\\w.+-]+)*:`[^`\\n]+`"
-
-  /** The marker of a prose-carrying directive. The argument after it stays available to the grammar checker. */
-  private const val PROSE_DIRECTIVE_MARKER = "^[ \\t]*\\.\\.[ \\t]+(?:$PROSE_DIRECTIVE_NAMES)::"
-
-  /** A whole directive line whose argument is code, a path or an option, such as `.. code-block:: python`. */
-  private const val OTHER_DIRECTIVE_LINE =
-    "^[ \\t]*\\.\\.[ \\t]+(?!(?:$PROSE_DIRECTIVE_NAMES)::)[\\w.+-]+(?::[\\w.+-]+)*::.*"
-
-  private const val DOCSTRING_MARKUP = "$ANY_ROLE|$PROSE_DIRECTIVE_MARKER|$OTHER_DIRECTIVE_LINE"
-
-  /**
-   * Matches the Sphinx markup of a docstring. Used to exclude the markup from natural-language analysis where the
-   * coordinates are relative to the extracted text rather than to the PSI element.
-   */
-  @JvmField
-  val DOCSTRING_MARKUP_PATTERN: Pattern = Pattern.compile(DOCSTRING_MARKUP, Pattern.MULTILINE)
-
-  /**
-   * Matches the Sphinx markup of a line comment, which is a role only. A directive pattern anchors on the start of a
-   * line, and the text of a comment starts with the `#` marker, so a directive can never match there. Sphinx does
-   * not read a `#` comment either, so a directive in one is not markup.
-   */
-  @JvmField
-  val COMMENT_MARKUP_PATTERN: Pattern = Pattern.compile(ANY_ROLE)
-
-  private val DOCSTRING_MARKUP_REGEX = DOCSTRING_MARKUP_PATTERN.toRegex()
-
-  private val COMMENT_MARKUP_REGEX = COMMENT_MARKUP_PATTERN.toRegex()
 
   /** Matches just the role marker (e.g. `:py:class:`) that precedes the backtick-quoted target. */
   private val ROLE_TAG_PATTERN = Regex(":(?:py:)?(?:$ROLE_NAMES):(?=`)")
@@ -197,7 +153,7 @@ object SphinxReferences {
    */
   fun findTagRanges(host: PyStringLiteralExpression): List<TextRange> =
     if (isInInjectedFragment(host)) emptyList()
-    else mapValueRanges(host) { text, offset -> tagRangesIn(text, offset) }
+    else SphinxMarkup.mapValueRanges(host) { text, offset -> tagRangesIn(text, offset) }
 
   /** Returns the comment-relative ranges of the Sphinx role markers. A comment holds no directive. */
   fun findTagRanges(comment: PsiComment): List<TextRange> =
@@ -222,7 +178,7 @@ object SphinxReferences {
   /** Builds references for every Sphinx Python-domain target found in the given docstring expression. */
   fun findReferences(host: PyStringLiteralExpression): List<PsiReference> =
     if (isInInjectedFragment(host)) emptyList()
-    else mapValueRanges(host) { text, offset -> collectReferences(host, offset, text) }
+    else SphinxMarkup.mapValueRanges(host) { text, offset -> collectReferences(host, offset, text) }
 
   /** Builds references for every Sphinx Python-domain target found in the given line comment. */
   fun findReferences(comment: PsiComment): List<PsiReference> =
@@ -230,8 +186,8 @@ object SphinxReferences {
 
   /**
    * Sphinx reads no markup in an injected fragment, such as the body of a `.. code-block:: python` directive, because
-   * it renders the fragment as literal code. The host docstring skips the same range in [mapValueRanges]. So a
-   * docstring or a comment of the fragment gets no reference and no tag highlighting.
+   * it renders the fragment as literal code. The host docstring skips the same range in
+   * [SphinxMarkup.mapValueRanges]. So a docstring or a comment of the fragment gets no reference and no tag highlighting.
    */
   private fun isInInjectedFragment(element: PsiElement): Boolean =
     InjectedLanguageManager.getInstance(element.project).isInjectedFragment(element.containingFile)
@@ -253,58 +209,6 @@ object SphinxReferences {
     for (target in roleTargets + signatureTargets) {
       result.addAll(buildComponentReferences(host, offset, target))
     }
-    return result
-  }
-
-  /**
-   * Returns the element-relative ranges of the Sphinx markup so the spellchecker can skip both the role keyword and
-   * the referenced names. The ranges are sorted and they do not overlap.
-   */
-  fun findMarkupRanges(host: PyStringLiteralExpression): List<TextRange> =
-    mapValueRanges(host) { text, offset -> DOCSTRING_MARKUP_REGEX.findAll(text).map { it.toTextRange(offset) }.toList() }
-
-  fun findMarkupRanges(comment: PsiComment): List<TextRange> =
-    COMMENT_MARKUP_REGEX.findAll(comment.text).map { it.toTextRange(0) }.toList()
-
-  /**
-   * Applies [mapper] to the raw text of every string element of [host], and returns the concatenated result.
-   * An offset in the result is relative to the start of [host]. A range that a language injection covers, such as
-   * the body of a `.. code-block:: python` directive or a doctest line, is skipped: Sphinx reads no markup there.
-   */
-  private fun <T> mapValueRanges(host: PyStringLiteralExpression, mapper: (String, Int) -> List<T>): List<T> {
-    val valueRanges = host.stringValueTextRanges
-    if (valueRanges.isEmpty()) return emptyList()
-    val hostText = host.text
-    val injected = injectedRanges(host)
-    val result = ArrayList<T>()
-    for (valueRange in valueRanges) {
-      if (injected.any { it.intersects(valueRange) }) {
-        // Split the value around the injected fragments and map each remaining piece on its own.
-        for (piece in subtractRanges(valueRange, injected)) {
-          result.addAll(mapper(piece.substring(hostText), piece.startOffset))
-        }
-      }
-      else {
-        result.addAll(mapper(valueRange.substring(hostText), valueRange.startOffset))
-      }
-    }
-    return result
-  }
-
-  private fun injectedRanges(host: PsiElement): List<TextRange> {
-    val files = InjectedLanguageManager.getInstance(host.project).getInjectedPsiFiles(host) ?: return emptyList()
-    return files.map { it.second }
-  }
-
-  private fun subtractRanges(range: TextRange, holes: List<TextRange>): List<TextRange> {
-    val overlaps = holes.mapNotNull { range.intersection(it) }.filterNot { it.isEmpty }.sortedBy { it.startOffset }
-    val result = ArrayList<TextRange>()
-    var current = range.startOffset
-    for (hole in overlaps) {
-      if (hole.startOffset > current) result.add(TextRange(current, hole.startOffset))
-      current = maxOf(current, hole.endOffset)
-    }
-    if (current < range.endOffset) result.add(TextRange(current, range.endOffset))
     return result
   }
 
