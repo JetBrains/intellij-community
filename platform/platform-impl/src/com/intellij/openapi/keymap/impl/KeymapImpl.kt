@@ -23,10 +23,7 @@ import com.intellij.openapi.actionSystem.MouseShortcut
 import com.intellij.openapi.actionSystem.Shortcut
 import com.intellij.openapi.actionSystem.ex.ActionManagerEx
 import com.intellij.openapi.actionSystem.impl.ActionManagerImpl
-import com.intellij.openapi.actionSystem.impl.AddShortcutOperation
 import com.intellij.openapi.actionSystem.impl.KeymapShortcutOperation
-import com.intellij.openapi.actionSystem.impl.RemoveAllShortcutsOperation
-import com.intellij.openapi.actionSystem.impl.RemoveShortcutOperation
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.diagnostic.logger
@@ -87,6 +84,10 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
   : ExternalizableSchemeAdapter(), Keymap, SerializableScheme {
   @Volatile
   private var parent: KeymapImpl? = null
+
+  internal val parentKeymap: KeymapImpl?
+    get() = parent
+
   private var unknownParentName: String? = null
 
   open var canModify: Boolean = true
@@ -99,34 +100,64 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
   @Volatile
   private var initMap: ConcurrentMap<String, List<Shortcut>>? = null
 
+  internal val shortcutsLock = Any()
 
-  private val actionIdToShortcuts = SynchronizedClearableLazy<MutableMap<String, List<Shortcut>>> {
+  internal var initializedShortcutsMap: MutableMap<String, List<Shortcut>>? = null
+
+  internal var initOperationsVersion: Long = -1L
+
+  @Volatile
+  internal var preTakeOwnShortcuts: MutableMap<String, List<Shortcut>?>? = null
+
+  // the holder of a bundled keymap is stateless; an unload of a plugin reads it again to rebuild an action
+  internal var bundledDataHolder: SchemeDataHolder<KeymapImpl>? = null
+
+  internal val isShortcutsInitialized: Boolean
+    get() = actionIdToShortcuts.isInitialized()
+
+
+  internal val actionIdToShortcuts = SynchronizedClearableLazy<MutableMap<String, List<Shortcut>>> {
     if (initMap != null) {
       return@SynchronizedClearableLazy initMap!!
     }
-    initMap = ConcurrentHashMap()
-    val shortcutsMap = initMap!!
+    synchronized(shortcutsLock) {
+      if (initMap != null) {
+        return@SynchronizedClearableLazy initMap!!
+      }
+      initMap = ConcurrentHashMap()
+      val shortcutsMap = initMap!!
+      try {
+        val actionManager = ActionManagerEx.getInstanceEx()
+        val operationsVersion = if (actionManager is ActionManagerImpl) actionManager.getKeymapOperationsVersion() else -1L
+        if (dataHolder == null) {
+          logger<KeymapImpl>().info("Data Holder is null!!!!", Throwable())
+        }
 
-    val actionManager = ActionManagerEx.getInstanceEx()
-    if (dataHolder == null) {
-      logger<KeymapImpl>().info("Data Holder is null!!!!", Throwable())
-    }
+        dataHolder?.let {
+          dataHolder = null
+          if (!canModify) {
+            bundledDataHolder = it
+          }
+          readExternal(keymapElement = it.read(),
+                       actionBinding = { id -> actionManager.getActionBinding(id) },
+                       actionIdToShortcuts = shortcutsMap)
+        }
 
-    dataHolder?.let {
-      dataHolder = null
-      readExternal(keymapElement = it.read(),
-                   actionBinding = { id -> actionManager.getActionBinding(id) },
-                   actionIdToShortcuts = shortcutsMap)
+        // only after pendingInit we can use the name (it is set by readExternal)
+        if (actionManager is ActionManagerImpl) {
+          doInitShortcuts(operations = actionManager.getKeymapPendingOperations(name),
+                          actionIdToShortcuts = shortcutsMap,
+                          actionBinding = { actionManager.getActionBinding(it) },
+                          operationsProvider = actionManager::getKeymapPendingOperations)
+        }
+        initOperationsVersion = operationsVersion
+        initializedShortcutsMap = shortcutsMap
+        shortcutsMap
+      }
+      finally {
+        initMap = null
+      }
     }
-
-    // only after pendingInit we can use the name (it is set by readExternal)
-    if (actionManager is ActionManagerImpl) {
-      doInitShortcuts(operations = actionManager.getKeymapPendingOperations(name),
-                      actionIdToShortcuts = shortcutsMap,
-                      actionBinding = { actionManager.getActionBinding(it) })
-    }
-    initMap = null
-    shortcutsMap
   }
 
   private val keymapManager by lazy { KeymapManagerEx.getInstanceEx()!! }
@@ -255,15 +286,19 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
                            actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
                            actionBinding: (String) -> String?) {
     doAddShortcut(actionBinding = actionBinding, actionId = actionId, actionIdToShortcuts = actionIdToShortcuts, shortcut = shortcut)
+    updatePreTakeShortcutsOnAdd(actionId = actionId,
+                                shortcut = shortcut,
+                                actionIdToShortcuts = actionIdToShortcuts,
+                                actionBinding = actionBinding)
 
     cleanShortcutsCache()
     fireShortcutChanged(actionIds = java.util.List.of(actionId), fromSettings = fromSettings)
   }
 
-  private fun doAddShortcut(actionBinding: (String) -> String?,
-                        actionId: String,
-                        actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
-                        shortcut: Shortcut) {
+  internal fun doAddShortcut(actionBinding: (String) -> String?,
+                             actionId: String,
+                             actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
+                             shortcut: Shortcut) {
     val boundShortcuts = actionBinding(actionId)?.let { actionIdToShortcuts.get(it) }
     actionIdToShortcuts.compute(actionId) { id, list ->
       var result = list ?: boundShortcuts ?: getParentShortcuts(id, actionBinding)
@@ -283,7 +318,7 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
     }
   }
 
-  private fun cleanShortcutsCache() {
+  internal fun cleanShortcutsCache() {
     keystrokeToActionIds = java.util.Map.of()
     mouseShortcutToActionIds = java.util.Map.of()
     gestureToActionIds = java.util.Map.of()
@@ -291,17 +326,22 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
   }
 
   final override fun removeAllActionShortcuts(actionId: String) {
+    val actionIdToShortcuts = actionIdToShortcuts.value
+    val actionBinding = ActionManagerEx.getInstanceEx()::getActionBinding
     removeAllActionShortcuts(actionId = actionId,
-                             actionIdToShortcuts = actionIdToShortcuts.value,
-                             actionBinding = ActionManagerEx.getInstanceEx()::getActionBinding)
+                             actionIdToShortcuts = actionIdToShortcuts,
+                             actionBinding = actionBinding)
+    updatePreTakeShortcutsOnRemoveAll(actionId = actionId,
+                                      actionIdToShortcuts = actionIdToShortcuts,
+                                      actionBinding = actionBinding)
 
     cleanShortcutsCache()
     fireShortcutChanged(actionIds = java.util.List.of(actionId), fromSettings = false)
   }
 
-  private fun removeAllActionShortcuts(actionId: String,
-                                       actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
-                                       actionBinding: (String) -> String?) {
+  internal fun removeAllActionShortcuts(actionId: String,
+                                        actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
+                                        actionBinding: (String) -> String?) {
     for (shortcut in getShortcutList(actionId = actionId, actionIdToShortcuts = actionIdToShortcuts, actionBinding = actionBinding)) {
       doRemoveShortcut(actionBinding = actionBinding,
                        actionId = actionId,
@@ -318,41 +358,40 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
                    actionBinding = ActionManagerEx.getInstanceEx()::getActionBinding)
   }
 
-  internal fun initShortcuts(operations: List<KeymapShortcutOperation>, actionBinding: (String) -> String?) {
-    doInitShortcuts(operations = operations, actionIdToShortcuts = actionIdToShortcuts.value, actionBinding = actionBinding)
+  internal fun initShortcuts(
+    operations: List<KeymapShortcutOperation>,
+    actionBinding: (String) -> String?,
+    operationsProvider: (String) -> List<KeymapShortcutOperation> = { if (it == name) operations else java.util.List.of() },
+  ) {
+    doInitShortcuts(operations = operations,
+                    actionIdToShortcuts = actionIdToShortcuts.value,
+                    actionBinding = actionBinding,
+                    operationsProvider = operationsProvider)
   }
 
-  private fun doInitShortcuts(operations: List<KeymapShortcutOperation>,
-                              actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
-                              actionBinding: (String) -> String?) {
+  internal fun applyBaseShortcutOperations(operations: List<KeymapShortcutOperation>, actionBinding: (String) -> String?) {
     val changedShortcuts = mutableListOf<String>()
-    for (operation in operations) {
-      when (operation) {
-        is RemoveShortcutOperation -> {
-          doRemoveShortcut(actionId = operation.actionId,
-                           toDelete = operation.shortcut,
-                           actionIdToShortcuts = actionIdToShortcuts,
-                           actionBinding = actionBinding)
-          changedShortcuts.add(operation.actionId)
-        }
-        is RemoveAllShortcutsOperation -> {
-          removeAllActionShortcuts(actionId = operation.actionId, actionIdToShortcuts = actionIdToShortcuts, actionBinding = actionBinding)
-          changedShortcuts.add(operation.actionId)
-        }
-        is AddShortcutOperation -> {
-          doAddShortcut(actionId = operation.actionId,
-                        shortcut = operation.shortcut,
-                        actionIdToShortcuts = actionIdToShortcuts,
-                        actionBinding = actionBinding)
-          changedShortcuts.add(operation.actionId)
-        }
-      }
-    }
-
+    applyBaseOperations(operations = operations,
+                        actionIdToShortcuts = actionIdToShortcuts.value,
+                        actionBinding = actionBinding,
+                        changedShortcuts = changedShortcuts,
+                        preTakeOverrides = null)
     cleanShortcutsCache()
     if (changedShortcuts.isNotEmpty()) {
       fireShortcutChanged(actionIds = changedShortcuts, fromSettings = false)
     }
+  }
+
+  internal fun applyDynamicBundledShortcutChange(
+    addedOperations: List<KeymapShortcutOperation>,
+    removedOperations: List<KeymapShortcutOperation>,
+    targetVersion: Long,
+    actionManager: ActionManagerImpl,
+  ) {
+    applyDynamicBundledShortcutChangeImpl(addedOperations = addedOperations,
+                                          removedOperations = removedOperations,
+                                          targetVersion = targetVersion,
+                                          actionManager = actionManager)
   }
 
   @JvmName("removeShortcutFromSettings")
@@ -370,15 +409,19 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
                              actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
                              actionBinding: (String) -> String?) {
     doRemoveShortcut(actionBinding = actionBinding, actionId = actionId, actionIdToShortcuts = actionIdToShortcuts, toDelete = toDelete)
+    updatePreTakeShortcutsOnRemove(actionId = actionId,
+                                   toDelete = toDelete,
+                                   actionIdToShortcuts = actionIdToShortcuts,
+                                   actionBinding = actionBinding)
 
     cleanShortcutsCache()
     fireShortcutChanged(actionIds = java.util.List.of(actionId), fromSettings = fromSettings)
   }
 
-  private fun doRemoveShortcut(actionBinding: (String) -> String?,
-                               actionId: String,
-                               actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
-                               toDelete: Shortcut) {
+  internal fun doRemoveShortcut(actionBinding: (String) -> String?,
+                                actionId: String,
+                                actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
+                                toDelete: Shortcut) {
     val fromBinding = actionBinding(actionId)?.let { actionIdToShortcuts.get(it) }
     actionIdToShortcuts.compute(actionId) { id, list ->
       when {
@@ -396,7 +439,7 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
     }
   }
 
-  private fun areShortcutsEqualToParent(shortcuts: List<Shortcut>, actionId: String, actionBinding: (String) -> String?): Boolean {
+  internal fun areShortcutsEqualToParent(shortcuts: List<Shortcut>, actionId: String, actionBinding: (String) -> String?): Boolean {
     if (parent == null) {
       return false
     }
@@ -582,9 +625,9 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
     return if (result.isEmpty()) Shortcut.EMPTY_ARRAY else result.toTypedArray()
   }
 
-  private fun getShortcutList(actionId: String?,
-                              actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
-                              actionBinding: (String) -> String?): List<Shortcut> {
+  internal fun getShortcutList(actionId: String?,
+                               actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
+                               actionBinding: (String) -> String?): List<Shortcut> {
     if (actionId == null) {
       return java.util.List.of()
     }
@@ -632,7 +675,29 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
     }
 
     val actionIds = HashSet<String>()
+    readActionEntries(keymapElement = keymapElement, actionIdToShortcuts = actionIdToShortcuts, actionIds = actionIds, onlyActionIds = null)
 
+    try {
+      ActionsCollectorImpl.onActionsLoadedFromKeymapXml(this, actionIds)
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      logger<KeymapImpl>().error("Failed to process onActionsLoadedFromKeymapXml $name", e)
+    }
+    cleanShortcutsCache()
+  }
+
+  /**
+   * Reads the `action` entries of [keymapElement] into [actionIdToShortcuts].
+   * Reads only the entries of [onlyActionIds] when it is not null.
+   * Has no other side effect.
+   */
+  internal fun readActionEntries(
+    keymapElement: Element,
+    actionIdToShortcuts: MutableMap<String, List<Shortcut>>,
+    actionIds: MutableSet<String>?,
+    onlyActionIds: Set<String>?,
+  ) {
     val skipInserts = KeymapSchemeManager.FILTER.test(this)
                       && SystemInfo.isMac
                       && (ApplicationManager.getApplication() == null || !ApplicationManager.getApplication().isUnitTestMode)
@@ -644,7 +709,10 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
 
       val id = actionElement.getAttributeValue(ID_ATTRIBUTE)
                ?: throw InvalidDataException("Attribute 'id' cannot be null; Keymap's name=$name")
-      actionIds.add(id)
+      if (onlyActionIds != null && id !in onlyActionIds) {
+        continue
+      }
+      actionIds?.add(id)
       val shortcuts = ArrayList<Shortcut>()
       for (shortcutElement in actionElement.children) {
         when (shortcutElement.name) {
@@ -708,15 +776,12 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
       // (an empty element means that an action overrides a parent one to clear shortcuts)
       actionIdToShortcuts.put(id, java.util.List.copyOf(shortcuts))
     }
+  }
 
-    try {
-      ActionsCollectorImpl.onActionsLoadedFromKeymapXml(this, actionIds)
-    }
-    catch (e: Throwable) {
-      rethrowControlFlowException(e)
-      logger<KeymapImpl>().error("Failed to process onActionsLoadedFromKeymapXml $name", e)
-    }
-    cleanShortcutsCache()
+  /**
+   * Adds the shortcuts that a subclass puts into the map after the XML read, without any event.
+   */
+  internal open fun addImplicitShortcuts(actionIdToShortcuts: MutableMap<String, List<Shortcut>>, actionBinding: (String) -> String?) {
   }
 
   protected open fun findParentScheme(parentSchemeName: String): Keymap? = keymapManager.schemeManager.findSchemeByName(parentSchemeName)
@@ -776,6 +841,9 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
 
   fun clearOwnActionsIds() {
     actionIdToShortcuts.valueIfInitialized?.clear()
+    synchronized(shortcutsLock) {
+      preTakeOwnShortcuts = null
+    }
     cleanShortcutsCache()
   }
 
@@ -783,6 +851,7 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
 
   fun clearOwnActionsId(actionId: String) {
     actionIdToShortcuts.value.remove(actionId)
+    clearPreTakeOwnShortcuts(actionId)
     cleanShortcutsCache()
   }
 
@@ -839,7 +908,9 @@ open class KeymapImpl @JvmOverloads constructor(@field:Volatile private var data
 
   protected open fun convertShortcut(shortcut: Shortcut): Shortcut = shortcut
 
-  private fun fireShortcutChanged(actionIds: List<String>, fromSettings: Boolean) {
+  internal fun convertShortcutInternal(shortcut: Shortcut): Shortcut = convertShortcut(shortcut)
+
+  internal fun fireShortcutChanged(actionIds: List<String>, fromSettings: Boolean) {
     ApplicationManager.getApplication().messageBus.syncPublisher(KeymapManagerListener.TOPIC)
       .shortcutsChanged(this, actionIds, fromSettings)
   }
@@ -864,7 +935,7 @@ private fun sortInRegistrationOrder(ids: MutableList<String>) {
 }
 
 // compare two lists in any order
-private fun areShortcutsEqual(shortcuts1: List<Shortcut>, shortcuts2: List<Shortcut>): Boolean {
+internal fun areShortcutsEqual(shortcuts1: List<Shortcut>, shortcuts2: List<Shortcut>): Boolean {
   if (shortcuts1.size != shortcuts2.size) {
     return false
   }

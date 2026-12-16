@@ -1243,6 +1243,14 @@ elements:
                               description: |
                                 Removes all keyboard and mouse shortcuts from the specified action before adding
                                 the specified shortcut.
+                          - attribute:
+                              name: take-from
+                              requirement:
+                                required: no
+                              description: |
+                                Specifies the action ID that loses the specified shortcut in bundled keymaps
+                                when this action holds it.
+                                Ignored when `remove="true"` is set.
                         examples:
                           - |
                             Add the first and second keystrokes to all keymaps:
@@ -1310,6 +1318,14 @@ elements:
                               description: |
                                 Removes all keyboard and mouse shortcuts from the specified action before adding
                                 the specified shortcut.
+                          - attribute:
+                              name: take-from
+                              requirement:
+                                required: no
+                              description: |
+                                Specifies the action ID that loses the specified shortcut in bundled keymaps
+                                when this action holds it.
+                                Ignored when `remove="true"` is set.
                         examples:
                           - |
                             Add the shortcut to all keymaps:

@@ -15,6 +15,8 @@ import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
 import java.awt.event.MouseEvent
 
+private val IMPLICIT_GOTO_DECLARATION_SHORTCUT = MouseShortcut(MouseEvent.BUTTON2, 0, 1)
+
 @ApiStatus.Internal
 open class DefaultKeymapImpl(dataHolder: SchemeDataHolder<KeymapImpl>,
                              private val defaultKeymapManager: DefaultKeymap,
@@ -34,13 +36,26 @@ open class DefaultKeymapImpl(dataHolder: SchemeDataHolder<KeymapImpl>,
                             actionBinding: (String) -> String?) {
     super.readExternal(keymapElement = keymapElement, actionIdToShortcuts = actionIdToShortcuts, actionBinding = actionBinding)
 
-    if (KeymapManager.DEFAULT_IDEA_KEYMAP == name && (SystemInfoRt.isWindows || SystemInfoRt.isMac)) {
+    if (hasImplicitShortcuts()) {
       addShortcut(actionId = IdeActions.ACTION_GOTO_DECLARATION,
-                  shortcut = MouseShortcut(MouseEvent.BUTTON2, 0, 1),
+                  shortcut = IMPLICIT_GOTO_DECLARATION_SHORTCUT,
                   actionIdToShortcuts = actionIdToShortcuts,
                   fromSettings = false,
                   actionBinding = actionBinding)
     }
+  }
+
+  override fun addImplicitShortcuts(actionIdToShortcuts: MutableMap<String, List<Shortcut>>, actionBinding: (String) -> String?) {
+    if (hasImplicitShortcuts()) {
+      doAddShortcut(actionBinding = actionBinding,
+                    actionId = IdeActions.ACTION_GOTO_DECLARATION,
+                    actionIdToShortcuts = actionIdToShortcuts,
+                    shortcut = IMPLICIT_GOTO_DECLARATION_SHORTCUT)
+    }
+  }
+
+  private fun hasImplicitShortcuts(): Boolean {
+    return KeymapManager.DEFAULT_IDEA_KEYMAP == name && (SystemInfoRt.isWindows || SystemInfoRt.isMac)
   }
 
   // default keymap can have parent only in the defaultKeymapManager

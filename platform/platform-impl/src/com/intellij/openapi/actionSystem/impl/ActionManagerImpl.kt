@@ -54,11 +54,13 @@ import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.editor.EditorThreading
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.keymap.KeymapManager
+import com.intellij.openapi.keymap.ex.KeymapManagerEx
 import com.intellij.openapi.keymap.impl.KeymapImpl
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.IndexNotReadyException
@@ -101,6 +103,8 @@ import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.TestOnly
 import java.awt.Component
 import java.awt.event.InputEvent
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import java.util.function.Function
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
@@ -125,7 +129,9 @@ open class ActionManagerImpl protected constructor(private val coroutineScope: C
   private var lastTimeEditorWasTypedIn: Long = 0
   private val actionPostInitRegistrar: PostInitActionRegistrar
 
-  private val keymapToOperations: Map<String, List<KeymapShortcutOperation>>
+  private val keymapToOperations: ConcurrentHashMap<String, List<KeymapShortcutOperation>>
+  private val keymapOperationsLock = Any()
+  private val keymapOperationsVersion = AtomicLong(0)
 
   private val pluginRegistrar = ActionPluginRegistrar()
 
@@ -150,7 +156,7 @@ open class ActionManagerImpl protected constructor(private val coroutineScope: C
       CustomActionsSchema.getInstanceAsync().incrementModificationStamp()
     }
 
-    this.keymapToOperations = keymapToOperations
+    this.keymapToOperations = ConcurrentHashMap(keymapToOperations)
 
     val heavyTasks = preInitRegistration(
       idToAction = idToAction,
@@ -230,14 +236,57 @@ open class ActionManagerImpl protected constructor(private val coroutineScope: C
 
   // for dynamic plugins
   internal fun registerActions(descriptors: Sequence<IdeaPluginDescriptorImpl>) {
-    val keymapToOperations = HashMap<String, MutableList<KeymapShortcutOperation>>()
-    doRegisterActions(descriptors = descriptors, keymapToOperations = keymapToOperations, actionRegistrar = actionPostInitRegistrar)
-    if (keymapToOperations.isNotEmpty()) {
-      val keymapManager = service<KeymapManager>()
-      for ((keymapName, operations) in keymapToOperations) {
-        val keymap = keymapManager.getKeymap(keymapName) as KeymapImpl? ?: continue
-        keymap.initShortcuts(operations = operations, actionBinding = actionPostInitRegistrar::getActionBinding)
+    val newOperationsByKeymap = HashMap<String, MutableList<KeymapShortcutOperation>>()
+    doRegisterActions(descriptors = descriptors,
+                      keymapToOperations = newOperationsByKeymap,
+                      actionRegistrar = actionPostInitRegistrar)
+    if (newOperationsByKeymap.isEmpty()) {
+      return
+    }
+
+    val targetVersion = synchronized(keymapOperationsLock) {
+      for ((keymapName, operations) in newOperationsByKeymap) {
+        keymapToOperations.compute(keymapName) { _, existing ->
+          if (existing == null) operations else existing + operations
+        }
       }
+      keymapOperationsVersion.incrementAndGet()
+    }
+
+    refreshKeymapsAfterDynamicChange(
+      addedOperationsByKeymap = newOperationsByKeymap,
+      removedOperationsByKeymap = emptyMap(),
+      targetVersion = targetVersion,
+    )
+  }
+
+  private fun refreshKeymapsAfterDynamicChange(
+    addedOperationsByKeymap: Map<String, List<KeymapShortcutOperation>>,
+    removedOperationsByKeymap: Map<String, List<KeymapShortcutOperation>>,
+    targetVersion: Long,
+  ) {
+    val keymapManager = serviceIfCreated<KeymapManager>() ?: return
+    val actionBinding = actionPostInitRegistrar::getActionBinding
+    for ((keymapName, operations) in addedOperationsByKeymap) {
+      val keymap = keymapManager.getKeymap(keymapName) as KeymapImpl? ?: continue
+      if (keymap.canModify && keymap.isShortcutsInitialized) {
+        keymap.applyBaseShortcutOperations(operations = operations, actionBinding = actionBinding)
+      }
+    }
+
+    val allKeymaps = (keymapManager as? KeymapManagerEx)?.allKeymaps ?: return
+    val bundledKeymaps = allKeymaps
+      .asSequence()
+      .filterIsInstance<KeymapImpl>()
+      .filter { !it.canModify }
+      .toList()
+    for (keymap in sortKeymapsParentsFirst(bundledKeymaps)) {
+      keymap.applyDynamicBundledShortcutChange(
+        addedOperations = addedOperationsByKeymap.get(keymap.name).orEmpty(),
+        removedOperations = removedOperationsByKeymap.get(keymap.name).orEmpty(),
+        targetVersion = targetVersion,
+        actionManager = this,
+      )
     }
   }
 
@@ -252,6 +301,8 @@ open class ActionManagerImpl protected constructor(private val coroutineScope: C
                                     actionRegistrar = actionRegistrar,
                                     prelude = prelude)
   }
+
+  internal fun getKeymapOperationsVersion(): Long = keymapOperationsVersion.get()
 
   internal fun getKeymapPendingOperations(keymapName: String): List<KeymapShortcutOperation> {
     @Suppress("RemoveRedundantQualifierName")
@@ -397,11 +448,30 @@ open class ActionManagerImpl protected constructor(private val coroutineScope: C
   fun groupIds(actionId: String): List<String> = actionPostInitRegistrar.groupIds(actionId)
 
   fun unloadActions(module: IdeaPluginDescriptorImpl) {
+    val removedOperationsByKeymap = HashMap<String, MutableList<KeymapShortcutOperation>>()
     pluginRegistrar.unloadActions(
       module = module,
       actionRegistrar = actionPostInitRegistrar,
       unregisterAction = { actionId -> unregisterAction(actionId) },
       replaceAction = { actionId, action -> replaceAction(actionId, action) },
+      removedKeymapOperations = removedOperationsByKeymap,
+    )
+    if (removedOperationsByKeymap.isEmpty()) {
+      return
+    }
+
+    val targetVersion = synchronized(keymapOperationsLock) {
+      for ((keymapName, removedOps) in removedOperationsByKeymap) {
+        keymapToOperations.computeIfPresent(keymapName) { _, existing ->
+          removeKeymapOperations(existing, removedOps).ifEmpty { null }
+        }
+      }
+      keymapOperationsVersion.incrementAndGet()
+    }
+    refreshKeymapsAfterDynamicChange(
+      addedOperationsByKeymap = emptyMap(),
+      removedOperationsByKeymap = removedOperationsByKeymap,
+      targetVersion = targetVersion,
     )
   }
 
@@ -812,5 +882,38 @@ open class ActionManagerImpl protected constructor(private val coroutineScope: C
         runListenerAction(listener)
       }
     }
+  }
+}
+
+private fun removeKeymapOperations(
+  existing: List<KeymapShortcutOperation>,
+  toRemove: List<KeymapShortcutOperation>,
+): List<KeymapShortcutOperation> {
+  val remainingToRemove = ArrayList(toRemove)
+  val result = ArrayList<KeymapShortcutOperation>(existing.size)
+  for (operation in existing) {
+    val index = remainingToRemove.indexOf(operation)
+    if (index >= 0) {
+      remainingToRemove.removeAt(index)
+    }
+    else {
+      result.add(operation)
+    }
+  }
+  return result
+}
+
+private fun sortKeymapsParentsFirst(keymaps: List<KeymapImpl>): List<KeymapImpl> {
+  if (keymaps.size <= 1) {
+    return keymaps
+  }
+  return keymaps.sortedBy { keymap ->
+    var depth = 0
+    var current = keymap.parent
+    while (current != null && depth < 100) {
+      depth++
+      current = current.parent
+    }
+    depth
   }
 }

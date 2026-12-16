@@ -58,12 +58,14 @@ internal class ActionPluginRegistrar {
     actionRegistrar: PostInitActionRegistrar,
     unregisterAction: (String) -> Unit,
     replaceAction: (String, AnAction) -> Unit,
+    removedKeymapOperations: MutableMap<String, MutableList<KeymapShortcutOperation>>,
   ) {
     unloadActionsImpl(state = state,
                       module = module,
                       actionRegistrar = actionRegistrar,
                       unregisterAction = unregisterAction,
-                      replaceAction = replaceAction)
+                      replaceAction = replaceAction,
+                      removedKeymapOperations = removedKeymapOperations)
   }
 }
 
@@ -1008,14 +1010,15 @@ private fun unloadActionsImpl(
   actionRegistrar: PostInitActionRegistrar,
   unregisterAction: (String) -> Unit,
   replaceAction: (String, AnAction) -> Unit,
+  removedKeymapOperations: MutableMap<String, MutableList<KeymapShortcutOperation>>,
 ) {
   val descriptors = module.actions
   for (i in descriptors.indices.reversed()) {
     val descriptor = descriptors[i]
     val element = descriptor.element
     when (descriptor.name) {
-      ActionElementName.action -> unloadActionElement(element, module, state, actionRegistrar, unregisterAction, replaceAction)
-      ActionElementName.group -> unloadGroupElement(element, module, state, actionRegistrar, unregisterAction, replaceAction)
+      ActionElementName.action -> unloadActionElement(element, module, state, actionRegistrar, unregisterAction, replaceAction, removedKeymapOperations)
+      ActionElementName.group -> unloadGroupElement(element, module, state, actionRegistrar, unregisterAction, replaceAction, removedKeymapOperations)
       ActionElementName.reference -> {
         val actionId = getReferenceActionId(element)
         // the reversed walk unregisters an action of this module, and removes it from its groups, before an earlier reference to it
@@ -1050,25 +1053,28 @@ private fun unloadGroupElement(
   actionRegistrar: PostInitActionRegistrar,
   unregisterAction: (String) -> Unit,
   replaceAction: (String, AnAction) -> Unit,
+  removedKeymapOperations: MutableMap<String, MutableList<KeymapShortcutOperation>>,
 ) {
   val id = element.attributes.get(ID_ATTR_NAME) ?: state.removeAnonymousGroupId(element)
   for (groupChild in element.children) {
     if (groupChild.name == ACTION_ELEMENT_NAME) {
-      unloadActionElement(groupChild, module, state, actionRegistrar, unregisterAction, replaceAction)
+      unloadActionElement(groupChild, module, state, actionRegistrar, unregisterAction, replaceAction, removedKeymapOperations)
     }
     else if (groupChild.name == GROUP_ELEMENT_NAME) {
-      unloadGroupElement(groupChild, module, state, actionRegistrar, unregisterAction, replaceAction)
+      unloadGroupElement(groupChild, module, state, actionRegistrar, unregisterAction, replaceAction, removedKeymapOperations)
     }
   }
   // an internal group that was skipped at load has no id to unregister
   if (id != null) {
-    unregisterOrRestoreBaseAction(id = id,
-                                  element = element,
-                                  module = module,
-                                  state = state,
-                                  actionRegistrar = actionRegistrar,
-                                  unregisterAction = unregisterAction,
-                                  replaceAction = replaceAction)
+    if (unregisterOrRestoreBaseAction(id = id,
+                                      element = element,
+                                      module = module,
+                                      state = state,
+                                      actionRegistrar = actionRegistrar,
+                                      unregisterAction = unregisterAction,
+                                      replaceAction = replaceAction)) {
+      collectShortcutOperations(element = element, actionId = id, module = module, keymapToOperations = removedKeymapOperations)
+    }
   }
 }
 
@@ -1079,14 +1085,45 @@ private fun unloadActionElement(
   actionRegistrar: PostInitActionRegistrar,
   unregisterAction: (String) -> Unit,
   replaceAction: (String, AnAction) -> Unit,
+  removedKeymapOperations: MutableMap<String, MutableList<KeymapShortcutOperation>>,
 ) {
-  unregisterOrRestoreBaseAction(id = obtainActionId(element = element, className = element.attributes.get(CLASS_ATTR_NAME)),
-                                element = element,
-                                module = module,
-                                state = state,
-                                actionRegistrar = actionRegistrar,
-                                unregisterAction = unregisterAction,
-                                replaceAction = replaceAction)
+  val id = obtainActionId(element = element, className = element.attributes.get(CLASS_ATTR_NAME))
+  if (unregisterOrRestoreBaseAction(id = id,
+                                    element = element,
+                                    module = module,
+                                    state = state,
+                                    actionRegistrar = actionRegistrar,
+                                    unregisterAction = unregisterAction,
+                                    replaceAction = replaceAction)) {
+    collectShortcutOperations(element = element, actionId = id, module = module, keymapToOperations = removedKeymapOperations)
+  }
+}
+
+private fun collectShortcutOperations(
+  element: XmlElement,
+  actionId: String,
+  module: IdeaPluginDescriptorImpl,
+  keymapToOperations: MutableMap<String, MutableList<KeymapShortcutOperation>>,
+) {
+  for (child in element.children) {
+    when (child.name) {
+      "keyboard-shortcut" -> processKeyboardShortcutNode(element = child,
+                                                         actionId = actionId,
+                                                         module = module,
+                                                         keymapToOperations = keymapToOperations,
+                                                         reportErrors = false)
+      "keyboard-gesture-shortcut" -> processKeyboardGestureShortcutNode(element = child,
+                                                                        actionId = actionId,
+                                                                        module = module,
+                                                                        keymapToOperations = keymapToOperations,
+                                                                        reportErrors = false)
+      "mouse-shortcut" -> processMouseShortcutNode(element = child,
+                                                   actionId = actionId,
+                                                   module = module,
+                                                   keymapToOperations = keymapToOperations,
+                                                   reportErrors = false)
+    }
+  }
 }
 
 /**
@@ -1103,27 +1140,27 @@ private fun unregisterOrRestoreBaseAction(
   actionRegistrar: PostInitActionRegistrar,
   unregisterAction: (String) -> Unit,
   replaceAction: (String, AnAction) -> Unit,
-) {
+): Boolean {
   if (!element.attributes.get(OVERRIDES_ATTR_NAME).toBoolean()) {
     unregisterAction(id)
-    return
+    return !state.wasInternalActionSkipped(id) && !actionRegistrar.state.isActionProhibited(id)
   }
   // a skipped or failed override registered nothing, so the base action keeps the id
   if (!state.removeAppliedOverride(element)) {
-    return
+    return false
   }
 
   val override = actionRegistrar.getAction(id)
   if (override == null) {
     // something else removed the override, for example the unload of the base action; nothing comes back
     actionRegistrar.state.removeBaseAction(id)
-    return
+    return true
   }
   val baseAction = actionRegistrar.state.getBaseAction(id)
   if (baseAction == null) {
     reportActionManagerError(module, "cannot restore the base action of '$id' because it is missing; the override is unregistered")
     unregisterAction(id)
-    return
+    return true
   }
 
   removeFromAddToGroupTargets(id = id, action = override, element = element, actionRegistrar = actionRegistrar)
@@ -1133,6 +1170,7 @@ private fun unregisterOrRestoreBaseAction(
   if (baseAction is DefaultActionGroup) {
     addChildGroupMappings(group = baseAction, groupId = id, state = actionRegistrar.state)
   }
+  return true
 }
 
 // the restore puts the base action into each group of the override, so the override first leaves the groups that only this element added

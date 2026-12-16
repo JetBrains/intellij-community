@@ -2,11 +2,14 @@
 package org.jetbrains.idea.devkit.dom;
 
 import com.intellij.spellchecker.xml.NoSpellchecking;
+import com.intellij.util.xml.Attribute;
 import com.intellij.util.xml.Convert;
 import com.intellij.util.xml.DomElement;
 import com.intellij.util.xml.GenericAttributeValue;
+import com.intellij.util.xml.Referencing;
 import com.intellij.util.xml.Required;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.idea.devkit.dom.impl.ActionOrGroupReferencingConverter;
 import org.jetbrains.idea.devkit.dom.impl.KeymapConverter;
 import org.jetbrains.idea.devkit.dom.keymap.KeymapXmlRootElement;
 
@@ -31,4 +34,9 @@ public interface KeyboardShortcut extends DomElement {
 
   @NotNull
   GenericAttributeValue<Boolean> getReplaceAll();
+
+  @NotNull
+  @Attribute("take-from")
+  @Referencing(ActionOrGroupReferencingConverter.OnlyActions.class)
+  GenericAttributeValue<String> getTakeFrom();
 }

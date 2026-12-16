@@ -3,10 +3,13 @@ package org.jetbrains.idea.devkit.dom
 
 import com.intellij.openapi.actionSystem.KeyboardGestureAction
 import com.intellij.spellchecker.xml.NoSpellchecking
+import com.intellij.util.xml.Attribute
 import com.intellij.util.xml.Convert
 import com.intellij.util.xml.DomElement
 import com.intellij.util.xml.GenericAttributeValue
+import com.intellij.util.xml.Referencing
 import com.intellij.util.xml.Required
+import org.jetbrains.idea.devkit.dom.impl.ActionOrGroupReferencingConverter
 import org.jetbrains.idea.devkit.dom.impl.KeymapConverter
 import org.jetbrains.idea.devkit.dom.keymap.KeymapXmlRootElement
 
@@ -25,4 +28,8 @@ interface KeyboardGestureShortcut : DomElement {
   val remove: GenericAttributeValue<Boolean>
 
   val replaceAll: GenericAttributeValue<Boolean>
+
+  @get:Attribute("take-from")
+  @get:Referencing(ActionOrGroupReferencingConverter.OnlyActions::class)
+  val takeFrom: GenericAttributeValue<String>
 }
