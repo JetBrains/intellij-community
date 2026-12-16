@@ -19,6 +19,8 @@ each configured target, and the component differs for each mode. So a consumer t
 """
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
+load("@rules_java//java:defs.bzl", "JavaInfo")
+load("@rules_jvm//:jvm.bzl", _ResourceGroupInfo = "ResourceGroupInfo")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load(":content_module_jar.bzl", "declare_spans", "merge_order_jars", "module_output_jar", "pack_jar")
 load(":dist_plugin_descriptor.bzl", "DistPublishStampsInfo", "dist_neutral_product_transition")
@@ -70,29 +72,117 @@ def _is_provided_wrapper(ctx):
     """
     return ctx.rule.kind == "_rule" and hasattr(ctx.rule.attr, "_empty_jar")
 
+RuntimeModuleFactsInfo = provider(
+    doc = """The runtime module facts of one module or library target, read from its configured rule.
+
+The runtime module repository of a distribution takes the facts of its modules from this provider, see
+`runtime-layout`. A module states its dependencies, a library its jars.""",
+    fields = {
+        "module": "The module name, from `KtJvmInfo.module_name`. Empty for a library.",
+        "label": "The label of the target, as `str(Label)` gives it.",
+        "content_module": "Whether a resource root of the module holds `<module>.xml`, the descriptor of a content module.",
+        "test_only": "Whether the module target is `testonly`.",
+        "dependencies": """tuple of dict: the dependencies of a module in the order `deps`, `runtime_deps`, `exports`,
+        each once. `{"module": <name>}` with `"contentModule": True` for a content module, or `{"library": <label>}`.
+        A PROVIDED dependency is absent, as the run time does not load it.""",
+        "jars": "tuple of string: the file names of the runtime jars of a library.",
+    },
+)
+
+# The attributes of a module whose order is the order of its dependencies.
+_FACTS_DEPENDENCY_ATTRS = ["deps", "runtime_deps", "exports"]
+
+def _has_root_file(files, strip_prefix, name):
+    """Whether one of `files` lies at `name` under the directory `strip_prefix`."""
+    if strip_prefix == None:
+        return False
+    for file in files:
+        if file.basename == name and file.path == strip_prefix.path + "/" + name:
+            return True
+    return False
+
+def _is_content_module(ctx, module_name):
+    """Whether a resource root of the module holds `<module_name>.xml`.
+
+    The roots are the `resources` under `strip_prefix` and each `resource_jars` group under its own `strip_prefix`, as
+    the JPS backend of `jvm_library` states them.
+    """
+    name = module_name + ".xml"
+    if _has_root_file(getattr(ctx.rule.files, "resources", []), getattr(ctx.rule.file, "strip_prefix", None), name):
+        return True
+    for group in _targets(getattr(ctx.rule.attr, "resource_jars", None)):
+        if _ResourceGroupInfo in group and _has_root_file(group[_ResourceGroupInfo].files, group[_ResourceGroupInfo].strip_prefix, name):
+            return True
+    return False
+
+def _module_facts(target, ctx, module_name):
+    dependencies = []
+    seen = {}
+    for attribute in _FACTS_DEPENDENCY_ATTRS:
+        for dependency in _targets(getattr(ctx.rule.attr, attribute, None)):
+            if RuntimeModuleFactsInfo not in dependency:
+                continue
+            facts = dependency[RuntimeModuleFactsInfo]
+            if facts.module:
+                key = "m:" + facts.module
+                entry = {"module": facts.module, "contentModule": True} if facts.content_module else {"module": facts.module}
+            else:
+                key = "l:" + facts.label
+                entry = {"library": facts.label}
+            if key not in seen:
+                seen[key] = True
+                dependencies.append(entry)
+    return RuntimeModuleFactsInfo(
+        module = module_name,
+        label = str(target.label),
+        content_module = _is_content_module(ctx, module_name),
+        test_only = bool(getattr(ctx.rule.attr, "testonly", False)),
+        dependencies = tuple(dependencies),
+        jars = (),
+    )
+
+def _runtime_module_facts(target, ctx, module_name):
+    """The `RuntimeModuleFactsInfo` of a target, or None for a target that is neither a module nor a library."""
+    if module_name:
+        return _module_facts(target, ctx, module_name)
+    if ctx.rule.kind == "ij_plugin_module":
+        module = getattr(ctx.rule.attr, "module", None)
+        return module[RuntimeModuleFactsInfo] if type(module) == "Target" and RuntimeModuleFactsInfo in module else None
+    if JavaInfo not in target:
+        return None
+    return RuntimeModuleFactsInfo(
+        module = "",
+        label = str(target.label),
+        content_module = False,
+        test_only = False,
+        dependencies = (),
+        jars = tuple([jar.basename for jar in target[JavaInfo].transitive_runtime_jars.to_list()]),
+    )
+
 def _mode_reach_aspect_impl(target, ctx):
     if _is_provided_wrapper(ctx):
         return [_NO_MODES]
     reached = {}
-    if _KtJvmInfo in target:
-        module_name = getattr(target[_KtJvmInfo], "module_name", "")
-        for mode, roots in _INCOMPATIBLE_ROOT_MODULES.items():
-            if module_name and module_name in roots:
-                reached[mode] = True
+    module_name = getattr(target[_KtJvmInfo], "module_name", "") if _KtJvmInfo in target else ""
+    for mode, roots in _INCOMPATIBLE_ROOT_MODULES.items():
+        if module_name and module_name in roots:
+            reached[mode] = True
     for attribute in _MODE_REACH_ATTRS:
         for dependency in _targets(getattr(ctx.rule.attr, attribute, None)):
             if IjPluginModeReachInfo in dependency:
                 for mode in dependency[IjPluginModeReachInfo].modes:
                     reached[mode] = True
-    if not reached:
-        return [_NO_MODES]
-    return [IjPluginModeReachInfo(modes = tuple(sorted(reached)))]
+    facts = _runtime_module_facts(target, ctx, module_name)
+    result = [_NO_MODES if not reached else IjPluginModeReachInfo(modes = tuple(sorted(reached)))]
+    return result + [facts] if facts else result
 
 ij_plugin_mode_reach_aspect = aspect(
     doc = """Finds the modes that refuse a module, as `JpsProductModeMatcher` does on the JPS model.
 
 A module is incompatible with a mode when its production runtime closure reaches a root module of that mode. The plan
-generator refuses an optional content module of a plugin by this rule, and the run time excludes it.""",
+generator refuses an optional content module of a plugin by this rule, and the run time excludes it.
+
+The same walk gives the `RuntimeModuleFactsInfo` of each module and library that it reaches.""",
     implementation = _mode_reach_aspect_impl,
     attr_aspects = _MODE_REACH_ATTRS,
     provides = [IjPluginModeReachInfo],
