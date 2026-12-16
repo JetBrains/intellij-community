@@ -103,8 +103,9 @@ abstract class LspClientDescriptor protected constructor(
    *   override fun isSupportedFile(file: VirtualFile) = file.fileType == FooFileType.INSTANCE
    * ```
    *
-   * @param file the file is guaranteed to be valid and within project content roots. It may be located on a remote
+   * @param file the file is guaranteed to be valid. It may be located on a remote
    *             execution host and might not be within the roots configured for this LSP server, which is usually fine.
+   *             It may also be outside project content roots, for example, in an excluded folder, a library, or an SDK.
    */
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   abstract fun isSupportedFile(file: VirtualFile): Boolean
