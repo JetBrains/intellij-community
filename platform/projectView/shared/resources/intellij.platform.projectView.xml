@@ -27,7 +27,7 @@
   <extensions defaultExtensionNs="com.intellij">
     <registryKey key="project.view.toolwindow.split" defaultValue="false" restartRequired="true"
                  description="Enables the new experimental split Project View tool window in all modes" />
-    <registryKey key="project.view.toolwindow.split.monolith" defaultValue="false" restartRequired="true"
+    <registryKey key="project.view.toolwindow.split.monolith" defaultValue="true" restartRequired="true"
                  description="Enables the new experimental split Project View tool window in monolith only" />
     <registryKey key="project.view.toolwindow.split.remdev" defaultValue="true" restartRequired="true"
                  description="Enables the new experimental split Project View tool window in remdev only" />
