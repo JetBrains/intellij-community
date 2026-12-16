@@ -308,7 +308,7 @@ public class IterationStateTest {
       assertEquals(3, it.getEndOffset());
       TextAttributes pastLineEnd = it.getPastLineEndBackgroundAttributes(it.getPastLineEndBackgroundLayers(true));
       assertEquals(Color.red, pastLineEnd.getBackgroundColor());
-      assertEquals(Color.red, it.getBreakBackgroundLayers(false).get(0).getColor());
+      assertEquals(Color.red, it.getBreakBackgroundLayers(false).getFirst().getColor());
     });
   }
 
@@ -651,7 +651,7 @@ public class IterationStateTest {
   public void testTokensWithAttributesKeepTheirSteps() {
     myFixture.runTest(() -> {
       init("ab()cd ef");
-      setBraceHighlighter(Color.red);
+      setRedBraceHighlighter();
       Color text = myFixture.getEditor().getColorsScheme().getDefaultForeground();
       verifySplitting(true,
                       new StateSegment(0, 2, text),
@@ -665,7 +665,7 @@ public class IterationStateTest {
   public void testSyntaxAttributesStayAboveLowerHighlighter() {
     myFixture.runTest(() -> {
       init("a()b");
-      setBraceHighlighter(Color.red);
+      setRedBraceHighlighter();
       myFixture.getEditor().getMarkupModel().addRangeHighlighter(
         0,
         4,
@@ -722,7 +722,7 @@ public class IterationStateTest {
   public void testRetreatBeforeStepOfTokensWithoutAttributes() {
     myFixture.runTest(() -> {
       init("a(b) cd");
-      setBraceHighlighter(Color.red);
+      setRedBraceHighlighter();
       IterationState it = new IterationState((EditorEx)myFixture.getEditor(), 0, 7, null, false, false, false, false);
       for (int i = 0; i < 4; i++) {
         it.advance();
@@ -841,10 +841,17 @@ public class IterationStateTest {
   }
 
   /**
-   * Sets a plain text highlighter that gives the parentheses the foreground color, and no attributes to the other tokens.
+   * Sets a plain text highlighter that gives the parentheses a red foreground, and no attributes to the other tokens.
    */
-  private void setBraceHighlighter(Color braceColor) {
-    setBraceHighlighter(new TextAttributes(braceColor, null, null, null, Font.PLAIN));
+  private void setRedBraceHighlighter() {
+    TextAttributes braceAttributes = new TextAttributes(
+      Color.red,
+      null,
+      null,
+      null,
+      Font.PLAIN
+    );
+    setBraceHighlighter(braceAttributes);
   }
 
   /**
@@ -862,7 +869,7 @@ public class IterationStateTest {
       }
 
       @Override
-      public TextAttributesKey @NotNull [] getTokenHighlights(IElementType tokenType) {
+      public TextAttributesKey @NotNull [] getTokenHighlights(@NotNull IElementType tokenType) {
         return tokenType == CustomHighlighterTokenType.L_PARENTH || tokenType == CustomHighlighterTokenType.R_PARENTH
                ? new TextAttributesKey[]{BRACE}
                : TextAttributesKey.EMPTY_ARRAY;
