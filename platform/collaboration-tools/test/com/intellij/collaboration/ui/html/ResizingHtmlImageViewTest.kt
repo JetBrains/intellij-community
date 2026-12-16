@@ -313,6 +313,28 @@ internal class ResizingHtmlImageViewTest {
     assertThat(source.consumers).isEmpty()
   }
 
+  @Test
+  fun `resized fragment of an image that left the pane does not restart the animation`(): Unit = timeoutRunBlocking {
+    val source = AnimatedImageSource(400, 200)
+    val layout = renderImage(Dimension(400, 200), paneWidth = 120, image = Toolkit.getDefaultToolkit().createImage(source))
+    assertThat(layout.imageView).isNotInstanceOf(ResizingHtmlImageView::class.java)
+    withContext(Dispatchers.UI) { layout.pane.text = "<html><body>no image</body></html>" }
+    withContext(Dispatchers.Default) { source.newPixels() }
+    assertThat(source.consumers).isEmpty()
+
+    withContext(Dispatchers.UI) {
+      val graphics = BufferedImage(layout.pane.width, layout.pane.height, BufferedImage.TYPE_INT_ARGB).createGraphics()
+      try {
+        layout.imageView.paint(graphics, layout.image)
+      }
+      finally {
+        graphics.dispose()
+      }
+    }
+
+    assertThat(source.consumers).isEmpty()
+  }
+
   private suspend fun awaitFirstFrame(image: Image) {
     val frame = CompletableDeferred<Unit>()
     val toolkit = Toolkit.getDefaultToolkit()
@@ -351,12 +373,14 @@ internal class ResizingHtmlImageViewTest {
         it(pane)
         pane.render()
       }
+      var imageView: View? = null
       var imageBounds: Rectangle? = null
       var imageRowTop = 0
       val baselines = ArrayList<Int>()
       val textTops = ArrayList<Int>()
       fun visit(view: View, allocation: Shape, parentTop: Int) {
         if (view.element.name == "img") {
+          imageView = view
           imageBounds = allocation.bounds
           imageRowTop = parentTop
         }
@@ -372,7 +396,7 @@ internal class ResizingHtmlImageViewTest {
         }
       }
       visit(pane.ui.getRootView(pane), Rectangle(pane.width, pane.height), 0)
-      Layout(pane, checkNotNull(imageBounds), imageRowTop, baselines, textTops)
+      Layout(pane, checkNotNull(imageView), checkNotNull(imageBounds), imageRowTop, baselines, textTops)
     }
   }
 
@@ -401,7 +425,8 @@ internal class ResizingHtmlImageViewTest {
   }
 
   private data class Layout(
-    val pane: JEditorPane, val image: Rectangle, val imageRowTop: Int, val textBaselines: List<Int>, val textTops: List<Int>,
+    val pane: JEditorPane, val imageView: View, val image: Rectangle, val imageRowTop: Int, val textBaselines: List<Int>,
+    val textTops: List<Int>,
   )
 
   /**

@@ -111,7 +111,8 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
   }
 
   override fun breakView(axis: Int, offset: Int, pos: Float, len: Float): View? {
-    val state = loader.state
+    val currentLoader = loader
+    val state = currentLoader.state
     if (axis == X_AXIS && state is ImageLoader.State.Loaded) {
       val imageWidth = state.dimension.width.toFloat().coerceAtLeast(1f)
       val imageHeight = state.dimension.height.toFloat().coerceAtLeast(1f)
@@ -126,7 +127,7 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
 
       preferenceChanged(null, false, true)
       if (imageWidth <= len && imageHeight <= maxHeight) {
-        return SizedImageView(state.image, imageWidth, imageHeight)
+        return SizedImageView(currentLoader, state.image, imageWidth, imageHeight)
       }
 
       val scale = min(len / imageWidth, maxHeight / imageHeight).coerceAtMost(1f)
@@ -134,7 +135,7 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
       val newWidth = (imageWidth * scale).coerceAtLeast(1f)
       val newHeight = (imageHeight * scale).coerceAtLeast(1f)
 
-      return SizedImageView(state.image, newWidth, newHeight)
+      return SizedImageView(currentLoader, state.image, newWidth, newHeight)
     }
     else {
       return this
@@ -155,7 +156,7 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
       ImageLoader.State.NotLoaded -> notLoadedIcon.paintIcon(null, g, rect.x, rect.y)
       ImageLoader.State.Loading -> loadingIcon.paintIcon(null, g, rect.x, rect.y)
       is ImageLoader.State.Loaded -> {
-        StartupUiUtil.drawImage(g, state.image, rect, null)
+        StartupUiUtil.drawImage(g, state.image, rect, currentLoader)
         lastPaintedRectangle = Rectangle(rect)
       }
     }
@@ -229,13 +230,18 @@ internal class ResizingHtmlImageView(element: Element) : View(element) {
   }
 
   // image should be loaded by this point
-  private inner class SizedImageView(private val image: Image, private val width: Float, private val height: Float) : View(element) {
+  private inner class SizedImageView(
+    private val loader: ImageLoader,
+    private val image: Image,
+    private val width: Float,
+    private val height: Float,
+  ) : View(element) {
 
     override fun getPreferredSpan(axis: Int): Float = if (axis == X_AXIS) width else height
 
     override fun paint(g: Graphics, allocation: Shape) {
       val rect = if (allocation is Rectangle) allocation else allocation.bounds
-      StartupUiUtil.drawImage(g, image, rect, null)
+      StartupUiUtil.drawImage(g, image, rect, loader)
       lastPaintedRectangle = Rectangle(rect)
     }
 
