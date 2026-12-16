@@ -5,13 +5,11 @@ import com.intellij.json.psi.JsonFile
 import com.intellij.json.syntax.SUFFIX_LOOKAHEAD
 import com.intellij.json.syntax.canReplaceJsonToken
 import com.intellij.lang.ASTNode
-import com.intellij.lang.tree.util.parents
-import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.platform.syntax.SyntaxElementType
 import com.intellij.psi.TokenType
-import com.intellij.psi.impl.source.tree.LazyParseableElement
 import com.intellij.psi.impl.source.tree.TreeUtil
+import com.intellij.psi.impl.source.tree.isNamedByError
 import com.intellij.psi.impl.source.tree.reparseLeafWithLexerCheck
 import com.intellij.psi.tree.IReparseableLeafElementType
 import org.jetbrains.annotations.ApiStatus
@@ -29,40 +27,12 @@ class JsonReparseableTokenType(debugName: String, private val syntaxType: Syntax
   override fun reparseLeaf(leaf: ASTNode, newText: CharSequence): ASTNode? {
     if (!RegistryManager.getInstance().`is`("json.reparse.leaves")) return null
     val file = leaf.psi?.containingFile as? JsonFile ?: return null
-    if (isNamedByError(leaf)) return null
+    if (isNamedByError(leaf, ::isWhitespaceOrComment)) return null
     val lexer = JsonElementFactory.findLexer(JsonDialectUtil.getLanguageOrDefaultJson(file))
     return reparseLeafWithLexerCheck(leaf, newText, previousTokenCount = 1, suffixLookahead = SUFFIX_LOOKAHEAD,
                                      tokenText = ::tokenText) { previous, suffix ->
       canReplaceJsonToken(lexer, syntaxType, previous, newText, suffix)
     }
-  }
-}
-
-/**
- * Returns true if the message of an error element can hold the text of [leaf].
- * The parser names the current token in its errors, for example `':' expected, got '"b"'`.
- * Such an error is an empty error element just before the token, or an error element around it.
- * Only whitespace and comments can be between the empty error element and the token.
- */
-private fun isNamedByError(leaf: ASTNode): Boolean {
-  if (leaf.parents(false).any { it.elementType == TokenType.ERROR_ELEMENT }) return true
-  var node: ASTNode = leaf
-  while (true) {
-    ProgressManager.checkCanceled()
-    val previous = node.treePrev
-    if (previous == null) {
-      node = node.treeParent ?: return false
-      continue
-    }
-    var last: ASTNode = previous
-    while (!(last is LazyParseableElement && !last.isParsed)) {
-      last = last.lastChildNode ?: break
-    }
-    if (last.elementType == TokenType.ERROR_ELEMENT) return true
-    if (last.textLength > 0 && last.elementType != TokenType.WHITE_SPACE && last.elementType !in JsonTokenSets.JSON_COMMENTARIES) {
-      return false
-    }
-    node = last
   }
 }
 
@@ -77,3 +47,6 @@ private fun tokenText(token: ASTNode): CharSequence {
   val last = chars[chars.length - 1]
   return if (last == '}' || last == ']') chars.subSequence(chars.length - 1, chars.length) else chars
 }
+
+private fun isWhitespaceOrComment(node: ASTNode): Boolean =
+  node.elementType == TokenType.WHITE_SPACE || node.elementType in JsonTokenSets.JSON_COMMENTARIES
