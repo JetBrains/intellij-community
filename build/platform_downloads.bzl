@@ -66,6 +66,55 @@ broken_plugins = repository_rule(
     implementation = _broken_plugins_impl,
 )
 
+# The environment variable with the absolute path of `help/plugin-resources`. An installer build of TeamCity extracts
+# the offline help resources before the Bazel step and passes the path with `--repo_env`.
+_HELP_PLUGIN_RESOURCES_PROVIDED_AT = "HELP_PLUGIN_RESOURCES_PROVIDED_AT"
+
+def _help_plugin_resources_impl(repository_ctx):
+    path = repository_ctx.getenv(_HELP_PLUGIN_RESOURCES_PROVIDED_AT, "")
+    has_resources = False
+    if path:
+        source = repository_ctx.path(path)
+        app_js = source.get_child("topics", "app.js")
+        repository_ctx.watch(app_js)
+        if source.exists and source.is_dir and app_js.exists and not app_js.is_dir:
+            repository_ctx.symlink(source, "resources")
+            has_resources = True
+    if has_resources:
+        build_content = """package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "resources",
+    srcs = glob(
+        [
+            "resources/topics/**",
+            "resources/images/**",
+            "resources/zh-cn/topics/**",
+        ],
+        allow_empty = True,
+    ),
+)
+"""
+    else:
+        build_content = """package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "resources",
+    srcs = [],
+)
+"""
+    repository_ctx.file("BUILD.bazel", build_content)
+
+help_plugin_resources = repository_rule(
+    doc = """The offline help resources directory that a CI build provides, or no files.
+
+    The `resources` filegroup holds `topics/**`, `images/**`, and `zh-cn/topics/**` from
+    `HELP_PLUGIN_RESOURCES_PROVIDED_AT` when `topics/app.js` exists there, and nothing otherwise. Local builds and CI
+    builds without offline help resources skip the help plugin without running `HelpIndexer`.
+    """,
+    implementation = _help_plugin_resources_impl,
+)
+
 def _platform_downloads_impl(module_ctx):
     dependencies = read_properties(module_ctx, _DEPENDENCIES)
 
@@ -123,6 +172,7 @@ def _platform_downloads_impl(module_ctx):
         )
 
     broken_plugins(name = "broken_plugins")
+    help_plugin_resources(name = "help_plugin_resources")
 
     # the same watched inputs always produce the same repositories, so this stays out of MODULE.bazel.lock
     return module_ctx.extension_metadata(reproducible = True)

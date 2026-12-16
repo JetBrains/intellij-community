@@ -56,6 +56,27 @@ fn the_compatible_platform_version_range() {
             "263.*",
         ),
         (
+            "restricted to same release over two segments stars the minor release",
+            CompatibleBuildRange::RestrictedToSameRelease,
+            "263.100",
+            "263.100",
+            "263.100.*",
+        ),
+        (
+            "restricted to same release over three segments stars the minor release",
+            CompatibleBuildRange::RestrictedToSameRelease,
+            "263.100.5",
+            "263.100",
+            "263.100.*",
+        ),
+        (
+            "restricted to same release with another shape pins both ends",
+            CompatibleBuildRange::RestrictedToSameRelease,
+            "263.SNAPSHOT",
+            "263.SNAPSHOT",
+            "263.SNAPSHOT",
+        ),
+        (
             "a build number of another shape pins both ends",
             CompatibleBuildRange::NewerWithSameBaseline,
             "263.SNAPSHOT",

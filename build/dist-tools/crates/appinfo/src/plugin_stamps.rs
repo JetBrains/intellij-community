@@ -26,19 +26,20 @@ const SNAPSHOT_VERSION_SEGMENT: &str = "99999999";
 
 /// `CompatibleBuildRange` (`community/platform/build-scripts/src/org/jetbrains/intellij/build/CompatibleBuildRange.kt`).
 ///
-/// `ANY_WITH_SAME_BASELINE` is deprecated in the platform, and no plugin of this population states it. A distribution
-/// that Bazel builds stamps no `RESTRICTED_TO_SAME_RELEASE`, because the rule states the range of every plugin. So both
-/// are absent here and not ported as unreachable values.
+/// `ANY_WITH_SAME_BASELINE` is deprecated in the platform, and no plugin of this population states it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CompatibleBuildRange {
     /// The plugin is compatible with this build number alone.
     Exact,
+    /// The plugin is compatible with builds of the same release (`<major>.<minor>.*`).
+    RestrictedToSameRelease,
     /// The plugin is compatible with the newer builds of the same baseline.
     NewerWithSameBaseline,
 }
 
 impl CompatibleBuildRange {
-    /// Reads the name of the range. No rule states `RESTRICTED_TO_SAME_RELEASE`, so it is refused like an unknown name.
+    /// Reads the name of the range. No rule states `RESTRICTED_TO_SAME_RELEASE` in plugin stamps, so it is refused like
+    /// an unknown name.
     pub fn parse(value: &str) -> Result<Self> {
         match value {
             "EXACT" => Ok(Self::Exact),
@@ -122,8 +123,15 @@ pub fn compatible_platform_version_range(compatible_build_range: CompatibleBuild
     } else {
         &build_number[..last_dot]
     };
-    let end = build_number.find('.').unwrap_or(build_number.len());
-    (since_build.to_owned(), format!("{}.*", &build_number[..end]))
+    let until_build = match compatible_build_range {
+        CompatibleBuildRange::RestrictedToSameRelease => format!("{since_build}.*"),
+        CompatibleBuildRange::NewerWithSameBaseline => {
+            let end = build_number.find('.').unwrap_or(build_number.len());
+            format!("{}.*", &build_number[..end])
+        }
+        CompatibleBuildRange::Exact => unreachable!(),
+    };
+    (since_build.to_owned(), until_build)
 }
 
 /// The two children that a created element goes after, in priority order (`PluginXmlPatcher.kt:261`, `:264`).

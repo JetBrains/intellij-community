@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
-import kotlinx.collections.immutable.persistentListOf
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
@@ -9,8 +8,10 @@ import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.OsFamily
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 
 private const val APP_INFO_MODULE = "intellij.product.customization"
@@ -69,28 +70,55 @@ class BazelDistInstallersTest {
   }
 
   @Test
-  fun `a published zip of one platform takes the layout of that platform`() {
-    val perPlatform = SUPPORTED_DISTRIBUTIONS.associate { distribution ->
-      bazelDistPlatform(distribution.os, distribution.arch) to PluginLayout.pluginAuto(PLUGIN_MODULE) { spec ->
-        spec.bundlingRestrictions.supportedOs = persistentListOf(distribution.os)
-        spec.bundlingRestrictions.supportedArch = persistentListOf(distribution.arch)
-      }
-    }
-    val marketplace = PluginLayout.pluginAuto(PLUGIN_MODULE) { spec -> spec.bundlingRestrictions.marketplace = true }
-    val layouts = perPlatform.values.toList() + marketplace
-    for ((platform, layout) in perPlatform) {
-      assertThat(publishedPluginLayout(layouts, PublishedPluginZip(PLUGIN_MODULE, "my", platform, "my-$platform.zip"))).isSameAs(layout)
-    }
-    assertThat(publishedPluginLayout(layouts, PublishedPluginZip(PLUGIN_MODULE, "my", "", "my.zip"))).isSameAs(marketplace)
+  fun `resolving published plugin zips verifies repository indexes, zip existence, and path traversal`(@TempDir tempDir: Path) {
+    val repo = tempDir.resolve("repository").createDirectories()
+    repo.resolve("plugins.xml").writeText("<plugin-repository/>")
+    val autoUploading = repo.resolve("auto-uploading").createDirectories()
+    autoUploading.resolve("plugins.xml").writeText("<plugin-repository/>")
+    val nativeZip = autoUploading.resolve("nativeDebug-271.1.0-mac-arm64.zip").apply { writeBytes(byteArrayOf(0x50, 0x4B, 0x05, 0x06)) }
+    val scratchZip = repo.resolve("platform-scratch-271.1.0.zip").apply { writeBytes(byteArrayOf(0x50, 0x4B, 0x05, 0x06)) }
 
-    val single = PluginLayout.pluginAuto(PLUGIN_MODULE) {}
-    assertThat(publishedPluginLayout(listOf(single), PublishedPluginZip(PLUGIN_MODULE, "my", "linux_x64", "my.zip"))).isSameAs(single)
+    val valid = listOf(
+      PublishedPluginZip("intellij.nativeDebug.plugin", "nativeDebug", "darwin_aarch64", "auto-uploading/nativeDebug-271.1.0-mac-arm64.zip"),
+      PublishedPluginZip("intellij.platform.scratch.plugin", "platform-scratch", "", "platform-scratch-271.1.0.zip"),
+    )
+    assertThat(resolvePublishedPluginZips(repo, valid).map { it.second }).containsExactly(nativeZip.toAbsolutePath().normalize(), scratchZip.toAbsolutePath().normalize())
 
-    val twoLinux = listOf(perPlatform.getValue("linux_x64"), PluginLayout.pluginAuto(PLUGIN_MODULE) { spec ->
-      spec.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.LINUX)
-    })
-    assertThatThrownBy { publishedPluginLayout(twoLinux, PublishedPluginZip(PLUGIN_MODULE, "my", "linux_x64", "my.zip")) }
-      .hasMessageContaining("has 2 layouts for linux_x64")
+    assertThatThrownBy {
+      resolvePublishedPluginZips(repo, listOf(PublishedPluginZip(PLUGIN_MODULE, "my", "", "../escape.zip")))
+    }.hasMessageContaining("must not traverse directories")
+
+    assertThatThrownBy {
+      resolvePublishedPluginZips(repo, listOf(PublishedPluginZip(PLUGIN_MODULE, "my", "", "auto-uploading/../../escape.zip")))
+    }.hasMessageContaining("must not traverse directories")
+
+    assertThatThrownBy {
+      resolvePublishedPluginZips(repo, listOf(PublishedPluginZip(PLUGIN_MODULE, "my", "", "/abs.zip")))
+    }.hasMessageContaining("clean relative slash path")
+
+    assertThatThrownBy {
+      resolvePublishedPluginZips(repo, listOf(PublishedPluginZip(PLUGIN_MODULE, "my", "", "missing.zip")))
+    }.hasMessageContaining("does not exist")
+
+    val emptyZip = repo.resolve("empty.zip").apply { writeBytes(ByteArray(0)) }
+    assertThatThrownBy {
+      resolvePublishedPluginZips(repo, listOf(PublishedPluginZip(PLUGIN_MODULE, "my", "", emptyZip.fileName.toString())))
+    }.hasMessageContaining("is empty")
+
+    assertThatThrownBy {
+      resolvePublishedPluginZips(repo, listOf(valid[1], valid[1]))
+    }.hasMessageContaining("more than once")
+
+    val outsideZip = tempDir.resolve("outside.zip").apply { writeBytes(byteArrayOf(0x50, 0x4B, 0x05, 0x06)) }
+    Files.createSymbolicLink(repo.resolve("link.zip"), outsideZip)
+    assertThatThrownBy {
+      resolvePublishedPluginZips(repo, listOf(PublishedPluginZip(PLUGIN_MODULE, "my", "", "link.zip")))
+    }.hasMessageContaining("resolves outside")
+
+    val incompleteRepo = tempDir.resolve("incomplete").createDirectories()
+    incompleteRepo.resolve("plugins.xml").writeText("<plugin-repository/>")
+    assertThatThrownBy { resolvePublishedPluginZips(incompleteRepo, emptyList()) }
+      .hasMessageContaining("auto-uploading/plugins.xml")
   }
 
   @Test
@@ -108,9 +136,7 @@ class BazelDistInstallersTest {
           {"platform": "darwin_aarch64", "export": "_main/build/darwin.dist", "launch": "_main/build/light_installer_launch_darwin_aarch64.metadata", "content": "_main/build/darwin.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json"},
           {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz"}
         ],
-        "publishedPlugins": "_main/build/light_installer_published_plugins",
-        "pluginIndex": "_main/build/plugin-index/index.tsv",
-        "pluginNativeOverlays": "_main/build/plugin-index/index.native-overlays.tsv"
+        "publishedPlugins": "_main/build/light_installer_published_plugins"
       }
     """.trimIndent())
 
@@ -124,10 +150,8 @@ class BazelDistInstallersTest {
     assertThat(linux.layout).isEqualTo(runfiles.resolve("_main/build/light_installer_launch_linux_x64.metadata/local-layout.json"))
     assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
     assertThat(inputs.distTool).isEqualTo(runfiles.resolve("_main/build/dist-tools/bins/dist/dist_opt"))
-    assertThat(inputs.pluginRoot).isEqualTo(runfiles.resolve("_main"))
+    assertThat(inputs.artifacts).isEqualTo(runfiles.resolve("_main/build/light_installer_artifacts"))
     assertThat(inputs.publishedPlugins).isEqualTo(runfiles.resolve("_main/build/light_installer_published_plugins"))
-    assertThat(inputs.pluginBundles).isNull()
-    assertThat(inputs.pluginNativeOverlays).isEqualTo(runfiles.resolve("_main/build/plugin-index/index.native-overlays.tsv"))
 
     manifest.writeText("""{"distTool": "_main/dist", "exports": [{"platform": "linux_x64", "export": "a", "launch": "b", "content": "c"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'productInfoWithoutRuntime'")
@@ -136,7 +160,7 @@ class BazelDistInstallersTest {
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'linuxArchive'")
 
     manifest.writeText("""{"distTool": "_main/dist", "exports": [], "publishedPlugins": "_main/published"}""")
-    assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("no plugin index")
+    assertThat(readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) }.publishedPlugins).isEqualTo(runfiles.resolve("_main/published"))
   }
 
   @Test

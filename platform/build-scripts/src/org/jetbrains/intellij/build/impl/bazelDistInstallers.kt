@@ -14,15 +14,10 @@ import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
-import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
-import org.jetbrains.intellij.build.PluginBundlingRestrictions
 import org.jetbrains.intellij.build.SignNativeFileMode
-import org.jetbrains.intellij.build.dev.LayoutAssetOwner
-import org.jetbrains.intellij.build.dev.LayoutAssetSpec
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.getLibraryFileName
 import org.jetbrains.intellij.build.getLibraryRoots
-import org.jetbrains.intellij.build.impl.plugins.buildHelpPlugin as buildHelpPluginZip
 import org.jetbrains.intellij.build.impl.plugins.validatePublishedPlugin
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.LibraryFileEntry
@@ -73,26 +68,17 @@ class BazelDistExport(
 /**
  * The inputs of [buildDistributionsFromBazelDist].
  *
- * [distTool] is the `dist` tool of the build. It stages a home and writes the published plugins again with the generated files.
+ * [distTool] is the `dist` tool of the build, which stages a home.
  * [publishedPlugins] is the output directory of `ide_published_plugins` of `build/ide_installers.bzl`, or `null` when
- * the build publishes no plugin. [pluginIndex] is the plugin index of the published plugins, and [pluginRoot] holds the
- * packages of the main repository in the runfiles, with the pools of the index below them. [pluginNativeOverlays] is the
- * list of the signed native files of the pools, which `dist plugin-repository --native-overlays` reads. [artifacts] is the artifact
- * directory of Bazel, or `null`: the files that the build publishes beside the installers, with their artifact names.
- * [pluginCompatibleBuildRange] is the range of a published plugin whose pool states none, `EXACT` or
- * `NEWER_WITH_SAME_BASELINE`, as Bazel wrote [publishedPlugins] with it.
+ * the build publishes no plugin. [artifacts] is the artifact directory of Bazel, or `null`: the files that the build
+ * publishes beside the installers, with their artifact names.
  */
 @ApiStatus.Internal
 class BazelDistInstallerInputs(
   @JvmField val exports: List<BazelDistExport>,
   @JvmField val distTool: Path,
-  @JvmField val pluginIndex: Path?,
-  @JvmField val pluginRoot: Path?,
   @JvmField val artifacts: Path? = null,
   @JvmField val publishedPlugins: Path? = null,
-  @JvmField val pluginBundles: Path? = null,
-  @JvmField val pluginCompatibleBuildRange: String? = null,
-  @JvmField val pluginNativeOverlays: Path? = null,
 )
 
 /**
@@ -124,8 +110,7 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
  * the file of a `$(rlocationpath)`.
  *
  * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its export, launch metadata, content and
- * `product-info.json` without the runtime, and for Linux its archive. The published plugins, the plugin index, the plugin bundles and the artifact directory are optional,
- * and the published plugins need the plugin index.
+ * `product-info.json` without the runtime, and for Linux its archive. The published plugins and the artifact directory are optional.
  */
 internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> Path): BazelDistInstallerInputs {
   val root = JSON.std.mapFrom(Files.readString(manifest))
@@ -155,20 +140,11 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
   }
   check(exportsByPlatform.isEmpty()) { "The platforms ${exportsByPlatform.keys} of $manifest are not supported" }
 
-  val pluginIndexLocation = optional(root, "pluginIndex")
-  val pluginIndex = pluginIndexLocation?.let(resolve)
-  val publishedPlugins = optional(root, "publishedPlugins")?.let(resolve)
-  check(publishedPlugins == null || pluginIndex != null) { "$manifest names the published plugins, and no plugin index" }
   return BazelDistInstallerInputs(
     exports = exports,
     distTool = resolve(required(root, "distTool", "The manifest")),
-    pluginIndex = pluginIndex,
-    pluginRoot = pluginIndex?.let { runfilesRepositoryRoot(file = it, rlocationPath = checkNotNull(pluginIndexLocation)) },
     artifacts = optional(root, "artifacts")?.let(resolve),
-    publishedPlugins = publishedPlugins,
-    pluginBundles = optional(root, "pluginBundles")?.let(resolve),
-    pluginCompatibleBuildRange = optional(root, "pluginCompatibleBuildRange"),
-    pluginNativeOverlays = optional(root, "pluginNativeOverlays")?.let(resolve),
+    publishedPlugins = optional(root, "publishedPlugins")?.let(resolve),
   )
 }
 
@@ -176,15 +152,6 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
 private fun localLayoutFile(metadata: Path): Path {
   val macLayout = metadata.resolve(MAC_HOME_DIR_NAME).resolve("local-layout.json")
   return if (Files.isRegularFile(macLayout)) macLayout else metadata.resolve("local-layout.json")
-}
-
-/** The repository directory of the runfile [file], whose `$(rlocationpath)` is [rlocationPath], for example `_main`. */
-private fun runfilesRepositoryRoot(file: Path, rlocationPath: String): Path {
-  var root = file
-  repeat(rlocationPath.trim('/').split('/').size - 1) {
-    root = checkNotNull(root.parent) { "The runfile $file has no repository directory for $rlocationPath" }
-  }
-  return root
 }
 
 /**
@@ -330,92 +297,38 @@ private fun publishBazelArtifacts(context: BuildContext, artifacts: Path?) {
  * from the pools of the installer plugin index, see `ide_published_plugins` of `build/ide_installers.bzl`. The layout is
  * the one of `buildNonBundledPlugins`: `<plugin directory>-<version>.zip` of each pool, the zips of
  * `build/plugins-autoupload.txt` in [BuildContext.nonBundledPluginsToBePublished], a block map and a hash beside each zip,
- * the keymap plugins, and `plugins.xml` of both directories. The layout always has the keymap plugins and the block maps,
- * also when the build skips the step `keymap_plugins` or does not compress the zips.
- *
- * With signing, Bazel signs the native files of each pool, and the zips hold the signed files. The files of a resource
- * generator that the distribution leaves out go into the zip too, see [generateOmittedPluginResources]. Then the tool writes
- * the layout again from the pools with the same signed files. A plugin that ZKM scrambles has its scrambled jars in its pool already, see
- * `build/ide_zkm.bzl`. The built-in help plugin has no pool: the build writes its zip, and the tool lists it as an extra
- * plugin, see [buildPublishedHelpPlugin].
+ * the keymap plugins, the optional offline help plugin, and `plugins.xml` of both directories.
  */
 private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstallerInputs) {
   val published = inputs.publishedPlugins ?: return
-  context.executeStep(spanBuilder("build published plugins from the Bazel pools"), BuildOptions.NON_BUNDLED_PLUGINS_STEP) {
+  context.executeStep(spanBuilder("copy published plugins from Bazel"), BuildOptions.NON_BUNDLED_PLUGINS_STEP) {
     if (context.isStepSkipped(BuildOptions.ARCHIVE_PLUGINS)) {
       Span.current().addEvent("skip the plugin archives, because the step '${BuildOptions.ARCHIVE_PLUGINS}' is skipped")
       return@executeStep
     }
 
-    val stageDir = context.paths.tempDir.resolve("published-plugins")
-    NioFiles.deleteRecursively(stageDir)
-    val bazelLayout = PublishedPluginLayout(dir = published.resolve("repository"), zips = readPublishedPluginManifest(published.resolve("plugins.tsv")))
-    val additions = generateOmittedPluginResources(context = context, zips = bazelLayout.zips, generatedDir = stageDir.resolve("generated"))
-    val extras = buildPublishedHelpPlugin(context = context, stageDir = stageDir.resolve("help"))
+    val sourceDir = published.resolve("repository")
+    check(Files.isDirectory(sourceDir)) { "The published plugins repository $sourceDir does not exist" }
+    val manifest = published.resolve("plugins.tsv")
+    check(Files.isRegularFile(manifest)) { "The published plugins manifest $manifest does not exist" }
+    val zips = readPublishedPluginManifest(manifest)
 
     NioFiles.deleteRecursively(context.nonBundledPlugins)
     Files.createDirectories(context.nonBundledPlugins.parent)
-    val layout = if (additions.isEmpty() && extras.isEmpty()) {
-      copyDir(sourceDir = bazelLayout.dir, targetDir = context.nonBundledPlugins)
-      bazelLayout
-    }
-    else {
-      val index = checkNotNull(inputs.pluginIndex) { "The published plugins of Bazel need the plugin index for the generated files" }
-      val changed = runPluginRepository(
-        context = context,
-        inputs = inputs,
-        index = index,
-        out = stageDir.resolve("changed"),
-        additions = additions,
-        extras = extras,
-      )
-      Files.move(changed.dir, context.nonBundledPlugins)
-      changed
-    }
+    copyDir(sourceDir = sourceDir, targetDir = context.nonBundledPlugins)
+
+    val resolvedZips = resolvePublishedPluginZips(repositoryDir = context.nonBundledPlugins, zips = zips)
     if (!context.isStepSkipped(BuildOptions.VALIDATE_PLUGINS_TO_BE_PUBLISHED)) {
-      for (zip in layout.zips) {
-        validatePublishedPlugin(file = context.nonBundledPlugins.resolve(zip.path), mainModule = zip.module, context = context)
+      for ((zip, file) in resolvedZips) {
+        validatePublishedPlugin(file = file, mainModule = zip.module, context = context)
       }
     }
   }
 }
 
 /**
- * Builds the built-in help plugin of the product as `buildNonBundledPlugins` does, and returns its zip by its path in the
- * layout of the published plugins: `auto-uploading/<directory>.zip`, as the build scripts publish it to the auto-upload
- * directory. `dist plugin-repository` copies the zip there and lists it in both `plugins.xml` files. The map is empty when
- * the checkout has no help resources, which a TeamCity build extracts into `help/plugin-resources`, see
- * [org.jetbrains.intellij.build.impl.buildHelpPlugin]. The plugin gets no searchable options, as in the export.
- */
-private fun buildPublishedHelpPlugin(context: BuildContext, stageDir: Path): Map<String, Path> {
-  val (layout, pluginXml) = buildHelpPlugin(pluginVersion = context.pluginBuildNumber, context = context) ?: return emptyMap()
-  val state = context.distributionState()
-  val descriptorCacheContainer = state.platformLayout.descriptorCacheContainer
-  val zipDir = stageDir.resolve("zip")
-  NioFiles.deleteRecursively(stageDir)
-  descriptorCacheContainer.forPlugin(zipDir.resolve(layout.directoryName)).put(PLUGIN_XML_RELATIVE_PATH, pluginXml.encodeToByteArray())
-  val spec = buildHelpPluginZip(
-    helpPluginLayout = layout,
-    pluginXml = pluginXml,
-    pluginsToPublishDir = stageDir.resolve("plugin"),
-    targetDir = zipDir,
-    state = state,
-    descriptorCacheContainer = descriptorCacheContainer,
-    searchableOptionSetDescriptor = null,
-    context = context,
-  )
-  return mapOf("auto-uploading/${spec.pluginZip.fileName}" to spec.pluginZip)
-}
-
-/**
- * The layout of the published plugins that `dist plugin-repository` writes into [dir]. [zips] names the zip of each line of
- * the installer plugin index, in index order.
- */
-internal class PublishedPluginLayout(@JvmField val dir: Path, @JvmField val zips: List<PublishedPluginZip>)
-
-/**
- * One line of the manifest of a [PublishedPluginLayout]: `<main module>\t<plugin directory>\t<platform>\t<zip>`. [platform]
- * is empty for a pool of all platforms. [path] is the zip relative to the layout, with `/` as the separator.
+ * One line of `plugins.tsv` written by `dist plugin-repository`: `<main module>\t<plugin directory>\t<platform>\t<zip>`.
+ * [platform] is empty for a pool of all platforms. [path] is the zip relative to the repository, with `/` as the separator.
  */
 internal class PublishedPluginZip(@JvmField val module: String, @JvmField val directory: String, @JvmField val platform: String, @JvmField val path: String)
 
@@ -423,98 +336,53 @@ internal fun readPublishedPluginManifest(manifest: Path): List<PublishedPluginZi
   return Files.readAllLines(manifest).filter { it.isNotEmpty() }.map { line ->
     val fields = line.split('\t')
     check(fields.size == 4) { "The line '$line' of the manifest $manifest has ${fields.size} fields, not 4" }
-    PublishedPluginZip(module = fields[0], directory = fields[1], platform = fields[2], path = fields[3])
+    val module = fields[0]
+    val directory = fields[1]
+    val path = fields[3]
+    check(module.isNotBlank()) { "The line '$line' of the manifest $manifest has an empty module" }
+    check(directory.isNotBlank()) { "The line '$line' of the manifest $manifest has an empty plugin directory" }
+    check(path.isNotBlank()) { "The line '$line' of the manifest $manifest has an empty zip path" }
+    PublishedPluginZip(module = module, directory = directory, platform = fields[2], path = path)
   }
 }
 
 /**
- * Runs the resource generators of each published plugin of [zips] that the distribution leaves out
- * ([LayoutAssetSpec.omitted]), and returns the directory of the generated files by the zip. The zip of the plugin gets these
- * files in addition to its pool.
- *
- * Such a generator runs in the build of the scripts while it lays out the plugin, such as the pre-built shared index of the
- * JavaScript plugin. Each generator checks its own build step, as in that build. The generators of a zip are the ones of
- * the layout of its platform, see [publishedPluginLayout].
+ * Verifies that [repositoryDir] holds both `plugins.xml` indexes and that each entry of [zips] resolves safely inside
+ * [repositoryDir] to a unique, non-empty zip file.
  */
-private fun generateOmittedPluginResources(context: BuildContext, zips: List<PublishedPluginZip>, generatedDir: Path): Map<String, Path> {
-  val layouts = getPluginLayoutsByJpsModuleNames(modules = zips.map { it.module }.distinct(), productLayout = context.productProperties.productLayout, toPublish = true)
-    .groupBy { it.mainModule }
-  val result = LinkedHashMap<String, Path>()
-  for (zip in zips) {
-    val generators = publishedPluginLayout(layouts.get(zip.module) ?: continue, zip)
-      ?.resourceGenerators
-      ?.filter { it is LayoutAssetOwner && it.layoutAssetSpec.omitted }
-    if (generators.isNullOrEmpty()) {
-      continue
-    }
-    val dir = generatedDir.resolve(zip.path)
-    NioFiles.deleteRecursively(dir)
-    Files.createDirectories(dir)
-    spanBuilder("generate the omitted resources of a published plugin").setAttribute("plugin", zip.module).use {
-      for (generator in generators) {
-        generator(dir, context)
-      }
-    }
-    if (Files.walk(dir).use { stream -> stream.anyMatch { Files.isRegularFile(it) } }) {
-      result.put(zip.path, dir)
-    }
+internal fun resolvePublishedPluginZips(repositoryDir: Path, zips: List<PublishedPluginZip>): List<Pair<PublishedPluginZip, Path>> {
+  check(Files.isDirectory(repositoryDir)) { "The published plugins repository $repositoryDir does not exist" }
+  val root = repositoryDir.toAbsolutePath().normalize()
+  val realRoot = root.toRealPath()
+  for (indexPath in listOf("plugins.xml", "auto-uploading/plugins.xml")) {
+    check(Files.isRegularFile(root.resolve(indexPath))) { "The published plugins repository $repositoryDir has no $indexPath" }
   }
-  return result
-}
-
-/**
- * The layout of [layouts] that [zip] publishes, or `null` when no layout serves it. A plugin with one layout publishes it.
- * A zip of one platform takes the one layout whose restrictions admit that platform. A zip of all platforms takes the
- * marketplace layout. Each per-platform layout of a plugin has the same main module, so the main module alone does not
- * select a layout.
- */
-internal fun publishedPluginLayout(layouts: List<PluginLayout>, zip: PublishedPluginZip): PluginLayout? {
-  layouts.singleOrNull()?.let { return it }
-  if (zip.platform.isEmpty()) {
-    return layouts.singleOrNull { it.bundlingRestrictions == PluginBundlingRestrictions.MARKETPLACE }
+  val seenPaths = HashSet<String>(zips.size)
+  return zips.map { zip ->
+    val path = zip.path
+    check(!path.startsWith('/') && !path.endsWith('/') && !path.contains('\\') && !path.contains('\u0000')) {
+      "The published plugin zip path '$path' of ${zip.module} is not a clean relative slash path"
+    }
+    check(path.endsWith(".zip")) { "The published plugin path '$path' of ${zip.module} is not a .zip file" }
+    val segments = path.split('/')
+    check(segments.none { it.isEmpty() || it == "." || it == ".." }) {
+      "The published plugin zip path '$path' of ${zip.module} must not traverse directories"
+    }
+    val relative = Path.of(path)
+    check(!relative.isAbsolute) { "The published plugin zip path '$path' of ${zip.module} must be relative" }
+    val resolved = root.resolve(relative).normalize()
+    check(resolved.startsWith(root) && resolved != root) {
+      "The published plugin zip path '$path' of ${zip.module} escapes $repositoryDir"
+    }
+    check(seenPaths.add(path)) { "The published plugins manifest lists '$path' more than once" }
+    check(Files.isRegularFile(resolved)) { "The published plugin zip '$path' of ${zip.module} does not exist in $repositoryDir" }
+    val realResolved = resolved.toRealPath()
+    check(realResolved.startsWith(realRoot) && realResolved != realRoot) {
+      "The published plugin zip '$path' of ${zip.module} resolves outside $repositoryDir"
+    }
+    check(Files.size(resolved) > 0L) { "The published plugin zip '$path' of ${zip.module} is empty" }
+    zip to resolved
   }
-  val distribution = SUPPORTED_DISTRIBUTIONS.firstOrNull { bazelDistPlatform(it.os, it.arch) == zip.platform }
-                     ?: error("The zip ${zip.path} has the unknown platform ${zip.platform}")
-  val admitting = layouts.filter {
-    it.bundlingRestrictions.supportedOs.contains(distribution.os) && it.bundlingRestrictions.supportedArch.contains(distribution.arch)
-  }
-  return admitting.singleOrNull() ?: error("The zip ${zip.path} of ${zip.module} has ${admitting.size} layouts for ${zip.platform}, and it needs one")
-}
-
-/**
- * Writes the layout of the published plugins into [out] with `dist plugin-repository`, as Bazel writes it, see
- * `ide_published_plugins` of `build/ide_installers.bzl`, with the signed native files of the pools. The zip of each key of
- * [additions] also holds the files of the directory.
- */
-private fun runPluginRepository(
-  context: BuildContext,
-  inputs: BazelDistInstallerInputs,
-  index: Path,
-  out: Path,
-  additions: Map<String, Path> = emptyMap(),
-  extras: Map<String, Path> = emptyMap(),
-): PublishedPluginLayout {
-  val buildNumber = Files.writeString(Files.createDirectories(out.parent).resolve("${out.fileName}.build-number.txt"), context.buildNumber)
-  val manifest = out.resolveSibling("${out.fileName}.tsv")
-  val bundleArgs = inputs.pluginBundles?.let { listOf("--bundles=$it", "--bundle-assets=${context.paths.projectHome}") }.orEmpty()
-  runProcess(
-    args = listOf(
-      inputs.distTool.toString(),
-      "plugin-repository",
-      "--index=$index",
-      "--root=${checkNotNull(inputs.pluginRoot)}",
-      "--build-number=$buildNumber",
-      "--compatible-build-range=${checkNotNull(inputs.pluginCompatibleBuildRange) { "The published plugins of Bazel need their compatible build range" }}",
-      "--product-code=${context.applicationInfo.productCode}",
-      "--autoupload=${context.paths.projectHome.resolve("build/plugins-autoupload.txt")}",
-      "--keymaps=${context.paths.communityHomeDir.resolve("platform/platform-resources/src/keymaps")}",
-      "--out=$out",
-      "--manifest=$manifest",
-    ) + bundleArgs + listOfNotNull(inputs.pluginNativeOverlays?.let { "--native-overlays=$it" }) + additions.map { (zip, dir) -> "--add=$zip=$dir" } +
-           extras.map { (path, zip) -> "--extra-plugin=$path=$zip" },
-    inheritOut = true,
-  )
-  return PublishedPluginLayout(dir = out, zips = readPublishedPluginManifest(manifest))
 }
 
 /**

@@ -5,6 +5,8 @@ use_repo(
     platform_downloads,
     # The Marketplace list of broken plugins that a CI build provides: the product files action of an installer reads it.
     "broken_plugins",
+    # The offline help resources that a CI build extracts into `help/plugin-resources`, or an empty filegroup.
+    "help_plugin_resources",
     "jbr_darwin_aarch64",
     "jbr_darwin_x64",
     "jbr_linux_aarch64",
