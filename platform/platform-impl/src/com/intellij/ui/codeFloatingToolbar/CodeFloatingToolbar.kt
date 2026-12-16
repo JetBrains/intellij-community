@@ -41,8 +41,10 @@ import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
@@ -99,6 +101,22 @@ class CodeFloatingToolbar(
 
   private var activeMenuPopup: JBPopup? = null
   private var disabledCount = 0
+
+  /**
+   * The toolbar button under the mouse, or `null` when the mouse is over no button of the shown toolbar.
+   * Each mouse entry into a button sets a new [ButtonHover], so each entry starts the hover delay again.
+   */
+  private val buttonHover = MutableStateFlow<ButtonHover?>(null)
+
+  init {
+    coroutineScope.launch {
+      buttonHover.collectLatest { hover ->
+        if (hover != null && hover.menuWasOpen) {
+          switchMenuOnHover(hover)
+        }
+      }
+    }
+  }
 
   override fun hasIgnoredParent(element: PsiElement): Boolean {
     return !element.isWritable || TemplateManager.getInstance(element.project).getActiveTemplate(editor) != null
@@ -210,7 +228,7 @@ class CodeFloatingToolbar(
       if (button.presentation.getClientProperty(ActionUtil.HIDE_DROPDOWN_ICON) == null) {
         button.presentation.putClientProperty(ActionUtil.HIDE_DROPDOWN_ICON, true)
       }
-      showMenuPopupOnMouseHover(button)
+      trackButtonHover(button)
     }
     return hint
   }
@@ -351,33 +369,45 @@ class CodeFloatingToolbar(
     activeMenuPopup?.cancel()
   }
 
-  private fun showMenuPopupOnMouseHover(button: ActionButton) {
+  private fun trackButtonHover(button: ActionButton) {
     val isPopupButton = button.presentation.isPopupGroup
-    val hoverDelay = if (isPopupButton) 40.milliseconds else 300.milliseconds
     button.addMouseListener(object : MouseAdapter() {
-      private var hoverJob: Job? = null
-
       override fun mouseEntered(e: MouseEvent) {
-        hoverJob?.cancel()
-        if (activeMenuPopup == null) return
-        val component = hintComponent ?: return
-        val modality = ModalityState.stateForComponent(component)
-        hoverJob = coroutineScope.launch(modality.asContextElement()) {
-          delay(hoverDelay)
-          withContext(Dispatchers.EDT) {
-            val popup = activeMenuPopup ?: return@withContext
-            when {
-              !isPopupButton -> popup.cancel()
-              !button.isSelected -> writeIntentReadAction(button::click)
-            }
-          }
+        buttonHover.value = hintComponent?.let { component ->
+          ButtonHover(button, isPopupButton, ModalityState.stateForComponent(component), menuWasOpen = activeMenuPopup != null)
         }
       }
 
       override fun mouseExited(e: MouseEvent) {
-        hoverJob?.cancel()
-        hoverJob = null
+        buttonHover.update { hover -> if (hover?.button === button) null else hover }
       }
     })
   }
+
+  private suspend fun switchMenuOnHover(hover: ButtonHover) {
+    delay(if (hover.isPopupButton) 40.milliseconds else 300.milliseconds)
+    withContext(Dispatchers.EDT + hover.modality.asContextElement()) {
+      // When the EDT is busy, even a hover shorter than the delay can switch or close the menu without this check.
+      // The exit event then waits in the EDT queue until the delay ends.
+      // The cancel from collectLatest comes from another thread, usually after the EDT runs this block.
+      if (buttonHover.value !== hover) return@withContext
+      val popup = activeMenuPopup ?: return@withContext
+      when {
+        !hover.isPopupButton -> popup.cancel()
+        !hover.button.isSelected -> writeIntentReadAction(hover.button::click)
+      }
+    }
+  }
+
+  /**
+   * The mouse over [button] of the shown toolbar.
+   * [modality] is the modality of the toolbar, for the EDT work of this hover.
+   * [menuWasOpen] tells whether a toolbar menu was open when the mouse entered [button].
+   */
+  private class ButtonHover(
+    val button: ActionButton,
+    val isPopupButton: Boolean,
+    val modality: ModalityState,
+    val menuWasOpen: Boolean,
+  )
 }
