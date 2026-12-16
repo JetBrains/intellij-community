@@ -119,6 +119,39 @@ class RuntimeModuleRepositoryMainTest {
       .hasMessageContaining("[unknown.plugin]")
   }
 
+  @Test
+  fun `a frontend-only plugin names a library by the ID that a bundled plugin registers`() {
+    val facts = RuntimeModuleFactsTable(
+      modules = listOf("a.plugin", "b.plugin", "f.plugin").associateWith { RuntimeModuleFacts(dependencies = listOf(RuntimeModuleDependency(library = "lib.x"))) },
+      projectLibraries = listOf("lib.x"),
+    )
+    val factsFile = tempDirectory.resolve("module-facts.json")
+    writeRuntimeModuleFacts(facts, factsFile)
+    fun library(path: String?) = PluginDistributionEntry(PluginDistributionEntry.Kind.PROJECT_LIBRARY, "lib.x", path, "x.jar")
+    val layout = RuntimeModuleRepositoryLayout(plugins = listOf(
+      RuntimeModuleRepositoryPluginLayout("a.plugin", entries = listOf(moduleOutput("a.plugin", "plugins/a/lib/a.jar", "a.jar"),
+                                                                       moduleOutput("f.plugin", "plugins/a/lib/a.jar", "a.jar"),
+                                                                       library("plugins/a/lib/x.jar"))),
+      RuntimeModuleRepositoryPluginLayout("b.plugin", entries = listOf(moduleOutput("b.plugin", "plugins/b/lib/b.jar", "b.jar"), library("plugins/b/lib/x.jar"))),
+      RuntimeModuleRepositoryPluginLayout("f.plugin", additionalFrontendOnlyPlugin = true, entries = listOf(moduleOutput("f.plugin", null, "f.jar"), library(null))),
+    ))
+    val layoutFile = tempDirectory.resolve("layout.json")
+    writeRuntimeModuleRepositoryLayout(layout, layoutFile)
+    val descriptors = listOf("a", "b", "f").map { name ->
+      val file = tempDirectory.resolve("$name.plugin.xml")
+      file.writeText("<idea-plugin><id>com.$name</id></idea-plugin>")
+      "--descriptor=$name.plugin=$file"
+    }
+
+    generateRuntimeModuleRepositoryFromLayout(listOf("--module-facts=$factsFile", "--layout=$layoutFile", "--output-dir=$outputDir") + descriptors)
+
+    val compactData = RuntimeModuleRepositorySerialization.loadFromCompactFile(outputDir.resolve(MODULE_DESCRIPTORS_COMPACT_PATH))
+    val registered = RuntimeModuleId.raw("lib.x", "com.b_${RuntimeModuleId.LEGACY_JPS_LIBRARY_NAMESPACE_SUFFIX}")
+    assertThat(compactData.allModuleIds).contains(registered)
+    val frontendOnlyHeader = compactData.pluginHeaders.single { it.pluginId == "com.f" }
+    assertThat(frontendOnlyHeader.includedModules.map { it.moduleId }).contains(registered)
+  }
+
   /**
    * Writes a project with a plugin `foo.plugin` that bundles `foo.util` and the content module `foo.core`. `foo.util` depends on `bar`, which has a
    * module descriptor, and on `baz`, which has none. The plugin `suppressed.plugin` is suppressed by the IDE properties.
@@ -219,7 +252,7 @@ class RuntimeModuleRepositoryMainTest {
     )
   }
 
-  private fun moduleOutput(moduleName: String, path: String, relativeOutputFile: String): PluginDistributionEntry {
+  private fun moduleOutput(moduleName: String, path: String?, relativeOutputFile: String): PluginDistributionEntry {
     return PluginDistributionEntry(PluginDistributionEntry.Kind.MODULE_OUTPUT, moduleName, path, relativeOutputFile)
   }
 }

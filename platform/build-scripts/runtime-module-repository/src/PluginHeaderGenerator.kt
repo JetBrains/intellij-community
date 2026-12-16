@@ -133,7 +133,7 @@ private fun generateRuntimePluginHeader(
             null
           }
           else {
-            val moduleId = createIdForLibrary(library, pluginDescriptorData.pluginId, elementsIncludedInMultiplePlugins)
+            val moduleId = existingIdsToReuse[library] ?: createIdForLibrary(library, pluginDescriptorData.pluginId, elementsIncludedInMultiplePlugins)
             if (pathRelativeToDistributionDir != null) {
               classpathEntries.putValue(moduleId, pathRelativeToDistributionDir)
             }
