@@ -93,20 +93,18 @@ private fun enabledBeforeRunTask(): BeforeRunTask<*> = TestBeforeRunTask().apply
 
 private const val FAKE_DEFAULT_SHELL = "/bin/fake-default-shell"
 
-/** Gives the [shell] and counts the calls, and the calls under a read lock, of the default shell. */
+/** Gives the [shell] and counts the calls of the default shell under a read lock. */
 private class FakeDefaultShellPathProvider : ShDefaultShellPathProvider {
   @Volatile
   var shell: String = FAKE_DEFAULT_SHELL
   @Volatile
   var startupArguments: String = ""
-  val calls = AtomicInteger()
   val callsUnderReadLock = AtomicInteger()
 
   @Deprecated("Deprecated in Java")
   override fun getDefaultShell(): String = "${getDefaultShellExecutable()} $startupArguments".trimEnd()
 
   override fun getDefaultShellExecutable(): String {
-    calls.incrementAndGet()
     if (ApplicationManager.getApplication().isReadAccessAllowed) {
       callsUnderReadLock.incrementAndGet()
     }
@@ -135,9 +133,10 @@ internal class ShRunConfigurationStarterTest {
     private val removedShebangFixture = sourceRootFixture.psiFileFixture("removed.py", "#!/usr/bin/env python3\nprint(1)\n")
     private val temporaryShellFixture = sourceRootFixture.psiFileFixture("temporary.sh", "#!/bin/bash\necho 1\n")
     private val contextShellFixture = sourceRootFixture.psiFileFixture("context.sh", "#!/bin/bash\necho 1\n")
+    private val contextMenuShellFixture = sourceRootFixture.psiFileFixture("context-menu.sh", "#!/bin/bash -e\necho 1\n")
     private val savedShellFixture = sourceRootFixture.psiFileFixture("saved.sh", "#!/bin/bash\necho 1\n")
     private val noShebangShellFixture = sourceRootFixture.psiFileFixture("removed.sh", "#!/bin/bash -e\necho 1\n")
-    private val editedShellFixture = sourceRootFixture.psiFileFixture("edited.sh", "#!/bin/bash\necho 1\n")
+    private val editedShellFixture = sourceRootFixture.psiFileFixture("edited.sh", "#!/bin/zsh\necho 1\n")
     private val canceledEditFixture = sourceRootFixture.psiFileFixture("cancel-edit.sh", "#!/bin/bash\necho 1\n")
   }
 
@@ -332,24 +331,20 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
-  fun `a saved configuration of a shell file without a shebang does not resolve the default shell`(): Unit = timeoutRunBlocking {
-    val runManager = RunManager.getInstance(project)
+  fun `a shell file without a shebang gets a new configuration after a change of the default shell`(): Unit = timeoutRunBlocking {
     val script = scriptFixture.get()
     val settings = starter.prepare(script)!!
-    try {
-      withContext(Dispatchers.EDT) {
-        runManager.makeStable(settings)
-      }
-      defaultShell.calls.set(0)
+    withContext(Dispatchers.EDT) {
+      RunManager.getInstance(project).makeStable(settings)
+    }
+    assertThat(starter.prepare(script)).isSameAs(settings)
 
-      assertThat(starter.prepare(script)).isSameAs(settings)
-      assertThat(defaultShell.calls.get()).isZero()
-    }
-    finally {
-      withContext(Dispatchers.EDT) {
-        runManager.removeConfiguration(settings)
-      }
-    }
+    defaultShell.shell = "/bin/other-default-shell"
+    val replacement = starter.prepare(script)!!
+
+    assertThat(replacement).isNotSameAs(settings)
+    assertThat((replacement.configuration as ShRunConfiguration).interpreterPath).isEqualTo("/bin/other-default-shell")
+    assertThat((settings.configuration as ShRunConfiguration).interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
   }
 
   @Test
@@ -387,10 +382,6 @@ internal class ShRunConfigurationStarterTest {
     }
     val changes = mapOf<String, () -> Unit>(
       "name" to { settings.name = "Build project" },
-      "interpreter" to {
-        configuration.interpreterPath = "bash"
-        configuration.interpreterOptions = "-x"
-      },
       "environment" to { configuration.envData = EnvironmentVariablesData.create(mapOf("MODE" to "custom"), false) },
       "before-run tasks" to { configuration.beforeRunTasks = listOf(enabledBeforeRunTask()) },
       "output destination" to { configuration.isExecuteInTerminal = !configuration.isExecuteInTerminal },
@@ -403,6 +394,40 @@ internal class ShRunConfigurationStarterTest {
       assertThat(starter.edit(file)).describedAs(field).isTrue()
       assertThat(editedSettings.getAndSet(null)).describedAs(field).isSameAs(settings)
       assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(settings)
+    }
+  }
+
+  @Test
+  fun `a change of the interpreter or its options makes Run and Modify create a configuration`(): Unit = timeoutRunBlocking {
+    val file = editedShellFixture.get()
+    val runManager = RunManager.getInstance(project)
+    val editedSettings = AtomicReference<RunnerAndConfigurationSettings>()
+    starter.setEditorDialog(disposable) { settings, _ ->
+      editedSettings.set(settings)
+      false
+    }
+    val changes = mapOf<String, (ShRunConfiguration) -> Unit>(
+      "interpreter" to { it.interpreterPath = "/bin/bash" },
+      "interpreter options" to { it.interpreterOptions = "-x" },
+    )
+
+    for ((field, change) in changes) {
+      val settings = starter.prepare(file)!!
+      withContext(Dispatchers.EDT) { change(settings.configuration as ShRunConfiguration) }
+
+      val replacement = starter.prepare(file)!!
+      assertThat(replacement).describedAs(field).isNotSameAs(settings)
+      val configuration = replacement.configuration as ShRunConfiguration
+      assertThat(configuration.interpreterPath).describedAs(field).isEqualTo("/bin/zsh")
+      assertThat(configuration.interpreterOptions).describedAs(field).isEmpty()
+      assertThat(starter.edit(file)).describedAs(field).isTrue()
+      assertThat(editedSettings.getAndSet(null)).describedAs(field).isSameAs(replacement)
+      assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactlyInAnyOrder(settings, replacement)
+
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(settings)
+        runManager.removeConfiguration(replacement)
+      }
     }
   }
 
@@ -478,6 +503,7 @@ internal class ShRunConfigurationStarterTest {
 
   @Test
   fun `switching to command mode breaks the association with the shell file`(): Unit = timeoutRunBlocking {
+    defaultShell.shell = "bash"
     val file = scriptFixture.get()
     val settings = starter.prepare(file)!!
     withContext(Dispatchers.EDT) {
@@ -492,6 +518,7 @@ internal class ShRunConfigurationStarterTest {
 
   @Test
   fun `changing the script path breaks the association with the original shell file`(): Unit = timeoutRunBlocking {
+    defaultShell.shell = "bash"
     val file = scriptFixture.get()
     val otherFile = eligibleScriptFixture.get()
     val otherPath = readAction { otherFile.virtualFile.path }
@@ -506,6 +533,7 @@ internal class ShRunConfigurationStarterTest {
 
   @Test
   fun `the gutter creates a configuration after the matching configuration is removed`(): Unit = timeoutRunBlocking {
+    defaultShell.shell = "bash"
     val file = scriptFixture.get()
     val runManager = RunManager.getInstance(project)
     val settings = starter.prepare(file)!!
@@ -1155,7 +1183,7 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
-  fun `a saved configuration with the script path and parent directory of a file of another language matches the file`(): Unit = timeoutRunBlocking {
+  fun `a saved configuration with the script path, parent directory, and interpreter of a file of another language matches the file`(): Unit = timeoutRunBlocking {
     val file = matchingShebangFixture.get()
     val (path, directory) = readAction { file.virtualFile.path to file.virtualFile.parent.path }
     val runManager = RunManager.getInstance(project)
@@ -1165,14 +1193,14 @@ internal class ShRunConfigurationStarterTest {
         configuration.isExecuteScriptFile = true
         configuration.scriptPath = path
         configuration.scriptWorkingDirectory = directory
-        configuration.interpreterPath = "/usr/local/bin/python3"
+        configuration.interpreterPath = "/usr/bin/env"
+        configuration.interpreterOptions = "python3"
         runManager.addConfiguration(it)
       }
     }
 
     assertThat(starter.prepare(file)).isSameAs(saved)
     assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(saved)
-    assertThat((saved.configuration as ShRunConfiguration).interpreterPath).isEqualTo("/usr/local/bin/python3")
   }
 
   @Test
@@ -1215,6 +1243,18 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `another interpreter breaks the association with a file of another language`(): Unit = timeoutRunBlocking {
+    val file = matchingShebangFixture.get()
+    val settings = starter.prepare(file)!!
+    withContext(Dispatchers.EDT) {
+      RunManager.getInstance(project).makeStable(settings)
+      (settings.configuration as ShRunConfiguration).interpreterOptions = "python3.12"
+    }
+
+    assertGutterCreatesMatchingConfiguration(file, settings)
+  }
+
+  @Test
   fun `a file of another language loses its gutter icon after a removal of the shebang and keeps its configuration`(): Unit = timeoutRunBlocking {
     val file = removedShebangFixture.get()
     val settings = starter.prepare(file)!!
@@ -1229,23 +1269,18 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
-  fun `a temporary configuration of a file gets the interpreter of a changed shebang`(): Unit = timeoutRunBlocking {
+  fun `a change of the shebang of a file of another language gives a new configuration`(): Unit = timeoutRunBlocking {
     val file = temporaryShebangFixture.get()
-    val runManager = RunManager.getInstance(project)
     val settings = starter.prepare(file)!!
-    try {
-      setText(file, "#!/usr/bin/env ruby\nputs 1\n")
+    setText(file, "#!/usr/bin/env ruby\nputs 1\n")
 
-      assertThat(starter.prepare(file)).isSameAs(settings)
-      val configuration = settings.configuration as ShRunConfiguration
-      assertThat(configuration.interpreterPath).isEqualTo("/usr/bin/env")
-      assertThat(configuration.interpreterOptions).isEqualTo("ruby")
-    }
-    finally {
-      withContext(Dispatchers.EDT) {
-        runManager.removeConfiguration(settings)
-      }
-    }
+    val replacement = starter.prepare(file)!!
+
+    assertThat(replacement).isNotSameAs(settings)
+    val configuration = replacement.configuration as ShRunConfiguration
+    assertThat(configuration.interpreterPath).isEqualTo("/usr/bin/env")
+    assertThat(configuration.interpreterOptions).isEqualTo("ruby")
+    assertThat((settings.configuration as ShRunConfiguration).interpreterOptions).isEqualTo("python3")
   }
 
   @Test
@@ -1259,7 +1294,7 @@ internal class ShRunConfigurationStarterTest {
       }
       setText(file, "#!/usr/bin/env ruby\nputs 1\n")
 
-      assertThat(starter.prepare(file)).isSameAs(settings)
+      assertThat(starter.prepare(file)).isNotSameAs(settings)
       assertThat((settings.configuration as ShRunConfiguration).interpreterOptions).isEqualTo("python3")
     }
     finally {
@@ -1281,30 +1316,28 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
-  fun `a temporary configuration of a shell file gets the interpreter of a changed shebang`(): Unit = timeoutRunBlocking {
+  fun `a change of the shebang of a shell file gives a new configuration`(): Unit = timeoutRunBlocking {
     val file = temporaryShellFixture.get()
-    val runManager = RunManager.getInstance(project)
     val settings = starter.prepare(file)!!
-    try {
-      assertThat((settings.configuration as ShRunConfiguration).interpreterPath).isEqualTo("/bin/bash")
-      setText(file, "#!/bin/zsh -e\necho 1\n")
+    assertThat((settings.configuration as ShRunConfiguration).interpreterPath).isEqualTo("/bin/bash")
+    setText(file, "#!/bin/zsh -e\necho 1\n")
 
-      assertThat(starter.prepare(file)).isSameAs(settings)
-      val configuration = settings.configuration as ShRunConfiguration
-      assertThat(configuration.interpreterPath).isEqualTo("/bin/zsh")
-      assertThat(configuration.interpreterOptions).isEqualTo("-e")
-    }
-    finally {
-      withContext(Dispatchers.EDT) {
-        runManager.removeConfiguration(settings)
-      }
-    }
+    val replacement = starter.prepare(file)!!
+
+    assertThat(replacement).isNotSameAs(settings)
+    val configuration = replacement.configuration as ShRunConfiguration
+    assertThat(configuration.interpreterPath).isEqualTo("/bin/zsh")
+    assertThat(configuration.interpreterOptions).isEqualTo("-e")
+    assertThat((settings.configuration as ShRunConfiguration).interpreterPath).isEqualTo("/bin/bash")
   }
 
   @Test
-  fun `a temporary configuration from the context menu gets the interpreter of a changed shebang`(): Unit = timeoutRunBlocking {
+  fun `the gutter reuses a configuration from the context menu until a change of the shebang`(): Unit = timeoutRunBlocking {
     val file = contextShellFixture.get()
-    val runManager = RunManager.getInstance(project)
+    // The template asks for the default shell, so the test creates it before the read action.
+    withContext(Dispatchers.IO) {
+      RunManager.getInstance(project).getConfigurationTemplate(ShConfigurationType.getInstance())
+    }
     val settings = readAction {
       val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
       RunConfigurationProducer.EP_NAME.extensionList
@@ -1312,63 +1345,62 @@ internal class ShRunConfigurationStarterTest {
         .createConfigurationFromContext(context)!!.configurationSettings
     }
     withContext(Dispatchers.EDT) {
-      runManager.setTemporaryConfiguration(settings)
+      RunManager.getInstance(project).setTemporaryConfiguration(settings)
     }
-    try {
-      setText(file, "#!/bin/zsh -e\necho 1\n")
+    assertThat(starter.prepare(file)).isSameAs(settings)
+    setText(file, "#!/bin/zsh -e\necho 1\n")
 
-      assertThat(starter.prepare(file)).isSameAs(settings)
-      val configuration = settings.configuration as ShRunConfiguration
-      assertThat(configuration.interpreterPath).isEqualTo("/bin/zsh")
-      assertThat(configuration.interpreterOptions).isEqualTo("-e")
-    }
-    finally {
-      withContext(Dispatchers.EDT) {
-        runManager.removeConfiguration(settings)
-      }
-    }
+    val replacement = starter.prepare(file)!!
+
+    assertThat(replacement).isNotSameAs(settings)
+    val configuration = replacement.configuration as ShRunConfiguration
+    assertThat(configuration.interpreterPath).isEqualTo("/bin/zsh")
+    assertThat(configuration.interpreterOptions).isEqualTo("-e")
   }
 
   @Test
-  fun `a temporary configuration of a shell file gets the default shell after a removal of the shebang`(): Unit = timeoutRunBlocking {
-    val file = noShebangShellFixture.get()
-    val runManager = RunManager.getInstance(project)
-    val settings = starter.prepare(file)!!
-    try {
-      assertThat((settings.configuration as ShRunConfiguration).interpreterOptions).isEqualTo("-e")
-      setText(file, "echo 1\n")
-
-      assertThat(starter.prepare(file)).isSameAs(settings)
-      val configuration = settings.configuration as ShRunConfiguration
-      assertThat(configuration.interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
-      assertThat(configuration.interpreterOptions).isEmpty()
-    }
-    finally {
-      withContext(Dispatchers.EDT) {
-        runManager.removeConfiguration(settings)
-      }
-    }
-  }
-
-  @Test
-  fun `a temporary configuration keeps the interpreter that the user set`(): Unit = timeoutRunBlocking {
-    val file = editedShellFixture.get()
+  fun `the context menu finds the configuration of a shell file only with the interpreter of the file`(): Unit = timeoutRunBlocking {
+    val file = contextMenuShellFixture.get()
+    val producer = RunConfigurationProducer.EP_NAME.extensionList.single { it.configurationType == ShConfigurationType.getInstance() }
     val settings = starter.prepare(file)!!
     val configuration = settings.configuration as ShRunConfiguration
-    assertThat(configuration.isInterpreterFromFile).isTrue()
+    val changes = mapOf<String, () -> Unit>(
+      "interpreter" to { configuration.interpreterPath = "/bin/zsh" },
+      "interpreter options" to { configuration.interpreterOptions = "-x" },
+    )
 
-    configuration.interpreterPath = configuration.interpreterPath
-    configuration.interpreterOptions = configuration.interpreterOptions
-    assertThat(configuration.isInterpreterFromFile).describedAs("the mark after an apply without a change").isTrue()
+    for ((field, change) in changes) {
+      withContext(Dispatchers.EDT) {
+        configuration.interpreterPath = "/bin/bash"
+        configuration.interpreterOptions = "-e"
+      }
+      readAction {
+        val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
+        assertThat(producer.findExistingConfiguration(context)).describedAs(field).isSameAs(settings)
+      }
 
-    configuration.interpreterPath = "/opt/homebrew/bin/bash"
-    configuration.interpreterOptions = "-x"
-    assertThat(configuration.isInterpreterFromFile).isFalse()
+      withContext(Dispatchers.EDT) { change() }
 
-    assertThat(starter.prepare(file)).isSameAs(settings)
-    assertThat(settings.isTemporary).isTrue()
-    assertThat(configuration.interpreterPath).isEqualTo("/opt/homebrew/bin/bash")
-    assertThat(configuration.interpreterOptions).isEqualTo("-x")
+      readAction {
+        val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
+        assertThat(producer.findExistingConfiguration(context)).describedAs(field).isNull()
+      }
+    }
+  }
+
+  @Test
+  fun `a removal of the shebang of a shell file gives a new configuration with the default shell`(): Unit = timeoutRunBlocking {
+    val file = noShebangShellFixture.get()
+    val settings = starter.prepare(file)!!
+    assertThat((settings.configuration as ShRunConfiguration).interpreterOptions).isEqualTo("-e")
+    setText(file, "echo 1\n")
+
+    val replacement = starter.prepare(file)!!
+
+    assertThat(replacement).isNotSameAs(settings)
+    val configuration = replacement.configuration as ShRunConfiguration
+    assertThat(configuration.interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
+    assertThat(configuration.interpreterOptions).isEmpty()
   }
 
   @Test
@@ -1382,7 +1414,7 @@ internal class ShRunConfigurationStarterTest {
       }
       setText(file, "#!/bin/zsh\necho 1\n")
 
-      assertThat(starter.prepare(file)).isSameAs(settings)
+      assertThat(starter.prepare(file)).isNotSameAs(settings)
       assertThat((settings.configuration as ShRunConfiguration).interpreterPath).isEqualTo("/bin/bash")
     }
     finally {
@@ -1501,25 +1533,19 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
-  fun `Cancel preserves the interpreter of an existing temporary configuration`(): Unit = timeoutRunBlocking {
+  fun `Modify after a change of the shebang opens a new configuration, and Cancel keeps the old one`(): Unit = timeoutRunBlocking {
     val file = canceledEditFixture.get()
     val settings = starter.prepare(file)!!
-    val configuration = settings.configuration as ShRunConfiguration
-    assertThat(settings.isTemporary).isTrue()
-    assertThat(configuration.isInterpreterFromFile).isTrue()
     setText(file, "#!/bin/zsh -e\necho 1\n")
     val title = interceptEditorDialog(ok = false)
 
     assertThat(starter.edit(file)).isTrue()
 
-    assertThat(title.get()).isEqualTo("Edit Run Configuration: 'cancel-edit.sh'")
-    assertThat(settings.isTemporary).isTrue()
+    assertThat(title.get()).startsWith("Create Run Configuration: ")
+    assertThat(RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(settings)
+    val configuration = settings.configuration as ShRunConfiguration
     assertThat(configuration.interpreterPath).isEqualTo("/bin/bash")
     assertThat(configuration.interpreterOptions).isEmpty()
-
-    assertThat(starter.prepare(file)).isSameAs(settings)
-    assertThat(configuration.interpreterPath).isEqualTo("/bin/zsh")
-    assertThat(configuration.interpreterOptions).isEqualTo("-e")
   }
 
   @Test
@@ -1613,7 +1639,6 @@ internal class ShRunConfigurationStarterTest {
   }
 
   private suspend fun assertGutterCreatesMatchingConfiguration(file: PsiFile, previous: RunnerAndConfigurationSettings) {
-    defaultShell.shell = "bash"
     val (path, directory) = readAction { file.virtualFile.path to file.virtualFile.parent.path }
     val runManager = RunManager.getInstance(project)
     val existing = runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).toList()

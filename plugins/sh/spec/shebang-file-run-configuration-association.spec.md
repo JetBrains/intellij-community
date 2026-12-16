@@ -62,18 +62,22 @@ See [Differences from the Design](#differences-from-the-design).
 
 ## Association Rules
 
-A Shell Script configuration matches the file when all three conditions hold:
+A Shell Script configuration matches the file when all four conditions hold:
 
 - The configuration runs a script file.
 - The script path matches the file path.
 - The working directory matches the file's parent directory.
+- The interpreter and the interpreter options are the values that the shebang gives now. See [Interpreter](#interpreter).
 
 [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (
-  `a saved configuration with the script path and parent directory of a file of another language matches the file`;
+  `a saved configuration with the script path, parent directory, and interpreter of a file of another language matches the file`;
   `command mode breaks the association with a file of another language`;
   `another script path breaks the association with a file of another language`;
-  `another working directory breaks the association with a file of another language`
+  `another working directory breaks the association with a file of another language`;
+  `another interpreter breaks the association with a file of another language`
 )
+
+So a new interpreter gives a new configuration, as for a `.sh` file. See [Shell File Run Configuration Association](shell-file-run-configuration-association.spec.md#association-rules).
 
 ## Run Configuration Lifecycle
 
@@ -99,7 +103,8 @@ For how **OK** saves a new or a temporary configuration from the gutter, see the
 
 | What changed | Association | Result on the next gutter action | Tests |
 | --- | --- | --- | --- |
-| Change the shebang. | The configuration still matches. | Run takes the interpreter and options of the new shebang into a temporary configuration if the user has kept the values from the file. A saved configuration keeps its values. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a temporary configuration of a file gets the interpreter of a changed shebang`; `a saved configuration of a file keeps its interpreter after a change of the shebang`) |
+| Change the shebang. | The configuration stops matching the file if the shebang gives another interpreter or other options. | Run creates a temporary configuration with the new interpreter and options. Modify opens a new configuration with them. The previous configuration keeps its values and stays in the list. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a change of the shebang of a file of another language gives a new configuration`; `a saved configuration of a file keeps its interpreter after a change of the shebang`) |
+| Change the interpreter or its options in the configuration. | The configuration stops matching the file. | Run and Modify find or create a configuration with the interpreter and options of the shebang. The edited configuration stays in the list. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`another interpreter breaks the association with a file of another language`) |
 | Remove the shebang. | The file is no longer eligible. | The gutter icon disappears. The configuration stays in the list. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a file of another language loses its gutter icon after a removal of the shebang and keeps its configuration`) |
 | Rename the file. | The script path follows the file. | Run and Modify reuse the configuration. | Script path only — [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationRenameTest.kt (`a configuration of a file of another language follows the rename of the file`) |
 | Move the file. | The script path follows the file. The working directory follows if it matched the previous parent directory. | Run and Modify reuse the configuration if its working directory matches the new parent directory. | Script path only — [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationRenameTest.kt (`a configuration of a file of another language follows the move of the file`) |
@@ -112,6 +117,6 @@ The UX-3913 prototype shows the gutter flow for `hello.py` in Gutter actions, st
 
 | Topic | Design | IDE | Why the IDE keeps its behavior |
 | --- | --- | --- | --- |
-| The command in the Terminal | The Terminal shows `./hello.py`. This command needs the executable bit. The prototype says that its execution is simulated. | The Terminal shows `<interpreter> <options> <script path>`, for example `/usr/bin/env python3 /project/hello.py`. The file does not have to be executable. | A file without the executable bit runs. A new file from the IDE, a file from an archive, or a file from a Windows checkout often has no executable bit. With `./hello.py`, the first run of such a file fails with `permission denied`. The run uses the interpreter that the dialog shows. The user can change it, for example to `python3.12`. With `./hello.py`, the interpreter fields have no effect. The run works the same on each OS. `./hello.py` cannot work on Windows. The design does not require `./hello.py`, because its execution is simulated. The design requires a run by the shebang, and the IDE does that. |
+| The command in the Terminal | The Terminal shows `./hello.py`. This command needs the executable bit. The prototype says that its execution is simulated. | The Terminal shows `<interpreter> <options> <script path>`, for example `/usr/bin/env python3 /project/hello.py`. The file does not have to be executable. | A file without the executable bit runs. A new file from the IDE, a file from an archive, or a file from a Windows checkout often has no executable bit. With `./hello.py`, the first run of such a file fails with `permission denied`. The run uses the interpreter that the dialog shows. The user can change it, for example to `python3.12`, and run the configuration from the run configuration list. With `./hello.py`, the interpreter fields have no effect. The run works the same on each OS. `./hello.py` cannot work on Windows. The design does not require `./hello.py`, because its execution is simulated. The design requires a run by the shebang, and the IDE does that. |
 | The interpreter in the Modify dialog | The dialog shows Name, Store as project file, Run (Script), Script, Working directory, and Modify options. It shows no interpreter. | The dialog also shows **Interpreter path** (`/usr/bin/env`) and **Interpreter options** (`python3`), because the IDE fills them in from the shebang. | The run uses these values, so the dialog shows what runs. |
 | The context menu of the file | The design does not specify the context menu. | The context menu offers no Shell Script configuration. With a language plugin, such as Python, it offers the run configuration of that plugin. | `ShRunConfigurationProducer` accepts only Shell Script files. The design does not ask for a change. |

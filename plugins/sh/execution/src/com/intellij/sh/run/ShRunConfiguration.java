@@ -56,7 +56,6 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   private static final @NonNls String SCRIPT_WORKING_DIRECTORY_TAG = "SCRIPT_WORKING_DIRECTORY";
   private static final @NonNls String INTERPRETER_PATH_TAG = "INTERPRETER_PATH";
   private static final @NonNls String INTERPRETER_OPTIONS_TAG = "INTERPRETER_OPTIONS";
-  private static final @NonNls String INTERPRETER_FROM_FILE_TAG = "INTERPRETER_FROM_FILE";
   private static final @NonNls String EXECUTE_IN_TERMINAL_TAG = "EXECUTE_IN_TERMINAL";
   private static final @NonNls String EXECUTE_SCRIPT_FILE_TAG = "EXECUTE_SCRIPT_FILE";
   private static final @NonNls String SCRIPT_TEXT_SHELL_TAG = "SCRIPT_TEXT_SHELL";
@@ -68,7 +67,6 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   private String myScriptOptions = "";
   private String myInterpreterPath = "";
   private String myInterpreterOptions = "";
-  private boolean myInterpreterFromFile = false;
   private String myScriptWorkingDirectory = "";
   private boolean myExecuteInTerminal = true;
   private boolean myExecuteScriptFile = true;
@@ -266,9 +264,6 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     writePathWithMetadata(element, myScriptWorkingDirectory, SCRIPT_WORKING_DIRECTORY_TAG);
     writePathWithMetadata(element, myInterpreterPath, INTERPRETER_PATH_TAG);
     JDOMExternalizerUtil.writeField(element, INTERPRETER_OPTIONS_TAG, myInterpreterOptions);
-    if (myInterpreterFromFile) {
-      JDOMExternalizerUtil.writeField(element, INTERPRETER_FROM_FILE_TAG, Boolean.TRUE.toString());
-    }
     JDOMExternalizerUtil.writeField(element, EXECUTE_IN_TERMINAL_TAG, String.valueOf(myExecuteInTerminal));
     JDOMExternalizerUtil.writeField(element, EXECUTE_SCRIPT_FILE_TAG, String.valueOf(myExecuteScriptFile));
     if (!myScriptTextShell.isEmpty()) {
@@ -290,7 +285,6 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     myScriptWorkingDirectory = readPathWithMetadata(element, SCRIPT_WORKING_DIRECTORY_TAG);
     myInterpreterPath = readPathWithMetadata(element, INTERPRETER_PATH_TAG);
     myInterpreterOptions = readStringTagValue(element, INTERPRETER_OPTIONS_TAG);
-    myInterpreterFromFile = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, INTERPRETER_FROM_FILE_TAG));
     myExecuteInTerminal = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, EXECUTE_IN_TERMINAL_TAG, Boolean.TRUE.toString()));
     myExecuteScriptFile = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, EXECUTE_SCRIPT_FILE_TAG, Boolean.TRUE.toString()));
     myMarkdownCodeBlock = Boolean.parseBoolean(JDOMExternalizerUtil.readField(element, MARKDOWN_CODE_BLOCK_TAG));
@@ -455,42 +449,15 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     return myInterpreterPath;
   }
 
-  /** A change of the interpreter path clears {@link #isInterpreterFromFile()}. */
   public void setInterpreterPath(@NotNull String interpreterPath) {
-    String value = interpreterPath.trim();
-    if (!value.equals(myInterpreterPath)) {
-      myInterpreterFromFile = false;
-    }
-    myInterpreterPath = value;
+    myInterpreterPath = interpreterPath.trim();
   }
 
   public String getInterpreterOptions() {
     return myInterpreterOptions;
   }
 
-  /** A change of the interpreter options clears {@link #isInterpreterFromFile()}. */
   public void setInterpreterOptions(@NotNull String interpreterOptions) {
-    String value = interpreterOptions.trim();
-    if (!value.equals(myInterpreterOptions)) {
-      myInterpreterFromFile = false;
-    }
-    myInterpreterOptions = value;
-  }
-
-  /**
-   * Tells if the interpreter and its options come from the script file: from its shebang, or the default shell for a file without one.
-   * A run from the gutter then gives a temporary configuration the interpreter of the current shebang.
-   * An edit of the interpreter or of its options clears the mark, so the run keeps the choice of the user.
-   * The run configuration editors do not show it.
-   */
-  public boolean isInterpreterFromFile() {
-    return myInterpreterFromFile;
-  }
-
-  /** Sets the interpreter and its options that the script file gives, and sets {@link #isInterpreterFromFile()}. */
-  public void setInterpreterFromFile(@NotNull String interpreterPath, @NotNull String interpreterOptions) {
-    myInterpreterPath = interpreterPath.trim();
     myInterpreterOptions = interpreterOptions.trim();
-    myInterpreterFromFile = true;
   }
 }

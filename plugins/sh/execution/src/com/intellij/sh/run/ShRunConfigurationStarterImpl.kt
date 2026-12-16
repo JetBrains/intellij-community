@@ -65,26 +65,23 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
    * Finds or creates a run configuration for [file].
    *
    * A shell file runs by its shebang or by the default shell. A file of another language runs by its shebang.
-   * A found temporary configuration gets the interpreter of the current shebang, unless the user changed its interpreter.
-   * A found saved configuration keeps its interpreter.
+   * A configuration with another interpreter or other interpreter options does not match, so the call creates a configuration.
    * Newly created configurations are temporary.
    * The configuration is selected according to the run manager's context-selection policy.
    *
-   * The read action only reads [file] and finds the configuration.
-   * The creation of a configuration and the default shell can call the environment of the project, so they run after the read action.
+   * The read action only reads [file].
+   * The default shell and the creation of a configuration can call the environment of the project, so they run after the read action.
    */
   internal suspend fun prepare(file: PsiFile): RunnerAndConfigurationSettings? =
     registrationMutex.withLock {
-      val settings = findOrCreateScriptFileConfiguration(file, refreshExistingInterpreter = true) ?: return@withLock null
+      val settings = findOrCreateScriptFileConfiguration(file) ?: return@withLock null
       registerAndSelectIfNeeded(settings)
       settings
     }
 
   /** The call does not hold [registrationMutex] while the modal dialog is open. */
   override suspend fun edit(file: PsiFile): Boolean {
-    val settings = registrationMutex.withLock {
-      findOrCreateScriptFileConfiguration(file, refreshExistingInterpreter = false)
-    } ?: return false
+    val settings = registrationMutex.withLock { findOrCreateScriptFileConfiguration(file) } ?: return false
     editInDialog(settings)
     return true
   }
@@ -129,27 +126,19 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
 
   /**
    * Finds the configuration of [file], or creates one that is not in the run manager yet.
+   * A configuration matches when it runs the file in the directory of the file with the interpreter and options of [readInterpreter].
    * The caller holds [registrationMutex].
    */
-  private suspend fun findOrCreateScriptFileConfiguration(
-    file: PsiFile,
-    refreshExistingInterpreter: Boolean,
-  ): RunnerAndConfigurationSettings? {
-    val (script, existing) = readAction {
-      val script = readScriptFile(file) ?: return@readAction null
-      val existing = RunManager.getInstance(project).getConfigurationSettingsList(ShConfigurationType.getInstance()).firstOrNull {
-        val configuration = it.configuration as ShRunConfiguration
-        configuration.isExecuteScriptFile && ShRunConfigurationProducer.hasScriptFile(configuration, script.file)
-      }
-      script to existing
-    } ?: return null
+  private suspend fun findOrCreateScriptFileConfiguration(file: PsiFile): RunnerAndConfigurationSettings? {
+    val script = readAction { readScriptFile(file) } ?: return null
     return withContext(Dispatchers.IO) {
-      val settings = existing ?: createScriptFileConfiguration(script)
-      val configuration = settings.configuration as ShRunConfiguration
-      if (existing == null || (refreshExistingInterpreter && settings.isTemporary && configuration.isInterpreterFromFile)) {
-        setInterpreter(configuration, script)
-      }
-      settings
+      val interpreter = readInterpreter(script)
+      RunManager.getInstanceAsync(project).getConfigurationSettingsList(ShConfigurationType.getInstance()).firstOrNull {
+        val configuration = it.configuration as ShRunConfiguration
+        configuration.isExecuteScriptFile &&
+        ShRunConfigurationProducer.hasScriptFile(configuration, script.file) &&
+        interpreter.isSetIn(configuration)
+      } ?: createScriptFileConfiguration(script, interpreter)
     }
   }
 
@@ -172,31 +161,33 @@ internal class ShRunConfigurationStarterImpl(private val project: Project) : ShR
 
   /** The first call in a project also creates the configuration template. */
   @RequiresBackgroundThread
-  private suspend fun createScriptFileConfiguration(script: ScriptFileContext): RunnerAndConfigurationSettings {
+  private suspend fun createScriptFileConfiguration(
+    script: ScriptFileContext,
+    interpreter: ScriptInterpreter,
+  ): RunnerAndConfigurationSettings {
     val runManager = RunManager.getInstanceAsync(project)
     val settings = runManager.createConfiguration(script.name, ShConfigurationType.getInstance())
     val configuration = settings.configuration as ShRunConfiguration
     configuration.isExecuteScriptFile = true
     configuration.scriptPath = script.path
     configuration.scriptWorkingDirectory = script.directory
+    configuration.interpreterPath = interpreter.path
+    configuration.interpreterOptions = interpreter.options
     runManager.setUniqueNameIfNeeded(settings)
     return settings
   }
 
   /**
-   * A shell file without a shebang gets the default shell without options. A shell file splits its shebang as the context menu does.
+   * A shell file gets the interpreter of [ShRunConfigurationProducer.getShellFileInterpreter], as the context menu does.
    * A file of another language takes the first word of its shebang as the interpreter and the other words as the options.
    * So `#!/usr/bin/env -S uv run --script` gives `/usr/bin/env` with `-S uv run --script`.
    */
   @RequiresBackgroundThread
-  private fun setInterpreter(configuration: ShRunConfiguration, script: ScriptFileContext) {
-    val shebang = script.shebang
-    val (interpreter, options) = when {
-      shebang == null -> getDefaultShellExecutable(project) to ""
-      script.isShellFile -> ShShebangParserUtil.parseInterpreterAndOptions(shebang).let { it.first to it.second }
-      else -> ShShebangParserUtil.splitAtFirstWhitespace(shebang).let { it.first to it.second }
-    }
-    configuration.setInterpreterFromFile(interpreter, options)
+  private fun readInterpreter(script: ScriptFileContext): ScriptInterpreter {
+    val interpreter =
+      if (script.isShellFile) ShRunConfigurationProducer.getShellFileInterpreter(script.shebang, project)
+      else ShShebangParserUtil.splitAtFirstWhitespace(script.shebang!!)
+    return ScriptInterpreter(interpreter.first.trim(), interpreter.second.trim())
   }
 
   /**
@@ -327,4 +318,9 @@ private class ScriptFileContext(
 ) {
   val path: String = file.path
   val name: @NlsSafe String = file.presentableName
+}
+
+/** The interpreter and its options that [ShRunConfigurationStarterImpl] reads from a script file. */
+private class ScriptInterpreter(val path: String, val options: String) {
+  fun isSetIn(configuration: ShRunConfiguration): Boolean = ShRunConfigurationProducer.hasInterpreter(configuration, path, options)
 }

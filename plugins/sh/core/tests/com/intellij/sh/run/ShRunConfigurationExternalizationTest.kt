@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test
 
 private const val SCRIPT_TEXT_SHELL_TAG = "SCRIPT_TEXT_SHELL"
 private const val MARKDOWN_CODE_BLOCK_TAG = "MARKDOWN_CODE_BLOCK"
-private const val INTERPRETER_FROM_FILE_TAG = "INTERPRETER_FROM_FILE"
 
 @TestApplication
 internal class ShRunConfigurationExternalizationTest {
@@ -45,32 +44,16 @@ internal class ShRunConfigurationExternalizationTest {
   }
 
   @Test
-  fun `the mark of an interpreter from the file survives a save`() {
-    val configuration = createConfiguration()
-    configuration.setInterpreterFromFile("/bin/bash", "-e")
-
-    val element = Element("configuration")
-    configuration.writeExternal(element)
-    val loaded = createConfiguration()
-    loaded.readExternal(element)
-
-    assertThat(loaded.isInterpreterFromFile).isTrue()
-    assertThat(loaded.interpreterPath).isEqualTo("/bin/bash")
-    assertThat(loaded.interpreterOptions).isEqualTo("-e")
-  }
-
-  @Test
   fun `a configuration without a shell and a mark writes neither`() {
     val element = Element("configuration")
     createConfiguration().writeExternal(element)
 
     assertThat(element.children.mapNotNull { it.getAttributeValue("name") })
-      .doesNotContain(SCRIPT_TEXT_SHELL_TAG, MARKDOWN_CODE_BLOCK_TAG, INTERPRETER_FROM_FILE_TAG)
+      .doesNotContain(SCRIPT_TEXT_SHELL_TAG, MARKDOWN_CODE_BLOCK_TAG)
     val loaded = createConfiguration()
     loaded.readExternal(element)
     assertThat(loaded.scriptTextShell).isEmpty()
     assertThat(loaded.isMarkdownCodeBlock).isFalse()
-    assertThat(loaded.isInterpreterFromFile).isFalse()
   }
 
   private fun createConfiguration(): ShRunConfiguration {

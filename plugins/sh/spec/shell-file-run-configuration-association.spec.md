@@ -23,6 +23,7 @@ Date: 2026-12-16
 ## Summary
 
 **Run** and **Modify Run Configuration** in the gutter use the same rules to find a Shell Script run configuration for a `.sh` file.
+The context menu of the file uses these rules too.
 
 ## Scope
 
@@ -53,7 +54,7 @@ Without a shebang, the IDE uses the default shell and leaves the interpreter opt
 | Shebang | Interpreter | Options | Tests |
 | --- | --- | --- | --- |
 | `#!/bin/bash` | `/bin/bash` | Empty | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the editor dialog fills in the script path, parent directory, and interpreter for a new configuration`) |
-| `#!/bin/zsh -e` | `/bin/zsh` | `-e` | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a temporary configuration of a shell file gets the interpreter of a changed shebang`) |
+| `#!/bin/zsh -e` | `/bin/zsh` | `-e` | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a change of the shebang of a shell file gives a new configuration`) |
 | `#!/usr/bin/env bash` | `/usr/bin/env` | `bash` | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file takes the last word of its shebang as the option when the word has no path separator`) |
 | `#!/usr/bin/env -S uv run --script` | `/usr/bin/env -S uv run` | `--script` | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file takes the last word of its shebang as the option when the word has no path separator`) |
 | No shebang | The default shell | Empty | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file without a shebang gets the default shell`) |
@@ -62,18 +63,25 @@ A file of another language splits its shebang at the first word. So the same she
 
 ## Association Rules
 
-A Shell Script configuration matches the file when all three conditions hold:
+A Shell Script configuration matches the file when all four conditions hold:
 
 - The configuration runs a script file.
 - The script path matches the file path.
 - The working directory matches the file's parent directory.
+- The interpreter and the interpreter options are the values that the file gives now. See [Interpreter](#interpreter).
 
 [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (
   `a script file gets one temporary configuration, and a second run reuses it`;
-  `a saved configuration with a last slash in its paths is found`
+  `a saved configuration with a last slash in its paths is found`;
+  `a change of the interpreter or its options makes Run and Modify create a configuration`
 )
 
-The configuration name, interpreter, environment, before-run tasks, and output destination can change while the file remains linked.
+So a new interpreter gives a new configuration.
+For example, the user changes the interpreter of the configuration of a `#!/bin/zsh` file to `/bin/bash`.
+The next **Run** in the gutter creates a temporary configuration with `/bin/zsh`.
+The configuration with `/bin/bash` stays in the list, and the run configuration list runs it with `/bin/bash`.
+
+The configuration name, environment, before-run tasks, and output destination can change while the file remains linked.
 
 [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`changes to run settings preserve the association with the shell file`)
 
@@ -91,6 +99,7 @@ The user can save a configuration with `/project` as its working directory and r
 | Run the same file again. | A configuration matches. | The IDE runs the matching configuration. The run uses its environment, before-run tasks, and output destination. | Configuration reuse — [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a script file gets one temporary configuration, and a second run reuses it`) |
 | Run a file without a shebang. | No match. | The new configuration uses the default shell and leaves the interpreter options empty. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file without a shebang gets the default shell`; `a shell file without a shebang ignores terminal startup arguments`) |
 | Run when the configuration service cannot configure the file. | The service supplies no configuration. | The IDE can run the file directly in the terminal. | [@test] ../core/tests/com/intellij/sh/run/ShRunFileActionTest.kt (`a file without a run configuration runs directly`) |
+| Run the file from its context menu. | The same rules as for the gutter. | The context menu runs the matching configuration. Without a match, it creates a temporary configuration with the interpreter of the file. The gutter finds this configuration. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the context menu finds the configuration of a shell file only with the interpreter of the file`; `the gutter reuses a configuration from the context menu until a change of the shebang`) |
 
 When the user runs the configuration from the run configuration list, the IDE uses the settings stored in that configuration.
 
@@ -116,11 +125,13 @@ See the [shared configuration editor rules](shared-run-configuration.spec.md#edi
 | What changed | Association | Result on the next gutter action | Tests |
 | --- | --- | --- | --- |
 | Rename the configuration. | The configuration still matches. | Run and Modify find the same configuration. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`changes to run settings preserve the association with the shell file`) |
-| Change the interpreter, environment, before-run tasks, or output destination. | The configuration still matches. | Run uses the edited settings. A manual change to the interpreter or its options stops automatic interpreter updates. | Association and interpreter updates — [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`changes to run settings preserve the association with the shell file`; `a temporary configuration keeps the interpreter that the user set`) |
+| Change the environment, before-run tasks, or output destination. | The configuration still matches. | Run uses the edited settings. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`changes to run settings preserve the association with the shell file`) |
+| Change the interpreter or its options. | The configuration stops matching the file. | Run creates a temporary configuration with the interpreter of the file. Modify opens a new configuration with that interpreter. The context menu does not offer the edited configuration for the file. The edited configuration stays in the list. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a change of the interpreter or its options makes Run and Modify create a configuration`; `the context menu finds the configuration of a shell file only with the interpreter of the file`) |
 | Set another working directory. | The configuration stops matching the file. | Run and Modify look for a configuration with the file's parent directory. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the run configuration list uses the saved directory and the gutter uses the shell file directory`) |
 | Switch the configuration to command mode or change its script path. | The configuration stops matching the file. | Run and Modify find or create a configuration that matches the file. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`switching to command mode breaks the association with the shell file`; `changing the script path breaks the association with the original shell file`) |
 | Remove the matching configuration from the list. | The association ends. | If no other configuration matches, Run creates a temporary configuration. Modify opens the dialog to create one. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the gutter creates a configuration after the matching configuration is removed`) |
 | Edit the script body. | The configuration still matches. | Run uses the current file contents. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`the gutter runs the edited script body with the same configuration`) |
-| Change the shebang. | The configuration still matches. | Run refreshes the interpreter and options in a temporary configuration if the user has kept the values from the file. Saved configurations and manual interpreter settings keep their values. Modify opens the configuration with its current interpreter settings. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a temporary configuration of a shell file gets the interpreter of a changed shebang`; `a saved configuration of a shell file keeps its interpreter after a change of the shebang`; `a temporary configuration keeps the interpreter that the user set`; `Cancel preserves the interpreter of an existing temporary configuration`) |
-| Remove the shebang. | The file stays eligible and the configuration still matches. | A temporary configuration that uses the file's interpreter switches to the default shell on the next Run. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a temporary configuration of a shell file gets the default shell after a removal of the shebang`) |
+| Change the shebang. | The configuration stops matching the file if the shebang gives another interpreter or other options. | Run creates a temporary configuration with the new interpreter. Modify opens a new configuration with it. The previous configuration keeps its interpreter and stays in the list. A configuration from the context menu follows the same rule. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a change of the shebang of a shell file gives a new configuration`; `a saved configuration of a shell file keeps its interpreter after a change of the shebang`; `the gutter reuses a configuration from the context menu until a change of the shebang`; `Modify after a change of the shebang opens a new configuration, and Cancel keeps the old one`) |
+| Remove the shebang. | The file stays eligible. The configuration stops matching the file unless it uses the default shell without options. | Run creates a temporary configuration with the default shell. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a removal of the shebang of a shell file gives a new configuration with the default shell`) |
+| Change the default shell for a file without a shebang. | The configuration stops matching the file. | Run creates a temporary configuration with the new default shell. | [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationStarterTest.kt (`a shell file without a shebang gets a new configuration after a change of the default shell`) |
 | Rename or move the file through IDE refactoring. | The script path follows the file. The working directory follows if it matched the previous parent directory. | Run and Modify reuse the configuration if its working directory matches the current parent. Otherwise, they find or create another configuration. | Path and directory updates — [@test] ../core/tests/com/intellij/sh/run/ShRunConfigurationRenameTest.kt (`a script path with a trailing slash follows the rename of the file`; `a working directory follows the file through move and undo`; `another working directory stays after the move of the file`) |
