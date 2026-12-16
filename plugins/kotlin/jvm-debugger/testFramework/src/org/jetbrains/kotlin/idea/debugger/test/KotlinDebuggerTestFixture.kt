@@ -373,7 +373,18 @@ internal class TestAppDirectories(val testApp: File) {
   val scriptSources: File = File(testApp, SCRIPT_SOURCES_DIR).apply { mkdirs() }
   val librarySources: File = File(testApp, "libSrc").apply { mkdirs() }
   val libraryOutput: File = File(testApp, "lib").apply { mkdirs() }
+
+  // IDEA-388972: source and output dirs for the compile-only / runtime-only library variants (see the matching preference
+  // keys). Each output dir stays empty unless its directive compiled something, which is the gate used below to keep this
+  // inert by default. The variants get their own source roots because they share source paths with each other and with the
+  // main library (same FQN class, divergent member types), so they must not land in librarySources.
+  val compileOnlyLibrarySources: File = File(testApp, "libCompileOnlySrc").apply { mkdirs() }
+  val compileOnlyLibraryOutput: File = File(testApp, "libCompileOnly").apply { mkdirs() }
+  val runtimeOnlyLibrarySources: File = File(testApp, "libRuntimeOnlySrc").apply { mkdirs() }
+  val runtimeOnlyLibraryOutput: File = File(testApp, "libRuntimeOnly").apply { mkdirs() }
 }
+
+private const val TEST_LIBRARY_COMPILE_ONLY_NAME = "TestLibraryCompileOnly"
 
 private fun attachLibraries(module: Module, directories: TestAppDirectories) {
   runWriteAction {
@@ -705,9 +716,16 @@ class KotlinDebuggerTestFixture internal constructor(
                                           compilerFacility.getCompilerPlugins())
     compileLibraries(preferences, compilerFacility)
 
+    // IDEA-388972: the test sources are compiled by the CLI compiler against libraryOutput + additionalClassesDir,
+    // NOT the module's library roots, so the compile-only variant must be added here for the sources to resolve the shaded
+    // class. It is intentionally absent from the debuggee classpath (createJavaParameters), where the runtime variant wins.
+    val compileOnlyClasses =
+      if (directories.compileOnlyLibraryOutput.listFiles()?.isNotEmpty() == true) listOf(directories.compileOnlyLibraryOutput)
+      else emptyList()
+
     compilerFacility.compileTestSourcesWithCli(
       debugger.module, directories.jvmSources, directories.commonSources, directories.scriptSources,
-      File(debugger.execution.appOutputPath), directories.libraryOutput
+      File(debugger.execution.appOutputPath), directories.libraryOutput, compileOnlyClasses
     )
     sourcesKtFiles = compilerFacility.creatKtFiles(directories.jvmSources, directories.commonSources, directories.scriptSources)
     IndexingTestUtil.waitUntilIndexesAreReady(debugger.project)
@@ -790,6 +808,19 @@ class KotlinDebuggerTestFixture internal constructor(
     for (library in preferences[DebuggerPreferenceKeys.ATTACH_LIBRARY]) {
       compilerFacility.compileExternalLibrary(library, directories.librarySources, directories.libraryOutput)
     }
+
+    // IDEA-388972: compile the shaded/runtime variants into dedicated output dirs. Each variant gets its own source
+    // dir because the two variants share source paths (same FQN class, divergent member types). The attach to the two
+    // classpaths happens here (compile-only) and in createJavaParameters (runtime-only); compiling first is what makes
+    // the empty-dir gate in those places meaningful (this runs before the debuggee process is created).
+    for (library in preferences[DebuggerPreferenceKeys.ATTACH_LIBRARY_COMPILE_ONLY]) {
+      compilerFacility.compileExternalLibrary(library, directories.compileOnlyLibrarySources, directories.compileOnlyLibraryOutput)
+    }
+    for (library in preferences[DebuggerPreferenceKeys.ATTACH_LIBRARY_RUNTIME_ONLY]) {
+      compilerFacility.compileExternalLibrary(library, directories.runtimeOnlyLibrarySources, directories.runtimeOnlyLibraryOutput)
+    }
+    attachCompileOnlyLibraryIfPresent()
+
     addDependenciesByLabels(
       compilerFacility,
       preferences[DebuggerPreferenceKeys.ATTACH_LIBRARY_BY_LABEL],
@@ -797,6 +828,28 @@ class KotlinDebuggerTestFixture internal constructor(
     )
     compilerFacility.compileLibrary(directories.librarySources, directories.libraryOutput)
     projectConfigurator?.compileAdditionalLibraries(this, compilerFacility)
+  }
+
+  // IDEA-388972: attach the compile-only variant to the module (fragment-compile classpath) only, never to the debuggee.
+  // Unlike attachLibraries (called from the module setup, before any library is compiled), this is called from
+  // compileLibraries, so the output dir is already populated; it is a no-op when the ATTACH_LIBRARY_COMPILE_ONLY directive
+  // is absent.
+  //
+  // CLASSES-only, no SOURCES root: with a sources root, the K2 resolver can reach the PSI from source, whose Java types
+  // are resolved against the full project scope and may resolve to the real (runtime) variant rather than the relocated
+  // binary descriptor. Without sources, K2 is forced through the binary stubs, which carry the relocated descriptors
+  // (e.g. getReference()Lcom/example/idea388972/shaded/Reference;), making the NSME reproducible in-framework.
+  private fun attachCompileOnlyLibraryIfPresent() {
+    if (directories.compileOnlyLibraryOutput.listFiles()?.isNotEmpty() != true) return
+    runWriteAction {
+      val model = ModuleRootManager.getInstance(debugger.module).modifiableModel
+      try {
+        attachLibrary(model, TEST_LIBRARY_COMPILE_ONLY_NAME, listOf(directories.compileOnlyLibraryOutput), emptyList())
+      }
+      finally {
+        model.commit()
+      }
+    }
   }
 
   /**
@@ -960,6 +1013,11 @@ class KotlinDebuggerTestFixture internal constructor(
       }
       classPath.add(TestKotlinArtifacts.kotlinStdlib.toFile())
       classPath.add(directories.libraryOutput)
+      // IDEA-388972: the runtime-only variant goes on the debuggee classpath but NOT the fragment-compile one.
+      // Empty unless the ATTACH_LIBRARY_RUNTIME_ONLY directive compiled something (compileLibraries runs first).
+      if (directories.runtimeOnlyLibraryOutput.listFiles()?.isNotEmpty() == true) {
+        classPath.add(directories.runtimeOnlyLibraryOutput)
+      }
       for ((key, value) in jvmSystemProperties) {
         vmParametersList.addProperty(key, value)
       }
@@ -1008,6 +1066,7 @@ class KotlinDebuggerTestFixture internal constructor(
     runInEdtAndGet {
       ConfigLibraryUtil.removeLibrary(debugger.module, KOTLIN_LIBRARY_NAME)
       ConfigLibraryUtil.removeLibrary(debugger.module, TEST_LIBRARY_NAME)
+      ConfigLibraryUtil.removeLibrary(debugger.module, TEST_LIBRARY_COMPILE_ONLY_NAME)
     }
   }
 

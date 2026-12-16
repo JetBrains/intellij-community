@@ -30,6 +30,12 @@ object DebuggerPreferenceKeys {
     val DESCRIPTOR_VIEW_OPTIONS by debuggerPreferenceKey("FULL")
 
     val ATTACH_LIBRARY by debuggerPreferenceKey(emptyList<String>())
+
+    // IDEA-388972: libraries compiled from testData/lib that go on ONLY one of the two classpaths, to model a
+    // shaded/relocated build where the fragment is compiled against one variant of a class but a divergent variant is
+    // loaded at runtime. COMPILE_ONLY lands on the fragment-compile (module) classpath; RUNTIME_ONLY on the debuggee.
+    val ATTACH_LIBRARY_COMPILE_ONLY by debuggerPreferenceKey(emptyList<String>())
+    val ATTACH_LIBRARY_RUNTIME_ONLY by debuggerPreferenceKey(emptyList<String>())
     val ATTACH_LIBRARY_BY_LABEL by debuggerPreferenceKey(emptyList<String>())
     val ATTACH_JAVA_AGENT_BY_LABEL by debuggerPreferenceKey(emptyList<String>())
     val ENABLED_LANGUAGE_FEATURE by debuggerPreferenceKey(emptyList<String>())
