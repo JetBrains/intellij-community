@@ -149,6 +149,20 @@ public class PopupFactoryImpl extends JBPopupFactory {
 
   private static final Logger LOG = Logger.getInstance(PopupFactoryImpl.class);
 
+  @ApiStatus.Internal
+  public static void withPopupAnchor(@NotNull Editor editor, @NotNull VisualPosition position, @NotNull Runnable action) {
+    final var key = ANCHOR_POPUP_POSITION;
+
+    var previous = editor.getUserData(key);
+    editor.putUserData(key, position);
+    try {
+      action.run();
+    }
+    finally {
+      editor.putUserData(key, previous);
+    }
+  }
+
   @Override
   public @NotNull <T> IPopupChooserBuilder<T> createPopupChooserBuilder(@NotNull List<? extends T> list) {
     LOG.assertTrue(list.isEmpty() || !(list.get(0) instanceof PsiElement) || ApplicationManager.getApplication().isUnitTestMode(),

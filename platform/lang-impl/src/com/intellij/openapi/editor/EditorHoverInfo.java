@@ -21,6 +21,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.JComponent;
+import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -95,8 +96,18 @@ public final class EditorHoverInfo {
     }
 
     void followContent(@NotNull AbstractPopup popup) {
-      PopupKt.resizePopup(popup, navigation.navigated());
-      WriteIntentReadAction.run(popupBridge::updateLocation);
+      var size = PopupKt.popupSize(popup, navigation.navigated());
+      if (size == null) return;
+
+      var minimum = PopupKt.popupMinimumSize(popup);
+      var current = popup.getSize();
+      var interimMinimum = new Dimension(Math.min(minimum.width, current.width), Math.min(minimum.height, current.height));
+
+      popup.setMinimumSize(interimMinimum);
+      WriteIntentReadAction.run(() -> popupBridge.updateBounds(size));
+      if (!interimMinimum.equals(minimum)) {
+        popup.setMinimumSize(minimum);
+      }
     }
 
     void openInToolWindow(@NotNull Project project, @Nullable DocumentationBrowser browser) {

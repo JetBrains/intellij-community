@@ -12,6 +12,7 @@ import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -49,15 +50,8 @@ public final class PopupBridge {
     performOnCancel(() -> Disposer.dispose(disposable));
   }
 
-  @Internal
-  public void updateLocation() {
-    myEditor.putUserData(PopupFactoryImpl.ANCHOR_POPUP_POSITION, myPosition);
-    try {
-      popup.setLocation(popup.getBestPositionFor(myEditor));
-    }
-    finally {
-      myEditor.putUserData(PopupFactoryImpl.ANCHOR_POPUP_POSITION, null);
-    }
+  void updateBounds(@NotNull Dimension size) {
+    PopupFactoryImpl.withPopupAnchor(myEditor, myPosition, () -> popup.setSizeInBestPositionFor(myEditor, size));
   }
 
   @Nullable AbstractPopup getPopup() {

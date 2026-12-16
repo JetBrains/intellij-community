@@ -328,13 +328,7 @@ public class EditorMouseHoverPopupManager implements Disposable {
     closeHint();
     myMouseMovementTracker.reset();
     myKeepPopupOnMouseMove = false;
-    editor.putUserData(PopupFactoryImpl.ANCHOR_POPUP_POSITION, position);
-    try {
-      hint.showInBestPositionFor(editor);
-    }
-    finally {
-      editor.putUserData(PopupFactoryImpl.ANCHOR_POPUP_POSITION, null);
-    }
+    PopupFactoryImpl.withPopupAnchor(editor, position, () -> hint.showInBestPositionFor(editor));
     Window window = hint.getPopupWindow();
     if (window != null) {
       window.setFocusableWindowState(true);

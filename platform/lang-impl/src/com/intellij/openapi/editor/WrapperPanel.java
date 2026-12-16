@@ -6,6 +6,7 @@ import com.intellij.ui.WidthBasedLayout;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 
 final class WrapperPanel extends JPanel implements WidthBasedLayout {
 
@@ -22,6 +23,13 @@ final class WrapperPanel extends JPanel implements WidthBasedLayout {
 
   private JComponent getComponent() {
     return (JComponent)getComponent(0);
+  }
+
+  @Override
+  public Dimension getPreferredSize() {
+    if (isPreferredSizeSet() || getComponentCount() == 0) return super.getPreferredSize();
+    int width = getPreferredWidth();
+    return new Dimension(width, getPreferredHeight(width));
   }
 
   @Override

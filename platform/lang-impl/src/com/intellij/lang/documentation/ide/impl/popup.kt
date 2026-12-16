@@ -198,25 +198,31 @@ internal class PopupNavigation(private val browser: DocumentationBrowser?) {
 private fun DocumentationBrowser.pageContent(): DocumentationPageContent? = page.contentFlow.replayCache.lastOrNull()
 
 internal fun updatePopupMinimumSize(popup: AbstractPopup) {
+  popup.setMinimumSize(popupMinimumSize(popup))
+}
+
+internal fun popupMinimumSize(popup: AbstractPopup): Dimension {
   val insets = popup.content.insets
   val minimumSize = popup.component.minimumSize
-  popup.setMinimumSize(Dimension(minimumSize.width + insets.left + insets.right, minimumSize.height + insets.top + insets.bottom))
+  return Dimension(minimumSize.width + insets.left + insets.right, minimumSize.height + insets.top + insets.bottom)
 }
 
 internal fun resizePopup(popup: AbstractPopup, navigated: Boolean) {
   updatePopupMinimumSize(popup)
+  popup.size = popupSize(popup, navigated) ?: return
+}
+
+internal fun popupSize(popup: AbstractPopup, navigated: Boolean): Dimension? {
   val location = UIUtil.getLocationOnScreen(popup.component)
   if (location == null) {
-    popup.size = popup.component.preferredSize.adjustForNavigation(popup, navigated)
-    return
+    return popup.component.preferredSize.adjustForNavigation(popup, navigated)
   }
   // Ensure that the popup can fit the screen if placed in the top left corner.
   val bounds = Rectangle(ScreenUtil.getScreenRectangle(location).location, popup.component.preferredSize)
   ScreenUtil.cropRectangleToFitTheScreen(bounds)
   // Don't resize to an empty popup
-  if (bounds.size.width > 50 && bounds.size.height > 20) {
-    popup.size = bounds.size.adjustForNavigation(popup, navigated)
-  }
+  if (bounds.width <= 50 || bounds.height <= 20) return null
+  return bounds.size.adjustForNavigation(popup, navigated)
 }
 
 internal fun Dimension.adjustForNavigation(popup: AbstractPopup, navigated: Boolean): Dimension {

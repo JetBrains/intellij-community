@@ -945,7 +945,7 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
         if (layeredPane == null) {
           throw new IllegalStateException("cannot find parent window: project=" + myProject + "; component=" + focusedComponent);
         }
-        return relativePointWithDominantRectangle(layeredPane, dominantArea);
+        return relativePointWithDominantRectangle(layeredPane, dominantArea, null);
       }
     }
     RelativePoint location;
@@ -999,6 +999,10 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
 
   @ApiStatus.Internal
   public final @NotNull RelativePoint getBestPositionFor(@NotNull Editor editor) {
+    return getBestPositionFor(editor, null);
+  }
+
+  private @NotNull RelativePoint getBestPositionFor(@NotNull Editor editor, @Nullable Dimension targetSize) {
     if (editor instanceof EditorEx) {
       DataContext context = ((EditorEx)editor).getDataContext();
       PopupLocator popupLocator = PlatformDataKeys.CONTEXT_MENU_LOCATOR.getData(context);
@@ -1009,16 +1013,16 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
       Rectangle dominantArea = PlatformDataKeys.DOMINANT_HINT_AREA_RECTANGLE.getData(context);
       if (dominantArea != null && !myRequestFocus) {
         final JLayeredPane layeredPane = editor.getContentComponent().getRootPane().getLayeredPane();
-        return relativePointWithDominantRectangle(layeredPane, dominantArea);
+        return relativePointWithDominantRectangle(layeredPane, dominantArea, targetSize);
       }
     }
 
-    return guessBestPopupLocation(editor);
+    return guessBestPopupLocation(editor, targetSize);
   }
 
-  private @NotNull RelativePoint guessBestPopupLocation(@NotNull Editor editor) {
+  private @NotNull RelativePoint guessBestPopupLocation(@NotNull Editor editor, @Nullable Dimension targetSize) {
     RelativePoint preferredLocation = JBPopupFactory.getInstance().guessBestPopupLocation(editor);
-    Dimension targetSize = getSizeForPositioning();
+    if (targetSize == null) targetSize = getSizeForPositioning();
     Point preferredPoint = preferredLocation.getScreenPoint();
     Point result = getLocationAboveEditorLineIfPopupIsClippedAtTheBottom(preferredPoint, targetSize, editor);
     if (myLocateWithinScreen) {
@@ -1054,8 +1058,10 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
     return new Point(preferredBounds.x, adjustedY);
   }
 
-  private @NotNull RelativePoint relativePointWithDominantRectangle(@NotNull JLayeredPane layeredPane, @NotNull Rectangle bounds) {
-    Dimension size = getSizeForPositioning();
+  private @NotNull RelativePoint relativePointWithDominantRectangle(@NotNull JLayeredPane layeredPane,
+                                                                    @NotNull Rectangle bounds,
+                                                                    @Nullable Dimension targetSize) {
+    Dimension size = targetSize != null ? targetSize : getSizeForPositioning();
     List<Supplier<Point>> optionsToTry = Arrays.asList(() -> new Point(bounds.x + bounds.width, bounds.y),
                                                        () -> new Point(bounds.x - size.width, bounds.y));
     for (Supplier<Point> option : optionsToTry) {
@@ -2619,11 +2625,25 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
 
   @Override
   public void setSize(@Nullable Point location, @NotNull Dimension size) {
+    setSize(location, size, null);
+  }
+
+  @ApiStatus.Internal
+  public final void setSizeInBestPositionFor(@NotNull Editor editor, @NotNull Dimension size) {
+    if (isVisible()) setSize(null, size, editor);
+  }
+
+  private void setSize(@Nullable Point location, @NotNull Dimension size, @Nullable Editor editor) {
     // do not update the bounds programmatically if the user moves or resizes the popup
-    if (!isBusy()) {
-      setBounds(location, new Dimension(size));
-      if (myPopup != null) Optional.ofNullable(getContentWindow(myContent)).ifPresent(Container::validate); // to adjust content size
+    if (isBusy()) return;
+
+    if (editor != null && !size.equals(myComponent.getSize())) {
+      myComponent.setSize(size);
+      myComponent.validate();
     }
+
+    setBounds(location, new Dimension(size), editor);
+    if (myPopup != null) Optional.ofNullable(getContentWindow(myContent)).ifPresent(Container::validate); // to adjust content size
   }
 
   public int getAdComponentHeight() {
@@ -2683,14 +2703,19 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
     myContent.setPreferredSize(filledSize);
   }
 
+  private void setBounds(@Nullable Point location, @Nullable Dimension size) {
+    setBounds(location, size, null);
+  }
+
   /**
    * Updates the popup location and size at once.
    * Note that this internal implementation modifies input parameters.
    *
    * @param location a new popup location if needed
    * @param size     a new popup size if needed
+   * @param editor   the editor to position the popup against at its new size
    */
-  private void setBounds(@Nullable Point location, @Nullable Dimension size) {
+  private void setBounds(@Nullable Point location, @Nullable Dimension size, @Nullable Editor editor) {
     if (size != null) size.height += getAdComponentHeight();
     if (myPopup == null) {
       // store bounds to show popup later
@@ -2703,12 +2728,8 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
       Window window = getContentWindow(content);
       if (window == null) return;
       Insets insets = content.getInsets();
-      boolean useScreenLocation = true;
-      if (location == null) {
-        useScreenLocation = false;
-        location = window.getLocation(); // use current window location
-      }
-      else {
+      boolean useScreenLocation = location != null || editor != null;
+      if (location != null) {
         fixLocateByContent(location, false);
         if (insets != null) {
           location.x -= insets.left;
@@ -2725,6 +2746,15 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
         }
         content.setPreferredSize(size);
         size = window.getPreferredSize();
+      }
+
+      if (editor != null) {
+        location = getBestPositionFor(editor, size).getScreenPoint();
+        if (myWindowListener != null && !size.equals(window.getSize())) {
+          myWindowListener.repaintOnNextResize();
+        }
+      } else if (location == null) {
+        location = window.getLocation(); // use current window location
       }
 
       if (ClientSystemInfo.isWaylandToolkit() && useScreenLocation
@@ -2777,6 +2807,8 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
   }
 
   private final class MyWindowListener extends WindowAdapter implements ComponentListener {
+    private boolean myRepaintOnResize;
+
     @Override
     public void windowOpened(WindowEvent e) {
       updateMaskAndAlpha(myWindow);
@@ -2787,8 +2819,19 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
       close();
     }
 
+    void repaintOnNextResize() {
+      myRepaintOnResize = true;
+    }
+
     @Override
-    public void componentResized(ComponentEvent e) { }
+    public void componentResized(ComponentEvent e) {
+      if (!myRepaintOnResize) return;
+      myRepaintOnResize = false;
+
+      if (!isBusy() && myContent != null && myContent.isShowing()) {
+        myContent.paintImmediately(0, 0, myContent.getWidth(), myContent.getHeight());
+      }
+    }
 
     @Override
     public void componentMoved(ComponentEvent e) { }
