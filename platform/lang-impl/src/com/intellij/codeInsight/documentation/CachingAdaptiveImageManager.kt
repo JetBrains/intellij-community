@@ -81,7 +81,8 @@ class CachingAdaptiveImageManagerService(private val coroutineScope: CoroutineSc
   private val delegate: CachingAdaptiveImageManager = CachingAdaptiveImageManager(
     coroutineScope = coroutineScope,
     contentLoadContext = Dispatchers.IO,
-    rasterizationContext = Dispatchers.Default,
+    // jsvg resolves the fonts of SVG text through a shared cache that is not thread-safe, so the images rasterize one at a time
+    rasterizationContext = Dispatchers.Default.limitedParallelism(1),
     contentLoader = ::getImageSourceData,
     svgRasterizer = ::rasterizeSVGImage,
     sourceResolver = ::adaptiveImageOriginToSource,
