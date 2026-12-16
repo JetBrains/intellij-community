@@ -8,6 +8,7 @@ dist_plugin(
     content_modules = {
         "intellij.yaml.backend": "//plugins/yaml/backend",
         "intellij.yaml": "//plugins/yaml",
+        "intellij.yaml.schema": "//plugins/yaml/schema",
         "intellij.yaml.spellchecker": "//plugins/yaml/spellchecker",
         "intellij.yaml.syntax": "//plugins/yaml/syntax",
     },
@@ -40,6 +41,7 @@ ij_plugin(
         # do not sort,
         "//plugins/yaml/backend",
         "//plugins/yaml",
+        "//plugins/yaml/schema",
         "//plugins/yaml/spellchecker",
         "//plugins/yaml/syntax",
     ] + select({

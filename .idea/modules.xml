@@ -2783,6 +2783,7 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/yaml/backend/intellij.yaml.backend.tests.iml" filepath="$PROJECT_DIR$/plugins/yaml/backend/intellij.yaml.backend.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/yaml/backend/tests/exploratory/intellij.yaml.backend.tests.exploratory.iml" filepath="$PROJECT_DIR$/plugins/yaml/backend/tests/exploratory/intellij.yaml.backend.tests.exploratory.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/yaml/plugin/intellij.yaml.plugin.iml" filepath="$PROJECT_DIR$/plugins/yaml/plugin/intellij.yaml.plugin.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/yaml/schema/intellij.yaml.schema.iml" filepath="$PROJECT_DIR$/plugins/yaml/schema/intellij.yaml.schema.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/yaml/spellchecker/intellij.yaml.spellchecker.iml" filepath="$PROJECT_DIR$/plugins/yaml/spellchecker/intellij.yaml.spellchecker.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/yaml/syntax/intellij.yaml.syntax.iml" filepath="$PROJECT_DIR$/plugins/yaml/syntax/intellij.yaml.syntax.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/yaml/intellij.yaml.tests.iml" filepath="$PROJECT_DIR$/plugins/yaml/intellij.yaml.tests.iml" />

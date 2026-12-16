@@ -1,0 +1,54 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.yaml.schema` start
+content_module_jar(module = ":schema")
+### auto-generated section `dev intellij.yaml.schema` end
+
+### auto-generated section `build intellij.yaml.schema` start
+jvm_library(
+    name = "schema",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.yaml.schema",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "//platform/analysis-api:analysis",
+        "//platform/analysis-impl",
+        "//platform/code-style-api:codeStyle",
+        "//platform/core-api:core",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/platform-api:ide",
+        "//platform/core-impl",
+        "//platform/projectModel-api:projectModel",
+        "//platform/lang-api:lang",
+        "//platform/lang-impl",
+        "//platform/core-ui",
+        "//platform/ide-core",
+        "//platform/util:util-ui",
+        "@lib//:kotlin-stdlib",
+        "//json/schema",
+        "//plugins/yaml",
+    ],
+)
+### auto-generated section `build intellij.yaml.schema` end
+
+### auto-generated section `iml intellij.yaml.schema` start
+jps_module(
+    name = "intellij.yaml.schema",
+    descriptors = ["resources/intellij.yaml.schema.xml"],
+    target = "schema",
+)
+### auto-generated section `iml intellij.yaml.schema` end

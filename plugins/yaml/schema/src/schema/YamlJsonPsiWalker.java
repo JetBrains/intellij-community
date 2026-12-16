@@ -43,7 +43,6 @@ import org.jetbrains.yaml.psi.YAMLScalar;
 import org.jetbrains.yaml.psi.YAMLSequence;
 import org.jetbrains.yaml.psi.YAMLSequenceItem;
 import org.jetbrains.yaml.psi.YAMLValue;
-import org.jetbrains.yaml.psi.YamlPsiUtilKt;
 import org.jetbrains.yaml.psi.impl.YAMLArrayImpl;
 import org.jetbrains.yaml.psi.impl.YAMLBlockMappingImpl;
 import org.jetbrains.yaml.psi.impl.YAMLHashImpl;
@@ -616,7 +615,7 @@ public final class YamlJsonPsiWalker implements JsonLikePsiWalker {
 
       // If we try to format an element that is itself indented, the formatter will not take this base indent into account.
       // This is why we need to go up the tree to find the top-level Key-Value that contains our element.
-      PsiElement elementToFormat = YamlPsiUtilKt.findClosestAncestorWithoutIndent(document, element);
+      PsiElement elementToFormat = findClosestAncestorWithoutIndent(document, element);
 
       // The formatter doesn't support formatting YAMLDocument or YAMLMapping elements, but if we reach one of those, they represent the
       // whole file anyway (because they must have an indent of 0), so we can trigger the formatting on the containing file.
@@ -624,6 +623,23 @@ public final class YamlJsonPsiWalker implements JsonLikePsiWalker {
         elementToFormat = elementToFormat.getContainingFile();
       }
       CodeStyleManager.getInstance(element.getProject()).reformat(elementToFormat, true);
+    }
+
+    private static @NotNull PsiElement findClosestAncestorWithoutIndent(@NotNull Document document, @NotNull PsiElement element) {
+      PsiElement current = element;
+      while (!isAtStartOfLine(document, current)) {
+        PsiElement parent = current.getParent();
+        if (parent == null) {
+          throw new IllegalStateException("the root of the PSI tree cannot be indented itself");
+        }
+        current = parent;
+      }
+      return current;
+    }
+
+    private static boolean isAtStartOfLine(@NotNull Document document, @NotNull PsiElement element) {
+      int startOffset = element.getTextRange().getStartOffset();
+      return document.getLineStartOffset(document.getLineNumber(startOffset)) == startOffset;
     }
   }
 }

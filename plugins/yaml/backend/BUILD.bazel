@@ -27,6 +27,7 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
+    exports = ["//plugins/yaml/schema"],
     runtime_deps = [
         # do not sort,
         "//platform/backend",
@@ -60,6 +61,7 @@ jvm_library(
         "//platform/core-ui",
         "//platform/statistics",
         "//plugins/yaml",
+        "//plugins/yaml/schema",
         "//platform/searchEverywhere/shared:searchEverywhere",
         "//platform/searchEverywhere/backend",
         "//platform/util:util-ui",

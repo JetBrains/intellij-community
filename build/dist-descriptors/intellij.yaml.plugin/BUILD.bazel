@@ -21,10 +21,14 @@ dist_plugin_descriptor(
     descriptor = "//plugins/yaml/plugin:resources/META-INF/plugin.xml",
     main_module = "intellij.yaml.plugin",
     mode_refused_content_modules = {
-        "frontend": ["intellij.yaml.backend"],
+        "frontend": [
+            "intellij.yaml.backend",
+            "intellij.yaml.schema",
+        ],
     },
     module_descriptors = [
         "@community//plugins/yaml/backend:resources/intellij.yaml.backend.xml",
+        "@community//plugins/yaml/schema:resources/intellij.yaml.schema.xml",
         "@community//plugins/yaml/spellchecker:resources/intellij.yaml.spellchecker.xml",
         "@community//plugins/yaml/syntax:resources/intellij.yaml.syntax.xml",
         "@community//plugins/yaml:resources/intellij.yaml.xml",
@@ -40,6 +44,7 @@ dev_plugin(
     content_module_jars = [
         "//plugins/yaml",
         "//plugins/yaml/backend",
+        "//plugins/yaml/schema",
         "//plugins/yaml/spellchecker",
         "//plugins/yaml/syntax",
     ],

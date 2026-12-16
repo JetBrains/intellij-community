@@ -2105,6 +2105,7 @@ plugins/yaml intellij.yaml intellij.yaml.tests
 plugins/yaml/backend intellij.yaml.backend intellij.yaml.backend.tests
 plugins/yaml/backend/tests/exploratory intellij.yaml.backend.tests.exploratory
 plugins/yaml/plugin intellij.yaml.plugin
+plugins/yaml/schema intellij.yaml.schema
 plugins/yaml/spellchecker intellij.yaml.spellchecker
 plugins/yaml/syntax intellij.yaml.syntax
 python intellij.pycharm.community intellij.pycharm.community.customization intellij.pycharm.community.main intellij.python.bundledPyiStubs intellij.python.common.testFramework intellij.python.community.impl intellij.python.community.impl.tests intellij.python.community.plugin.main intellij.python.community.plugin.modules intellij.python.community.tests intellij.python.helpers intellij.python.helpers.tests intellij.python.pydev

@@ -13,16 +13,8 @@
       "codeQualityCategory": "Reliability"
     },
     {
-      "id": "YAMLSchemaDeprecation",
-      "codeQualityCategory": "Code Style"
-    },
-    {
       "id": "YAMLRecursiveAlias",
       "codeQualityCategory": "Sanity"
-    },
-    {
-      "id": "YAMLSchemaValidation",
-      "codeQualityCategory": "Reliability"
     },
     {
       "id": "YAMLUnusedAnchor",

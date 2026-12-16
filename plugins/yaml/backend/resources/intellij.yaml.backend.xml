@@ -30,6 +30,7 @@
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.structureView"/>
     <module name="intellij.platform.util.ui"/>
+    <module name="intellij.yaml.schema"/>
   </dependencies>
   <!-- endregion -->
   
@@ -52,11 +53,6 @@
     <completion.contributor language="yaml"
                             implementationClass="org.jetbrains.yaml.completion.YamlStructuralKeysCompletionContributor"/>
     <codeInsight.wordCompletionFilter language="yaml" implementationClass="org.jetbrains.yaml.completion.YamlWordCompletionFilter"/>
-    <completion.contributor order="after InplaceRename" language="yaml" id="YamlJsonSchema"
-                            implementationClass="org.jetbrains.yaml.schema.YamlJsonSchemaCompletionContributor"/>
-    <lang.documentationProvider language="yaml" implementationClass="org.jetbrains.yaml.schema.YamlJsonSchemaDocumentationProvider"
-                                id="YamlJsonSchemaDocumentationProvider"/>
-    <gotoDeclarationHandler implementation="org.jetbrains.yaml.schema.YamlJsonSchemaGotoDeclarationHandler" order="last"/>
     <breadcrumbsInfoProvider implementation="org.jetbrains.yaml.breadcrumbs.YAMLBreadcrumbsInfoProvider"/>
     <readWriteAccessDetector implementation="org.jetbrains.yaml.resolve.YAMLAnchorReadWriteAccessDetector"/>
     <renameInputValidator implementation="org.jetbrains.yaml.resolve.YAMLAnchorRenameInputValidator" order="first"/>
@@ -66,10 +62,6 @@
       implementation="org.jetbrains.yaml.resolve.YAMLRenamePsiElementProcessor$ModPlanYAMLRenameProvider"/>
     <headlessRenameSupportedLanguage language="yaml"/>
     <refactoring.modPlanRenameSupportedLanguage language="yaml"/>
-    <languageInjectionContributor implementationClass="org.jetbrains.yaml.schema.YamlJsonSchemaLanguageInjector" language="yaml"
-                                  id="yamlJsonSchemaLanguageInjector"/>
-    <languageInjectionPerformer implementationClass="org.jetbrains.yaml.YamlLanguageInjectionPerformer" language="yaml"
-                                id="yamlLanguageInjectionPerformer"/>
     <lang.inspectionSuppressor language="yaml" implementationClass="org.jetbrains.yaml.YAMLlInspectionSuppressor"/>
     <annotator language="yaml" implementationClass="org.jetbrains.yaml.annotator.YAMLInvalidBlockChildrenErrorAnnotator"/>
 
@@ -100,36 +92,13 @@
                      groupKey="inspections.group.name" enabledByDefault="true"
                      implementationClass="org.jetbrains.yaml.inspections.YAMLIncompatibleTypesInspection"/>
 
-    <localInspection language="yaml" bundle="messages.YAMLBundle"
-                     shortName="YAMLSchemaValidation"
-                     key="inspections.schema.validation.name"
-                     groupKey="inspections.group.name"
-                     enabledByDefault="true"
-                     level="WARNING"
-                     implementationClass="org.jetbrains.yaml.schema.YamlJsonSchemaHighlightingInspection"/>
-    <localInspection language="yaml" bundle="messages.YAMLBundle"
-                     shortName="YAMLSchemaDeprecation"
-                     key="inspections.schema.deprecation.name"
-                     groupKey="inspections.group.name"
-                     enabledByDefault="true"
-                     level="WEAK WARNING"
-                     implementationClass="org.jetbrains.yaml.schema.YamlJsonSchemaDeprecationInspection"/>
-
     <psi.referenceContributor language="yaml" implementation="org.jetbrains.yaml.YAMLWebReferenceContributor"/>
-    <psi.referenceContributor language="yaml" implementation="org.jetbrains.yaml.YAMLJsonSchemaIdReferenceContributor"/>
-    <completion.contributor language="yaml" implementationClass="org.jetbrains.yaml.YAMLJsonSchemaInCommentCompletionContributor"/>
 
     <lang.floatingToolbar language="yaml" minimal="true"/>
 
     <pluginSuggestionProvider implementation="org.jetbrains.yaml.swagger.OpenApiSuggestionProvider"/>
     <pluginSuggestionProvider implementation="org.jetbrains.yaml.openrewrite.OpenRewriteSuggestionProvider"/>
     <pluginSuggestionProvider implementation="org.jetbrains.yaml.helm.GoTemplatePluginSuggestionProvider"/>
-    <intentionAction>
-      <language>yaml</language>
-      <className>org.jetbrains.yaml.intentions.YAMLAddOptionalPropertiesIntention</className>
-      <bundleName>messages.YAMLBundle</bundleName>
-      <categoryKey>yaml.intention.category.name</categoryKey>
-    </intentionAction>
     <intentionAction>
       <language>yaml</language>
       <className>org.jetbrains.yaml.refactoring.inlineExpandConversion.YAMLExpandCollectionIntentionAction</className>
@@ -156,23 +125,11 @@
     <fileTypeUsageSchemaDescriptor schema="cloudformation" implementationClass="org.jetbrains.yaml.CloudFormationFileTypeUsageDescriptor"/>
   </extensions>
 
-  <extensions defaultExtensionNs="com.intellij.json">
-    <jsonLikePsiWalkerFactory implementation="org.jetbrains.yaml.schema.YamlJsonLikePsiWalkerFactory"/>
-    <jsonSchemaEnabler implementation="org.jetbrains.yaml.schema.YamlJsonEnabler"/>
-  </extensions>
-
-  <extensions defaultExtensionNs="com.intellij.yaml">
-    <schemaNameMatcher implementation="org.jetbrains.yaml.YAMLSchemaNameMatcherImpl"/>
-  </extensions>
-
   <extensions defaultExtensionNs="com.intellij">
   <searchEverywhere.itemsProviderFactory implementation="org.jetbrains.yaml.searchEverywhere.SeYAMLKeysProviderFactory"/>
   </extensions>
 
   <extensionPoints>
-    <extensionPoint qualifiedName="com.intellij.yaml.tagRecogniser"
-                    interface="org.jetbrains.yaml.psi.YamlTagRecogniser"
-                    dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.yaml.customStructureViewFactory"
                     interface="org.jetbrains.yaml.structureView.YAMLCustomStructureViewFactory"
                     dynamic="true">

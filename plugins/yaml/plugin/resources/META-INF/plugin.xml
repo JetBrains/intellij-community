@@ -10,14 +10,14 @@
   ]]></description>
 
   <dependencies>
-    <!-- this dependency is used in 'intellij.yaml.backend' only, so it can be removed from the plugin when we can mark the latter as
-         'required in backend mode' (IJPL-177060) and the Marketplace will treat dependencies of such modules as required for the IDE
-         running in the monolith mode -->
+    <!-- this dependency is used in 'intellij.yaml.backend' and 'intellij.yaml.schema' only, so it can be removed from the plugin
+         when Marketplace treats dependencies of such modules as required for the IDE running in the monolith mode (IJPL-177060) -->
     <module name="intellij.json"/>
   </dependencies>
   <content namespace="jetbrains">
     <module name="intellij.yaml.backend"/><!-- should be marked as 'required in backend mode' when IJPL-177060 is fixed -->
     <module name="intellij.yaml" loading="embedded"/>
+    <module name="intellij.yaml.schema"/>
     <module name="intellij.yaml.frontend.split"/><!-- should be marked as 'required in frontend mode' when IJPL-177060 is fixed -->
     <module name="intellij.yaml.helm"/>
     <module name="intellij.yaml.spellchecker" loading="optional"/>

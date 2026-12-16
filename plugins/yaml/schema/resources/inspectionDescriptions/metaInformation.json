@@ -1,0 +1,12 @@
+{
+  "inspections": [
+    {
+      "id": "YAMLSchemaDeprecation",
+      "codeQualityCategory": "Code Style"
+    },
+    {
+      "id": "YAMLSchemaValidation",
+      "codeQualityCategory": "Reliability"
+    }
+  ]
+}

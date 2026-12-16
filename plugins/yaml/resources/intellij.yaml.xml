@@ -83,5 +83,8 @@
     <extensionPoint qualifiedName="com.intellij.yaml.schemaNameMatcher"
                     interface="org.jetbrains.yaml.YAMLSchemaNameMatcher"
                     dynamic="true"/>
+    <extensionPoint qualifiedName="com.intellij.yaml.tagRecogniser"
+                    interface="org.jetbrains.yaml.psi.YamlTagRecogniser"
+                    dynamic="true"/>
   </extensionPoints>
 </idea-plugin>  
