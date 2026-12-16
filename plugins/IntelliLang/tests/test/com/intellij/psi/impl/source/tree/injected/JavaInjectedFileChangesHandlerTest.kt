@@ -31,7 +31,9 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.ElementManipulators
+import com.intellij.psi.FileThreadingContracts
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -44,6 +46,8 @@ import com.intellij.psi.impl.ResolveScopeManager
 import com.intellij.psi.injection.Injectable
 import com.intellij.psi.util.parentOfType
 import com.intellij.testFramework.LeakHunter
+import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.assertNothingLogged
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
@@ -64,6 +68,7 @@ import org.intellij.plugins.intelliLang.inject.UnInjectLanguageAction
 import org.jetbrains.uast.expressions.UStringConcatenationsFacade
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -1213,7 +1218,7 @@ class JavaInjectedFileChangesHandlerTest {
     val injector = AffixJsonInjector()
     InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, myFixture.testRootDisposable)
     val originalFile = withContext(Dispatchers.EDT) { myFixture.configureByText("classA.java", AFFIX_HOST_TEXT) }
-    // a completion copy: no PSI events, one thread edits and commits it in a read action
+    // a copy with no PSI events that no editor shows: one thread edits and commits it in a read action
     val hostFile = readAction { originalFile.copy() as PsiFile }
     val injectedManager = InjectedLanguageManager.getInstance(project) as InjectedLanguageManagerImpl
     runReadActionBlocking {
@@ -1234,6 +1239,64 @@ class JavaInjectedFileChangesHandlerTest {
 
       assertFalse(oldInjectedFile.isValid)
     }
+  }
+
+  @Test
+  fun `test commit without write access keeps replaced injected file of non-physical host in editor`() {
+    checkCommitWithoutWriteAccessKeepsReplacedInjectedFileOfHostInEditor(threadingAssertionEnabled = true)
+  }
+
+  @Test
+  fun `test commit without write access keeps replaced injected file of non-physical host in editor without threading assertion`() {
+    Registry.get("psi.assert.wl.for.exposed.light.files").setValue(false, myFixture.testRootDisposable)
+    checkCommitWithoutWriteAccessKeepsReplacedInjectedFileOfHostInEditor(threadingAssertionEnabled = false)
+  }
+
+  private fun checkCommitWithoutWriteAccessKeepsReplacedInjectedFileOfHostInEditor(threadingAssertionEnabled: Boolean): Unit = timeoutRunBlocking {
+    val injector = AffixJsonInjector()
+    InjectedLanguageManager.getInstance(project).registerMultiHostInjector(injector, myFixture.testRootDisposable)
+    val originalFile = withContext(Dispatchers.EDT) { myFixture.configureByText("classA.java", AFFIX_HOST_TEXT) }
+    val hostFile = readAction { originalFile.copy() as PsiFile }
+    // an editor shows the copy, so other threads can read it
+    FileThreadingContracts.markLightFileRequiresApplicationLockOnModification(
+      assertInstanceOf(LightVirtualFile::class.java, hostFile.viewProvider.virtualFile))
+    val injectedManager = InjectedLanguageManager.getInstance(project) as InjectedLanguageManagerImpl
+    val document = hostFile.viewProvider.document
+    val offset = hostFile.text.indexOf("1")
+    val oldInjectedFile = runReadActionBlocking {
+      val oldInjectedFile = injectedManager.findInjectedElementAt(hostFile, offset)!!.containingFile
+      // another lookup replaces the injection
+      injector.prefix = "/* header */\n"
+      val host = hostFile.findElementAt(offset)!!.parentOfType<PsiLiteralExpression>()!!
+      assertNotSame(oldInjectedFile, injectedManager.injectInPlaceForTest(hostFile, host)!!.single())
+      assertFalse(hostFile.viewProvider.isEventSystemEnabled)
+      oldInjectedFile
+    }
+
+    val loggedErrors = ArrayList<String>()
+    LoggedErrorProcessor.executeWith<RuntimeException>(object : LoggedErrorProcessor() {
+      override fun processError(category: String, message: String, details: Array<String?>, t: Throwable?): Set<Action> {
+        loggedErrors.add(message)
+        return Action.NONE
+      }
+    }) {
+      runReadActionBlocking {
+        document.insertString(offset, "2")
+        assertFalse(ApplicationManager.getApplication().isWriteAccessAllowed)
+        PsiDocumentManager.getInstance(project).commitDocument(document)
+      }
+    }
+    assertEquals(threadingAssertionEnabled, loggedErrors.any { it.contains("Threading assertion") }) { "logged errors: $loggedErrors" }
+    // another reader can still use the replaced injected file
+    runReadActionBlocking { assertTrue(oldInjectedFile.isValid) }
+
+    withContext(Dispatchers.EDT) {
+      ApplicationManager.getApplication().runWriteAction {
+        document.insertString(offset, "3")
+        PsiDocumentManager.getInstance(project).commitDocument(document)
+      }
+    }
+    runReadActionBlocking { assertFalse(oldInjectedFile.isValid) }
   }
 
   @Test

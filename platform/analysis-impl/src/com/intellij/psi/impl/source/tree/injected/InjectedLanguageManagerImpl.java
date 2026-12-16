@@ -24,6 +24,7 @@ import com.intellij.openapi.util.Segment;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.AbstractFileViewProvider;
+import com.intellij.psi.FileThreadingContracts;
 import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.InjectedLanguagePlaces;
 import com.intellij.psi.LanguageInjector;
@@ -141,8 +142,11 @@ public final class InjectedLanguageManagerImpl extends InjectedLanguageManager i
     }
     // a lightweight commit runs in a read action, so another reader can still use a replaced window.
     // the thread that commits a host with no PSI events, such as a completion copy, is the only reader of the host.
+    // a light host that an editor shows has other readers, so only a write access clears its replaced windows.
+    FileViewProvider hostViewProvider = hostFile.getViewProvider();
     boolean noOtherReader = ApplicationManager.getApplication().isWriteAccessAllowed() ||
-                            !commitKind.isLightweight() && !hostFile.getViewProvider().isEventSystemEnabled();
+                            !commitKind.isLightweight() && !hostViewProvider.isEventSystemEnabled() &&
+                            !FileThreadingContracts.isExposedInEditor(hostViewProvider.getVirtualFile());
     if (!noOtherReader) return;
     List<DocumentWindow> replaced = InjectedLanguageUtilBase.takeReplacedInjectedDocuments(hostFile);
     for (DocumentWindow window : replaced) {

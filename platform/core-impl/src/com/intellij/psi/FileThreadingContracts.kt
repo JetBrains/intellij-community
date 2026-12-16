@@ -16,7 +16,7 @@ import java.util.function.Supplier
 object FileThreadingContracts {
   private val LOG = Logger.getInstance(FileThreadingContracts::class.java)
 
-  private val REQUIRING_APPLICATION_LOCK = Key.create<Boolean?>("EXPOSED_IN_EDITOR")
+  private val EXPOSED_IN_EDITOR = Key.create<Boolean?>("EXPOSED_IN_EDITOR")
 
   /**
    * Once a non-physical/light file gets "published", it gets visible to clients that rely on the read-lock/write-lock threading contract.
@@ -24,18 +24,26 @@ object FileThreadingContracts {
    */
   @JvmStatic
   fun markLightFileRequiresApplicationLockOnModification(file: LightVirtualFile) {
-    if (Registry.`is`("psi.assert.wl.for.exposed.light.files", true)) {
-      file.putUserData(REQUIRING_APPLICATION_LOCK, true)
-    }
+    file.putUserData(EXPOSED_IN_EDITOR, true)
+  }
+
+  /**
+   * Whether `vFile` is a light file that a real editor shows, so other threads can read it.
+   * The registry key `psi.assert.wl.for.exposed.light.files` does not affect the answer.
+   */
+  @JvmStatic
+  fun isExposedInEditor(vFile: VirtualFile): Boolean {
+    return vFile.getUserData(EXPOSED_IN_EDITOR) == true
   }
 
   /**
    * @return whether `vFile` is a non-physical (light) file that has been published to a real editor and therefore must
-   * obey the write-lock contract like a physical file. See [.EXPOSED_IN_EDITOR] and IJPL-249128.
+   * obey the write-lock contract like a physical file. The registry key `psi.assert.wl.for.exposed.light.files` turns
+   * the contract off. See [isExposedInEditor] and IJPL-249128.
    */
   @JvmStatic
   fun requiresApplicationLockForModifications(vFile: VirtualFile): Boolean {
-    return vFile.getUserData(REQUIRING_APPLICATION_LOCK) == true
+    return isExposedInEditor(vFile) && Registry.`is`("psi.assert.wl.for.exposed.light.files", true)
   }
 
   /**
