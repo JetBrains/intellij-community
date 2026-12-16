@@ -30,6 +30,18 @@ class K2JavaAnnotationInjectionTestGenerated : AbstractK2AnnotationInjectionTest
     }
 
     @Test
+    @TestMetadata("default.kt")
+    fun testDefault() {
+        runTest("testData/languageAnnotatedJavaAnnotation/default.kt")
+    }
+
+    @Test
+    @TestMetadata("fragment.kt")
+    fun testFragment() {
+        runTest("testData/languageAnnotatedJavaAnnotation/fragment.kt")
+    }
+
+    @Test
     @TestMetadata("named.kt")
     fun testNamed() {
         runTest("testData/languageAnnotatedJavaAnnotation/named.kt")

@@ -20,6 +20,12 @@ import org.junit.jupiter.api.Test
 @TestMetadata("testData/languageAnnotatedJavaAnnotation")
 class K2JavaAnnotationInjectionWithCallableNameIndexTestGenerated : AbstractK2AnnotationInjectionTest() {
     @Test
+    @TestMetadata("default.kt")
+    fun testDefault() {
+        runTest("testData/languageAnnotatedJavaAnnotation/default.kt")
+    }
+
+    @Test
     @TestMetadata("named.kt")
     fun testNamed() {
         runTest("testData/languageAnnotatedJavaAnnotation/named.kt")

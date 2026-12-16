@@ -32,7 +32,7 @@ internal fun MutableTWorkspace.generateK2InjectionTests() {
             generatedClassName = "org.jetbrains.kotlin.idea.k2.injection.K2JavaAnnotationInjectionTestGenerated",
             junit5 = Junit5Suite()
         ) {
-            model("languageAnnotatedJavaAnnotation", pattern = Patterns.forRegex("^(named|reordered|aliased|array)\\.kt$"))
+            model("languageAnnotatedJavaAnnotation")
         }
 
         testClass<AbstractK2AnnotationInjectionTest>(
@@ -44,7 +44,7 @@ internal fun MutableTWorkspace.generateK2InjectionTests() {
                 imports = listOf("com.intellij.testFramework.junit5.RegistryKey")
             )
         ) {
-            model("languageAnnotatedJavaAnnotation", pattern = Patterns.forRegex("^(named)\\.kt$"))
+            model("languageAnnotatedJavaAnnotation", pattern = Patterns.forRegex("^(named|default)\\.kt$"))
         }
 
         testClass<AbstractK2KotlinInMarkdownHighlightingTest>(junit5 = Junit5Suite()) {
