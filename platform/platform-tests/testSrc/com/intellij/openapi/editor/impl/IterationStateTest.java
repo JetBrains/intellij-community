@@ -331,13 +331,11 @@ public class IterationStateTest {
       init("0123456789");
       createGuardedBlock(3, 7);
       EditorEx editor = (EditorEx)myFixture.getEditor();
-      IterationState.Appearance editorAppearance = IterationState.Appearance.of(editor);
+      EditorColorsScheme scheme = editor.getColorsScheme();
       Color readOnlyColor = new Color(1, 2, 3);
-      IterationState.Appearance appearance = new IterationState.Appearance(
-        editorAppearance.roundedHighlighting(), editorAppearance.huggingHighlighting(), editorAppearance.selectionAttributes(),
-        editorAppearance.caretRowAttributes(), readOnlyColor, editorAppearance.defaultBackground(), editorAppearance.defaultForeground(),
-        editorAppearance.defaultFontType()
-      );
+      scheme.setColor(EditorColors.READONLY_FRAGMENT_BACKGROUND_COLOR, readOnlyColor);
+      IterationState.Appearance appearance = IterationState.Appearance.of(editor);
+      scheme.setColor(EditorColors.READONLY_FRAGMENT_BACKGROUND_COLOR, new Color(4, 5, 6));
 
       IterationState it = new IterationState(
         editor,

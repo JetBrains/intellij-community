@@ -464,13 +464,7 @@ public final class EditorPainter implements TextDrawingCallback {
       } else {
         myBackgroundFill = new DirectBackgroundFill(myGraphics, myDefaultBackgrounds);
       }
-      TextAttributes selectionAttributes = myIterationAppearance.selectionAttributes();
-      Color selectionColor = selectionAttributes != null ? selectionAttributes.getBackgroundColor() : null;
-      if (selectionColor != null) {
-        mySelectionLayer = BackgroundLayer.selection(selectionColor, myRoundedHighlighting, myHuggingHighlighting);
-      } else {
-        mySelectionLayer = null;
-      }
+      mySelectionLayer = myIterationAppearance.selectionLayer();
     }
 
     void paint() {

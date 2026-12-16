@@ -264,7 +264,7 @@ public final class IterationState {
       false,
       true,
       false,
-      Appearance.ofFonts(sources.colorsScheme()),
+      Appearance.ofFonts(sources.colorsScheme),
       null,
       null,
       null,
@@ -304,7 +304,7 @@ public final class IterationState {
     assert !isInsideSurrogatePair(start);
     assert !isInsideSurrogatePair(end);
 
-    myColorsScheme = sources.colorsScheme();
+    myColorsScheme = sources.colorsScheme;
     myInitialStartOffset = start;
     myStartOffset = start;
     myEnd = end;
@@ -312,8 +312,8 @@ public final class IterationState {
     myUseOnlyFontOrForegroundAffectingHighlighters = useOnlyFontOrForegroundAffectingHighlighters;
     myStickyLinesPainting = stickyLinesPainting;
     myEditorRightAligned = rightAligned;
-    myRoundedHighlighting = appearance.roundedHighlighting();
-    myHuggingHighlighting = appearance.huggingHighlighting();
+    myRoundedHighlighting = appearance.roundedHighlighting;
+    myHuggingHighlighting = appearance.huggingHighlighting;
     myReverseIteration = iterateBackwards;
     myHighlighterIterator = useOnlyFullLineHighlighters ? null : highlighter.createIterator(start);
     myLexerIterator = !iterateBackwards && myHighlighterIterator instanceof LexerEditorHighlighter.HighlighterIteratorImpl lexerIterator
@@ -322,15 +322,15 @@ public final class IterationState {
     myCaretData = ObjectUtils.notNull(caretData, CaretData.getNullCaret());
     myFoldingModel = foldingModel;
     myFoldTextAttributes = foldingModel == null ? null : foldingModel.getPlaceholderAttributes();
-    mySelectionAttributes = appearance.selectionAttributes();
-    myReadOnlyColor = appearance.readOnlyColor();
-    myCaretRowAttributes = appearance.caretRowAttributes();
-    myDefaultBackground = appearance.defaultBackground();
-    myDefaultForeground = appearance.defaultForeground();
-    myDefaultFontType = appearance.defaultFontType();
+    mySelectionAttributes = appearance.selectionAttributes;
+    myReadOnlyColor = appearance.readOnlyColor;
+    myCaretRowAttributes = appearance.caretRowAttributes;
+    myDefaultBackground = appearance.defaultBackground;
+    myDefaultForeground = appearance.defaultForeground;
+    myDefaultFontType = appearance.defaultFontType;
     myAttributesCache = attributesCache;
-    myEditorHighlighters = createSweep(sources.editorMarkupModel());
-    myDocumentHighlighters = createSweep(sources.documentMarkupModel());
+    myEditorHighlighters = createSweep(sources.editorMarkupModel);
+    myDocumentHighlighters = createSweep(sources.documentMarkupModel);
     myGuardedBlocks = guardedBlocks == null ? null : buildGuardedBlocks(guardedBlocks, start, end);
     myEndOffset = myStartOffset;
     advance();
@@ -338,27 +338,39 @@ public final class IterationState {
 
   /**
    * The values of the editor that an iteration reads for its attributes and its layers. They stay the same during one paint.
-   *
-   * @param roundedHighlighting says that the editor rounds the corners of the highlighting and of the selection
-   * @param huggingHighlighting says that the selection stops at the text, and that it does not fill the line
-   * @param selectionAttributes gives the attributes of the selection
-   * @param caretRowAttributes gives the attributes of the caret row, or null in the renderer mode
-   * @param readOnlyColor gives the background of a guarded block
-   * @param defaultBackground gives the background of the text without attributes
-   * @param defaultForeground gives the foreground of the text without attributes
-   * @param defaultFontType gives the font type of the text without attributes
+   * Thread-safe.
    */
   @ApiStatus.Internal
-  public record Appearance(
-    boolean roundedHighlighting,
-    boolean huggingHighlighting,
-    @Nullable TextAttributes selectionAttributes,
-    @Nullable TextAttributes caretRowAttributes,
-    @Nullable Color readOnlyColor,
-    @NotNull Color defaultBackground,
-    @NotNull Color defaultForeground,
-    @FontStyle int defaultFontType
-  ) {
+  public static final class Appearance {
+    private final boolean roundedHighlighting; // the editor rounds the corners of the highlighting and of the selection
+    private final boolean huggingHighlighting; // the selection stops at the text, and it does not fill the line
+    private final @Nullable TextAttributes selectionAttributes;
+    private final @Nullable TextAttributes caretRowAttributes; // null in the renderer mode
+    private final @Nullable Color readOnlyColor; // the background of a guarded block
+    private final @NotNull Color defaultBackground; // the background of the text without attributes
+    private final @NotNull Color defaultForeground; // the foreground of the text without attributes
+    private final @FontStyle int defaultFontType; // the font type of the text without attributes
+
+    private Appearance(
+      boolean roundedHighlighting,
+      boolean huggingHighlighting,
+      @Nullable TextAttributes selectionAttributes,
+      @Nullable TextAttributes caretRowAttributes,
+      @Nullable Color readOnlyColor,
+      @NotNull Color defaultBackground,
+      @NotNull Color defaultForeground,
+      @FontStyle int defaultFontType
+    ) {
+      this.roundedHighlighting = roundedHighlighting;
+      this.huggingHighlighting = huggingHighlighting;
+      this.selectionAttributes = selectionAttributes;
+      this.caretRowAttributes = caretRowAttributes;
+      this.readOnlyColor = readOnlyColor;
+      this.defaultBackground = defaultBackground;
+      this.defaultForeground = defaultForeground;
+      this.defaultFontType = defaultFontType;
+    }
+
     /**
      * Reads the values that an iteration without a caret needs from {@code scheme}.
      * Its caller must read only the font type, the foreground, the font families and the font size in em of the steps.
@@ -396,21 +408,38 @@ public final class IterationState {
         defaultAttributes == null ? Font.PLAIN : defaultAttributes.getFontType()
       );
     }
+
+    /**
+     * Returns the background layer of the selection, or null when the selection sets no background.
+     */
+    @Nullable BackgroundLayer selectionLayer() {
+      Color color = selectionAttributes == null ? null : selectionAttributes.getBackgroundColor();
+      if (color == null) {
+        return null;
+      }
+      return BackgroundLayer.selection(color, roundedHighlighting, huggingHighlighting);
+    }
   }
 
   /**
    * The values of an editor that a font-only iteration reads, besides the text and the lexer tokens.
    * Thread-safe. Off the EDT, a reader of the markup models needs the read access.
-   *
-   * @param colorsScheme        gives the attributes of the highlighters and the default font type and foreground
-   * @param editorMarkupModel   gives the highlighters of the editor
-   * @param documentMarkupModel gives the highlighters of the document that the editor shows
    */
-  record FontSources(
-    EditorColorsScheme colorsScheme,
-    MarkupModelEx editorMarkupModel,
-    MarkupModelEx documentMarkupModel
-  ) {
+  static final class FontSources {
+    private final EditorColorsScheme colorsScheme; // the attributes of the highlighters and the default font type and foreground
+    private final MarkupModelEx editorMarkupModel; // the highlighters of the editor
+    private final MarkupModelEx documentMarkupModel; // the highlighters of the document that the editor shows
+
+    private FontSources(
+      EditorColorsScheme colorsScheme,
+      MarkupModelEx editorMarkupModel,
+      MarkupModelEx documentMarkupModel
+    ) {
+      this.colorsScheme = colorsScheme;
+      this.editorMarkupModel = editorMarkupModel;
+      this.documentMarkupModel = documentMarkupModel;
+    }
+
     /**
      * Reads the values of {@code editor}.
      */
