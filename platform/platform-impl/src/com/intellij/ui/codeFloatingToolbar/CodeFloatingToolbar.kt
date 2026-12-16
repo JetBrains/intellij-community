@@ -43,7 +43,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
@@ -57,6 +56,7 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.JComponent
 import javax.swing.JList
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Represents floating toolbar which is shown for selected text inside editor.
@@ -353,28 +353,28 @@ class CodeFloatingToolbar(
 
   private fun showMenuPopupOnMouseHover(button: ActionButton) {
     val isPopupButton = button.presentation.isPopupGroup
+    val hoverDelay = if (isPopupButton) 40.milliseconds else 300.milliseconds
     button.addMouseListener(object : MouseAdapter() {
       private var hoverJob: Job? = null
 
-      override fun mouseEntered(e: MouseEvent?) {
+      override fun mouseEntered(e: MouseEvent) {
         hoverJob?.cancel()
         if (activeMenuPopup == null) return
         val component = hintComponent ?: return
         val modality = ModalityState.stateForComponent(component)
-        hoverJob = coroutineScope.launch {
-          val delayMs = if (isPopupButton) 40L else 300L
-          delay(delayMs)
-          withContext(Dispatchers.EDT + modality.asContextElement()) {
-            if (!isActive || activeMenuPopup == null) return@withContext
-            if (isPopupButton) {
-              if (!button.isSelected) writeIntentReadAction(button::click)
+        hoverJob = coroutineScope.launch(modality.asContextElement()) {
+          delay(hoverDelay)
+          withContext(Dispatchers.EDT) {
+            val popup = activeMenuPopup ?: return@withContext
+            when {
+              !isPopupButton -> popup.cancel()
+              !button.isSelected -> writeIntentReadAction(button::click)
             }
-            else activeMenuPopup?.cancel()
           }
         }
       }
 
-      override fun mouseExited(e: MouseEvent?) {
+      override fun mouseExited(e: MouseEvent) {
         hoverJob?.cancel()
         hoverJob = null
       }
