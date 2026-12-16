@@ -192,6 +192,8 @@ public class InvokeCompletion extends ActionOnFile {
         EditorActionManager.getInstance();
         TypedAction.getInstance().actionPerformed(editor, completionChar, EditorUtil.getEditorDataContext(lookup.getTopLevelEditor()));
       }
+      // The lookup can stay open after the typed character. Its async tasks wait for a commit, and some tests disable the background commit.
+      PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
     });
     NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
   }
