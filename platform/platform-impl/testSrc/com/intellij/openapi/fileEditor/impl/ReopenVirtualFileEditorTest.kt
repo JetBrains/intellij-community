@@ -93,6 +93,35 @@ internal class ReopenVirtualFileEditorTest {
   }
 
   @Test
+  fun `the suspending reopen returns after the new tab has its editors`(): Unit = timeoutRunBlocking {
+    val file = LightVirtualFile("suspend.txt", "text")
+    val old = manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT)) as EditorComposite
+
+    // the call starts on a background thread
+    reopenVirtualFileEditorAsync(projectFixture.get(), file, file)
+
+    withContext(Dispatchers.EDT) {
+      val new = manager.getAllComposites(file).single()
+      assertThat(new).isNotSameAs(old)
+      assertThat(new.allEditors).isNotEmpty()
+    }
+  }
+
+  @Test
+  fun `the suspending reopen returns after the tab of the old file closes`(): Unit = timeoutRunBlocking {
+    val oldFile = LightVirtualFile("old.txt", "text")
+    val newFile = LightVirtualFile("new.txt", "text")
+    manager.open(EditorOpenRequest(oldFile, EditorTabActivation.SELECT))
+
+    reopenVirtualFileEditorAsync(projectFixture.get(), oldFile, newFile)
+
+    withContext(Dispatchers.EDT) {
+      assertThat(manager.openFiles).containsExactly(newFile)
+      assertThat(manager.getAllComposites(newFile).single().allEditors).isNotEmpty()
+    }
+  }
+
+  @Test
   fun `the reopen in two windows keeps the current window`(): Unit = timeoutRunBlocking {
     val file = LightVirtualFile("split.txt", "text")
     manager.open(EditorOpenRequest(file, EditorTabActivation.SELECT))
@@ -101,8 +130,8 @@ internal class ReopenVirtualFileEditorTest {
       manager.createSplitter(SwingConstants.VERTICAL, requireNotNull(manager.currentWindow))
       val windows = manager.windows.toList()
       assertThat(windows).hasSize(2)
-      val old = manager.getAllComposites(file)
       for (current in windows) {
+        val old = manager.getAllComposites(file)
         manager.currentWindow = current
 
         reopenVirtualFileEditor(projectFixture.get(), file, file)

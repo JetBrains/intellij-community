@@ -13,7 +13,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.impl.reopenVirtualFileEditor
+import com.intellij.openapi.fileEditor.impl.reopenVirtualFileEditorAsync
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.roots.ModuleRootEvent
@@ -27,6 +27,7 @@ import com.intellij.util.ThreeState
 import com.intellij.util.application
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicLong
@@ -214,9 +215,14 @@ internal class TrustedFilesCache(private val project: Project, private val scope
   private fun scheduleEditorRefresh(files: List<VirtualFile>) {
     scope.launch(Dispatchers.EDT) {
       val fileEditorManager = FileEditorManager.getInstance(project)
-      for (file in files) {
-        if (file.isValid && fileEditorManager.isFileOpen(file)) {
-          reopenVirtualFileEditor(project, file, file)
+      // a notification needs the editors of the new tab
+      coroutineScope {
+        for (file in files) {
+          if (file.isValid && fileEditorManager.isFileOpen(file)) {
+            launch {
+              reopenVirtualFileEditorAsync(project, file, file)
+            }
+          }
         }
       }
       EditorNotifications.getInstance(project).updateAllNotifications()

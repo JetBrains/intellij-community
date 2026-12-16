@@ -190,6 +190,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
@@ -2693,12 +2694,37 @@ fun reopenVirtualFileEditor(project: Project, oldFile: VirtualFile, newFile: Vir
 @RequiresEdt
 @ApiStatus.Internal
 fun reopenVirtualFileEditor(project: Project, oldFile: VirtualFile, newFile: VirtualFile, fullReplacement: Boolean) {
+  reopenTabs(project, oldFile, newFile, fullReplacement)
+}
+
+/**
+ * Call it from any thread. The EDT part runs in the modality of the caller.
+ * Returns after each new tab publishes its editors and after the tab of [oldFile] closes.
+ * A published editor can still load its content.
+ */
+@ApiStatus.Internal
+suspend fun reopenVirtualFileEditorAsync(project: Project, oldFile: VirtualFile, newFile: VirtualFile, fullReplacement: Boolean = false) {
+  val jobs = withContext(Dispatchers.EDT) {
+    reopenTabs(project, oldFile, newFile, fullReplacement).map { tab ->
+      // a tab that is not shown starts its initialization only on this request
+      tab.composite.initDeferred.complete(Unit)
+      tab.oldTabClose ?: tab.composite.availableJob
+    }
+  }
+  // the close of a new tab cancels its job
+  jobs.joinAll()
+}
+
+private class ReopenedTab(@JvmField val composite: EditorComposite, @JvmField val oldTabClose: Job?)
+
+@RequiresEdt
+private fun reopenTabs(project: Project, oldFile: VirtualFile, newFile: VirtualFile, fullReplacement: Boolean): List<ReopenedTab> {
   val editorManager: FileEditorManagerEx = FileEditorManagerEx.getInstanceEx(project)
   val windows: Array<EditorWindow> = editorManager.windows
 
   val currentWindow: EditorWindow? = editorManager.currentWindow
 
-  for (window in windows) {
+  val tabs = windows.mapNotNull { window ->
     val isCurrentWindow = windows.size == 1 || window === currentWindow
     reopenVirtualFileInEditor(project, window, oldFile, newFile, fullReplacement, isCurrentWindow)
   }
@@ -2706,6 +2732,7 @@ fun reopenVirtualFileEditor(project: Project, oldFile: VirtualFile, newFile: Vir
   if (windows.size >= 2) {
     currentWindow?.requestFocus(false)
   }
+  return tabs
 }
 
 private fun reopenVirtualFileInEditor(
@@ -2715,8 +2742,8 @@ private fun reopenVirtualFileInEditor(
   newFile: VirtualFile,
   fullReplacement: Boolean,
   isCurrentWindow: Boolean,
-) {
-  val oldComposite = window.getComposite(project, oldFile) ?: return // the old file is not opened in this split
+): ReopenedTab? {
+  val oldComposite = window.getComposite(project, oldFile) ?: return null // the old file is not opened in this split
   val active = window.selectedComposite == oldComposite
   val pinned = oldComposite.isPinned
 
@@ -2726,12 +2753,15 @@ private fun reopenVirtualFileInEditor(
     window.closeTabs(listOf(oldComposite), EditorClosePurpose.PROGRAM)
     // the close disposes the singleton window, so the new tab gets a new window
     val activation = if (active) EditorTabActivation.FOCUS else EditorTabActivation.BACKGROUND
-    projectManager.openBlocking(
+    val composite = projectManager.openBlocking(
       EditorOpenRequest(
         newFile, activation, EditorTabPlace.NewWindow(singleEditor = true), pin = pinned, waitForAvailability = false
       )
     )
-    return
+    if (composite !is EditorComposite) {
+      return null
+    }
+    return ReopenedTab(composite, oldTabClose = null)
   }
 
   // the focus of a tab comes when its editors load, after this call
@@ -2744,16 +2774,16 @@ private fun reopenVirtualFileInEditor(
   }
   val composite = projectManager.openBlocking(
     EditorOpenRequest(newFile, activation, window.tabPlace(index), pin = pinned, waitForAvailability = false)
-  ) as? EditorComposite ?: return
+  ) as? EditorComposite ?: return null
   if (active && !isCurrentWindow && window.findTabByComposite(composite) != null) {
     window.setCurrentCompositeAndSelectTab(composite)
   }
   if (closeFirst) {
-    return
+    return ReopenedTab(composite, oldTabClose = null)
   }
 
   // old file's tab stays when new file opened with no editor
-  composite.coroutineScope.launch(ModalityState.defaultModalityState().asContextElement()) {
+  val oldTabClose = composite.coroutineScope.launch(ModalityState.defaultModalityState().asContextElement()) {
     composite.waitForAvailable()
     withContext(Dispatchers.EDT) {
       if (composite.allEditors.any { it.file == newFile }) {
@@ -2765,6 +2795,7 @@ private fun reopenVirtualFileInEditor(
       }
     }
   }
+  return ReopenedTab(composite, oldTabClose)
 }
 
 @Suppress("SSBasedInspection")
