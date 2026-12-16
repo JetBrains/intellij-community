@@ -4,11 +4,13 @@ package com.intellij.completion.ml.ngram
 import com.intellij.completion.ml.ngram.NGram.score
 import com.intellij.completion.ngram.slp.modeling.ngram.NGramModel
 import com.intellij.completion.ngram.slp.modeling.runners.ModelRunner
-import com.intellij.testFramework.UsefulTestCase
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class NgramModelRunnerTest : UsefulTestCase() {
+class NgramModelRunnerTest {
   private val tokens = "public static void main ( String [] args )".split(" ")
 
+  @Test
   fun `test counting`() {
     val modelRunner = NGram.createModelRunner(
       "two two three three three nine nine nine nine nine nine nine nine nine".split(" ")
@@ -19,6 +21,7 @@ class NgramModelRunnerTest : UsefulTestCase() {
     assertTrue(modelRunner.getTokenCount("zero") == 0)
   }
 
+  @Test
   fun `test learn content`() {
     val modelRunner = NGram.createModelRunner(tokens)
     val presentProb = modelRunner.score(listOf("public", "static", "void", "main"))

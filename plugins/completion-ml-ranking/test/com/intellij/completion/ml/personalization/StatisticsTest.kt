@@ -17,57 +17,65 @@
 package com.intellij.completion.ml.personalization
 
 import com.intellij.completion.ml.personalization.impl.FactorsUtil
-import com.intellij.testFramework.UsefulTestCase
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * @author Vitaliy.Bibaev
  */
-class StatisticsTest : UsefulTestCase() {
+class StatisticsTest {
+    @Test
     fun testMergeAverageCommutative() {
         val val1 = FactorsUtil.mergeAverage(10, 50.0, 5, 25.0)
         val val2 = FactorsUtil.mergeAverage(5, 25.0, 10, 50.0)
 
-        TestCase.assertEquals(val1, val2, 1e-7)
+        assertEquals(val1, val2, 1e-7)
     }
 
+    @Test
     fun testMergeAverageWithZero() {
         val value = FactorsUtil.mergeAverage(0, 0.0, 10, 10.0)
-        TestCase.assertEquals(10.0, value, 1e-7)
+        assertEquals(10.0, value, 1e-7)
     }
 
+    @Test
     fun testMergeAverageWithSingle() {
         val value = FactorsUtil.mergeAverage(1, 60.0, 3, 0.0)
-        TestCase.assertEquals(15.0, value, 1e-7)
+        assertEquals(15.0, value, 1e-7)
     }
 
+    @Test
     fun testMergeAverageWithMany() {
         val value = FactorsUtil.mergeAverage(2, 10.0, 8, 5.0)
-        TestCase.assertEquals(6.0, value, 1e-7)
+        assertEquals(6.0, value, 1e-7)
     }
 
+    @Test
     fun testMergeVarianceCommutative() {
         val val1 = FactorsUtil.mergeVariance(10, 20.0, 10.0, 100, 10.0, 5.0)
         val val2 = FactorsUtil.mergeVariance(100, 10.0, 5.0, 10, 20.0, 10.0)
 
-        TestCase.assertEquals(val1, val2, 1e-7)
+        assertEquals(val1, val2, 1e-7)
     }
 
+    @Test
     fun testMergeVarianceWithZero() {
         val value = FactorsUtil.mergeVariance(10, 10.0, 100.0, 0, 0.0, 0.0)
 
-        TestCase.assertEquals(10.0, value, 1e-7)
+        assertEquals(10.0, value, 1e-7)
     }
 
+    @Test
     fun testMergeVarianceWithSingle() {
         // sample: [1, 3] merge with [2]
         val value = FactorsUtil.mergeVariance(2, 1.0, 2.0, 1, 0.0, 2.0)
-        TestCase.assertEquals(2.0 / 3.0, value, 1e-7)
+        assertEquals(2.0 / 3.0, value, 1e-7)
     }
 
+    @Test
     fun testMergeVarianceWithMany() {
         // sample: [1, 3] merge with [2, 4]
         val value = FactorsUtil.mergeVariance(2, 1.0, 2.0, 2, 1.0, 3.0)
-        TestCase.assertEquals(1.25, value, 1e-7)
+        assertEquals(1.25, value, 1e-7)
     }
 }

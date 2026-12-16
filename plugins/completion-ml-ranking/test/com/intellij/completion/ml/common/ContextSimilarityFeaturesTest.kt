@@ -1,13 +1,24 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.completion.ml.common
 
-import com.intellij.testFramework.LightJavaCodeInsightTestCase
+import com.intellij.codeInsight.completion.lightCompletionTestFixture
+import com.intellij.codeInsight.completion.lightCompletionTestProjectFixture
+import com.intellij.openapi.application.readAction
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.textMatching.SimilarityScorer
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 
-class ContextSimilarityFeaturesTest : LightJavaCodeInsightTestCase() {
+@TestApplication
+class ContextSimilarityFeaturesTest {
+  companion object {
+    private val projectFixture = lightCompletionTestProjectFixture()
+  }
+
+  private val completion by lightCompletionTestFixture(projectFixture)
+
   @Test
   fun `test line similarity features`() {
     val scorer = ContextSimilarityUtil.createLineSimilarityScorer("int filesCount = ")
@@ -17,7 +28,7 @@ class ContextSimilarityFeaturesTest : LightJavaCodeInsightTestCase() {
   }
 
   @Test
-  fun `test parent similarity features`() {
+  fun `test parent similarity features`(): Unit = timeoutRunBlocking {
     val text =
       """|class Test {
          |  private String tests = "";
@@ -27,10 +38,12 @@ class ContextSimilarityFeaturesTest : LightJavaCodeInsightTestCase() {
          |  }
          |}
       """.trimMargin()
-    configureFromFileText("Test.java", text)
+    completion.configureFromFileText("Test.java", text)
 
-    val element = file.findElementAt(editor.caretModel.offset)
-    val scorer = ContextSimilarityUtil.createParentSimilarityScorer(element)
+    val scorer = readAction {
+      val element = completion.file.findElementAt(completion.editor.caretModel.offset)
+      ContextSimilarityUtil.createParentSimilarityScorer(element)
+    }
     scorer.checkSimilarity("tests", 1.0, 1.0)
     scorer.checkSimilarity("TestData", 1.0, 0.75)
     scorer.checkSimilarity("TestDataUtil", 0.666, 0.5)
@@ -39,7 +52,7 @@ class ContextSimilarityFeaturesTest : LightJavaCodeInsightTestCase() {
   private fun SimilarityScorer.checkSimilarity(lookupString: String, expectedMax: Double, expectedMean: Double) {
     val delta = 0.001
     val scores = score(lookupString)
-    Assert.assertEquals(expectedMax, scores.maxOrNull()!!, delta)
-    Assert.assertEquals(expectedMean, scores.average(), delta)
+    assertEquals(expectedMax, scores.maxOrNull()!!, delta)
+    assertEquals(expectedMean, scores.average(), delta)
   }
 }

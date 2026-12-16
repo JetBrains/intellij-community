@@ -8,15 +8,18 @@ import com.intellij.completion.ml.personalization.impl.aggregateMax
 import com.intellij.completion.ml.personalization.impl.aggregateMin
 import com.intellij.completion.ml.personalization.impl.aggregateSum
 import com.intellij.completion.ml.personalization.impl.setOnDate
-import com.intellij.testFramework.UsefulTestCase
-import junit.framework.TestCase
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.util.Calendar
 
 /**
  * @author Vitaliy.Bibaev
  */
-class AggregatedFactorTest : UsefulTestCase() {
+class AggregatedFactorTest {
     private companion object {
         val DATE_1 = DateUtil.byDate(Calendar.Builder().setDate(2010, 0, 1).build().time)
         val DATE_2 = DATE_1.update(1)
@@ -32,6 +35,7 @@ class AggregatedFactorTest : UsefulTestCase() {
         }
     }
 
+    @Test
     fun `test min is correct`() {
         val aggregateFactor: MutableDoubleFactor = UserFactorStorageBase.DailyAggregateFactor()
 
@@ -40,62 +44,67 @@ class AggregatedFactorTest : UsefulTestCase() {
         aggregateFactor.setOnDate(DATE_4, "delay", 1000.0)
 
         val mins = createFactorForTests().aggregateMin()
-        TestCase.assertEquals(2, mins.size)
-        UsefulTestCase.assertEquals(10.0, mins["count"])
-        UsefulTestCase.assertEquals(1000.0, mins["delay"])
+        assertEquals(2, mins.size)
+        assertEquals(10.0, mins["count"])
+        assertEquals(1000.0, mins["delay"])
     }
 
+    @Test
     fun `test max is correct`() {
         val maximums = createFactorForTests().aggregateMax()
-        TestCase.assertEquals(2, maximums.size)
-        UsefulTestCase.assertEquals(20.0, maximums["count"])
-        UsefulTestCase.assertEquals(1000.0, maximums["delay"])
+        assertEquals(2, maximums.size)
+        assertEquals(20.0, maximums["count"])
+        assertEquals(1000.0, maximums["delay"])
     }
 
+    @Test
     fun `test sum is correct`() {
         val maximums = createFactorForTests().aggregateSum()
-        TestCase.assertEquals(2, maximums.size)
-        UsefulTestCase.assertEquals(30.0, maximums["count"])
-        UsefulTestCase.assertEquals(1000.0, maximums["delay"])
+        assertEquals(2, maximums.size)
+        assertEquals(30.0, maximums["count"])
+        assertEquals(1000.0, maximums["delay"])
     }
 
+    @Test
     fun `test average is only on present`() {
         val maximums = createFactorForTests().aggregateAverage()
-        TestCase.assertEquals(2, maximums.size)
-        UsefulTestCase.assertEquals(15.0, maximums["count"]!!, 1e-10)
-        UsefulTestCase.assertEquals(1000.0, maximums["delay"]!!, 1e-10)
+        assertEquals(2, maximums.size)
+        assertEquals(15.0, maximums["count"]!!, 1e-10)
+        assertEquals(1000.0, maximums["delay"]!!, 1e-10)
     }
 
+    @Test
     fun `test average does not lose precision`() {
         val factor: MutableDoubleFactor = UserFactorStorageBase.DailyAggregateFactor()
         factor.setOnDate(DATE_1, "key1", Double.MAX_VALUE)
         factor.setOnDate(DATE_2, "key1", Double.MAX_VALUE)
 
         val avg = factor.aggregateAverage()
-        TestCase.assertEquals(1, avg.size)
-        Assert.assertNotEquals(Double.POSITIVE_INFINITY, avg["key1"]!!)
+        assertEquals(1, avg.size)
+        assertNotEquals(Double.POSITIVE_INFINITY, avg["key1"]!!)
     }
 
+    @Test
     fun `test factor stores information only for the last 10 days`() {
         val fieldName = "count"
         val factor: MutableDoubleFactor = UserFactorStorageBase.DailyAggregateFactor()
         for (i in 0 until 10) {
-            TestCase.assertTrue(factor.updateOnDate(
+            assertTrue(factor.updateOnDate(
               DATE_1.update(i)) {
                 put(fieldName, i.toDouble())
             })
         }
 
-        TestCase.assertEquals(45.0, factor.aggregateSum()[fieldName]!!, 1e-10)
-        TestCase.assertNotNull(factor.onDate(
+        assertEquals(45.0, factor.aggregateSum()[fieldName]!!, 1e-10)
+        assertNotNull(factor.onDate(
           DATE_1))
-        TestCase.assertFalse(factor.updateOnDate(
+        assertFalse(factor.updateOnDate(
           DATE_1.update(-100)) { put(fieldName, 100.0) })
-        TestCase.assertEquals(9.0, factor.aggregateMax()[fieldName]!!, 1e-10)
+        assertEquals(9.0, factor.aggregateMax()[fieldName]!!, 1e-10)
 
-        TestCase.assertTrue(factor.updateOnDate(
+        assertTrue(factor.updateOnDate(
           DATE_1.update(100)) { put(fieldName, 1.0) })
-        TestCase.assertEquals(46.0, factor.aggregateSum()[fieldName]!!, 1e-10)
+        assertEquals(46.0, factor.aggregateSum()[fieldName]!!, 1e-10)
     }
 
     private fun createFactorForTests(): DailyAggregatedDoubleFactor {
