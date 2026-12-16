@@ -77,7 +77,7 @@ class CodeVisionHistogramReporter internal constructor(private val project: Proj
     }
 
     val language = fusData.language
-    for ((providerClass, histogram) in fusData.providerClassToHistogram) {
+    for ([providerClass, histogram] in fusData.providerClassToHistogram) {
       CodeVisionFusCollector.CODE_VISION_DURATION_HISTOGRAM.log(project, listOf(
         EventPair(CodeVisionFusCollector.HISTOGRAM_FIELD, histogram.toList()),
         EventPair(EventFields.Language, language),
