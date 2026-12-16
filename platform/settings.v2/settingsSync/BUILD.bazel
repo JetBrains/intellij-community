@@ -1,0 +1,49 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.settings.v2.settingsSync` start
+content_module_jar(module = ":settingsSync")
+### auto-generated section `dev intellij.platform.settings.v2.settingsSync` end
+
+### auto-generated section `build intellij.platform.settings.v2.settingsSync` start
+jvm_library(
+    name = "settingsSync",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.settings.v2.settingsSync",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/core-api:core",
+        "//platform/platform-api:ide",
+        "//platform/util",
+        "//platform/projectModel-api:projectModel",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlinx/serialization/core",
+        "//libraries/kotlinx/serialization/json",
+        "//platform/settings.v2",
+        "//platform/settings.v2/shared",
+        "//platform/settings-sync-core:settingsSync-core",
+    ],
+)
+### auto-generated section `build intellij.platform.settings.v2.settingsSync` end
+
+### auto-generated section `iml intellij.platform.settings.v2.settingsSync` start
+jps_module(
+    name = "intellij.platform.settings.v2.settingsSync",
+    descriptors = ["resources/intellij.platform.settings.v2.settingsSync.xml"],
+    target = "settingsSync",
+)
+### auto-generated section `iml intellij.platform.settings.v2.settingsSync` end

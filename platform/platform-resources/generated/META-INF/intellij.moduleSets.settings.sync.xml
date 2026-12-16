@@ -6,5 +6,6 @@
   <content namespace="jetbrains">
     <module name="intellij.settingsSync.core"/>
     <module name="intellij.libraries.jgit"/>
+    <module name="intellij.platform.settings.v2.settingsSync"/>
   </content>
 </idea-plugin>

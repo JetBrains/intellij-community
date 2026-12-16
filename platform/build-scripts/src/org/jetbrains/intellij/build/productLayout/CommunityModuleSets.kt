@@ -421,11 +421,12 @@ object CommunityModuleSets {
   }
 
   /**
-   * Settings Sync core and the JGit library it stores settings with.
+   * Settings Sync core, the JGit library it stores settings with, and the module that gives it the settings v2 values.
    */
   fun settingsSync(): ModuleSet = moduleSet("settings.sync") {
     module("intellij.settingsSync.core")
     module("intellij.libraries.jgit")
+    module("intellij.platform.settings.v2.settingsSync")
   }
 
   /**

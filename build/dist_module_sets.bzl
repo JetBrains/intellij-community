@@ -2216,19 +2216,23 @@ DIST_MODULE_SETS = {
         modules = [
             "intellij.settingsSync.core",
             "intellij.libraries.jgit",
+            "intellij.platform.settings.v2.settingsSync",
         ],
         nested = [
         ],
         descriptors = {
             "intellij.libraries.jgit": "@community//libraries/jgit:resources/intellij.libraries.jgit.xml",
+            "intellij.platform.settings.v2.settingsSync": "@community//platform/settings.v2/settingsSync:resources/intellij.platform.settings.v2.settingsSync.xml",
             "intellij.settingsSync.core": "@community//platform/settings-sync-core:resources/intellij.settingsSync.core.xml",
         },
         packed = {
             "intellij.libraries.jgit": "@community//libraries/jgit:jgit_content_module_jar",
+            "intellij.platform.settings.v2.settingsSync": "@community//platform/settings.v2/settingsSync:settingsSync_content_module_jar",
             "intellij.settingsSync.core": "@community//platform/settings-sync-core:settingsSync-core_content_module_jar",
         },
         module_system_loaded = [
             "intellij.libraries.jgit",
+            "intellij.platform.settings.v2.settingsSync",
             "intellij.settingsSync.core",
         ],
     ),

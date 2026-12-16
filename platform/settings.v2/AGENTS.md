@@ -11,14 +11,17 @@ layers supply the values. The vault resolves and stores them.
 | `intellij.platform.settings.v2.backend.baseline` | `backend/baseline/` |
 | `intellij.platform.settings.v2.backend` | `backend/` |
 | `intellij.platform.settings.v2.vcs` | `vcs/` |
+| `intellij.platform.settings.v2.settingsSync` | `settingsSync/` |
 | `intellij.platform.settings.v2.test`    | `test/`    |
 | `intellij.platform.settings.v2.testKeys` | `testKeys/` |
 | `intellij.platform.settings.v2.testKeys.plugin` | `testKeys/plugin/` |
 
 The API module, `intellij.platform.settings.v2`, is an embedded module of the `core.platform` module set. So it loads
 in the core class loader, and a module of that set can depend on it. The vault module,
-`intellij.platform.settings.v2.shared`, is a content module of the same set. The other settings modules are in the
-`essential` module set. See [ADR 0182](adr/0182-the-api-module-is-embedded-in-core-platform-and-the-vault-module-is-a-content-module-of-the-same-set.md).
+`intellij.platform.settings.v2.shared`, is a content module of the same set. The Settings Sync module,
+`intellij.platform.settings.v2.settingsSync`, is in the `settings.sync` module set, so it loads only with Settings
+Sync. The other settings modules are in the `essential` module set. See
+[ADR 0182](adr/0182-the-api-module-is-embedded-in-core-platform-and-the-vault-module-is-a-content-module-of-the-same-set.md).
 
 A module that reads a key depends only on the API module. The vault module comes at run time: from the module set
 in a product, and from the `RUNTIME` dependencies of `intellij.platform.main` and of
@@ -84,7 +87,7 @@ override it.
 - Every spec declares `style: plain-1`.
 - Paths in `targets` and `[@test]` are relative to the spec file: `../src/...`, `../shared/src/...`,
   `../shared/essential/src/...`, `../backend/baseline/src/...`, `../backend/src/...`, `../vcs/src/...`,
-  `../testKeys/src/...`, `../test/src/...`.
+  `../settingsSync/src/...`, `../testKeys/src/...`, `../test/src/...`.
 - A main target file carries a backlink in its header, relative to that file. From
   `src/com/intellij/platform/settings/v2/` it is `// @spec ../../../../../../spec/<feature>.spec.md`.
 - Only a Kotlin or a Java target carries a backlink. An XML target, such as a module descriptor, has none. A spec or

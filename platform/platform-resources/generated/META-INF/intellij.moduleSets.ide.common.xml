@@ -474,6 +474,7 @@
     <!-- region nested: settings.sync -->
     <module name="intellij.settingsSync.core"/>
     <module name="intellij.libraries.jgit"/>
+    <module name="intellij.platform.settings.v2.settingsSync"/>
     <!-- endregion -->
 
     <!-- region nested: ml -->
