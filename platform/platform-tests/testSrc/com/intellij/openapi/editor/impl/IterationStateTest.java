@@ -22,6 +22,7 @@ import com.intellij.openapi.editor.highlighter.HighlighterClient;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.editor.impl.view.CaretData;
 import com.intellij.openapi.editor.impl.view.BackgroundLayer;
+import com.intellij.openapi.editor.impl.view.IterationAttributesCache;
 import com.intellij.openapi.editor.impl.view.IterationState;
 import com.intellij.openapi.editor.markup.AttributesFlyweight;
 import com.intellij.openapi.editor.markup.EffectType;
@@ -366,7 +367,7 @@ public class IterationStateTest {
       addRedHighlighter(0, 3, null);
       addRedHighlighter(8, 11, null);
 
-      Map<Integer, AttributesFlyweight> flyweights = flyweightsByStepStart(new IterationState.AttributesCache());
+      Map<Integer, AttributesFlyweight> flyweights = flyweightsByStepStart(new IterationAttributesCache());
 
       assertSame(flyweights.get(0), flyweights.get(8));
       assertNotSame(flyweights.get(0), flyweights.get(3));
@@ -380,7 +381,7 @@ public class IterationStateTest {
       addRedHighlighter(0, 3, null);
       addRedHighlighter(8, 11, EffectType.LINE_UNDERSCORE);
 
-      Map<Integer, AttributesFlyweight> flyweights = flyweightsByStepStart(new IterationState.AttributesCache());
+      Map<Integer, AttributesFlyweight> flyweights = flyweightsByStepStart(new IterationAttributesCache());
 
       assertNotSame(flyweights.get(0), flyweights.get(8));
       assertEquals(EffectType.LINE_UNDERSCORE, flyweights.get(8).getEffectType());
@@ -392,7 +393,7 @@ public class IterationStateTest {
     myFixture.runTest(() -> {
       init("abc def ghi");
       addRedHighlighter(0, 3, null);
-      IterationState.AttributesCache cache = new IterationState.AttributesCache();
+      IterationAttributesCache cache = new IterationAttributesCache();
 
       AttributesFlyweight first = flyweightsByStepStart(cache).get(0);
       AttributesFlyweight second = flyweightsByStepStart(cache).get(0);
@@ -406,7 +407,7 @@ public class IterationStateTest {
     myFixture.runTest(() -> {
       init("abc def ghi");
       addRedHighlighter(0, 3, null);
-      IterationState.AttributesCache cache = new IterationState.AttributesCache();
+      IterationAttributesCache cache = new IterationAttributesCache();
 
       AttributesFlyweight first = flyweightsByStepStart(cache).get(0);
       cache.clear();
@@ -443,7 +444,7 @@ public class IterationStateTest {
   /**
    * Iterates the whole text with {@code cache}, and gives the flyweight of the merged attributes of each step by the start of the step.
    */
-  private @NotNull Map<Integer, AttributesFlyweight> flyweightsByStepStart(@Nullable IterationState.AttributesCache cache) {
+  private @NotNull Map<Integer, AttributesFlyweight> flyweightsByStepStart(@Nullable IterationAttributesCache cache) {
     EditorEx editor = (EditorEx)myFixture.getEditor();
     IterationState it = new IterationState(
       editor,
