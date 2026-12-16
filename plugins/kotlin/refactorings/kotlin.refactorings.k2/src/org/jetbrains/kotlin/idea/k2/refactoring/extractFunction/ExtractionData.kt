@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.extractFunction
 
 import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
@@ -84,11 +85,13 @@ data class ExtractionData(
     }
 
     override fun dispose() {
-        expressions.forEach(::unmarkReferencesInside)
-        expressions.forEach { e ->
-            runReadAction {
-                if (!e.isValid) return@runReadAction
-                e.forEachDescendantOfType<KtSimpleNameExpression> { it.putCopyableUserData(targetKey, null) }
+        ProgressManager.getInstance().executeNonCancelableSection {
+            expressions.forEach(::unmarkReferencesInside)
+            expressions.forEach { e ->
+                runReadAction {
+                    if (!e.isValid) return@runReadAction
+                    e.forEachDescendantOfType<KtSimpleNameExpression> { it.putCopyableUserData(targetKey, null) }
+                }
             }
         }
     }
