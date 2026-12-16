@@ -10,7 +10,7 @@ PatchFile
       PsiElement(FILE_HEADER)('+++ b/a.txt')
     PsiWhiteSpace('\n')
     PatchHunk(HUNK)
-      PsiElement(HUNK_HEADER)('@@ -1,2 +1 @@')
+      PsiElement(HUNK_HEADER)('@@ -1 +1 @@')
       PsiWhiteSpace('\n')
       PsiElement(REMOVED_LINE)('-removed')
       PsiWhiteSpace('\n')

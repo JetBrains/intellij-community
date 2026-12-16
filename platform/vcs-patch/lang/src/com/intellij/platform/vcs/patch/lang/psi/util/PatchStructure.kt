@@ -3,6 +3,7 @@ package com.intellij.platform.vcs.patch.lang.psi.util
 
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
+import com.intellij.platform.vcs.patch.lang.parser.HUNK_START_PREFIXES
 import com.intellij.platform.vcs.patch.lang.psi.PatchFileSection
 import com.intellij.platform.vcs.patch.lang.psi.PatchHunk
 import com.intellij.platform.vcs.patch.lang.psi.PatchPathLine
@@ -54,30 +55,39 @@ object PatchStructure {
   }
 
   /**
-   * Returns the elements after the [header] leaf in its [PatchHunk], in the text order: the hunk lines and the line
-   * break sequences between them. In a context hunk, the range lines are also in the sequence.
-   */
-  internal fun hunkLinesOf(header: PsiElement): Sequence<PsiElement> {
-    if (header.parent !is PatchHunk) return emptySequence()
-    return header.siblings(withSelf = false)
-  }
-
-  /**
    * Returns the paths of the hunk of the [header] leaf: the [PatchHunkPaths] after the path lines above the hunk
-   * and after the header.
-   * The function reads the path lines of the [PatchFileSection] of the hunk. For a hunk outside a section, it reads
-   * the path lines at the file level after the last section before the hunk.
-   * This is the rule of [com.intellij.platform.vcs.patch.lang.parser.PatchStructureTracker]: the paths start
-   * empty at each open and each close of a section.
+   * and after the hunk headers. For a hunk without a header, [header] is its first line.
+   * This is the rule of [com.intellij.platform.vcs.patch.lang.parser.PatchStructureTracker]:
+   * - The paths start empty at each open and each close of a [PatchFileSection]. Thus the walk starts at the first
+   *   line of the section of the hunk. For a hunk outside a section, it starts after the last section before the hunk.
+   * - Each [PatchPathLine] changes the paths by [PatchHunkPaths.afterLine]. In a section, a path line after a hunk
+   *   or after the header pair, the first two file header lines of the section, changes nothing.
+   * - Each hunk header changes the paths by [PatchHunkPaths.afterHunkHeader]. This includes the headers of the hunks
+   *   before the hunk.
+   * The walk reads only the text of the hunks before the hunk, so these hunks stay unparsed.
    */
-  fun hunkPathsOf(header: PsiElement): PatchHunkPaths =
-    hunkOf(header).siblings(forward = false, withSelf = false)
-      .onEach { ProgressManager.checkCanceled() }
-      .takeWhile { it !is PatchFileSection }
-      .filterIsInstance<PatchPathLine>()
-      .toList()
-      .foldRight(PatchHunkPaths.NONE) { line, paths -> paths.afterLine(line.text) }
-      .afterHunkHeader()
+  fun hunkPathsOf(header: PsiElement): PatchHunkPaths {
+    val hunk = hunkOf(header)
+    val inSection = hunk.parent is PatchFileSection
+    var paths = PatchHunkPaths.NONE
+    var afterHunk = false
+    var fileHeaders = 0
+    for (element in pathScopeStart(hunk).siblings(forward = true, withSelf = true)) {
+      ProgressManager.checkCanceled()
+      when (element) {
+        is PatchHunk -> {
+          if (startsWithHunkHeader(element)) paths = paths.afterHunkHeader()
+          afterHunk = inSection
+        }
+        is PatchPathLine -> {
+          if (!afterHunk && !(inSection && fileHeaders >= 2)) paths = paths.afterLine(element.text)
+          if (element.firstChild.node.elementType == PatchTokenTypes.FILE_HEADER) fileHeaders++
+        }
+      }
+      if (element == hunk) break
+    }
+    return paths
+  }
 
   /**
    * Returns the [PatchFileSection] with the changes that the diffstat [line] counts, or null when [line] is not a
@@ -95,4 +105,22 @@ object PatchStructure {
   internal fun sectionOfDiffstatLine(line: PatchPathLine): PatchFileSection? = diffstatSectionOf(line)
 
   private fun hunkOf(header: PsiElement): PsiElement = header.parent as? PatchHunk ?: header
+
+  /** Returns true when [hunk] starts with a hunk header. The check reads only the text, so [hunk] stays unparsed. */
+  private fun startsWithHunkHeader(hunk: PatchHunk): Boolean = HUNK_START_PREFIXES.any { hunk.node.chars.startsWith(it) }
+
+  /**
+   * Returns the first line where the paths of [hunk] start empty: the first line of its [PatchFileSection], or for a
+   * hunk outside a section, the first line after the last section before [hunk].
+   */
+  private fun pathScopeStart(hunk: PsiElement): PsiElement {
+    (hunk.parent as? PatchFileSection)?.let { return it.firstChild }
+    var start = hunk
+    while (true) {
+      ProgressManager.checkCanceled()
+      val previous = start.prevSibling
+      if (previous == null || previous is PatchFileSection) return start
+      start = previous
+    }
+  }
 }

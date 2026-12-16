@@ -50,7 +50,13 @@ class PatchLineReparseTest {
 
   @Test
   fun testChangeNumberInHunkHeader(): Unit = timeoutRunBlocking {
-    checker.checkEdit(UNIFIED_PATCH, "@@ -1,3", 6, "4", Reparse.LINE, deleted = 1)
+    checker.checkEdit(UNIFIED_PATCH, "@@ -1,3", 4, "4", Reparse.LINE, deleted = 1)
+  }
+
+  /** A new count changes the lexer state after the header, so the hunk reparses. */
+  @Test
+  fun testChangeCountInHunkHeader(): Unit = timeoutRunBlocking {
+    checker.checkEdit(UNIFIED_PATCH, "@@ -1,3", 6, "4", Reparse.HUNK, deleted = 1)
   }
 
   @Test
@@ -95,7 +101,13 @@ class PatchLineReparseTest {
 
   @Test
   fun testAddLineBreakBetweenHunkLines(): Unit = timeoutRunBlocking {
-    checker.checkEdit(UNIFIED_PATCH, "-b", 2, "\n", Reparse.LINE_BREAK)
+    checker.checkEdit(UNCOUNTED_PATCH, "-b", 2, "\n", Reparse.LINE_BREAK)
+  }
+
+  /** In a counted hunk, the new empty line takes a count, so `+B` leaves the hunk. */
+  @Test
+  fun testAddLineBreakInCountedHunk(): Unit = timeoutRunBlocking {
+    checker.checkEdit(UNIFIED_PATCH, "-b", 2, "\n", Reparse.FULL)
   }
 
   @Test
@@ -105,12 +117,23 @@ class PatchLineReparseTest {
 
   @Test
   fun testRemovedLineBecomesFileHeader(): Unit = timeoutRunBlocking {
-    checker.checkEdit(UNIFIED_PATCH, "-b", 0, "--- ", Reparse.FULL)
+    checker.checkEdit(UNCOUNTED_PATCH, "-b", 0, "--- ", Reparse.FULL)
+  }
+
+  /** In a counted hunk, `--- -b` is a removed line, but the state of [stateAfter] cannot tell it, so the hunk reparses. */
+  @Test
+  fun testRemovedLineLikeFileHeaderInCountedHunk(): Unit = timeoutRunBlocking {
+    checker.checkEdit(UNIFIED_PATCH, "-b", 0, "--- ", Reparse.HUNK)
   }
 
   @Test
   fun testRemovedLineBecomesSignatureLine(): Unit = timeoutRunBlocking {
-    checker.checkEdit(UNIFIED_PATCH, "-b", 1, "- ", Reparse.FULL, deleted = 1)
+    checker.checkEdit(UNCOUNTED_PATCH, "-b", 1, "- ", Reparse.FULL, deleted = 1)
+  }
+
+  @Test
+  fun testSignatureLikeRemovedLineInCountedHunk(): Unit = timeoutRunBlocking {
+    checker.checkEdit(UNIFIED_PATCH, "-b", 1, "- ", Reparse.HUNK, deleted = 1)
   }
 
   @Test
@@ -131,6 +154,29 @@ class PatchLineReparseTest {
   @Test
   fun testTextAfterAfterFileHeaderGetsHunkLineStart(): Unit = timeoutRunBlocking {
     checker.checkEdit("--- a.txt\n+++ a.txt\ntext\n@@ -1 +1 @@\n-a\n", "text", 0, "+", Reparse.FULL)
+  }
+
+  @Test
+  fun testTypeAtEndOfNoNewlineMarkerInCountedHunk(): Unit = timeoutRunBlocking {
+    checker.checkEdit(NO_NEWLINE_PATCH, "end of file", 11, "x", Reparse.LINE)
+  }
+
+  /** The broken marker ends the counted hunk, so the marker and `+b` leave the hunk. */
+  @Test
+  fun testBreakNoNewlineMarkerInCountedHunk(): Unit = timeoutRunBlocking {
+    checker.checkEdit(NO_NEWLINE_PATCH, "No newline", 2, "x", Reparse.FULL)
+  }
+
+  /** The approximate state of [stateAfter] and the real state of the used-up counted hunk give the line the same token. */
+  @Test
+  fun testTextAfterUsedUpCountedHunkBecomesSignatureLine(): Unit = timeoutRunBlocking {
+    checker.checkEdit(USED_UP_HUNK_PATCH, "x- ", 0, "-", Reparse.LINE, deleted = 1)
+  }
+
+  /** In a used-up counted hunk, a no-newline marker joins the hunk, so the text line cannot stay a leaf. */
+  @Test
+  fun testTextAfterUsedUpCountedHunkBecomesNoNewlineMarker(): Unit = timeoutRunBlocking {
+    checker.checkEdit(USED_UP_HUNK_PATCH, "x- ", 0, "\\ No newline at end of file", Reparse.FULL, deleted = 1)
   }
 
   @Test
@@ -155,8 +201,8 @@ class PatchLineReparseTest {
 
   @Test
   fun testLineBreakReparseCopiesTheLineBreaks(): Unit = timeoutRunBlocking {
-    val file = checker.configure(UNIFIED_PATCH)
-    checker.edit(file, UNIFIED_PATCH.indexOf("\n-b"), 0, "\n".repeat(50), Reparse.LINE_BREAK)
+    val file = checker.configure(UNCOUNTED_PATCH)
+    checker.edit(file, UNCOUNTED_PATCH.indexOf("\n-b"), 0, "\n".repeat(50), Reparse.LINE_BREAK)
     readAction {
       val lineBreaks = SyntaxTraverser.astTraverser(file.node).filter(LeafElement::class.java).single { it.textLength == 52 }
       assertInstanceOf(String::class.java, lineBreaks.chars)
@@ -182,3 +228,9 @@ class PatchLineReparseTest {
     }
   }
 }
+
+/** A counted hunk with a no-newline marker after its first line. */
+private const val NO_NEWLINE_PATCH = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+b\n"
+
+/** A counted hunk whose counts are used up, and a text line after it. A one-char edit of the text line keeps a part of it. */
+private const val USED_UP_HUNK_PATCH = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\nx- \n"

@@ -54,6 +54,16 @@ class PatchHunkBackgroundTest {
     assertThat(highlighter.hunkLineKindAt(text.length)).isNull()
   }
 
+  @Test
+  fun emptyLineOfACountedHunkIsAContextLine() {
+    val text = "--- a/x.txt\n+++ b/x.txt\n@@ -1,3 +1,3 @@\n a\n\n b\nnot a hunk\n"
+    val highlighter = PatchEditorHighlighter(null, EditorColorsManager.getInstance().globalScheme)
+    highlighter.setText(text)
+    val kinds = text.lines().dropLast(1).runningFold(0) { start, line -> start + line.length + 1 }.dropLast(1)
+      .map { highlighter.hunkLineKindAt(it) }
+    assertThat(kinds).containsExactly(null, null, null, HunkLineKind.CONTEXT, HunkLineKind.CONTEXT, HunkLineKind.CONTEXT, null)
+  }
+
   private fun assertNoLineBackgrounds(highlighter: PatchEditorHighlighter) {
     val lineKeys = listOf(PatchHighlighterColors.ADDED_LINE, PatchHighlighterColors.REMOVED_LINE, PatchHighlighterColors.CONTEXT_LINE,
                           PatchHighlighterColors.CHANGED_LINE)

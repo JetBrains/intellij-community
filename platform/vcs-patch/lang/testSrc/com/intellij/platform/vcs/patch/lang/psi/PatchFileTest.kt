@@ -68,7 +68,8 @@ class PatchFileTest {
       |    PsiElement(HUNK_HEADER)('@@ -1,3 +1,3 @@')
       |    PsiWhiteSpace('\n')
       |    PsiElement(CONTEXT_LINE)(' a')
-      |    PsiWhiteSpace('\n\n')
+      |    PsiWhiteSpace('\n')
+      |    PsiElement(CONTEXT_LINE)('\n')
       |    PsiElement(REMOVED_LINE)('-b')
       |    PsiWhiteSpace('\n')
       |    PsiElement(ADDED_LINE)('+B')
@@ -202,17 +203,18 @@ class PatchFileTest {
   fun testCrLfLineBreaks(): Unit = timeoutRunBlocking {
     assertPatchTree(
       project,
-      "+++ a.txt\r\n@@ -1 +1 @@\r\n-a\r\n\r\n+b\r\n\r\n",
+      "+++ a.txt\r\n@@ -1,2 +1,2 @@\r\n-a\r\n\r\n+b\r\n\r\n",
       """
       |PatchFile
       |  PatchPathLine(PATH_LINE)
       |    PsiElement(FILE_HEADER)('+++ a.txt')
       |  PsiWhiteSpace('\r\n')
       |  PatchHunk(HUNK)
-      |    PsiElement(HUNK_HEADER)('@@ -1 +1 @@')
+      |    PsiElement(HUNK_HEADER)('@@ -1,2 +1,2 @@')
       |    PsiWhiteSpace('\r\n')
       |    PsiElement(REMOVED_LINE)('-a')
-      |    PsiWhiteSpace('\r\n\r\n')
+      |    PsiWhiteSpace('\r\n')
+      |    PsiElement(CONTEXT_LINE)('\r\n')
       |    PsiElement(ADDED_LINE)('+b')
       |  PsiWhiteSpace('\r\n\r\n')
       |""".trimMargin(),
@@ -230,6 +232,59 @@ class PatchFileTest {
       val headers = SyntaxTraverser.psiTraverser(file).filter { it.node.elementType == PatchTokenTypes.HUNK_HEADER }.toList()
       assertEquals(PatchHunkPaths("a.txt", "a.txt", false), PatchStructure.hunkPathsOf(headers[0]))
       assertEquals(PatchHunkPaths.NONE, PatchStructure.hunkPathsOf(headers[1]))
+    }
+  }
+
+  /** `PatchReader` skips the lines between two hunks of a file, so a `+++ ` line there changes no path. */
+  @Test
+  fun testPathLineAfterHunkChangesNoPath(): Unit = timeoutRunBlocking {
+    readAction {
+      val file = PsiFileFactory.getInstance(project).createFileFromText(
+        "a.patch", PatchFileType.INSTANCE,
+        "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n+++ b/z.txt\n@@ -5 +5 @@\n-c\n+d\n",
+      )
+      val headers = SyntaxTraverser.psiTraverser(file).filter { it.node.elementType == PatchTokenTypes.HUNK_HEADER }.toList()
+      assertEquals(PatchHunkPaths("a.txt", "a.txt", false), PatchStructure.hunkPathsOf(headers[1]))
+    }
+  }
+
+  /** `PatchReader` skips an `Index: ` line between two hunks of a file, so the second hunk keeps the paths of the file. */
+  @Test
+  fun testFileHeaderAfterHeaderPairChangesNoPath(): Unit = timeoutRunBlocking {
+    readAction {
+      val file = PsiFileFactory.getInstance(project).createFileFromText(
+        "a.patch", PatchFileType.INSTANCE,
+        "--- a/a.txt\n+++ b/a.txt\n+++ x.txt\n@@ -1 +1 @@\n-a\n+b\n",
+      )
+      val headers = SyntaxTraverser.psiTraverser(file).filter { it.node.elementType == PatchTokenTypes.HUNK_HEADER }.toList()
+      assertEquals(1, headers.size)
+      assertEquals(PatchHunkPaths("a.txt", "a.txt", false), PatchStructure.hunkPathsOf(headers[0]))
+    }
+  }
+
+  @Test
+  fun testHunkAfterIndexLineKeepsPathsOfHeaderPair(): Unit = timeoutRunBlocking {
+    readAction {
+      val file = PsiFileFactory.getInstance(project).createFileFromText(
+        "a.patch", PatchFileType.INSTANCE,
+        "--- a/a.txt\n+++ b/a.txt\nIndex: z.txt\n===\n@@ -1 +1 @@\n-a\n+b\n",
+      )
+      val headers = SyntaxTraverser.psiTraverser(file).filter { it.node.elementType == PatchTokenTypes.HUNK_HEADER }.toList()
+      assertEquals(1, headers.size)
+      assertEquals(PatchHunkPaths("a.txt", "a.txt", false), PatchStructure.hunkPathsOf(headers[0]))
+    }
+  }
+
+  @Test
+  fun testHunkAfterIndexLineKeepsPathsOfSection(): Unit = timeoutRunBlocking {
+    readAction {
+      val file = PsiFileFactory.getInstance(project).createFileFromText(
+        "a.patch", PatchFileType.INSTANCE,
+        "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\nIndex: z.txt\n===\n@@ -5 +5 @@\n-c\n+d\n",
+      )
+      val headers = SyntaxTraverser.psiTraverser(file).filter { it.node.elementType == PatchTokenTypes.HUNK_HEADER }.toList()
+      assertEquals(2, headers.size)
+      assertEquals(PatchHunkPaths("a.txt", "a.txt", false), PatchStructure.hunkPathsOf(headers[1]))
     }
   }
 

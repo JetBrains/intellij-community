@@ -8,6 +8,6 @@ PatchFile
     PsiElement(REMOVED_LINE)('-a')
     PsiWhiteSpace('\n')
     PsiElement(ADDED_LINE)('+++ b.txt')
-    PsiWhiteSpace('\n')
-    PsiElement(ADDED_LINE)('+b')
+  PsiWhiteSpace('\n')
+  PsiElement(TEXT)('+b')
   PsiWhiteSpace('\n')

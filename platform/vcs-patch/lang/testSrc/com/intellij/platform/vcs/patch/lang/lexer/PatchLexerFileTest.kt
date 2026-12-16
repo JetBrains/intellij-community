@@ -61,20 +61,24 @@ class PatchLexerFileTest : LexerTestCase() {
 
   fun testNoFinalLineBreak() = doTest("@@ -1 +1 @@\n-a", "HUNK_HEADER ('@@ -1 +1 @@')\nWHITE_SPACE ('\\n')\nREMOVED_LINE ('-a')")
 
-  /** The test data files keep `\n` only, so the line breaks `\r\n` and `\r` stay in code. */
+  /**
+   * The test data files keep `\n` only, so the line breaks `\r\n` and `\r` stay in code.
+   * In a counted hunk, the token of an empty line is one line break, also `\r\n`.
+   */
   fun testCrLfAndCrLineBreaks() = doTest(
-    "--- a.txt\r\n+++ a.txt\r\n@@ -1 +1 @@\r\n-a\r+b\r\n\r\n context\r\n",
+    "--- a.txt\r\n+++ a.txt\r\n@@ -1,3 +1,3 @@\r\n-a\r+b\r\n\r\n context\r\n",
     """
     |FILE_HEADER ('--- a.txt')
     |WHITE_SPACE ('${"\r"}\n')
     |FILE_HEADER ('+++ a.txt')
     |WHITE_SPACE ('${"\r"}\n')
-    |HUNK_HEADER ('@@ -1 +1 @@')
+    |HUNK_HEADER ('@@ -1,3 +1,3 @@')
     |WHITE_SPACE ('${"\r"}\n')
     |REMOVED_LINE ('-a')
     |WHITE_SPACE ('${"\r"}')
     |ADDED_LINE ('+b')
-    |WHITE_SPACE ('${"\r"}\n${"\r"}\n')
+    |WHITE_SPACE ('${"\r"}\n')
+    |CONTEXT_LINE ('${"\r"}\n')
     |CONTEXT_LINE (' context')
     |WHITE_SPACE ('${"\r"}\n')
     """.trimMargin(),

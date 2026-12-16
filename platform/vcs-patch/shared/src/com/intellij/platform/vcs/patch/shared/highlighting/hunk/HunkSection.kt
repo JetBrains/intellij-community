@@ -65,7 +65,7 @@ internal class HunkSection(
     }
     for ((index, item) in items.withIndex()) {
       when (item) {
-        is HunkGap -> builder.addGap(item.start, item.end)
+        is HunkGap -> builder.addGap(item.start, item.end, item.tokenType)
         is HunkMarker -> builder.add(item.start, item.end, item.tokenType, item.keys)
         is HunkLine -> sideOf(item).addPieces(builder, item, sideStarts[index])
       }

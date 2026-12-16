@@ -4,12 +4,14 @@ package com.intellij.platform.vcs.patch.lang.reparse
 import com.intellij.lang.ASTFactory
 import com.intellij.lang.ASTNode
 import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.platform.vcs.patch.lang.lexer.CONTEXT_HUNK_SEPARATOR
 import com.intellij.platform.vcs.patch.lang.lexer.HUNK_CAN_START
 import com.intellij.platform.vcs.patch.lang.lexer.IN_CONTEXT_HUNK
 import com.intellij.platform.vcs.patch.lang.lexer.IN_UNIFIED_HUNK
 import com.intellij.platform.vcs.patch.lang.lexer.OUTSIDE_HUNK
 import com.intellij.platform.vcs.patch.lang.lexer.PatchLexer
+import com.intellij.platform.vcs.patch.lang.lexer.isCountedHunkHeader
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.platform.vcs.patch.lang.parser.HUNK_START_PREFIXES
 import com.intellij.platform.vcs.patch.lang.lexer.stateAfterLine
@@ -84,6 +86,11 @@ internal fun lastLine(node: ASTNode): ASTNode {
  *   else the state of a unified hunk;
  * - a `+++ ` file header: the state where a hunk line opens a hunk without a header;
  * - another line: the state outside a hunk.
+ *
+ * In a counted hunk, the real state holds the counts that are left. The state of a unified hunk without counts
+ * replaces it. That state accepts a subset of the hunk lines of a counted hunk with counts left. For a line after a
+ * counted hunk, it lexes each line that is not a hunk line as the real state does. [reparseLine] keeps the token type
+ * of the leaf, so the approximation can refuse a reparse, but it never accepts a wrong one.
  */
 internal fun stateAfter(line: ASTNode): Int {
   val hunk = if (line.elementType == PatchTokenTypes.HUNK) line else line.treeParent?.takeIf { it.elementType == PatchTokenTypes.HUNK }
@@ -92,4 +99,23 @@ internal fun stateAfter(line: ASTNode): Int {
     line.chars.startsWith("+++ ") -> HUNK_CAN_START
     else -> OUTSIDE_HUNK
   }
+}
+
+/**
+ * Returns true when the run of line breaks [space] is in a counted hunk or right after one.
+ * A counted hunk has a header that opens a counted hunk in [PatchLexer]. See [isCountedHunkHeader].
+ * It reads only the text of the first line of the hunk, so a [PatchHunk] stays unparsed.
+ */
+internal fun isNearCountedHunk(space: ASTNode): Boolean {
+  val parent = space.treeParent
+  val hunk = if (parent?.elementType == PatchTokenTypes.HUNK) parent else space.treePrev?.let(::lastLine)?.takeIf { it.elementType == PatchTokenTypes.HUNK }
+  if (hunk == null) return false
+  return isCountedHunkHeader(firstLine(hunk.chars))
+}
+
+/** Returns the first line of [text], without its line break. */
+internal fun firstLine(text: CharSequence): CharSequence {
+  var end = 0
+  while (end < text.length && !StringUtil.isLineBreak(text[end])) end++
+  return text.subSequence(0, end)
 }

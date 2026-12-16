@@ -1,0 +1,14 @@
+--- a.txt
++++ a.txt
+@@ -1 +1 @@
+-a
++b
+*** x.txt
+--- b.txt
++++ b.txt
+*** y.txt
+--- c.txt
++++ c.txt
+@@ -1 +1 @@
+-c
++d

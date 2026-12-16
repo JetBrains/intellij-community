@@ -140,11 +140,11 @@ class PatchEditorHighlighterTest {
     val text = """
       --- a/A.java
       +++ b/A.java
-      @@ -1 +1 @@
+      @@ -0,0 +1 @@
       +int c;
       --- a/notes.txt
       +++ b/notes.txt
-      @@ -1 +1 @@
+      @@ -0,0 +1 @@
       +int x;
       --- /dev/null
       +++ b/New.java

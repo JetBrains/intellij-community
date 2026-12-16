@@ -20,7 +20,8 @@ import org.jetbrains.annotations.ApiStatus
  *
  * The path rules, by the start of the line:
  * - `Index: `: the rest of the line, trimmed.
- * - `--- ` and `*** `: the rest of the line cut at the first tab, trimmed. The surrounding quotes and the
+ * - `--- ` and `*** `: the rest of the line cut at the first tab, or at the first space in a line without a tab,
+ *   as `PatchReader` cuts it. A word in quotes ends at its closing quote. The surrounding quotes and the
  *   [PatchFormatConstants.A_PREFIX] are removed. [PatchFormatConstants.DEV_NULL] gives no path.
  * - `+++ `: the same rule with the [PatchFormatConstants.B_PREFIX].
  * - `diff --git `: the two words after it. A word can have quotes. The first path loses the `a/` prefix, the second the

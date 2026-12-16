@@ -60,10 +60,16 @@ private fun gitCommandPaths(text: String): List<PatchPath> {
   )
 }
 
-/** Returns the range of the header word that starts at [start]: the text up to the first tab, trimmed. */
+/**
+ * Returns the range of the header word that starts at [start], as `PatchReader` cuts it: the text up to the first tab,
+ * or up to the first space in a line without a tab, trimmed. A word in quotes ends at its closing quote.
+ */
 private fun headerWord(text: String, start: Int): TextRange {
-  val tab = text.indexOf('\t', start)
-  return trimmed(text, start, if (tab < 0) text.length else tab)
+  val from = trimmed(text, start, text.length).startOffset
+  if (from < text.length && text[from] == '"') return words(text, from).first()
+  val tab = text.indexOf('\t', from)
+  val end = if (tab >= 0) tab else text.indexOf(' ', from).takeIf { it >= 0 } ?: text.length
+  return trimmed(text, from, end)
 }
 
 /**

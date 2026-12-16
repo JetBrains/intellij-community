@@ -12,6 +12,7 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * The token types of [PatchLexer]. Each token covers one line without its line break.
  * A sequence of line breaks is a [com.intellij.psi.TokenType.WHITE_SPACE] token.
+ * An empty line of a counted hunk is a [CONTEXT_LINE] token of its line break, see [PatchLexer].
  */
 @ApiStatus.Internal
 object PatchTokenTypes {

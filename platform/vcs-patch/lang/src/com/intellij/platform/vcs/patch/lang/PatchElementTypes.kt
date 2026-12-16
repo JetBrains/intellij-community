@@ -42,8 +42,9 @@ internal class PatchTextTokenType : PatchTokenType("TEXT"), ILeafElementType {
  *
  * The lexer of a hunk starts in the initial state of [PatchLexer]. The first line of a hunk gives the same token in
  * this state as in the file: a hunk header gives the same token in each state, and a hunk without a header starts only
- * in the initial state. The state does not change between the lines of a hunk, so the other lines also keep their
- * tokens. An edit inside the hunk reparses only the hunk, by the rules of [isReparseablePatchBlock].
+ * in the initial state. The header of a counted hunk gives the same counts in each state. The state after each line
+ * depends only on the lines of the hunk before it, so the other lines also keep their tokens.
+ * An edit inside the hunk reparses only the hunk, by the rules of [isReparseablePatchBlock].
  */
 internal class PatchHunkType : IReparseableElementType("HUNK", PatchLanguage) {
   override fun isReparseable(currentNode: ASTNode, newText: CharSequence, fileLanguage: Language, project: Project): Boolean =

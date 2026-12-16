@@ -30,6 +30,7 @@ import kotlin.time.Duration.Companion.minutes
  *
  * A part of a PSI hunk is a run of hunk lines between two hunk header lines of the hunk.
  * Each part must match one body segment of the walker: the same lines, the same format, and the same file name.
+ * Both sides drop the line breaks at the ends of a part, because an empty line of a counted hunk is a hunk line.
  * The file name of a PSI hunk comes from [PatchStructure.hunkPathsOf].
  * The inputs are the PSI test data files and random patches of typical lines.
  */
@@ -85,7 +86,7 @@ class PatchStructureConsistencyTest {
         var start = -1
         var end = -1
         fun flush() {
-          if (start >= 0) parts += Part(start, end, unified, fileName)
+          if (start >= 0) trimmedPart(text, start, end, unified, fileName)?.let(parts::add)
           start = -1
         }
         for (child in generateSequence(first) { it.nextSibling }) {
@@ -112,13 +113,18 @@ class PatchStructureConsistencyTest {
       walker.walk(0, WalkerState.INITIAL, null)
       walker.segments.mapNotNull { segment ->
         val key = segment.key ?: return@mapNotNull null
-        var start = segment.start
-        var end = segment.start + key.length
-        while (start < end && StringUtil.isLineBreak(text[start])) start++
-        while (end > start && StringUtil.isLineBreak(text[end - 1])) end--
-        if (start == end) null else Part(start, end, key.unified, key.fileName)
+        trimmedPart(text, segment.start, segment.start + key.length, key.unified, key.fileName)
       }
     }
+  }
+
+  /** Returns the part of `[start, end)` without the line breaks at its ends, or null when only line breaks are left. */
+  private fun trimmedPart(text: String, start: Int, end: Int, unified: Boolean, fileName: String?): Part? {
+    var from = start
+    var to = end
+    while (from < to && StringUtil.isLineBreak(text[from])) from++
+    while (to > from && StringUtil.isLineBreak(text[to - 1])) to--
+    return if (from == to) null else Part(from, to, unified, fileName)
   }
 }
 

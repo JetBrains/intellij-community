@@ -43,6 +43,39 @@ class PatchFenceFrameTest {
   }
 
   @Test
+  fun frameHoldsATrailingEmptyLineOfACountedHunk() {
+    val text = "@@ -1,2 +1,2 @@\n a\n\n"
+    val range = hunkLines(TextRange(0, text.length), text, hasHeader = true, endsWithEmptyLine = true)!!
+    assertThat(range).isEqualTo(TextRange(text.indexOf(" a"), text.length - 1))
+  }
+
+  @Test
+  fun frameOfAHunkWithOnlyAnEmptyLineIsEmptyAtThatLine() {
+    val text = "@@ -1 +1 @@\n\n"
+    assertThat(hunkLines(TextRange(0, text.length), text, hasHeader = true, endsWithEmptyLine = true)).isEqualTo(TextRange(12, 12))
+  }
+
+  @Test
+  fun frameHoldsEachTrailingEmptyLineOfACountedHunk() {
+    val text = "@@ -1,3 +1,3 @@\n a\n\n\n"
+    val range = hunkLines(TextRange(0, text.length), text, hasHeader = true, endsWithEmptyLine = true)!!
+    assertThat(range).isEqualTo(TextRange(text.indexOf(" a"), text.length - 1))
+  }
+
+  @Test
+  fun frameOfAHunkWithOnlyEmptyLinesEndsAtTheLastOne() {
+    val text = "@@ -1,2 +1,2 @@\n\n\n"
+    assertThat(hunkLines(TextRange(0, text.length), text, hasHeader = true, endsWithEmptyLine = true)).isEqualTo(TextRange(16, 17))
+  }
+
+  @Test
+  fun frameHoldsATrailingEmptyLineAfterACrLfLineBreak() {
+    val text = "@@ -1,2 +1,2 @@\r\n a\r\n\r\n"
+    val range = hunkLines(TextRange(0, text.length), text, hasHeader = true, endsWithEmptyLine = true)!!
+    assertThat(range).isEqualTo(TextRange(text.indexOf(" a"), text.length - 2))
+  }
+
+  @Test
   fun rowRunsJoinLinesOfOneKindAndStopAtAContextLine() {
     val text = "-a\n-b\n c\n+d\n+e\n!f"
     assertThat(runs(text)).containsExactly(

@@ -3,6 +3,7 @@ package com.intellij.platform.vcs.patch.shared.highlighting.editor
 
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase
 import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.util.text.StringUtil.isLineBreak
 import com.intellij.platform.vcs.patch.shared.highlighting.PatchHighlighterColors
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkGap
 import com.intellij.platform.vcs.patch.shared.highlighting.hunk.HunkItem
@@ -105,9 +106,13 @@ internal class StructureWalker(
         addStructurePiece(tokenType, start, end)
         this.section = OpenSection(tracker.hunk == OpenHunk.UNIFIED)
       }
-      step.isHunkLine && section != null -> {
-        section.items += if (tokenType == PatchTokenTypes.NO_NEWLINE_MARKER) HunkMarker(tokenType, start, end, structureKeys(tokenType))
-        else hunkLine(tokenType, start, end)
+      step.isHunkLine && section != null -> when {
+        tokenType == PatchTokenTypes.NO_NEWLINE_MARKER -> section.items += HunkMarker(tokenType, start, end, structureKeys(tokenType))
+        isLineBreak(text[start]) -> {
+          section.items += HunkLine(HunkLineKind.CONTEXT, start, start, start, tokenType)
+          section.items += HunkGap(start, end, tokenType)
+        }
+        else -> section.items += hunkLine(tokenType, start, end)
       }
       else -> {
         this.section = null
@@ -209,7 +214,11 @@ internal class StructureWalker(
     private fun isHunkItem(tokenType: IElementType): Boolean =
       tokenType == TokenType.WHITE_SPACE || tokenType in HUNK_TOKENS && tokenType != PatchTokenTypes.HUNK_HEADER
 
-    /** Returns the hunk line of a line token of [PatchLexer]. The prefix is the first character. */
+    /**
+     * Returns the hunk line of a line token of [PatchLexer]. The prefix is the first character.
+     * The token of an empty line is its line break, so [token] makes an empty line and a gap of it instead.
+     * The gap keeps the token type of the line, so [PatchEditorHighlighter.hunkLineKindAt] finds the line.
+     */
     private fun hunkLine(tokenType: IElementType, start: Int, end: Int): HunkLine =
       HunkLine(HunkLineKind.of(tokenType) ?: HunkLineKind.CONTEXT, start, minOf(start + 1, end), end, tokenType)
   }

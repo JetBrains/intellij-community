@@ -27,8 +27,9 @@ internal class PieceListBuilder private constructor(val scheme: EditorColorsSche
   /** Returns an empty builder that shares the interned styles of this builder. */
   fun newSection(): PieceListBuilder = PieceListBuilder(scheme, tables)
 
-  fun addGap(start: Int, end: Int) {
-    add(Piece(start, end, TokenType.WHITE_SPACE, tables.gapStyle))
+  /** Adds a piece with empty attributes and no key. */
+  fun addGap(start: Int, end: Int, tokenType: IElementType = TokenType.WHITE_SPACE) {
+    add(Piece(start, end, tokenType, tables.gapStyle))
   }
 
   /** Adds a piece with the keys of [key] only, or with no key for a null [key]. */

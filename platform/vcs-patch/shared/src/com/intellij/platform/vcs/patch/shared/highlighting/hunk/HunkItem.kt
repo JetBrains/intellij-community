@@ -2,6 +2,7 @@
 package com.intellij.platform.vcs.patch.shared.highlighting.hunk
 
 import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 
 /** An item of a hunk section: a range of the text that gets pieces. */
@@ -32,11 +33,11 @@ internal class HunkMarker(
 ) : HunkItem
 
 /**
- * The line breaks after a line, or a separator line.
- * After a line with a background key, the first line break gets that key. Thus the background fills the line to the right edge.
- * The rest gets empty attributes and no key.
+ * The line breaks after a line, or a separator line. The gap gets empty attributes and no key.
+ * [tokenType] is the token type of its piece. An empty line of a counted hunk is a gap with the token type of a context line.
  */
 internal class HunkGap(
   override val start: Int,
-  override val end: Int
+  override val end: Int,
+  val tokenType: IElementType = TokenType.WHITE_SPACE,
 ) : HunkItem

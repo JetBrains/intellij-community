@@ -16,6 +16,7 @@ import com.intellij.platform.vcs.patch.lang.psi.PatchFileSection
 import com.intellij.platform.vcs.patch.lang.psi.PatchHunk
 import com.intellij.platform.vcs.patch.lang.psi.PatchPathLine
 import com.intellij.platform.vcs.patch.lang.psi.util.isDiffstatLine
+import com.intellij.platform.vcs.patch.lang.reparse.isNearCountedHunk
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -52,9 +53,13 @@ internal class PatchParserDefinition : ParserDefinition {
 
   override fun createFile(viewProvider: FileViewProvider): PsiFile = PatchFile(viewProvider)
 
-  /** Accepts a new run of line breaks only. A space or a tab in a run of line breaks makes a line. */
+  /**
+   * Accepts a new run of line breaks only. A space or a tab in a run of line breaks makes a line.
+   * A run in a counted hunk or after it must reparse the hunk, because an empty line there takes a count.
+   */
   override fun reparseSpace(originalSpaceNode: ASTNode, newWhiteSpaceSequence: CharSequence): ASTNode? {
     if (newWhiteSpaceSequence.isEmpty() || !newWhiteSpaceSequence.all(StringUtil::isLineBreak)) return null
+    if (isNearCountedHunk(originalSpaceNode)) return null
     return ASTFactory.leaf(TokenType.WHITE_SPACE, newWhiteSpaceSequence.toString())
   }
 }

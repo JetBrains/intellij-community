@@ -74,7 +74,8 @@ class PatchLexerTest {
       |HUNK_HEADER ('@@ -1 +1 @@')
       |WHITE_SPACE ('\n')
       |REMOVED_LINE ('-a')
-      |WHITE_SPACE ('\n\n')
+      |WHITE_SPACE ('\n')
+      |CONTEXT_LINE ('\n')
       |FILE_HEADER ('--- b.txt')
       |WHITE_SPACE ('\n')
       |FILE_HEADER ('+++ b.txt')
@@ -154,11 +155,12 @@ class PatchLexerTest {
   @Test
   fun testCrLfLineBreaks() {
     fixture.doTest(
-      "@@ -1 +1 @@\r\n-a\r\n\r\n+b\r\n",
-      "HUNK_HEADER ('@@ -1 +1 @@')\n" +
+      "@@ -1,2 +1,2 @@\r\n-a\r\n\r\n+b\r\n",
+      "HUNK_HEADER ('@@ -1,2 +1,2 @@')\n" +
       "WHITE_SPACE ('\r\\n')\n" +
       "REMOVED_LINE ('-a')\n" +
-      "WHITE_SPACE ('\r\\n\r\\n')\n" +
+      "WHITE_SPACE ('\r\\n')\n" +
+      "CONTEXT_LINE ('\r\\n')\n" +
       "ADDED_LINE ('+b')\n" +
       "WHITE_SPACE ('\r\\n')\n",
     )
@@ -299,7 +301,8 @@ class PatchLexerTest {
       |HUNK_HEADER ('@@ -1,3 +1,3 @@')
       |WHITE_SPACE ('\n')
       |CONTEXT_LINE (' a')
-      |WHITE_SPACE ('\n\n')
+      |WHITE_SPACE ('\n')
+      |CONTEXT_LINE ('\n')
       |REMOVED_LINE ('-b')
       |WHITE_SPACE ('\n')
       |ADDED_LINE ('+B')
@@ -311,19 +314,125 @@ class PatchLexerTest {
     )
   }
 
-  /** A known limit: the lexer does not follow the counts, so a removed line `--- x` ends the hunk. */
+  /** A counted hunk reads a removed line `--- x` as a hunk line while a count is left, as `PatchReader` does. */
   @Test
-  fun testRemovedLineWithFileHeaderStartEndsHunk() {
+  fun testRemovedLineWithFileHeaderStartInCountedHunk() {
     fixture.doTest(
       "@@ -1,2 +1,1 @@\n--- old comment\n-x\n+y\n",
       """
       |HUNK_HEADER ('@@ -1,2 +1,1 @@')
       |WHITE_SPACE ('\n')
-      |FILE_HEADER ('--- old comment')
+      |REMOVED_LINE ('--- old comment')
       |WHITE_SPACE ('\n')
-      |TEXT ('-x')
+      |REMOVED_LINE ('-x')
       |WHITE_SPACE ('\n')
-      |TEXT ('+y')
+      |ADDED_LINE ('+y')
+      |WHITE_SPACE ('\n')
+      """.trimMargin(),
+    )
+  }
+
+  /** A hunk without counts ends at a `--- ` line, because it can be the file header of the next file. */
+  @Test
+  fun testFileHeaderEndsHunkWithoutCounts() {
+    fixture.doTest(
+      "@@\n-a\n--- b.txt\n",
+      """
+      |HUNK_HEADER ('@@')
+      |WHITE_SPACE ('\n')
+      |REMOVED_LINE ('-a')
+      |WHITE_SPACE ('\n')
+      |FILE_HEADER ('--- b.txt')
+      |WHITE_SPACE ('\n')
+      """.trimMargin(),
+    )
+  }
+
+  /** The counts end a counted hunk, and the empty lines after the last counted line are one run of line breaks. */
+  @Test
+  fun testCountsEndHunk() {
+    fixture.doTest(
+      "@@ -1 +1 @@\n-a\n+b\n+c\n\n\\ No newline at end of file\n",
+      """
+      |HUNK_HEADER ('@@ -1 +1 @@')
+      |WHITE_SPACE ('\n')
+      |REMOVED_LINE ('-a')
+      |WHITE_SPACE ('\n')
+      |ADDED_LINE ('+b')
+      |WHITE_SPACE ('\n')
+      |TEXT ('+c')
+      |WHITE_SPACE ('\n\n')
+      |TEXT ('\ No newline at end of file')
+      |WHITE_SPACE ('\n')
+      """.trimMargin(),
+    )
+  }
+
+  /** A no-newline marker takes no count, so it can follow the last counted line. */
+  @Test
+  fun testNoNewlineMarkerAfterLastCountedLine() {
+    fixture.doTest(
+      "@@ -1 +1 @@\n-a\n+b\n\\ No newline at end of file\n+c\n",
+      """
+      |HUNK_HEADER ('@@ -1 +1 @@')
+      |WHITE_SPACE ('\n')
+      |REMOVED_LINE ('-a')
+      |WHITE_SPACE ('\n')
+      |ADDED_LINE ('+b')
+      |WHITE_SPACE ('\n')
+      |NO_NEWLINE_MARKER ('\ No newline at end of file')
+      |WHITE_SPACE ('\n')
+      |TEXT ('+c')
+      |WHITE_SPACE ('\n')
+      """.trimMargin(),
+    )
+  }
+
+  /** A no-newline marker as the first line ends a counted hunk, because `PatchReader` accepts the marker only after a line. */
+  @Test
+  fun testNoNewlineMarkerAsFirstLineEndsCountedHunk() {
+    fixture.doTest(
+      "@@ -1 +1 @@\n\\ No newline at end of file\n-a\n+b\n",
+      """
+      |HUNK_HEADER ('@@ -1 +1 @@')
+      |WHITE_SPACE ('\n')
+      |TEXT ('\ No newline at end of file')
+      |WHITE_SPACE ('\n')
+      |TEXT ('-a')
+      |WHITE_SPACE ('\n')
+      |TEXT ('+b')
+      |WHITE_SPACE ('\n')
+      """.trimMargin(),
+    )
+  }
+
+  /** Empty lines take the counts. Thus a hunk with trimmed context lines can end before its last line, as in `PatchReader`. */
+  @Test
+  fun testEmptyLinesTakeCounts() {
+    fixture.doTest(
+      "@@ -1,2 +1,2 @@\n\n\n+b\n",
+      """
+      |HUNK_HEADER ('@@ -1,2 +1,2 @@')
+      |WHITE_SPACE ('\n')
+      |CONTEXT_LINE ('\n')
+      |CONTEXT_LINE ('\n')
+      |TEXT ('+b')
+      |WHITE_SPACE ('\n')
+      """.trimMargin(),
+    )
+  }
+
+  /** A header with a count above the limit of a counted state opens a hunk without counts. */
+  @Test
+  fun testHugeCountOpensHunkWithoutCounts() {
+    fixture.doTest(
+      "@@ -1,${MAX_HUNK_COUNT + 1} +1 @@\n-a\n--- b\n",
+      """
+      |HUNK_HEADER ('@@ -1,${MAX_HUNK_COUNT + 1} +1 @@')
+      |WHITE_SPACE ('\n')
+      |REMOVED_LINE ('-a')
+      |WHITE_SPACE ('\n')
+      |FILE_HEADER ('--- b')
       |WHITE_SPACE ('\n')
       """.trimMargin(),
     )

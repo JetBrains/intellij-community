@@ -22,6 +22,7 @@ import com.intellij.openapi.vcs.changes.patch.PatchFileType
 import com.intellij.platform.vcs.patch.lang.PatchTokenTypes
 import com.intellij.platform.vcs.patch.lang.psi.PatchHunk
 import com.intellij.platform.vcs.patch.shared.highlighting.fence.PatchFenceFrameRenderer
+import com.intellij.platform.vcs.patch.shared.highlighting.fence.endsWithEmptyLine
 import com.intellij.platform.vcs.patch.shared.highlighting.fence.hunkLines
 import com.intellij.platform.vcs.patch.shared.highlighting.fence.lineLeaves
 import com.intellij.platform.vcs.patch.shared.highlighting.fence.rowRuns
@@ -62,7 +63,7 @@ internal class PatchFenceFramePassFactory : TextEditorHighlightingPassFactoryReg
         val injected = documentManager.getCachedPsiFile(window)?.takeIf { it.language == PatchFileType.INSTANCE.language }
         PsiTreeUtil.findChildrenOfType(injected, PatchHunk::class.java).flatMap { hunk ->
           val hasHeader = hunk.firstChild?.node?.elementType == PatchTokenTypes.HUNK_HEADER
-          val frame = hunkLines(hunk.textRange, window.immutableCharSequence, hasHeader)?.let(window::injectedToHost)
+          val frame = hunkLines(hunk.textRange, window.immutableCharSequence, hasHeader, endsWithEmptyLine(hunk))?.let(window::injectedToHost)
           val frames = if (frame == null) emptyList() else listOf(PatchFenceFrameRenderer.FILL to frame, PatchFenceFrameRenderer.OUTLINE to frame)
           frames + rowRuns(lineLeaves(hunk), window.immutableCharSequence).map { (renderer, range) -> renderer to window.injectedToHost(range) }
         }
