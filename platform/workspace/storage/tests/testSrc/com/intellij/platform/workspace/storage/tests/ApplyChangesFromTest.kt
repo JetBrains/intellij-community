@@ -11,8 +11,12 @@ import com.intellij.platform.workspace.storage.impl.exceptions.ApplyChangesFromE
 import com.intellij.platform.workspace.storage.impl.external.AbstractExternalEntityMappingImpl
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
 import com.intellij.platform.workspace.storage.testEntities.entities.AnotherSource
+import com.intellij.platform.workspace.storage.testEntities.entities.ChildFirstEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildMultipleEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildSampleEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.ChildSecondEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.ChildSingleFirstEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.ChildSingleSecondEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.LeftEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.platform.workspace.storage.testEntities.entities.NameId
@@ -20,20 +24,28 @@ import com.intellij.platform.workspace.storage.testEntities.entities.NamedEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.OoChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.OoChildWithNullableParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.OoParentEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.ParentAbEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentMultipleEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.ParentSingleAbEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.RightEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntitySource
 import com.intellij.platform.workspace.storage.testEntities.entities.WithSoftLinkEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.XChildChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildWithOptionalParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyChildSampleEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.modifyChildSingleFirstEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyNamedEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.modifyOoChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyOoParentEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.modifyParentAbEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyParentMultipleEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.modifyParentSingleAbEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifySampleEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.modifyXChildChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyXChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyXChildWithOptionalParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyXParentEntity
@@ -698,6 +710,300 @@ class ApplyChangesFromTest {
     builder.removeEntity(updatedParent.child!!)
 
     snapshot.toBuilder().applyChangesFrom(builder)
+  }
+
+  @RepeatedTest(10)
+  fun `check one to one connection change removes the old child`() {
+    val parent = target addEntity OoParentEntity("parent", MySource)
+    val snapshot = target.toSnapshot()
+    val source = createBuilderFrom(snapshot)
+
+    source.modifyOoParentEntity(parent.from(source)) {
+      child = OoChildEntity("source", MySource)
+    }
+    target.modifyOoParentEntity(parent) {
+      child = OoChildEntity("target", MySource)
+    }
+
+    target.applyChangesFrom(source)
+
+    val parents = target.entities(OoParentEntity::class.java).toList()
+    assertEquals(1, parents.size)
+    val children = target.entities(OoChildEntity::class.java).toList()
+    assertEquals(1, children.size)
+    val updatedParent = parents.single()
+    val updatedChild = children.single()
+    assertEquals("source", updatedChild.childProperty)
+    assertEquals(updatedChild, updatedParent.child)
+  }
+
+  @RepeatedTest(10)
+  fun `check abstract one to one connection change removes the old child`() {
+    val parent = target addEntity ParentSingleAbEntity(MySource)
+    val snapshot = target.toSnapshot()
+    val source = createBuilderFrom(snapshot)
+
+    source.modifyParentSingleAbEntity(parent.from(source)) {
+      child = ChildSingleSecondEntity("common", "source", MySource)
+    }
+    target.modifyParentSingleAbEntity(parent) {
+      child = ChildSingleFirstEntity("common", "target", MySource)
+    }
+
+    target.applyChangesFrom(source)
+
+    assertTrue(target.entities(ChildSingleFirstEntity::class.java).none())
+    val updatedParent = target.entities(ParentSingleAbEntity::class.java).single()
+    val updatedChild = target.entities(ChildSingleSecondEntity::class.java).single()
+    assertEquals(updatedChild, updatedParent.child)
+    assertEquals("source", updatedChild.secondData)
+  }
+
+  @RepeatedTest(10)
+  fun `one to abstract many connection merges target-only children`() {
+    val parent = target addEntity ParentAbEntity(MySource) {
+      children = listOf(ChildFirstEntity("base", "base", MySource))
+    }
+    val source = createBuilderFrom(target.toSnapshot())
+    source.modifyParentAbEntity(parent.from(source)) {
+      children = children + ChildFirstEntity("source", "source", MySource)
+    }
+    target.modifyParentAbEntity(parent) {
+      children = children + ChildSecondEntity("target", "target", MySource)
+    }
+
+    target.applyChangesFrom(source)
+
+    val updatedParent = target.entities(ParentAbEntity::class.java).single()
+    val children = updatedParent.children
+    assertEquals(3, children.size)
+    assertEquals(setOf("base", "source"), target.entities(ChildFirstEntity::class.java).map { it.firstData }.toSet())
+    val targetOnlyChild = target.entities(ChildSecondEntity::class.java).single()
+    assertTrue(children.contains(targetOnlyChild))
+    assertTrue(children.all { it.parentEntity == updatedParent })
+  }
+
+  @RepeatedTest(10)
+  fun `one to abstract many connection keeps target-only child when source removes a child`() {
+    val parent = target addEntity ParentAbEntity(MySource) {
+      children = listOf(ChildFirstEntity("base", "base", MySource))
+    }
+    val source = createBuilderFrom(target.toSnapshot())
+    source.modifyParentAbEntity(parent.from(source)) {
+      children = emptyList()
+    }
+    target.modifyParentAbEntity(parent) {
+      children = children + ChildSecondEntity("target", "target", MySource)
+    }
+
+    target.applyChangesFrom(source)
+
+    val updatedParent = target.entities(ParentAbEntity::class.java).single()
+    assertTrue(target.entities(ChildFirstEntity::class.java).none())
+    val targetOnlyChild = target.entities(ChildSecondEntity::class.java).single()
+    assertEquals(listOf(targetOnlyChild), updatedParent.children)
+    assertEquals(updatedParent, targetOnlyChild.parentEntity)
+  }
+
+  @RepeatedTest(10)
+  fun `move of abstract one to one child removes the old child of the new parent`() {
+    val oldParent = target addEntity ParentSingleAbEntity(MySource) {
+      child = ChildSingleFirstEntity("common", "moved", MySource)
+    }
+    val newParent = target addEntity ParentSingleAbEntity(AnotherSource)
+    val movedChild = target.entities(ChildSingleFirstEntity::class.java).single()
+    val snapshot = target.toSnapshot()
+    val source = createBuilderFrom(snapshot)
+
+    source.modifyChildSingleFirstEntity(movedChild.from(source)) child@{
+      source.modifyParentSingleAbEntity(newParent.from(source)) parent@{
+        this@child.parentEntity = this@parent
+      }
+    }
+    target.modifyParentSingleAbEntity(newParent) {
+      child = ChildSingleSecondEntity("common", "target", MySource)
+    }
+
+    target.applyChangesFrom(source)
+
+    assertTrue(target.entities(ChildSingleSecondEntity::class.java).none())
+    val updatedChild = target.entities(ChildSingleFirstEntity::class.java).single()
+    assertEquals("moved", updatedChild.firstData)
+    assertEquals(updatedChild, newParent.from(target).child)
+    assertNull(oldParent.from(target).child)
+  }
+
+  @RepeatedTest(10)
+  fun `move of one to one child removes the old child of the new parent`() {
+    val oldParent = target addEntity OoParentEntity("old", MySource) {
+      child = OoChildEntity("moved", MySource)
+    }
+    val newParent = target addEntity OoParentEntity("new", MySource)
+    val movedChild = target.entities(OoChildEntity::class.java).single()
+    val snapshot = target.toSnapshot()
+    val source = createBuilderFrom(snapshot)
+
+    source.modifyOoChildEntity(movedChild.from(source)) child@{
+      source.modifyOoParentEntity(newParent.from(source)) parent@{
+        this@child.parentEntity = this@parent
+      }
+    }
+    target.modifyOoParentEntity(newParent) {
+      child = OoChildEntity("target", MySource)
+    }
+
+    target.applyChangesFrom(source)
+
+    assertTrue(target.entities(OoChildEntity::class.java).none { it.childProperty == "target" })
+    val updatedChild = target.entities(OoChildEntity::class.java).single()
+    assertEquals("moved", updatedChild.childProperty)
+    assertEquals(updatedChild, newParent.from(target).child)
+    assertNull(oldParent.from(target).child)
+  }
+
+  @RepeatedTest(10)
+  fun `move of child to a parent that the target removed keeps the old parent`() {
+    val oldParent = target addEntity XParentEntity("Parent1", MySource) {
+      children = listOf(XChildEntity("property", MySource))
+    }
+    val newParent = target addEntity XParentEntity("Parent2", MySource)
+    val childEntity = run {
+      val children = target.entities(XChildEntity::class.java).toList()
+      assertEquals(1, children.size)
+      children.single()
+    }
+    val source = createBuilderFrom(target.toSnapshot())
+
+    source.modifyXChildEntity(childEntity.from(source)) child@{
+      source.modifyXParentEntity(newParent.from(source)) parent@{
+        this@child.parentEntity = this@parent
+      }
+    }
+    target.removeEntity(newParent.from(target))
+
+    assertErrorLogged<ApplyChangesFromException> {
+      target.applyChangesFrom(source)
+    }
+
+    val updatedChild = target.entities(XChildEntity::class.java).single()
+    assertEquals("Parent1", updatedChild.parentEntity.parentProperty)
+    assertEquals(listOf(updatedChild), target.entities(XParentEntity::class.java).single().children)
+  }
+
+  @RepeatedTest(10)
+  fun `add of child to a parent that the target removed does not add the child`() {
+    val parent = target addEntity XParentEntity("parent", MySource)
+    val source = createBuilderFrom(target.toSnapshot())
+
+    source.modifyXParentEntity(parent.from(source)) {
+      children = listOf(XChildEntity("child", MySource))
+    }
+    target.removeEntity(parent.from(target))
+
+    target.applyChangesFrom(source)
+
+    assertTrue(target.entities(XParentEntity::class.java).none())
+    assertTrue(target.entities(XChildEntity::class.java).none())
+    target.assertConsistency()
+  }
+
+  @RepeatedTest(10)
+  fun `add of child subtree to a parent that the target removed does not add the subtree`() {
+    val validParent = target addEntity XParentEntity("valid parent", MySource)
+    val removedParent = target addEntity XParentEntity("removed parent", MySource)
+    val source = createBuilderFrom(target.toSnapshot())
+    // child is attached to removedParent
+    val child = source.modifyXParentEntity(removedParent.from(source)) {
+      children = listOf(XChildEntity("child", MySource))
+    }.children.single()
+    // grandchildren are attached to validParent and child, that is attached to removedParent! 
+    // they need both parents, so they cannot be added to target, which has no removedParent->child
+    source.modifyXParentEntity(validParent.from(source)) parent@{
+      source.modifyXChildEntity(child) child@{
+        childChild = listOf(XChildChildEntity(MySource) {
+          parent1 = this@parent
+          parent2 = this@child
+        })
+      }
+    }
+    target.removeEntity(removedParent.from(target))
+
+    target.applyChangesFrom(source)
+
+    assertEquals("valid parent", target.entities(XParentEntity::class.java).single().parentProperty)
+    assertTrue(target.entities(XChildEntity::class.java).none())
+    assertTrue(target.entities(XChildChildEntity::class.java).none())
+    target.assertConsistency()
+  }
+
+  @RepeatedTest(10)
+  fun `moving existing entity under a rejected entity keeps its old parent`() {
+    val validParent = target addEntity XParentEntity("valid parent", MySource)
+    target.modifyXParentEntity(validParent) {
+      children = listOf(XChildEntity("old child", MySource))
+    }
+    val oldChild = target.entities(XChildEntity::class.java).single()
+    target.modifyXParentEntity(validParent) parent@{
+      target.modifyXChildEntity(oldChild) child@{
+        childChild = listOf(XChildChildEntity(MySource) {
+          parent1 = this@parent
+          parent2 = this@child
+        })
+      }
+    }
+    val grandchild = target.entities(XChildChildEntity::class.java).single()
+    val removedParent = target addEntity XParentEntity("removed parent", MySource)
+    val source = createBuilderFrom(target.toSnapshot())
+
+    val newChild = source.modifyXParentEntity(removedParent.from(source)) {
+      children = listOf(XChildEntity("new child", MySource))
+    }.children.single()
+    source.modifyXChildEntity(newChild.from(source)) child@{
+      // here we move grandchild that is present in target to newChild, which will be rejected because of removedParent
+      source.modifyXChildChildEntity(grandchild.from(source)) {
+        parent2 = this@child
+      }
+    }
+    target.removeEntity(removedParent.from(target))
+
+    assertErrorLogged<ApplyChangesFromException> {
+      target.applyChangesFrom(source)
+    }
+
+    val updatedGrandchild = target.entities(XChildChildEntity::class.java).single()
+    assertEquals("old child", updatedGrandchild.parent2.childProperty)
+    assertEquals("valid parent", updatedGrandchild.parent1.parentProperty)
+    assertEquals("old child", target.entities(XChildEntity::class.java).single().childProperty)
+    target.assertConsistency()
+  }
+
+  @RepeatedTest(10)
+  fun `add of child subtree to a parent adds the subtree`() {
+    val validParent = target addEntity XParentEntity("valid parent", MySource)
+    val removedParent = target addEntity XParentEntity("removed parent", MySource)
+    val source = createBuilderFrom(target.toSnapshot())
+    // child is attached to removedParent
+    val child = source.modifyXParentEntity(removedParent.from(source)) {
+      children = listOf(XChildEntity("child", MySource))
+    }.children.single()
+    // grandchildren are attached to validParent and child, that is re-attached to validParent
+    source.modifyXParentEntity(validParent.from(source)) parent@{
+      source.modifyXChildEntity(child) child@{
+        parentEntity = this@parent
+        childChild = listOf(XChildChildEntity(MySource) {
+          parent1 = this@parent
+          parent2 = this@child
+        })
+      }
+    }
+    target.removeEntity(removedParent.from(target))
+
+    target.applyChangesFrom(source)
+
+    assertEquals("valid parent", target.entities(XParentEntity::class.java).single().parentProperty)
+    assertEquals(1, target.entities(XChildEntity::class.java).toList().size)
+    assertEquals(1, target.entities(XChildChildEntity::class.java).toList().size)
+    target.assertConsistency()
   }
 
   @RepeatedTest(10)

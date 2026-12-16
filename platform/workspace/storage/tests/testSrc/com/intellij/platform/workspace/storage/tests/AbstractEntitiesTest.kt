@@ -4,12 +4,16 @@ package com.intellij.platform.workspace.storage.tests
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.impl.assertConsistency
 import com.intellij.platform.workspace.storage.testEntities.entities.AnotherSource
+import com.intellij.platform.workspace.storage.testEntities.entities.ChildFirstEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.ChildSecondEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.HeadAbstractionEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.LeftEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.MiddleEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
+import com.intellij.platform.workspace.storage.testEntities.entities.ParentAbEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntitySource
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyLeftEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.modifyParentAbEntity
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -82,7 +86,47 @@ class AbstractEntitiesTest {
   }
 
   @Test
-  fun `children replace in applyChangesFrom`() {
+  fun `replacing abstract children removes old children`() {
+    val builder = MutableEntityStorage.create()
+    val parent = builder addEntity ParentAbEntity(MySource) {
+      children = listOf(
+        ChildFirstEntity("old", "first", MySource),
+        ChildSecondEntity("old", "second", MySource),
+      )
+    }
+
+    builder.modifyParentAbEntity(parent) {
+      children = listOf(ChildFirstEntity("new", "replacement", MySource))
+    }
+
+    assertTrue(builder.entities(ChildSecondEntity::class.java).none())
+    val child = builder.entities(ChildFirstEntity::class.java).single()
+    assertEquals("replacement", child.firstData)
+    val updatedParent = builder.entities(ParentAbEntity::class.java).single()
+    assertEquals(listOf(child), updatedParent.children)
+  }
+
+  @Test
+  fun `clearing abstract children removes old children`() {
+    val builder = MutableEntityStorage.create()
+    val parent = builder addEntity ParentAbEntity(MySource) {
+      children = listOf(
+        ChildFirstEntity("old", "first", MySource),
+        ChildSecondEntity("old", "second", MySource),
+      )
+    }
+
+    builder.modifyParentAbEntity(parent) {
+      children = emptyList()
+    }
+
+    assertTrue(builder.entities(ChildFirstEntity::class.java).none())
+    assertTrue(builder.entities(ChildSecondEntity::class.java).none())
+    assertTrue(builder.entities(ParentAbEntity::class.java).single().children.isEmpty())
+  }
+
+  @Test
+  fun `children merge in applyChangesFrom`() {
     val builder = MutableEntityStorage.create()
     val middleEntity = MiddleEntity("prop", MySource)
     val leftEntity = builder addEntity LeftEntity(MySource) {
@@ -104,9 +148,8 @@ class AbstractEntitiesTest {
 
     val actualLeftEntity = assertThat(builder.entities(LeftEntity::class.java).toList()).singleElement().actual()
     val children = actualLeftEntity.children.toList() as List<MiddleEntity>
-    assertEquals(2, children.size)
-    assertTrue(children.any { it.property == "Another" })
-    assertTrue(children.none { it.property == "Initial" })
+    assertEquals(3, children.size)
+    assertEquals(setOf("prop", "Another", "Initial"), children.map { it.property }.toSet())
   }
 
   @Test

@@ -20,7 +20,7 @@ internal fun AbstractEntityStorage.assertConsistency() {
   //  2) There is no child without a parent under the hard reference
 
   val existingConnectionIds = entitiesByType.entityFamilies
-    .mapNotNull { it?.entities?.firstOrNull()?.createEntity(this)?.asBase()?.connectionIdList() }
+    .mapNotNull { family -> family?.entities?.firstNotNullOfOrNull { it?.createEntity(this)?.asBase()?.connectionIdList() } }
     .flatten()
     .toMutableSet()
 
@@ -81,7 +81,10 @@ internal fun AbstractEntityStorage.assertConsistency() {
 
     //  2) Connections satisfy connectionId requirements
     if (!connectionId.isParentNullable) {
-      checkStrongAbstractConnection(this, map.keys.map { it.id }.toMutableSet(), map.keys.map { it.id.clazz }.toSet(), connectionId.debugStr())
+      checkStrongAbstractConnection(this,
+                                    map.keys.mapTo(HashSet()) { it.id },
+                                    childFamilyClasses(this, connectionId),
+                                    connectionId.debugStr())
     }
   }
 
@@ -104,14 +107,22 @@ internal fun AbstractEntityStorage.assertConsistency() {
 
     //  2) Connections satisfy connectionId requirements
     if (!connectionId.isParentNullable) {
-      checkStrongAbstractConnection(this, map.keys.mapTo(HashSet()) { it.id }, map.keys.toMutableSet().map { it.id.clazz }.toSet(),
+      checkStrongAbstractConnection(this,
+                                    map.keys.mapTo(HashSet()) { it.id },
+                                    childFamilyClasses(this, connectionId),
                                     connectionId.debugStr())
     }
   }
 
   existingConnectionIds.filterNot { it.isParentNullable }.forEach { connectionId ->
     val childrenClass = connectionId.childClass
-    val childWithoutParent = entitiesByType[childrenClass]?.entities?.firstOrNull()
+    val childClasses = when (connectionId.connectionType) {
+      ConnectionId.ConnectionType.ONE_TO_ABSTRACT_MANY, ConnectionId.ConnectionType.ABSTRACT_ONE_TO_ONE -> childFamilyClasses(this,
+                                                                                                                              connectionId)
+      else -> setOf(childrenClass)
+    }
+    val childWithoutParent =
+      childClasses.firstNotNullOfOrNull { childClass -> entitiesByType[childClass]?.entities?.firstOrNull { it != null } }
     assert(childWithoutParent == null) {
       """
         There is an entity ${childWithoutParent!!.createEntityId().asString()} of type ${childrenClass.findWorkspaceEntity().simpleName} without a parent of type ${connectionId.parentClass.findWorkspaceEntity().simpleName}
@@ -145,6 +156,13 @@ private fun checkAllStrongConnections(storage: AbstractEntityStorage,
     val removed = keys.remove(entity.createEntityId())
     assert(removed) { "Entity $entity doesn't have a correct connection. $debugInfo" }
   }
+}
+
+private fun childFamilyClasses(storage: AbstractEntityStorage, connectionId: ConnectionId): Set<Int> {
+  val childClass = connectionId.childClass.findWorkspaceEntity()
+  return storage.entitiesByType.entityFamilies.mapIndexedNotNull { entityClass, entityFamily ->
+    entityClass.takeIf { entityFamily != null && childClass.isAssignableFrom(entityClass.findWorkspaceEntity()) }
+  }.toSet()
 }
 
 private fun checkStrongAbstractConnection(storage: AbstractEntityStorage,

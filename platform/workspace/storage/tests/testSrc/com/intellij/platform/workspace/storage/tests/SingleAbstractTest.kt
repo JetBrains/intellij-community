@@ -5,10 +5,13 @@ package com.intellij.platform.workspace.storage.tests
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildSingleFirstEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildSingleFirstEntityBuilder
+import com.intellij.platform.workspace.storage.testEntities.entities.ChildSingleSecondEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.MySource
 import com.intellij.platform.workspace.storage.testEntities.entities.ParentSingleAbEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.modifyParentSingleAbEntity
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SingleAbstractTest {
   @Test
@@ -78,5 +81,37 @@ class SingleAbstractTest {
 
     val single = builder.entities(ChildSingleFirstEntity::class.java).single()
     assertEquals("ChildData1", (single.parentEntity.child as ChildSingleFirstEntity).firstData)
+  }
+
+  @Test
+  fun `replacing abstract one to one child removes old child`() {
+    val builder = MutableEntityStorage.create()
+    val parent = builder addEntity ParentSingleAbEntity(MySource) {
+      child = ChildSingleFirstEntity("old", "first", MySource)
+    }
+
+    builder.modifyParentSingleAbEntity(parent) {
+      child = ChildSingleSecondEntity("new", "replacement", MySource)
+    }
+
+    assertTrue(builder.entities(ChildSingleFirstEntity::class.java).none())
+    val child = builder.entities(ChildSingleSecondEntity::class.java).single()
+    assertEquals("replacement", child.secondData)
+    assertEquals(child, builder.entities(ParentSingleAbEntity::class.java).single().child)
+  }
+
+  @Test
+  fun `clearing abstract one to one child removes old child`() {
+    val builder = MutableEntityStorage.create()
+    val parent = builder addEntity ParentSingleAbEntity(MySource) {
+      child = ChildSingleFirstEntity("old", "first", MySource)
+    }
+
+    builder.modifyParentSingleAbEntity(parent) {
+      child = null
+    }
+
+    assertTrue(builder.entities(ChildSingleFirstEntity::class.java).none())
+    assertEquals(null, builder.entities(ParentSingleAbEntity::class.java).single().child)
   }
 }

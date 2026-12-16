@@ -15,6 +15,8 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
 
   internal val replaceMap = HashBiMap.create<NotThisEntityId, ThisEntityId>()
   private val diffLog = diff.changeLog.changeLog
+  private val rejectedEntities = HashSet<NotThisEntityId>()
+  private val addedEntityParents = HashMap<NotThisEntityId, Map<ConnectionId, ParentEntityId>>()
 
   var shaker = -1L
 
@@ -35,14 +37,22 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
       LOG.trace("Before starting applyChangesFrom no consistency issues were found")
     }
 
-    for ((entityId, change) in diffLog.shake()) {
+    collectRejectedEntities()
+
+    for ([entityId, change] in diffLog.shake()) {
       when (change) {
         is ChangeEntry.AddEntity -> {
           LOG.trace { "applyChangesFrom: newEntity" }
 
-          checkSymbolicId(change.entityData, null)
-
           val sourceEntityId = change.entityData.createEntityId().notThis()
+          val sourceParents = addedEntityParents.remove(sourceEntityId) ?: diff.refs.getParentRefsOfChild(sourceEntityId.id.asChild())
+          if (sourceEntityId in rejectedEntities) continue
+          if (hasMissingNonNullableParent(sourceParents)) {
+            rejectAddedEntity(sourceEntityId)
+            continue
+          }
+
+          checkSymbolicId(change.entityData, null)
 
           // Adding new entity
           val targetEntityData: WorkspaceEntityData<out WorkspaceEntity>
@@ -71,7 +81,7 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
           addRestoreChildren(sourceEntityId, targetEntityId)
 
           // Restore parent references
-          addRestoreParents(sourceEntityId, targetEntityId)
+          addRestoreParents(sourceParents, targetEntityId)
 
           target.indexes.updateIndices(change.entityData.createEntityId(), targetEntityData, diff)
         }
@@ -98,6 +108,13 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
       }
     }
     target.indexes.applyExternalMappingChanges(diff, replaceMap, target)
+    for (sourceEntityId in rejectedEntities) {
+      val targetEntityId = replaceMap[sourceEntityId] ?: continue
+      target.indexes.externalMappings.values.forEach { it.remove(targetEntityId.id) }
+      if (target.entityDataById(targetEntityId.id) == null) {
+        target.changeLog.changeLog.remove(targetEntityId.id)
+      }
+    }
 
     // Assert consistency
     if (!target.brokenConsistency && !diff.brokenConsistency) {
@@ -108,11 +125,11 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
     }
   }
 
-  private fun addRestoreParents(sourceEntityId: NotThisEntityId, targetEntityId: ThisEntityId) {
-    val allParents = diff.refs.getParentRefsOfChild(sourceEntityId.id.asChild())
-    for ((connectionId, sourceParentId) in allParents) {
+  private fun addRestoreParents(sourceParents: Map<ConnectionId, ParentEntityId>, targetEntityId: ThisEntityId) {
+    for ([connectionId, sourceParentId] in sourceParents) {
       val targetParentId: ThisEntityId? = if (diffLog[sourceParentId.id] is ChangeEntry.AddEntity) {
-        replaceMap[sourceParentId.id.notThis()] ?: run {
+        if (sourceParentId.id.notThis() in rejectedEntities) null
+        else replaceMap[sourceParentId.id.notThis()] ?: run {
           // target entity isn't added to the current builder yet. Add a placeholder
           val placeholderId = target.entitiesByType.book(sourceParentId.id.clazz).asThis()
           replaceMap[sourceParentId.id.notThis()] = placeholderId
@@ -120,20 +137,18 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
         }
       }
       else {
-        if (target.entityDataById(sourceParentId.id) != null) sourceParentId.id.asThis()
-        else {
-          if (!connectionId.canRemoveParent()) {
-            val message = "Cannot restore dependency. $connectionId, $sourceParentId.id"
-            LOG.error(message, ApplyChangesFromException(message))
-          }
-          null
-        }
+        if (target.entityDataById(sourceParentId.id) != null) sourceParentId.id.asThis() else null
       }
       if (targetParentId != null) {
 
         // For one-to-one connections it's necessary to remove the obsolete children to avoid "entity leaks" and the state of broken store
         if (connectionId.isOneToOne && !connectionId.isParentNullable) {
-          val obsoleteChild = target.extractOneToOneChild<WorkspaceEntityBase>(connectionId, targetParentId.id)
+          val obsoleteChild = if (connectionId.connectionType == ConnectionId.ConnectionType.ABSTRACT_ONE_TO_ONE) {
+            target.extractOneToAbstractOneChild<WorkspaceEntityBase>(connectionId, targetParentId.id)
+          }
+          else {
+            target.extractOneToOneChild<WorkspaceEntityBase>(connectionId, targetParentId.id)
+          }
           if (obsoleteChild != null && obsoleteChild.id != targetEntityId.id) {
             target.removeEntity(obsoleteChild)
           }
@@ -154,6 +169,7 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
     for ((connectionId, sourceChildrenIds) in allSourceChildren) {
       val targetChildrenIds = mutableListOf<ChildEntityId>()
       for (sourceChildId in sourceChildrenIds) {
+        if (sourceChildId.id.notThis() in rejectedEntities) continue
         if (diffLog[sourceChildId.id] is ChangeEntry.AddEntity) {
           // target particular entity is added in the same transaction.
           val possibleTargetChildId = replaceMap[sourceChildId.id.notThis()]
@@ -225,8 +241,8 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
   private fun replaceRestoreChildren(
     sourceEntityId: ParentEntityId,
     newEntityId: ParentEntityId,
-    addedChildrenMap: MutableMap<ConnectionId, MutableList<ChildEntityId>>,
-    removedChildrenMap: MutableMap<ConnectionId, MutableList<ChildEntityId>>,
+    addedChildrenMap: Map<ConnectionId, List<ChildEntityId>>,
+    removedChildrenMap: Map<ConnectionId, List<ChildEntityId>>,
     childrenOrdering: Map<ConnectionId, PersistentSet<ChildEntityId>>?,
   ) {
     // Children from target store with connectionIds of affected references
@@ -244,65 +260,51 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
       existingChildrenOfAffectedIds[connectionId] = existingChildren
     }
 
-    for ((connectionId, children) in existingChildrenOfAffectedIds) {
-      if (connectionId.connectionType == ConnectionId.ConnectionType.ONE_TO_ABSTRACT_MANY) {
-        val sourceChildren = this.diff.refs.getChildrenRefsOfParentBy(sourceEntityId)[connectionId] ?: emptyList()
-        val updatedChildren = sourceChildren.mapNotNull { childrenMapper(it) }
-        if (updatedChildren != children) {
-          val modifications = target.refs.replaceChildrenOfParent(connectionId, newEntityId, updatedChildren)
-          target.createReplaceEventsForUpdates(modifications, connectionId)
-        }
+    for ([connectionId, children] in existingChildrenOfAffectedIds) {
+      // Take current children....
+      // We use linked hash set because we'd like to preserve the order of children, but at the same time
+      //   we'd like to quickly clear the list from duplicates
+      val mutableChildren = LinkedHashSet<ChildEntityId>().also { it.addAll(children) }
+
+      val addedChildren = addedChildrenMap[connectionId] ?: emptyList()
+      val updatedAddedChildren = addedChildren.mapNotNull { childrenMapper(it) }
+      if (connectionId.isOneToOne && updatedAddedChildren.isNotEmpty()) {
+        removeObsoleteOneToOneChildren(connectionId, newEntityId, updatedAddedChildren.single())
+      }
+      if (connectionId.isOneToOne && updatedAddedChildren.isNotEmpty()) {
+        mutableChildren.clear()
+        mutableChildren.add(updatedAddedChildren.single())
       }
       else {
-        // Take current children....
-        // We use linked hash set because we'd like to preserve the order of children, but at the same time
-        //   we'd like to quickly clear the list from duplicates
-        val mutableChildren = LinkedHashSet<ChildEntityId>().also { it.addAll(children) }
-
-        val addedChildren = addedChildrenMap[connectionId] ?: emptyList()
-        val updatedAddedChildren = addedChildren.mapNotNull { childrenMapper(it) }
-        if (connectionId.isOneToOne && updatedAddedChildren.isNotEmpty()) {
-          mutableChildren.clear()
-          mutableChildren.add(updatedAddedChildren.single())
-        }
-        else {
-          // Firstly, we remove the children references that already exist
-          //  This is needed to preserve the ordering of children that exist in diff builder (practically, order in updatedAddedChildren)
-          mutableChildren.removeAll(updatedAddedChildren)
-          mutableChildren.addAll(updatedAddedChildren)
-        }
-
-        val removedChildren = removedChildrenMap[connectionId] ?: emptyList()
-        for (removedChild in removedChildren) {
-          // This method may return false if this child is already removed
-          mutableChildren.remove(childrenMapper(removedChild))
-        }
-
-        val newChildrenToSet = if (childrenOrdering != null) {
-          val ordering = childrenOrdering[connectionId]
-          if (ordering != null) {
-            val mappedOrderedChildren = ordering.mapNotNull { childrenMapper(it) }
-            mutableChildren.orderByPatternAndDestroySource(mappedOrderedChildren)
-          } else mutableChildren.toList() // Looking forward to the ordered collections
-        } else mutableChildren.toList()
-        // .... Update if something changed
-        if (children != newChildrenToSet) {
-          val modifications = target.refs.replaceChildrenOfParent(connectionId, newEntityId, newChildrenToSet)
-          target.createReplaceEventsForUpdates(modifications, connectionId)
-        }
+        // Firstly, we remove the children references that already exist
+        //  This is needed to preserve the ordering of children that exist in diff builder (practically, order in updatedAddedChildren)
+        mutableChildren.removeAll(updatedAddedChildren)
+        mutableChildren.addAll(updatedAddedChildren)
       }
-      addedChildrenMap.remove(connectionId)
-      removedChildrenMap.remove(connectionId)
-    }
 
-    // N.B: removedChildrenMap may contain some entities, but this means that these entities was already removed
+      val removedChildren = removedChildrenMap[connectionId] ?: emptyList()
+      for (removedChild in removedChildren) {
+        val childChange = diffLog[removedChild.id] as? ChangeEntry.ReplaceEntity
+        val newParentId = childChange?.references?.newParents?.get(connectionId)
+        if (newParentId != null && isMissingNonNullableParent(connectionId, newParentId)) continue
+        // This method may return false if this child is already removed
+        mutableChildren.remove(childrenMapper(removedChild))
+      }
 
-    // Do we have more children to add? Add them
-    for ((connectionId, children) in addedChildrenMap) {
-      val updatedChildren = children.mapNotNull { childrenMapper(it) }
-
-      val modifications = target.refs.replaceChildrenOfParent(connectionId, newEntityId, updatedChildren)
-      target.createReplaceEventsForUpdates(modifications, connectionId)
+      val newChildrenToSet = if (childrenOrdering != null) {
+        val ordering = childrenOrdering[connectionId]
+        if (ordering != null) {
+          val mappedOrderedChildren = ordering.mapNotNull { childrenMapper(it) }
+          mutableChildren.orderByPatternAndDestroySource(mappedOrderedChildren)
+        }
+        else mutableChildren.toList() // Looking forward to the ordered collections
+      }
+      else mutableChildren.toList()
+      // .... Update if something changed
+      if (children != newChildrenToSet) {
+        val modifications = target.refs.replaceChildrenOfParent(connectionId, newEntityId, newChildrenToSet)
+        target.createReplaceEventsForUpdates(modifications, connectionId)
+      }
     }
   }
 
@@ -327,6 +329,7 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
   }
 
   private fun childrenMapper(child: ChildEntityId): ChildEntityId? {
+    if (child.id.notThis() in rejectedEntities) return null
     return if (diffLog[child.id] is ChangeEntry.AddEntity) {
       val possibleNewChildId = replaceMap[child.id.notThis()]
       if (possibleNewChildId != null) {
@@ -356,7 +359,15 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
 
     val newChildEntityId = newEntityId.asChild()
     val existingParents = target.refs.getParentRefsOfChild(newChildEntityId)
-    for ((connectionId, existingParent) in existingParents) {
+    for ([connectionId, existingParent] in existingParents) {
+      val newParentId = newParents[connectionId]
+      if (newParentId != null && isMissingNonNullableParent(connectionId, newParentId)) {
+        val message = "Cannot restore some dependencies; $connectionId"
+        LOG.error(message, ApplyChangesFromException(message))
+        modifiableNewParents.remove(connectionId)
+        continue
+      }
+
       if (connectionId in removedParents) {
         // target child doesn't have a parent anymore
         if (!connectionId.canRemoveParent() && connectionId !in newParents) {
@@ -371,24 +382,29 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
       if (connectionId in newParents) {
         val newParent = newParents[connectionId]!!
         if (diffLog[newParent.id] is ChangeEntry.AddEntity) {
-          var possibleNewParent = replaceMap[newParent.id.notThis()]
-          if (possibleNewParent == null) {
-            possibleNewParent = target.entitiesByType.book(newParent.id.clazz).asThis()
-            replaceMap[newParent.id.notThis()] = possibleNewParent
+          if (newParent.id.notThis() in rejectedEntities) {
+            if (connectionId !in removedParents) {
+              val modifications = target.refs.removeParentToChildRef(connectionId, existingParent, newChildEntityId)
+              target.createReplaceEventsForUpdates(modifications, connectionId)
+            }
           }
-          val modifications = target.refs.replaceParentOfChild(connectionId, newEntityId.asChild(), possibleNewParent.id.asParent())
-          target.createReplaceEventsForUpdates(modifications, connectionId)
+          else {
+            var possibleNewParent = replaceMap[newParent.id.notThis()]
+            if (possibleNewParent == null) {
+              possibleNewParent = target.entitiesByType.book(newParent.id.clazz).asThis()
+              replaceMap[newParent.id.notThis()] = possibleNewParent
+            }
+            val modifications = target.refs.replaceParentOfChild(connectionId, newEntityId.asChild(), possibleNewParent.id.asParent())
+            target.createReplaceEventsForUpdates(modifications, connectionId)
+          }
         }
         else {
           if (target.entityDataById(newParent.id) != null) {
+            removeObsoleteOneToOneChildren(connectionId, newParent, newChildEntityId)
             val modifications = target.refs.replaceParentOfChild(connectionId, newEntityId.asChild(), newParent)
             target.createReplaceEventsForUpdates(modifications, connectionId)
           }
           else {
-            if (!connectionId.canRemoveParent()) {
-              val message = "Cannot restore some dependencies; $connectionId"
-              LOG.error(message, ApplyChangesFromException(message))
-            }
             val modifications = target.refs.removeParentToChildRef(connectionId, existingParent, newChildEntityId)
             target.createReplaceEventsForUpdates(modifications, connectionId)
           }
@@ -398,8 +414,9 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
     }
 
     // Any new parents? Add them
-    for ((connectionId, parentId) in modifiableNewParents) {
+    for ([connectionId, parentId] in modifiableNewParents) {
       if (diffLog[parentId.id] is ChangeEntry.AddEntity) {
+        if (parentId.id.notThis() in rejectedEntities) continue
         var possibleNewParent = replaceMap[parentId.id.notThis()]
         if (possibleNewParent == null) {
           possibleNewParent = target.entitiesByType.book(parentId.id.clazz).asThis()
@@ -410,10 +427,112 @@ internal class ApplyChangesFromOperation(val target: MutableEntityStorageImpl, v
       }
       else {
         if (target.entityDataById(parentId.id) != null) {
+          removeObsoleteOneToOneChildren(connectionId, parentId, newChildEntityId)
           val modifications = target.refs.replaceParentOfChild(connectionId, newEntityId.asChild(), parentId)
           target.createReplaceEventsForUpdates(modifications, connectionId)
         }
       }
+    }
+  }
+
+  private fun isMissingNonNullableParent(connectionId: ConnectionId, parentId: ParentEntityId): Boolean {
+    return !connectionId.canRemoveParent() && isMissingParent(parentId)
+  }
+
+  private fun hasMissingNonNullableParent(sourceParents: Map<ConnectionId, ParentEntityId>): Boolean {
+    return sourceParents.any { [connectionId, parentId] ->
+      isMissingNonNullableParent(connectionId, parentId)
+    }
+  }
+
+  /**
+   * Finds the added entities that the target cannot accept before the first change is applied.
+   * The result of a change that refers to such an entity then does not depend on the order of the changes.
+   */
+  private fun collectRejectedEntities() {
+    for (change in diffLog.values) {
+      if (change !is ChangeEntry.AddEntity) continue
+      val sourceEntityId = change.entityData.createEntityId().notThis()
+      addedEntityParents[sourceEntityId] = diff.refs.getParentRefsOfChild(sourceEntityId.id.asChild())
+    }
+    do {
+      var changed = false
+      for ([sourceEntityId, sourceParents] in addedEntityParents) {
+        if (sourceEntityId !in rejectedEntities && hasMissingNonNullableParent(sourceParents)) {
+          rejectedEntities.add(sourceEntityId)
+          changed = true
+        }
+      }
+    }
+    while (changed)
+  }
+
+  private fun isMissingParent(parentId: ParentEntityId): Boolean {
+    return if (diffLog[parentId.id] is ChangeEntry.AddEntity) {
+      parentId.id.notThis() in rejectedEntities
+    }
+    else target.entityDataById(parentId.id) == null
+  }
+
+  private fun rejectAddedEntity(sourceEntityId: NotThisEntityId) {
+    rejectedEntities.add(sourceEntityId)
+    val targetEntityId = replaceMap[sourceEntityId] ?: target.entitiesByType.book(sourceEntityId.id.clazz).asThis().also {
+      replaceMap[sourceEntityId] = it
+    }
+    removeRejectedSubtree(targetEntityId)
+  }
+
+  private fun removeRejectedSubtree(rootEntityId: ThisEntityId) {
+    val subtree = LinkedHashSet<EntityId>()
+
+    fun collectSubtree(entityId: EntityId) {
+      if (!subtree.add(entityId)) return
+      val children = target.refs.getChildrenRefsOfParentBy(entityId.asParent())
+      for (childId in children.values.flatten()) {
+        replaceMap.inverse()[childId.id.asThis()]?.let(rejectedEntities::add)
+        collectSubtree(childId.id)
+      }
+    }
+
+    collectSubtree(rootEntityId.id)
+    for (entityId in subtree) {
+      if (target.entityDataById(entityId) != null) {
+        target.removeEntityByEntityId(entityId, entityFilter = { false })
+      }
+    }
+    for (entityId in subtree) {
+      removeReferencesForRejectedEntity(entityId)
+    }
+  }
+
+  private fun removeReferencesForRejectedEntity(entityId: EntityId) {
+    val childId = entityId.asChild()
+    for ([connectionId, parentId] in target.refs.getParentRefsOfChild(childId)) {
+      val modifications = target.refs.removeParentToChildRef(connectionId, parentId, childId)
+      target.createReplaceEventsForUpdates(modifications, connectionId)
+    }
+
+    val parentId = entityId.asParent()
+    for ([connectionId, children] in target.refs.getChildrenRefsOfParentBy(parentId)) {
+      for (childId in children) {
+        val modifications = target.refs.removeParentToChildRef(connectionId, parentId, childId)
+        target.createReplaceEventsForUpdates(modifications, connectionId)
+      }
+    }
+  }
+
+  /**
+   * Removes the children that [newChildId] replaces in a one-to-one connection with a non-nullable parent.
+   * A child that the diff moves to another parent stays.
+   */
+  private fun removeObsoleteOneToOneChildren(connectionId: ConnectionId, parentId: ParentEntityId, newChildId: ChildEntityId) {
+    if (!connectionId.isOneToOne || connectionId.isParentNullable) return
+    for (obsoleteChildId in target.refs.getChildrenByParent(connectionId, parentId)) {
+      if (obsoleteChildId == newChildId) continue
+      val obsoleteChildChange = diffLog[obsoleteChildId.id] as? ChangeEntry.ReplaceEntity
+      if (obsoleteChildChange?.references?.newParents?.containsKey(connectionId) == true) continue
+      val obsoleteChild = target.entityDataById(obsoleteChildId.id)?.createEntity(target) as? WorkspaceEntityBase ?: continue
+      target.removeEntity(obsoleteChild)
     }
   }
 

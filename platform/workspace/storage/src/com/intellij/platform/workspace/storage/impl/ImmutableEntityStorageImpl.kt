@@ -639,20 +639,27 @@ public class MutableEntityStorageImpl(
           this.createReplaceEventsForUpdates(modifications, connectionId)
         }
         ConnectionId.ConnectionType.ONE_TO_ABSTRACT_MANY -> {
-          // TODO Why we don't remove old children like in [EntityStorage.updateOneToManyChildrenOfParent]? IDEA-327863
-          //    This is probably a bug.
           val parentId = parent.asBase().id.asParent()
           val childrenIds = newChildren.map { it.asBase().id.asChild() }
+          if (!connectionId.isParentNullable) {
+            val existingChildren = refs.getChildrenByParent(connectionId, parentId).toMutableSet()
+            childrenIds.forEach {
+              existingChildren.remove(it)
+            }
+            existingChildren.forEach { removeEntityByEntityId(it.id) }
+          }
           childrenIds.forEach { checkCircularDependency(it.id, parentId.id, this) }
           val modifications = refs.replaceOneToAbstractManyChildrenOfParent(connectionId, parentId, childrenIds)
           this.createReplaceEventsForUpdates(modifications, connectionId)
         }
         ConnectionId.ConnectionType.ABSTRACT_ONE_TO_ONE -> {
-          // TODO Why we don't remove old children like in [EntityStorage.updateOneToManyChildrenOfParent]? IDEA-327863
-          //    This is probably a bug.
           val parentId = parent.asBase().id.asParent()
           check(newChildren.size <= 1) { "ABSTRACT_ONE_TO_ONE connection may have only one child" }
           val childId = newChildren.singleOrNull()?.asBase()?.id?.asChild()
+          val existingChildId = refs.getChildrenByParent(connectionId, parentId).singleOrNull()?.id
+          if (!connectionId.isParentNullable && existingChildId != null && (childId == null || childId.id != existingChildId)) {
+            removeEntityByEntityId(existingChildId)
+          }
           if (childId != null) {
             val modifications = refs.replaceOneToAbstractOneChildOfParent(connectionId, parentId, childId)
             this.createReplaceEventsForUpdates(modifications, connectionId)
@@ -672,6 +679,10 @@ public class MutableEntityStorageImpl(
   override fun addChild(connectionId: ConnectionId, parent: WorkspaceEntity.Builder<out WorkspaceEntity>?, child: WorkspaceEntity.Builder<out WorkspaceEntity>) {
     try {
       startWriting()
+      if (parent == null && !connectionId.isParentNullable) {
+        LOG.error("Cannot remove the parent of the child ${child.asBase().id.asString()}: the parent is not nullable in $connectionId")
+        return
+      }
       when (connectionId.connectionType) {
         ConnectionId.ConnectionType.ONE_TO_ONE -> {
           val parentId = parent?.asBase()?.id?.asParent()
@@ -689,7 +700,6 @@ public class MutableEntityStorageImpl(
             this.createReplaceEventsForUpdates(modifications, connectionId)
           }
           else {
-            // TODO: Why don't we check if the reference to parent is not null? See IDEA-327863
             val modifications = refs.removeOneToOneRefByChild(connectionId, childId)
             this.createReplaceEventsForUpdates(modifications, connectionId)
           }
@@ -703,7 +713,6 @@ public class MutableEntityStorageImpl(
             this.createReplaceEventsForUpdates(modifications, connectionId)
           }
           else {
-            // TODO: Why don't we check if the reference to parent is not null? See IDEA-327863
             val modification = refs.removeOneToManyRefsByChild(connectionId, childId)
             if (modification != null) this.createReplaceEventsForUpdates(listOf(modification), connectionId)
           }
@@ -717,7 +726,6 @@ public class MutableEntityStorageImpl(
             this.createReplaceEventsForUpdates(modifications, connectionId)
           }
           else {
-            // TODO: Why don't we check if the reference to parent is not null? See IDEA-327863
             val modification = refs.removeOneToAbstractManyRefsByChild(connectionId, childId)
             if (modification != null) this.createReplaceEventsForUpdates(listOf(modification), connectionId)
           }
@@ -737,7 +745,6 @@ public class MutableEntityStorageImpl(
             this.createReplaceEventsForUpdates(modifications, connectionId)
           }
           else {
-            // TODO: Why don't we check if the reference to parent is not null? See IDEA-327863
             val modification = refs.removeOneToAbstractOneRefByChild(connectionId, childId)
             if (modification != null) this.createReplaceEventsForUpdates(listOf(modification), connectionId)
           }

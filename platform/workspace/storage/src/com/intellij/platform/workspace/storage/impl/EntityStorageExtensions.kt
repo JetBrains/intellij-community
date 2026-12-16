@@ -17,10 +17,6 @@ public fun EntityStorage.updateOneToManyChildrenOfParent(connectionId: Connectio
   this.mutable.instrumentation.replaceChildren(connectionId, parent, children)
 }
 
-
-// This is actually "replace children"
-// TODO Why we don't remove old children like in [EntityStorage.updateOneToManyChildrenOfParent]? IDEA-327863
-//    This is probably a bug.
 @Deprecated("Use the method from the instrumentation API")
 public fun EntityStorage.updateOneToAbstractManyChildrenOfParent(connectionId: ConnectionId,
                                                                  parentEntity: WorkspaceEntity.Builder<out WorkspaceEntity>,
@@ -138,6 +134,22 @@ internal fun <Child : WorkspaceEntity> AbstractEntityStorage.extractOneToOneChil
     }
     else childEntityData.createEntity(this) as Child
   }
+}
+
+@Suppress("UNCHECKED_CAST")
+internal fun <Child : WorkspaceEntity> AbstractEntityStorage.extractOneToAbstractOneChild(connectionId: ConnectionId, parentId: EntityId): Child? {
+  val obsoleteChildId = refs.getChildrenByParent(connectionId, parentId.asParent()).singleOrNull()?.id
+  val obsoleteChildData = obsoleteChildId?.let { entityDataById(it) }
+  if (obsoleteChildData != null) return obsoleteChildData.createEntity(this) as Child
+  if (!brokenConsistency) {
+    error("""
+          Consistency issue. Cannot get a child in one to abstract one connection.
+          Connection id: $connectionId
+          Parent id: $parentId
+          Child array id: $obsoleteChildId
+        """.trimIndent())
+  }
+  return null
 }
 
 @Deprecated("Use the method from the instrumentation API")
