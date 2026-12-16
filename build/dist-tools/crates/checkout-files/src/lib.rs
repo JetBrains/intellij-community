@@ -99,7 +99,7 @@ pub fn locate(dir: &Path) -> Result<(PathBuf, String)> {
     let real = real_path(dir)?;
     for candidate in real.ancestors() {
         if fs::metadata(candidate.join(".git")).is_ok() {
-            let relative = real.strip_prefix(candidate).map(slash_bytes).unwrap_or_default();
+            let relative = real.strip_prefix(candidate).map_or_default(slash_bytes);
             let relative = String::from_utf8(relative).with_context(|| format!("the path {} is not UTF-8 text", real.display()))?;
             return Ok((candidate.to_path_buf(), relative));
         }
@@ -308,7 +308,7 @@ fn listed_path(checkout: &Path, roots: &Roots, entry: Result<ignore::DirEntry, i
         check_ignore_file(&entry.path().join(".gitignore"))?;
         return Ok(None);
     }
-    let relative = entry.path().strip_prefix(checkout).map(slash_bytes).unwrap_or_default();
+    let relative = entry.path().strip_prefix(checkout).map_or_default(slash_bytes);
     if !roots.contains(&relative) {
         return Ok(None);
     }

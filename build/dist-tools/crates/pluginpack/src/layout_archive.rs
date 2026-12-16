@@ -76,10 +76,7 @@ pub(crate) enum LayoutArchive {
 impl LayoutArchive {
     /// Selects the reader by the lower-cased file name: `.zip` and `.jar`, `.zip.zst`, and `.tar.gz`.
     pub(crate) fn open(file: &Path) -> Result<Self> {
-        let name = file
-            .file_name()
-            .map(|name| name.to_string_lossy().to_lowercase())
-            .unwrap_or_default();
+        let name = file.file_name().map_or_default(|name| name.to_string_lossy().to_lowercase());
         if name.ends_with(".zip") || name.ends_with(".jar") {
             let input = File::open(file).with_context(|| file.display().to_string())?;
             return Ok(Self::Zip {

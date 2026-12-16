@@ -142,8 +142,7 @@ pub(crate) fn strings(values: &[&str]) -> Vec<String> {
 pub(crate) fn json_strings(info: &Value, pointer: &str) -> Vec<String> {
     info.pointer(pointer)
         .and_then(Value::as_array)
-        .map(|values| values.iter().map(|value| value.as_str().unwrap().to_owned()).collect())
-        .unwrap_or_default()
+        .map_or_default(|values| values.iter().map(|value| value.as_str().unwrap().to_owned()).collect())
 }
 
 fn run_tool(args: &[String]) -> Run {

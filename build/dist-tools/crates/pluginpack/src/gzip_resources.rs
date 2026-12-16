@@ -20,10 +20,7 @@ pub fn write_gzip_resources(archives: &[PathBuf], output: &Path) -> Result<()> {
     filemeta::create_dir_all_0755(output)?;
     let mut written = HashSet::new();
     for file in archives {
-        let name = file
-            .file_name()
-            .map(|name| name.to_string_lossy().to_lowercase())
-            .unwrap_or_default();
+        let name = file.file_name().map_or_default(|name| name.to_string_lossy().to_lowercase());
         if !name.ends_with(".zip") && !name.ends_with(".jar") {
             bail!("a gzip resource source is a zip or jar archive: {}", file.display());
         }
