@@ -6,6 +6,7 @@ import com.intellij.ide.vfs.rpcId
 import com.intellij.ide.vfs.virtualFile
 import com.intellij.markdown.frontend.preview.accessor.MarkdownLinkOpenerUtil
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.DumbModeBlockedFunctionality
 import com.intellij.openapi.project.DumbService
@@ -38,6 +39,8 @@ import org.intellij.plugins.markdown.settings.DocumentLinksSafeState
 import org.intellij.plugins.markdown.ui.MarkdownNotifications
 import org.intellij.plugins.markdown.ui.preview.MarkdownPreviewPathResolver
 import org.intellij.plugins.markdown.ui.preview.accessor.MarkdownLinkOpener
+import org.intellij.plugins.markdown.ui.preview.accessor.openDirectoryInFileManager
+import org.intellij.plugins.markdown.ui.preview.accessor.shouldOpenInFileManager
 import org.intellij.plugins.markdown.util.MarkdownDisposable
 import org.intellij.plugins.markdown.util.MarkdownLinkFragmentUtil
 import org.jetbrains.annotations.VisibleForTesting
@@ -192,6 +195,14 @@ internal class MarkdownLinkOpenerImpl(val coroutineScope: CoroutineScope) : Mark
 
   private suspend fun openNonMarkdownFile(project: Project, fileToOpen: VirtualFile, fragment: String?) {
     if (fileToOpen.isDirectory) {
+      // The folder can become invalid before the read action starts.
+      val opensFileManager = readAction {
+        if (fileToOpen.isValid) shouldOpenInFileManager(project, fileToOpen) else null
+      } ?: return
+      if (opensFileManager) {
+        openDirectoryInFileManager(fileToOpen)
+        return
+      }
       // a directory opens no editor, no EDT wait
       withContext(Dispatchers.EDT) {
         OpenFileAction.openFile(fileToOpen, project)

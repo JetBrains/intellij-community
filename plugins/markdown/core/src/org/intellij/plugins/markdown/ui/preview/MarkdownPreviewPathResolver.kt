@@ -57,15 +57,18 @@ object MarkdownPreviewPathResolver {
    * Finds the file that [rawSource] names for [document].
    *
    * @param allowOutsideProjectRoot pass the trust state of the project
+   * @param allowDirectories pass `true` when the caller only navigates to the target, as for a link destination.
+   *   Keep `false` when the caller reads the file content, as for an image or another preview resource.
    */
   suspend fun resolve(
     document: VirtualFile?,
     projectRoot: VirtualFile?,
     rawSource: String,
     allowOutsideProjectRoot: Boolean = false,
+    allowDirectories: Boolean = false,
   ): Resolution {
     val file = sourceCandidates(rawSource).firstNotNullOfOrNull { find(document, projectRoot, it) } ?: return Resolution.NotFound
-    if (!file.isValid || file.isDirectory) {
+    if (!file.isValid || (file.isDirectory && !allowDirectories)) {
       return Resolution.NotFound
     }
     if (allowOutsideProjectRoot) {

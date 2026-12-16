@@ -3,9 +3,15 @@ package org.intellij.plugins.markdown.reference;
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationAction;
 import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.markdown.backend.inspections.MarkdownUnresolvedFileReferenceInspection;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
+import com.intellij.platform.ide.productMode.IdeProductMode;
+import com.intellij.platform.productMode.ProductMode;
+import com.intellij.pom.Navigatable;
+import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.PsiPolyVariantReference;
@@ -16,12 +22,14 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 
 import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightModuleFixture;
+import static com.intellij.testFramework.ServiceContainerUtil.replaceService;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -166,6 +174,36 @@ public class CommonLinkDestinationReferenceTest {
   }
 
   @Test
+  public void testFolderLinkNavigationFromNestedFile() {
+    var myFixture = codeInsightFixture.get();
+    var text = "[Current folder](./)\n[Assets folder](assets/)";
+    myFixture.addFileToProject("docs/assets/readme.md", "");
+    var file = myFixture.addFileToProject("docs/index.md", text);
+    myFixture.configureFromExistingVirtualFile(file.getVirtualFile());
+
+    ReadAction.run(() -> {
+      assertFolderTarget(myFixture, text.indexOf("Current folder"), "docs");
+      assertFolderTarget(myFixture, text.indexOf("Assets folder"), "assets");
+      assertFolderTarget(myFixture, text.indexOf("assets/"), "assets");
+    });
+  }
+
+  @Test
+  public void testFolderLinkOnRemoteBackend(@TestDisposable Disposable disposable) {
+    var myFixture = codeInsightFixture.get();
+    var text = "[App folder](app/)";
+    myFixture.addFileToProject("docs/app/readme.md", "");
+    var file = myFixture.addFileToProject("docs/index.md", text);
+    myFixture.configureFromExistingVirtualFile(file.getVirtualFile());
+    replaceService(ApplicationManager.getApplication(), IdeProductMode.class, () -> ProductMode.BACKEND, disposable);
+
+    ReadAction.run(() -> {
+      var target = GotoDeclarationAction.findTargetElement(myFixture.getProject(), myFixture.getEditor(), text.indexOf("App folder"));
+      assertEquals("app", assertInstanceOf(PsiDirectory.class, target).getName());
+    });
+  }
+
+  @Test
   public void testReferenceLinkText() {
     PsiFile file = codeInsightFixture.get().configureByText("some.md", "[Read Docs][file:docs]\n\n[file:docs]: app/foo.txt");
     String fileText = ReadAction.computeBlocking(() -> file.getText());
@@ -203,6 +241,12 @@ public class CommonLinkDestinationReferenceTest {
       assertThat(targets).hasSize(1);
       assertEquals(destinationReference.resolve(), targets[0]);
     });
+  }
+
+  private static void assertFolderTarget(CodeInsightTestFixture fixture, int offset, String folderName) {
+    var target = GotoDeclarationAction.findTargetElement(fixture.getProject(), fixture.getEditor(), offset);
+    assertEquals(folderName, assertInstanceOf(PsiDirectory.class, target).getName());
+    assertTrue(assertInstanceOf(Navigatable.class, target).canNavigate());
   }
 
   @Test

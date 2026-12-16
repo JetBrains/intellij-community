@@ -90,6 +90,7 @@ object MarkdownLinkNavigationResolver {
       projectRoot = projectRoot,
       rawSource = link,
       allowOutsideProjectRoot = true,
+      allowDirectories = true,
     )
     return (resolution as? MarkdownPreviewPathResolver.Resolution.Found)?.file
   }
