@@ -12,7 +12,7 @@ import org.jetbrains.annotations.ApiStatus
 @Serializable
 class PluginDistributionEntry(
   val kind: Kind,
-  /** The module name for [Kind.MODULE_OUTPUT] and [Kind.MODULE_LIBRARY], and the library name for [Kind.PROJECT_LIBRARY]. */
+  /** The module name for [Kind.MODULE_OUTPUT] and [Kind.MODULE_LIBRARY], and the library name or ID for [Kind.PROJECT_LIBRARY]. */
   val name: String,
   /** The path of the file relative to the distribution root, with `/` separators. It is `null` if the file is not in the distribution. */
   val path: String? = null,
@@ -24,6 +24,12 @@ class PluginDistributionEntry(
    * module apart. The repository generator does not read it.
    */
   val libraryFile: String? = null,
+  /**
+   * The Bazel label of the library container of [Kind.PROJECT_LIBRARY] and [Kind.MODULE_LIBRARY], such as `@lib//:kotlin-stdlib`.
+   * The layout of a Bazel export states it, so the bill of materials of an installer finds the library in the project model.
+   * The repository generator does not read it.
+   */
+  val label: String? = null,
 ) {
   @Serializable
   enum class Kind {
@@ -41,5 +47,5 @@ class PluginDistributionEntry(
   }
 
   override fun toString(): String =
-    "PluginDistributionEntry(kind=$kind, name=$name, path=$path, relativeOutputFile=$relativeOutputFile, libraryFile=$libraryFile)"
+    "PluginDistributionEntry(kind=$kind, name=$name, path=$path, relativeOutputFile=$relativeOutputFile, libraryFile=$libraryFile, label=$label)"
 }

@@ -138,6 +138,40 @@ class BazelDistInstallersTest {
     manifest.writeText("""{"distTool": "_main/dist", "exports": [], "publishedPlugins": "_main/published"}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("no plugin index")
   }
+
+  @Test
+  fun `the bill of materials maps the label of a library entry to its library in the project model`() {
+    fun library(target: String, vararg jarTargets: String) =
+      BazelTargetsInfo.LibraryDescription(target = target, jars = emptyList(), jarTargets = jarTargets.toList(), sourceJars = emptyList())
+
+    fun module(vararg libraries: Pair<String, BazelTargetsInfo.LibraryDescription>) = BazelTargetsInfo.TargetsFileModuleDescription(
+      productionTargets = emptyList(), productionJars = emptyList(), testTargets = emptyList(), testJars = emptyList(), moduleLibraries = mapOf(*libraries),
+    )
+
+    val index = JpsLibraryIndex(BazelTargetsInfo.TargetsFile(
+      modules = mapOf(
+        "m.a" to module("shared" to library("@lib//:m-a-shared", "@lib//:shared.jar")),
+        "m.b" to module("shared" to library("@lib//:m-b-shared", "@lib//:shared.jar"), "own" to library("@lib//:m-b-own", "@lib//:own.jar")),
+      ),
+      projectLibraries = mapOf("kotlin-stdlib" to library("@lib//:kotlin-stdlib", "@lib//:kotlin-stdlib.jar")),
+      pluginDistributionTargets = emptyMap(),
+    ))
+    fun map(label: String, jarModules: List<String> = emptyList()): Pair<BazelDistContentEntry.Kind, String> {
+      val entry = BazelDistContentEntry(kind = BazelDistContentEntry.Kind.PROJECT_LIBRARY, name = "lib.id", path = "lib/x.jar", libraryFile = "x.jar", label = label)
+      val mapped = index.jpsEntry(entry, label, jarModules)
+      assertThat(listOf(mapped.path, mapped.libraryFile, mapped.label)).containsExactly("lib/x.jar", "x.jar", label)
+      return mapped.kind to mapped.name
+    }
+
+    // The label of the container, then the label of a jar of one library.
+    assertThat(map("@lib//:kotlin-stdlib")).isEqualTo(BazelDistContentEntry.Kind.PROJECT_LIBRARY to "kotlin-stdlib")
+    assertThat(map("@lib//:m-b-own")).isEqualTo(BazelDistContentEntry.Kind.MODULE_LIBRARY to "m.b")
+    assertThat(map("@lib//:kotlin-stdlib.jar")).isEqualTo(BazelDistContentEntry.Kind.PROJECT_LIBRARY to "kotlin-stdlib")
+    // A jar of several libraries resolves to the module library of a module of the same jar.
+    assertThat(map("@lib//:shared.jar", listOf("m.b"))).isEqualTo(BazelDistContentEntry.Kind.MODULE_LIBRARY to "m.b")
+    assertThatThrownBy { map("@lib//:shared.jar", listOf("m.c")) }.hasMessageContaining("belongs to 2 libraries")
+    assertThatThrownBy { map("@lib//:unknown") }.hasMessageContaining("is not in bazel-targets.json")
+  }
 }
 
 /**

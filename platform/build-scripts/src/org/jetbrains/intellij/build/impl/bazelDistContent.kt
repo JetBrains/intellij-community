@@ -44,9 +44,10 @@ class BazelDistPlugin(@JvmField val mainModule: String, @JvmField val entries: L
 /**
  * One module or one library that the jar [path] merges. [path] is relative to the home, with `/` as the separator.
  *
- * [name] is the module name of [Kind.MODULE], the library name of [Kind.PROJECT_LIBRARY], and the name of the owning module of
+ * [name] is the module name of [Kind.MODULE], the library ID of [Kind.PROJECT_LIBRARY], and the name of the owning module of
  * [Kind.MODULE_LIBRARY]. A library has one entry for each of its files, and [libraryFile] is the file name of that file. A
- * library without a file has one entry without it.
+ * library without a file has one entry without it. [label] is the Bazel label of the library container of a library entry,
+ * which maps it to its library in the project model.
  */
 @ApiStatus.Internal
 class BazelDistContentEntry(
@@ -54,6 +55,7 @@ class BazelDistContentEntry(
   @JvmField val name: String,
   @JvmField val path: String,
   @JvmField val libraryFile: String? = null,
+  @JvmField val label: String? = null,
 ) {
   /** The kinds of `PluginDistributionEntry` of the runtime module repository layout. */
   enum class Kind(@JvmField val id: String) {
@@ -84,6 +86,7 @@ internal fun readBazelDistContent(file: Path): BazelDistContent {
         name = entry.get("name") as String,
         path = checkNotNull(entry.get("path") as String?) { "An entry of the plugin $mainModule of $file has no path" },
         libraryFile = entry.get("libraryFile") as String?,
+        label = entry.get("label") as String?,
       )
     }
     BazelDistPlugin(mainModule = mainModule, entries = entries)

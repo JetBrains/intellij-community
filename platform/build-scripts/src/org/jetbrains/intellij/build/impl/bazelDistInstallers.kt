@@ -588,7 +588,17 @@ private fun generateSoftwareBillOfMaterials(context: BuildContext, homes: List<S
 private fun contentFileEntries(home: StagedHome, context: BuildContext): List<DistributionFileEntry> {
   val result = ArrayList<DistributionFileEntry>()
   val seenFiles = HashSet<List<String?>>()
-  for (entry in home.content.plugins.flatMap { it.entries }) {
+  val entries = home.content.plugins.flatMap { it.entries }
+  val jarModules = entries.filter { it.kind == BazelDistContentEntry.Kind.MODULE }.groupBy({ it.path }, { it.name })
+  val libraries by lazy { JpsLibraryIndex(BazelTargetsInfo.loadBazelTargetsJson(context.paths.projectHome)) }
+  for (layoutEntry in entries) {
+    val label = layoutEntry.label
+    val entry = if (layoutEntry.kind == BazelDistContentEntry.Kind.MODULE || label == null) {
+      layoutEntry
+    }
+    else {
+      libraries.jpsEntry(layoutEntry, label, jarModules.get(layoutEntry.path) ?: emptyList())
+    }
     val path = home.home.resolve(entry.path)
     val relativeOutputFile = entry.path.substringAfterLast('/')
     if (entry.kind != BazelDistContentEntry.Kind.MODULE && !seenFiles.add(listOf(entry.path, entry.kind.id, entry.name, entry.libraryFile))) {
@@ -648,6 +658,53 @@ private fun contentFileEntries(home: StagedHome, context: BuildContext): List<Di
     }
   }
   return result
+}
+
+/**
+ * Maps the Bazel label of a library container to its library in the project model, through `bazel-targets.json`.
+ *
+ * The runtime module repository names a library by its label, and its entry kind says only whether the library folds into a
+ * module. The bill of materials names the library of the project model, as the JPS build does.
+ */
+internal class JpsLibraryIndex(targets: BazelTargetsInfo.TargetsFile) {
+  private class JpsLibrary(@JvmField val kind: BazelDistContentEntry.Kind, @JvmField val name: String)
+
+  private val byLabel = HashMap<String, JpsLibrary>()
+  private val byJarLabel = HashMap<String, MutableList<JpsLibrary>>()
+
+  init {
+    // Sorted, so two libraries with one label resolve the same way on every run.
+    for ((name, library) in targets.projectLibraries.toSortedMap()) {
+      add(JpsLibrary(BazelDistContentEntry.Kind.PROJECT_LIBRARY, name), library)
+    }
+    for ((moduleName, module) in targets.modules.toSortedMap()) {
+      for (library in module.moduleLibraries.values) {
+        add(JpsLibrary(BazelDistContentEntry.Kind.MODULE_LIBRARY, moduleName), library)
+      }
+    }
+  }
+
+  private fun add(library: JpsLibrary, description: BazelTargetsInfo.LibraryDescription) {
+    byLabel.put(description.target, library)
+    for (jarLabel in description.jarTargets) {
+      byJarLabel.computeIfAbsent(jarLabel) { ArrayList() }.add(library)
+    }
+  }
+
+  /**
+   * The entry with the kind and the name of the library of [label]: its container, or else its jar. A jar that several libraries
+   * hold resolves to the module library of one of [jarModules], the modules of the jar, as the JPS build packs a module library
+   * with its module.
+   */
+  fun jpsEntry(entry: BazelDistContentEntry, label: String, jarModules: List<String>): BazelDistContentEntry {
+    val library = byLabel.get(label) ?: run {
+      val candidates = checkNotNull(byJarLabel.get(label)) { "The library $label of ${entry.path} is not in bazel-targets.json" }
+      candidates.singleOrNull()
+      ?: candidates.filter { it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY && it.name in jarModules }.distinctBy { it.name }.singleOrNull()
+      ?: error("The jar $label of ${entry.path} belongs to ${candidates.size} libraries of bazel-targets.json, and no one module library of its jar")
+    }
+    return BazelDistContentEntry(kind = library.kind, name = library.name, path = entry.path, libraryFile = entry.libraryFile, label = label)
+  }
 }
 
 /**
