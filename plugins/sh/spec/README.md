@@ -4,6 +4,7 @@ These specifications define how the Shell Script plugin finds, creates, and runs
 
 - [Shell File Run Configuration Association](./shell-file-run-configuration-association.spec.md) defines the gutter actions of a `.sh` file: eligibility, the interpreter, the association rules, the lifecycle, and the Modify Run Configuration dialog.
 - [Shebang File Run Configuration Association](./shebang-file-run-configuration-association.spec.md) defines the same behavior for a file of another language with a shebang, such as a `.py` file. It also lists the differences from the UX-3913 design.
+- [Air Chat Code Block Run Configuration](./air-chat-code-block-run-configuration.spec.md) defines how **Run in Terminal** on a shell code block of an Air chat creates and reuses a command configuration: the shell, the association rules, the name, and the changes.
 - [Shared Shell Script Run Configuration Rules](./shared-run-configuration.spec.md) defines the rules that all configuration sources share, such as the buttons of the configuration editor.
 
 ## Local Format

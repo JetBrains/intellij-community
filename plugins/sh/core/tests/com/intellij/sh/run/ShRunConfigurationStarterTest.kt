@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
+// @spec plugins/sh/spec/air-chat-code-block-run-configuration.spec.md
 // @spec plugins/sh/spec/shell-file-run-configuration-association.spec.md
 // @spec plugins/sh/spec/shebang-file-run-configuration-association.spec.md
 // @spec plugins/sh/spec/shared-run-configuration.spec.md
@@ -597,6 +598,30 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `a command gets a new temporary configuration after a removal of its saved configuration`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    val removed = starter.prepareCommand("npm test", directory, "npm test", "zsh")
+    withContext(Dispatchers.EDT) {
+      runManager.makeStable(removed)
+      runManager.removeConfiguration(removed)
+    }
+
+    val settings = starter.prepareCommand("npm test", directory, "npm test", "zsh")
+    try {
+      assertThat(settings).isNotSameAs(removed)
+      assertThat(settings.isTemporary).isTrue()
+      assertThat(settings.name).isEqualTo("npm test")
+      assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactly(settings)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(settings)
+      }
+    }
+  }
+
+  @Test
   fun `a repeated Markdown command stays when the temporary configuration limit is exceeded`(): Unit = timeoutRunBlocking {
     val limit = "temporary.configurations.limit"
     val previousLimit = AdvancedSettings.getInt(limit)
@@ -633,14 +658,16 @@ internal class ShRunConfigurationStarterTest {
   fun `the API of the frontend adds the command configuration to the project of the id`(): Unit = timeoutRunBlocking {
     val runManager = RunManager.getInstance(project)
     val directory = project.basePath!!
-    service<ShRunConfigurationStarterApi>().addCommand(project.projectId(), "echo api", directory, "README.md: bash", "bash")
+    val command = "  echo api\n\n  echo done\n"
+    service<ShRunConfigurationStarterApi>().addCommand(project.projectId(), command, directory, "echo api", "bash")
     val settings = runManager.getConfigurationSettingsList(ShConfigurationType.getInstance()).single()
     try {
       val configuration = settings.configuration as ShRunConfiguration
       assertThat(settings.isTemporary).isTrue()
       assertThat(configuration.isMarkdownCodeBlock).isTrue()
-      assertThat(configuration.scriptText).isEqualTo("echo api")
+      assertThat(configuration.scriptText).isEqualTo(command)
       assertThat(configuration.scriptTextShell).isEqualTo("bash")
+      assertThat(configuration.scriptWorkingDirectory).isEqualTo(directory)
     }
     finally {
       withContext(Dispatchers.EDT) {
@@ -650,23 +677,50 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `matching code block requests reuse one configuration through the frontend API`(): Unit = timeoutRunBlocking {
+    val api = service<ShRunConfigurationStarterApi>()
+    val projectId = project.projectId()
+    val directory = project.basePath!!
+    val runManager = RunManager.getInstance(project)
+    val type = ShConfigurationType.getInstance()
+
+    api.addCommand(projectId, "npm test", directory, "npm test", "zsh")
+    val first = runManager.getConfigurationSettingsList(type).single()
+    try {
+      api.addCommand(projectId, "npm test", directory, "npm test", "zsh")
+
+      assertThat(runManager.getConfigurationSettingsList(type).single()).isSameAs(first)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(first)
+      }
+    }
+  }
+
+  @Test
   fun `a command does not reuse a matching configuration that it did not create`(): Unit = timeoutRunBlocking {
     val runManager = RunManager.getInstance(project)
     val directory = project.basePath!!
-    val userSettings = runManager.createConfiguration("user", ShConfigurationType.getInstance())
+    val name = "echo test"
+    val userSettings = runManager.createConfiguration(name, ShConfigurationType.getInstance())
     val userConfiguration = userSettings.configuration as ShRunConfiguration
     userConfiguration.isExecuteScriptFile = false
-    userConfiguration.isExecuteInTerminal = false
+    userConfiguration.isExecuteInTerminal = true
     userConfiguration.scriptText = "echo test"
     userConfiguration.scriptTextShell = "bash"
     userConfiguration.scriptWorkingDirectory = directory
+    userConfiguration.envData = EnvironmentVariablesData.DEFAULT
+    userConfiguration.beforeRunTasks = emptyList<BeforeRunTask<*>>()
     withContext(Dispatchers.EDT) {
       runManager.addConfiguration(userSettings)
     }
-    val settings = starter.prepareCommand("echo test", directory, "README.md: bash", "bash")
+    val settings = starter.prepareCommand("echo test", directory, name, "bash")
     try {
       assertThat(settings).isNotSameAs(userSettings)
       assertThat(settings.isTemporary).isTrue()
+      assertThat(settings.name).isEqualTo("echo test (1)")
+      assertThat(starter.prepareCommand("echo test", directory, name, "bash")).isSameAs(settings)
       assertThat((settings.configuration as ShRunConfiguration).isExecuteInTerminal).isTrue()
       assertThat(runManager.getConfigurationSettingsList(ShConfigurationType.getInstance())).containsExactlyInAnyOrder(userSettings, settings)
     }
@@ -675,6 +729,39 @@ internal class ShRunConfigurationStarterTest {
         runManager.removeConfiguration(settings)
         runManager.removeConfiguration(userSettings)
       }
+    }
+  }
+
+  @Test
+  fun `a code block gets a new configuration after a command or run kind change`(): Unit = timeoutRunBlocking {
+    val changes = mapOf<String, (ShRunConfiguration) -> Unit>(
+      "changed command" to { it.scriptText = "npm run lint" },
+      "script file mode" to { it.isExecuteScriptFile = true },
+    )
+    val command = "npm test"
+    val directory = project.basePath!!
+    val runManager = RunManager.getInstance(project)
+    val type = ShConfigurationType.getInstance()
+    val api = service<ShRunConfigurationStarterApi>()
+    val projectId = project.projectId()
+    for ((change, apply) in changes) {
+      api.addCommand(projectId, command, directory, command, "zsh")
+      val original = runManager.getConfigurationSettingsList(type).single()
+      withContext(Dispatchers.EDT) {
+        apply(original.configuration as ShRunConfiguration)
+      }
+
+      api.addCommand(projectId, command, directory, command, "zsh")
+
+      val configurations = runManager.getConfigurationSettingsList(type)
+      assertThat(configurations).describedAs(change).hasSize(2).contains(original)
+      val replacement = configurations.single { it !== original }
+      val configuration = replacement.configuration as ShRunConfiguration
+      assertThat(replacement.isTemporary).describedAs(change).isTrue()
+      assertThat(configuration.isExecuteScriptFile).describedAs(change).isFalse()
+      assertThat(configuration.scriptText).describedAs(change).isEqualTo(command)
+
+      withContext(Dispatchers.EDT) { configurations.forEach(runManager::removeConfiguration) }
     }
   }
 
@@ -748,6 +835,70 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `a command from the old directory does not reuse its configuration with an edited directory`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    val edited = starter.prepareCommand("npm test", directory, "npm test", "zsh")
+    (edited.configuration as ShRunConfiguration).scriptWorkingDirectory = Path.of(directory).parent.toString()
+
+    val settings = starter.prepareCommand("npm test", directory, "npm test", "zsh")
+    try {
+      assertThat(settings).isNotSameAs(edited)
+      assertThat(settings.name).isEqualTo("npm test (1)")
+      assertThat((settings.configuration as ShRunConfiguration).scriptWorkingDirectory).isEqualTo(directory)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(settings)
+        runManager.removeConfiguration(edited)
+      }
+    }
+  }
+
+  @Test
+  fun `a command from the new directory reuses its configuration with an edited directory, and a run uses the new directory`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val newDirectory = Path.of(project.basePath!!).parent.toString()
+    val edited = starter.prepareCommand("npm test", project.basePath!!, "npm test", "zsh")
+    (edited.configuration as ShRunConfiguration).scriptWorkingDirectory = newDirectory
+    val terminalRun = CompletableDeferred<String>()
+    interceptTerminalRuns { _, workingDirectory, _ -> terminalRun.complete(workingDirectory) }
+    try {
+      assertThat(starter.prepareCommand("npm test", newDirectory, "npm test", "zsh")).isSameAs(edited)
+      withContext(Dispatchers.EDT) {
+        ExecutionUtil.runConfiguration(edited, DefaultRunExecutor.getRunExecutorInstance())
+      }
+      assertThat(terminalRun.await()).isEqualTo(newDirectory)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(edited)
+      }
+    }
+  }
+
+  @Test
+  fun `a command configuration with a shell that no terminal tab gives matches no run`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val directory = project.basePath!!
+    val edited = starter.prepareCommand("npm test", directory, "npm test", "zsh")
+    (edited.configuration as ShRunConfiguration).scriptTextShell = "fish"
+
+    val runs = listOf("bash", "sh", "zsh", "fish", "pwsh").map { tabShell ->
+      starter.prepareCommand("npm test", directory, "npm test", ShCommandShell.of(tabShell))
+    }
+    try {
+      assertThat(runs).doesNotContain(edited)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runs.distinct().forEach(runManager::removeConfiguration)
+        runManager.removeConfiguration(edited)
+      }
+    }
+  }
+
+  @Test
   fun `parallel runs of one command get one configuration`(): Unit = timeoutRunBlocking {
     val runManager = RunManager.getInstance(project)
     val directory = project.basePath!!
@@ -788,9 +939,10 @@ internal class ShRunConfigurationStarterTest {
   fun `the same command in another shell gets its own configuration`(): Unit = timeoutRunBlocking {
     val runManager = RunManager.getInstance(project)
     val directory = project.basePath!!
-    val bash = starter.prepareCommand("echo test", directory, "README.md: bash", "bash")
-    val zsh = starter.prepareCommand("echo test", directory, "README.md: zsh", "zsh")
-    val defaultShell = starter.prepareCommand("echo test", directory, "README.md", null)
+    val name = "echo test"
+    val bash = starter.prepareCommand("echo test", directory, name, "bash")
+    val zsh = starter.prepareCommand("echo test", directory, name, "zsh")
+    val defaultShell = starter.prepareCommand("echo test", directory, name, null)
     try {
       assertThat(listOf(bash, zsh, defaultShell)).doesNotHaveDuplicates()
       assertThat((zsh.configuration as ShRunConfiguration).scriptTextShell).isEqualTo("zsh")
@@ -806,15 +958,65 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `the same command in another working directory gets its own configuration`(): Unit = timeoutRunBlocking {
+    val directory = project.basePath!!
+    val otherDirectory = Path.of(directory, "build").toString()
+    val first = starter.prepareCommand("pwd", directory, "pwd", "bash")
+    val second = starter.prepareCommand("pwd", otherDirectory, "pwd", "bash")
+    try {
+      assertThat(second).isNotSameAs(first)
+      assertThat((second.configuration as ShRunConfiguration).scriptWorkingDirectory).isEqualTo(otherDirectory)
+      assertThat(starter.prepareCommand("pwd", otherDirectory, "pwd", "bash")).isSameAs(second)
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        RunManager.getInstance(project).removeConfiguration(first)
+        RunManager.getInstance(project).removeConfiguration(second)
+      }
+    }
+  }
+
+  @Test
+  fun `a command from a tab of another shell gets an empty shell and runs in the default shell of the terminal`(): Unit = timeoutRunBlocking {
+    val runManager = RunManager.getInstance(project)
+    val shellOfRun = CompletableDeferred<String?>()
+    ApplicationManager.getApplication().registerOrReplaceServiceInstance(ShRunner::class.java, object : ShRunner {
+      override fun isAvailable(project: Project): Boolean = true
+
+      override fun run(project: Project, command: String, workingDirectory: String, title: String, activateToolWindow: Boolean) {
+        shellOfRun.completeExceptionally(AssertionError("The run gave no shell argument"))
+      }
+
+      override fun run(project: Project, command: String, workingDirectory: String, title: String, activateToolWindow: Boolean, shell: String?) {
+        shellOfRun.complete(shell)
+      }
+    }, disposable)
+    val settings = starter.prepareCommand("echo test", project.basePath!!, "echo test", ShCommandShell.of("fish"))
+    try {
+      assertThat((settings.configuration as ShRunConfiguration).scriptTextShell).isEmpty()
+      withContext(Dispatchers.EDT) {
+        ExecutionUtil.runConfiguration(settings, DefaultRunExecutor.getRunExecutorInstance())
+      }
+      assertThat(shellOfRun.await()).isNull()
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        runManager.removeConfiguration(settings)
+      }
+    }
+  }
+
+  @Test
   fun `another command of the same file gets a unique name`(): Unit = timeoutRunBlocking {
     val runManager = RunManager.getInstance(project)
     val directory = project.basePath!!
-    val first = starter.prepareCommand("echo one", directory, "README.md: bash", "bash")
-    val second = starter.prepareCommand("echo two", directory, "README.md: bash", "bash")
+    val first = starter.prepareCommand("echo test\necho one", directory, "echo test", "bash")
+    val second = starter.prepareCommand("echo test\necho two", directory, "echo test", "bash")
     try {
       assertThat(second).isNotSameAs(first)
-      assertThat(second.name).isNotEqualTo(first.name).startsWith("README.md: bash")
-      assertThat(starter.prepareCommand("echo two", directory, "README.md: bash", "bash")).isSameAs(second)
+      assertThat(first.name).isEqualTo("echo test")
+      assertThat(second.name).isEqualTo("echo test (1)")
+      assertThat(starter.prepareCommand("echo test\necho two", directory, "echo test", "bash")).isSameAs(second)
     }
     finally {
       withContext(Dispatchers.EDT) {

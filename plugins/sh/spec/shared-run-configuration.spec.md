@@ -24,7 +24,7 @@ These rules apply to Shell Script configurations from these sources:
 - [Shell Script files](shell-file-run-configuration-association.spec.md)
 - [Files of other languages with a shebang](shebang-file-run-configuration-association.spec.md)
 - Markdown code blocks
-- Air chat code blocks
+- [Air chat code blocks](air-chat-code-block-run-configuration.spec.md)
 
 ## Edit Configurations
 

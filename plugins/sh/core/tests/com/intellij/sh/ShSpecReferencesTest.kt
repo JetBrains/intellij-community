@@ -28,6 +28,17 @@ class ShSpecReferencesTest {
         communityRoot.resolve("platform/lang-impl/testSources/com/intellij/execution/impl"),
       ),
       sectionRequirements = mapOf(
+        "air-chat-code-block-run-configuration.spec.md" to setOf(
+          "Summary",
+          "Scope",
+          "Eligibility",
+          "Shell",
+          "Association Rules",
+          "Name",
+          "Run Configuration Lifecycle",
+          "Modify Run Configuration Dialog",
+          "Changes to Chat Blocks and Configurations",
+        ),
         "shell-file-run-configuration-association.spec.md" to setOf(
           "Summary",
           "Scope",
