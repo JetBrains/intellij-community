@@ -30,6 +30,8 @@ import java.util.function.Supplier;
 /**
  * Iterator over visual line's fragments. Fragment's text has the same font and directionality. Collapsed fold regions are also represented
  * as fragments.
+ * An iteration reads the document text and the text layouts of the view snapshot that its factory gets.
+ * That snapshot must have the text layout values, see {@link EditorView#getSnapshotForTextLayout}.
  */
 final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> {
   /**
@@ -37,13 +39,13 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
    */
   static @NotNull Iterable<VisualLineFragment> create(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int offset,
     boolean beforeSoftWrap
   ) {
     return () -> new VisualLineFragmentsIterator(
       view,
-      document,
+      viewSnapshot,
       offset,
       beforeSoftWrap,
       view.getInsets().left,
@@ -57,7 +59,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
    */
   static @NotNull Iterable<VisualLineFragment> createAligned(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int offset,
     boolean beforeSoftWrap,
     @NotNull EditorStateSnapshot state
@@ -66,7 +68,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
       float xOffset = alignedXOffset(view, state, offset, beforeSoftWrap);
       return new VisualLineFragmentsIterator(
         view,
-        document,
+        viewSnapshot,
         offset,
         beforeSoftWrap,
         xOffset,
@@ -82,7 +84,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
    */
   static @NotNull Iterable<VisualLineFragment> create(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     @NotNull VisualLinesIterator visualLinesIterator,
     @Nullable Runnable quickEvaluationListener
   ) {
@@ -90,7 +92,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
       float xOffset = view.getInsets().left;
       return new VisualLineFragmentsIterator(
         view,
-        document,
+        viewSnapshot,
         visualLinesIterator,
         quickEvaluationListener,
         xOffset,
@@ -108,7 +110,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
    */
   static @NotNull Iterable<VisualLineFragment> createAligned(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     @NotNull VisualLinesIterator visualLinesIterator,
     @NotNull EditorStateSnapshot state,
     Supplier<ScaleContext> scaleContextSupplier
@@ -117,7 +119,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
       float xOffset = alignedXOffset(view, state, visualLinesIterator.getVisualLine());
       return new VisualLineFragmentsIterator(
         view,
-        document,
+        viewSnapshot,
         visualLinesIterator,
         null,
         xOffset,
@@ -182,12 +184,13 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
 
   private VisualLineFragmentsIterator(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int offset,
     boolean beforeSoftWrap,
     float xOffset,
     Supplier<ScaleContext> scaleContextSupplier
   ) {
+    DocumentText document = viewSnapshot.document();
     FoldingModelEx foldingModel = view.getFoldingModel();
     SoftWrapModelImpl softWrapModel = view.getSoftWrapModel();
     int startOrPrevWrapIndex = calculateStartOrPrevWrapIndex(softWrapModel, offset, beforeSoftWrap);
@@ -202,7 +205,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     int startLogicalLine = document.lineNumber(visualLineStartOffset);
     this(
       view,
-      document,
+      viewSnapshot,
       visualLineStartOffset,
       startLogicalLine,
       startOrPrevWrapIndex,
@@ -215,7 +218,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
 
   private VisualLineFragmentsIterator(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     @NotNull VisualLinesIterator visualLinesIterator,
     @Nullable Runnable quickEvaluationListener,
     float xOffset,
@@ -224,7 +227,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     assert !visualLinesIterator.atEnd();
     this(
       view,
-      document,
+      viewSnapshot,
       visualLinesIterator.getVisualLineStartOffset(),
       visualLinesIterator.getStartLogicalLine(),
       visualLinesIterator.getStartOrPrevWrapIndex(),
@@ -237,7 +240,7 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
 
   private VisualLineFragmentsIterator(
     @NotNull EditorView view,
-    @NotNull DocumentText document,
+    @NotNull EditorViewSnapshot viewSnapshot,
     int visualLineStartOffset,
     int startLogicalLine,
     int startOrPrevWrapIndex,
@@ -247,8 +250,8 @@ final class VisualLineFragmentsIterator implements Iterator<VisualLineFragment> 
     Supplier<ScaleContext> scaleContextSupplier
   ) {
     myView = view;
-    myViewSnapshot = view.getSnapshotForTextLayout();
-    myDocument = document;
+    myViewSnapshot = viewSnapshot;
+    myDocument = viewSnapshot.document();
     myInlayModel = view.getInlayModel();
     myTextLayoutCache = view.getTextLayoutCache();
     myQuickEvaluationListener = quickEvaluationListener;

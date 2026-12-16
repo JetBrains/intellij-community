@@ -149,7 +149,8 @@ final class EditorCoordinateMapper {
     int offset = myView.logicalPositionToOffset(pos);
     int visualLine = offsetToVisualLine(document, offset, beforeSoftWrap);
     VisualColumnSearch search = new VisualColumnSearch(line, column, pos.leansForward, offset, visualLine);
-    for (var fragment : VisualLineFragmentsIterator.create(myView, document, offset, beforeSoftWrap)) {
+    EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
+    for (var fragment : VisualLineFragmentsIterator.create(myView, viewSnapshot, offset, beforeSoftWrap)) {
       VisualPosition position = search.accept(fragment);
       if (position != null) {
         return position;
@@ -192,7 +193,8 @@ final class EditorCoordinateMapper {
     VisualColumnSearch search = new VisualColumnSearch(line, column, false, offset, visualLine);
     boolean firstFragment = true;
     int endColumn = 0; // the visual column after the fragments before
-    for (var fragment : VisualLineFragmentsIterator.createAligned(myView, document, visualLineStartOffset, false, state)) {
+    EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
+    for (var fragment : VisualLineFragmentsIterator.createAligned(myView, viewSnapshot, visualLineStartOffset, false, state)) {
       if (fragment.getStartVisualColumn() < endColumn) {
         return null;
       }
@@ -259,7 +261,8 @@ final class EditorCoordinateMapper {
     int maxOffset = offset;
     LogicalPosition delayedResult = null;
     boolean delayedInlay = false;
-    for (var fragment : VisualLineFragmentsIterator.create(myView, document, offset, false)) {
+    EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
+    for (var fragment : VisualLineFragmentsIterator.create(myView, viewSnapshot, offset, false)) {
       FoldRegion foldRegion = fragment.getFoldRegion();
       if (foldRegion instanceof CustomFoldRegion) {
         return new LogicalPosition(fragment.getStartLogicalLine(), fragment.getStartLogicalColumn());
@@ -485,7 +488,8 @@ final class EditorCoordinateMapper {
     if (visualLine < getVisibleLineCount(document)) {
       int maxOffset = 0;
       int visualLineStartOffset = visualLineToOffset(document, visualLine);
-      var fragments = VisualLineFragmentsIterator.createAligned(myView, document, visualLineStartOffset, false, state);
+      EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
+      var fragments = VisualLineFragmentsIterator.createAligned(myView, viewSnapshot, visualLineStartOffset, false, state);
       for (var fragment : fragments) {
         if (fragment.getFoldRegion() instanceof CustomFoldRegion) {
           return new VisualPosition(visualLine, 0);
@@ -582,7 +586,8 @@ final class EditorCoordinateMapper {
     if (visualLine < getVisibleLineCount(document)) {
       int maxOffset = 0;
       int visualLineStartOffset = visualLineToOffset(document, visualLine);
-      var fragments = VisualLineFragmentsIterator.createAligned(myView, document, visualLineStartOffset, false, state);
+      EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
+      var fragments = VisualLineFragmentsIterator.createAligned(myView, viewSnapshot, visualLineStartOffset, false, state);
       for (var fragment : fragments) {
         if (fragment.getFoldRegion() instanceof CustomFoldRegion) {
           return new Point2D.Double(fragment.getStartX(), y);
@@ -636,7 +641,8 @@ final class EditorCoordinateMapper {
     EditorStateSnapshot state = getStateSnapshot();
     float x = getStartX(visualLine, state);
     boolean firstFragment = true;
-    for (var fragment : VisualLineFragmentsIterator.createAligned(myView, document, offset, beforeSoftWrap, state)) {
+    EditorViewSnapshot viewSnapshot = myView.getSnapshotForTextLayout();
+    for (var fragment : VisualLineFragmentsIterator.createAligned(myView, viewSnapshot, offset, beforeSoftWrap, state)) {
       if (firstFragment && offset == visualLineStartOffset && !leanTowardsLargerOffsets ||
           fragment.getFoldRegion() instanceof CustomFoldRegion) {
         x = fragment.getStartX();
