@@ -7,6 +7,7 @@ import com.intellij.driver.sdk.ui.components.common.IdeaFrameUI
 import com.intellij.driver.sdk.ui.components.common.mainToolbar
 import com.intellij.driver.sdk.ui.components.elements.JListUiComponent
 import com.intellij.driver.sdk.ui.components.elements.PopupUiComponent
+import com.intellij.driver.sdk.ui.components.elements.listPopup
 import com.intellij.driver.sdk.ui.components.elements.popup
 import com.intellij.driver.sdk.ui.xQuery
 import com.intellij.driver.sdk.withRetries
@@ -19,10 +20,9 @@ fun IdeaFrameUI.runConfigurationsPopup(f: PopupUiComponent.() -> Unit = {}) {
     mainToolbar.runWidget.click()
     popup().waitFound(2.seconds)
   }.apply(f)
-  if (popup().present()) {
+  if (listPopup().present()) {
     keyboard { escape() }
   }
-
 }
 
 fun PopupUiComponent.runConfigurationsList(locator: String = xQuery { byType(JList::class.java) }, f: RunConfigurationsPopupList.() -> Unit = {}): RunConfigurationsPopupList =
