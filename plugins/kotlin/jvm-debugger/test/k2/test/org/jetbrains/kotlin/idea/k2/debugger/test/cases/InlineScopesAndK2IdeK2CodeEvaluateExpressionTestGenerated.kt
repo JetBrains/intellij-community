@@ -1777,6 +1777,17 @@ abstract class InlineScopesAndK2IdeK2CodeEvaluateExpressionTestGenerated {
 
         @TestApplication
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/jvm-debugger/test/k2")
+        @TestMetadata("../testData/evaluation/singleBreakpoint/shadedBoundary")
+        class ShadedBoundary : AbstractInlineScopesAndK2IdeK2CodeEvaluateExpressionTest() {
+            @Test
+            @TestMetadata("shadedBoundaryCompiledPath.kt")
+            fun testShadedBoundaryCompiledPath() {
+                runTest("../testData/evaluation/singleBreakpoint/shadedBoundary/shadedBoundaryCompiledPath.kt", ::doSingleBreakpointTest)
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/jvm-debugger/test/k2")
         @TestMetadata("../testData/evaluation/singleBreakpoint/simpleConstructors")
         class SimpleConstructors : AbstractInlineScopesAndK2IdeK2CodeEvaluateExpressionTest() {
             @Test

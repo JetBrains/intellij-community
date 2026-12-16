@@ -1,0 +1,10 @@
+LineBreakpoint created at shadedBoundaryCompiledPath.kt:25
+Run Java
+Connected to the target VM
+shadedBoundaryCompiledPath.kt:25
+Compile bytecode for el.reference
+Compile bytecode for run { el.reference }
+Compile bytecode for callWith { el.reference }
+Disconnected from the target VM
+
+Process finished with exit code 0
