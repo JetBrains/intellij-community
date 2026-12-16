@@ -252,6 +252,78 @@ public final class IterationState {
     @NotNull Appearance appearance,
     @Nullable AttributesCache attributesCache
   ) {
+    this(
+      FontSources.of(editor),
+      document,
+      highlighter,
+      start,
+      end,
+      caretData,
+      useOnlyFullLineHighlighters,
+      useOnlyFontOrForegroundAffectingHighlighters,
+      iterateBackwards,
+      appearance,
+      attributesCache,
+      useFoldRegions ? getFoldingModel(editor) : null,
+      useOnlyFullLineHighlighters ? null : getDocument(editor).getGuardedBlocks(),
+      isStickyLinePainting(editor),
+      isRightAligned(editor)
+    );
+  }
+
+  /**
+   * Iterates forward over the text of {@code document} from {@code start} to {@code end}, and reads no editor.
+   * The attributes of a step come from the lexer tokens of {@code highlighter} and from {@code sources}.
+   * A caller must read only the font type, the foreground, the font families and the font size in em of the steps.
+   * The iteration has no caret, no selection, no folds and no guarded blocks, because they change no font and no foreground.
+   */
+  IterationState(
+    FontSources sources,
+    DocumentText document,
+    EditorHighlighter highlighter,
+    int start,
+    int end
+  ) {
+    this(
+      sources,
+      document,
+      highlighter,
+      start,
+      end,
+      null,
+      false,
+      true,
+      false,
+      Appearance.ofFonts(sources.colorsScheme()),
+      null,
+      null,
+      null,
+      false,
+      false
+    );
+  }
+
+  /**
+   * Creates an iteration from the values that the other constructors read.
+   * Without {@code foldingModel}, the iteration has no folds. Without {@code guardedBlocks}, it has no guarded blocks.
+   */
+  private IterationState(
+    FontSources sources,
+    DocumentText document,
+    EditorHighlighter highlighter,
+    int start,
+    int end,
+    @Nullable CaretData caretData,
+    boolean useOnlyFullLineHighlighters,
+    boolean useOnlyFontOrForegroundAffectingHighlighters,
+    boolean iterateBackwards,
+    Appearance appearance,
+    @Nullable AttributesCache attributesCache,
+    @Nullable FoldingModelEx foldingModel,
+    @Nullable List<RangeMarker> guardedBlocks,
+    boolean stickyLinesPainting,
+    boolean rightAligned
+  ) {
     if (!EDT.isCurrentThreadEdt()) {
       ThreadingAssertions.assertReadAccess();
     }
@@ -262,14 +334,14 @@ public final class IterationState {
     assert !isInsideSurrogatePair(start);
     assert !isInsideSurrogatePair(end);
 
-    myColorsScheme = editor.getColorsScheme();
+    myColorsScheme = sources.colorsScheme();
     myInitialStartOffset = start;
     myStartOffset = start;
     myEnd = end;
     myUseOnlyFullLineHighlighters = useOnlyFullLineHighlighters;
     myUseOnlyFontOrForegroundAffectingHighlighters = useOnlyFontOrForegroundAffectingHighlighters;
-    myStickyLinesPainting = editor instanceof EditorImpl impl && impl.isStickyLinePainting();
-    myEditorRightAligned = editor instanceof EditorImpl impl && impl.isRightAligned();
+    myStickyLinesPainting = stickyLinesPainting;
+    myEditorRightAligned = rightAligned;
     myRoundedHighlighting = appearance.roundedHighlighting();
     myHuggingHighlighting = appearance.huggingHighlighting();
     myReverseIteration = iterateBackwards;
@@ -278,8 +350,8 @@ public final class IterationState {
                       ? lexerIterator
                       : null;
     myCaretData = ObjectUtils.notNull(caretData, CaretData.getNullCaret());
-    myFoldingModel = !useFoldRegions ? null : getFoldingModel(editor);
-    myFoldTextAttributes = useFoldRegions ? myFoldingModel.getPlaceholderAttributes() : null;
+    myFoldingModel = foldingModel;
+    myFoldTextAttributes = foldingModel == null ? null : foldingModel.getPlaceholderAttributes();
     mySelectionAttributes = appearance.selectionAttributes();
     myReadOnlyColor = appearance.readOnlyColor();
     myCaretRowAttributes = appearance.caretRowAttributes();
@@ -287,9 +359,9 @@ public final class IterationState {
     myDefaultForeground = appearance.defaultForeground();
     myDefaultFontType = appearance.defaultFontType();
     myAttributesCache = attributesCache;
-    myEditorHighlighters = createSweep(getEditorMarkupModel(editor));
-    myDocumentHighlighters = createSweep(getDocumentMarkupModel(editor));
-    myGuardedBlocks = useOnlyFullLineHighlighters ? null : buildGuardedBlocks(getDocument(editor).getGuardedBlocks(), start, end);
+    myEditorHighlighters = createSweep(sources.editorMarkupModel());
+    myDocumentHighlighters = createSweep(sources.documentMarkupModel());
+    myGuardedBlocks = guardedBlocks == null ? null : buildGuardedBlocks(guardedBlocks, start, end);
     myEndOffset = myStartOffset;
     advance();
   }
@@ -318,12 +390,11 @@ public final class IterationState {
     @FontStyle int defaultFontType
   ) {
     /**
-     * Reads the values that an iteration without a caret needs.
-     * Its caller must read only the font type, the foreground and the font families of the steps.
+     * Reads the values that an iteration without a caret needs from {@code scheme}.
+     * Its caller must read only the font type, the foreground, the font families and the font size in em of the steps.
      * The other values stay empty.
      */
-    public static @NotNull Appearance ofFonts(@NotNull EditorEx editor) {
-      EditorColorsScheme scheme = editor.getColorsScheme();
+    public static @NotNull Appearance ofFonts(@NotNull EditorColorsScheme scheme) {
       TextAttributes defaultAttributes = scheme.getAttributes(HighlighterColors.TEXT);
       return new Appearance(
         false,
@@ -353,6 +424,31 @@ public final class IterationState {
         scheme.getDefaultBackground(),
         scheme.getDefaultForeground(),
         defaultAttributes == null ? Font.PLAIN : defaultAttributes.getFontType()
+      );
+    }
+  }
+
+  /**
+   * The values of an editor that a font-only iteration reads, besides the text and the lexer tokens.
+   * Thread-safe. Off the EDT, a reader of the markup models needs the read access.
+   *
+   * @param colorsScheme        gives the attributes of the highlighters and the default font type and foreground
+   * @param editorMarkupModel   gives the highlighters of the editor
+   * @param documentMarkupModel gives the highlighters of the document that the editor shows
+   */
+  record FontSources(
+    EditorColorsScheme colorsScheme,
+    MarkupModelEx editorMarkupModel,
+    MarkupModelEx documentMarkupModel
+  ) {
+    /**
+     * Reads the values of {@code editor}.
+     */
+    static FontSources of(EditorEx editor) {
+      return new FontSources(
+        editor.getColorsScheme(),
+        getEditorMarkupModel(editor),
+        getDocumentMarkupModel(editor)
       );
     }
   }
@@ -1465,6 +1561,14 @@ public final class IterationState {
       return editorImpl.getEditorModel().getSelectionModel();
     }
     return editor.getSelectionModel();
+  }
+
+  private static boolean isStickyLinePainting(EditorEx editor) {
+    return editor instanceof EditorImpl impl && impl.isStickyLinePainting();
+  }
+
+  private static boolean isRightAligned(EditorEx editor) {
+    return editor instanceof EditorImpl impl && impl.isRightAligned();
   }
 
   // endregion

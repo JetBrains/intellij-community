@@ -311,7 +311,8 @@ final class TextLayoutCache implements Disposable {
     if (LOG.isDebugEnabled()) {
       LOG.debug("Text layout for " + editor.getVirtualFile() + " (" + start + "-" + end + ")");
     }
-    LineChunk.Layout layout = chunk.layOut(editor, viewSnapshot, lineStartOffset, level, myStickyLayout);
+    IterationState.FontSources fontSources = IterationState.FontSources.of(editor);
+    LineChunk.Layout layout = chunk.layOut(fontSources, viewSnapshot, lineStartOffset, level, myStickyLayout);
     for (TextFontsKey key : layout.unresolvedKeys()) {
       editor.recordUnresolvedTextFonts(key, start, end);
     }

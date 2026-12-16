@@ -2,7 +2,6 @@
 package com.intellij.openapi.editor.impl.view;
 
 import com.intellij.openapi.editor.ex.DocumentText;
-import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.impl.FontFallbackIterator;
 import com.intellij.openapi.editor.markup.FontFamilies;
 import com.intellij.openapi.editor.markup.FontSizeEm;
@@ -95,14 +94,15 @@ class LineChunk {
   /**
    * Lays out the chunk, keeps its fragments, and returns the layout.
    * Call it through {@link TextLayoutCache#ensureLayout}, which passes on what the layout found.
-   * The layout reads the document text and the text layout values of {@code viewSnapshot}, and the text attributes of {@code editor}.
+   * The layout reads the document text, the lexer tokens and the text layout values of {@code viewSnapshot}.
+   * It reads the other attributes of the text from {@code fontSources}.
    * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
    * {@code lineStartOffset} is the offset of the line of the chunk in the document text.
    * With {@code stickyLayout}, the layout is for the sticky lines panel, which shows each line at the editor font size.
    * So the layout ignores the font size in em.
    */
   @NotNull Layout layOut(
-    @NotNull EditorImpl editor,
+    @NotNull IterationState.FontSources fontSources,
     @NotNull EditorViewSnapshot viewSnapshot,
     int lineStartOffset,
     byte level,
@@ -114,20 +114,7 @@ class LineChunk {
     DocumentText document = viewSnapshot.document();
     int start = lineStartOffset + getStartOffset();
     int end = lineStartOffset + getEndOffset();
-    IterationState it = new IterationState(
-      editor,
-      document,
-      viewSnapshot.highlighter(),
-      start,
-      end,
-      null,
-      false,
-      true,
-      false,
-      false,
-      IterationState.Appearance.ofFonts(editor),
-      null
-    );
+    IterationState it = new IterationState(fontSources, document, viewSnapshot.highlighter(), start, end);
     EditorFontResolver fontResolver = viewSnapshot.fontResolver();
     FontFallbackIterator ffi = new FontFallbackIterator(
       fontResolver.editorFonts(),
