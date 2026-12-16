@@ -192,6 +192,11 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
   Use standard colors for hover and selection.
 - Show a focus outline only on an unselected bundle row with keyboard focus.
 - Use the standard font and top divider in the details pane.
+- Show a muted source label for a custom repository bundle, including after installation. Show the full repository URL in the tooltip.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (
+    `shows Marketplace bundles alongside configured repository bundles`;
+    `bundle starts plugin install and uninstall before Apply`
+  )
 - Keep bundle actions in the keyboard focus order. Keep focus on the current control when the user presses a bundle action with the mouse.
 - Show Included and Recommended entries with the standard plugin rows and actions when the plugin model is available.
 - Lay out Included and Recommended entries in grids. Keep descriptor order from one row to the next.

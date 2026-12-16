@@ -8,6 +8,7 @@ import com.intellij.ide.plugins.newui.PluginSource
 import com.intellij.ide.plugins.newui.PluginUiModelBuilderFactory
 import com.intellij.ide.plugins.unified.PluginItemState
 import com.intellij.ide.plugins.unified.UnifiedPluginRepositoryContent
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.progress.coroutineToIndicator
@@ -133,7 +134,11 @@ internal class UnifiedPluginBundleSource(
   }
 
   private fun readInstalled(): List<UnifiedPluginBundleItem> = try {
-    registry.list().map { UnifiedPluginBundleItem(descriptor = it, artwork = loadBundleArtwork(it.icon)) }
+    val sources = service<PluginBundleUpdateSources>()
+    registry.list().map { descriptor ->
+      UnifiedPluginBundleItem(descriptor = descriptor, artwork = loadBundleArtwork(descriptor.icon),
+                              installedRepositoryUrl = sources[descriptor.id]?.repositoryUrl)
+    }
   }
   catch (e: IOException) {
     LOG.warn("Cannot read installed plugin bundles", e)
@@ -165,10 +170,12 @@ internal data class UnifiedPluginBundleItem(
   val descriptor: PluginBundleDescriptor? = null,
   val artwork: BundleArtwork? = null,
   val descriptorFailed: Boolean = false,
+  private val installedRepositoryUrl: String? = null,
 ) {
   val id: PluginBundleId = descriptor?.id ?: requireNotNull(repositoryEntry).id
   val name: String = descriptor?.name ?: requireNotNull(repositoryEntry).name
   val vendor: String? = descriptor?.vendor ?: repositoryEntry?.vendor
+  val repositoryUrl: String? get() = repositoryEntry?.repositoryUrl ?: installedRepositoryUrl
   val included = descriptor?.included ?: requireNotNull(repositoryEntry).included
   val recommended = descriptor?.recommended ?: requireNotNull(repositoryEntry).recommended
   val replaces = descriptor?.replaces ?: repositoryEntry?.replaces

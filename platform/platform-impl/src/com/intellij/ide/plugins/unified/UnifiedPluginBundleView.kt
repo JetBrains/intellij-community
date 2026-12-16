@@ -17,6 +17,7 @@ import com.intellij.ide.plugins.unified.UnifiedPluginsPageView.Companion.ROW_GAP
 import com.intellij.ide.plugins.unified.UnifiedPluginsPageView.Companion.SECTION_HEADER_TEXT_GAP
 import com.intellij.ide.plugins.unified.UnifiedPluginsPageView.SectionHeaderButton
 import com.intellij.openapi.extensions.PluginId
+import com.intellij.openapi.updateSettings.impl.shortenPluginSourceNameForLabel
 import com.intellij.ui.JBColor
 import com.intellij.ui.RoundedIcon
 import com.intellij.ui.border.CustomLineBorder
@@ -343,6 +344,11 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
   private val iconLabel = JBLabel()
   private val titleLabel = bundleLabel().apply { font = JBFont.h3().asBold() }
   private val vendorLabel = bundleLabel().apply { foreground = UIUtil.getContextHelpForeground() }
+  private val sourceLabel = bundleLabel().apply {
+    font = JBFont.small()
+    foreground = UIUtil.getContextHelpForeground()
+    isVisible = false
+  }
   private val description = JBTextArea().apply {
     font = UIUtil.getLabelFont()
     foreground = UIUtil.getLabelForeground()
@@ -370,6 +376,7 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
         isOpaque = false
         add(titleLabel)
         add(vendorLabel)
+        add(sourceLabel)
       })
     })
     if (requestAction != null) {
@@ -409,6 +416,10 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
       iconLabel.icon = bundleIcon(item, 40)
       titleLabel.text = IdeBundle.message("plugin.bundles.details.title", item.name)
       vendorLabel.text = item.vendor
+      val repositoryUrl = item.repositoryUrl
+      sourceLabel.text = repositoryUrl?.let { IdeBundle.message("plugin.bundles.details.source", shortenPluginSourceNameForLabel(it)) }
+      sourceLabel.toolTipText = repositoryUrl
+      sourceLabel.isVisible = repositoryUrl != null
       description.text = when {
         item.descriptorFailed -> IdeBundle.message("plugin.bundles.details.failed")
         item.descriptor == null -> IdeBundle.message("plugin.bundles.details.loading")

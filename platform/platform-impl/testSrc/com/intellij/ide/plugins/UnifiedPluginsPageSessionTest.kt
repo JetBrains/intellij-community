@@ -1937,6 +1937,11 @@ internal class UnifiedPluginsPageSessionTest {
         assertThat(names).containsSubsequence("Marketplace Go", "Marketplace Copy", "Custom Rust")
         assertThat(names).doesNotContain("Marketplace Rust", "Custom Bundle")
       }
+      checkNotNull(row("Custom Rust, Team")).doClick()
+      val sourceLabel = componentsOfType(content, JLabel::class.java).single { it.toolTipText == repository.id && it.text.startsWith("From ") }
+      assertThat(sourceLabel.isVisible).isTrue()
+      checkNotNull(row("Marketplace Go, JetBrains")).doClick()
+      assertThat(sourceLabel.isVisible).isFalse()
       session.enableSearch("Marketplace Go")!!.run()
       waitUntilAssertSucceeds {
         assertThat(row("Marketplace Go, JetBrains")).isNotNull()
@@ -2107,6 +2112,9 @@ internal class UnifiedPluginsPageSessionTest {
           assertThat(PluginManagerCore.isPluginInstalled(pluginId)).isTrue()
           assertThat(sources[bundleId]?.repositoryUrl).isEqualTo(repository.id)
           assertThat(bundleAction("Uninstall Bundle")?.isEnabled).isTrue()
+          assertThat(componentsOfType(content, JLabel::class.java).any {
+            it.isVisible && it.toolTipText == repository.id && it.text.startsWith("From ")
+          }).isTrue()
         }
         assertThat(withContext(Dispatchers.IO) { installedFile.readText() }).isEqualTo(descriptorText)
 
