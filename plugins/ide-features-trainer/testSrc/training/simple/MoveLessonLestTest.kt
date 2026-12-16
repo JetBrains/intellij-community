@@ -3,12 +3,13 @@
  */
 package training.simple
 
-import com.intellij.testFramework.UsefulTestCase
+import org.junit.jupiter.api.Test
 import training.learn.lesson.general.checkSwapMoreThan2Lines
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class MoveLessonLestTest : UsefulTestCase() {
+class MoveLessonLestTest {
+  @Test
   fun testSeveralLinesMoved() {
     assertTrue {
       checkSwapMoreThan2Lines("""
@@ -33,6 +34,7 @@ class MoveLessonLestTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testOnlyOneMoved() {
     assertFalse {
       checkSwapMoreThan2Lines("""

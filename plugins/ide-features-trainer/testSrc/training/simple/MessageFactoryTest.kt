@@ -10,12 +10,16 @@ import com.intellij.ide.ui.text.parts.RegularTextPart
 import com.intellij.ide.ui.text.parts.ShortcutTextPart
 import com.intellij.ide.ui.text.parts.TextPart
 import com.intellij.openapi.application.ApplicationNamesInfo
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import training.FeaturesTrainerIcons
 import training.ui.LearningUiManager
 import training.ui.MessageFactory
 
-class MessageFactoryTest : BasePlatformTestCase() {
+@TestApplication
+class MessageFactoryTest {
+  @Test
   fun testTextWithoutTags() {
     val parts: List<TextPart> = convertOneParagraph("Some text. Text, sss!")
 
@@ -23,6 +27,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(matchRegularText(parts[0], "Some text. Text, sss!"))
   }
 
+  @Test
   fun testStrong() {
     val parts: List<TextPart> = convertOneParagraph("Some text, aaa <strong>Strong text</strong> some other text.")
 
@@ -32,6 +37,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(matchRegularText(parts[2], " some other text."))
   }
 
+  @Test
   fun testCode() {
     val parts: List<TextPart> = convertOneParagraph("Type in the editor: <code>some code to write</code>")
 
@@ -40,6 +46,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(match<CodeTextPart>(parts[1], "some code to write"))
   }
 
+  @Test
   fun testShortcut() {
     val parts: List<TextPart> = convertOneParagraph("Press <shortcut>Ctrl+F</shortcut>.")
 
@@ -49,6 +56,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(matchRegularText(parts[2], "."))
   }
 
+  @Test
   fun testRawShortcut() {
     val parts: List<TextPart> = convertOneParagraph("Press <raw_shortcut>pressed ENTER</raw_shortcut>")
 
@@ -57,6 +65,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(matchShortcut(parts[1], "pressed ENTER", expectedRaw = true))
   }
 
+  @Test
   fun testAction() {
     val parts: List<TextPart> = convertOneParagraph("Try action <action>RecentFiles</action>")
 
@@ -65,6 +74,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(matchShortcut(parts[1], "RecentFiles", expectedRaw = false))
   }
 
+  @Test
   fun testIdeName() {
     val parts: List<TextPart> = convertOneParagraph("<ide/> is very powerful.")
 
@@ -73,6 +83,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(matchRegularText(parts[1], " is very powerful."))
   }
 
+  @Test
   fun testWebLink() {
     val parts: List<TextPart> = convertOneParagraph("Go to <a href=\"some link\">this link</a>")
 
@@ -81,6 +92,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(match<LinkTextPart>(parts[1], "this link"))
   }
 
+  @Test
   fun testCallback() {
     val callbackId = LearningUiManager.addCallback { }
     val parts: List<TextPart> = convertOneParagraph("<callback id=\"${callbackId}\">configure</callback> interpreter.")
@@ -90,6 +102,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(matchRegularText(parts[1], " interpreter."))
   }
 
+  @Test
   fun testIconIdx() {
     val icon = FeaturesTrainerIcons.PluginIcon
     val index = LearningUiManager.getIconIndex(icon)
@@ -100,6 +113,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(parts[1].let { it is IconTextPart && it.icon == icon })
   }
 
+  @Test
   fun testIllustration() {
     val icon = FeaturesTrainerIcons.PluginIcon
     val index = LearningUiManager.getIconIndex(icon)
@@ -109,6 +123,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(parts[0].let { it is IllustrationTextPart && it.icon == icon })
   }
 
+  @Test
   fun testNonBreakSpaces() {
     val parts: List<TextPart> = convertOneParagraph("<action>EditorCopy</action> .")
 
@@ -117,6 +132,7 @@ class MessageFactoryTest : BasePlatformTestCase() {
     assertTrue(matchRegularText(parts[1], "\u00A0" + "."))
   }
 
+  @Test
   fun testTwoParagraphText() {
     val paragraphs = convert("For example, press <action>GotoAction</action> to open <strong>Search for Action</strong> popup.\n" +
                              "Now, please type <code>some string</code> and press <raw_shortcut>pressed ENTER</raw_shortcut>.")
