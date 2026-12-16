@@ -30,28 +30,15 @@ import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleLibraryFi
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryEntry
 import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
-import org.jetbrains.intellij.build.io.RawZipEntry
-import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
 import org.jetbrains.intellij.build.io.copyDir
-import org.jetbrains.intellij.build.io.readZipFile
-import org.jetbrains.intellij.build.io.readZipFileRaw
 import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.block
 import org.jetbrains.intellij.build.telemetry.use
 import org.jetbrains.jps.model.library.JpsLibrary
 import tools.jackson.jr.ob.JSON
-import java.io.InputStream
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardOpenOption
-import java.util.TreeMap
-import java.util.zip.Inflater
-import java.util.zip.InflaterInputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 
 /**
  * The system property with the `$(rlocationpath)` of the manifest of the inputs, see [readBazelDistInstallerInputs] and
@@ -86,10 +73,11 @@ class BazelDistExport(
 /**
  * The inputs of [buildDistributionsFromBazelDist].
  *
- * [distTool] is the `dist` tool of the build. It stages a home and writes the published plugins again with the signed files.
+ * [distTool] is the `dist` tool of the build. It stages a home and writes the published plugins again with the generated files.
  * [publishedPlugins] is the output directory of `ide_published_plugins` of `build/ide_installers.bzl`, or `null` when
  * the build publishes no plugin. [pluginIndex] is the plugin index of the published plugins, and [pluginRoot] holds the
- * packages of the main repository in the runfiles, with the pools of the index below them. [artifacts] is the artifact
+ * packages of the main repository in the runfiles, with the pools of the index below them. [pluginNativeOverlays] is the
+ * list of the signed native files of the pools, which `dist plugin-repository --native-overlays` reads. [artifacts] is the artifact
  * directory of Bazel, or `null`: the files that the build publishes beside the installers, with their artifact names.
  * [pluginCompatibleBuildRange] is the range of a published plugin whose pool states none, `EXACT` or
  * `NEWER_WITH_SAME_BASELINE`, as Bazel wrote [publishedPlugins] with it.
@@ -104,6 +92,7 @@ class BazelDistInstallerInputs(
   @JvmField val publishedPlugins: Path? = null,
   @JvmField val pluginBundles: Path? = null,
   @JvmField val pluginCompatibleBuildRange: String? = null,
+  @JvmField val pluginNativeOverlays: Path? = null,
 )
 
 /**
@@ -179,6 +168,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
     publishedPlugins = publishedPlugins,
     pluginBundles = optional(root, "pluginBundles")?.let(resolve),
     pluginCompatibleBuildRange = optional(root, "pluginCompatibleBuildRange"),
+    pluginNativeOverlays = optional(root, "pluginNativeOverlays")?.let(resolve),
   )
 }
 
@@ -343,10 +333,9 @@ private fun publishBazelArtifacts(context: BuildContext, artifacts: Path?) {
  * the keymap plugins, and `plugins.xml` of both directories. The layout always has the keymap plugins and the block maps,
  * also when the build skips the step `keymap_plugins` or does not compress the zips.
  *
- * With signing, a plugin with native binaries must hold the signed files in its zip. So the build unpacks the zip of each such
- * plugin, signs the unpacked plugin, and the tool writes the layout again with the changed files, see
- * [preparePublishedPluginReplacements]. The files of a resource generator that the distribution leaves out go into the zip too,
- * see [generateOmittedPluginResources]. A plugin that ZKM scrambles has its scrambled jars in its pool already, see
+ * With signing, Bazel signs the native files of each pool, and the zips hold the signed files. The files of a resource
+ * generator that the distribution leaves out go into the zip too, see [generateOmittedPluginResources]. Then the tool writes
+ * the layout again from the pools with the same signed files. A plugin that ZKM scrambles has its scrambled jars in its pool already, see
  * `build/ide_zkm.bzl`. The built-in help plugin has no pool: the build writes its zip, and the tool lists it as an extra
  * plugin, see [buildPublishedHelpPlugin].
  */
@@ -362,23 +351,21 @@ private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstal
     NioFiles.deleteRecursively(stageDir)
     val bazelLayout = PublishedPluginLayout(dir = published.resolve("repository"), zips = readPublishedPluginManifest(published.resolve("plugins.tsv")))
     val additions = generateOmittedPluginResources(context = context, zips = bazelLayout.zips, generatedDir = stageDir.resolve("generated"))
-    val replacements = preparePublishedPluginReplacements(context = context, layout = bazelLayout, unpackDir = stageDir.resolve("unpacked"))
     val extras = buildPublishedHelpPlugin(context = context, stageDir = stageDir.resolve("help"))
 
     NioFiles.deleteRecursively(context.nonBundledPlugins)
     Files.createDirectories(context.nonBundledPlugins.parent)
-    val layout = if (replacements.isEmpty() && additions.isEmpty() && extras.isEmpty()) {
+    val layout = if (additions.isEmpty() && extras.isEmpty()) {
       copyDir(sourceDir = bazelLayout.dir, targetDir = context.nonBundledPlugins)
       bazelLayout
     }
     else {
-      val index = checkNotNull(inputs.pluginIndex) { "The published plugins of Bazel need the plugin index for the signed files" }
+      val index = checkNotNull(inputs.pluginIndex) { "The published plugins of Bazel need the plugin index for the generated files" }
       val changed = runPluginRepository(
         context = context,
         inputs = inputs,
         index = index,
         out = stageDir.resolve("changed"),
-        replacements = replacements,
         additions = additions,
         extras = extras,
       )
@@ -495,114 +482,15 @@ internal fun publishedPluginLayout(layouts: List<PluginLayout>, zip: PublishedPl
 }
 
 /**
- * Unpacks each zip of [layout] with native binaries, signs the unpacked plugin, as the build of the scripts signs the files
- * of a plugin when it packs it, and returns its directory by the zip. The result is empty when the build signs no zip.
- */
-private fun preparePublishedPluginReplacements(context: BuildContext, layout: PublishedPluginLayout, unpackDir: Path): Map<String, Path> {
-  val signMac = context.isMacCodeSignEnabled
-  val signWindows = !context.isStepSkipped(BuildOptions.WIN_SIGN_STEP) &&
-                    context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.DISABLED
-  val zipsToSign = if (signMac || signWindows) layout.zips.filter { hasNativeBinaryInPluginZip(layout.dir.resolve(it.path)) } else emptyList()
-  if (zipsToSign.isEmpty()) {
-    return emptyMap()
-  }
-
-  NioFiles.deleteRecursively(unpackDir)
-  val result = LinkedHashMap<String, Path>()
-  for (zip in zipsToSign) {
-    val zipDir = unpackDir.resolve(zip.path)
-    unpackZip(layout.dir.resolve(zip.path), zipDir)
-    val pluginDir = zipDir.resolve(zip.directory)
-    check(Files.isDirectory(pluginDir)) { "The zip ${zip.path} holds no directory ${zip.directory}" }
-    if (signNativesInDirectory(dir = pluginDir, signMac = signMac, signWindows = signWindows, context = context)) {
-      result.put(zip.path, pluginDir)
-    }
-  }
-  return result
-}
-
-/** Returns `true` when the plugin zip [zip] holds a native binary: a file, or an entry of a jar, that [signNativesInJar] signs. */
-private fun hasNativeBinaryInPluginZip(zip: Path): Boolean {
-  var found = false
-  readZipFileRaw(zip) { entry ->
-    if (!found && (isNativeBinaryName(entry.name) || (entry.name.endsWith(".jar") && jarHasNativeEntry(entry)))) {
-      found = true
-    }
-  }
-  return found
-}
-
-private fun isNativeBinaryName(name: String): Boolean = isMacLibrary(name) || name.endsWith(".exe") || name.endsWith(".dll")
-
-/**
- * Reads the entry names of the jar [entry] as a stream over the bytes that the plugin zip stores. A plugin zip can hold a
- * jar of hundreds of MiB, so the jar is never copied or inflated into memory as a whole.
- */
-private fun jarHasNativeEntry(entry: RawZipEntry): Boolean {
-  val stored: InputStream = ByteBufferInputStream(entry.rawData())
-  val jarBytes = when (entry.method) {
-    ZipEntry.STORED -> stored
-    ZipEntry.DEFLATED -> InflaterInputStream(stored, Inflater(true))
-    else -> error("The jar ${entry.name} has the unsupported compression method ${entry.method}")
-  }
-  ZipInputStream(jarBytes).use { input ->
-    while (true) {
-      val name = input.nextEntry?.name ?: return false
-      if (isNativeBinaryName(name)) {
-        return true
-      }
-    }
-  }
-}
-
-/** An input stream over the remaining bytes of [buffer], without a copy. */
-private class ByteBufferInputStream(private val buffer: ByteBuffer) : InputStream() {
-  override fun read(): Int = if (buffer.hasRemaining()) buffer.get().toInt() and 0xff else -1
-
-  override fun read(b: ByteArray, off: Int, len: Int): Int {
-    if (len == 0) {
-      return 0
-    }
-    if (!buffer.hasRemaining()) {
-      return -1
-    }
-    val count = minOf(len, buffer.remaining())
-    buffer.get(b, off, count)
-    return count
-  }
-
-  override fun available(): Int = buffer.remaining()
-}
-
-/** Writes each file of [zip] into [targetDir], at the entry name. */
-private fun unpackZip(zip: Path, targetDir: Path) {
-  readZipFile(zip) { name, dataSupplier ->
-    if (!name.endsWith('/')) {
-      val file = targetDir.resolve(name).normalize()
-      check(file.startsWith(targetDir)) { "The entry $name of $zip leaves $targetDir" }
-      Files.createDirectories(file.parent)
-      FileChannel.open(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { channel ->
-        val data = dataSupplier()
-        while (data.hasRemaining()) {
-          channel.write(data)
-        }
-      }
-    }
-    ZipEntryProcessorResult.CONTINUE
-  }
-}
-
-/**
  * Writes the layout of the published plugins into [out] with `dist plugin-repository`, as Bazel writes it, see
- * `ide_published_plugins` of `build/ide_installers.bzl`. The zip of each key of [replacements] takes its files from the
- * directory, and the zip of each key of [additions] also holds the files of the directory.
+ * `ide_published_plugins` of `build/ide_installers.bzl`, with the signed native files of the pools. The zip of each key of
+ * [additions] also holds the files of the directory.
  */
 private fun runPluginRepository(
   context: BuildContext,
   inputs: BazelDistInstallerInputs,
   index: Path,
   out: Path,
-  replacements: Map<String, Path> = emptyMap(),
   additions: Map<String, Path> = emptyMap(),
   extras: Map<String, Path> = emptyMap(),
 ): PublishedPluginLayout {
@@ -622,7 +510,7 @@ private fun runPluginRepository(
       "--keymaps=${context.paths.communityHomeDir.resolve("platform/platform-resources/src/keymaps")}",
       "--out=$out",
       "--manifest=$manifest",
-    ) + bundleArgs + replacements.map { (zip, dir) -> "--replace=$zip=$dir" } + additions.map { (zip, dir) -> "--add=$zip=$dir" } +
+    ) + bundleArgs + listOfNotNull(inputs.pluginNativeOverlays?.let { "--native-overlays=$it" }) + additions.map { (zip, dir) -> "--add=$zip=$dir" } +
            extras.map { (path, zip) -> "--extra-plugin=$path=$zip" },
     inheritOut = true,
   )

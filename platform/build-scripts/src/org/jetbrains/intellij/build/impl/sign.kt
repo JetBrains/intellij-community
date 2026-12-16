@@ -119,7 +119,7 @@ private fun signAndRepackZipIfMacSignaturesAreMissing(zip: Path, context: BuildC
 
 /**
  * Signs the Windows binaries of the IDE home [home] that the signing of its `bin` directory leaves out: each `.exe` and
- * `.dll` file below `lib` and `plugins`, see [signWindowsBinaries]. [signNativesInJar] signs the binaries inside the jars.
+ * `.dll` file below `lib` and `plugins`, see [signWindowsBinaries]. Bazel signs the binaries inside the jars.
  *
  * A macOS home needs it too: a plugin can hold the Windows files of every platform, as async-profiler holds the agent of
  * each remote target. The legacy Windows builder checks the OS distribution and `bin`, not the complete home. This check
@@ -164,77 +164,6 @@ private val WINDOWS_REPLACING_SIGN_OPTIONS: PersistentMap<String, String>
   get() = BuildOptions.WIN_SIGN_OPTIONS.putAll(mapOf("contentType" to "application/x-exe", "jsign_replace" to "true"))
 
 /**
- * Signs the native binaries inside [jar] and writes the jar again with the signed binaries. With [signMac], each unsigned
- * Mach-O entry gets a macOS signature. With [signWindows], each `.exe` and `.dll` entry without a valid signature gets an
- * Authenticode signature, see [signWindowsBinaries]. Returns `true` when the jar changed.
- */
-internal fun signNativesInJar(jar: Path, signMac: Boolean, signWindows: Boolean, context: BuildContext): Boolean {
-  val macEntries = LinkedHashMap<String, Path>()
-  val windowsEntries = LinkedHashMap<String, Path>()
-  if (signMac) {
-    forEachUnsignedMacEntry(jar) { name, data ->
-      macEntries.put(name, writeEntryToTempFile(name, data, context))
-    }
-  }
-  if (signWindows) {
-    readZipFile(jar) { name, dataSupplier ->
-      if (isWindowsBinaryName(name)) {
-        windowsEntries.put(name, writeEntryToTempFile(name, dataSupplier(), context))
-      }
-      ZipEntryProcessorResult.CONTINUE
-    }
-  }
-  if (macEntries.isEmpty() && windowsEntries.isEmpty()) {
-    return false
-  }
-
-  try {
-    if (macEntries.isNotEmpty()) {
-      signMacBinaries(macEntries.values.toList(), context, checkPermissions = false)
-    }
-    val signedWindowsFiles = if (windowsEntries.isEmpty()) emptySet() else signWindowsBinaries(windowsEntries.values, context).toSet()
-    val signedEntries = macEntries + windowsEntries.filterValues { it in signedWindowsFiles }
-    if (signedEntries.isEmpty()) {
-      return false
-    }
-    copyZipReplacing(origin = jar, entries = signedEntries, lastModifiedTimeInSeconds = context.options.buildDateInSeconds)
-  }
-  finally {
-    for (file in macEntries.values + windowsEntries.values) {
-      Files.deleteIfExists(file)
-    }
-  }
-  return true
-}
-
-/**
- * Signs the native binaries of the plugin directory [dir]: with [signMac], each unsigned Mach-O file and each unsigned Mach-O
- * entry of a jar; with [signWindows], each `.exe` and `.dll` file and entry of a jar, see [signWindowsBinaries]. Returns
- * `true` when a file changed.
- */
-internal fun signNativesInDirectory(dir: Path, signMac: Boolean, signWindows: Boolean, context: BuildContext): Boolean {
-  val inputs = collectMacSigningInputs(dir)
-  val macFiles = if (signMac) inputs.binaries.filter { !isSigned(it) } else emptyList()
-  val windowsFiles = if (signWindows) {
-    Files.walk(dir).use { stream -> stream.filter { Files.isRegularFile(it) && isWindowsBinaryName(it.fileName.toString()) }.sorted().toList() }
-  }
-  else {
-    emptyList()
-  }
-  if (macFiles.isNotEmpty()) {
-    signMacBinaries(macFiles, context, checkPermissions = false)
-  }
-  val signedWindowsFiles = if (windowsFiles.isEmpty()) emptyList() else signWindowsBinaries(windowsFiles, context)
-  var changed = macFiles.isNotEmpty() || signedWindowsFiles.isNotEmpty()
-  for (jar in inputs.archives) {
-    if (jar.fileName.toString().endsWith(".jar") && signNativesInJar(jar = jar, signMac = signMac, signWindows = signWindows, context = context)) {
-      changed = true
-    }
-  }
-  return changed
-}
-
-/**
  * Calls [consumer] with the name and the data of each entry of [zip] that is a Mach-O binary without a signature, see
  * [isSigned]. Only an entry with the name of a macOS library is read, see [isMacLibrary].
  *
@@ -272,15 +201,6 @@ private val MACH_O_MAGICS: Set<Int> = java.util.Set.of(
   0xCAFEBABE.toInt(), 0xBEBAFECA.toInt(), // FAT_MAGIC, FAT_CIGAM
   0xCAFEBABF.toInt(), 0xBFBAFECA.toInt(), // FAT_MAGIC_64, FAT_CIGAM_64
 )
-
-/** Writes the entry [name] with [data] into a temporary file that keeps the extension of the entry, for a sign tool. */
-private fun writeEntryToTempFile(name: String, data: ByteBuffer, context: BuildContext): Path {
-  val fileName = name.substringAfterLast('/')
-  val extension = fileName.substringAfterLast('.', missingDelimiterValue = "")
-  val file = Files.createTempFile(context.paths.tempDir, fileName.substringBeforeLast('.').takeLast(64), if (extension.isEmpty()) "" else ".$extension")
-  FileChannel.open(file, WRITE_OPEN_OPTION).use { writeToFileChannelFully(it, data) }
-  return file
-}
 
 private fun isWindowsBinaryName(name: String): Boolean = name.endsWith(".exe") || name.endsWith(".dll")
 

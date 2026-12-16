@@ -109,7 +109,8 @@ class BazelDistInstallersTest {
           {"platform": "linux_x64", "export": "_main/build/linux.dist", "launch": "_main/build/light_installer_launch_linux_x64.metadata", "content": "_main/build/linux.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz"}
         ],
         "publishedPlugins": "_main/build/light_installer_published_plugins",
-        "pluginIndex": "_main/build/plugin-index/index.tsv"
+        "pluginIndex": "_main/build/plugin-index/index.tsv",
+        "pluginNativeOverlays": "_main/build/plugin-index/index.native-overlays.tsv"
       }
     """.trimIndent())
 
@@ -126,6 +127,7 @@ class BazelDistInstallersTest {
     assertThat(inputs.pluginRoot).isEqualTo(runfiles.resolve("_main"))
     assertThat(inputs.publishedPlugins).isEqualTo(runfiles.resolve("_main/build/light_installer_published_plugins"))
     assertThat(inputs.pluginBundles).isNull()
+    assertThat(inputs.pluginNativeOverlays).isEqualTo(runfiles.resolve("_main/build/plugin-index/index.native-overlays.tsv"))
 
     manifest.writeText("""{"distTool": "_main/dist", "exports": [{"platform": "linux_x64", "export": "a", "launch": "b", "content": "c"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'productInfoWithoutRuntime'")
