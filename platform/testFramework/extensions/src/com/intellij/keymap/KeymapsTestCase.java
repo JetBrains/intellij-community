@@ -68,7 +68,6 @@ public abstract class KeymapsTestCase extends KeymapsTestCaseBase {
       {"button2",                  "EditorPasteFromX11", "GotoDeclaration", "EditorCreateRectangularSelectionOnMouseDrag"},
       {"button4",                  "Back", "com.intellij.builtInBrowser.actions.navigation.GoBackAction"},
       {"button5",                  "Forward", "com.intellij.builtInBrowser.actions.navigation.GoForwardAction"},
-      {"ctrl 0",                   "Air.Chat.ResetFontSize", "GotoBookmark0"},
       {"control 1",                "FileChooser.GotoHome", "GotoBookmark1", "DuplicatesForm.SendToLeft"},
       {"control 2",                "FileChooser.GotoProject", "GotoBookmark2", "DuplicatesForm.SendToRight"},
       {"control 3",                "GotoBookmark3", "FileChooser.GotoModule"},
@@ -191,7 +190,6 @@ public abstract class KeymapsTestCase extends KeymapsTestCaseBase {
       {"shift ctrl EQUALS",        "CompilationChartsZoomResetAction", "ExpandAllRegions"},
     }),
     Map.entry(KeymapManager.MAC_OS_X_10_5_PLUS_KEYMAP, new String[][]{
-      {"meta 0",                   "ActivateCommitToolWindow", "Air.Chat.ResetFontSize"},
       {"BACK_SPACE",               "$Delete", "EditorBackSpace"},
       {"F1",                       "QuickJavaDoc", "org.jetbrains.r.actions.REditorHelpAction"},
       {"Force touch",              "GotoDeclaration", "RunToCursor"},
@@ -245,7 +243,6 @@ public abstract class KeymapsTestCase extends KeymapsTestCaseBase {
       {"shift meta R",             "WebInspector.Browser.Refresh", "ReplaceInPath"},
     }),
     Map.entry(KeymapManager.MAC_OS_X_KEYMAP, new String[][]{
-      {"meta 0",                   "ActivateCommitToolWindow", "Air.Chat.ResetFontSize"},
       {"BACK_SPACE",               "$Delete", "EditorBackSpace"},
       {"Force touch",              "GotoDeclaration", "RunToCursor"},
       {"alt R",                    "Django.RunManageTaskAction", "org.jetbrains.plugins.ruby.tasks.rake.actions.RakeRunTaskPopupAction"},
@@ -373,7 +370,6 @@ public abstract class KeymapsTestCase extends KeymapsTestCaseBase {
       {"shift F8",                 "PreviousOccurence", "PreviousDiff"},
     }),
     Map.entry(KeymapManager.VISUAL_STUDIO_OSX, new String[][]{
-      {"meta 0",                   "ActivateBuildToolWindow", "Air.Chat.ResetFontSize"},
       {"F12",                      "GotoDeclaration", "WebInspector.Browser.Selection.Toggle"},
       {"meta CLOSE_BRACKET",       "AgentThreads.ShowPreviousChat", "EditorMatchBrace", "com.intellij.builtInBrowser.actions.navigation.GoForwardAction"},
       {"meta L",                   "$Cut", "Terminal.ClearBuffer", "UniversalFileChooser.FocusPath", "com.intellij.builtInBrowser.actions.navigation.FocusUrlFieldAction"},
@@ -432,7 +428,6 @@ public abstract class KeymapsTestCase extends KeymapsTestCaseBase {
       {"shift alt RIGHT",          "NextEditorTab", "Diff.NextChange", "Forward"},
     }),
     Map.entry(KeymapManager.KDE_KEYMAP, new String[][]{
-      {"ctrl 0",                   "Air.Chat.ResetFontSize", "FileStructurePopup"},
       {"control 1",                "FileChooser.GotoHome", "ShowErrorDescription", "DuplicatesForm.SendToLeft"},
       {"control 2",                "FileChooser.GotoProject", "Stop", "DuplicatesForm.SendToRight"},
       {"control 3",                "FindWordAtCaret", "FileChooser.GotoModule"},
