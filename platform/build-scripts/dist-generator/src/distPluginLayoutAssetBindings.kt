@@ -97,6 +97,7 @@ fun generateLayoutAssetBindings(
   require(
     operationInputs.none { resolver.rawInput(it.artifact)?.condition != null } ||
     isDirectDeclaredFile(requestedFormat, concreteAssets, operationInputs) ||
+    isDirectDeclaredFiles(requestedFormat, concreteAssets, operationInputs, libraryInputs) ||
     isDirectDeclaredTree(requestedFormat, concreteAssets, operationInputs, libraryInputs, resolver::rawInput)
   ) {
     "Layout callback '$key' reads a conditional source, so it must copy that one source whole and nothing else"
@@ -113,6 +114,21 @@ fun generateLayoutAssetBindings(
         mode = asset.mode.takeIf { it != 0 } ?: 420,
         classPath = false,
       )))),
+      catalogueFacts = resolver.catalogueFacts(),
+      operations = emptyList(),
+    )
+  }
+
+  if (isDirectDeclaredFiles(requestedFormat, concreteAssets, operationInputs, libraryInputs)) {
+    return GeneratedLayoutAssetBindings(
+      facts = PluginSymbolicPreparationFacts(declaredAssets = mapOf(key to concreteAssets.map { concrete ->
+        PluginPackingAsset(
+          destination = concrete.asset.destination,
+          inputs = listOf(operationInputs.get(concrete.asset.sources.single()).artifact),
+          mode = concrete.asset.mode,
+          classPath = false,
+        )
+      })),
       catalogueFacts = resolver.catalogueFacts(),
       operations = emptyList(),
     )
@@ -423,6 +439,26 @@ private fun isDirectDeclaredFile(
 ): Boolean {
   return requestedFormat == "tree" && assets.size == 1 && inputs.size == 1 &&
          assets.single().asset.transform == null && !assets.single().directory
+}
+
+/**
+ * Whether the callback copies two or more whole files, each to its own destination with an explicit mode. Each file is
+ * then a declared file, and no operation stands behind it. So no tree covers the common parent of the files. A tree at
+ * the plugin root would cover the reused content module jars, and a local launch cannot link a file below a linked tree.
+ * An asset without a mode keeps the mode of its source in a prepared tree, so such a callback stays an operation.
+ */
+private fun isDirectDeclaredFiles(
+  requestedFormat: String,
+  assets: List<ConcreteLayoutAsset>,
+  inputs: List<DevPluginReference>,
+  libraryInputs: Set<Int>,
+): Boolean {
+  if (requestedFormat != "tree" || assets.size < 2 || inputs.size != assets.size || libraryInputs.isNotEmpty()) {
+    return false
+  }
+  return inputs.all { it.path.isEmpty() } &&
+         assets.all { !it.directory && it.asset.transform == null && it.asset.mode != 0 && it.asset.sources.size == 1 } &&
+         assets.map { it.asset.sources.single() }.toSet().size == assets.size
 }
 
 /**
