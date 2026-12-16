@@ -2,13 +2,17 @@
 package com.intellij.openapi.application.impl
 
 import com.intellij.concurrency.currentThreadContext
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.ReadAction.CannotReadException
 import com.intellij.openapi.application.ReadWriteActionSupport
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.WriteActionListener
 import com.intellij.openapi.application.WriteIntentReadAction
+import com.intellij.openapi.application.WriteIntentReadActionListener
 import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.ex.ApplicationManagerEx
@@ -30,7 +34,9 @@ import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.application
+import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.ui.EDT
 import io.kotest.assertions.withClue
 import kotlinx.coroutines.CoroutineScope
@@ -54,8 +60,11 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.awt.Component
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -667,6 +676,100 @@ class BackgroundWriteActionTest {
       }
     }
     Assertions.assertEquals(1, counter.get())
+  }
+
+  /**
+   * The end of a lock parallelization cancels the read actions with write action priority when a write action waits for the lock of EDT.
+   * A canceled read action starts again at once. The platform must refuse this new attempt, because no later event cancels it.
+   */
+  @Test
+  fun `write-priority read action does not start at the end of lock parallelization when WA is pending`(
+    @TestDisposable disposable: Disposable,
+  ): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val application = ApplicationManagerEx.getApplicationEx()
+    val writeActionPendingAtTheEnd = AtomicBoolean(false)
+    val newAttemptFailure = AtomicReference<Throwable?>()
+    application.addWriteIntentReadActionListener(object : WriteIntentReadActionListener {
+      override fun beforeWriteLockParallelizationEnds(isWriteActionPending: Boolean) {
+        writeActionPendingAtTheEnd.set(isWriteActionPending)
+        newAttemptFailure.set(failureOfNewWritePriorityReadAction())
+      }
+    }, disposable)
+
+    // EDT holds the write-intent lock until this coroutine suspends, so the write action waits for it.
+    val writeAction = launch(Dispatchers.Default) {
+      backgroundWriteAction { }
+    }
+    awaitPendingWriteAction()
+
+    val cleanup = application.threadingSupport.parallelizeLock(false).second
+    cleanup()
+
+    assertTrue(writeActionPendingAtTheEnd.get(), "The write action must wait at the end of the lock parallelization")
+    Assertions.assertInstanceOf(CannotReadException::class.java, newAttemptFailure.get()) {
+      "A write action is pending, so the platform must refuse a new read action with write action priority"
+    }
+    writeAction.join()
+  }
+
+  /**
+   * A write action can ask for the lock of EDT while the listeners of the end of a lock parallelization run.
+   * From that moment, the platform must refuse a new read action with write action priority.
+   */
+  @Test
+  fun `write-priority read action does not start when WA becomes pending at the end of lock parallelization`(
+    @TestDisposable disposable: Disposable,
+  ): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val application = ApplicationManagerEx.getApplicationEx()
+    val writeAction = AtomicReference<Job>()
+    val newAttemptFailure = AtomicReference<Throwable?>()
+    application.addWriteIntentReadActionListener(object : WriteIntentReadActionListener {
+      override fun beforeWriteLockParallelizationEnds(isWriteActionPending: Boolean) {
+        writeAction.set(launch(Dispatchers.Default) {
+          backgroundWriteAction { }
+        })
+        awaitPendingWriteAction()
+        newAttemptFailure.set(failureOfNewWritePriorityReadAction())
+      }
+    }, disposable)
+
+    val cleanup = application.threadingSupport.parallelizeLock(false).second
+    cleanup()
+
+    Assertions.assertInstanceOf(CannotReadException::class.java, newAttemptFailure.get()) {
+      "A write action is pending, so the platform must refuse a new read action with write action priority"
+    }
+    writeAction.get().join()
+  }
+
+  /**
+   * Blocks the current thread until a write action waits for the lock.
+   * EDT does not suspend here, so it keeps the write-intent lock, and the write action cannot start.
+   */
+  private fun awaitPendingWriteAction() {
+    val application = ApplicationManagerEx.getApplicationEx()
+    val deadlineNs = System.nanoTime() + 5.seconds.inWholeNanoseconds
+    while (!application.isWriteActionPending) {
+      check(System.nanoTime() < deadlineNs) { "No write action is pending" }
+      Thread.sleep(1)
+    }
+  }
+
+  /**
+   * Runs a read action with write action priority on a background thread, as a canceled read action does when it starts again.
+   * Returns the failure of the read action, or `null` when its body ran.
+   */
+  private fun failureOfNewWritePriorityReadAction(): Throwable? {
+    val readAction = AppExecutorUtil.getAppExecutorService().submit(Runnable {
+      ReadAction.computeCancellableUnsafe<Unit, Nothing> { }
+    })
+    try {
+      readAction.get(5, TimeUnit.SECONDS)
+      return null
+    }
+    catch (e: ExecutionException) {
+      return e.cause
+    }
   }
 
   @Test

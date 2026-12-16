@@ -642,9 +642,11 @@ class NestedLocksThreadingSupport : ThreadingSupport {
         myWriteIntentAcquired.set(false)
 
         return ComputationStateContextElement(newComputationState) to {
+          // The listeners cancel the read actions with write action priority, and such a read action starts again at once.
+          // So `isWriteActionPending` must report a write action that waits for the previous level before the listeners run.
           // This thread is still on the new level of locking here, so the listeners can run a write action.
-          val pendingWaArray = myWriteActionPending.get()
-          fireBeforeWriteLockParallelizationEnds(pendingWaArray[pendingWaArray.size - 2].get() > 0)
+          val pendingWriteActionsOfPreviousLevel = shareWriteActionPendingCounterOfPreviousLevel()
+          fireBeforeWriteLockParallelizationEnds(pendingWriteActionsOfPreviousLevel.get() > 0)
           myWriteIntentAcquired.set(true)
           do {
             val currentPendingWaArray = myWriteActionPending.get()
@@ -1468,6 +1470,17 @@ class NestedLocksThreadingSupport : ThreadingSupport {
     val stateLevel = state.level()
     myWriteActionPending.get()[stateLevel].decrementAndGet()
     drainWriteActionFollowups()
+  }
+
+  /**
+   * Makes the last level of [myWriteActionPending] use the counter of the previous level, and returns this counter.
+   * From this call, [isWriteActionPending] reports a write action that waits for the previous level.
+   * A write action that starts on the last level adds itself to the same counter and removes itself from it.
+   */
+  private fun shareWriteActionPendingCounterOfPreviousLevel(): AtomicInteger {
+    return myWriteActionPending.updateAndGet { counters ->
+      counters.copyOf().also { it[it.lastIndex] = it[it.lastIndex - 1] }
+    }.last()
   }
 
   private data class WriteLockInitResult(

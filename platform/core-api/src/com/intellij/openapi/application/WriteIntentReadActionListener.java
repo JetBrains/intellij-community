@@ -47,6 +47,7 @@ public interface WriteIntentReadActionListener extends EventListener {
   /**
    * Is called before the current thread takes its write-intent read lock back from the other computations.
    * The other computations do not use the lock anymore at this point, and the current thread can run a write action here.
+   * A write action that waits for that lock is already visible to {@link ThreadingSupport#isWriteActionPending()}.
    *
    * @param isWriteActionPending whether a write action waits for the lock that the current thread takes back
    */
