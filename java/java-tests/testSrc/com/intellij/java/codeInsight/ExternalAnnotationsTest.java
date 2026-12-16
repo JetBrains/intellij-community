@@ -5,11 +5,13 @@ import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.intention.AddAnnotationModCommandAction;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInspection.i18n.I18nInspection;
+import com.intellij.codeInspection.options.OptionControllerProvider;
 import com.intellij.codeInspection.unusedSymbol.UnusedSymbolLocalInspection;
 import com.intellij.java.JavaBundle;
 import com.intellij.modcommand.ActionContext;
 import com.intellij.modcommand.ModCommandExecutor;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
@@ -19,6 +21,7 @@ import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.codeStyle.JavaCodeStyleSettings;
 import com.intellij.psi.search.GlobalSearchScope;
@@ -34,7 +37,11 @@ import com.intellij.util.ArrayUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.util.List;
+
 import static com.intellij.testFramework.JavaCodeInsightFixtureKt.javaProjectBuilderCodeInsightFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -62,6 +69,32 @@ public class ExternalAnnotationsTest {
     Project myProject = myFixture.getProject();
 
     JavaCodeStyleSettings.getInstance(myProject).USE_EXTERNAL_ANNOTATIONS = true;
+  }
+
+  @Test
+  public void testAnnotationOptionsUseTheContainingModuleLibraryOrSdk() throws IOException {
+    JavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    PsiFile source = fixture.configureByFile("src/fromSrc/Foo.java");
+    PsiFile library = ReadAction.computeBlocking(() -> fixture.findClass("org.jetbrains.annotations.NotNull").getContainingFile());
+    PsiFile sdk = ReadAction.computeBlocking(() -> fixture.findClass("java.lang.String").getContainingFile());
+    String option = "OrderEntryConfiguration.externalAnnotations";
+    String base = VfsUtilCore.pathToUrl(fixture.getTempDirPath());
+    String sdkRoot = fixture.getTempDirFixture().findOrCreateDir("sdk").getUrl();
+    WriteAction.runAndWait(() -> {
+      assertEquals(List.of(base + "/content/anno"), OptionControllerProvider.getOption(source, option));
+      Object originalSdkRoots = OptionControllerProvider.getOption(sdk, option);
+      try {
+        OptionControllerProvider.setOption(source, option, List.of(base + "/module"));
+        OptionControllerProvider.setOption(library, option, List.of(base + "/library"));
+        OptionControllerProvider.setOption(sdk, option, List.of(sdkRoot));
+        assertEquals(List.of(base + "/module"), OptionControllerProvider.getOption(source, option));
+        assertEquals(List.of(base + "/library"), OptionControllerProvider.getOption(library, option));
+        assertEquals(List.of(sdkRoot), OptionControllerProvider.getOption(sdk, option));
+      }
+      finally {
+        OptionControllerProvider.setOption(sdk, option, originalSdkRoots);
+      }
+    });
   }
 
   @Test
