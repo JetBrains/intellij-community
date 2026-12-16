@@ -120,7 +120,7 @@ public class CopyPasteDelegator implements CopyPasteSupport {
     public void performCut(@NotNull DataContext dataContext) {
       ReadAction.runBlocking(() -> {
         PsiElement[] elements = validate(getSelectedElements(dataContext));
-        if (MoveHandler.adjustForMove(myProject, elements, null) == null) {
+        if (MoveHandler.adjustForMove(MoveHandler.moveProjectOf(myProject, elements), elements, null) == null) {
           return;
         }
         // 'elements' passed instead of result of 'adjustForMove' because otherwise ProjectView would
@@ -247,7 +247,8 @@ public class CopyPasteDelegator implements CopyPasteSupport {
     }
 
     private void pasteAfterCut(DataContext dataContext, PsiElement[] elements, PsiElement target) {
-      MoveHandler.doMove(myProject, elements, target, dataContext, new MoveCallback() {
+      // The component can show the elements of another project of the frame than the project of this delegator.
+      MoveHandler.doMove(MoveHandler.moveProjectOf(myProject, elements), elements, target, dataContext, new MoveCallback() {
         @Override
         public void refactoringCompleted() {
           PsiCopyPasteManager.getInstance().clear();

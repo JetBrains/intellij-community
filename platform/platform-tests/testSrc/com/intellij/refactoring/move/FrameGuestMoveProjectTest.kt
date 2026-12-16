@@ -1,8 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.move
 
+import com.intellij.ide.CopyPasteDelegator
+import com.intellij.ide.PsiCopyPasteManager
 import com.intellij.ide.projectView.impl.ProjectViewDropTarget
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.LangDataKeys
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.Module
@@ -32,6 +36,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.swing.JLabel
 import javax.swing.tree.TreePath
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
@@ -102,6 +107,26 @@ class FrameGuestMoveProjectTest {
 
     withContext(Dispatchers.EDT) {
       dropTarget.createMoveHandler().doDrop(ProjectViewDropTarget.DropContext(arrayOf(file), target, null))
+    }
+
+    assertEquals(listOf(guest), moveProjects)
+  }
+
+  @Test
+  fun `a paste of a cut file of a frame guest in a component of the frame owner gives the guest to the Move handler`(): Unit = timeoutRunBlocking {
+    val file = psiFile(guest, "from/file.txt")
+    val target = psiDirectory(guest, "to")
+    val moveProjects = moveProjects()
+    val context = DataContext { dataId -> if (LangDataKeys.PASTE_TARGET_PSI_ELEMENT.`is`(dataId)) target else null }
+
+    withContext(Dispatchers.EDT) {
+      PsiCopyPasteManager.getInstance().setElements(arrayOf(file), false)
+      try {
+        (CopyPasteDelegator(owner, JLabel()).pasteProvider as CopyPasteDelegator.MyEditable).performDefaultPaste(context)
+      }
+      finally {
+        PsiCopyPasteManager.getInstance().clear()
+      }
     }
 
     assertEquals(listOf(guest), moveProjects)
