@@ -22,6 +22,7 @@ import com.intellij.diagnostic.hprof.util.HeapReportUtils.toPaddedShortStringAsC
 import com.intellij.diagnostic.hprof.util.HeapReportUtils.toPaddedShortStringAsSize
 import com.intellij.diagnostic.hprof.util.TruncatingPrintBuffer
 import com.intellij.diagnostic.hprof.visitors.HistogramVisitor
+import java.util.Locale
 import kotlin.math.min
 
 class Histogram(val entries: List<HistogramEntry>, val instanceCount: Long) {
@@ -119,7 +120,7 @@ class Histogram(val entries: List<HistogramEntry>, val instanceCount: Long) {
     private fun getSummaryLine(histogram: Histogram,
                                histogramName: String): String {
       val (totalInstances, totalBytes) = histogram.getTotals()
-      return String.format("Total - %10s: %s %s %d classes (Total instances: %d)",
+      return String.format(Locale.ROOT, "Total - %10s: %s %s %d classes (Total instances: %d)",
                            histogramName,
                            toPaddedShortStringAsCount(totalInstances),
                            toPaddedShortStringAsSize(totalBytes),
@@ -128,7 +129,7 @@ class Histogram(val entries: List<HistogramEntry>, val instanceCount: Long) {
     }
 
     private fun formatEntryLineMerged(counter: Int, entry: HistogramEntry, entry2: HistogramEntry?): String {
-      return String.format("%5d: [%s/%s] [%s/%s] %s",
+      return String.format(Locale.ROOT, "%5d: [%s/%s] [%s/%s] %s",
                            counter,
                            toPaddedShortStringAsCount(entry.totalInstances),
                            toPaddedShortStringAsSize(entry.totalBytes),
@@ -138,7 +139,7 @@ class Histogram(val entries: List<HistogramEntry>, val instanceCount: Long) {
     }
 
     private fun formatEntryLine(counter: Int, entry: HistogramEntry): String {
-      return String.format("%5d: [%s/%s] %s",
+      return String.format(Locale.ROOT, "%5d: [%s/%s] %s",
                            counter,
                            toPaddedShortStringAsCount(entry.totalInstances),
                            toPaddedShortStringAsSize(entry.totalBytes),

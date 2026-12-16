@@ -33,6 +33,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
 import java.util.ArrayDeque
 import java.util.Collections
+import java.util.Locale
 import java.util.Stack
 import java.util.function.LongConsumer
 
@@ -458,7 +459,7 @@ class AnalyzeDisposer(private val analysisContext: AnalysisContext) {
     }
 
     val sourceClassName = nav.classStore.getShortPrettyNameForClass(sourceClass)
-    buffer.println("  ${String.format("%6d", objectCount)} $sourceClassName $parentString")
+    buffer.println("  ${String.format(Locale.ROOT, "%6d", objectCount)} $sourceClassName $parentString")
   }
 
   fun computeDisposedObjectsIDs() {
