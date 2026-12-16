@@ -5,11 +5,14 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.GenericLineWrapPositionStrategy
 import com.intellij.openapi.editor.ex.util.LexerEditorHighlighter
+import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.TextRange
 import org.intellij.plugins.markdown.editor.livepreview.isLivePreviewEnabled
 import org.intellij.plugins.markdown.editor.tables.ui.alignment.isMarkdownTableVisualAlignmentEnabled
 import org.intellij.plugins.markdown.lang.MarkdownElementTypes
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypeSets
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
+import org.jetbrains.annotations.ApiStatus
 
 class MarkdownLineWrapPositionStrategy : GenericLineWrapPositionStrategy() {
   init {
@@ -45,7 +48,7 @@ class MarkdownLineWrapPositionStrategy : GenericLineWrapPositionStrategy() {
   }
 
   override fun isSoftWrappingAllowed(editor: Editor, offset: Int): Boolean {
-    if (editor.isLivePreviewEnabled()) return true
+    if (editor.isLivePreviewEnabled() && editor.getUserData(LIVE_PREVIEW_TABLES_WRAP) == true) return true
     val highlighter = editor.highlighter as? LexerEditorHighlighter ?: return true
     val document = editor.elfDocument
     if (document.textLength == 0) return true
@@ -107,6 +110,35 @@ class MarkdownLineWrapPositionStrategy : GenericLineWrapPositionStrategy() {
 }
 
 private val WRAP_AFTER_CHARS = charArrayOf(' ', '\t')
+
+/**
+ * Tells whether each table line soft wraps in live preview.
+ * The frontend sets it when the table pictures fold their tables, so the first soft wrap pass of live preview leaves the tables unwrapped.
+ */
+@ApiStatus.Internal
+val LIVE_PREVIEW_TABLES_WRAP: Key<Boolean> = Key.create("markdown.live.preview.tables.wrap")
+
+/** The lines with table tokens in the editor highlighter, joined into ranges. [MarkdownLineWrapPositionStrategy] treats these lines as table lines. */
+@ApiStatus.Internal
+fun findTableLines(editor: Editor): List<TextRange> {
+  val highlighter = editor.highlighter as? LexerEditorHighlighter ?: return emptyList()
+  val document = editor.elfDocument
+  val ranges = ArrayList<TextRange>()
+  val tokens = highlighter.createIterator(0)
+  while (!tokens.atEnd()) {
+    if (tokens.tokenType !in TABLE_TOKENS) {
+      tokens.advance()
+      continue
+    }
+    val line = document.getLineNumber(tokens.start)
+    val start = document.getLineStartOffset(line)
+    val end = document.getLineEndOffset(line)
+    val last = ranges.lastOrNull()
+    if (last != null && last.endOffset + 1 >= start) ranges[ranges.lastIndex] = TextRange(last.startOffset, end) else ranges += TextRange(start, end)
+    while (!tokens.atEnd() && tokens.start <= end) tokens.advance()
+  }
+  return ranges
+}
 
 private const val MAX_SCAN_DISTANCE = 4096
 

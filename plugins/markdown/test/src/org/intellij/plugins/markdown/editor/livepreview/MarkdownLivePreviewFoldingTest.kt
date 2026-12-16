@@ -114,6 +114,14 @@ import kotlin.math.abs
 @TestApplication
 class MarkdownLivePreviewFoldingTest {
   companion object {
+    private const val NARROW_WIDTH = 400
+    private val WIDE_TABLE = """
+      | Name                                                  | Type                                                | Description                      |
+      |-------------------------------------------------------|-----------------------------------------------------|----------------------------------|
+      | <a id="devopsadoptionsnapshotedgecursor"></a>`cursor` | [`String!`](#string)                                | A cursor for use in pagination.  |
+      | <a id="devopsadoptionsnapshotedgenode"></a>`node`     | [`DevopsAdoptionSnapshot`](#devopsadoptionsnapshot) | The item at the end of the edge. |
+    """.trimIndent()
+
     private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
@@ -1728,6 +1736,50 @@ class MarkdownLivePreviewFoldingTest {
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     assertEquals(content.indexOf("c |"), editor.caretModel.offset)
     assertEquals(emptyList<Inlay<*>>(), tablePictures())
+  }
+
+  @Test
+  fun testClickingOnTableThatDoesNotFitTheScreenKeepsItWithinVisibleWidth(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val editor = configureNarrow("before\n\n$WIDE_TABLE\n\nafter<caret>")
+    val bounds = tablePictures().single().bounds!!
+    assertTrue(bounds.width <= NARROW_WIDTH, "$bounds")
+
+    clickInPicture(editor)
+    assertEquals(emptyList<Inlay<*>>(), tablePictures())
+    assertFitsNarrowWidth(editor)
+  }
+
+  @Test
+  fun testClickingOnTableAfterEditKeepsItWithinVisibleWidth(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val editor = configureNarrow("before\n\n$WIDE_TABLE\n\nafter<caret>")
+    myFixture.type(" more")
+
+    clickInPicture(editor)
+    assertEquals(emptyList<Inlay<*>>(), tablePictures())
+    assertFitsNarrowWidth(editor)
+  }
+
+  @Test
+  fun testRevealedTableKeepsWrappingWhenItLosesItsGrid(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val editor = configureNarrow("before\n\n$WIDE_TABLE<caret>\n\nafter")
+    assertFitsNarrowWidth(editor)
+
+    writeCommandAction(myFixture.project).run<RuntimeException> {
+      editor.document.deleteString(editor.caretModel.offset - 1, editor.caretModel.offset)
+    }
+    myFixture.doHighlighting()
+    waitForCurrentSpecs()
+    assertEquals(emptyList<String>(), grayTableMarks())
+    assertFitsNarrowWidth(editor)
+  }
+
+  @Test
+  fun testNewRowBelowRevealedTableWrapsBeforeNewSpecs(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val editor = configureNarrow("before\n\n$WIDE_TABLE<caret>\n\nafter")
+    writeCommandAction(myFixture.project).run<RuntimeException> {
+      editor.document.insertString(editor.caretModel.offset, "\n| ${"word ".repeat(20)}| type | description |")
+    }
+    assertFitsNarrowWidth(editor)
   }
 
   @Test
@@ -3583,6 +3635,29 @@ class MarkdownLivePreviewFoldingTest {
       10,
     )
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+  }
+
+  /** Configures [content] in an editor and a soft wrap area of [NARROW_WIDTH] pixels. */
+  private suspend fun configureNarrow(content: String): EditorImpl {
+    configure(content)
+    val editor = myFixture.editor as EditorImpl
+    (editor.softWrapModel as SoftWrapModelImpl).applianceManager.setWidthProvider { NARROW_WIDTH }
+    EditorTestUtil.setEditorVisibleSizeInPixels(editor, NARROW_WIDTH, 1000)
+    MarkdownLivePreviewReconciler.getExisting(editor)!!.reconcileNow()
+    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+    return editor
+  }
+
+  private fun clickInPicture(editor: EditorImpl) {
+    val bounds = tablePictures().single().bounds!!
+    EditorMouseFixture(editor).clickAtXY(bounds.x + bounds.width / 4, bounds.y + bounds.height * 3 / 4)
+    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+  }
+
+  private fun assertFitsNarrowWidth(editor: EditorImpl) {
+    (editor.softWrapModel as SoftWrapModelImpl).applianceManager.recalculateIfNecessary("test")
+    val widest = (0..editor.document.textLength).maxOf { editor.offsetToXY(it).x }
+    assertTrue(widest <= NARROW_WIDTH, "$widest")
   }
 
   private fun moveCaretTo(offset: Int) {

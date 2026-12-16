@@ -84,12 +84,7 @@ class MarkdownTableAlignmentController(private val editor: Editor) : Disposable 
         .map { it != null }
         .distinctUntilChanged()
         .drop(1)
-        .collect {
-          withContext(Dispatchers.EDT) {
-            if (!disposed && !editor.isDisposed) recalculateSoftWraps("Markdown live preview turned on or off")
-          }
-          refreshRequests.trySend(Unit)
-        }
+        .collect { refreshRequests.trySend(Unit) }
     }
     coroutineScope.launch {
       MarkdownSettings.getInstanceAsync()

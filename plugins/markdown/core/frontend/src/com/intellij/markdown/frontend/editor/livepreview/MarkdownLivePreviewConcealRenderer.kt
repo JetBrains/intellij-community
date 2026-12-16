@@ -14,7 +14,7 @@ internal class MarkdownLivePreviewConcealRenderer(private val editor: Editor) : 
 
   override fun documentChanged() = Unit
   override fun reconcile(presentation: MarkdownLivePreviewPresentation?) {
-    MarkdownTableAlignmentController.getExisting(editor)?.performRefresh()
+    if (presentation != null) MarkdownTableAlignmentController.getExisting(editor)?.performRefresh()
   }
   override fun dispose() = Unit
 }

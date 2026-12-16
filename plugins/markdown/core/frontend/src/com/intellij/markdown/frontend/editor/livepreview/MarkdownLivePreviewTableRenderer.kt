@@ -23,6 +23,7 @@ import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.util.EditorScrollingPositionKeeper
 import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.editor.impl.FoldingKeys
+import com.intellij.openapi.editor.impl.SoftWrapModelImpl
 import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
 import com.intellij.openapi.editor.markup.RangeHighlighter
@@ -30,6 +31,8 @@ import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.TextRange
+import org.intellij.plugins.markdown.editor.LIVE_PREVIEW_TABLES_WRAP
+import org.intellij.plugins.markdown.editor.findTableLines
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec
 import org.intellij.plugins.markdown.editor.livepreview.MarkdownLivePreviewSpec.TableRowKind
 import org.intellij.plugins.markdown.editor.livepreview.toTextRange
@@ -272,7 +275,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     if (availableWidth > 0) {
       val usedPictures = HashMap<PictureKey, MarkdownLivePreviewTablePicture>()
       val byLines = HashMap<TextRange, MarkdownLivePreviewTablePicture>()
-      for ((table, lines) in tableLines) {
+      for ([table, lines] in tableLines) {
         val picture = picturesByLines[lines] ?: run {
           val tableConceals = concealsIn(conceals, lines)
           val key = PictureKey(
@@ -292,10 +295,18 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
       if (sameDocument) pictureCache.putAll(usedPictures) else pictureCache = usedPictures
       picturesByLines = byLines
     }
-    val pictured = reconcilePictures(wantedPictures)
+    val pictured: Set<TextRange>
+    if (presentation == null) {
+      setTablesWrap(false)
+      pictured = reconcilePictures(wantedPictures)
+    }
+    else {
+      pictured = reconcilePictures(wantedPictures)
+      setTablesWrap(true)
+    }
     val wantedGrayMarks = LinkedHashSet<TextRange>()
     val revealedTables = ArrayList<Pair<MarkdownLivePreviewSpec.Table, MarkdownLivePreviewTablePicture>>()
-    for ((table, lines) in tableLines) {
+    for ([table, lines] in tableLines) {
       if (lines in pictured) continue
       for (row in table.rows) {
         if (row.kind == TableRowKind.SEPARATOR) wantedGrayMarks.add(row.range.toTextRange())
@@ -305,6 +316,16 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
     }
     reconcileSpacers(revealedSpacers(revealedTables))
     grayMarks = reconcileGrayMarks(wantedGrayMarks)
+  }
+
+  /** Turns the soft wraps of the table lines on or off. A change recalculates the tables without a picture. */
+  private fun setTablesWrap(wrap: Boolean) {
+    if ((editor.getUserData(LIVE_PREVIEW_TABLES_WRAP) == true) == wrap) return
+    editor.putUserData(LIVE_PREVIEW_TABLES_WRAP, wrap)
+    val pictured = pictures.mapNotNullTo(HashSet()) { if (it.fold.isValid) foldLines(it.fold) else null }
+    val lines = findTableLines(editor).filter { it !in pictured }
+    if (lines.isEmpty()) return
+    (editor.softWrapModel as? SoftWrapModelImpl)?.applianceManager?.recalculate(lines, "Markdown live preview tables wrap or stop wrapping")
   }
 
   /** The [conceals] inside [lines]. The [conceals] are sorted by their starts. */
@@ -454,6 +475,7 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
   override fun dispose() {
     if (editor.getUserData(TABLE_RENDERER) === this) {
       editor.putUserData(TABLE_RENDERER, null)
+      editor.putUserData(LIVE_PREVIEW_TABLES_WRAP, null)
     }
     grayMarks.forEach(RangeHighlighter::dispose)
     grayMarks = emptyList()

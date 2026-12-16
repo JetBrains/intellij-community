@@ -205,6 +205,21 @@ class MarkdownTableAlignmentModelTest {
   }
 
   @Test
+  fun `test turning live preview on and off recalculates table soft wraps in a regular editor`(): Unit = timeoutRunBlocking {
+    configureRaggedTable()
+    withContext(Dispatchers.EDT) {
+      EditorTestUtil.configureSoftWraps(myFixture.editor, 6)
+      assertThat(softWraps()).isEmpty()
+
+      myFixture.editor.setLivePreviewEnabledness(true)
+      PlatformTestUtil.waitWithEventsDispatching("the table rows do not wrap in live preview", { softWraps().isNotEmpty() }, TIMEOUT_SECONDS)
+
+      myFixture.editor.setLivePreviewEnabledness(false)
+      PlatformTestUtil.waitWithEventsDispatching("the table rows wrap after live preview", { softWraps().isEmpty() }, TIMEOUT_SECONDS)
+    }
+  }
+
+  @Test
   fun `test no padding is added while table inlays are disabled for the editor`(): Unit = timeoutRunBlocking {
     configureRaggedTable()
     withContext(Dispatchers.EDT) {
