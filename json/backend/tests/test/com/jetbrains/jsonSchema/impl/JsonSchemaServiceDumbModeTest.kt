@@ -263,6 +263,32 @@ class JsonSchemaServiceDumbModeTest {
   }
 
   @Test
+  fun `concurrent provider index builds do not serialize getSchemaFile calls`() {
+    val schema = myFixture.configureByText("index-barrier.json", "{}").virtualFile
+    val provider = BarrierSchemaFileProvider(schema)
+    val schemaService = service
+    registerFactories(StaticProviderFactory(provider))
+
+    val first = CompletableFuture.supplyAsync({ schemaService.getSchemaProvider(schema) },
+                                              AppExecutorUtil.getAppExecutorService())
+    val second = try {
+      await(provider.firstEntered)
+      CompletableFuture.supplyAsync({ runReadActionBlocking { schemaService.getSchemaProvider(schema) } },
+                                    AppExecutorUtil.getAppExecutorService()).also {
+        await(provider.bothEntered)
+      }
+    }
+    finally {
+      provider.release.countDown()
+    }
+
+    assertSame(provider, first.get(30, TimeUnit.SECONDS))
+    assertSame(provider, second.get(30, TimeUnit.SECONDS))
+    assertSame(provider, schemaService.getSchemaProvider(schema))
+    assertEquals(2, provider.calls.get())
+  }
+
+  @Test
   fun `built-in schema ids are recomputed after dumb mode exits`() {
     val schema = myFixture.configureByText("schema.json", schemaText("id-one")).virtualFile
     registerFactories(SchemaFactory(schema))
@@ -432,6 +458,29 @@ private class BarrierLightFileFactory : JsonSchemaProviderFactory, DumbAware {
     bothEntered.countDown()
     check(release.await(30, TimeUnit.SECONDS)) { "The barrier was not released" }
     return listOf(TestProvider("dynamic", LightVirtualFile("dynamic-$index.json", "{}")))
+  }
+}
+
+private class StaticProviderFactory(private val provider: JsonSchemaFileProvider) : JsonSchemaProviderFactory, DumbAware {
+  override fun getProviders(project: Project): List<JsonSchemaFileProvider> = listOf(provider)
+}
+
+private class BarrierSchemaFileProvider(private val schemaFile: VirtualFile) : JsonSchemaFileProvider {
+  val firstEntered = CountDownLatch(1)
+  val bothEntered = CountDownLatch(2)
+  val release = CountDownLatch(1)
+  val calls = AtomicInteger()
+
+  override fun isAvailable(file: VirtualFile): Boolean = true
+  override fun getName(): String = "barrier-schema"
+  override fun getSchemaType(): SchemaType = SchemaType.embeddedSchema
+
+  override fun getSchemaFile(): VirtualFile {
+    calls.incrementAndGet()
+    firstEntered.countDown()
+    bothEntered.countDown()
+    check(release.await(30, TimeUnit.SECONDS)) { "The barrier was not released" }
+    return schemaFile
   }
 }
 

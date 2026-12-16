@@ -670,7 +670,7 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
 
     private boolean isMappedIfComputed(@NotNull VirtualFile file) {
       ProviderGeneration current = myGeneration.get();
-      ProviderIndex index = current.index;
+      ProviderIndex index = current.index.get();
       return index != null && index.getProvider(file) != null;
     }
 
@@ -741,7 +741,7 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
   private static final class ProviderGeneration {
     private final @Nullable List<JsonSchemaFileProvider> providers;
     private final boolean hasSkippedFactories;
-    private volatile @Nullable ProviderIndex index;
+    private final @NotNull AtomicReference<@Nullable ProviderIndex> index = new AtomicReference<>();
     private final @NotNull AtomicReference<Object> builtInSchemaIds = new AtomicReference<>(new Object());
 
     private ProviderGeneration(@Nullable List<JsonSchemaFileProvider> providers, boolean hasSkippedFactories) {
@@ -762,17 +762,12 @@ public class JsonSchemaServiceImpl implements JsonSchemaService, ModificationTra
     }
 
     private @NotNull ProviderIndex getIndex() {
-      ProviderIndex result = index;
-      if (result == null) {
-        synchronized (this) {
-          result = index;
-          if (result == null) {
-            result = new ProviderIndex(providers());
-            index = result;
-          }
-        }
+      ProviderIndex result = index.get();
+      if (result != null) {
+        return result;
       }
-      return result;
+      ProviderIndex computed = new ProviderIndex(providers());
+      return index.compareAndSet(null, computed) ? computed : Objects.requireNonNull(index.get());
     }
 
     @SuppressWarnings("unchecked")
