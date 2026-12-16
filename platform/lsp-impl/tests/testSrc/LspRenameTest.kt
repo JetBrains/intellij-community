@@ -2,10 +2,13 @@
 package com.intellij.platform.lsp
 
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspRenameSupport
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
@@ -14,8 +17,10 @@ import com.intellij.psi.PsiFile
 import com.intellij.refactoring.actions.RenameElementAction
 import com.intellij.refactoring.rename.inplace.InplaceRefactoring
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.fixtures.CompletionAutoPopupTester
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
@@ -62,6 +67,14 @@ internal class LspRenameTest {
   private suspend fun triggerRename() {
     withContext(Dispatchers.EDT) {
       codeInsightFixture.testAction(RenameElementAction())
+    }
+  }
+
+  private suspend fun checkRenameResult(expected: String) {
+    waitUntilAssertSucceeds {
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.checkResult(expected)
+      }
     }
   }
 
@@ -286,8 +299,8 @@ internal class LspRenameTest {
 
         withContext(Dispatchers.EDT) {
           codeInsightFixture.type('\n')
-          codeInsightFixture.checkResult("fun f(rate: Double) {}")
         }
+        checkRenameResult("fun f(rate: Double) {}")
         renameRequested.await()
       }
       finally {
@@ -334,7 +347,64 @@ internal class LspRenameTest {
       codeInsightFixture.type("greetings\n")
 
       serverSession.awaitExpected()
-      assertEquals("greetings world", codeInsightFixture.editor.document.text)
+      checkRenameResult("greetings world")
+    }
+
+    @Test
+    fun `undo from the original file restores the whole rename`(@TestDisposable disposable: Disposable) = timeoutRunBlocking {
+      checkRenameUndo(disposable, undoFromUsageFile = false)
+    }
+
+    @Test
+    fun `undo from another file restores the whole rename`(@TestDisposable disposable: Disposable) = timeoutRunBlocking {
+      checkRenameUndo(disposable, undoFromUsageFile = true)
+    }
+
+    private suspend fun checkRenameUndo(disposable: Disposable, undoFromUsageFile: Boolean) {
+      TemplateManagerImpl.setTemplateTesting(project)
+      TestDialogManager.setTestDialog(TestDialog.OK, disposable)
+
+      val declarationFile = codeInsightFixture.configureByText("Main.java", "class <caret>Item {}").virtualFile
+      val declarationDocument = codeInsightFixture.editor.document
+      val usageFile = codeInsightFixture.addFileToProject("Refs.java", "class Refs { Item item; }").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(declarationFile)
+      val declarationUri = serverSession.fileUri(declarationFile)
+      val usageUri = serverSession.fileUri(usageFile)
+
+      serverSession.expectRequest(serverSession.PREPARE_RENAME, { it.textDocument.uri == declarationUri }) {
+        Either3.forSecond(PrepareRenameResult(Range(Position(0, 6), Position(0, 10)), "Item"))
+      }
+      serverSession.expectRequest(serverSession.RENAME, {
+        it.textDocument.uri == declarationUri && it.newName == "Product"
+      }) {
+        WorkspaceEdit(mapOf(
+          declarationUri to listOf(TextEdit(Range(Position(0, 6), Position(0, 10)), "Product")),
+          usageUri to listOf(TextEdit(Range(Position(0, 13), Position(0, 17)), "Product")),
+        ))
+      }
+
+      triggerRename()
+      codeInsightFixture.type("Product\n")
+      serverSession.awaitExpected()
+      checkRenameResult("class Product {}")
+
+      withContext(Dispatchers.EDT) {
+        assertEquals("class Product {}", declarationDocument.text)
+        codeInsightFixture.openFileInEditor(usageFile)
+        val usageDocument = codeInsightFixture.editor.document
+        assertEquals("class Refs { Product item; }", usageDocument.text)
+        if (!undoFromUsageFile) codeInsightFixture.openFileInEditor(declarationFile)
+
+        codeInsightFixture.performEditorAction(IdeActions.ACTION_UNDO)
+
+        assertEquals("class Refs { Item item; }", usageDocument.text)
+        assertEquals("class Item {}", declarationDocument.text)
+
+        codeInsightFixture.performEditorAction(IdeActions.ACTION_REDO)
+
+        assertEquals("class Refs { Product item; }", usageDocument.text)
+        assertEquals("class Product {}", declarationDocument.text)
+      }
     }
 
     @Test
@@ -418,7 +488,7 @@ internal class LspRenameTest {
         renamed baz
         renamed qux
         """.trimIndent()
-      assertEquals(expectedText, codeInsightFixture.editor.document.text)
+      checkRenameResult(expectedText)
     }
 
     @Test
@@ -451,7 +521,7 @@ internal class LspRenameTest {
       codeInsightFixture.type("Bar\n")
 
       serverSession.awaitExpected()
-      assertEquals("class Bar", codeInsightFixture.editor.document.text)
+      checkRenameResult("class Bar")
       assertEquals("Bar.txt", virtualFile.name)
     }
 
@@ -486,7 +556,7 @@ internal class LspRenameTest {
       codeInsightFixture.type("Qux\n")
 
       serverSession.awaitExpected()
-      assertEquals("class Qux", codeInsightFixture.editor.document.text)
+      checkRenameResult("class Qux")
       assertFalse(obsoleteFile.isValid)
     }
 
@@ -515,7 +585,7 @@ internal class LspRenameTest {
       codeInsightFixture.type("newtag\n")
 
       serverSession.awaitExpected()
-      assertEquals("<newtag>text</newtag>", codeInsightFixture.editor.document.text)
+      checkRenameResult("<newtag>text</newtag>")
     }
   }
 }

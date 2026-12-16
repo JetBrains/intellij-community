@@ -9,6 +9,7 @@ import com.intellij.codeInsight.template.impl.Variable
 import com.intellij.ide.TitledHandler
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.readAndEdtWriteAction
 import com.intellij.openapi.command.CommandProcessor
@@ -251,7 +252,13 @@ private fun startInlineRename(
             val newName = templateState.getVariableValue(PRIMARY_VARIABLE_NAME)?.text
             restoreDocument()
             if (!newName.isNullOrBlank() && newName != initialName) {
-              onRename(newName)
+              // Finish the template command first.
+              // Otherwise, undo from another file also reverses the template restore and leaves the declaration renamed.
+              ApplicationManager.getApplication().invokeLater({
+                if (!editor.isDisposed) {
+                  CommandProcessor.getInstance().executeCommand(project, { onRename(newName) }, commandName, null)
+                }
+              }, project.disposed)
             }
           }
         }
