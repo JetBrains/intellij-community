@@ -46,6 +46,7 @@ import javax.accessibility.AccessibleRole
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
+import javax.swing.JTextArea
 import javax.swing.JToggleButton
 import javax.swing.KeyStroke
 import javax.swing.SwingUtilities
@@ -93,6 +94,39 @@ internal class UnifiedPluginsPageRealRowsTest {
       assertThat(tooltipAt(remaining)).isNull()
       assertThat(tooltipAt(labels.single { it.text == "Go" })).isNull()
       assertThat(tooltipAt(labels.single { it.icon != null && it !in thumbnails })).isNull()
+    }
+  }
+
+  @Test
+  fun `bundle description wraps to the pane width`(): Unit = timeoutRunBlocking {
+    data class Layout(val lastLineY: Double, val remainingHeight: Double, val gapBeforeIncluded: Double)
+
+    val bundle = UnifiedPluginBundleItem(descriptor = PluginBundleDescriptorReader.read("""
+      {
+        "id": "go", "name": "Go", "vendor": "Team", "version": "1.0",
+        "description": "Use this bundle to develop, test, and debug Go applications. It includes support for the Go language and its tools."
+      }
+    """.trimIndent().byteInputStream()))
+    val layouts = withContext(Dispatchers.UI) {
+      UnifiedPluginBundleDetailsView(UnifiedPluginsPageDensityVariant.Baseline, null, null) { _, _ -> }.use { view ->
+        view.render(bundle, BundleMemberModels(), PluginBundleActionState.READY)
+        val description = UIUtil.uiTraverser(view.component).filter(JTextArea::class.java).toList().single()
+        val includedPanel = UIUtil.uiTraverser(view.component).filter(JBLabel::class.java).toList()
+          .single { it.text == IdeBundle.message("plugin.bundles.details.included", 0, 0) }.parent
+        listOf(280, 560, 280).map { width ->
+          view.component.setSize(JBUI.scale(width), JBUI.scale(180))
+          layoutRecursively(view.component)
+          val lastLine = checkNotNull(description.modelToView2D(description.document.length))
+          Layout(lastLine.y, description.height - lastLine.maxY, includedPanel.y - description.y - lastLine.maxY)
+        }
+      }
+    }
+    assertThat(layouts.first().lastLineY).isGreaterThan(layouts[1].lastLineY)
+    assertThat(layouts.first()).isEqualTo(layouts.last())
+    val gap = JBUI.scale(10) + JBUI.scale(8)
+    assertThat(layouts).allSatisfy {
+      assertThat(it.remainingHeight).isNotNegative()
+      assertThat(it.gapBeforeIncluded).isGreaterThanOrEqualTo(gap.toDouble())
     }
   }
 

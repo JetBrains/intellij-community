@@ -194,6 +194,9 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`custom bundle descriptors load before selection and keep plugin rows available`)
 - Show a focus outline only on an unselected bundle row with keyboard focus.
 - Use the standard font and top divider in the details pane.
+- Wrap the bundle description to the width of the details pane and show every line.
+- Leave extra space below the description.
+  [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageRealRowsTest.kt (`bundle description wraps to the pane width`)
 - Show a muted source label for a custom repository bundle, including after installation. Show the full repository URL in the tooltip.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (
     `shows Marketplace bundles alongside configured repository bundles`;

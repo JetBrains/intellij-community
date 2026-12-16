@@ -56,6 +56,8 @@ import javax.swing.OverlayLayout
 import javax.swing.ScrollPaneConstants
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
+import javax.swing.text.View
+import kotlin.math.ceil
 
 // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
 internal class UnifiedPluginBundleSectionView @RequiresEdt constructor(
@@ -374,7 +376,18 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
     foreground = UIUtil.getContextHelpForeground()
     isVisible = false
   }
-  private val description = JBTextArea().apply {
+  private val description = object : JBTextArea() {
+    override fun getPreferredSize(): Dimension {
+      if (viewportWidth == 0) return super.getPreferredSize()
+      val contentInsets = contents.insets
+      val width = (viewportWidth - contentInsets.left - contentInsets.right).coerceAtLeast(1)
+      val textInsets = insets
+      val textWidth = (width - textInsets.left - textInsets.right).coerceAtLeast(1)
+      val view = getUI().getRootView(this)
+      view.setSize(textWidth.toFloat(), Float.MAX_VALUE)
+      return Dimension(width, ceil(view.getPreferredSpan(View.Y_AXIS)).toInt() + textInsets.top + textInsets.bottom)
+    }
+  }.apply {
     font = UIUtil.getLabelFont()
     foreground = UIUtil.getLabelForeground()
     isOpaque = false
@@ -382,7 +395,7 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
     isFocusable = false
     lineWrap = true
     wrapStyleWord = true
-    border = JBUI.Borders.empty()
+    border = JBUI.Borders.emptyBottom(8)
     columns = 20
   }
   private val actionButton = JButton().apply {
@@ -418,6 +431,7 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
       val width = scrollPane.viewport.extentSize.width
       if (viewportWidth != width) {
         viewportWidth = width
+        description.revalidate()
         included.revalidateGrid()
         recommended.revalidateGrid()
       }
