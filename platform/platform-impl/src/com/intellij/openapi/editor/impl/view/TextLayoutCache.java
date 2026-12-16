@@ -29,6 +29,7 @@ final class TextLayoutCache implements Disposable {
 
   private final EditorView myView;
   private final ComponentVisibilityTracker myVisibilityTracker;
+  private final boolean myStickyLayout; // the cache keeps the layouts of the sticky lines panel, see the constructor
   /**
    * What the cache knows about each line, see {@link DocumentLineState}, or null after the disposal.
    */
@@ -54,18 +55,20 @@ final class TextLayoutCache implements Disposable {
 
   /**
    * Creates an empty cache of {@code document}, the document text of the view snapshot.
-   * With {@code sparse}, the cache keeps only the lines that it knows something about, see {@link DocumentLineStates.Sparse}.
+   * With {@code sticky}, the cache keeps the layouts of the sticky lines panel, see {@link LineChunk#ensureLayout}.
+   * Such a cache keeps only the lines that it knows something about, see {@link DocumentLineStates.Sparse}.
    */
   TextLayoutCache(
     EditorView view,
     @NotNull DocumentText document,
     ComponentVisibilityTracker visibilityTracker,
-    boolean sparse
+    boolean sticky
   ) {
     myView = view;
     myVisibilityTracker = visibilityTracker;
+    myStickyLayout = sticky;
     myDocumentText = document;
-    myLines = sparse
+    myLines = sticky
               ? new DocumentLineStates.Sparse(document.lineCount())
               : new DocumentLineStates.Dense(document.lineCount());
     myVisibilityTracker.runWhenHidden(this, this::trimChunkCache);
@@ -128,6 +131,7 @@ final class TextLayoutCache implements Disposable {
   /**
    * Returns the fragments of {@code chunk} in logical order, and lays the chunk out when it has none, see {@link LineChunk#ensureLayout}.
    * The call counts as a use of a real chunk. Over its chunk limit, the cache drops the fragments of the least recently used chunk.
+   * A cache of the sticky lines panel lays out the chunk as a sticky layout, see the constructor.
    */
   LineFragment[] ensureLayout(
     LineChunk chunk,
@@ -141,7 +145,7 @@ final class TextLayoutCache implements Disposable {
     if (!chunk.isLaidOut()) {
       checkLayoutInputs(viewSnapshot.textLayoutInputs());
     }
-    return chunk.ensureLayout(myView, viewSnapshot, line, level);
+    return chunk.ensureLayout(myView, viewSnapshot, line, level, myStickyLayout);
   }
 
   /**

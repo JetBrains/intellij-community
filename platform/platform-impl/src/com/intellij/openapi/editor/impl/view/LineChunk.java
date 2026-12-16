@@ -94,12 +94,15 @@ class LineChunk {
    * The snapshot must have metrics and a font resolver, see {@link EditorView#getSnapshotForTextLayout}.
    * The array never changes, so the caller can keep reading it after the cache drops the layout of the chunk.
    * The caller must not write to it.
+   * With {@code stickyLayout}, the layout is for the sticky lines panel, which shows each line at the editor font size.
+   * So the layout ignores the font size in em. It does not describe a line of the editor, so the size manager does not hear about it.
    */
   LineFragment @NotNull [] ensureLayout(
     @NotNull EditorView view,
     @NotNull EditorViewSnapshot viewSnapshot,
     int line,
-    byte level
+    byte level,
+    boolean stickyLayout
   ) {
     LineFragment[] known = fragments;
     if (known != null) {
@@ -130,7 +133,6 @@ class LineChunk {
       null
     );
     EditorFontResolver fontResolver = viewSnapshot.fontResolver();
-    boolean stickyLayout = view.isStickyLayout(); // the sticky lines panel shows its lines in the regular size
     FontFallbackIterator ffi = new FontFallbackIterator(
       fontResolver.editorFonts(),
       fontResolver.fontRenderContext(),

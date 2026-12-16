@@ -762,12 +762,12 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
     return cache;
   }
 
-  private TextLayoutCache createTextLayoutCache(boolean sparse) {
+  private TextLayoutCache createTextLayoutCache(boolean sticky) {
     TextLayoutCache cache = new TextLayoutCache(
       this,
       mySnapshot.document(),
       new ComponentVisibilityTracker(myEditor.getContentComponent()),
-      sparse
+      sticky
     );
     Disposer.register(this, cache);
     return cache;

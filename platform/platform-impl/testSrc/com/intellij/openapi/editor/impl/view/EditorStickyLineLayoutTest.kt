@@ -21,7 +21,7 @@ private const val WRAP_COLUMNS = 15
 
 /**
  * Checks that a paint of the sticky lines panel keeps the soft wraps and the line widths of the editor.
- * The panel lays out its lines at the editor font size, see [EditorView.isStickyLayout].
+ * The panel lays out its lines at the editor font size in a cache of its own, see [LineChunk.ensureLayout].
  */
 @TestApplication
 internal class EditorStickyLineLayoutTest {
@@ -46,6 +46,36 @@ internal class EditorStickyLineLayoutTest {
       resizedLineWidth(editor)
     }
     assertThat(resizedLineWidth(editor)).isGreaterThan(stickyWidth)
+  }
+
+  @Suppress("SuspiciousPackagePrivateAccess")
+  @Test
+  fun `the sticky cache keeps the editor font size outside a sticky line paint`(): Unit = withEditor { editor ->
+    resizeLine(editor)
+    val view = editor.view
+    val stickyCache = paintStickyLine(editor) {
+      view.textLayoutCache
+    }
+    val editorWidth = textWidth(view.textLayoutCache, view.snapshotForTextLayout)
+    val stickyWidth = textWidth(stickyCache, view.snapshotForTextLayout)
+    assertThat(stickyCache).isNotSameAs(view.textLayoutCache)
+    assertThat(editorWidth).isGreaterThan(stickyWidth)
+  }
+
+  /**
+   * Gives the width of the text of the line [RESIZED_LINE] in the layouts of [cache].
+   */
+  @Suppress("SuspiciousPackagePrivateAccess")
+  private fun textWidth(cache: TextLayoutCache, viewSnapshot: EditorViewSnapshot): Float {
+    val document = viewSnapshot.document()
+    val length = document.lineEndOffset(RESIZED_LINE) - document.lineStartOffset(RESIZED_LINE)
+    val layout = cache.getLineLayout(viewSnapshot, RESIZED_LINE)
+    val fragments = layout.getFragmentsInVisualOrder(cache, viewSnapshot, RESIZED_LINE, 0, length, 0, 0f, null)
+    var width = 0f
+    fragments.forEachRemaining {
+      width = it.endX
+    }
+    return width
   }
 
   /**
