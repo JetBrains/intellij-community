@@ -25,6 +25,9 @@
 *f:com.intellij.polySymbols.html.HtmlAttributeValueProperty
 - com.intellij.polySymbols.PolySymbolProperty
 - sf:INSTANCE:com.intellij.polySymbols.html.HtmlAttributeValueProperty
+*f:com.intellij.polySymbols.html.HtmlContextKinds
+- sf:HTML_TEMPLATE_LANGUAGE_HTML:java.lang.String
+- sf:KIND_HTML_TEMPLATE_LANGUAGE:java.lang.String
 *f:com.intellij.polySymbols.html.HtmlSymbolKinds
 - sf:HTML_ATTRIBUTES:com.intellij.polySymbols.PolySymbolKind
 - sf:HTML_ATTRIBUTE_VALUES:com.intellij.polySymbols.PolySymbolKind
