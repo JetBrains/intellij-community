@@ -85,7 +85,7 @@ class PyNamedTupleTypeProvider : PyTypeProviderBase() {
   }
 
   override fun prepareCalleeTypeForCall(type: PyType?, callee: PyExpression, context: TypeEvalContext): Ref<PyType?>? {
-    if (type !is PyNamedTupleType) return null
+    if (type !is PyNamedTupleType || !type.isDefinition) return null
     return Ref.create(generateGenericConstructorType(type, context) ?: type)
   }
 
@@ -194,7 +194,7 @@ internal fun parameterizeNamedTupleType(
  * Returns `null` when [type] is not the definition of a typed generic named tuple, or is already parameterized.
  */
 private fun generateGenericConstructorType(type: PyNamedTupleType, context: TypeEvalContext): PyCallableType? {
-  if (!type.isDefinition || !type.isTyped || type.typeArguments.isNotEmpty()) return null
+  if (!type.isTyped || type.typeArguments.isNotEmpty()) return null
   val typeParameters = PyTypeChecker.findGenericDefinitionType(type.pyClass, context)?.typeArguments ?: return null
   val returnType = parameterizeNamedTupleType(type.toInstance(), typeParameters, context) ?: return null
   return PyCallableTypeImpl(type.getParameters(context), returnType)

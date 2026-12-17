@@ -269,6 +269,56 @@ class PyNamedTupleTypeTest : PyCodeInsightTestCase() {
   }
 
   @Nested
+  inner class CallableNamedTuple {
+    @Test
+    @TestFor(issues = ["PY-95068"])
+    fun `call a named tuple instance without arguments`() = test("""
+      from typing import NamedTuple
+
+      class Counter(NamedTuple):
+          def __call__(self) -> int:
+              return 1
+
+      counter = Counter()
+      result = counter()
+      # └ TYPE int
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-95068"])
+    fun `call a named tuple instance with the method parameters instead of the fields`() = test("""
+      from typing import NamedTuple
+
+      class Repeater(NamedTuple):
+          text: str
+
+          def __call__(self, count: int) -> str:
+              return self.text * count
+
+      repeat = Repeater("abc")
+      result = repeat(count=2)
+      # └ TYPE str
+      repeat("two") # WARNING Expected type 'int', got 'Literal["two"]' instead
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-95068"])
+    fun `call an instance of a generic named tuple`() = test("""
+      from typing import Generic, NamedTuple, TypeVar
+      T = TypeVar("T")
+
+      class Box(NamedTuple, Generic[T]):
+          value: T
+
+          def __call__(self) -> T:
+              return self.value
+
+      result = Box(1)()
+      # └ TYPE int
+      """.trimIndent())
+  }
+
+  @Nested
   inner class TypingNamedTupleFields {
 
     @Test
