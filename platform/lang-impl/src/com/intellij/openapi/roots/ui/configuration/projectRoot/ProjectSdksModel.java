@@ -196,6 +196,7 @@ public class ProjectSdksModel implements SdkModel {
   public final void apply(@Nullable MasterDetailsComponent configurable, boolean addedOnly) throws ConfigurationException {
     String[] errorString = new String[1];
     if (!canApply(errorString, configurable, addedOnly)) {
+      myModified = true;
       throw new ConfigurationException(errorString[0]);
     }
 
