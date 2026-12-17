@@ -51,7 +51,6 @@ jvm_library(
         "//xml/plugin",
         "//platform/testFramework",
         "//platform/testFramework/junit5",
-        "//libraries/junit4",
         "//libraries/kotlinx/serialization/core",
         "//libraries/kotlinx/serialization/json",
         "//libraries/junit6",

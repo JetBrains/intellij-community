@@ -5,30 +5,28 @@ import com.intellij.platform.runtime.repository.createModuleDescriptor
 import com.intellij.platform.runtime.repository.createRepository
 import com.intellij.platform.runtime.repository.writePluginXml
 import com.intellij.platform.runtime.repository.xml
-import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.util.io.directoryContent
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.div
 
 private const val FILE_NAME = "product-modules.xml"
 
 class ProductModulesLoaderTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  @TempDir
+  lateinit var tempDirectory: Path
 
   @Test
   fun simple() {
-    val repository = createRepository(tempDirectory.rootPath,
+    val repository = createRepository(tempDirectory,
                                       createModuleDescriptor("util", emptyList(), emptyList()),
                                       createModuleDescriptor("root", emptyList(), listOf("util")),
                                       createModuleDescriptor("plugin", listOf("plugin"), emptyList()),
     )
-    writePluginXmlWithModules(tempDirectory.rootPath / "plugin", "<idea-plugin><id>plugin</id></idea-plugin>")
+    writePluginXmlWithModules(tempDirectory / "plugin", "<idea-plugin><id>plugin</id></idea-plugin>")
     val xml = generateProductModulesWithPlugin()
     val productModules = ProductModulesSerialization.loadProductModules(xml, repository)
     assertEquals("plugin", productModules.bundledPluginDescriptorModules.single().name)
@@ -37,12 +35,12 @@ class ProductModulesLoaderTest {
   @Test
   fun `unresolved plugin module`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("root", emptyList(), emptyList()),
       createModuleDescriptor("plugin", listOf("plugin"), listOf("plugin.util")),
       createModuleDescriptor("plugin.util", emptyList(), listOf("unresolved.module")),
     )
-    writePluginXmlWithModules(tempDirectory.rootPath / "plugin", "plugin")
+    writePluginXmlWithModules(tempDirectory / "plugin", "plugin")
     val xml = generateProductModulesWithPlugin()
     val productModules = ProductModulesSerialization.loadProductModules(xml, repository)
     assertThat(productModules.bundledPluginDescriptorModules.single().name).isEqualTo("plugin")
@@ -51,15 +49,15 @@ class ProductModulesLoaderTest {
   @Test
   fun inclusion() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("root", listOf("root"), emptyList()),
       createModuleDescriptor("common.plugin", listOf("common.plugin"), emptyList()),
       createModuleDescriptor("additional", emptyList(), emptyList()),
       createModuleDescriptor("plugin", listOf("plugin"), emptyList()),
     )
-    writePluginXmlWithModules(tempDirectory.rootPath.resolve("common.plugin"), "common")
-    writePluginXmlWithModules(tempDirectory.rootPath.resolve("plugin"), "plugin")
-    val rootProductModulesPath = tempDirectory.rootPath.resolve("root/META-INF/root")
+    writePluginXmlWithModules(tempDirectory.resolve("common.plugin"), "common")
+    writePluginXmlWithModules(tempDirectory.resolve("plugin"), "plugin")
+    val rootProductModulesPath = tempDirectory.resolve("root/META-INF/root")
     productModulesWithPlugins(plugins = listOf("common.plugin")).generate(rootProductModulesPath)
 
     val xmlPath = directoryContent {
@@ -81,15 +79,15 @@ class ProductModulesLoaderTest {
   @Test
   fun `inclusion without some modules`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("root", listOf("root"), emptyList()),
       createModuleDescriptor("additional", emptyList(), emptyList()),
       createModuleDescriptor("plugin", listOf("plugin"), emptyList()),
       createModuleDescriptor("plugin2", listOf("plugin2"), emptyList()),
     )
-    writePluginXmlWithModules(tempDirectory.rootPath.resolve("plugin"), "plugin")
-    writePluginXmlWithModules(tempDirectory.rootPath.resolve("plugin2"), "plugin2")
-    val rootProductModulesPath = tempDirectory.rootPath.resolve("root/META-INF/root")
+    writePluginXmlWithModules(tempDirectory.resolve("plugin"), "plugin")
+    writePluginXmlWithModules(tempDirectory.resolve("plugin2"), "plugin2")
+    val rootProductModulesPath = tempDirectory.resolve("root/META-INF/root")
     productModulesWithPlugins(
       plugins = listOf("plugin", "plugin2")
     ).generate(rootProductModulesPath)
@@ -113,16 +111,16 @@ class ProductModulesLoaderTest {
   @Test
   fun `without module should exclude module from the nested included module`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("root", listOf("root"), listOf("plugin1")),
       createModuleDescriptor("plugin1", listOf("plugin1"), listOf("plugin2")),
       createModuleDescriptor("plugin2", listOf("plugin2"), listOf("plugin3")),
       createModuleDescriptor("plugin3", listOf("plugin3"), listOf()),
     )
     val plugins = listOf("plugin1", "plugin2", "plugin3")
-    plugins.forEach { writePluginXmlWithModules(tempDirectory.rootPath.resolve(it), it) }
-    writePluginXmlWithModules(tempDirectory.rootPath.resolve("root"), "root")
-    val rootProductModulesPath = tempDirectory.rootPath.resolve("root/META-INF/root")
+    plugins.forEach { writePluginXmlWithModules(tempDirectory.resolve(it), it) }
+    writePluginXmlWithModules(tempDirectory.resolve("root"), "root")
+    val rootProductModulesPath = tempDirectory.resolve("root/META-INF/root")
     directoryContent {
       xml(FILE_NAME, """
         <product-modules>
@@ -133,7 +131,7 @@ class ProductModulesLoaderTest {
         </product-modules>
       """.trimIndent())
     }.generate(rootProductModulesPath)
-    val plugin1ProductModulesPath = tempDirectory.rootPath.resolve("plugin1/META-INF/plugin1")
+    val plugin1ProductModulesPath = tempDirectory.resolve("plugin1/META-INF/plugin1")
     directoryContent {
       xml(FILE_NAME, """
         <product-modules>
@@ -143,7 +141,7 @@ class ProductModulesLoaderTest {
         </product-modules>
       """.trimIndent())
     }.generate(plugin1ProductModulesPath)
-    val plugin2ProductModulesPath = tempDirectory.rootPath.resolve("plugin2/META-INF/plugin2")
+    val plugin2ProductModulesPath = tempDirectory.resolve("plugin2/META-INF/plugin2")
     productModulesWithPlugins(plugins = listOf("plugin3")).generate(plugin2ProductModulesPath)
     val productModules =
       ProductModulesSerialization.loadProductModules(rootProductModulesPath.resolve(FILE_NAME), repository)

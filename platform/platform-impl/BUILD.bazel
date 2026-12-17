@@ -354,7 +354,6 @@ jvm_library(
         "//platform/platform-impl/recentProjects",
         "//platform/runtime/product",
         "//platform/execution",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//platform/testFramework/junit5",
         "//platform/statistics/testFramework",

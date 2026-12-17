@@ -123,7 +123,6 @@ jvm_library(
         "//platform/backend/workspace",
         "//platform/workspace/storage",
         "//platform/usageView",
-        "//libraries/junit4",
         "//libraries/assertj-core",
         "//libraries/junit6-params",
         "//platform/welcome-screen",

@@ -3,13 +3,15 @@ package com.intellij.openapi.util.io;
 
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.io.FileAttributes.CaseSensitivity;
-import com.intellij.testFramework.rules.TempDirectoryExtension;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.util.io.SuperUserStatus;
 import com.intellij.util.system.OS;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +22,7 @@ import static com.intellij.openapi.util.io.IoTestUtil.assumeWindows;
 import static com.intellij.openapi.util.io.IoTestUtil.assumeWorkingWslDistribution;
 import static com.intellij.openapi.util.io.IoTestUtil.assumeWslPresence;
 import static com.intellij.openapi.util.io.IoTestUtil.getUnicodeName;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static java.util.Objects.requireNonNullElse;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,8 +32,9 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /// Tests low-level functions for reading file case-sensitivity attributes in [FileSystemUtil].
+@TestFixtures
 public class CaseSensitivityDetectionTest {
-  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
+  private final TestFixture<Path> tempDir = tempPathFixture();
 
   @Test public void windowsRoots() {
     assumeWindows();
@@ -55,7 +59,7 @@ public class CaseSensitivityDetectionTest {
     assumeWslPresence();
     assumeTrue(SuperUserStatus.isSuperUser(), "'fsutil.exe' needs elevated privileges to work");
 
-    var dir = tempDir.newDirectoryPath("dir");
+    var dir = newTempDirectory("dir");
     var file = dir.resolve("child.txt");
     assertParentCaseSensitivity(file, CaseSensitivity.INSENSITIVE);
     IoTestUtil.setCaseSensitivity(dir, true);
@@ -78,7 +82,7 @@ public class CaseSensitivityDetectionTest {
   }
 
   @Test public void caseSensitivityIsReadSanely() throws IOException {
-    var file = tempDir.newFileNio("dir/x.txt");
+    var file = newTempFile("dir/x.txt");
     var sensitivity = FileSystemUtil.readParentCaseSensitivity(file);
     switch (sensitivity) {
       case SENSITIVE -> {
@@ -93,7 +97,7 @@ public class CaseSensitivityDetectionTest {
   }
 
   @Test public void caseSensitivityOfNonExistingDirMustBeUnknown() {
-    var file = tempDir.getRootPath().resolve("missing/missing.txt");
+    var file = tempDir.get().resolve("missing/missing.txt");
     assertFalse(Files.exists(file.getParent()));
     assertEquals(CaseSensitivity.UNKNOWN, FileSystemUtil.readDirectoryCaseSensitivityByNativeAPI(file.getParent()));
     assertEquals(CaseSensitivity.UNKNOWN, FileSystemUtil.readParentCaseSensitivityByJavaIO(file));
@@ -102,16 +106,16 @@ public class CaseSensitivityDetectionTest {
   @Test public void nonLatinDirectory() {
     var uni = OS.CURRENT == OS.Windows ? getUnicodeName(System.getProperty("sun.jnu.encoding")) : getUnicodeName();
     assumeTrue(uni != null);
-    var file = tempDir.newFileNio(uni + "/file.txt");
+    var file = newTempFile(uni + "/file.txt");
     var expected = SystemInfo.isFileSystemCaseSensitive ? CaseSensitivity.SENSITIVE : CaseSensitivity.INSENSITIVE;
     assertParentCaseSensitivity(file, expected);
   }
 
   @Test public void simpleCases() {
     var expected = SystemInfo.isFileSystemCaseSensitive ? CaseSensitivity.SENSITIVE : CaseSensitivity.INSENSITIVE;
-    assertParentCaseSensitivity(tempDir.newFileNio("dir0/child.txt"), expected);
-    assertParentCaseSensitivity(tempDir.newFileNio("dir0/0"), expected); // there's a toggleable "child.txt" in this dir already
-    assertParentCaseSensitivity(tempDir.newDirectoryPath("dir0/Ubuntu"), expected);
+    assertParentCaseSensitivity(newTempFile("dir0/child.txt"), expected);
+    assertParentCaseSensitivity(newTempFile("dir0/0"), expected); // there's a toggleable "child.txt" in this dir already
+    assertParentCaseSensitivity(newTempDirectory("dir0/Ubuntu"), expected);
   }
 
   private static void assertParentCaseSensitivity(Path anyChild, CaseSensitivity expected) {
@@ -131,5 +135,25 @@ public class CaseSensitivityDetectionTest {
     }
 
     assertEquals(expected, FileSystemUtil.readParentCaseSensitivity(anyChild), anyChild.toString());
+  }
+
+  private @NotNull Path newTempFile(@NotNull String relativePath) {
+    try {
+      var file = tempDir.get().resolve(relativePath);
+      Files.createDirectories(file.getParent());
+      return Files.createFile(file);
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private @NotNull Path newTempDirectory(@NotNull String relativePath) {
+    try {
+      return Files.createDirectories(tempDir.get().resolve(relativePath));
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 }

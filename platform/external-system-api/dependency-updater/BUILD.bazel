@@ -102,7 +102,6 @@ jvm_library(
         "//xml/xml-psi-api:psi",
         "//platform/testFramework",
         "//jps/model-api:model",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//platform/testFramework/junit5",
         "//libraries/junit6-params",

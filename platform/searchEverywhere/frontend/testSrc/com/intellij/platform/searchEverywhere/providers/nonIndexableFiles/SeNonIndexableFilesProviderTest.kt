@@ -30,7 +30,10 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.utils.vfs.getPsiFile
 import com.intellij.testFramework.workspaceModel.update
 import com.intellij.util.indexing.testEntities.IndexableKindFileSetTestContributor
@@ -48,7 +51,6 @@ import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentHashMap
@@ -63,14 +65,14 @@ import java.util.function.Consumer
 @TestApplication
 @RegistryKey("se.enable.non.indexable.files.contributor", "true")
 class SeNonIndexableFilesProviderTest {
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDir = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDir, openAfterCreation = true)
 
   @TestDisposable
   private lateinit var disposable: Disposable
 
-  private val baseDir get() = projectModel.baseProjectDir
-  private val project get() = projectModel.project
+  private val baseDir get() = projectDir.get()
+  private val project get() = projectFixture.get()
   private val workspaceModel get() = project.workspaceModel
   private val urlManager get() = workspaceModel.getVirtualFileUrlManager()
 
@@ -119,7 +121,7 @@ class SeNonIndexableFilesProviderTest {
   fun `name search accepts a path without a cached virtual file`(): Unit = timeoutRunBlocking {
     val root = baseDir.newVirtualDirectory("root")
     addNonIndexableRoots(root)
-    val path = Files.createFile(baseDir.rootPath.resolve("root/path-file.txt"))
+    val path = Files.createFile(baseDir.resolve("root/path-file.txt"))
     registerNameSearchEngine { _, _, consumer -> consumer.accept(FileSearchCandidate.fromPath(path)) }
 
     val names = searchNonIndexableFiles("path-file").map { it.name }
@@ -305,7 +307,7 @@ class SeNonIndexableFilesProviderTest {
   fun `project relative path pattern resolves a file that no search lists`(): Unit = timeoutRunBlocking {
     addNonIndexableRoots(baseDir.newVirtualDirectory("root"))
     // outside the walked roots and not in VFS, as a git-ignored file that a file search skips
-    Files.writeString(Files.createDirectories(baseDir.root.toPath().resolve(".ignored")).resolve("plan.md"), "")
+    Files.writeString(Files.createDirectories(baseDir.resolve(".ignored")).resolve("plan.md"), "")
 
     val found = collectItems(".ignored/plan.md")
 
@@ -496,7 +498,7 @@ class SeNonIndexableFilesProviderTest {
   fun `symlink to file`(): Unit = timeoutRunBlocking {
     val unindexed = baseDir.newVirtualDirectory("u1").toVirtualFileUrl(urlManager)
     val f = baseDir.newVirtualFile("u1/d2/f3-1").toNioPath()
-    Files.createSymbolicLink(baseDir.rootPath.resolve("u1/d2/f3-2"), f)
+    Files.createSymbolicLink(baseDir.resolve("u1/d2/f3-2"), f)
     workspaceModel.update { storage ->
       storage.addEntity(NonIndexableTestEntity(unindexed, NonPersistentEntitySource))
     }
@@ -511,8 +513,8 @@ class SeNonIndexableFilesProviderTest {
   fun `circular symlinks`(): Unit = timeoutRunBlocking {
     val unindexed1 = baseDir.newVirtualDirectory("u1").toVirtualFileUrl(urlManager)
     val unindexed2 = baseDir.newVirtualDirectory("u2").toVirtualFileUrl(urlManager)
-    Files.createSymbolicLink(baseDir.rootPath.resolve("u1/u-link-1"), unindexed2.toPath())
-    Files.createSymbolicLink(baseDir.rootPath.resolve("u2/u-link-2"), unindexed1.toPath())
+    Files.createSymbolicLink(baseDir.resolve("u1/u-link-1"), unindexed2.toPath())
+    Files.createSymbolicLink(baseDir.resolve("u2/u-link-2"), unindexed1.toPath())
 
     workspaceModel.update { storage ->
       storage.addEntity(NonIndexableTestEntity(unindexed1, NonPersistentEntitySource))

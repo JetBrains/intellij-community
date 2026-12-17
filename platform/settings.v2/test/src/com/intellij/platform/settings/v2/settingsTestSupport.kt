@@ -7,7 +7,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.settings.v2.impl.providers.FileLayerService
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
@@ -133,7 +133,7 @@ internal suspend fun assertConfigMatchesSnapshot(dir: VirtualFile, snapshotResou
   withTimeout(DISK_TIMEOUT) {
     while (readConfigOrNull(dir)?.trim() != expected) delay(10.milliseconds)
   }
-  UsefulTestCase.assertSameLinesWithFile(expectedPath, readConfig(dir))
+  PlatformTestUtil.assertSameLinesWithFile(expectedPath, readConfig(dir))
 }
 
 /**

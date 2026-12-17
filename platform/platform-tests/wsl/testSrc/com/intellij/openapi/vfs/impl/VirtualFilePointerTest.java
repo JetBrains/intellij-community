@@ -43,7 +43,6 @@ import com.intellij.openapi.vfs.pointers.VirtualFilePointer;
 import com.intellij.openapi.vfs.pointers.VirtualFilePointerListener;
 import com.intellij.openapi.vfs.pointers.VirtualFilePointerManager;
 import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
@@ -52,7 +51,7 @@ import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.common.BazelTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.TestDisposable;
-import com.intellij.testFramework.rules.TempDirectoryExtension;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.FileContentUtilCore;
@@ -72,10 +71,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -92,6 +91,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -107,7 +107,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 public class VirtualFilePointerTest {
   private static final Logger LOG = Logger.getInstance(VirtualFilePointerTest.class);
 
-  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
+  private final TestFixture<Path> tempDir = vfsDeletedTempPathFixture();
+  private VirtualFile myVirtualTempRoot;
 
   private final Disposable disposable = Disposer.newDisposable();
   private VirtualFilePointerManagerImpl myVirtualFilePointerManager;
@@ -148,7 +149,7 @@ public class VirtualFilePointerTest {
   }
 
   private VirtualFile getVirtualTempRoot() {
-    return getVirtualFile(tempDir.getRootPath());
+    return getVirtualFile(tempDir.get());
   }
 
   private static VirtualFile getVirtualFile(Path file) {
@@ -213,7 +214,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testDelete() {
-    var fileToDelete = tempDir.newFileNio("toDelete.txt");
+    var fileToDelete = newTempFile("toDelete.txt");
     var fileToDeleteListener = new LoggingListener();
     var fileToDeletePointer = createPointerByFile(fileToDelete, fileToDeleteListener);
     assertTrue(fileToDeletePointer.isValid());
@@ -224,8 +225,8 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testChangeApplierUsesTheEventsOfItsOwnPrepareChange() {
-    var fileToDelete = tempDir.newFileNio("toDelete.txt");
-    var otherFile = getVirtualFile(tempDir.newFileNio("other.txt"));
+    var fileToDelete = newTempFile("toDelete.txt");
+    var otherFile = getVirtualFile(newTempFile("other.txt"));
     var listener = new LoggingListener();
     createPointerByFile(fileToDelete, listener);
     List<VFileEvent> deletion = List.of(new VFileDeleteEvent(this, getVirtualFile(fileToDelete)));
@@ -247,26 +248,26 @@ public class VirtualFilePointerTest {
   public void testDeleteFileAndRecreateWithAnotherCase() {
     var pointersListener = new LoggingListener();
 
-    var fileToDelete = tempDir.newFileNio("lower-case.txt");
+    var fileToDelete = newTempFile("lower-case.txt");
     var pointerToFileToDelete = createPointerByFile(fileToDelete, pointersListener);
     assertTrue(pointerToFileToDelete.isValid());
     VfsTestUtil.deleteFile(getVirtualFile(fileToDelete));
     assertFalse(pointerToFileToDelete.isValid());
 
-    var fileToReCreate = tempDir.newFileNio("lower-case.txt");
+    var fileToReCreate = newTempFile("lower-case.txt");
     var pointerToFileToReCreate = createPointerByFile(fileToReCreate, pointersListener);
     assertTrue(pointerToFileToReCreate.isValid());
     VfsTestUtil.deleteFile(getVirtualFile(fileToReCreate));
     assertFalse(pointerToFileToReCreate.isValid());
 
-    var fileToReCreateWithAnotherCase = tempDir.newFileNio("LOWER-CASE.txt");
+    var fileToReCreateWithAnotherCase = newTempFile("LOWER-CASE.txt");
     var pointerToFileToReCreateAnotherCase = createPointerByFile(fileToReCreateWithAnotherCase, pointersListener);
     assertTrue(pointerToFileToReCreateAnotherCase.isValid());
   }
 
   @Test
   public void testSwitchingVfs() {
-    var file = tempDir.newFileNio("myfile.txt");
+    var file = newTempFile("myfile.txt");
 
     // avoiding root resolve in tempDir
     // otherwise there will be an exception on its remove using VirtualFile
@@ -288,7 +289,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testPointerAfterFileDeleteAndRecreateMustBeValid() {
-    var fileToDelete = tempDir.newFileNio("toDelete.txt");
+    var fileToDelete = newTempFile("toDelete.txt");
     var fileToDeleteListener = new LoggingListener();
     var fileToDeletePointer = createPointerByFile(fileToDelete, fileToDeleteListener);
     assertTrue(fileToDeletePointer.isValid());
@@ -306,7 +307,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testPointerMustBeAlreadyUpToDateInAfterListener() {
-    var fileToDelete = tempDir.newFileNio("file.txt");
+    var fileToDelete = newTempFile("file.txt");
     var pointer = createPointerByFile(fileToDelete, null);
     assertTrue(pointer.isValid());
     var file = pointer.getFile();
@@ -325,7 +326,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testCreate() throws IOException {
-    var fileToCreate = tempDir.getRootPath().resolve("toCreate.txt");
+    var fileToCreate = tempDir.get().resolve("toCreate.txt");
     var fileToCreateListener = new LoggingListener();
     var fileToCreatePointer = createPointerByFile(fileToCreate, fileToCreateListener);
     assertFalse(fileToCreatePointer.isValid());
@@ -387,7 +388,7 @@ public class VirtualFilePointerTest {
   private void checkFileName(String prefix, String suffix) throws IOException {
     var temp = getVirtualTempRoot();
     var name = "toCreate.txt";
-    var path = (tempDir.getRootPath() + "/" + prefix + name + suffix).replace('\\', '/');
+    var path = (tempDir.get() + "/" + prefix + name + suffix).replace('\\', '/');
     var url = VirtualFileManager.constructUrl(LocalFileSystem.PROTOCOL, path);
     var fileToCreatePointer = myVirtualFilePointerManager.create(url, disposable, null);
     assertFalse(fileToCreatePointer.isValid());
@@ -404,8 +405,8 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testMovePointedFile() throws IOException {
-    var moveTarget = tempDir.newDirectoryPath("moveTarget");
-    var fileToMove = tempDir.newFileNio("toMove.txt");
+    var moveTarget = newTempDirectory("moveTarget");
+    var fileToMove = newTempFile("toMove.txt");
 
     var fileToMoveListener = new LoggingListener();
     var fileToMovePointer = createPointerByFile(fileToMove, fileToMoveListener);
@@ -417,8 +418,8 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testMoveFileToExistingPointerMustValidatePointer() throws IOException {
-    var moveTarget = tempDir.newDirectoryPath("moveTarget");
-    var fileToMove = tempDir.newFileNio("toMove.txt");
+    var moveTarget = newTempDirectory("moveTarget");
+    var fileToMove = newTempFile("toMove.txt");
 
     var listener = new LoggingListener();
     var fileToMoveTargetPointer = createPointerByFile(moveTarget.resolve(fileToMove.getFileName().toString()), listener);
@@ -430,8 +431,8 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testMoveSrcDirUnderNewRootShouldGenerateRootsChanged() throws IOException {
-    var moveTarget = tempDir.newDirectoryPath("moveTarget");
-    var dirToMove = tempDir.newFileNio("dirToMove");
+    var moveTarget = newTempDirectory("moveTarget");
+    var dirToMove = newTempFile("dirToMove");
 
     var listener = new LoggingListener();
     var dirToMovePointer = createPointerByFile(dirToMove, listener);
@@ -443,8 +444,8 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testMovePointedFileUnderAnotherPointer() throws IOException {
-    var moveTarget = tempDir.newDirectoryPath("moveTarget");
-    var fileToMove = tempDir.newFileNio("toMove.txt");
+    var moveTarget = newTempDirectory("moveTarget");
+    var fileToMove = newTempFile("toMove.txt");
 
     var listener = new LoggingListener();
     var targetListener = new LoggingListener();
@@ -473,7 +474,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testRenamingPointedFile() throws IOException {
-    var file = tempDir.newFileNio("f1");
+    var file = newTempFile("f1");
     var listener = new LoggingListener();
     var pointer = createPointerByFile(file, listener);
     assertTrue(pointer.isValid());
@@ -484,7 +485,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testRenameFileToExistingPointerMustValidatePointer() throws IOException {
-    var file = tempDir.newFileNio("f1");
+    var file = newTempFile("f1");
     var listener = new LoggingListener();
     var pointer = createPointerByFile(file.resolveSibling("f2"), listener);
     assertFalse(pointer.isValid());
@@ -495,7 +496,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testTwoPointersBecomeOneAfterFileRenamedUnderTheOtherName() throws IOException {
-    var f1 = tempDir.newFileNio("f1");
+    var f1 = newTempFile("f1");
     var vFile1 = getVirtualFile(f1);
     var url1 = VirtualFileManager.constructUrl(LocalFileSystem.PROTOCOL, PathsKt.getInvariantSeparatorsPathString(f1));
     var listener1 = new LoggingListener();
@@ -517,7 +518,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testCreateFileToExistingPointerUrlMustValidatePointer() throws IOException {
-    var fileToCreate = tempDir.getRootPath().resolve("toCreate1.txt");
+    var fileToCreate = tempDir.get().resolve("toCreate1.txt");
     var fileToCreateListener = new LoggingListener();
     var fileToCreatePointer = createPointerByFile(fileToCreate, fileToCreateListener);
     assertFalse(fileToCreatePointer.isValid());
@@ -531,8 +532,8 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testMultipleNotifications() throws IOException {
-    var file1 = tempDir.getRootPath().resolve("f1");
-    var file2 = tempDir.getRootPath().resolve("f2");
+    var file1 = tempDir.get().resolve("f1");
+    var file2 = tempDir.get().resolve("f2");
     var listener = new LoggingListener();
     var pointer1 = createPointerByFile(file1, listener);
     var pointer2 = createPointerByFile(file2, listener);
@@ -547,7 +548,7 @@ public class VirtualFilePointerTest {
   @Test
   public void testJars() throws IOException {
     var vTemp = getVirtualTempRoot();
-    var jarParent = tempDir.newDirectoryPath("jarParent");
+    var jarParent = newTempDirectory("jarParent");
     var jar = jarParent.resolve("x.jar");
     var originalJar = getTestJar();
     Files.copy(originalJar, jar);
@@ -597,7 +598,7 @@ public class VirtualFilePointerTest {
   @Test
   public void testJars2() throws IOException {
     var vTemp = getVirtualTempRoot();
-    var jarParent = tempDir.newDirectoryPath("jarParent");
+    var jarParent = newTempDirectory("jarParent");
     var jar = jarParent.resolve("x.jar");
     var originalJar = getTestJar();
     Files.copy(originalJar, jar);
@@ -639,7 +640,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void updateJarFilePointerWhenJarFileIsRestored() throws IOException {
-    var jarParent = tempDir.newDirectoryPath("jarParent");
+    var jarParent = newTempDirectory("jarParent");
     var jar = jarParent.resolve("x.jar");
     var originalJar = getTestJar();
     Files.copy(originalJar, jar);
@@ -667,7 +668,7 @@ public class VirtualFilePointerTest {
   @Test
   public void testFilePointerUpdate() throws IOException {
     var vTemp = getVirtualTempRoot();
-    var file = tempDir.getRootPath().resolve("f1");
+    var file = tempDir.get().resolve("f1");
     var pointer = createPointerByFile(file, null);
     assertFalse(pointer.isValid());
 
@@ -682,7 +683,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testDoubleDispose() {
-    var file = tempDir.newFileNio("f1");
+    var file = newTempFile("f1");
     var vFile = getVirtualFile(file);
     var disposable = Disposer.newDisposable();
     var pointer = myVirtualFilePointerManager.create(vFile, disposable, null);
@@ -695,8 +696,8 @@ public class VirtualFilePointerTest {
   @Test
   public void testThreadsPerformance() throws Exception {
     var vTemp = getVirtualTempRoot();
-    var ioSandPtr = tempDir.newFileNio("parent2/f2");
-    var ioPtr = tempDir.newFileNio("parent1/f1");
+    var ioSandPtr = newTempFile("parent2/f2");
+    var ioPtr = newTempFile("parent1/f1");
 
     vTemp.refresh(false, true);
     var pointer = createPointerByFile(ioPtr, null);
@@ -862,7 +863,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testStressConcurrentAccess() throws Exception {
-    var fileToCreatePointer = createPointerByFile(tempDir.getRootPath(), null);
+    var fileToCreatePointer = createPointerByFile(tempDir.get(), null);
     var listener = new VirtualFilePointerListener() { };
     var t = TestTimeOut.setTimeout(30, TimeUnit.SECONDS);
     var run = new AtomicBoolean(false);
@@ -915,7 +916,7 @@ public class VirtualFilePointerTest {
   @Test
   public void testGetChildrenMustIncreaseModificationCountIfFoundNewFile() throws IOException {
     var vTemp = getVirtualTempRoot();
-    var file = tempDir.getRootPath().resolve("x.txt");
+    var file = tempDir.get().resolve("x.txt");
     var pointer = createPointerByFile(file, null);
 
     var t = TestTimeOut.setTimeout(10, TimeUnit.SECONDS);
@@ -1032,7 +1033,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testCreatePointerWithCrazyUrlContainingSlashDotMustNotLeadToException() {
-    var dirToCreate = tempDir.getRootPath().resolve("ToCreate");
+    var dirToCreate = tempDir.get().resolve("ToCreate");
 
     var dirPointer = createPointerByFile(dirToCreate, null);
     var dirDotPointer = createPointerByFile(Path.of(dirToCreate.toString(), "."), null);
@@ -1174,7 +1175,7 @@ public class VirtualFilePointerTest {
   @Test
   public void testUnc() throws IOException {
     IoTestUtil.assumeWindows();
-    var uncRootPath = Paths.get(IoTestUtil.toLocalUncPath(tempDir.getRoot().getPath()));
+    var uncRootPath = Paths.get(IoTestUtil.toLocalUncPath(tempDir.get().toFile().getPath()));
     assumeTrue(Files.isDirectory(uncRootPath), "Cannot access " + uncRootPath);
 
     var vTemp = LocalFileSystem.getInstance().refreshAndFindFileByPath(uncRootPath.toString());
@@ -1226,7 +1227,7 @@ public class VirtualFilePointerTest {
     IoTestUtil.assumeWindows();
     var fileToCreateListener = new LoggingListener(true);
     var name = "toCreate.txt";
-    var fileToCreate = tempDir.getRootPath().resolve(name);
+    var fileToCreate = tempDir.get().resolve(name);
     var p = createPointerByFile(fileToCreate.resolveSibling(name.toLowerCase(Locale.US)), fileToCreateListener);
     assertFalse(p.isValid());
     Files.createFile(fileToCreate);
@@ -1243,11 +1244,11 @@ public class VirtualFilePointerTest {
   @Test
   public void testCreateActualFileEventMustChangePointersCreatedEarlierWithWrongCase_InChildrenLoadedDirectory() throws IOException {
     IoTestUtil.assumeWindows();
-    var vRoot = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.getRootPath());
+    var vRoot = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.get());
     assertThat(vRoot.getChildren()).isEmpty();
     var fileToCreateListener = new LoggingListener(true);
     var name = "toCreate.txt";
-    var fileToCreate = tempDir.getRootPath().resolve(name);
+    var fileToCreate = tempDir.get().resolve(name);
     var p = createPointerByFile(fileToCreate.resolveSibling(name.toLowerCase(Locale.US)), fileToCreateListener);
     assertFalse(p.isValid());
     Files.createFile(fileToCreate);
@@ -1282,7 +1283,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testMoveJars() throws IOException {
-    var jarParent = tempDir.newDirectoryPath("a/b/c");
+    var jarParent = newTempDirectory("a/b/c");
 
     var jar = jarParent.resolve("x.jar");
     var originalJar = getTestJar();
@@ -1292,7 +1293,7 @@ public class VirtualFilePointerTest {
     var jarUrl = VirtualFileManager.constructUrl(JarFileSystem.PROTOCOL, PathsKt.getInvariantSeparatorsPathString(jar) + JarFileSystem.JAR_SEPARATOR);
     var jarPointer = myVirtualFilePointerManager.create(jarUrl, disposable, listener);
 
-    var newJarParent = tempDir.getRootPath().resolve("new_a");
+    var newJarParent = tempDir.get().resolve("new_a");
     Files.createDirectories(newJarParent);
     doMove(jarParent, newJarParent);
     assertTrue(jarPointer.getFile() != null && jarPointer.getFile().isValid());
@@ -1305,11 +1306,11 @@ public class VirtualFilePointerTest {
     assumeTrue(SuperUserStatus.isSuperUser(), "'fsutil.exe' needs elevated privileges to work");
 
     myVirtualFilePointerManager.assertConsistency();
-    var dir = tempDir.getRootPath().resolve("dir");
+    var dir = tempDir.get().resolve("dir");
     var file = dir.resolve("child.txt");
     var FILE = dir.resolve("CHILD.TXT");
     assertThat(dir).doesNotExist();
-    assertEquals(FileAttributes.CaseSensitivity.INSENSITIVE, FileSystemUtil.readParentCaseSensitivity(tempDir.getRootPath()), tempDir.getRootPath().toString());
+    assertEquals(FileAttributes.CaseSensitivity.INSENSITIVE, FileSystemUtil.readParentCaseSensitivity(tempDir.get()), tempDir.get().toString());
 
     var pointer = myVirtualFilePointerManager.create(VfsUtilCore.pathToUrl(file.toString()), disposable, null);
     myVirtualFilePointerManager.assertConsistency();
@@ -1337,12 +1338,12 @@ public class VirtualFilePointerTest {
     IoTestUtil.assumeWindows();
     myVirtualFilePointerManager.assertConsistency();
 
-    var file = tempDir.getRootPath().resolve("Documents And Settings/Absolutely All Users/x.txt");
+    var file = tempDir.get().resolve("Documents And Settings/Absolutely All Users/x.txt");
     assertThat(file).doesNotExist();
     Files.createDirectories(file.getParent());
     Files.createFile(file);
     assertThat(file).exists();
-    var _83Abomination = tempDir.getRootPath().resolve("Docume~1/Absolu~1/x.txt");
+    var _83Abomination = tempDir.get().resolve("Docume~1/Absolu~1/x.txt");
     assumeTrue(Files.exists(_83Abomination), "This version of Windows doesn't support 8.3. abbreviated file names: " + OS.CURRENT);
     var p1 = myVirtualFilePointerManager.create(VfsUtilCore.pathToUrl(file.toString()), disposable, null);
     assertEquals(VfsUtilCore.pathToUrl(file.toString()), p1.getUrl());
@@ -1390,8 +1391,8 @@ public class VirtualFilePointerTest {
     var innerPointer = createRecursivePointer("parent/dir/subdir1/inner/subinner");
     createPointer("parent/anotherDir");
     var root = myDir();
-    var parent = HeavyPlatformTestCase.createChildDirectory(root, "parent");
-    var dir = HeavyPlatformTestCase.createChildDirectory(parent, "dir");
+    var parent = VfsTestUtil.createDir(root, "parent");
+    var dir = VfsTestUtil.createDir(parent, "dir");
     var subdir1 = createChildDirectory(dir, "subdir1");
     var subdir2 = createChildDirectory(dir, "subdir2");
     assertPointersUnder(subdir1, "inner", innerPointer);
@@ -1402,7 +1403,7 @@ public class VirtualFilePointerTest {
   public void testRecursivePointersUnderDisparateDirectoriesNearRoot() {
     var innerPointer = createRecursivePointer("temp/res/ext-resources");
     var root = myDir();
-    var parent = HeavyPlatformTestCase.createChildDirectory(root, "parent");
+    var parent = VfsTestUtil.createDir(root, "parent");
     var dir = createChildDirectory(parent, "dir");
     assertPointersUnder(dir, "inner");
     assertTrue(((VirtualFilePointerImpl)innerPointer).isRecursive());
@@ -1432,7 +1433,7 @@ public class VirtualFilePointerTest {
   }
 
   private static VirtualFileSystemEntry createChildDirectory(VirtualFile root, String childName) {
-    return (VirtualFileSystemEntry)HeavyPlatformTestCase.createChildDirectory(root, childName);
+    return (VirtualFileSystemEntry)VfsTestUtil.createDir(root, childName);
   }
 
   private void assertPointersUnder(VirtualFileSystemEntry file, String childName, VirtualFilePointer... pointers) {
@@ -1449,7 +1450,7 @@ public class VirtualFilePointerTest {
   }
 
   private VirtualFile myDir() {
-    return tempDir.getVirtualFileRoot();
+    return virtualTempRoot();
   }
 
   @Test
@@ -1462,7 +1463,7 @@ public class VirtualFilePointerTest {
 
   @Test
   public void testJarUrlContainingInvalidExclamationInTheMiddleMustNotCrashAnything() {
-    var root = tempDir.getRootPath();
+    var root = tempDir.get();
     while (root.getParent() != null) root = root.getParent();
     var diskRoot = UriUtil.trimTrailingSlashes(PathsKt.getInvariantSeparatorsPathString(root));
 
@@ -1483,7 +1484,7 @@ public class VirtualFilePointerTest {
     String expectedPathInsideJar
   ) {
     var abc = "abc" + new SecureRandom().nextLong() + ".jar";
-    var tempRoot = UriUtil.trimTrailingSlashes(PathsKt.getInvariantSeparatorsPathString(tempDir.getRootPath()));
+    var tempRoot = UriUtil.trimTrailingSlashes(PathsKt.getInvariantSeparatorsPathString(tempDir.get()));
     var pointer = VirtualFilePointerManager.getInstance().create("jar://" + tempRoot + "/" + abc + relativePathInsideJar, disposable, null);
     assertEquals(expectedPointerRelativeUrl, StringUtil.trimStart(pointer.getUrl(), "jar://" + tempRoot + "/" + abc));
     var expectedPointerFileNameToCheck = expectedPointerFileName == null ? abc : expectedPointerFileName;
@@ -1518,5 +1519,35 @@ public class VirtualFilePointerTest {
         myVirtualFilePointerManager.create(myDir().getUrl() + "/file.txt", disposable, null);
         Disposer.dispose(disposable);
       });
+  }
+
+  private @NotNull Path newTempFile(@NotNull String relativePath) {
+    try {
+      var file = tempDir.get().resolve(relativePath);
+      Files.createDirectories(file.getParent());
+      return Files.createFile(file);
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private @NotNull Path newTempDirectory(@NotNull String relativePath) {
+    try {
+      return Files.createDirectories(tempDir.get().resolve(relativePath));
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private @NotNull VirtualFile virtualTempRoot() {
+    if (myVirtualTempRoot == null) {
+      var root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.get());
+      if (root == null) throw new IllegalStateException("Cannot find virtual file by " + tempDir.get());
+      VfsUtil.markDirtyAndRefresh(false, true, true, root);
+      myVirtualTempRoot = root;
+    }
+    return myVirtualTempRoot;
   }
 }

@@ -4,7 +4,7 @@ package com.intellij.platform.settings.v2
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.settings.v2.impl.providers.AppLayerService
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -90,7 +90,7 @@ class SettingsSlottedWriteTest {
     withTimeout(10.seconds) {
       while (!Files.exists(appConfig) || Files.readString(appConfig).trim() != expected) delay(10.milliseconds)
     }
-    UsefulTestCase.assertSameLinesWithFile(testResourcePath("$SNAPSHOT_DIR/$CONFIG"), Files.readString(appConfig))
+    PlatformTestUtil.assertSameLinesWithFile(testResourcePath("$SNAPSHOT_DIR/$CONFIG"), Files.readString(appConfig))
   }
 
   @Test

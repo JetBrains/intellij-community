@@ -15,12 +15,11 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.replaceService
-import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.vcsUtil.VcsUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.io.path.createDirectories
@@ -36,9 +35,8 @@ class VcsUpdateTaskTest {
     private val projectFixture = projectFixture()
   }
 
-  @JvmField
-  @RegisterExtension
-  val tempDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   private val project get() = projectFixture.get()
 
@@ -62,7 +60,7 @@ class VcsUpdateTaskTest {
         FileGroup.CREATED_ID to created,
         FileGroup.REMOVED_FROM_REPOSITORY_ID to missing,
       ))
-      val root = VcsUtil.getFilePath(tempDir.rootPath, true)
+      val root = VcsUtil.getFilePath(tempDir, true)
       timeoutRunBlocking {
         VcsUpdateProcess.update(project, arrayOf(root), listOf(VcsUpdateSpecification(vcs, environment, listOf(root))), ActionInfo.STATUS,
                                 "Check Status")
@@ -148,10 +146,10 @@ class VcsUpdateTaskTest {
     override fun whatFilesDirty(files: Collection<FilePath>): Collection<FilePath> = emptyList()
   }
 
-  private fun path(relativePath: String): String = FileUtil.toSystemIndependentName(tempDir.rootPath.resolve(relativePath).toString())
+  private fun path(relativePath: String): String = FileUtil.toSystemIndependentName(tempDir.resolve(relativePath).toString())
 
   private fun diskFile(relativePath: String): String {
-    val file: Path = tempDir.rootPath.resolve(relativePath)
+    val file: Path = tempDir.resolve(relativePath)
     file.parent.createDirectories()
     file.writeText(relativePath)
     return path(relativePath)
@@ -159,13 +157,13 @@ class VcsUpdateTaskTest {
 
   private fun cachedFile(relativePath: String): String {
     diskFile(relativePath)
-    val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.rootPath.resolve(relativePath))
+    val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.resolve(relativePath))
     assertThat(file).describedAs(relativePath).isNotNull()
     return path(relativePath)
   }
 
   private fun cachedDirectory(relativePath: String): String {
-    val directory = tempDir.rootPath.resolve(relativePath).createDirectories()
+    val directory = tempDir.resolve(relativePath).createDirectories()
     val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory)
     assertThat(file).describedAs(relativePath).isNotNull()
     return path(relativePath)

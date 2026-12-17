@@ -28,7 +28,7 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.content.ContentFactory
@@ -37,7 +37,6 @@ import com.intellij.util.ui.UIUtil
 import com.intellij.vcsUtil.VcsUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import javax.swing.tree.TreeNode
 import javax.swing.tree.TreePath
@@ -53,9 +52,8 @@ class UpdateInfoTreeTest {
     private val projectFixture = projectFixture()
   }
 
-  @JvmField
-  @RegisterExtension
-  val tempDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   private val project get() = projectFixture.get()
 
@@ -318,10 +316,10 @@ class UpdateInfoTreeTest {
     assertThat(actual.style).isEqualTo(expected.style)
   }
 
-  private fun path(relativePath: String): String = FileUtil.toSystemIndependentName(tempDir.rootPath.resolve(relativePath).toString())
+  private fun path(relativePath: String): String = FileUtil.toSystemIndependentName(tempDir.resolve(relativePath).toString())
 
   private fun diskFile(relativePath: String): String {
-    val file: Path = tempDir.rootPath.resolve(relativePath)
+    val file: Path = tempDir.resolve(relativePath)
     file.parent.createDirectories()
     file.writeText(relativePath)
     return path(relativePath)
@@ -330,7 +328,7 @@ class UpdateInfoTreeTest {
   /** Loads only this file and its ancestors into VFS, so the siblings of each ancestor stay unloaded. */
   private fun cachedFile(relativePath: String): String {
     diskFile(relativePath)
-    val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.rootPath.resolve(relativePath))
+    val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.resolve(relativePath))
     assertThat(file).describedAs(relativePath).isNotNull()
     return path(relativePath)
   }

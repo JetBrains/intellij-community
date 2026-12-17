@@ -21,10 +21,10 @@ import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.impl.url.VirtualFileUrlManagerImpl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.util.io.createDirectories
 import com.intellij.workspaceModel.ide.impl.jps.serialization.createProjectSerializers
 import com.intellij.workspaceModel.ide.impl.jps.serialization.saveAllEntities
@@ -33,12 +33,13 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.jetCheck.Generator
 import org.jetbrains.jetCheck.ImperativeCommand
 import org.jetbrains.jetCheck.PropertyChecker
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.util.UUID
+import kotlin.io.path.exists
 import kotlin.io.path.readText
 import kotlin.test.assertContains
 import kotlin.test.fail
@@ -53,9 +54,8 @@ class ImlCreationPropertyTest {
   @TempDir
   lateinit var tempDir: Path
 
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDir = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDir, openAfterCreation = true)
 
   private lateinit var virtualFileManager: VirtualFileUrlManager
 
@@ -66,7 +66,7 @@ class ImlCreationPropertyTest {
   fun prepareProject() {
     virtualFileManager = VirtualFileUrlManagerImpl()
 
-    val configurationManager = ExternalStorageConfigurationManager.getInstance(projectModel.project)
+    val configurationManager = ExternalStorageConfigurationManager.getInstance(projectFixture.get())
     configurationManager.isEnabled = true
     val rootFolder = tempDir.resolve("testProjectX" + UUID.randomUUID().hashCode())
     val info = createProjectSerializers(rootFolder.toFile(), virtualFileManager, configurationManager)
@@ -118,10 +118,10 @@ class ImlCreationPropertyTest {
         }
         else {
           if (moduleEntity.isExternal) {
-            UsefulTestCase.assertExists(prj.cache.modules.resolve("${moduleEntity.name}.xml").toFile())
+            assertTrue(prj.cache.modules.resolve("${moduleEntity.name}.xml").exists(), "${prj.cache.modules.resolve("${moduleEntity.name}.xml")} does not exist")
           }
           else {
-            UsefulTestCase.assertExists(prj.resolve("${moduleEntity.name}.iml").toFile())
+            assertTrue(prj.resolve("${moduleEntity.name}.iml").exists(), "${prj.resolve("${moduleEntity.name}.iml")} does not exist")
           }
         }
       }

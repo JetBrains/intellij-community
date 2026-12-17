@@ -3,12 +3,14 @@ package com.intellij.platform.searchEverywhere.providers.nonIndexableFiles
 
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.TempDirectoryExtension
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.params.ParameterizedClass
 import org.junit.jupiter.params.provider.EnumSource
+import java.nio.file.Path
 
 @TestApplication
 @ParameterizedClass
@@ -16,9 +18,8 @@ import org.junit.jupiter.params.provider.EnumSource
 class PathFromRootResolverTest(private val inputType: InputType) {
   enum class InputType { PATH, VIRTUAL_FILE }
 
-  @JvmField
-  @RegisterExtension
-  val baseDir: TempDirectoryExtension = TempDirectoryExtension()
+  private val baseDirFixture = vfsDeletedTempPathFixture()
+  private val baseDir: Path get() = baseDirFixture.get()
 
   @Test
   fun `returns the root name for the root itself`() {

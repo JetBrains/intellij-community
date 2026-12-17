@@ -15,9 +15,9 @@ import com.intellij.platform.testFramework.core.FileComparisonFailedError
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiUtilCore
 import com.intellij.psi.xml.XmlTag
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.VfsTestUtil
-import junit.framework.AssertionFailedError
+import org.opentest4j.AssertionFailedError
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
@@ -50,7 +50,7 @@ abstract class MavenDependencyUpdaterTestBase(mavenVersion: String, modelVersion
 
   @BeforeEach
   fun setUpBase(testInfo: TestInfo) = runBlocking {
-    val testName = UsefulTestCase.getTestName(testInfo.testMethod.get().name, true)
+    val testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
     myTestDataDir = PathManagerEx.findFileUnderCommunityHome("platform/external-system-api/dependency-updater/testData/maven")
     assertTrue(myTestDataDir!!.isDirectory)
     myProjectDataDir = File(File(myTestDataDir, "projects"), testName)
@@ -106,7 +106,7 @@ abstract class MavenDependencyUpdaterTestBase(mavenVersion: String, modelVersion
   private fun assertFilesAreIdenticalLineByLineIgnoringIndent(expectedFilePath: String, actualText: String) {
     val expectedText: String
     try {
-      if (UsefulTestCase.OVERWRITE_TESTDATA) {
+      if (java.lang.Boolean.getBoolean("idea.tests.overwrite.data")) {
         VfsTestUtil.overwriteTestData(expectedFilePath, actualText)
         println("File $expectedFilePath created.")
       }

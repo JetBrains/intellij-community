@@ -8,6 +8,7 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.util.io.FileAttributes;
 import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.openapi.vfs.newvfs.BulkFileListener;
@@ -17,7 +18,7 @@ import com.intellij.openapi.vfs.newvfs.impl.VirtualDirectoryImpl;
 import com.intellij.openapi.vfs.newvfs.impl.VirtualFileSystemEntry;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.TestDisposable;
-import com.intellij.testFramework.rules.TempDirectoryExtension;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.concurrency.Semaphore;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.SuperUserStatus;
@@ -26,13 +27,16 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static com.intellij.openapi.util.io.IoTestUtil.assumeWindows;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.vfsDeletedTempPathFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -42,7 +46,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @TestApplication
 public class WindowsCaseSensitivityTest {
-  @RegisterExtension public final TempDirectoryExtension myTempDir = new TempDirectoryExtension();
+  private final TestFixture<Path> myTempDir = vfsDeletedTempPathFixture();
+  private VirtualFile myVirtualTempRoot;
 
   @BeforeAll
   public static void setUp() {
@@ -54,7 +59,7 @@ public class WindowsCaseSensitivityTest {
 
   @Test
   public void testCaseSensitiveDirectoryUnderWindowsMustBeDetected() throws Exception {
-    File dir = myTempDir.newDirectory();
+    File dir = newTempDirectory().toFile();
     VirtualFile vDir = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dir);
     assertNotNull(vDir);
     assertFalse(vDir.isCaseSensitive());
@@ -65,7 +70,7 @@ public class WindowsCaseSensitivityTest {
 
   @Test
   public void testFSUtilWorks_tempTest() throws Exception {
-    File dir = myTempDir.newDirectory();
+    File dir = newTempDirectory().toFile();
     VirtualFile vDir = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dir);
     assertNotNull(vDir);
     assertFalse(vDir.isCaseSensitive());
@@ -79,7 +84,7 @@ public class WindowsCaseSensitivityTest {
 
   @Test
   public void testChangeCSAndCreateNewFileMustLeadToImmediateCSFlagUpdate() throws Exception {
-    File dir = myTempDir.newDirectory();
+    File dir = newTempDirectory().toFile();
     VirtualDirectoryImpl vDir = (VirtualDirectoryImpl)LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dir);
     assertNotNull(vDir);
     assertEquals(FileAttributes.CaseSensitivity.UNKNOWN, vDir.getChildrenCaseSensitivity());
@@ -94,7 +99,7 @@ public class WindowsCaseSensitivityTest {
 
   @Test
   public void vfsEventMustBeFiredOnCaseSensitivityChange(@TestDisposable Disposable testRootDisposable) throws IOException {
-    File dir = myTempDir.newDirectory("xxx");
+    File dir = newTempDirectory("xxx").toFile();
     assertTrue(dir.exists());
     VirtualDirectoryImpl vDir = (VirtualDirectoryImpl)LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dir);
     Semaphore eventFound = new Semaphore(1);
@@ -121,7 +126,7 @@ public class WindowsCaseSensitivityTest {
   @Test
   @Disabled("Can't change case-sensitivity on non-empty folder")
   public void testChangeCaseSensitivityMidWayMustNotLeadToCollisions() throws Exception {
-    File dir = myTempDir.newDirectory();
+    File dir = newTempDirectory().toFile();
     VirtualFile vDir = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dir);
     assertNotNull(vDir);
     assertFalse(vDir.isCaseSensitive());
@@ -139,10 +144,10 @@ public class WindowsCaseSensitivityTest {
   @Test
   @Disabled("Can't change case-sensitivity on non-empty folder")
   public void testChangeCSInDirectoryWithManyChildrenMustLeadToChildrenResort() throws Exception {
-    File dir = myTempDir.newDirectory();
+    File dir = newTempDirectory().toFile();
     assertTrue(new File(dir, "xt_esp.h").createNewFile());
     assertTrue(new File(dir, "xt_LED.h").createNewFile());
-    VirtualDirectoryImpl root = (VirtualDirectoryImpl)myTempDir.getVirtualFileRoot();
+    VirtualDirectoryImpl root = (VirtualDirectoryImpl)virtualTempRoot();
     root.getCachedChildren().getFirst().getChildren();
     VirtualDirectoryImpl vDir = (VirtualDirectoryImpl)LocalFileSystem.getInstance().refreshAndFindFileByIoFile(dir);
     assertNotNull(vDir);
@@ -159,5 +164,33 @@ public class WindowsCaseSensitivityTest {
 
   private static VirtualFile createChildData(VirtualFile dir, String name) throws IOException {
     return WriteAction.computeAndWait(() -> dir.createChildData(null, name));
+  }
+
+  private @NotNull Path newTempDirectory(@NotNull String relativePath) {
+    try {
+      return Files.createDirectories(myTempDir.get().resolve(relativePath));
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private @NotNull Path newTempDirectory() {
+    try {
+      return Files.createTempDirectory(myTempDir.get(), "dir");
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private @NotNull VirtualFile virtualTempRoot() {
+    if (myVirtualTempRoot == null) {
+      var root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(myTempDir.get());
+      if (root == null) throw new IllegalStateException("Cannot find virtual file by " + myTempDir.get());
+      VfsUtil.markDirtyAndRefresh(false, true, true, root);
+      myVirtualTempRoot = root;
+    }
+    return myVirtualTempRoot;
   }
 }

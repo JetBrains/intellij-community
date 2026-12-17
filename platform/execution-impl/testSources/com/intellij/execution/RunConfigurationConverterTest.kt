@@ -11,13 +11,17 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import javax.swing.Icon
 
 /** The id of a run configuration type that no longer exists, as a stored element still spells it. */
@@ -29,9 +33,9 @@ private const val REMOVED_TYPE_ID = "RemovedRunConfigurationTypeForTest"
  */
 @TestApplication
 class RunConfigurationConverterTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDir = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDir, openAfterCreation = true)
+  private val disposable = disposableFixture()
 
   @BeforeEach
   fun registerConverter() {
@@ -39,14 +43,14 @@ class RunConfigurationConverterTest {
     ExtensionTestUtil.addExtensions(
       ConfigurationType.CONFIGURATION_TYPE_EP,
       listOf(ConverterConfigurationTypeForTest()),
-      projectModel.disposableRule.disposable,
+      disposable.get(),
       fireEvents = false,
     )
   }
 
   @Test
   fun `a configuration stored in the workspace is converted`() {
-    val runManager = RunManagerImpl.getInstanceImpl(projectModel.project)
+    val runManager = RunManagerImpl.getInstanceImpl(projectFixture.get())
 
     runManager.loadState(JDOMUtil.load("""
       <component name="RunManager">
@@ -59,17 +63,17 @@ class RunConfigurationConverterTest {
   @Test
   @TestFor(issues = ["PY-93333"])
   fun `a configuration stored in a run_xml file is converted`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("m")
-    val module = projectModel.createModule("m")
+    val contentRoot = projectDir.get().newVirtualDirectory("m")
+    val module = projectFixture.get().createModule("m")
     ModuleRootModificationUtil.addContentRoot(module, contentRoot)
 
-    projectModel.baseProjectDir.newVirtualFile("m/legacy.run.xml", """
+    projectDir.get().newVirtualFile("m/legacy.run.xml", """
       <component name="ProjectRunConfigurationManager">
         ${configurationElementText("in legacy.run.xml")}
       </component>""".trimIndent().toByteArray())
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
 
-    val settings = RunManager.getInstance(projectModel.project).allSettings.single()
+    val settings = RunManager.getInstance(projectFixture.get()).allSettings.single()
     assertThat(settings.type).isInstanceOf(CompoundRunConfigurationType::class.java)
     assertThat(settings.isStoredInArbitraryFileInProject).isTrue()
   }

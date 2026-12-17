@@ -13,22 +13,20 @@ import com.intellij.platform.runtime.repository.impl.RuntimePluginHeaderImpl
 import com.intellij.platform.runtime.repository.serialization.RawRuntimeModuleDescriptor.create
 import com.intellij.platform.runtime.repository.serialization.impl.JarFileSerializer
 import com.intellij.platform.runtime.repository.xml
-import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.util.io.DirectoryContentBuilder
 import com.intellij.util.io.DirectoryContentSpec
 import com.intellij.util.io.assertMatches
 import com.intellij.util.io.jarFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.LocalDateTime
 import java.util.zip.ZipFile
 
 class RuntimeModuleRepositorySerializationTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  @TempDir
+  lateinit var tempDirectory: Path
 
   @Test
   fun `empty module`() {
@@ -55,7 +53,7 @@ class RuntimeModuleRepositorySerializationTest {
   
   @Test
   fun `jar entries have a fixed time`() {
-    val jarFilePath = tempDirectory.rootPath.resolve("module-descriptors.jar")
+    val jarFilePath = tempDirectory.resolve("module-descriptors.jar")
     val descriptors = listOf(createModuleDescriptor("ij.platform.util", listOf("ij-util.jar"), emptyList()))
     RuntimeModuleRepositorySerialization.saveToJar(descriptors, emptyList(), null, jarFilePath, 0)
     val entryTimes = ZipFile(jarFilePath.toFile()).use { zip -> zip.entries().toList().associate { it.name to it.timeLocal } }
@@ -221,7 +219,7 @@ class RuntimeModuleRepositorySerializationTest {
       }
       content()
     }
-    val out = tempDirectory.rootPath
+    val out = tempDirectory
     val jarFilePath = out.resolve("module-descriptors.jar")
     RuntimeModuleRepositorySerialization.saveToJar(moduleDescriptors, pluginHeaders, bootstrapModuleName, jarFilePath, 0)
     jarFilePath.assertMatches(jarFile)

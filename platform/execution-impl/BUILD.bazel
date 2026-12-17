@@ -158,7 +158,6 @@ jvm_library(
         "//platform/forms_rt:java-guiForms-rt",
         "//libraries/pty4j",
         "//platform/util/coroutines",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/platform-impl:ide-impl",

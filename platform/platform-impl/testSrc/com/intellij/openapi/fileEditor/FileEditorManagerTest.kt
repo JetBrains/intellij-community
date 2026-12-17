@@ -103,7 +103,6 @@ import com.intellij.testFramework.BinaryLightVirtualFile
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.FakeTechnologyFilterBase
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.TestActionEvent
@@ -2800,7 +2799,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       assertThat(file.fileType).isEqualTo(PlainTextFileType.INSTANCE)
       FileEditorManager.getInstance(project).openFile(file, true)
       //noinspection SpellCheckingInspection
-      HeavyPlatformTestCase.rename(file, "test.unkneownExtensiosn")
+      renameInCommand(file, "test.unkneownExtensiosn")
       assertThat(file.fileType).isEqualTo(UnknownFileType.INSTANCE)
       assertThat(FileEditorManager.getInstance(project).isFileOpen(file)).isFalse() // must close
     }
@@ -2824,12 +2823,12 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     manager.openFile(file, false)
     assertOpenedFileEditorsNames(file, "default")
 
-    HeavyPlatformTestCase.rename(file, "foo.baz")
+    renameInCommand(file, "foo.baz")
     waitUntil("the renamed file must get the editor of its new extension") {
       manager.getEditors(file).map { it.name } == listOf("baz")
     }
 
-    HeavyPlatformTestCase.rename(file, "foo.bar")
+    renameInCommand(file, "foo.bar")
     waitUntil("the file renamed back must get its old editor") {
       manager.getEditors(file).map { it.name } == listOf("default")
     }
@@ -3291,4 +3290,8 @@ private class TechnologyFilterForTest(private val project: Project) : FakeTechno
       publisher.applicabilityChanged(project)
     }
   }
+}
+
+private fun renameInCommand(file: VirtualFile, newName: String) {
+  WriteCommandAction.writeCommandAction(null).run<IOException> { file.rename(file, newName) }
 }

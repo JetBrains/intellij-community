@@ -29,16 +29,21 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.createModule
 import com.intellij.testFramework.createOrLoadProject
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.disposableFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
+import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.Icon
 
@@ -60,13 +65,12 @@ private fun configurationText(name: String = "late"): String = """<configuration
  */
 @TestApplication
 class RunManagerLateConfigurationTypeTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel: ProjectModelExtension = ProjectModelExtension()
+  private val projectDir = vfsDeletedTempPathFixture()
+  private val projectFixture = projectFixture(projectDir, openAfterCreation = true)
+  private val disposable = disposableFixture()
 
-  @JvmField
-  @RegisterExtension
-  val tempDir: TemporaryDirectoryExtension = TemporaryDirectoryExtension()
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir: Path get() = tempDirFixture.get()
 
   /** The project opens with the file in place, because the project open creates the run manager. */
   @Test
@@ -82,7 +86,7 @@ class RunManagerLateConfigurationTypeTest {
         assertThat(settings.isStoredInDotIdeaFolder).isTrue()
         val unknownId = settings.uniqueID
         val changedIds = mutableListOf<String?>()
-        project.messageBus.connect(projectModel.disposableRule.disposable).subscribe(RunManagerListener.TOPIC, object : RunManagerListener {
+        project.messageBus.connect(disposable.get()).subscribe(RunManagerListener.TOPIC, object : RunManagerListener {
           override fun runConfigurationChanged(settings: RunnerAndConfigurationSettings, existingId: String?) {
             changedIds.add(existingId)
           }
@@ -105,13 +109,13 @@ class RunManagerLateConfigurationTypeTest {
 
   @Test
   fun `a configuration stored in a run_xml file gets its type`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("m")
-    val module = projectModel.createModule("m")
+    val contentRoot = projectDir.get().newVirtualDirectory("m")
+    val module = projectFixture.get().createModule("m")
     ModuleRootModificationUtil.addContentRoot(module, contentRoot)
-    projectModel.baseProjectDir.newVirtualFile("m/late.run.xml", sharedFileText().toByteArray())
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    projectDir.get().newVirtualFile("m/late.run.xml", sharedFileText().toByteArray())
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
 
-    val runManager = RunManager.getInstance(projectModel.project)
+    val runManager = RunManager.getInstance(projectFixture.get())
     val settings = runManager.allSettings.single()
     assertThat(settings.type).isSameAs(UnknownConfigurationType.getInstance())
     assertThat(settings.isStoredInArbitraryFileInProject).isTrue()
@@ -127,13 +131,13 @@ class RunManagerLateConfigurationTypeTest {
   /** The reload changes the id of the settings before it moves them to the new key, and a selection can come in this gap. */
   @Test
   fun `a configuration selected during the reload stays selected`() {
-    val contentRoot = projectModel.baseProjectDir.newVirtualDirectory("m")
-    val module = projectModel.createModule("m")
+    val contentRoot = projectDir.get().newVirtualDirectory("m")
+    val module = projectFixture.get().createModule("m")
     ModuleRootModificationUtil.addContentRoot(module, contentRoot)
-    projectModel.baseProjectDir.newVirtualFile("m/late.run.xml", sharedFileText().toByteArray())
-    IndexingTestUtil.waitUntilIndexesAreReady(projectModel.project)
+    projectDir.get().newVirtualFile("m/late.run.xml", sharedFileText().toByteArray())
+    IndexingTestUtil.waitUntilIndexesAreReady(projectFixture.get())
 
-    val runManager = RunManagerImpl.getInstanceImpl(projectModel.project)
+    val runManager = RunManagerImpl.getInstanceImpl(projectFixture.get())
     val settings = runManager.allSettings.single()
     var idInGap: String? = null
     readExternalHook = {
@@ -277,7 +281,7 @@ class RunManagerLateConfigurationTypeTest {
 
   private fun registerType(id: String = TYPE_ID): ConfigurationType {
     val type = LateConfigurationTypeForTest(id)
-    ConfigurationType.CONFIGURATION_TYPE_EP.point.registerExtension(type, projectModel.disposableRule.disposable)
+    ConfigurationType.CONFIGURATION_TYPE_EP.point.registerExtension(type, disposable.get())
     return type
   }
 

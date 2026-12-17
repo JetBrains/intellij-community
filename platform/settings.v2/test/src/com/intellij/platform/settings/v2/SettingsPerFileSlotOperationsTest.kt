@@ -3,7 +3,7 @@ package com.intellij.platform.settings.v2
 
 import com.intellij.openapi.application.readAction
 import com.intellij.platform.settings.v2.impl.providers.FileLayerService
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -82,6 +82,6 @@ class SettingsPerFileSlotOperationsTest {
     withTimeout(10.seconds) {
       while ((readConfigOrNull(dir) ?: "").trim() != expectedText) delay(10.milliseconds)
     }
-    UsefulTestCase.assertSameLinesWithFile(testResourcePath("$DIR/$expected"), readConfigOrNull(dir) ?: "")
+    PlatformTestUtil.assertSameLinesWithFile(testResourcePath("$DIR/$expected"), readConfigOrNull(dir) ?: "")
   }
 }

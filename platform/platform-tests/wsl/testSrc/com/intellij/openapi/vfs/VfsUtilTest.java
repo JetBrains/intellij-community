@@ -33,7 +33,6 @@ import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.common.BazelTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
-import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.concurrency.Semaphore;
 import com.intellij.util.concurrency.ThreadingAssertions;
@@ -44,9 +43,9 @@ import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -63,8 +62,9 @@ import java.util.jar.Manifest;
 import java.util.stream.Stream;
 
 import static com.intellij.openapi.util.io.IoTestUtil.assumeWindows;
-import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
 import static com.intellij.openapi.util.io.IoTestUtil.assumeWslPresence;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -77,7 +77,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @TestApplication
 public class VfsUtilTest {
-  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
+  private final TestFixture<Path> tempDir = tempPathFixture();
 
   private final TestFixture<Disposable> testRootDisposable = disposableFixture();
 
@@ -134,7 +134,7 @@ public class VfsUtilTest {
 
   @Test
   public void testFindFileByUrlIfCachedFindsCachedFile() {
-    var file = tempDir.newFileNio("file.txt");
+    var file = newTempFile("file.txt");
     var virtualFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(file);
     assertNotNull(virtualFile);
 
@@ -145,7 +145,7 @@ public class VfsUtilTest {
 
   @Test
   public void testFindFileByUrlIfCachedDoesNotFindUncachedFile() {
-    var file = tempDir.newFileNio("file.txt");
+    var file = newTempFile("file.txt");
     assertNull(VfsUtil.findFileByUrlIfCached(file.toUri().toString()));
   }
 
@@ -169,7 +169,7 @@ public class VfsUtilTest {
 
   @Test
   public void testFindChildWithTrailingSpace() {
-    var tempDir = this.tempDir.newDirectoryPath();
+    var tempDir = newTempDirectory();
     var vDir = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir);
     assertNotNull(vDir);
     assertTrue(vDir.isDirectory());
@@ -182,7 +182,7 @@ public class VfsUtilTest {
 
   @Test
   public void testDirAttributeRefreshes() throws IOException {
-    var file = tempDir.newFileNio("test");
+    var file = newTempFile("test");
     var vFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(file);
     assertNotNull(vFile);
     assertFalse(vFile.isDirectory());
@@ -202,7 +202,7 @@ public class VfsUtilTest {
 
   @Test
   public void testPresentableUrlSurvivesDeletion() throws IOException {
-    var file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.newFileNio("file.txt"));
+    var file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(newTempFile("file.txt"));
     assertNotNull(file);
     var url = file.getPresentableUrl();
     assertNotNull(url);
@@ -290,7 +290,7 @@ public class VfsUtilTest {
 
   @Test
   public void testFindRootWithDenormalizedPath() throws IOException {
-    var tempJar = tempDir.newFileNio("test.jar");
+    var tempJar = newTempFile("test.jar");
     try (var jar = new Compressor.Jar(tempJar)) { jar.addManifest(new Manifest()); }
     var jar = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempJar);
     assertNotNull(jar);
@@ -317,7 +317,7 @@ public class VfsUtilTest {
 
   @Test
   public void testNotCanonicallyNamedChild() throws IOException {
-    var tempDir = this.tempDir.newDirectoryPath();
+    var tempDir = newTempDirectory();
     Files.createFile(tempDir.resolve("libFiles"));
     Files.createFile(tempDir.resolve("CssInvalidElement"));
     Files.createFile(tempDir.resolve("extFiles"));
@@ -354,7 +354,7 @@ public class VfsUtilTest {
   private void doRenameAndRefreshTest(boolean full) throws IOException {
     ThreadingAssertions.assertBackgroundThread();
 
-    var testFile = tempDir.newFileNio("test/child.txt");
+    var testFile = newTempFile("test/child.txt");
     var parent = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(testFile.getParent());
     assertNotNull(parent);
     if (full) {
@@ -417,7 +417,7 @@ public class VfsUtilTest {
       assertFalse(ApplicationManager.getApplication().isReadAccessAllowed());
     });
 
-    final var temp = tempDir.newDirectoryPath();
+    final var temp = newTempDirectory();
     var vTemp = (VirtualDirectoryImpl)LocalFileSystem.getInstance().refreshAndFindFileByNioFile(temp);
     assertNotNull(vTemp);
     vTemp.getChildren(); //to force full dir refresh?!
@@ -440,10 +440,10 @@ public class VfsUtilTest {
   @Test
   public void asyncRefreshInModalProgressCompletesWithinIt() {
     EdtTestUtil.runInEdtAndWait(() -> {
-      var vTemp = (VirtualDirectoryImpl)LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.getRootPath());
+      var vTemp = (VirtualDirectoryImpl)LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir.get());
       assertThat(vTemp.getChildren()).isEmpty();
 
-      tempDir.newFileNio("x.txt");
+      newTempFile("x.txt");
 
       //noinspection UsagesOfObsoleteApi
       ProgressManager.getInstance().run(new Task.Modal(null, "", false) {
@@ -474,9 +474,9 @@ public class VfsUtilTest {
 
   private void checkNonModalThenModalRefresh(boolean waitForDiskRefreshCompletionBeforeStartingModality) throws IOException {
     EdtTestUtil.runInEdtAndWait(() -> {
-      var dir1 = tempDir.newDirectoryPath("dir1");
-      var dir2 = tempDir.newDirectoryPath("dir2");
-      var vDir = VfsUtil.findFile(tempDir.getRootPath(), true);
+      var dir1 = newTempDirectory("dir1");
+      var dir2 = newTempDirectory("dir2");
+      var vDir = VfsUtil.findFile(tempDir.get(), true);
       assertThat(Stream.of(vDir.getChildren()).map(VirtualFile::getName))
         .containsExactly(NioFiles.getFileName(dir1), NioFiles.getFileName(dir2));
       var vDir1 = vDir.getChildren()[0];
@@ -534,7 +534,7 @@ public class VfsUtilTest {
 
   @Test
   public void testVfsUtilCopyMustCopyBOMCorrectly() throws IOException {
-    var file = tempDir.newFileNio("test.txt");
+    var file = newTempFile("test.txt");
     var vFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(file);
     assertNotNull(vFile);
     assertFalse(vFile.isDirectory());
@@ -550,7 +550,7 @@ public class VfsUtilTest {
 
   @Test
   public void testVfsUtilCopyMustCopyBOMCorrectlyForFileUnderProjectRoot() throws IOException {
-    var dir1 = tempDir.newDirectoryPath("dir1");
+    var dir1 = newTempDirectory("dir1");
     var project = PlatformTestUtil.loadAndOpenProject(dir1, testRootDisposable.get());
     WriteAction.runAndWait(() -> {
       var root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir1);
@@ -572,7 +572,7 @@ public class VfsUtilTest {
 
   @Test
   public void testVfsUtilCopyMustCopyBOMLessFileCorrectlyWhenEncodingProjectManagerBOMForNewFilesOptionIsSetToTrue() throws IOException {
-    var dir1 = tempDir.newDirectoryPath("dir1");
+    var dir1 = newTempDirectory("dir1");
     var project = PlatformTestUtil.loadAndOpenProject(dir1, testRootDisposable.get());
     WriteAction.runAndWait(() -> {
       ((EncodingProjectManagerImpl)EncodingProjectManager.getInstance(project))
@@ -600,10 +600,10 @@ public class VfsUtilTest {
     assumeWslPresence();
     assumeTrue(SuperUserStatus.isSuperUser(), "'fsutil.exe' needs elevated privileges to work");
 
-    var dir = tempDir.getRootPath().resolve("dir");
+    var dir = tempDir.get().resolve("dir");
     var file = dir.resolve("child.txt");
     assertFalse(Files.exists(file));
-    assertEquals(FileAttributes.CaseSensitivity.INSENSITIVE, FileSystemUtil.readParentCaseSensitivity(tempDir.getRootPath()), tempDir.getRootPath().toString());
+    assertEquals(FileAttributes.CaseSensitivity.INSENSITIVE, FileSystemUtil.readParentCaseSensitivity(tempDir.get()), tempDir.get().toString());
 
     Files.createDirectories(dir);
 
@@ -648,7 +648,7 @@ public class VfsUtilTest {
 
   @Test
   public void testGetPathForVFileCreateEventForJarReturnsNormalizedPathSeparators() throws IOException {
-    var jarFile = tempDir.newFileNio("test.jar");
+    var jarFile = newTempFile("test.jar");
     try (var jar = new Compressor.Jar(jarFile)) { jar.addManifest(new Manifest()); }
     assertNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(jarFile));
     var jarRoot = VirtualFileManager.getInstance().findFileByUrl("jar://" + jarFile.toString().replace('\\', '/') + "!/");
@@ -656,5 +656,34 @@ public class VfsUtilTest {
 
     var event = new VFileCreateEvent(this, jarRoot, "x.txt", false, null, null, null);
     assertEquals(jarFile.toString().replace('\\', '/') + "!/x.txt", event.getPath());
+  }
+
+  private @NotNull Path newTempFile(@NotNull String relativePath) {
+    try {
+      var file = tempDir.get().resolve(relativePath);
+      Files.createDirectories(file.getParent());
+      return Files.createFile(file);
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private @NotNull Path newTempDirectory(@NotNull String relativePath) {
+    try {
+      return Files.createDirectories(tempDir.get().resolve(relativePath));
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private @NotNull Path newTempDirectory() {
+    try {
+      return Files.createTempDirectory(tempDir.get(), "dir");
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 }

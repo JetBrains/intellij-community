@@ -6,27 +6,27 @@ import com.intellij.platform.runtime.repository.RuntimeModuleId.raw
 import com.intellij.platform.runtime.repository.serialization.RawRuntimeModuleDescriptor.create
 import com.intellij.platform.runtime.repository.serialization.RuntimeModuleRepositorySerialization
 import com.intellij.project.IntelliJProjectConfiguration.Companion.getLocalMavenRepo
-import com.intellij.testFramework.rules.TempDirectoryExtension
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
-import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
 import org.junitpioneer.jupiter.cartesian.CartesianTest
 import java.nio.file.Path
 import kotlin.io.path.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
 
 class RepositoryTest {
-  @JvmField
-  @RegisterExtension
-  val tempDirectory = TempDirectoryExtension()
+  @TempDir
+  lateinit var tempDirectory: Path
 
   @Test
   fun `resolved dependencies`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("ij.foo", emptyList(), emptyList()),
       createModuleDescriptor("ij.bar", emptyList(), listOf("ij.foo")),
     )
@@ -49,7 +49,7 @@ class RepositoryTest {
   @Test
   fun `unresolved dependency`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("ij.foo", emptyList(), emptyList()),
       createModuleDescriptor("ij.bar", emptyList(), listOf("ij.foo", "unresolved")),
       createModuleDescriptor("ij.baz", emptyList(), listOf("ij.bar")),
@@ -69,7 +69,7 @@ class RepositoryTest {
   @Test
   fun `circular dependency`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("ij.foo", emptyList(), listOf("ij.bar")),
       createModuleDescriptor("ij.bar", emptyList(), listOf("ij.foo")),
       createModuleDescriptor("ij.baz", emptyList(), listOf("ij.bar")),
@@ -85,44 +85,44 @@ class RepositoryTest {
   @Test
   fun `relative path`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("ij.foo", listOf("foo.jar"), emptyList()),
       createModuleDescriptor("ij.bar", listOf("../bar/bar.jar"), emptyList()),
     )
     val foo = repository.getModule(moduleId("ij.foo"))
-    assertEquals(listOf(tempDirectory.rootPath.resolve("foo.jar")), foo.resourceRootPaths)
+    assertEquals(listOf(tempDirectory.resolve("foo.jar")), foo.resourceRootPaths)
     val bar = repository.getModule(moduleId("ij.bar"))
-    assertEquals(listOf(tempDirectory.rootPath.parent.resolve("bar/bar.jar")), bar.resourceRootPaths)
+    assertEquals(listOf(tempDirectory.parent.resolve("bar/bar.jar")), bar.resourceRootPaths)
   }
   
   @Test
   fun `compute resource paths without resolving`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("ij.foo", listOf("foo.jar"), listOf("unresolved")),
     )
-    assertEquals(listOf(tempDirectory.rootPath.resolve("foo.jar")), 
+    assertEquals(listOf(tempDirectory.resolve("foo.jar")), 
                  repository.findModuleHeader(moduleId("ij.foo"))!!.ownClasspath)
   }
 
   @Test
   fun `resource path macros`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("ij.foo", listOf($$"$PROJECT_DIR$/foo.jar"), emptyList()),
       createModuleDescriptor("ij.bar", listOf("${getLocalMavenRepo()}/bar/bar.jar"), emptyList()),
     )
     
     //ensure that tempDirectory will be treated as the project root if 'idea.home.path' isn't specified explicitly
-    tempDirectory.newFile("intellij.idea.community.main.iml")
-    tempDirectory.newDirectory(".idea")
+    tempDirectory.resolve("intellij.idea.community.main.iml").createFile()
+    tempDirectory.resolve(".idea").createDirectories()
     
     val foo = repository.getModule(moduleId("ij.foo"))
     val fooJarPath = foo.resourceRootPaths.single()
     //$PROJECT_DIR macro may be resolved differently depending on whether 'idea.home.path' property is specified or not 
     val possibleExpectedPaths = setOf(
       Path(PathManager.getHomePath(), "foo.jar"), 
-      tempDirectory.rootPath.resolve("foo.jar")
+      tempDirectory.resolve("foo.jar")
     )
     assertTrue(fooJarPath in possibleExpectedPaths, "$fooJarPath is not in $possibleExpectedPaths")
     
@@ -139,7 +139,7 @@ class RepositoryTest {
     )
     for (path in incorrectPaths) {
       val repository = createRepository(
-        tempDirectory.rootPath,
+        tempDirectory,
         createModuleDescriptor("ij.foo", listOf(path), emptyList())
       )
       val module = repository.getModule(moduleId("ij.foo"))
@@ -150,14 +150,14 @@ class RepositoryTest {
   @Test
   fun `module classpath`() {
     val repository = createRepository(
-      tempDirectory.rootPath,
+      tempDirectory,
       createModuleDescriptor("ij.foo", listOf("foo.jar"), emptyList()),
       createModuleDescriptor("ij.bar", listOf("bar.jar"), listOf("ij.foo")),
       createModuleDescriptor("ij.baz", listOf("baz.jar"), listOf("ij.foo")),
       createModuleDescriptor("ij.main", emptyList(), listOf("ij.bar", "ij.baz")),
     )
     val classpath = repository.computeModuleClasspath(moduleId("ij.main"))
-    assertEquals(listOf("bar.jar", "foo.jar", "baz.jar").map { tempDirectory.rootPath.resolve(it) }, classpath)
+    assertEquals(listOf("bar.jar", "foo.jar", "baz.jar").map { tempDirectory.resolve(it) }, classpath)
   }
 
   @CartesianTest(name = "stored bootstrap module = {0}, loadFromCompact = {1}")
@@ -171,7 +171,7 @@ class RepositoryTest {
       create(raw("ij.bar", RuntimeModuleId.LEGACY_JPS_MODULE_NAMESPACE_SUFFIX), listOf("bar.jar"),
       listOf(fooId)),
     )
-    val basePath = tempDirectory.rootPath
+    val basePath = tempDirectory
     val bootstrapModuleName = storedBootstrapModule.takeIf { it.isNotEmpty() }
     val filePath: Path
     if (loadFromCompact) {

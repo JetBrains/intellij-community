@@ -5,7 +5,7 @@ import com.intellij.openapi.application.PathManager
 import com.intellij.platform.settings.v2.SettingsSlotOperationsTest.Companion.DIR
 import com.intellij.platform.settings.v2.impl.providers.AppLayerService
 import com.intellij.platform.settings.v2.impl.providers.ProjectLayerService
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.delay
@@ -132,7 +132,7 @@ class SettingsSlotOperationsTest {
     withTimeout(10.seconds) {
       while (!Files.exists(configPath) || Files.readString(configPath).trim() != expectedText) delay(10.milliseconds)
     }
-    UsefulTestCase.assertSameLinesWithFile(testResourcePath("$DIR/$expected"), Files.readString(configPath))
+    PlatformTestUtil.assertSameLinesWithFile(testResourcePath("$DIR/$expected"), Files.readString(configPath))
   }
 
   /** Loads the seeded config into the layer of [context]. The vault asks every provider again. */
