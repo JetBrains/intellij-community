@@ -41,6 +41,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
+@Suppress("UnresolvedPluginConfigReference")
 @TestApplication
 internal class KeymapTakeShortcutTest {
   @Test
