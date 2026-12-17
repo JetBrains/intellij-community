@@ -35,12 +35,16 @@ public class ExtendibleMapFactory implements StorageFactory<ExtendibleHashMap> {
    */
   private final boolean cleanFileIfIncompatible;
 
+  /** Base {@link MMappedFileStorageFactory}: this factory then overrides only the params it needs (e.g. page size) */
+  private final @NotNull MMappedFileStorageFactory mmappedStorageDefaults;
+
 
   private ExtendibleMapFactory(int pageSize,
                                int segmentSize,
                                @NotNull NotClosedProperlyAction notClosedProperlyAction,
                                boolean eagerlyCheckFileCompatibility,
-                               boolean cleanFileIfIncompatible) {
+                               boolean cleanFileIfIncompatible,
+                               @NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
     if (Integer.bitCount(segmentSize) != 1) {
       throw new IllegalArgumentException("segmentSize(=" + segmentSize + ") must be power of 2");
     }
@@ -55,6 +59,7 @@ public class ExtendibleMapFactory implements StorageFactory<ExtendibleHashMap> {
     this.notClosedProperlyAction = notClosedProperlyAction;
     this.eagerlyCheckFileCompatibility = eagerlyCheckFileCompatibility;
     this.cleanFileIfIncompatible = cleanFileIfIncompatible;
+    this.mmappedStorageDefaults = mmappedStorageDefaults;
   }
 
   public static ExtendibleMapFactory mediumSize() {
@@ -64,7 +69,8 @@ public class ExtendibleMapFactory implements StorageFactory<ExtendibleHashMap> {
       ExtendibleHashMap.DEFAULT_SEGMENT_SIZE,
       IGNORE_AND_HOPE_FOR_THE_BEST,
       /*eagerlyCheckFileCompatibility: */ true,
-      /*cleanFileIfIncompatible:       */ false
+      /*cleanFileIfIncompatible:       */ false,
+      MMappedFileStorageFactory.withDefaults()
     );
   }
 
@@ -77,34 +83,47 @@ public class ExtendibleMapFactory implements StorageFactory<ExtendibleHashMap> {
       segmentSize,
       IGNORE_AND_HOPE_FOR_THE_BEST,
       /*eagerlyCheckFileCompatibility: */ true,
-      /*cleanFileIfIncompatible:       */ false
+      /*cleanFileIfIncompatible:       */ false,
+      MMappedFileStorageFactory.withDefaults()
     );
   }
 
   public ExtendibleMapFactory pageSize(int pageSize) {
-    return new ExtendibleMapFactory(pageSize, segmentSize, notClosedProperlyAction, eagerlyCheckFileCompatibility, cleanFileIfIncompatible);
+    return new ExtendibleMapFactory(pageSize, segmentSize, notClosedProperlyAction, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+                                    mmappedStorageDefaults);
   }
 
   public ExtendibleMapFactory segmentSize(int segmentSize) {
-    return new ExtendibleMapFactory(pageSize, segmentSize, notClosedProperlyAction, eagerlyCheckFileCompatibility, cleanFileIfIncompatible);
+    return new ExtendibleMapFactory(pageSize, segmentSize, notClosedProperlyAction, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+                                    mmappedStorageDefaults);
   }
 
   public ExtendibleMapFactory ifNotClosedProperly(@NotNull NotClosedProperlyAction action) {
-    return new ExtendibleMapFactory(pageSize, segmentSize, action, eagerlyCheckFileCompatibility, cleanFileIfIncompatible);
+    return new ExtendibleMapFactory(pageSize, segmentSize, action, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+                                    mmappedStorageDefaults);
   }
 
   public ExtendibleMapFactory cleanIfFileIncompatible() {
     return new ExtendibleMapFactory(
       pageSize, segmentSize, notClosedProperlyAction,
-      /*eagerlyCheckFileCompatibility: */true, /*cleanFileIfIncompatible: */true
+      /*eagerlyCheckFileCompatibility: */true, /*cleanFileIfIncompatible: */true,
+      mmappedStorageDefaults
     );
   }
 
   public ExtendibleMapFactory failIfFileIncompatible() {
     return new ExtendibleMapFactory(
       pageSize, segmentSize, notClosedProperlyAction,
-      /*eagerlyCheckFileCompatibility: */true, /*cleanFileIfIncompatible: */false
+      /*eagerlyCheckFileCompatibility: */true, /*cleanFileIfIncompatible: */false,
+      mmappedStorageDefaults
     );
+  }
+
+  /// Sets the base [MMappedFileStorageFactory] for the underlying storage (e.g., to configure its page region allocator).
+  /// This factory then overrides only the params it needs (e.g. page size)
+  public ExtendibleMapFactory mmappedStorageDefaults(@NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
+    return new ExtendibleMapFactory(pageSize, segmentSize, notClosedProperlyAction, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+                                    mmappedStorageDefaults);
   }
 
 
@@ -121,7 +140,7 @@ public class ExtendibleMapFactory implements StorageFactory<ExtendibleHashMap> {
       }
     }
 
-    MMappedFileStorageFactory mappedStorageFactory = MMappedFileStorageFactory.withDefaults()
+    MMappedFileStorageFactory mappedStorageFactory = mmappedStorageDefaults
       .pageSize(pageSize);
     try {
       return mappedStorageFactory.wrapStorageSafely(

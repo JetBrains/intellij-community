@@ -377,14 +377,18 @@ public final class CircularBytesBufferOverMMappedFileLocked
   public static final class Factory implements StorageFactory<CircularBytesBufferOverMMappedFileLocked> {
     private final int requestedCapacity;
     private final boolean cleanFileIfIncompatible;
+    /** Base {@link MMappedFileStorageFactory}: this factory then overrides only the params it needs (e.g. page size) */
+    private final @NotNull MMappedFileStorageFactory mmappedStorageDefaults;
 
     private Factory(int requestedCapacity,
-                    boolean cleanFileIfIncompatible) {
+                    boolean cleanFileIfIncompatible,
+                    @NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
       if (requestedCapacity <= 0) {
         throw new IllegalArgumentException("requestedCapacity(=" + requestedCapacity + ") must be positive");
       }
       this.requestedCapacity = requestedCapacity;
       this.cleanFileIfIncompatible = cleanFileIfIncompatible;
+      this.mmappedStorageDefaults = mmappedStorageDefaults;
     }
 
     @Override
@@ -412,7 +416,7 @@ public final class CircularBytesBufferOverMMappedFileLocked
         }
       }
 
-      return MMappedFileStorageFactory.withDefaults()
+      return mmappedStorageDefaults
         .pageSize(pageSize)
         .compose(mappedFileStorage -> new CircularBytesBufferOverMMappedFileLocked(mappedFileStorage))
         .open(storagePath);
@@ -420,7 +424,13 @@ public final class CircularBytesBufferOverMMappedFileLocked
 
     @SuppressWarnings("unused")
     public Factory cleanIfFileIncompatible() {
-      return new Factory(requestedCapacity, true);
+      return new Factory(requestedCapacity, true, mmappedStorageDefaults);
+    }
+
+    /// Sets the base [MMappedFileStorageFactory] for the underlying storage (e.g., to configure its page region allocator).
+    /// This factory then overrides only the params it needs (e.g. page size)
+    public Factory mmappedStorageDefaults(@NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
+      return new Factory(requestedCapacity, cleanFileIfIncompatible, mmappedStorageDefaults);
     }
 
     /**
@@ -431,13 +441,13 @@ public final class CircularBytesBufferOverMMappedFileLocked
       if (capacity <= 0) {
         throw new IllegalArgumentException("capacity(=" + capacity + ") must be positive");
       }
-      return new Factory(capacity, false);
+      return new Factory(capacity, false, MMappedFileStorageFactory.withDefaults());
     }
 
     /** Configures the capacity such that on-disk file size is <= maxFileSize */
     public static Factory withFileSizeNoMoreThan(int maxFileSize) {
       int capacity = capacityByMaxFileSize(maxFileSize);
-      return new Factory(capacity, false);
+      return new Factory(capacity, false, MMappedFileStorageFactory.withDefaults());
     }
 
     /** @return max capacity for the buffer such that the file on disk will be <= maxFileSize */

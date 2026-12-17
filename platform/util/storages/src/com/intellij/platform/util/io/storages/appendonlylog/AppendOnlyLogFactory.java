@@ -50,6 +50,9 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
    */
   private final boolean cleanFileIfIncompatible;
 
+  /** Base {@link MMappedFileStorageFactory}: this factory then overrides only the params it needs */
+  private final @NotNull MMappedFileStorageFactory mmappedStorageDefaults;
+
 
   private AppendOnlyLogFactory(int magicWord,
                                int pageSize,
@@ -58,7 +61,8 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
                                int expectedDataVersion,
                                boolean failInsteadOfRecovery,
                                boolean eagerlyCheckFileCompatibility,
-                               boolean cleanFileIfIncompatible) {
+                               boolean cleanFileIfIncompatible,
+                               @NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
     this.pageSize = pageSize;
     this.magicWord = magicWord;
     this.fsyncOnFlush = fsyncOnFlush;
@@ -67,6 +71,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
     this.eagerlyCheckFileCompatibility = eagerlyCheckFileCompatibility;
     this.failInsteadOfRecovery = failInsteadOfRecovery;
     this.cleanFileIfIncompatible = cleanFileIfIncompatible;
+    this.mmappedStorageDefaults = mmappedStorageDefaults;
   }
 
   public static AppendOnlyLogFactory withDefaults() {
@@ -76,7 +81,8 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
       /* ensureDataVersion:         */ false, 0,
       /* failInsteadOfRecovery:     */ false,
       /* eagerlyCheckCompatibility: */ true,
-      /* cleanIncompatibleFiles:    */ false
+      /* cleanIncompatibleFiles:    */ false,
+      MMappedFileStorageFactory.withDefaults()
     );
   }
 
@@ -85,7 +91,8 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
       magicWord, pageSize,
       fsyncOnFlush,
       ensureDataVersion, expectedDataVersion,
-      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible
+      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+      mmappedStorageDefaults
     );
   }
 
@@ -93,7 +100,8 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
     return new AppendOnlyLogFactory(
       magicWord, pageSize, newFsyncOnFlush,
       ensureDataVersion, expectedDataVersion,
-      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible
+      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+      mmappedStorageDefaults
     );
   }
 
@@ -103,7 +111,8 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
       magicWord, pageSize,
       fsyncOnFlush,
       ensureDataVersion, expectedDataVersion,
-      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible
+      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+      mmappedStorageDefaults
     );
   }
 
@@ -112,7 +121,8 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
       magicWord, pageSize,
       fsyncOnFlush,
       /*ensureDataVersion: */ true, expectedDataVersion,
-      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible
+      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+      mmappedStorageDefaults
     );
   }
 
@@ -121,7 +131,8 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
       magicWord, pageSize,
       fsyncOnFlush,
       /*ensureDataVersion: */ false, /*expectedDataVersion: */ 0,
-      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible
+      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+      mmappedStorageDefaults
     );
   }
 
@@ -131,14 +142,16 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
       magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion,
       /* dontRecoverFailInstead: */ true,
       eagerlyCheckFileCompatibility,
-      cleanFileIfIncompatible
+      cleanFileIfIncompatible,
+      mmappedStorageDefaults
     );
   }
 
   public AppendOnlyLogFactory checkIfFileCompatibleEagerly(boolean eagerlyCheckCompatibility) {
     return new AppendOnlyLogFactory(
       magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion, failInsteadOfRecovery, eagerlyCheckCompatibility,
-      cleanFileIfIncompatible
+      cleanFileIfIncompatible,
+      mmappedStorageDefaults
     );
   }
 
@@ -146,7 +159,8 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
     return new AppendOnlyLogFactory(
       magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion, failInsteadOfRecovery,
       /* eagerlyCheckFileCompatibility: */ true,
-      /* cleanFileIfIncompatible:       */ true
+      /* cleanFileIfIncompatible:       */ true,
+      mmappedStorageDefaults
     );
   }
 
@@ -154,7 +168,19 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
     return new AppendOnlyLogFactory(
       magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion, failInsteadOfRecovery,
       /* eagerlyCheckFileCompatibility: */ true,
-      /* cleanFileIfIncompatible:       */ false
+      /* cleanFileIfIncompatible:       */ false,
+      mmappedStorageDefaults
+    );
+  }
+
+
+  /// Sets the base [MMappedFileStorageFactory] for the underlying storage (e.g., to configure its page region allocator).
+  /// This factory then overrides only the params it needs (e.g. page size, fsync).
+  public AppendOnlyLogFactory mmappedStorageDefaults(@NotNull MMappedFileStorageFactory mmappedStorageDefaults) {
+    return new AppendOnlyLogFactory(
+      magicWord, pageSize, fsyncOnFlush, ensureDataVersion, expectedDataVersion,
+      failInsteadOfRecovery, eagerlyCheckFileCompatibility, cleanFileIfIncompatible,
+      mmappedStorageDefaults
     );
   }
 
@@ -193,7 +219,7 @@ public class AppendOnlyLogFactory implements StorageFactory<AppendOnlyLogOverMMa
       }
     }
 
-    MMappedFileStorageFactory mappedFileStorageFactory = MMappedFileStorageFactory.withDefaults()
+    MMappedFileStorageFactory mappedFileStorageFactory = mmappedStorageDefaults
       .pageSize(pageSize)
       .fsyncOnFlush(fsyncOnFlush);
     return mappedFileStorageFactory.wrapStorageSafely(

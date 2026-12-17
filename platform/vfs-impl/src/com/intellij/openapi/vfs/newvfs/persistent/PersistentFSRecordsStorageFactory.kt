@@ -17,10 +17,20 @@ abstract class PersistentFSRecordsStorageFactory(val id: Int) : StorageFactory<P
 
   /** Currently the default impl */
   data class OverMMappedFile(val pageSize: Int = PersistentFSRecordsOverMMappedFile.DEFAULT_MAPPED_CHUNK_SIZE,
-                             val acquireStorageOwnership: Boolean = true)
+                             val acquireStorageOwnership: Boolean = true,
+                             /** Base [MMappedFileStorageFactory]: this factory sets its own params on top of it */
+                             val mmappedStorageDefaults: MMappedFileStorageFactory = MMappedFileStorageFactory.withDefaults())
     : PersistentFSRecordsStorageFactory(id = 0) {
 
-    override fun open(storagePath: Path): PersistentFSRecordsOverMMappedFile = MMappedFileStorageFactory.withDefaults()
+    /**
+     * Sets the base [MMappedFileStorageFactory] for the underlying storage (e.g., to configure its page region allocator).
+     * This factory then overrides only the params it needs (e.g. page size)
+     */
+    fun mmappedStorageDefaults(mmappedStorageDefaults: MMappedFileStorageFactory): OverMMappedFile =
+      copy(mmappedStorageDefaults = mmappedStorageDefaults)
+
+    override fun open(storagePath: Path): PersistentFSRecordsOverMMappedFile =
+      mmappedStorageDefaults
       .pageSize(pageSize)
       .wrapStorageSafely<PersistentFSRecordsOverMMappedFile, IOException>(storagePath) { mappedFileStorage ->
         val recordsStorage = PersistentFSRecordsOverMMappedFile(mappedFileStorage)

@@ -12,6 +12,7 @@ import com.intellij.platform.util.io.storages.appendonlylog.AppendOnlyLogFactory
 import com.intellij.platform.util.io.storages.appendonlylog.AppendOnlyLogOverMMappedFile;
 import com.intellij.platform.util.io.storages.intmultimaps.extendiblehashmap.ExtendibleHashMap;
 import com.intellij.platform.util.io.storages.intmultimaps.extendiblehashmap.ExtendibleMapFactory;
+import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorageFactory;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.hash.ContentHashEnumerator;
 import com.intellij.util.io.CorruptedException;
@@ -143,6 +144,16 @@ public class VFSContentStorageOverMMappedFile implements VFSContentStorage, Unma
   public VFSContentStorageOverMMappedFile(@NotNull Path storagePath,
                                           int pageSize,
                                           @NotNull CompressingAlgo compressingAlgo) throws IOException {
+    this(storagePath, pageSize, compressingAlgo, MMappedFileStorageFactory.withDefaults());
+  }
+
+  /// @param mmappedStorageDefaults the base [MMappedFileStorageFactory] for both underlying storages (content log and hash map),
+  ///                               this class then overrides only the params it needs (e.g. page size)
+  public VFSContentStorageOverMMappedFile(@NotNull Path storagePath,
+                                          int pageSize,
+                                          @NotNull CompressingAlgo compressingAlgo,
+                                          @NotNull MMappedFileStorageFactory mmappedStorageDefaults)
+    throws IOException {
     this.storagePath = storagePath;
     this.compressingAlgo = compressingAlgo;
 
@@ -156,6 +167,7 @@ public class VFSContentStorageOverMMappedFile implements VFSContentStorage, Unma
         .pageSize(pageSize)
         .failIfFileIncompatible()
         .failIfDataFormatVersionNotMatch(storageFormatVersion)
+        .mmappedStorageDefaults(mmappedStorageDefaults)
         .open(storagePath);
 
       Path mapPath = storagePath.resolveSibling(storagePath.getFileName().toString() + ".hashToId");
@@ -170,6 +182,7 @@ public class VFSContentStorageOverMMappedFile implements VFSContentStorage, Unma
       hashToContentRecordIdMap = ExtendibleMapFactory.mediumSize()
         .ifNotClosedProperly(DROP_AND_CREATE_EMPTY_MAP)
         .cleanIfFileIncompatible()
+        .mmappedStorageDefaults(mmappedStorageDefaults)
         .open(mapPath);
 
       if (hashToContentRecordIdMap.isEmpty() && !contentStorage.isEmpty()) {

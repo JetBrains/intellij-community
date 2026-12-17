@@ -43,9 +43,7 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
 
   /**
    * What to do if fileSize is not page-aligned (i.e. fileSize != N*pageSize), and there is no marker of unfinished
-   * file expansion?
-   * true: expand (and fill with zeroes) the file, so it is page-aligned (fileSize=N * pageSize)
-   * false: throw exception
+   * file expansion? Expand/throw exception/clear the file...
    * Useful mostly useful for something like backward compatibility: e.g. increase pageSize is a safe change for many
    * storages -- there is no migration needed, except to align the file size to the new pageSize.
    */
@@ -54,6 +52,7 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
   /** If directories along the path to the file do not exist yet -- create them */
   private final boolean createParentDirectoriesIfNotExist;
 
+  /// How to expand a new region of file before mmap it
   private final FileRegionAllocatorFactory pageRegionAllocator;
 
   private MMappedFileStorageFactory(int pageSize,
