@@ -52,6 +52,7 @@ import com.intellij.terminal.frontend.view.impl.dnd.TerminalViewDropHandler
 import com.intellij.terminal.frontend.view.inlineCompletion.TerminalInlineCompletionController
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAhead
 import com.intellij.terminal.frontend.view.typeahead.TerminalTypeAheadOutputModelControllerV2
+import com.intellij.terminal.frontend.view.typeahead.v3.PrimaryBufferTypeAheadHandler
 import com.intellij.terminal.frontend.view.typeahead.v3.TerminalTypeAheadOutputModelControllerV3
 import com.intellij.terminal.refreshVfsOnFocusChange
 import com.intellij.ui.components.JBLayeredPane
@@ -566,7 +567,13 @@ class TerminalViewImpl(
     coroutineScope: CoroutineScope,
   ): TerminalOutputModelController {
     return if (RegistryManager.getInstance().get("terminal.type.ahead.v3").asBoolean()) {
-      TerminalTypeAheadOutputModelControllerV3(project, outputModel, coroutineScope)
+      TerminalTypeAheadOutputModelControllerV3(
+        project,
+        outputModel,
+        coroutineScope,
+        handler = PrimaryBufferTypeAheadHandler(),
+        terminalWidth = { outputEditor.calculateTerminalSize()?.columns ?: 0 },
+      )
     }
     else if (IdeProductMode.isMonolith) {
       TerminalOutputModelControllerImpl(project, outputModel)

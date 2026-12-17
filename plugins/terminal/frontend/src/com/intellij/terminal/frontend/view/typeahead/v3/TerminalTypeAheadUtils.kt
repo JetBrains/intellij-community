@@ -1,13 +1,45 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.view.typeahead.v3
 
+import com.intellij.terminal.frontend.view.typeahead.TerminalLogicalPosition
 import org.jetbrains.plugins.terminal.block.output.TextStyleAdapter
 import org.jetbrains.plugins.terminal.session.impl.StyleRange
 import org.jetbrains.plugins.terminal.session.impl.TerminalContentUpdatedEvent
 import org.jetbrains.plugins.terminal.session.impl.dto.Osc8HyperlinkDto
 import org.jetbrains.plugins.terminal.session.impl.dto.StyleRangeDto
+import org.jetbrains.plugins.terminal.view.TerminalLineIndex
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
+
+/** Prepares a local replacement. The caller applies it before the source model changes. */
+internal fun prepareTypeAheadModelUpdate(
+  prediction: TerminalTypeAheadPrediction,
+  model: TerminalOutputModel,
+  rightBorder: Int?,
+): TerminalTypeAheadModelUpdate {
+  val lineIndex = TerminalLineIndex.of(prediction.startPosition.lineIndex)
+  val lineStart = model.getStartOfLine(lineIndex)
+  val lineEnd = model.getEndOfLine(lineIndex)
+  val hasLineBreak = prediction.text.endsWith('\n')
+  val replaceOffset = lineStart + prediction.startPosition.columnIndex.toLong()
+  val replaceEndOffset = if (rightBorder != null) {
+    (lineStart + rightBorder.toLong()).coerceAtMost(lineEnd)
+  }
+  else if (hasLineBreak && lineIndex < model.lastLineIndex) {
+    model.getStartOfLine(lineIndex + 1)
+  }
+  else {
+    lineEnd
+  }
+  val textLength = prediction.text.length - if (hasLineBreak) 1 else 0
+  return TerminalTypeAheadModelUpdate(
+    offset = replaceOffset,
+    length = (replaceEndOffset - replaceOffset).toInt(),
+    text = prediction.text,
+    styles = model.getStylesInRange(replaceOffset, minOf(replaceEndOffset, lineEnd, replaceOffset + textLength.toLong())),
+    cursorPosition = if (hasLineBreak) TerminalLogicalPosition(prediction.startPosition.lineIndex + 1, 0) else prediction.cursorPosition,
+  )
+}
 
 /** Clips existing styles to the range and returns offsets relative to [startOffset]. */
 internal fun TerminalOutputModel.getStylesInRange(startOffset: TerminalOffset, endOffset: TerminalOffset): List<StyleRange> {

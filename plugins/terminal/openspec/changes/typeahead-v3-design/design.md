@@ -12,10 +12,8 @@ This document records the accepted architecture, its reasons, its alternatives, 
 It separates implemented behavior from intended behavior that still needs integration.
 It introduces no new runtime behavior.
 
-The Terminal OpenSpec configuration and its documentation gate are absent from this checkout.
-This file is a design document, not a validated OpenSpec change bundle.
-The topic metadata and links to formal requirements remain pending until the Terminal root is available.
-The decision identifiers below can remain stable when that integration happens.
+This document describes the prototype without introducing a formal typeahead capability spec.
+The Terminal OpenSpec root and documentation gate validate its change metadata.
 
 ### Problem
 
@@ -66,10 +64,12 @@ A visual wrap does not by itself create a new logical line or a new epoch.
 | Owner | Responsibility | Activation |
 | --- | --- | --- |
 | `TerminalKeyEventsHandlerImpl` | Classify supported input and notify typeahead while forwarding real input. | Installed for the primary editor. |
-| `TerminalTypeAheadOperations` | Calculate one candidate state from one operation. | Called by the V3 controller. |
+| `TerminalTypeAheadOperations` | Calculate one candidate state from one operation. | Called by the buffer handlers. |
 | `TerminalTypeAheadPrediction` | Carry text, positions, an identifier, and an epoch number. | Used by the operation layer and queue. |
-| `TerminalTypeAheadOutputModelControllerV3` | Own the queue, trust, boundaries, real state, rendering, confirmation, and rollback. | Selected by `terminal.type.ahead.v3`. |
-| `TerminalTypeAheadUtils` | Transform event text and relocate style and hyperlink ranges. | Called by the controller. |
+| `TerminalTypeAheadOutputModelControllerV3` | Own the queue, trust, real state, document writes, confirmation, and rollback. | Selected by `terminal.type.ahead.v3`. |
+| `PrimaryBufferTypeAheadHandler` | Own real and predicted editable ends, select operations, and prepare model updates. | Supplied by the primary view. |
+| `AlternateBufferTypeAheadHandler` | Own the hard border, calculate bounded operations, and prepare model updates. | Implemented without alternate editor activation. |
+| `TerminalTypeAheadUtils` | Prepare replacements and transform event text, styles, and hyperlinks. | Called by the controller and handlers. |
 | `MutableTerminalOutputModel` | Store the document, cursor, styles, and hyperlinks shown by the editor. | Existing terminal model. |
 | `TerminalViewImpl` | Select the controller and connect it to the editor. | At creation of a terminal view. |
 
@@ -78,8 +78,11 @@ flowchart LR
   K[Input] --> I[Existing terminal input path]
   I --> T[Terminal and foreground application]
   K --> C[V3 controller]
-  C --> O[Operation calculation]
-  O --> Q[Flat prediction queue]
+  C --> H[Buffer handler]
+  H --> O[Operation calculation]
+  O --> H
+  H --> C
+  C --> Q[Flat prediction queue]
   Q --> C
   T --> R[Real output events]
   R --> C
@@ -163,9 +166,12 @@ Storing a separate typing-area object for each epoch retains information beyond 
 
 ### D4: Keep one editable end offset in the primary buffer
 
-**Choice.** The controller keeps an editable end offset for predicted state.
-The saved real state keeps the authoritative estimate needed for rollback.
+**Choice.** The primary handler keeps separate editable end offsets for real and predicted state.
+Real observations update the real estimate without advancing the speculative estimate twice.
 The estimate starts at the cursor when no earlier estimate exists.
+Region initialization starts with the first eligible input.
+Reinitialization reuses the real estimate when the line, real text, and cursor match the last observation.
+The controller retains same-line observations after rollback until the region disappears or the cursor leaves it.
 
 For real growth, the estimate uses the smaller of text growth and forward cursor movement.
 The cursor provides a lower bound for the estimate.
@@ -295,7 +301,7 @@ The retained text describes the old line.
 The stored cursor remains on that line before the transition.
 The controller decides whether the newline reaches the queue and visible model.
 
-For primary Enter, the controller appends a newline to the line state.
+For primary Enter, the primary handler appends a newline to the line state.
 Primary visual wrapping remains the document renderer's responsibility.
 For alternate overflow, the operation truncates the result at the hard border.
 It marks a transition only when the predicted cursor reaches that border.
@@ -316,7 +322,7 @@ Moving the operation cursor to the next line would require reversing that move w
 ### D11: End the epoch at a transition and wait before predicting another line
 
 **Choice.** A transition candidate belongs to the epoch of the line it ends.
-The controller then advances the active epoch and clears the editable end estimate.
+The controller then advances the active epoch. The primary handler clears its predicted editable end for Enter.
 It suspends further prediction while waiting for real output.
 
 In the primary buffer, the queued candidate retains the newline.
@@ -353,8 +359,9 @@ Stopping terminal input would change application behavior and is outside typeahe
 ### D13: Save the real tracked region instead of duplicating the complete model
 
 **Choice.** The controller retains one real line state beside the visible model.
-It contains text, cursor, styles, hyperlinks, line-presence information, newline information, and the real editable end estimate.
-It also records whether a prediction is currently shown.
+It contains region boundaries, text, cursor, styles, hyperlinks, line-presence information, and newline information.
+The primary handler keeps the real editable end estimate.
+The controller uses the shown prediction identifier instead of a second display flag in the saved state.
 
 **Reason.** Only one region can differ speculatively from real output.
 Unrelated content can flow directly into the visible model.
@@ -441,7 +448,7 @@ Moving rendering policy into generic utilities would hide controller state decis
 
 ### D17: Keep rendering independent of buffer policy
 
-**Choice.** The controller selects the replacement extent before applying a prediction.
+**Choice.** The buffer handler prepares a model update before the controller applies a prediction.
 Primary replacement extends to the logical line end.
 Alternate replacement extends to the hard right border, clamped to existing content.
 The prediction contains no separate replacement-end column.
@@ -451,11 +458,11 @@ If an existing separator belongs to the replacement, the range includes it to av
 After a newline, the displayed cursor moves to the start of the next line.
 Otherwise, it uses the stored prediction cursor.
 
-**Reason.** Buffer policy determines what the controller owns.
+**Reason.** Buffer policy determines the replacement extent.
 The model operation only needs a replacement range, text, and the agreed cursor convention.
 Keeping the newline in the replacement makes the document edit coherent.
 
-**Tradeoff.** Correct replacement extents depend on valid line coordinates and the controller's boundary policy.
+**Tradeoff.** Correct replacement extents depend on valid line coordinates and the handler's boundary policy.
 The renderer cannot reconstruct lost application semantics.
 
 **Alternatives rejected.** A replacement-end field on every prediction duplicates a range derived from buffer policy.
@@ -648,7 +655,7 @@ They are not accepted guarantees of the design.
 | Unsupported key notification | Arrow keys, Tab, byte results, and other actions do not consistently suspend V3. Define event classification before broad use. |
 | Modified Enter | The intended scope is plain Enter. The current handler also notifies typeahead for modified Enter. |
 | Delete integration | The primitive exists. The controller interface and keyboard path still need an agreed Delete action. |
-| Alternate buffer activation | The view uses a plain controller and no typeahead for that editor. Hard-border and resize ownership remain unresolved. |
+| Alternate buffer activation | The view uses a plain controller and no typeahead for that editor. Resize handling remains unresolved. |
 | Buffer and session transitions | Review reset behavior for buffer switches, reconnects, and restored snapshots. Existing flush paths alone do not prove complete coverage. |
 | Trimmed scrollback | Confirm that saved line coordinates remain valid, or reset before restoration uses removed coordinates. |
 | Prompt and left boundary | Column zero is the current primary origin. Prompt-aware restrictions remain a separate decision. |
@@ -656,7 +663,6 @@ They are not accepted guarantees of the design.
 | Application eligibility | V3 currently checks only application mode and the monolith override. Further operating conditions remain unresolved. |
 | Unicode coordinates | Surrogate protection exists. Display-cell widths and grapheme edits remain unresolved. |
 | Split content and cursor events | Confirmation runs after each event. A transient unmatched state can reset predictions before a later cursor event arrives. |
-| Editable end reset | A transition clears the estimate in `recordPrediction`. The shared operation path can subsequently assign an estimate again. |
 | Suspended input after confirmation | Confirming an ordinary candidate does not release a suspension caused by unsupported input. Define recovery if the queue becomes empty. |
 | Styles and links | Existing styles provide an approximation. Speculative hyperlinks and semantic style movement remain unimplemented. |
 | Queue limits and timeout | Continuous rescheduling can postpone rollback. Decide whether an oldest-entry deadline or another limit is needed. |
@@ -686,19 +692,22 @@ Use delays beyond the rollback interval as a separate recovery experiment.
 
 ### Diagnostic logging
 
-V3 records its controller events at DEBUG level.
-In the client, open **Help | Diagnostic Tools | Debug Log Settings** and add this category:
+V3 records controller and handler events at DEBUG level.
+In the client, open **Help | Diagnostic Tools | Debug Log Settings** and add these categories:
 
 ```text
 #com.intellij.terminal.frontend.view.typeahead.v3.TerminalTypeAheadOutputModelControllerV3
+#com.intellij.terminal.frontend.view.typeahead.v3.PrimaryBufferTypeAheadHandler
+#com.intellij.terminal.frontend.view.typeahead.v3.AlternateBufferTypeAheadHandler
 ```
 
 The records appear in the client's `idea.log`.
-Each record includes a controller identifier to separate terminal views within the process.
+Controller records include an identifier to separate terminal views within the process.
 The identifier is diagnostic and does not persist across restarts.
 
-The shared fields show the active epoch, trusted epoch, queue size, displayed prediction, suspension state, and buffer kind.
+The shared controller fields show the active epoch, trusted epoch, queue size, displayed prediction, suspension state, and handler type.
 Candidate records add prediction identifiers, positions, lengths, and transition flags.
+Handler records show operation selection and boundary updates.
 The logs exclude input text, output text, and hyperlink destinations.
 Message construction occurs only when DEBUG logging is enabled.
 
@@ -710,9 +719,8 @@ Other records show suspension, resumed prediction, boundary updates, and preserv
 
 ### Documentation integration
 
-When the Terminal OpenSpec root is available, this design belongs to a decision-only change unless accompanying behavior changes require spec deltas.
-Its metadata can use `skip_specs: true` for a decision-only change.
-The `x-topic` value comes from the actual Terminal configuration.
+This design belongs to a decision-only change in the Terminal OpenSpec root.
+Its metadata uses `skip_specs: true` and `x-topic: view`.
 
 Formal requirements belong in the capability specification and link back to the decisions that explain them.
 Each test reference names an existing test that checks the linked scenario.
