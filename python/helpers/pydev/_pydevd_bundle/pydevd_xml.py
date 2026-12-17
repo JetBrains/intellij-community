@@ -324,7 +324,7 @@ def var_to_xml(val, name, do_trim=True, additional_in_xml='', evaluate_full_valu
     if user_type_renderers is not None:
         type_renderer = try_get_type_renderer_for_var(v, user_type_renderers)
     if type_renderer is not None:
-        xml_type_renderer_id = 'typeRendererId="%s"' % make_valid_xml_value(type_renderer.to_type)
+        xml_type_renderer_id = ' typeRendererId="%s"' % make_valid_xml_value(type_renderer.to_type)
     else:
         xml_type_renderer_id = ''
 
