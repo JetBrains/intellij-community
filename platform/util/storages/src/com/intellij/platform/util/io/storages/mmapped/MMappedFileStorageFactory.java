@@ -32,7 +32,7 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
       MMappedFileStorage.FSYNC_ON_FLUSH_BY_DEFAULT,
       /*ifFileNotPageAligned: */ THROW_EXCEPTION,
       /*createParentDirectory: */ true,
-      FileRegionAllocatorFactory.ZERO_FILLING
+      MMappedFileStorage.PAGE_REGION_ALLOCATOR_BY_DEFAULT
     );
   }
 
@@ -101,7 +101,7 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
     return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectoriesIfNotExist, pageRegionAllocator);
   }
 
-  /** How to allocate the file region of a new page: {@link FileRegionAllocatorFactory#ZERO_FILLING} by default */
+  /** How to allocate the file region of a new page: {@link MMappedFileStorage#PAGE_REGION_ALLOCATOR_BY_DEFAULT} by default */
   public MMappedFileStorageFactory pageRegionAllocator(@NotNull FileRegionAllocatorFactory pageRegionAllocator) {
     return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectoriesIfNotExist, pageRegionAllocator);
   }

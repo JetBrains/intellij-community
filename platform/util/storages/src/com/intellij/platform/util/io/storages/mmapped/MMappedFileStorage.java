@@ -68,6 +68,12 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
   /** Do file-expansion in such a way that it could be continued & finished even if the application crashed & restarted in the middle */
   private static final boolean CRASH_TOLERANT_EXPANSION = getBooleanProperty("MMappedFileStorage.CRASH_TOLERANT_EXPANSION", true);
 
+  /// Defines the _default_ page region allocator for all storages
+  static final FileRegionAllocatorFactory PAGE_REGION_ALLOCATOR_BY_DEFAULT =
+    getBooleanProperty("MMappedFileStorage.SPARSE_REGION_ALLOCATION_BY_DEFAULT", false) ?
+    FileRegionAllocatorFactory.SPARSE :
+    FileRegionAllocatorFactory.ZERO_FILLING;
+
   /**
    * On .close() check that storage file and parent folder do exist.
    * Log warning if they don't -- which means that storage file(s) was removed from disk _before_ close.
