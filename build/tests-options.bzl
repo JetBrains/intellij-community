@@ -194,11 +194,11 @@ def _classes_duration_data():
 
     # The top-level checkout has no explicit `module(name = "ultimate")`, so its main repository reports an empty module name.
     if repo == "@" and not module:
-        return "//:tests/classes-duration"
+        return "//tests/classes-duration:classes-duration"
 
     # When the top-level checkout builds `@community//...`, the classes-duration target still lives in the canonical main repo.
     if repo != "@" and module == "community":
-        return "@@//:tests/classes-duration"
+        return "@@//tests/classes-duration:classes-duration"
 
     # Standalone `community/bazel.cmd` runs with `repo == "@"` and `module == "community"`, so no extra data is added there.
     if repo == "@" and module == "community":

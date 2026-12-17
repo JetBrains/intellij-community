@@ -47,15 +47,6 @@ buildifier(
     visibility = ["//visibility:public"],
 )
 
-exports_files(
-    # An IDE writes an `.iml` file into the `.idea` folder of an opened nested project
-    glob(
-        ["**/*.iml"],
-        exclude = ["**/.idea/**"],
-    ),
-    visibility = ["//visibility:public"],
-)
-
 filegroup(
     name = "jps_to_bazel_community_model_root_files",
     srcs = [
