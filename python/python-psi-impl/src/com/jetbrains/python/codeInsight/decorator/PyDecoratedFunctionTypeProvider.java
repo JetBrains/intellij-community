@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.codeInsight.decorator;
 
+import com.intellij.openapi.util.RecursionManager;
 import com.intellij.openapi.util.Ref;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -190,7 +191,9 @@ public final class PyDecoratedFunctionTypeProvider extends PyTypeProviderBase {
     if (explicitlyTypedDecorators.isEmpty()) {
       return null;
     }
-    return evaluateType(pyDecoratable, context, explicitlyTypedDecorators);
+    // A class decorator whose constructor is decorated with this class again would loop through its own constructor
+    return RecursionManager
+      .doPreventingRecursion(pyDecoratable, false, () -> evaluateType(pyDecoratable, context, explicitlyTypedDecorators));
   }
 
   private static boolean isTransparentDecorator(@NotNull PyDecoratable decorated,

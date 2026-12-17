@@ -1273,6 +1273,66 @@ class PyInferenceMiscTypeTest : PyCodeInsightTestCase() {
       """.trimIndent())
 
     @Test
+    @TestFor(issues = ["PY-93025"])
+    @TestCaseOptions(assertRecursionPrevention = false)
+    fun `stub class decorator whose constructor is decorated with this class`() = test("""
+      from mod import D
+
+      @D
+      def func(): ...
+
+      expr = func
+      #└ TYPE D
+      """.trimIndent(),
+      "mod.pyi" to """
+        class D:
+            @D
+            def __init__(self, fn) -> None: ...
+        """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-93025"])
+    @TestCaseOptions(assertRecursionPrevention = false)
+    fun `stub class decorators whose constructors are decorated with each other`() = test("""
+      from mod import A
+
+      @A
+      def func(): ...
+
+      expr = func
+      #└ TYPE A
+      """.trimIndent(),
+      "mod.pyi" to """
+        class A:
+            @B
+            def __init__(self, fn) -> None: ...
+
+        class B:
+            @A
+            def __new__(cls, fn) -> B: ...
+        """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-93025"])
+    fun `class decorator whose constructor is decorated with another class`() = test("""
+      from typing import Callable
+
+      class Wrapper[**P, R]:
+          def __init__(self, fn: Callable[P, R]) -> None: ...
+          def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R: ...
+
+      class D:
+          @Wrapper
+          def __init__(self, fn) -> None: ...
+
+      @D
+      def func(): ...
+
+      expr = func
+      #└ TYPE D
+      """.trimIndent())
+
+    @Test
     fun `decorated method on class`() = test("""
       from typing import Callable
 
