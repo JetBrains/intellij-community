@@ -563,12 +563,12 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
 
   public fun processLinkedEntities(builder: MutableEntityStorage) {
     val parentKeysToRemove = ArrayList<EntityLink>()
-    for ([key, entity] in HashMap(entityLinks)) {
+    for ([key, entityOrEntities] in HashMap(entityLinks)) {
       if (key.isThisFieldChild) {
-        processLinkedChildEntity(entity, builder, key.connectionId)
+        processLinkedChildEntity(entityOrEntities, builder, key.connectionId)
       }
       else {
-        processLinkedParentEntity(entity, builder, key, parentKeysToRemove)
+        processLinkedParentEntity(entityOrEntities, builder, key, parentKeysToRemove)
       }
     }
     for (key in parentKeysToRemove) {
@@ -581,7 +581,9 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
           val remoteData = data.entityLinks[key.remote]
           if (remoteData != null) {
             if (remoteData is List<*>) {
-              data.entityLinks[key.remote] = remoteData.filterNot { it === this }
+              if (remoteData.isNotEmpty()) {
+                data.entityLinks[key.remote] = remoteData.filterNot { it === this }
+              }
             }
             else {
               data.entityLinks.remove(key.remote)
@@ -613,6 +615,15 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
                                        builder: MutableEntityStorage,
                                        connectionId: ConnectionId) {
     if (entity is List<*>) {
+      val entityLink = EntityLink(true, connectionId)
+      if (entityLinks[entityLink] === entity) {
+        entityLinks[entityLink] = if (entity.all { it is ModifiableWorkspaceEntityBase<*, *> }) {
+          emptyList<Any>()
+        }
+        else {
+          entity.filterNot { it is ModifiableWorkspaceEntityBase<*, *> }
+        }
+      }
       for (item in entity) {
         if (item is ModifiableWorkspaceEntityBase<*, *>) {
           builder.addEntity(item as ModifiableWorkspaceEntityBase<T, *>)
