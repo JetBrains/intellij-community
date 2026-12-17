@@ -7,6 +7,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.startup.ProjectActivity
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -15,7 +16,7 @@ import com.intellij.python.pyproject.model.api.pyProjectTomlDependencyTracker
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterRoots
-import com.intellij.util.asDisposable
+import com.intellij.util.disposeOnCompletion
 import com.jetbrains.python.packaging.common.PythonPackageManagementListener
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
 
 /**
  * Drops the resolve caches when a snapshot gives a module another interpreter.
@@ -55,13 +57,16 @@ class PyResolveCachesInvalidator(private val project: Project, private val corou
     pathCacheTracker.incModificationCount()
   }
 
-  internal fun subscribe() {
-    project.messageBus.connect(coroutineScope.asDisposable())
+  @VisibleForTesting
+  fun subscribe() {
+    val connectionDisposable = Disposer.newDisposable("PyResolveCachesInvalidator")
+    project.messageBus.connect(connectionDisposable)
       .subscribe(PythonPackageManager.PACKAGE_MANAGEMENT_TOPIC, object : PythonPackageManagementListener {
         override fun packagesChanged(interpreter: PythonInterpreter) {
           dropPathCaches()
         }
       })
+    connectionDisposable.disposeOnCompletion(coroutineScope)
     coroutineScope.launch {
       EvoPyProjectModel.getInstance(project).snapshotFlow()
         .map { snapshot -> snapshot.evoPyProjects.associate { it.pyProject.residesOnModule to it.interpreter } }
