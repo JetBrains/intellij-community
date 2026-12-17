@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.SystemInfoRt
@@ -16,10 +16,10 @@ import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.LinuxLibcImpl
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.ProductProperties
+import org.jetbrains.intellij.build.ResolvedDownload
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesDownloader
 import org.jetbrains.intellij.build.dependencies.BuildDependenciesExtractOptions
 import org.jetbrains.intellij.build.dependencies.DependenciesProperties
-import org.jetbrains.intellij.build.ResolvedDownload
 import org.jetbrains.intellij.build.io.copyDir
 import org.jetbrains.intellij.build.resolveFileForReading
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
@@ -168,10 +168,6 @@ class BundledRuntimeImpl(
       if (os == OsFamily.LINUX) {
         yield("$pathPrefix/lib/jexec")
         yield("$pathPrefix/lib/jspawnhelper")
-        if (distribution == JetBrainsRuntimeDistribution.JCEF) {
-          yield("$pathPrefix/lib/chrome-sandbox")
-          yield("$pathPrefix/lib/jcef_helper")
-        }
       }
     }
   }

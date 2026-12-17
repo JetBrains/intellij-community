@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build;
 
 import org.jetbrains.annotations.NotNull;
@@ -9,11 +9,6 @@ import java.util.List;
  * <a href="https://github.com/JetBrains/JetBrainsRuntime/blob/main/.github/README.md#release-flavours">JBR Release Flavours</a>
  */
 public enum JetBrainsRuntimeDistribution {
-  /**
-   * JBR with JCEF and DCEVM
-   */
-  JCEF("jcef"),
-
   /**
    * JBR with DCEVM, without JCEF
    */
