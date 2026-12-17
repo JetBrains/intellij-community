@@ -27210,6 +27210,1291 @@
       "parameters": {
         "iterable": "If an <a href=\"$MDN_URL$/Web/JavaScript/Reference/Statements/for...of\">iterable object</a> is passed, all of its elements will be added to the new <code>WeakSet</code>. <code>null</code> is treated as <code>undefined</code>."
       }
+    },
+    "webassembly.compile": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/compile_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.compile()</code></strong> static method compiles WebAssembly binary code into a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object.\nThis function is useful if it is necessary to compile a module before it can be instantiated (otherwise, the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/instantiate_static\"><code>WebAssembly.instantiate()</code></a> function should be used).\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nWebpages that have strict <a href=\"$MDN_URL$/Web/HTTP/Guides/CSP\">Content Security Policy (CSP)</a> might block WebAssembly from compiling and executing modules.\nFor more information on allowing WebAssembly compilation and execution, see the <a href=\"$MDN_URL$/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src\">script-src CSP</a>.\n</div>",
+      "parameters": {
+        "bufferSource": "A <a href=\"$MDN_URL$/Web/JavaScript/Guide/Typed_arrays\">typed array</a> or <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\"><code>ArrayBuffer</code></a>\ncontaining the binary code of the Wasm module you want to compile.",
+        "compileOptions": "An object containing compilation options. Properties can include:\n<dl>\n<dt id=\"builtins\"><a href=\"#builtins\"><code>builtins</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>An array of one or more strings that enables the usage of <a href=\"$MDN_URL$/WebAssembly/Guides/JavaScript_builtins\">JavaScript builtins</a> in the compiled Wasm module. The strings define the builtins you want to enable. Currently the only available value is <code>\"js-string\"</code>, which enables JavaScript string builtins.\n</dd>\n<dt id=\"importedstringconstants\"><a href=\"#importedstringconstants\"><code>importedStringConstants</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A string specifying a namespace for <a href=\"$MDN_URL$/WebAssembly/Guides/Imported_string_constants\">imported global string constants</a>. This property needs to be specified if you wish to use imported global string constants in the Wasm module.\n</dd>\n</dl>"
+      },
+      "returns": "A <code>Promise</code> that resolves to a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object\nrepresenting the compiled module."
+    },
+    "webassembly.compileerror": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/CompileError",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.CompileError</code></strong> object indicates an error during WebAssembly decoding or validation."
+    },
+    "webassembly.compileerror.compileerror": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/CompileError/CompileError",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.CompileError()</code></strong> constructor creates a new\nWebAssembly <code>CompileError</code> object, which indicates an error during\nWebAssembly decoding or validation.",
+      "parameters": {
+        "message": "Human-readable description of the error.",
+        "options": "An object that has the following properties:\n<dl>\n<dt id=\"cause\"><a href=\"#cause\"><code>cause</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A property indicating the specific cause of the error.\nWhen catching and re-throwing an error with a more-specific or useful error message, this property can be used to pass the original error.\n</dd>\n</dl>",
+        "fileName": "The name of the file containing the code that caused the exception.",
+        "lineNumber": "The line number of the code that caused the exception."
+      }
+    },
+    "webassembly.compilestreaming": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/compileStreaming_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "60",
+        "ChromeAndroid": "60",
+        "Edge": "16",
+        "Firefox": "58",
+        "FirefoxAndroid": "58",
+        "Opera": "47",
+        "Safari": "15",
+        "SafariIOS": "15",
+        "Nodejs": "18.1.0",
+        "Deno": "1.12"
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2021-09-20",
+        "highDate": "2024-03-20"
+      },
+      "doc": "The <strong><code>WebAssembly.compileStreaming()</code></strong> static method compiles a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> directly from a streamed underlying source.\nThis function is useful if it is necessary to compile a module before it can be instantiated (otherwise, the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static\"><code>WebAssembly.instantiateStreaming()</code></a> function should be used).\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nWebpages that have strict <a href=\"$MDN_URL$/Web/HTTP/Guides/CSP\">Content Security Policy (CSP)</a> might block WebAssembly from compiling and executing modules.\nFor more information on allowing WebAssembly compilation and execution, see the <a href=\"$MDN_URL$/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src\">script-src CSP</a>.\n</div>",
+      "parameters": {
+        "source": "A <a href=\"$MDN_URL$/Web/API/Response\"><code>Response</code></a> object or a promise that will fulfill with one, representing the underlying source of a Wasm module you want to stream and compile.",
+        "compileOptions": "An object containing compilation options. Properties can include:\n<dl>\n<dt id=\"builtins\"><a href=\"#builtins\"><code>builtins</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>An array of strings that enables the usage of <a href=\"$MDN_URL$/WebAssembly/Guides/JavaScript_builtins\">JavaScript builtins</a> in the compiled Wasm module. The strings define the builtins you want to enable. Currently the only available value is <code>\"js-string\"</code>, which enables JavaScript string builtins.\n</dd>\n<dt id=\"importedstringconstants\"><a href=\"#importedstringconstants\"><code>importedStringConstants</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A string specifying a namespace for <a href=\"$MDN_URL$/WebAssembly/Guides/Imported_string_constants\">imported global string constants</a>. This property needs to be specified if you wish to use imported global string constants in the Wasm module.\n</dd>\n</dl>"
+      },
+      "returns": "A <code>Promise</code> that resolves to a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object representing the compiled module."
+    },
+    "webassembly.exception": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Exception",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "95",
+        "ChromeAndroid": "95",
+        "Edge": "95",
+        "Firefox": "100",
+        "FirefoxAndroid": "100",
+        "Opera": "81",
+        "Safari": "15.2",
+        "SafariIOS": "15.2",
+        "Nodejs": "17.0.0",
+        "Deno": "1.15"
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2022-05-03",
+        "highDate": "2024-11-03"
+      },
+      "doc": "<div class=\"notecard note\"><p><strong>Note:</strong> This feature is available in <a href=\"$MDN_URL$/Web/API/Web_Workers_API\">Web Workers</a>.</div>\n<p>The <strong><code>WebAssembly.Exception</code></strong> object represents a runtime exception thrown in a Wasm module."
+    },
+    "webassembly.exception.exception": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Exception/Exception",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "95",
+        "ChromeAndroid": "95",
+        "Edge": "95",
+        "Firefox": "100",
+        "FirefoxAndroid": "100",
+        "Opera": "81",
+        "Safari": "15.2",
+        "SafariIOS": "15.2",
+        "Nodejs": "17.0.0",
+        "Deno": "1.15"
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2022-05-03",
+        "highDate": "2024-11-03"
+      },
+      "doc": "The <strong><code>WebAssembly.Exception()</code></strong> constructor is used to create a new <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Exception\"><code>WebAssembly.Exception</code></a> object instance.",
+      "parameters": {
+        "tag": "A <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Tag\"><code>WebAssembly.Tag</code></a> instance defining the data types expected for each of the values in the <code>payload</code>.",
+        "payload": "An array of one or more data fields comprising the payload of the exception.\nThe elements must match the data types of the corresponding elements in the <code>tag</code>.\nIf the number of data fields in the payload and their types don't match, a <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/TypeError\"><code>TypeError</code></a> exception is thrown.",
+        "options": "An object with the following optional fields:\n<dl>\n<dt id=\"tracestack\"><a href=\"#tracestack\"><code>traceStack</code> <span class=\"badge inline optional\">Optional</span> </a></dt>\n<dd>\n<p><code>true</code> if the <code>Exception</code> may have a stack trace attached to its <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Exception/stack\"><code>stack</code></a> property, otherwise <code>false</code>.\nDefaults to <code>false</code>.\n</dd>\n</dl>"
+      },
+      "throws": {
+        "TypeError": "The <code>payload</code> and <code>tag</code> sequences do not have the same number of elements and/or the elements are not of matching types."
+      }
+    },
+    "webassembly.exception.getarg": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Exception/getArg",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "95",
+        "ChromeAndroid": "95",
+        "Edge": "95",
+        "Firefox": "100",
+        "FirefoxAndroid": "100",
+        "Opera": "81",
+        "Safari": "15.2",
+        "SafariIOS": "15.2",
+        "Nodejs": "17.0.0",
+        "Deno": "1.15"
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2022-05-03",
+        "highDate": "2024-11-03"
+      },
+      "doc": "The <strong><code>getArg()</code></strong> method of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Exception\"><code>Exception</code></a> object can be used to get the value of a specified item in the exception's data arguments.",
+      "parameters": {
+        "exceptionTag": "A <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Tag\"><code>WebAssembly.Tag</code></a> that must match the tag associated with this exception.",
+        "index": "The index of the value in the data arguments to return."
+      },
+      "returns": "The value of the argument at <code>index</code>.",
+      "throws": {
+        "TypeError": "The tags don't match; the exception was not created with the tag passed to the method.",
+        "RangeError": "The value of the <code>index</code> parameter is greater than or equal to the number of fields in the data."
+      }
+    },
+    "webassembly.exception.is": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Exception/is",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "95",
+        "ChromeAndroid": "95",
+        "Edge": "95",
+        "Firefox": "100",
+        "FirefoxAndroid": "100",
+        "Opera": "81",
+        "Safari": "15.2",
+        "SafariIOS": "15.2",
+        "Nodejs": "17.0.0",
+        "Deno": "1.15"
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2022-05-03",
+        "highDate": "2024-11-03"
+      },
+      "doc": "The <strong><code>is()</code></strong> method of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Exception\"><code>Exception</code></a> object can be used to test if the <code>Exception</code> matches a given tag.\n<p>The method might be used to test that a tag is correct before passing it to <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Exception/getArg\"><code>Exception.prototype.getArg()</code></a> to get the passed values.\nIt can be used on tags created in JavaScript and those created in WebAssembly code and exported to JavaScript.",
+      "parameters": {
+        "tag": "A <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Tag\"><code>WebAssembly.Tag</code></a> that can be checked to verify the type of the exception."
+      },
+      "returns": "A boolean value — <code>true</code> if the specified tag matches the exception, and <code>false</code> otherwise.\n<p>To return <code>true</code>, it is not enough for the tag to have an identical sequence of data types — it must have the same <em>identity</em> (be the same tag) as was used to create the exception."
+    },
+    "webassembly.exception.stack": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Exception/stack",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "95",
+        "ChromeAndroid": "95",
+        "Edge": "95",
+        "Firefox": "100",
+        "FirefoxAndroid": "100",
+        "Opera": "81",
+        "Safari": "27.3",
+        "SafariIOS": "27.3",
+        "Nodejs": "17.0.0",
+        "Deno": "1.15"
+      },
+      "baseline": {
+        "level": "NONE"
+      },
+      "doc": "The <strong><code>stack</code></strong> read-only property of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Exception\"><code>WebAssembly.Exception</code></a> object <em>may</em> contain a stack trace."
+    },
+    "webassembly.global": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Global",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "69",
+        "ChromeAndroid": "69",
+        "Edge": "79",
+        "Firefox": "62",
+        "FirefoxAndroid": "62",
+        "Opera": "56",
+        "Safari": "13.1",
+        "SafariIOS": "13.4",
+        "Nodejs": "11.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2020-03-24",
+        "highDate": "2022-09-24"
+      },
+      "doc": "A <strong><code>WebAssembly.Global</code></strong> object represents a global variable instance, accessible from both JavaScript and importable/exportable across one or more <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> instances. This allows dynamic linking of multiple modules."
+    },
+    "webassembly.global.global": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Global/Global",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "69",
+        "ChromeAndroid": "69",
+        "Edge": "79",
+        "Firefox": "62",
+        "FirefoxAndroid": "62",
+        "Opera": "56",
+        "Safari": "13.1",
+        "SafariIOS": "13.4",
+        "Nodejs": "11.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2020-03-24",
+        "highDate": "2022-09-24"
+      },
+      "doc": "A <strong><code>WebAssembly.Global()</code></strong> constructor creates a new <code>Global</code> object representing a global variable instance, accessible from both JavaScript and importable/exportable across one or more <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> instances.\nThis allows dynamic linking of multiple modules.",
+      "parameters": {
+        "descriptor": "An object containing two properties:\n<dl>\n<dt id=\"value\"><a href=\"#value\"><code>value</code></a></dt>\n<dd>\n<p>A string representing the data type of the global. This can be any one of:\n<ul>\n<li><code>i32</code>: A 32-bit integer.</li>\n<li><code>i64</code>: A 64-bit integer. (In JavaScript, this is represented as a <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/BigInt\"><code>BigInt</code></a>)</li>\n<li><code>f32</code>: A 32-bit floating point number.</li>\n<li><code>f64</code>: A 64-bit floating point number.</li>\n<li><a href=\"$MDN_URL$/WebAssembly/Reference/Value_types/funcref\"><code>funcref</code></a></li>\n<li><a href=\"$MDN_URL$/WebAssembly/Reference/Value_types/externref\"><code>externref</code></a></li>\n</ul>\n</dd>\n<dt id=\"mutable\"><a href=\"#mutable\"><code>mutable</code></a></dt>\n<dd>\n<p>A boolean value that determines whether the global is mutable or not. By default, this is <code>false</code>.\n</dd>\n</dl>",
+        "value": "The value the variable contains. This can be any value, as long as its type matches the variable's data type.\nIf no value is specified:\n<ul>\n<li>a typed <code>0</code> value is used if <code>descriptor.value</code> is <code>i32</code>, <code>i64</code>, <code>f32</code>, or <code>f64</code></li>\n<li>a reference to <code>undefined</code> is used if <code>descriptor.value</code> is <code>externref</code></li>\n<li><code>null</code> is used if <code>descriptor.value</code> is <code>funcref</code></li>\n</ul>"
+      },
+      "throws": {
+        "TypeError": "Thrown if any of these conditions is met:\n<ul>\n<li><code>descriptor</code> is not an object.</li>\n<li><code>descriptor.value</code> is missing or not a valid value type (such as <code>\"v128\"</code>).</li>\n<li><code>value</code> is specified but cannot be converted to the WebAssembly type named by <code>descriptor.value</code>.</li>\n</ul>"
+      }
+    },
+    "webassembly.global.value": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Global/value",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "69",
+        "ChromeAndroid": "69",
+        "Edge": "79",
+        "Firefox": "62",
+        "FirefoxAndroid": "62",
+        "Opera": "56",
+        "Safari": "13.1",
+        "SafariIOS": "13.4",
+        "Nodejs": "11.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2020-03-24",
+        "highDate": "2022-09-24"
+      },
+      "doc": "The <strong><code>value</code></strong> property of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Global\"><code>WebAssembly.Global</code></a> object prototype returns the value contained inside the global variable."
+    },
+    "webassembly.global.valueof": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Global/valueOf",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "69",
+        "ChromeAndroid": "69",
+        "Edge": "79",
+        "Firefox": "62",
+        "FirefoxAndroid": "62",
+        "Opera": "56",
+        "Safari": "13.1",
+        "SafariIOS": "13.4",
+        "Nodejs": "11.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2020-03-24",
+        "highDate": "2022-09-24"
+      },
+      "doc": "The <strong><code>valueOf</code></strong> method of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Global\"><code>WebAssembly.Global</code></a> object prototype returns the value contained inside the global variable.",
+      "returns": "A string indicating the value of the global."
+    },
+    "webassembly.instance": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Instance",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "A <strong><code>WebAssembly.Instance</code></strong> object is a stateful, executable instance of a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a>. <code>Instance</code> objects contain all the <a href=\"$MDN_URL$/WebAssembly/Guides/Exported_functions\">Exported WebAssembly functions</a> that allow calling into WebAssembly code from JavaScript."
+    },
+    "webassembly.instance.exports": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Instance/exports",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>exports</code></strong> read-only property of the\n<a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Instance\"><code>WebAssembly.Instance</code></a> object prototype returns an object containing as its\nmembers all the functions exported from the WebAssembly module instance, to allow them\nto be accessed and used by JavaScript."
+    },
+    "webassembly.instance.instance": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Instance/Instance",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.Instance()</code></strong> constructor creates a new\n<code>Instance</code> object which is a stateful, executable instance of a\n<a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a>.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nSince instantiation for large modules can be expensive,\ndevelopers should only use the <code>Instance()</code> constructor when synchronous\ninstantiation is absolutely required; the asynchronous\n<a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static\"><code>WebAssembly.instantiateStreaming()</code></a> method should be used at all other\ntimes.\n</div>",
+      "parameters": {
+        "module": "The <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object to be instantiated.",
+        "importObject": "An object containing the values to be imported into the newly-created\n<code>Instance</code>, such as functions or <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Memory\"><code>WebAssembly.Memory</code></a> objects.\nThere must be one matching property for each declared import of <code>module</code> or\nelse a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/LinkError\"><code>WebAssembly.LinkError</code></a> is thrown."
+      }
+    },
+    "webassembly.instantiate": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/instantiate_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.instantiate()</code></strong> static method allows you to\ncompile and instantiate WebAssembly code. This function has two overloads:\n<ul>\n<li>The primary overload takes the WebAssembly binary code, in the form of a <a href=\"$MDN_URL$/Web/JavaScript/Guide/Typed_arrays\">typed array</a> or\n<a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\"><code>ArrayBuffer</code></a>, and performs both compilation and instantiation in one\nstep. The returned <code>Promise</code> resolves to both a compiled\n<a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> and its first <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Instance\"><code>WebAssembly.Instance</code></a>.</li>\n<li>The secondary overload takes an already-compiled <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a>\nand returns a <code>Promise</code> that resolves to an <code>Instance</code> of that\n<code>Module</code>. This overload is useful if the <code>Module</code> has already\nbeen compiled.</li>\n</ul>\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nThis method is not the most efficient way of fetching and\ninstantiating Wasm modules. If at all possible, you should use the newer\n<a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static\"><code>WebAssembly.instantiateStreaming()</code></a> method instead, which fetches,\ncompiles, and instantiates a module all in one step, directly from the raw bytecode,\nso doesn't require conversion to an <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\"><code>ArrayBuffer</code></a>.\n</div>",
+      "parameters": {
+        "bufferSource": "A <a href=\"$MDN_URL$/Web/JavaScript/Guide/Typed_arrays\">typed array</a> or\n<a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\"><code>ArrayBuffer</code></a> containing the binary code of the Wasm module you want to\ncompile.",
+        "module": "The <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object to be instantiated.",
+        "importObject": "An object containing the values to be imported into the newly-created\n<code>Instance</code>, such as functions or <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Memory\"><code>WebAssembly.Memory</code></a> objects.\nThere must be one matching property for each declared import of the compiled module or\nelse a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/LinkError\"><code>WebAssembly.LinkError</code></a> is thrown.",
+        "compileOptions": "An object containing compilation options. Properties can include:\n<dl>\n<dt id=\"builtins\"><a href=\"#builtins\"><code>builtins</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>An array of strings that enables the usage of <a href=\"$MDN_URL$/WebAssembly/Guides/JavaScript_builtins\">JavaScript builtins</a> in the compiled Wasm module. The strings define the builtins you want to enable. Currently the only available value is <code>\"js-string\"</code>, which enables JavaScript string builtins.\n</dd>\n<dt id=\"importedstringconstants\"><a href=\"#importedstringconstants\"><code>importedStringConstants</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A string specifying a namespace for <a href=\"$MDN_URL$/WebAssembly/Guides/Imported_string_constants\">imported global string constants</a>. This property needs to be specified if you wish to use imported global string constants in the Wasm module.\n</dd>\n</dl>"
+      },
+      "returns": "If a <code>bufferSource</code> is passed, returns a <code>Promise</code> that resolves to a <code>ResultObject</code> which contains two\nfields:\n<ul>\n<li><code>module</code>: A <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object representing the compiled WebAssembly module. This <code>Module</code> can be instantiated again, shared via <a href=\"$MDN_URL$/Web/API/Worker/postMessage\" title=\"postMessage()\"><code>postMessage()</code></a>, or <a href=\"$MDN_URL$/Web/Progressive_web_apps/Guides/Caching\">cached</a>.</li>\n<li><code>instance</code>: A <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Instance\"><code>WebAssembly.Instance</code></a> object that contains all the <a href=\"$MDN_URL$/WebAssembly/Guides/Exported_functions\">Exported WebAssembly functions</a>.</li>\n</ul>\n<p>If a <code>module</code> is passed, returns a <code>Promise</code> that resolves to a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Instance\"><code>WebAssembly.Instance</code></a> object."
+    },
+    "webassembly.instantiatestreaming": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "60",
+        "ChromeAndroid": "60",
+        "Edge": "16",
+        "Firefox": "58",
+        "FirefoxAndroid": "58",
+        "Opera": "47",
+        "Safari": "15",
+        "SafariIOS": "15",
+        "Nodejs": "18.1.0",
+        "Deno": "1.12"
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2021-09-20",
+        "highDate": "2024-03-20"
+      },
+      "doc": "The <strong><code>WebAssembly.instantiateStreaming()</code></strong> static method compiles\nand instantiates a WebAssembly module directly from a streamed underlying source. This\nis the most efficient, optimized way to load Wasm code.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nWebpages that have strict <a href=\"$MDN_URL$/Web/HTTP/Guides/CSP\">Content Security Policy (CSP)</a> might block WebAssembly from compiling and executing modules.\nFor more information on allowing WebAssembly compilation and execution, see the <a href=\"$MDN_URL$/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src\">script-src CSP</a>.\n</div>",
+      "parameters": {
+        "source": "A <a href=\"$MDN_URL$/Web/API/Response\"><code>Response</code></a>\nobject or a promise that will fulfill with one, representing the underlying source of\na Wasm module you want to stream, compile, and instantiate.",
+        "importObject": "An object containing the values to be imported into the newly-created\n<code>Instance</code>, such as functions or <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Memory\"><code>WebAssembly.Memory</code></a> objects.\nThere must be one matching property for each declared import of the compiled module or\nelse a\n<a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/LinkError\"><code>WebAssembly.LinkError</code></a>\nis thrown.",
+        "compileOptions": "An object containing compilation options. Properties can include:\n<dl>\n<dt id=\"builtins\"><a href=\"#builtins\"><code>builtins</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>An array of strings that enables the usage of <a href=\"$MDN_URL$/WebAssembly/Guides/JavaScript_builtins\">JavaScript builtins</a> in the compiled Wasm module. The strings define the builtins you want to enable. Currently the only available value is <code>\"js-string\"</code>, which enables JavaScript string builtins.\n</dd>\n<dt id=\"importedstringconstants\"><a href=\"#importedstringconstants\"><code>importedStringConstants</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A string specifying a namespace for <a href=\"$MDN_URL$/WebAssembly/Guides/Imported_string_constants\">imported global string constants</a>. This property needs to be specified if you wish to use imported global string constants in the Wasm module.\n</dd>\n</dl>"
+      },
+      "returns": "A <code>Promise</code> that resolves to a <code>ResultObject</code> which contains two\nfields:\n<ul>\n<li><code>module</code>: A <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object representing the\ncompiled WebAssembly module. This <code>Module</code> can be instantiated again or\nshared via <a href=\"$MDN_URL$/Web/API/Worker/postMessage\">postMessage()</a>.</li>\n<li><code>instance</code>: A <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Instance\"><code>WebAssembly.Instance</code></a> object that contains all\nthe <a href=\"$MDN_URL$/WebAssembly/Guides/Exported_functions\">Exported WebAssembly functions</a>.</li>\n</ul>"
+    },
+    "webassembly.jstag": {
+      "url": "$MDN_URL$/webassembly/reference/javascript_interface/JSTag_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "115",
+        "ChromeAndroid": "115",
+        "Edge": "115",
+        "Firefox": "131",
+        "FirefoxAndroid": "131",
+        "Opera": "101",
+        "Safari": "18.4",
+        "SafariIOS": "18.4",
+        "Nodejs": "21.0.0"
+      },
+      "doc": "The <strong><code>JSTag</code></strong> read-only static property of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface\"><code>WebAssembly</code></a> interface is a built-in <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Tag\"><code>WebAssembly.Tag</code></a> representing exceptions thrown in the JavaScript host — it allows exceptions thrown in JavaScript to be handled from inside a Wasm module."
+    },
+    "webassembly.linkerror": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/LinkError",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.LinkError</code></strong> object indicates an error during module instantiation (besides <a href=\"https://webassembly.github.io/simd/core/intro/overview.html#trap\" class=\"external\" target=\"_blank\" >traps</a> from the start function)."
+    },
+    "webassembly.linkerror.linkerror": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/LinkError/LinkError",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.LinkError()</code></strong> constructor creates a new\nWebAssembly <code>LinkError</code> object, which indicates an error during module\ninstantiation (besides <a href=\"https://webassembly.github.io/simd/core/intro/overview.html#trap\" class=\"external\" target=\"_blank\" >traps</a>\nfrom the start function).",
+      "parameters": {
+        "message": "Human-readable description of the error.",
+        "options": "An object that has the following properties:\n<dl>\n<dt id=\"cause\"><a href=\"#cause\"><code>cause</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A property indicating the specific cause of the error.\nWhen catching and re-throwing an error with a more-specific or useful error message, this property can be used to pass the original error.\n</dd>\n</dl>",
+        "fileName": "The name of the file containing the code that caused the exception.",
+        "lineNumber": "The line number of the code that caused the exception."
+      }
+    },
+    "webassembly.memory": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Memory",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "support_of_Memory": {
+          "Chrome": "57",
+          "ChromeAndroid": "57",
+          "Edge": "16",
+          "Firefox": "52",
+          "FirefoxAndroid": "52",
+          "Opera": "44",
+          "Safari": "11",
+          "SafariIOS": "11",
+          "Nodejs": "8.0.0",
+          "Deno": ""
+        },
+        "support_of_multiMemory": {
+          "Chrome": "120",
+          "ChromeAndroid": "120",
+          "Edge": "120",
+          "Firefox": "125",
+          "FirefoxAndroid": "125",
+          "Opera": "106",
+          "Safari": "27.3",
+          "SafariIOS": "27.3"
+        }
+      },
+      "doc": "The <strong><code>WebAssembly.Memory</code></strong> object is a resizable <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\"><code>ArrayBuffer</code></a> or <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer\"><code>SharedArrayBuffer</code></a> that holds raw bytes of memory accessed by a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Instance\"><code>WebAssembly.Instance</code></a>.\n<p>Both WebAssembly and JavaScript can create <code>Memory</code> objects.\nIf you want to access the memory created in JS from WebAssembly, or vice versa, you can export the memory from the module to JavaScript or import memory from JavaScript to the module when it is <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static\">instantiated</a>.\n<p>Originally you could only perform memory operations on a single memory in the Wasm module, so while multiple <code>Memory</code> objects could be created, there wasn't any point in doing so.\nMore recent implementations allow WebAssembly <a href=\"$MDN_URL$/WebAssembly/Reference/Memory\">memory instructions</a> to operate on a specified memory.\nFor more information see <a href=\"$MDN_URL$/WebAssembly/Guides/Understanding_the_text_format#multiple_memories\">Multiple memories</a> in <em>Understanding WebAssembly text format</em>.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nWebAssembly memory is always in little-endian format, regardless of the platform it's run on. Therefore, for portability, you should read and write multi-byte values in JavaScript using <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/DataView\"><code>DataView</code></a>.\n</div>"
+    },
+    "webassembly.memory.buffer": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Memory/buffer",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The read-only <strong><code>buffer</code></strong> prototype property of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Memory\"><code>WebAssembly.Memory</code></a> object returns the buffer contained in the memory. Depending on whether or not the memory was constructed with <code>shared: true</code>, the buffer is either an <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\"><code>ArrayBuffer</code></a> or a <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer\"><code>SharedArrayBuffer</code></a>."
+    },
+    "webassembly.memory.grow": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Memory/grow",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>grow()</code></strong> prototype method of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Memory\"><code>WebAssembly.Memory</code></a> object increases the size of the memory instance by a specified number of WebAssembly pages.",
+      "parameters": {
+        "delta": "The number of WebAssembly pages you want to grow the memory by (each one is 64KiB in size).\nFor memories with an address type of <code>\"i64\"</code>, this must be a <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/BigInt\"><code>BigInt</code></a> value."
+      },
+      "returns": "The previous size of the memory, in units of WebAssembly pages.\nFor memories with an address type of <code>\"i64\"</code>, this is a <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/BigInt\"><code>BigInt</code></a> value."
+    },
+    "webassembly.memory.memory": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Memory/Memory",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.Memory()</code></strong> constructor creates a new <code>Memory</code> object whose <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Memory/buffer\"><code>buffer</code></a> property is a resizable <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\"><code>ArrayBuffer</code></a> or <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer\"><code>SharedArrayBuffer</code></a> that holds the raw bytes of memory accessed by a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Instance\"><code>WebAssembly.Instance</code></a>.\n<p>A memory object created by JavaScript or in WebAssembly code will be accessible and mutable from both JavaScript and WebAssembly, provided that the code constructed the object, or has been given the object.\n<p>Both WebAssembly and JavaScript can create <code>Memory</code> objects. If you want to access the memory created in JS from Wasm or vice versa, you can pass a reference to the memory from one side to the other.",
+      "parameters": {
+        "memoryDescriptor": "An object that can contain the following members:\n<dl>\n<dt id=\"address\"><a href=\"#address\"><code>address</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A string value that specifies the address type of the memory. This can be\n<code>\"i32\"</code> or <code>\"i64\"</code>. The default is <code>\"i32\"</code>.\nIf <code>address</code> is <code>\"i64\"</code>, <code>initial</code> and <code>maximum</code>, if present, must be <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/BigInt\"><code>BigInt</code></a> values.\n</dd>\n<dt id=\"initial\"><a href=\"#initial\"><code>initial</code></a></dt>\n<dd>\n<p>The initial size of the WebAssembly Memory, in units of WebAssembly pages.\n</dd>\n<dt id=\"maximum\"><a href=\"#maximum\"><code>maximum</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>The maximum size the WebAssembly Memory is allowed to grow to, in units of\nWebAssembly pages. When present, the <code>maximum</code> parameter acts as a hint\nto the engine to reserve memory up front. However, the engine may ignore or clamp\nthis reservation request. Unshared WebAssembly memories don't need to set a\n<code>maximum</code>, but shared memories do.\n</dd>\n<dt id=\"shared\"><a href=\"#shared\"><code>shared</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A boolean value that defines whether the memory is a shared memory or not. If\nset to <code>true</code>, it is a shared memory. The default is <code>false</code>.\n</dd>\n</dl>"
+      },
+      "throws": {
+        "TypeError": "Thrown if at least one of these conditions is met:\n<ul>\n<li><code>memoryDescriptor</code> is not an object.</li>\n<li><code>initial</code> is not specified.</li>\n<li><code>shared</code> is present and <code>true</code>, yet <code>maximum</code> is not specified.</li>\n</ul>",
+        "RangeError": "Thrown if at least one of these conditions is met:\n<ul>\n<li><code>maximum</code> is specified and is smaller than <code>initial</code>.</li>\n<li><code>address</code> is set to <code>\"i32\"</code> or omitted, and <code>initial</code> exceeds <code>65,536</code> (2^16). 2^16 pages is equivalent to 4GiB (2^16 * 64KiB), which is the maximum range that a Wasm module can address with 32-bit addressing.</li>\n<li>Allocation fails. This may occur due to attempting to allocate too much at once, or if the User Agent is otherwise out of memory.</li>\n</ul>"
+      }
+    },
+    "webassembly.module": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Module",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "A <strong><code>WebAssembly.Module</code></strong> object contains stateless WebAssembly code that has already been compiled by the browser — this can be efficiently <a href=\"$MDN_URL$/Web/API/Worker/postMessage\">shared with Workers</a>, and instantiated multiple times.\n<p><code>WebAssembly.Module</code> is a subclass of the hidden <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/AbstractModuleSource\"><code>AbstractModuleSource</code></a> class, in environments that support <code>AbstractModuleSource</code>.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe <code>WebAssembly.Module</code> object is unrelated to the <a href=\"https://emscripten.org/docs/api_reference/module.html\" class=\"external\" target=\"_blank\" ><code>Module</code></a> object used in Emscripten.\n</div>"
+    },
+    "webassembly.module.customsections": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Module/customSections_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.Module.customSections()</code></strong> static method returns a copy\nof the contents of all custom sections in the given module with the given string name.",
+      "parameters": {
+        "module": "The <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object whose custom sections are being\nconsidered.",
+        "sectionName": "The string name of the desired custom section."
+      },
+      "returns": "A (possibly empty) array containing <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\"><code>ArrayBuffer</code></a> copies of the contents of all custom sections matching <code>sectionName</code>."
+    },
+    "webassembly.module.exports": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Module/exports_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.Module.exports()</code></strong> static method returns an\narray containing descriptions of all the declared exports of the given\n<code>Module</code>.",
+      "parameters": {
+        "module": "A <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object."
+      },
+      "returns": "An array containing objects representing the exported functions of the given module."
+    },
+    "webassembly.module.imports": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Module/imports_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.Module.imports()</code></strong> static method returns an array\ncontaining descriptions of all the declared imports of the given <code>Module</code>.",
+      "parameters": {
+        "module": "A <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Module\"><code>WebAssembly.Module</code></a> object."
+      },
+      "returns": "An array containing objects representing the imported functions of the given module."
+    },
+    "webassembly.module.module": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Module/Module",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "A <strong><code>WebAssembly.Module()</code></strong> constructor creates a new Module\nobject containing stateless WebAssembly code that has already been compiled by the\nbrowser and can be efficiently <a href=\"$MDN_URL$/Web/API/Worker/postMessage\">shared with Workers</a>, and instantiated multiple times.\n<p>The <code>WebAssembly.Module()</code> constructor function can be called to\nsynchronously compile given WebAssembly binary code. However, the primary way to get a\n<code>Module</code> is through an asynchronous compilation function like\n<a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/compile_static\"><code>WebAssembly.compile()</code></a>.\n<div class=\"notecard warning\">\n<p><strong>Warning:</strong>\nSince compilation for large modules can be expensive,\ndevelopers should only use the <code>Module()</code> constructor when synchronous\ncompilation is absolutely required; the asynchronous\n<a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/compileStreaming_static\"><code>WebAssembly.compileStreaming()</code></a> method should be used at all other times.\n</div>\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nWebpages that have strict <a href=\"$MDN_URL$/Web/HTTP/Guides/CSP\">Content Security Policy (CSP)</a> might block WebAssembly from compiling and executing modules.\nFor more information on allowing WebAssembly compilation and execution, see the <a href=\"$MDN_URL$/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src\">script-src CSP</a>.\n</div>",
+      "parameters": {
+        "bufferSource": "A <a href=\"$MDN_URL$/Web/JavaScript/Guide/Typed_arrays\">typed array</a> or <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\">ArrayBuffer</a>\ncontaining the binary code of the Wasm module you want to compile.",
+        "compileOptions": "An object containing compilation options. Properties can include:\n<dl>\n<dt id=\"builtins\"><a href=\"#builtins\"><code>builtins</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>An array of strings that enables the usage of <a href=\"$MDN_URL$/WebAssembly/Guides/JavaScript_builtins\">JavaScript builtins</a> in the compiled Wasm module. The strings define the builtins you want to enable. Currently the only available value is <code>\"js-string\"</code>, which enables JavaScript string builtins.\n</dd>\n<dt id=\"importedstringconstants\"><a href=\"#importedstringconstants\"><code>importedStringConstants</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A string specifying a namespace for <a href=\"$MDN_URL$/WebAssembly/Guides/Imported_string_constants\">imported global string constants</a>. This property needs to be specified if you wish to use imported global string constants in the Wasm module.\n</dd>\n</dl>"
+      }
+    },
+    "webassembly.promising": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/promising_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "137",
+        "ChromeAndroid": "137",
+        "Edge": "137",
+        "Firefox": "153",
+        "FirefoxAndroid": "153",
+        "Opera": "121",
+        "Safari": "27",
+        "SafariIOS": "27"
+      },
+      "baseline": {
+        "level": "LOW",
+        "lowDate": "2026-09-14"
+      },
+      "doc": "The <strong><code>WebAssembly.promising()</code></strong> static method is used to wrap an exported Wasm function that relies on an asynchronous operation (that is, an imported suspending function created via the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Suspending/Suspending\"><code>WebAssembly.Suspending()</code></a> constructor), turning it into a <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Promise\"><code>Promise</code></a>.\n<p>See <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Suspending\"><code>WebAssembly.Suspending</code></a> for an explanation of how this functionality works.",
+      "parameters": {
+        "function": "A reference to an exported Wasm function, typically available on the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Instance/exports\"><code>exports</code></a> object available in the fulfilled value of a method such as <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static\"><code>WebAssembly.instantiateStreaming()</code></a>."
+      },
+      "returns": "A function that wraps the original function passed into the <code>promising()</code> call, and can itself be called. The wrapper function takes the same arguments as the wrapped function, and returns a promise that fulfills with the wrapped function's results.",
+      "throws": {
+        "TypeError": "The referenced <code>function</code> is not callable."
+      }
+    },
+    "webassembly.runtimeerror": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/RuntimeError",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.RuntimeError</code></strong> object is the error type that is thrown whenever WebAssembly specifies a <a href=\"https://webassembly.github.io/spec/core/intro/overview.html#trap\" class=\"external\" target=\"_blank\" >trap</a>."
+    },
+    "webassembly.runtimeerror.runtimeerror": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/RuntimeError/RuntimeError",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.RuntimeError()</code></strong> constructor creates a new\nWebAssembly <code>RuntimeError</code> object — the type that is thrown whenever\nWebAssembly specifies a <a href=\"https://webassembly.github.io/simd/core/intro/overview.html#trap\" class=\"external\" target=\"_blank\" >trap</a>.",
+      "parameters": {
+        "message": "Human-readable description of the error.",
+        "options": "An object that has the following properties:\n<dl>\n<dt id=\"cause\"><a href=\"#cause\"><code>cause</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A property indicating the specific cause of the error.\nWhen catching and re-throwing an error with a more-specific or useful error message, this property can be used to pass the original error.\n</dd>\n</dl>",
+        "fileName": "The name of the file containing the code that caused the exception.",
+        "lineNumber": "The line number of the code that caused the exception."
+      }
+    },
+    "webassembly.suspenderror": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/SuspendError",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "137",
+        "ChromeAndroid": "137",
+        "Edge": "137",
+        "Firefox": "153",
+        "FirefoxAndroid": "153",
+        "Opera": "121",
+        "Safari": "27",
+        "SafariIOS": "27"
+      },
+      "baseline": {
+        "level": "LOW",
+        "lowDate": "2026-09-14"
+      },
+      "doc": "The <strong><code>WebAssembly.SuspendError</code></strong> object indicates an error during WebAssembly <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Suspending\">function suspension</a>."
+    },
+    "webassembly.suspenderror.suspenderror": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/SuspendError/SuspendError",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "137",
+        "ChromeAndroid": "137",
+        "Edge": "137",
+        "Firefox": "153",
+        "FirefoxAndroid": "153",
+        "Opera": "121",
+        "Safari": "27",
+        "SafariIOS": "27"
+      },
+      "baseline": {
+        "level": "LOW",
+        "lowDate": "2026-09-14"
+      },
+      "doc": "The <strong><code>WebAssembly.SuspendError()</code></strong> constructor creates a new\nWebAssembly <code>SuspendError</code> object, which indicates an error during\nWebAssembly <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Suspending\">function suspension</a>.",
+      "parameters": {
+        "message": "Human-readable description of the error.",
+        "options": "An object that has the following properties:\n<dl>\n<dt id=\"cause\"><a href=\"#cause\"><code>cause</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A property indicating the specific cause of the error.\nWhen catching and re-throwing an error with a more-specific or useful error message, this property can be used to pass the original error.\n</dd>\n</dl>",
+        "fileName": "The name of the file containing the code that caused the exception.",
+        "lineNumber": "The line number of the code that caused the exception."
+      }
+    },
+    "webassembly.suspending": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Suspending",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "137",
+        "ChromeAndroid": "137",
+        "Edge": "137",
+        "Firefox": "153",
+        "FirefoxAndroid": "153",
+        "Opera": "121",
+        "Safari": "27",
+        "SafariIOS": "27"
+      },
+      "baseline": {
+        "level": "LOW",
+        "lowDate": "2026-09-14"
+      },
+      "doc": "The <strong><code>WebAssembly.Suspending</code></strong> object represents a suspending function — an asynchronous (<a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Promise\"><code>Promise</code></a>-based) JavaScript function that, when imported into a Wasm module and called from inside, will result in execution being suspended until the promise resolves.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nThe only purpose of <code>WebAssembly.Suspending</code> is to mark which imported functions are suspending functions when passing them into a Wasm module imports object.\n</div>"
+    },
+    "webassembly.suspending.suspending": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Suspending/Suspending",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "137",
+        "ChromeAndroid": "137",
+        "Edge": "137",
+        "Firefox": "153",
+        "FirefoxAndroid": "153",
+        "Opera": "121",
+        "Safari": "27",
+        "SafariIOS": "27"
+      },
+      "baseline": {
+        "level": "LOW",
+        "lowDate": "2026-09-14"
+      },
+      "doc": "The <strong><code>WebAssembly.Suspending()</code></strong> constructor creates a new <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Suspending\"><code>Suspending</code></a> object instance representing a suspending function.",
+      "parameters": {
+        "function": "A reference to an asynchronous (<a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Promise\"><code>Promise</code></a>-based) JavaScript function."
+      },
+      "returns": "A new <code>Suspending</code> object instance.",
+      "throws": {
+        "WebAssembly.SuspendError": "The corresponding exported function was not wrapped in a <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/promising_static\"><code>WebAssembly.promising()</code></a> call.",
+        "TypeError": "The referenced <code>function</code> is not callable."
+      }
+    },
+    "webassembly.table": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Table",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.Table</code></strong> object is a JavaScript wrapper object — an array-like structure representing a WebAssembly table, which stores homogeneous references. A table created by JavaScript or in WebAssembly code will be accessible and mutable from both JavaScript and WebAssembly.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nTables can currently only store function references, or host references, but this will likely be expanded in the future.\n</div>"
+    },
+    "webassembly.table.get": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Table/get",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>get()</code></strong> prototype method of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Table\"><code>WebAssembly.Table()</code></a> object retrieves the element stored at a given index.",
+      "parameters": {
+        "index": "The index of the element you want to retrieve."
+      },
+      "returns": "Depending the element type of the Table, can be a function reference — this is an <a href=\"$MDN_URL$/WebAssembly/Guides/Exported_functions\">exported WebAssembly function</a>, a JavaScript wrapper for an underlying Wasm function, or it can be a host reference."
+    },
+    "webassembly.table.grow": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Table/grow",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>grow()</code></strong> prototype method of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Table\"><code>WebAssembly.Table</code></a> object increases the size of the <code>Table</code> instance by a specified number of elements, filled with the provided value.",
+      "parameters": {
+        "delta": "The number of elements you want to grow the table by.",
+        "value": "The element to fill the newly-allocated space with."
+      },
+      "returns": "The previous length of the table.",
+      "throws": {
+        "RangeError": "Thrown in one of the following cases:\n<ul>\n<li>If the current size added with <code>delta</code> exceeds the Table instance's maximum size capacity.</li>\n<li>If the client doesn't have enough memory for the allocation.</li>\n</ul>",
+        "TypeError": "Thrown if <code>value</code> is not a value of the element type of the table."
+      }
+    },
+    "webassembly.table.length": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Table/length",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The read-only <strong><code>length</code></strong> prototype property of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Table\"><code>WebAssembly.Table</code></a> object returns the length of the table, i.e., the number of elements in the table."
+    },
+    "webassembly.table.set": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Table/set",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>set()</code></strong> prototype method of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Table\"><code>WebAssembly.Table</code></a> object mutates a reference stored at a given index to a different value.",
+      "parameters": {
+        "index": "The index of the function reference you want to mutate.",
+        "value": "The value you want to mutate the reference to. This must be a value of the table's element type. Depending on the type, it may be an <a href=\"$MDN_URL$/WebAssembly/Guides/Exported_functions\">exported WebAssembly function</a>, a JavaScript wrapper for an underlying Wasm function, or a host reference."
+      },
+      "returns": "None (<a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/undefined\"><code>undefined</code></a>)."
+    },
+    "webassembly.table.table": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Table/Table",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.Table()</code></strong> constructor creates a new <code>Table</code> object of the given size and element type, filled with the provided value.",
+      "parameters": {
+        "tableDescriptor": "An object that can contain the following members:\n<dl>\n<dt id=\"element\"><a href=\"#element\"><code>element</code></a></dt>\n<dd>\n<p>A string representing the type of value to be stored in the table. This can have a value of <code>\"anyfunc\"</code> (functions) or <code>\"externref\"</code> (host references).\n</dd>\n<dt id=\"initial\"><a href=\"#initial\"><code>initial</code></a></dt>\n<dd>\n<p>The initial number of elements of the WebAssembly Table.\n</dd>\n<dt id=\"maximum\"><a href=\"#maximum\"><code>maximum</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>The maximum number of elements the WebAssembly Table is allowed to grow to.\n</dd>\n</dl>",
+        "value": "The element to fill the newly-allocated space with."
+      }
+    },
+    "webassembly.tag": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Tag",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "95",
+        "ChromeAndroid": "95",
+        "Edge": "95",
+        "Firefox": "100",
+        "FirefoxAndroid": "100",
+        "Opera": "81",
+        "Safari": "15.2",
+        "SafariIOS": "15.2",
+        "Nodejs": "17.0.0",
+        "Deno": "1.15"
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2022-05-03",
+        "highDate": "2024-11-03"
+      },
+      "doc": "The <strong><code>WebAssembly.Tag</code></strong> object represents a WebAssembly exception <em>type</em> that can be thrown in a Wasm module."
+    },
+    "webassembly.tag.tag": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Tag/Tag",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "95",
+        "ChromeAndroid": "95",
+        "Edge": "95",
+        "Firefox": "100",
+        "FirefoxAndroid": "100",
+        "Opera": "81",
+        "Safari": "15.2",
+        "SafariIOS": "15.2",
+        "Nodejs": "17.0.0",
+        "Deno": "1.15"
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2022-05-03",
+        "highDate": "2024-11-03"
+      },
+      "doc": "The <strong><code>WebAssembly.Tag()</code></strong> constructor creates a new <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Tag\"><code>WebAssembly.Tag</code></a> object instance.",
+      "parameters": {
+        "type": "An object that can contain the following members:\n<dl>\n<dt id=\"parameters_2\"><a href=\"#parameters_2\"><code>parameters</code></a></dt>\n<dd>\n<p>An array of strings representing the exception type's parameters and their types. The strings can be any <a href=\"$MDN_URL$/WebAssembly/Reference/Value_types\">Wasm type</a>.\n</dd>\n</dl>"
+      },
+      "throws": {
+        "TypeError": "Thrown if at least one of these conditions is true:\n<ul>\n<li>The <code>type</code> parameter is not an object.</li>\n<li>The <code>type.parameters</code> property is not supplied.</li>\n<li>The <code>type.parameters</code> property contains an unsupported data type.</li>\n</ul>"
+      }
+    },
+    "webassembly.tag.type": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/Tag/type",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Safari": "15.2",
+        "SafariIOS": "15.2",
+        "Nodejs": "17.0.0",
+        "Deno": "1.15"
+      },
+      "baseline": {
+        "level": "NONE"
+      },
+      "doc": "The <strong><code>type()</code></strong> method of the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Tag\"><code>Tag</code></a> object can be used to get the sequence of data types associated with the tag.",
+      "returns": "An object with a property named <code>parameters</code> that references the array of data types associated with this <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Tag\"><code>Tag</code></a>.\n<p>This is a copy of the <code>type</code> object that was originally passed into the <a href=\"$MDN_URL$/WebAssembly/Reference/JavaScript_interface/Tag/Tag\"><code>Tag()</code> constructor</a>."
+    },
+    "webassembly.validate": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface/validate_static",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly.validate()</code></strong> static method validates a given <a href=\"$MDN_URL$/Web/JavaScript/Guide/Typed_arrays\">typed array</a> of WebAssembly binary\ncode, returning whether the bytes form a valid Wasm module (<code>true</code>) or not\n(<code>false</code>).",
+      "parameters": {
+        "bufferSource": "A <a href=\"$MDN_URL$/Web/JavaScript/Guide/Typed_arrays\">typed array</a> or <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/ArrayBuffer\">ArrayBuffer</a>\ncontaining WebAssembly binary code to be validated.",
+        "compileOptions": "An object containing compilation options. This parameter is included on the <code>validate()</code> method so that it can be used to validate modules when the compilation options are present (for example, to implement feature detection). Properties can include:\n<dl>\n<dt id=\"builtins\"><a href=\"#builtins\"><code>builtins</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>An array of strings that enables the usage of <a href=\"$MDN_URL$/WebAssembly/Guides/JavaScript_builtins\">JavaScript builtins</a> in the compiled Wasm module. The strings define the builtins you want to enable. Currently the only available value is <code>\"js-string\"</code>, which enables JavaScript string builtins.\n</dd>\n<dt id=\"importedstringconstants\"><a href=\"#importedstringconstants\"><code>importedStringConstants</code> <span class=\"badge inline optional\">Optional</span></a></dt>\n<dd>\n<p>A string specifying a namespace for <a href=\"$MDN_URL$/WebAssembly/Guides/Imported_string_constants\">imported global string constants</a>. This property needs to be specified if you wish to use imported global string constants in the Wasm module.\n</dd>\n</dl>"
+      },
+      "returns": "A boolean that specifies whether <code>bufferSource</code> is valid Wasm code\n(<code>true</code>) or not (<code>false</code>)."
+    },
+    "webassembly": {
+      "url": "https://developer.mozilla.org/docs/WebAssembly/Reference/JavaScript_interface",
+      "status": [
+        "StandardTrack"
+      ],
+      "compatibility": {
+        "Chrome": "57",
+        "ChromeAndroid": "57",
+        "Edge": "16",
+        "Firefox": "52",
+        "FirefoxAndroid": "52",
+        "Opera": "44",
+        "Safari": "11",
+        "SafariIOS": "11",
+        "Nodejs": "8.0.0",
+        "Deno": ""
+      },
+      "baseline": {
+        "level": "HIGH",
+        "lowDate": "2017-10-17",
+        "highDate": "2020-04-17"
+      },
+      "doc": "The <strong><code>WebAssembly</code></strong> JavaScript object acts as the namespace for all <a href=\"$MDN_URL$/WebAssembly\">WebAssembly</a>-related functionality.\n<p>Unlike most other global objects, <code>WebAssembly</code> is not a constructor (it is not a function object). You can compare it to <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Math\"><code>Math</code></a>, which is also a namespace object for mathematical constants and functions, or to <a href=\"$MDN_URL$/Web/JavaScript/Reference/Global_Objects/Intl\"><code>Intl</code></a> which is the namespace object for internationalization constructors and other language-sensitive functions."
     }
   }
 }
