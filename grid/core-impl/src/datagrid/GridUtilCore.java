@@ -14,7 +14,6 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.testFramework.LightVirtualFileBase;
 import com.intellij.util.ObjectUtils;
-import com.intellij.util.PathUtil;
 import com.intellij.util.concurrency.annotations.RequiresWriteLock;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.Contract;
@@ -35,7 +34,6 @@ import static com.intellij.database.settings.DataGridSettings.DEFAULT_PAGE_SIZE;
 public class GridUtilCore {
   public static final String FAILED_TO_LOAD_PREFIX = "<failed to load>";
   public static final String COLUMN_NAME_PREFIX = "column ";
-  public static final String OPEN_FILE_DESC = "Open file";
 
   protected GridUtilCore() {
   }
@@ -189,10 +187,6 @@ public class GridUtilCore {
            : settings.isLimitPageSize()
              ? settings.getPageSize()
              : UNLIMITED_PAGE_SIZE;
-  }
-
-  public static @NlsSafe @NotNull String wrapInOpenFileLink(@NotNull String path) {
-    return "<a href=\"" + OPEN_FILE_DESC + "\">" + PathUtil.getFileName(path) + "</a>";
   }
 
   @RequiresWriteLock

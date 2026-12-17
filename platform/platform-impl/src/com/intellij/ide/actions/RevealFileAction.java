@@ -8,6 +8,7 @@ import com.intellij.ide.IdeBundle;
 import com.intellij.ide.lightEdit.LightEditCompatible;
 import com.intellij.idea.ActionsBundle;
 import com.intellij.notification.Notification;
+import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationListener;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.actionSystem.ActionPlaces;
@@ -16,13 +17,22 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.actionSystem.remoting.ActionRemoteBehaviorSpecification;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
+import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.FileEditorOpenRequest;
+import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.DumbAwareAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsActions.ActionText;
 import com.intellij.openapi.util.NlsSafe;
+import com.intellij.openapi.vfs.StandardFileSystems;
+import com.intellij.openapi.vfs.VfsUtil;
+import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.ArchiveFileSystem;
+import com.intellij.psi.SingleRootFileViewProvider;
 import com.intellij.util.SystemProperties;
 import com.intellij.util.io.PlatformNioHelper;
 import com.intellij.util.system.OS;
@@ -32,6 +42,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.event.HyperlinkEvent;
+import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -64,6 +75,52 @@ public class RevealFileAction extends DumbAwareAction implements LightEditCompat
       notification.hideBalloon();
     }
   };
+
+  @ApiStatus.Internal
+  public static final class OpenFileLinkListener implements NotificationListener {
+    private final String myPath;
+    private final Project myProject;
+    private final String myLinkDescription;
+
+    public OpenFileLinkListener(@NotNull Project project, @NotNull String path, @NotNull String linkDescription) {
+      myPath = path;
+      myProject = project;
+      myLinkDescription = linkDescription;
+    }
+
+    @Override
+    public void hyperlinkUpdate(@NotNull Notification notification, @NotNull HyperlinkEvent event) {
+      if (!myLinkDescription.equals(event.getDescription()) || event.getEventType() != HyperlinkEvent.EventType.ACTIVATED) return;
+      File file = new File(myPath);
+      ApplicationManager.getApplication().executeOnPooledThread(() -> {
+        VirtualFile virtualFile = StandardFileSystems.local().refreshAndFindFileByPath(file.getAbsolutePath());
+        if (virtualFile == null) {
+          NotificationGroupManager.getInstance().getNotificationGroup(notification.getGroupId())
+            .createNotification(
+              IdeBundle.message("notification.content.can.t.access.file", myPath),
+              NotificationType.WARNING
+            ).setDisplayId("FileNotificationListener.cant.access").notify(myProject);
+          return;
+        }
+        VfsUtil.markDirtyAndRefresh(false, false, false, virtualFile);
+        ApplicationManager.getApplication().invokeLater(() -> requestShowFile(myProject, virtualFile));
+      });
+    }
+
+    private static void requestShowFile(@NotNull Project project, @NotNull VirtualFile virtualFile) {
+      if (virtualFile.isDirectory()) {
+        openDirectory(VfsUtilCore.virtualToIoFile(virtualFile));
+        return;
+      }
+      if (SingleRootFileViewProvider.isTooLargeForIntelligence(virtualFile) || virtualFile.getFileType().isBinary()) {
+        openFile(VfsUtilCore.virtualToIoFile(virtualFile));
+        return;
+      }
+      OpenFileDescriptor descriptor = new OpenFileDescriptor(project, virtualFile);
+      FileEditorManager.getInstance(project)
+        .requestOpenEditor(descriptor, FileEditorOpenRequest.fromDescriptor(descriptor).withRequestFocus(true));
+    }
+  }
 
   public RevealFileAction() {
     getTemplatePresentation().setText(getActionName(true));

@@ -4,6 +4,8 @@ import com.intellij.database.DataGridBundle;
 import com.intellij.database.datagrid.DataGridNotifications;
 import com.intellij.database.datagrid.GridUtil;
 import com.intellij.database.extractors.DataExtractor;
+import com.intellij.ide.actions.RevealFileAction;
+import com.intellij.util.PathUtil;
 import com.intellij.util.io.Out;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
@@ -60,6 +62,7 @@ public interface ExtractionHelper {
   }
 
   class FileExtractionHelper extends ExtractionHelperBase {
+    private static final String OPEN_FILE_DESC = "Open file";
     private final File myFile;
 
     public FileExtractionHelper(@NotNull File file) {
@@ -128,9 +131,9 @@ public interface ExtractionHelper {
       @NotNull NotificationType type = !info.getErrorSummary().isEmpty() ? NotificationType.ERROR : NotificationType.INFORMATION;
       @NotNull String path = myFile.getPath();
       NotificationGroupManager.getInstance().getNotificationGroup(DataGridNotifications.EXTRACTORS_GROUP_ID)
-        .createNotification(title, GridUtil.getContent(content, path), type)
+        .createNotification(title, content + " <a href=\"" + OPEN_FILE_DESC + "\">" + PathUtil.getFileName(path) + "</a>", type)
         .setDisplayId("FileExtractionHelper.finished")
-        .setListener(new GridUtil.FileNotificationListener(project, path))
+        .setListener(new RevealFileAction.OpenFileLinkListener(project, path, OPEN_FILE_DESC))
         .addAction(new GridUtil.GridRevealFileAction(path))
         .notify(project);
     }

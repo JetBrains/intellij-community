@@ -50,10 +50,6 @@ import com.intellij.ide.IdeBundle;
 import com.intellij.ide.actions.RevealFileAction;
 import com.intellij.ide.plugins.PluginNode;
 import com.intellij.ide.plugins.marketplace.MarketplaceRequests;
-import com.intellij.notification.Notification;
-import com.intellij.notification.NotificationGroupManager;
-import com.intellij.notification.NotificationListener;
-import com.intellij.notification.NotificationType;
 import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionToolbar;
@@ -74,10 +70,6 @@ import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.fileEditor.FileEditor;
-import com.intellij.openapi.fileEditor.FileEditorComposite;
-import com.intellij.openapi.fileEditor.FileEditorManager;
-import com.intellij.openapi.fileEditor.FileEditorOpenRequest;
-import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.DumbAwareAction;
@@ -96,15 +88,11 @@ import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.openapi.vfs.StandardFileSystems;
-import com.intellij.openapi.vfs.VfsUtil;
-import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.encoding.EncodingManager;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.PsiElement;
-import com.intellij.psi.SingleRootFileViewProvider;
 import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.ui.ClientProperty;
 import com.intellij.ui.ExperimentalUI;
@@ -150,7 +138,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -926,12 +913,6 @@ public class GridUtil extends GridUtilCore {
     return editor;
   }
 
-  public static @NlsContexts.NotificationContent @NotNull String getContent(@NlsContexts.NotificationContent @NotNull String content, @NotNull String path) {
-    return content +
-           (StringUtil.isEmpty(content) ? "" : " ") +
-           wrapInOpenFileLink(path);
-  }
-
   public static void configureFullSizeTable(@NotNull DataGrid grid, @NotNull DataGridAppearance appearance) {
     appearance.setResultViewAdditionalRowsCount(ADDITIONAL_ROWS_COUNT);
     appearance.setResultViewSetShowHorizontalLines(true);
@@ -1007,51 +988,6 @@ public class GridUtil extends GridUtilCore {
 
   public static void registerAction(@NotNull Editor editor, @NotNull AnAction action, @NotNull ShortcutSet shortcutSet) {
     action.registerCustomShortcutSet(shortcutSet, editor.getComponent());
-  }
-
-  public static class FileNotificationListener implements NotificationListener {
-    private final String myPath;
-    private final Project myProject;
-
-    public FileNotificationListener(@NotNull Project project, @NotNull String path) {
-      myPath = path;
-      myProject = project;
-    }
-
-    @Override
-    public void hyperlinkUpdate(@NotNull Notification notification, @NotNull HyperlinkEvent event) {
-      if (!OPEN_FILE_DESC.equals(event.getDescription()) || event.getEventType() != HyperlinkEvent.EventType.ACTIVATED) return;
-      File file = new File(myPath);
-      ApplicationManager.getApplication().executeOnPooledThread(() -> {
-        VirtualFile virtualFile = StandardFileSystems.local().refreshAndFindFileByPath(file.getAbsolutePath());
-        if (virtualFile == null) {
-          NotificationGroupManager.getInstance().getNotificationGroup(DataGridNotifications.EXTRACTORS_GROUP_ID)
-            .createNotification(
-              DataGridBundle.message("notification.content.can.t.access.file", myPath),
-              NotificationType.WARNING
-            ).setDisplayId("FileNotificationListener.cant.access").notify(myProject);
-          return;
-        }
-        VfsUtil.markDirtyAndRefresh(false, false, false, virtualFile);
-        ApplicationManager.getApplication().invokeLater(() -> {
-          requestShowFile(myProject, virtualFile);
-        });
-      });
-    }
-
-    private static @Nullable CompletableFuture<FileEditorComposite> requestShowFile(@NotNull Project project, @NotNull VirtualFile virtualFile) {
-      if (virtualFile.isDirectory()) {
-        RevealFileAction.openDirectory(VfsUtilCore.virtualToIoFile(virtualFile));
-        return null;
-      }
-      if (SingleRootFileViewProvider.isTooLargeForIntelligence(virtualFile) || virtualFile.getFileType().isBinary()) {
-        RevealFileAction.openFile(VfsUtilCore.virtualToIoFile(virtualFile));
-        return null;
-      }
-      OpenFileDescriptor descriptor = new OpenFileDescriptor(project, virtualFile);
-      return FileEditorManager.getInstance(project)
-        .requestOpenEditor(descriptor, FileEditorOpenRequest.fromDescriptor(descriptor).withRequestFocus(true));
-    }
   }
 
   public static boolean collapseColumnsSubtree(@NotNull DataGrid grid,
