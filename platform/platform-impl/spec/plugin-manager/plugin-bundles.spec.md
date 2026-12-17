@@ -165,6 +165,9 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 - Store the bundle update source in local IDE settings by bundle ID. For a custom repository, keep the configured URL and its query.
   [@test] ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt (`restores update sources by bundle ID`)
 
+- Prefer the saved source for members of an installed bundle that still need installation.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`installed bundles prefer their saved source for recommended plugins`)
+
 ## Browse Bundles
 
 - Show bundle rows when the product loads the standalone unified IDE alias. In split mode, hide the section until both sides support bundles.

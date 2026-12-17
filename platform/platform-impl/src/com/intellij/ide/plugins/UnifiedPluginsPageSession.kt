@@ -922,15 +922,14 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
     val bundles = source.state.value
     val knownIds = bundles.flatMapTo(HashSet()) { it.included + it.recommended }
     val selected = bundles.firstOrNull { it.id == controller.state.value.selectedBundle }
-    val preferredSource = selected?.repositoryEntry
     val marketplace = source.marketplaceMembers.value
     val data = state.listModelData
     val installed = data.installedModels.filterKeys(knownIds::contains)
-    val preferredPlugins = if (preferredSource?.isMarketplace == true) {
+    val preferredPlugins = if (selected?.isMarketplace == true) {
       marketplace.values.mapNotNull { it.modelHandle?.model }
     }
     else {
-      preferredSource?.repositoryUrl?.let(state.settledRepositoryPlugins::get).orEmpty()
+      selected?.repositoryUrl?.let(state.settledRepositoryPlugins::get).orEmpty()
     }
     val available = buildMap {
       for (plugin in preferredPlugins) {
@@ -1051,9 +1050,8 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
     val state = controller.state.value
     val bundle = state.bundles.firstOrNull { it.id == state.selectedBundle }
     val marketplaceIds = bundle?.let {
-      val preferMarketplace = it.repositoryEntry?.isMarketplace == true
       (it.included + it.recommended).filterTo(LinkedHashSet()) { id ->
-        if (preferMarketplace) id !in state.bundleMembers.installed else state.bundleMembers[id] == null
+        if (it.isMarketplace) id !in state.bundleMembers.installed else state.bundleMembers[id] == null
       }
     }
     bundleSource?.requestMarketplaceMembers(marketplaceIds.orEmpty())

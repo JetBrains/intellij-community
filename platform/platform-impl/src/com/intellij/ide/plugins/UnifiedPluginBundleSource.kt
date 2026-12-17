@@ -137,7 +137,7 @@ internal class UnifiedPluginBundleSource(
     val sources = service<PluginBundleUpdateSources>()
     registry.list().map { descriptor ->
       UnifiedPluginBundleItem(descriptor = descriptor, artwork = loadBundleArtwork(descriptor.icon),
-                              installedRepositoryUrl = sources[descriptor.id]?.repositoryUrl)
+                              installedSource = sources[descriptor.id])
     }
   }
   catch (e: IOException) {
@@ -170,12 +170,13 @@ internal data class UnifiedPluginBundleItem(
   val descriptor: PluginBundleDescriptor? = null,
   val artwork: BundleArtwork? = null,
   val descriptorFailed: Boolean = false,
-  private val installedRepositoryUrl: String? = null,
+  private val installedSource: PluginBundleUpdateSources.Entry? = null,
 ) {
   val id: PluginBundleId = descriptor?.id ?: requireNotNull(repositoryEntry).id
   val name: String = descriptor?.name ?: requireNotNull(repositoryEntry).name
   val vendor: String? = descriptor?.vendor ?: repositoryEntry?.vendor
-  val repositoryUrl: String? get() = repositoryEntry?.repositoryUrl ?: installedRepositoryUrl
+  val repositoryUrl: String? get() = repositoryEntry?.repositoryUrl ?: installedSource?.repositoryUrl
+  val isMarketplace: Boolean get() = repositoryEntry?.isMarketplace ?: (installedSource != null && installedSource.repositoryUrl == null)
   val included = descriptor?.included ?: requireNotNull(repositoryEntry).included
   val recommended = descriptor?.recommended ?: requireNotNull(repositoryEntry).recommended
   val replaces = descriptor?.replaces ?: repositoryEntry?.replaces

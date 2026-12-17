@@ -1980,6 +1980,65 @@ internal class UnifiedPluginsPageSessionTest {
 
   // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
   @Test
+  fun `installed bundles prefer their saved source for recommended plugins`(@TempDir directory: Path): Unit = uiTest {
+    val pluginId = PluginId.getId("test.bundle.saved.source")
+    val marketplaceBundleId = PluginBundleId("saved-marketplace")
+    val customBundleId = PluginBundleId("saved-custom")
+    val preferredRepository = CustomPluginRepository("https://example.com/preferred.xml", PluginSource.LOCAL)
+    val otherRepository = CustomPluginRepository("https://example.com/other.xml", PluginSource.LOCAL)
+    val marketplaceMember = PluginDto("Marketplace Member", pluginId).apply { isFromMarketplace = true }
+    val customMember = PluginDto("Preferred Custom Member", pluginId).apply { repositoryName = preferredRepository.id }
+    val otherMember = PluginDto("Other Custom Member", pluginId).apply { repositoryName = otherRepository.id }
+    val registry = PluginBundleRegistry(directory)
+    val bundles = listOf(marketplaceBundleId to marketplaceMember, customBundleId to customMember)
+    withContext(Dispatchers.IO) {
+      for ((id, _) in bundles) {
+        val descriptor = """
+          {"id":"${id.value}","name":"${id.value}","vendor":"Team","version":"1.0",
+           "description":"","recommended":["${pluginId.idString}"]}
+        """.trimIndent()
+        assertThat(registry.registerIfAbsent(PluginBundleDescriptorFile.read(descriptor.byteInputStream()))).isTrue()
+      }
+    }
+    val sources = service<PluginBundleUpdateSources>()
+    sources[marketplaceBundleId] = null
+    sources[customBundleId] = preferredRepository.id
+    val session = createSession(
+      null,
+      marketplaceProvider = FixedMarketplaceDataProvider(bundleMembers = listOf(marketplaceMember)),
+      repositoryProvider = FixedRepositoryDataProvider(
+        repositories = listOf(otherRepository, preferredRepository),
+        plugins = mapOf(otherRepository.id to listOf(otherMember), preferredRepository.id to listOf(customMember)),
+      ),
+      bundleRegistry = registry,
+    )
+    try {
+      val content = session.getComponent()
+      waitForPluginIds(content, setOf(pluginId.idString))
+      for ((id, member) in bundles) {
+        fun bundleRow() = componentsOfType(content, JToggleButton::class.java)
+          .singleOrNull { it.accessibleContext.accessibleName?.startsWith("${id.value},") == true }
+        waitUntilAssertSucceeds { assertThat(bundleRow()).isNotNull() }
+        checkNotNull(bundleRow()).doClick()
+        val details = componentsOfType(content, JScrollPane::class.java)
+          .single { it.accessibleContext.accessibleName == "${id.value} bundle" }
+        waitUntilAssertSucceeds {
+          val row = componentsOfType(details, ListPluginComponent::class.java).singleOrNull()
+          assertThat(row?.getPluginModel()?.name).isEqualTo(member.name)
+          assertThat(row?.getPluginModel()?.repositoryName).isEqualTo(member.repositoryName)
+          assertThat(row?.myInstallButton?.isEnabled).isTrue()
+        }
+      }
+    }
+    finally {
+      Disposer.dispose(session)
+      sources.remove(marketplaceBundleId)
+      sources.remove(customBundleId)
+    }
+  }
+
+  // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
+  @Test
   fun `bundle members open plugin details in the same pane and return to the list`(
     @TempDir directory: Path,
     @TestDisposable disposable: Disposable,
