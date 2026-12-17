@@ -71,14 +71,30 @@ suspend fun <T> awaitResult(owner: Disposable, result: Deferred<T>): WaitResult<
 
 ## Dropped EDT callbacks
 
-- In the desktop implementation, context propagation can attach an `Application.invokeLater` callback to a
-  `BlockingJob`. The queue can discard the callback once that job is cancelled. Sources:
-  `platform/util/src/com/intellij/util/concurrency/propagation.kt` and
-  `platform/platform-impl/src/com/intellij/openapi/application/impl/ApplicationImpl.java`.
-- `NonCancellable` replaces the coroutine's `Job` and leaves `BlockingJob` in place. So it does not protect such a
-  callback.
-- A promise that only such a callback completes can stay incomplete. Complete the promise directly when its
-  callbacks allow it.
+- `blockingContextScope` adds a `BlockingJob` to the thread context. A task that it starts with
+  `executeOnPooledThread` carries the `BlockingJob` too. The implicit blocking context of a coroutine adds none.
+- On the desktop, `Application.invokeLater` can attach the callback as a child job to the job in the `BlockingJob`.
+  `blockingContextScope` waits for that child job. By design, the queue can drop the callback when a cancel reaches
+  the child job before the callback starts.
+- `Cancellation.computeInNonCancelableSection` keeps the `BlockingJob` in the thread context.
+  `withContext(NonCancellable)` keeps it in the coroutine context. So the queue can still drop the callback.
+  `withContext(NonCancellable)` protects the callback only when it encloses the whole `blockingContextScope`.
+- A promise that only the callback completes can stay incomplete. Complete the promise directly when its callbacks
+  allow it.
+- For an EDT callback that must outlive the caller, prefer a coroutine in the scope of its owner. If the code must
+  use `invokeLater`, put only that call in `resetThreadContext { }`. It hides the whole thread context, so read the
+  modality before the reset and pass it. Add an `expired` condition of the owner only when the code can drop the
+  callback safely.
+
+  ```kotlin
+  val modality = ModalityState.defaultModalityState()
+  resetThreadContext { ApplicationManager.getApplication().invokeLater(runnable, modality) }
+  ```
+
+Sources: `platform/core-api/src/com/intellij/openapi/progress/coroutines.kt`,
+`platform/util/src/com/intellij/util/concurrency/propagation.kt`,
+`platform/util/src/com/intellij/concurrency/threadContext.kt` and
+`platform/platform-impl/src/com/intellij/openapi/application/impl/ApplicationImpl.java`.
 
 ## Cancelled EDT cleanup
 

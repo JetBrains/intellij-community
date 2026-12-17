@@ -124,8 +124,8 @@ It also covers a `Disposer` lifetime that cancels a coroutine job, and a job who
 - **Preserve callback thread and ordering requirements.** Completing an `AsyncPromise` can run
   its callbacks inline. Complete it directly when the callback contract allows it. If a callback
   requires the EDT, separate the result from the UI notification where the API permits it. Make
-  sure the notification can still run under the required modality. The platform can drop an
-  `invokeLater` callback whose blocking job is cancelled, also under `NonCancellable`.
+  sure the notification can still run under the required modality. A cancel of
+  `blockingContextScope` can drop an `invokeLater` callback, also when a non-cancellable section schedules it.
   [Dropped EDT callbacks](references/cancellation-and-cleanup.md#dropped-edt-callbacks)
 
 ## EDT dispatchers
