@@ -289,6 +289,8 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 - Start the ordinary plugin installation operations from Install Bundle or after confirmation in the review dialog.
 - Prepare selected dependencies before their dependent plugins. Preserve each selected source.
 - Use the same download, Apply, and restart behavior as individual plugin installs. Show when the bundle still needs Apply.
+- Show the current install state on each member card, including when the members come from different sources.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`bundle members show completed installs from different sources before Apply`)
 - Reject operations when bundles are unavailable. Warn the user when the entry point can show a message.
 - Send the selected plugins and their confirmed dependencies through the Plugin Manager installer.
 - Register the bundle when an enabled included plugin is already installed, or when a selected plugin installs or is staged for restart.

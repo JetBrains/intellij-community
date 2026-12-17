@@ -72,6 +72,7 @@ import com.intellij.ide.plugins.unified.loadUnifiedPluginInternalGroup
 import com.intellij.ide.plugins.unified.pluginDetailsMode
 import com.intellij.ide.plugins.unified.unifiedPluginSearchStatistics
 import com.intellij.ide.plugins.unified.withEnrichmentReadiness
+import com.intellij.ide.plugins.unified.withSessionInstall
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.DataContext
@@ -964,12 +965,16 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
           enabled = installedModel?.isEnabled == true,
           restrictedByProduct = false,
         )
-        val operation = occurrences.firstNotNullOfOrNull { it.rowInput?.takeIf { input -> input.operationInProgress } }
+        val sessionInstall = state.sessionInstallInputs[id]
+        val resolvedInput = if (sessionInstall != null) input.withSessionInstall(sessionInstall)
+                            else input.copy(installationState = data.installationStates[id] ?: input.installationState)
+        val operation = occurrences.firstNotNullOfOrNull { it.rowInput?.takeIf(PluginRowInput::operationInProgress) }
+                        ?: sessionInstall?.takeIf(PluginRowInput::operationInProgress)
         val row = matching ?: PluginItemState(id, model.name, modelHandle = PluginItemModelHandle(model))
-        put(id, row.copy(rowInput = input.copy(
-          installationState = data.installationStates[id] ?: input.installationState,
+        put(id, row.copy(rowInput = resolvedInput.copy(
           operationInProgress = operation != null,
           detailsProgress = operation?.detailsProgress,
+          preparedUpdate = resolvedInput.preparedUpdate.takeIf { operation == null },
         )))
       }
     }

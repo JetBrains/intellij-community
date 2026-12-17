@@ -52,6 +52,7 @@ internal data class UnifiedPluginsPageSourceState(
   val uninstallingPlugins: List<PluginUiModel> = emptyList(),
   /** Identifies the query used by the last completed page projection. */
   val projectedQueryRevision: Long = query.revision,
+  val sessionInstallInputs: Map<PluginId, PluginRowInput> = emptyMap(),
 ) {
   val sourcesSettled: Boolean
     get() = projectedQueryRevision == query.revision &&
@@ -464,6 +465,7 @@ private fun projectUnifiedPluginsPageSourceState(
     mayEstablishSelection = mayEstablishSelection,
     internalDescriptorSettled = internalState?.descriptorRequestSettled ?: true,
     uninstallingPlugins = localState.uninstallingPlugins,
+    sessionInstallInputs = sessionInstallInputs,
     restartRequired = localState.manualUpdates.values.any {
       (it.presentation as? UnifiedPluginManualUpdatePresentation.Prepared)?.restartRequired == true
     } || localState.listModelData.installationStates.values.any { it.status.isRestartRequired() },
@@ -516,18 +518,20 @@ private fun PluginSectionState.projectRemoteItems(
     if (item.pluginId in excludedPluginIds) return@mapNotNull null
     val local = sessionInstallInputs[item.pluginId] ?: return@mapNotNull item
     val input = item.rowInput ?: return@mapNotNull item
-    val updatedInput = input.copy(
-      installedPlugin = local.installedPlugin,
-      installationState = local.installationState,
-      enabled = if (local.installedPlugin == null) input.enabled else local.enabled,
-      operationInProgress = local.operationInProgress,
-      detailsProgress = local.detailsProgress,
-      preparedUpdate = local.preparedUpdate,
-    )
+    val updatedInput = input.withSessionInstall(local)
     if (updatedInput == input) item else item.copy(rowInput = updatedInput)
   }
   return if (visibleItems == items) this else copy(items = visibleItems)
 }
+
+internal fun PluginRowInput.withSessionInstall(input: PluginRowInput): PluginRowInput = copy(
+  installedPlugin = input.installedPlugin,
+  installationState = input.installationState,
+  enabled = if (input.installedPlugin == null) enabled else input.enabled,
+  operationInProgress = input.operationInProgress,
+  detailsProgress = input.detailsProgress,
+  preparedUpdate = input.preparedUpdate,
+)
 
 private data class UnifiedPluginsPageProjection(
   val state: UnifiedPluginsPageSourceState,

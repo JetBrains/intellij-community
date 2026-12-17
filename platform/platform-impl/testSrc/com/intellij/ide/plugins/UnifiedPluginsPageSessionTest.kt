@@ -2123,6 +2123,87 @@ internal class UnifiedPluginsPageSessionTest {
 
   // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
   @Test
+  fun `bundle members show completed installs from different sources before Apply`(@TempDir directory: Path): Unit = uiTest {
+    val customId = PluginId.getId("test.bundle.mixed.custom")
+    val marketplaceId = PluginId.getId("test.bundle.mixed.marketplace")
+    val descriptor = directory.resolve("mixed.json")
+    withContext(Dispatchers.IO) {
+      descriptor.writeText("""
+        {"id":"mixed","name":"Mixed Sources","vendor":"JetBrains","version":"1.0",
+         "description":"","included":["${customId.idString}","${marketplaceId.idString}"]}
+      """.trimIndent())
+    }
+    val catalogEntry = PluginBundleRepositoryEntry(
+      id = PluginBundleId("mixed"),
+      name = "Mixed Sources",
+      vendor = null,
+      version = "1.0",
+      buildRange = null,
+      included = listOf(customId, marketplaceId),
+      recommended = emptyList(),
+      replaces = null,
+      repositoryUrl = null,
+      descriptorUri = descriptor.toUri(),
+    )
+    val repository = CustomPluginRepository("https://example.com/plugins.xml", PluginSource.LOCAL)
+    val customMember = PluginDto("Custom Member", customId).apply { repositoryName = repository.id }
+    val marketplaceMember = PluginDto("Marketplace Member", marketplaceId).apply { isFromMarketplace = true }
+    val marketplaceInstall = PluginDto("Marketplace Member", marketplaceId).apply {
+      isFromMarketplace = true
+      detailsLoaded = true
+    }
+    val session = createSession(
+      null,
+      marketplaceProvider = FixedMarketplaceDataProvider(
+        bundleMembers = listOf(marketplaceMember),
+        marketplaceBundleCatalog = { listOf(catalogEntry) },
+      ),
+      repositoryProvider = FixedRepositoryDataProvider(listOf(repository), mapOf(repository.id to listOf(customMember))),
+      bundleRegistry = PluginBundleRegistry(directory),
+    )
+    try {
+      val content = session.getComponent()
+      fun bundleRow() = componentsOfType(content, JToggleButton::class.java)
+        .singleOrNull { it.accessibleContext.accessibleName == "Mixed Sources, JetBrains, 2 included plugins" }
+      waitUntilAssertSucceeds { assertThat(bundleRow()).isNotNull() }
+      checkNotNull(bundleRow()).doClick()
+      val details = componentsOfType(content, JScrollPane::class.java)
+        .single { it.accessibleContext.accessibleName == "Mixed Sources bundle" }
+      fun memberRows() = componentsOfType(details, ListPluginComponent::class.java)
+      waitUntilAssertSucceeds {
+        val rows = memberRows()
+        assertThat(rows.map { it.getPluginModel() }).containsExactly(customMember, marketplaceMember)
+        rows.forEach { assertThat(it.myInstallButton?.isEnabled).isTrue() }
+      }
+      val model = memberRows().first().getModelFacade().getModel()
+      for (plugin in listOf(customMember, marketplaceInstall)) {
+        val operation = PluginOperationContext.create(plugin.pluginId, PluginSource.LOCAL, PluginOperationKind.INSTALL)
+        model.operationStarted(operation, plugin)
+        waitUntilAssertSucceeds {
+          val row = memberRows().single { it.getPluginModel().pluginId == plugin.pluginId }
+          assertThat(row.underProgress()).isTrue()
+        }
+        model.operationTargetFinished(operation, PluginSource.LOCAL, PluginOperationTerminalResult.SUCCEEDED)
+        model.operationFinished(operation)
+      }
+      waitUntilAssertSucceeds {
+        val rows = memberRows()
+        assertThat(rows.map { it.getPluginModel() }).containsExactly(customMember, marketplaceMember)
+        for (row in rows) {
+          val button = checkNotNull(row.myInstallButton)
+          assertThat(button.text).isEqualTo(IdeBundle.message("plugin.status.installed"))
+          assertThat(button.isEnabled).isFalse()
+          assertThat(button.isVisible).isTrue()
+        }
+      }
+    }
+    finally {
+      Disposer.dispose(session)
+    }
+  }
+
+  // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
+  @Test
   fun `bundle starts plugin install and uninstall before Apply`(@TempDir directory: Path, @TestDisposable disposable: Disposable): Unit =
     uiTest {
       val pluginId = PluginId.getId("test.bundle.lifecycle.member")
