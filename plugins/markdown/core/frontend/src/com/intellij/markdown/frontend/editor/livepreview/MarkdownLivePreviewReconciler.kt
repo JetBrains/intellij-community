@@ -169,7 +169,7 @@ class MarkdownLivePreviewReconciler private constructor(
     val presentation = currentPresentation() ?: return
     val revealed = findRevealedElements(presentation)
     runEditorUpdate {
-      reconcileFoldRegions(desiredRegions(presentation, revealed))
+      reconcileFoldRegions(desiredRegions(presentation, revealed), presentationFactory.prepareFolds(presentation))
       presentationFactory.reconcile(presentation)
     }
     revealedElements = revealed
@@ -208,6 +208,7 @@ class MarkdownLivePreviewReconciler private constructor(
 
   private fun reconcileFoldRegions(
     desired: Map<TextRange, MarkdownLivePreviewFold>,
+    rendererFolds: List<() -> Unit>,
   ) {
     val existing = LinkedHashMap<TextRange, OwnedFold>()
     val obsolete = ArrayList<OwnedFold>()
@@ -233,10 +234,13 @@ class MarkdownLivePreviewReconciler private constructor(
       val owned = kept[range] ?: continue
       if (owned.decorationSource !== desired.getValue(range).decoration) decorationChanges += range
     }
-    if (obsolete.isEmpty() && missing.isEmpty() && decorationChanges.isEmpty()) return
+    if (obsolete.isEmpty() && missing.isEmpty() && decorationChanges.isEmpty()) {
+      updateFoldRegions(emptyList(), rendererFolds = rendererFolds)
+      return
+    }
     ownedRegions.clear()
     ownedRegions.putAll(kept)
-    updateFoldRegions(obsolete, missing)
+    updateFoldRegions(obsolete, missing, rendererFolds)
     val failed = reconcileDecorations(desired, missing.keys + decorationChanges).mapNotNull { ownedRegions.remove(it) }
     updateFoldRegions(failed)
   }
@@ -336,23 +340,23 @@ class MarkdownLivePreviewReconciler private constructor(
     val newlyRevealed = revealed - revealedElements
     if (newlyRevealed.isEmpty()) return
     runEditorUpdate {
-      removeOwned(newlyRevealed.flatMap { element -> element.folds.map { it.range } })
+      removeOwned(newlyRevealed.flatMap { element -> element.folds.map { it.range } }, presentationFactory.prepareFolds(presentation))
       revealedElements = revealedElements + newlyRevealed
       presentationFactory.reconcile(presentation)
     }
   }
 
-  /** Removes the owned folds and decorations at the current document [ranges]. */
-  private fun removeOwned(ranges: Collection<TextRange>) {
+  /** Removes the owned folds and decorations at the current document [ranges], and applies the [rendererFolds]. */
+  private fun removeOwned(ranges: Collection<TextRange>, rendererFolds: List<() -> Unit> = emptyList()) {
     val regions = ranges.mapNotNull { ownedRegions.remove(it) }
-    if (regions.isNotEmpty()) {
-      updateFoldRegions(regions)
+    if (regions.isNotEmpty() || rendererFolds.isNotEmpty()) {
+      updateFoldRegions(regions, rendererFolds = rendererFolds)
     }
   }
 
   private fun removeAllOwned() {
     runEditorUpdate {
-      removeOwned(ownedRegions.keys.toList())
+      removeOwned(ownedRegions.keys.toList(), presentationFactory.prepareFolds(null))
       presentationFactory.reconcile(null)
     }
     revealedElements = emptySet()
@@ -421,20 +425,26 @@ class MarkdownLivePreviewReconciler private constructor(
     return low
   }
 
-  /** Completes removal before creating replacement folds. Decorations are mounted after the folding batches. */
+  /**
+   * Completes removal before creating replacement folds. Decorations are mounted after the folding batches.
+   * The [rendererFolds] run at the end of the last batch, after the owned folds, so they add no batch of their own.
+   */
   private fun updateFoldRegions(
     removed: Collection<OwnedFold>,
     added: Map<TextRange, MarkdownLivePreviewFold> = emptyMap(),
+    rendererFolds: List<() -> Unit> = emptyList(),
   ) {
     changeDecorations(removed.count { it.decoration != null }) { removed.forEach(Disposer::dispose) }
+    val rendererFoldsWithRemoval = added.isEmpty() && removed.isNotEmpty()
     if (removed.isNotEmpty()) {
       editor.foldingModel.runBatchFoldingOperation({
         for (owned in removed) {
           if (owned.region.isValid) editor.foldingModel.removeFoldRegion(owned.region)
         }
+        if (rendererFoldsWithRemoval) rendererFolds.forEach { it() }
       }, false, false)
     }
-    if (added.isNotEmpty()) {
+    if (added.isNotEmpty() || !rendererFoldsWithRemoval && rendererFolds.isNotEmpty()) {
       editor.foldingModel.runBatchFoldingOperation({
         for ((range, wanted) in added) {
           val region = wanted.create(editor) ?: continue
@@ -442,6 +452,7 @@ class MarkdownLivePreviewReconciler private constructor(
           Disposer.register(this, owned)
           ownedRegions[range] = owned
         }
+        rendererFolds.forEach { it() }
       }, false, false)
     }
   }

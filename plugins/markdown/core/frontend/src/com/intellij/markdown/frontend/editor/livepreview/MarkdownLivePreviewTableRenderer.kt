@@ -64,6 +64,8 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
   /** The fold ranges of the tables that show their source after Delete or Backspace at their edges, while the caret and the document stay. */
   private var heldReveals = emptySet<TextRange>()
   private var heldRevealsStamp = -1L
+  /** The pictures that [prepareFolds] chose for the next [reconcile]. */
+  private var pendingUpdate: PictureUpdate? = null
 
   init {
     editor.putUserData(TABLE_RENDERER, this)
@@ -249,7 +251,42 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
 
   override fun documentChanged() = Unit
 
+  override fun prepareFolds(presentation: MarkdownLivePreviewPresentation?): (() -> Unit)? {
+    val update = preparePictures(presentation)
+    pendingUpdate = update
+    // The inlays change outside the folding batch, so the inlays of the obsolete pictures go before their folds.
+    update.obsolete.forEach { Disposer.dispose(it.inlay) }
+    return pictureFoldChanges(update)
+  }
+
   override fun reconcile(presentation: MarkdownLivePreviewPresentation?) {
+    val update = pendingUpdate ?: run {
+      val changes = prepareFolds(presentation)
+      changes?.let { editor.foldingModel.runBatchFoldingOperation(it, false, false) }
+      pendingUpdate ?: return
+    }
+    pendingUpdate = null
+    val pictured = mountPictures(update)
+    if (presentation != null) setTablesWrap(true)
+    val wantedGrayMarks = LinkedHashSet<TextRange>()
+    val revealedTables = ArrayList<Pair<MarkdownLivePreviewSpec.Table, MarkdownLivePreviewTablePicture>>()
+    for ([table, lines] in update.tableLines) {
+      if (lines in pictured) continue
+      for (row in table.rows) {
+        if (row.kind == TableRowKind.SEPARATOR) wantedGrayMarks.add(row.range.toTextRange())
+        else row.borders.forEach { wantedGrayMarks.add(TextRange(it, it + 1)) }
+      }
+      update.revealedPictures[lines]?.let { revealedTables.add(table to it) }
+    }
+    reconcileSpacers(revealedSpacers(revealedTables))
+    grayMarks = reconcileGrayMarks(wantedGrayMarks)
+  }
+
+  /**
+   * Chooses the pictures of [presentation] and compares them with the current [pictures]. Changes no fold and no inlay.
+   * Without a presentation, the tables stop wrapping before the picture folds go.
+   */
+  private fun preparePictures(presentation: MarkdownLivePreviewPresentation?): PictureUpdate {
     val document = editor.document
     val availableWidth = pictureAvailableWidth(editor)
     // A caret move keeps the document, so the pictures come by their lines, without a copy of the table text.
@@ -295,27 +332,20 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
       if (sameDocument) pictureCache.putAll(usedPictures) else pictureCache = usedPictures
       picturesByLines = byLines
     }
-    val pictured: Set<TextRange>
-    if (presentation == null) {
-      setTablesWrap(false)
-      pictured = reconcilePictures(wantedPictures)
+    if (presentation == null) setTablesWrap(false)
+    // A fold follows the edits, so a picture whose table moved keeps its fold and its inlay.
+    val linesByFold = wantedPictures.keys.associateBy(::pictureFoldRange)
+    val kept = ArrayList<PicturedTable>()
+    for (pictured in pictures) {
+      if (!pictured.fold.isValid || !pictured.inlay.isValid || pictured.inlay.offset != pictured.fold.startOffset) continue
+      val lines = linesByFold[pictured.fold.textRange] ?: continue
+      val picture = wantedPictures[lines] ?: continue
+      if (picture !== pictured.picture && picture.rows != pictured.picture.rows) continue
+      wantedPictures.remove(lines)
+      kept += PicturedTable(lines, pictured.picture, pictured.fold, pictured.inlay)
     }
-    else {
-      pictured = reconcilePictures(wantedPictures)
-      setTablesWrap(true)
-    }
-    val wantedGrayMarks = LinkedHashSet<TextRange>()
-    val revealedTables = ArrayList<Pair<MarkdownLivePreviewSpec.Table, MarkdownLivePreviewTablePicture>>()
-    for ([table, lines] in tableLines) {
-      if (lines in pictured) continue
-      for (row in table.rows) {
-        if (row.kind == TableRowKind.SEPARATOR) wantedGrayMarks.add(row.range.toTextRange())
-        else row.borders.forEach { wantedGrayMarks.add(TextRange(it, it + 1)) }
-      }
-      revealedPictures[lines]?.let { revealedTables.add(table to it) }
-    }
-    reconcileSpacers(revealedSpacers(revealedTables))
-    grayMarks = reconcileGrayMarks(wantedGrayMarks)
+    val keptFolds = kept.mapTo(HashSet()) { it.fold }
+    return PictureUpdate(tableLines, revealedPictures, kept, pictures.filter { it.fold !in keptFolds }, wantedPictures)
   }
 
   /** Turns the soft wraps of the table lines on or off. A change recalculates the tables without a picture. */
@@ -376,33 +406,11 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
    * A table on the first line takes a fold from the document start, and the inlay goes above the first line.
    * A custom fold can't end where the fold of the heading section ends, so the picture uses a regular fold.
    */
-  private fun reconcilePictures(wanted: MutableMap<TextRange, MarkdownLivePreviewTablePicture>): Set<TextRange> {
-    // A fold follows the edits, so a picture whose table moved keeps its fold and its inlay.
-    val linesByFold = wanted.keys.associateBy(::pictureFoldRange)
-    val kept = ArrayList<PicturedTable>()
-    for (pictured in pictures) {
-      if (!pictured.fold.isValid || !pictured.inlay.isValid || pictured.inlay.offset != pictured.fold.startOffset) continue
-      val lines = linesByFold[pictured.fold.textRange] ?: continue
-      val picture = wanted[lines] ?: continue
-      if (picture !== pictured.picture && picture.rows != pictured.picture.rows) continue
-      wanted.remove(lines)
-      kept += PicturedTable(lines, pictured.picture, pictured.fold, pictured.inlay)
-    }
-    val keptFolds = kept.mapTo(HashSet()) { it.fold }
-    val obsolete = pictures.filter { it.fold !in keptFolds }
-    val outdated = kept.filterNot { it.picture.fits(it.inlay) }
-    editor.inlayModel.execute(outdated.size > INLAY_BATCH_THRESHOLD) { outdated.forEach { it.inlay.update() } }
-    if (obsolete.isEmpty() && wanted.isEmpty()) {
-      pictures = kept
-      return kept.mapTo(HashSet()) { it.lines }
-    }
-    // The inlays change outside the folding batch: an inlay change maps the carets, and the fold tree is not consistent inside a batch.
-    obsolete.forEach { Disposer.dispose(it.inlay) }
-    val folds = ArrayList<Pair<FoldRegion, MarkdownLivePreviewTablePicture>>()
-    val lines = HashMap<FoldRegion, TextRange>()
-    editor.foldingModel.runBatchFoldingOperation({
-      obsolete.filter { it.fold.isValid }.forEach { editor.foldingModel.removeFoldRegion(it.fold) }
-      for ((range, picture) in wanted) {
+  private fun pictureFoldChanges(update: PictureUpdate): (() -> Unit)? {
+    if (update.obsolete.isEmpty() && update.wanted.isEmpty()) return null
+    return {
+      update.obsolete.filter { it.fold.isValid }.forEach { editor.foldingModel.removeFoldRegion(it.fold) }
+      for ((range, picture) in update.wanted) {
         val foldRange = pictureFoldRange(range)
         // A space placeholder keeps the end of the line above apart from the end of the table, so a caret there stays out of the table.
         // A fold from the document start has no line above, and a space would move the text after the table.
@@ -416,24 +424,32 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
         fold.putUserData(TABLE_PICTURE_FOLD, true)
         // The editor paints a usual placeholder on a gray background. The attributes of the text keep the space invisible.
         fold.putUserData(FoldingKeys.PLACEHOLDER_ATTRIBUTES, HighlighterColors.TEXT)
-        folds += fold to picture
-        lines[fold] = range
+        update.created += CreatedFold(range, picture, fold)
       }
-    }, false, false)
+    }
+  }
+
+  /**
+   * Adds the inlays of the folds that [pictureFoldChanges] created, and returns the lines of the pictured tables.
+   * The inlays change outside the folding batch: an inlay change maps the carets, and the fold tree is not consistent inside a batch.
+   */
+  private fun mountPictures(update: PictureUpdate): Set<TextRange> {
+    val outdated = update.kept.filterNot { it.picture.fits(it.inlay) }
+    editor.inlayModel.execute(outdated.size > INLAY_BATCH_THRESHOLD) { outdated.forEach { it.inlay.update() } }
     val created = ArrayList<PicturedTable>()
     val failed = ArrayList<FoldRegion>()
-    editor.inlayModel.execute(folds.size > INLAY_BATCH_THRESHOLD) {
-      for ((fold, picture) in folds) {
+    editor.inlayModel.execute(update.created.size > INLAY_BATCH_THRESHOLD) {
+      for ((lines, picture, fold) in update.created) {
         // The inlay sits at the start of the fold, and the editor treats that offset as folded.
         val properties = InlayProperties().relatesToPrecedingText(true).showAbove(fold.startOffset == 0).showWhenFolded(true).priority(Int.MAX_VALUE)
         val inlay = editor.inlayModel.addBlockElement(fold.startOffset, properties, picture)
-        if (inlay == null) failed += fold else created += PicturedTable(lines.getValue(fold), picture, fold, inlay)
+        if (inlay == null) failed += fold else created += PicturedTable(lines, picture, fold, inlay)
       }
     }
     if (failed.isNotEmpty()) {
       editor.foldingModel.runBatchFoldingOperation({ failed.filter { it.isValid }.forEach(editor.foldingModel::removeFoldRegion) }, false, false)
     }
-    pictures = kept + created
+    pictures = update.kept + created
     return pictures.mapTo(HashSet()) { it.lines }
   }
 
@@ -498,6 +514,23 @@ internal class MarkdownLivePreviewTableRenderer(private val editor: EditorEx) : 
 
   /** A table that shows as a picture: the [fold] hides its [lines], and the [inlay] paints the [picture]. */
   private class PicturedTable(val lines: TextRange, val picture: MarkdownLivePreviewTablePicture, val fold: FoldRegion, val inlay: Inlay<*>)
+
+  /** A fold that [pictureFoldChanges] created for the [picture] of a table on [lines]. The inlay comes after the folding batch. */
+  private data class CreatedFold(val lines: TextRange, val picture: MarkdownLivePreviewTablePicture, val fold: FoldRegion)
+
+  /**
+   * The pictures of one reconcile, from [prepareFolds] to [reconcile].
+   * The [obsolete] pictures lose their folds and the [wanted] pictures get new folds in the folding batch of the reconciler.
+   */
+  private class PictureUpdate(
+    val tableLines: Map<MarkdownLivePreviewSpec.Table, TextRange>,
+    val revealedPictures: Map<TextRange, MarkdownLivePreviewTablePicture>,
+    val kept: List<PicturedTable>,
+    val obsolete: List<PicturedTable>,
+    val wanted: Map<TextRange, MarkdownLivePreviewTablePicture>,
+  ) {
+    val created = ArrayList<CreatedFold>()
+  }
 
   private data class SpacerKey(val offset: Int, val height: Int)
 

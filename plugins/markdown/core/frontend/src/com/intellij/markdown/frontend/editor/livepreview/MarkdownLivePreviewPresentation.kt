@@ -62,6 +62,14 @@ internal interface MarkdownLivePreviewElementRenderer : Disposable {
   fun documentChanged()
 
   /**
+   * Prepares the changes of the folds that this renderer owns. Returns null when these folds stay.
+   * The call can remove the inlays of the folds that go, because the reconciler runs the changes later.
+   * The reconciler runs the changes in its folding batch, because each batch end recalculates the size of the whole editor.
+   * Then the reconciler calls [reconcile]. The changes must not change inlays or convert editor coordinates.
+   */
+  fun prepareFolds(presentation: MarkdownLivePreviewPresentation?): (() -> Unit)? = null
+
+  /**
    * Updates resources outside folds in the same editor update, after the reconciler has applied the fold changes.
    * A null presentation clears them.
    */
@@ -141,6 +149,10 @@ internal class MarkdownLivePreviewPresentationFactory(project: Project, editor: 
   fun documentChanged() {
     elementRenderers.forEach { [_, renderer] -> renderer.documentChanged() }
   }
+
+  /** The fold changes of the renderers, see [MarkdownLivePreviewElementRenderer.prepareFolds]. */
+  fun prepareFolds(presentation: MarkdownLivePreviewPresentation?): List<() -> Unit> =
+    elementRenderers.values.mapNotNull { it.prepareFolds(presentation) }
 
   fun reconcile(presentation: MarkdownLivePreviewPresentation?) {
     elementRenderers.forEach { [_, renderer] -> renderer.reconcile(presentation) }
