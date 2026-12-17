@@ -61,12 +61,9 @@ import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.io.StreamUtil;
 import com.intellij.openapi.util.registry.RegistryManager;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.platform.eel.EelDescriptor;
-import com.intellij.psi.PsiFile;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
-import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.ui.JBColor;
 import com.intellij.ui.SideBorder;
 import com.intellij.ui.content.Content;
@@ -983,14 +980,6 @@ public class PydevConsoleRunnerImpl implements PydevConsoleRunner {
   @Override
   public PydevConsoleCommunication getPydevConsoleCommunication() {
     return myPydevConsoleCommunication;
-  }
-
-  static VirtualFile getConsoleFile(PsiFile psiFile) {
-    VirtualFile file = psiFile.getViewProvider().getVirtualFile();
-    if (file instanceof LightVirtualFile) {
-      file = ((LightVirtualFile)file).getOriginalFile();
-    }
-    return file;
   }
 
   @Override

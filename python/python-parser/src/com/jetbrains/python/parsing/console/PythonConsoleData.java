@@ -15,11 +15,23 @@
  */
 package com.jetbrains.python.parsing.console;
 
+import com.intellij.openapi.util.Key;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiFile;
+import com.intellij.testFramework.LightVirtualFile;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 public class PythonConsoleData {
+  /** The console data of a console file, in the user data of its virtual file. */
+  @ApiStatus.Internal
+  public static final Key<PythonConsoleData> KEY = Key.create("python-console-data");
+
   private boolean myIPythonEnabled;
   private boolean myIPythonAutomagic = true;
   private final Set<String> myIPythonMagicCommands = new HashSet<>();
@@ -56,5 +68,18 @@ public class PythonConsoleData {
 
   public void setIndentSize(int indentSize) {
     myIndentSize = indentSize;
+  }
+
+  /**
+   * Returns the console data of {@code file}, or {@code null} when {@code file} is not a console file.
+   * A copy of a console file has a {@link LightVirtualFile} whose original file holds the data.
+   */
+  @ApiStatus.Internal
+  public static @Nullable PythonConsoleData of(@NotNull PsiFile file) {
+    VirtualFile virtualFile = file.getViewProvider().getVirtualFile();
+    if (virtualFile instanceof LightVirtualFile) {
+      virtualFile = ((LightVirtualFile)virtualFile).getOriginalFile();
+    }
+    return virtualFile == null ? null : virtualFile.getUserData(KEY);
   }
 }

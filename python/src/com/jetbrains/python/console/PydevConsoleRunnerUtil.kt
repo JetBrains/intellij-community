@@ -162,11 +162,8 @@ fun isConsoleView(file: VirtualFile): Boolean {
 }
 
 internal fun getPythonConsoleData(element: ASTNode?): PythonConsoleData? {
-  if (element == null || element.psi == null || element.psi.containingFile == null) {
-    return null
-  }
-  val file = PydevConsoleRunnerImpl.getConsoleFile(element.psi.containingFile) ?: return null
-  return file.getUserData(PyConsoleUtil.PYTHON_CONSOLE_DATA)
+  val file = element?.psi?.containingFile ?: return null
+  return PythonConsoleData.of(file)
 }
 
 internal fun getConsoleInterpreter(element: PsiElement): PythonInterpreter? {

@@ -48,7 +48,7 @@ public final class PyConsoleUtil {
   public static final @NonNls String ASYNCIO_REPL_ENV = "ASYNCIO_REPL";
 
 
-  public static final Key<PythonConsoleData> PYTHON_CONSOLE_DATA = Key.create("python-console-data");
+  public static final Key<PythonConsoleData> PYTHON_CONSOLE_DATA = PythonConsoleData.KEY;
 
   private PyConsoleUtil() {
   }
