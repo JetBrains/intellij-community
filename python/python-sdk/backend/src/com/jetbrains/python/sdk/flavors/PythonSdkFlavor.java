@@ -21,7 +21,6 @@ import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.run.CommandLinePatcher;
 import com.jetbrains.python.sdk.CustomSdkHomePattern;
 import com.jetbrains.python.sdk.PyRemoteSdkAdditionalDataMarker;
-import com.jetbrains.python.sdk.PySdkUtil;
 import com.jetbrains.python.sdk.PythonEnvUtil;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.jetbrains.python.sdk.PythonSdkAdditionalData;
@@ -40,7 +39,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import static com.jetbrains.python.PythonBinaryKt.PYTHON_VERSION_ARG;
 
 
 /**
@@ -285,24 +283,6 @@ public abstract class PythonSdkFlavor<D extends PyFlavorData> {
   @RequiresReadLockAbsence(generateAssertion = false)
   public boolean isValidSdkPath(@NotNull Path pythonBinaryPath) {
     return Files.exists(pythonBinaryPath) && Files.isExecutable(pythonBinaryPath);
-  }
-
-  /**
-   * @deprecated use {@link com.intellij.python.sdk.backend.PythonInterpreterKt#getVersion(PythonInterpreter, Continuation)}
-   * or {@link com.intellij.python.community.execService.python.ApiKt#validatePythonAndGetInfo(Path, Continuation)}
-   */
-  @Deprecated(forRemoval = true)
-  //because of process output
-  @RequiresBackgroundThread(generateAssertion = false)
-  // Off: the platform calls it through SdkType.getVersionString on the EDT and under a write action. See PY-94386.
-  @RequiresReadLockAbsence(generateAssertion = false)
-  public static @Nullable String getVersionStringStatic(@Nullable String sdkHome) {
-    if (sdkHome == null) {
-      return null;
-    }
-    final String runDirectory = Path.of(sdkHome).getParent().toString();
-    final ProcessOutput processOutput = PySdkUtil.getProcessOutput(runDirectory, new String[]{sdkHome, PYTHON_VERSION_ARG}, 10000);
-    return getVersionStringFromOutput(processOutput);
   }
 
   /**

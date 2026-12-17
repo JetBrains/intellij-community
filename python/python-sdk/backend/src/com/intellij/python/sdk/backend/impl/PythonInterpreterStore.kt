@@ -14,6 +14,11 @@ import com.intellij.openapi.projectRoots.impl.SdkConfigurationUtil
 import com.intellij.openapi.projectRoots.impl.createSdkForEnvironment
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.python.community.execService.Args
+import com.intellij.python.community.execService.ExecService
+import com.intellij.python.community.execService.asBinToExec
+import com.intellij.python.community.execService.execute
+import com.intellij.python.community.execService.python.ZeroCodeVersionStringTransformer
 import com.intellij.python.community.execService.python.validatePythonAndGetInfo
 import com.intellij.python.sdk.backend.PyInterpreterLibraryName
 import com.intellij.python.sdk.backend.PyInterpreterOwnerDir
@@ -41,6 +46,7 @@ import com.intellij.python.sdk.backend.registerTarget
 import com.intellij.python.sdk.backend.recordOf
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
+import com.jetbrains.python.PYTHON_VERSION_ARG
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.Result
@@ -246,13 +252,17 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
 
   /**
    * The version of the interpreter at [homePath] on [fileSystem], or `null` when [fileSystem] cannot tell it. An Eel
-   * machine reads the version from [homePath]. A target runs the interpreter, and the probe keeps the modality of the
-   * caller. A target interpreter has no detected environment, so this version is the only one it states before it is
+   * machine runs `--version` through `ExecService`, and a target runs the interpreter. The probe keeps the modality of
+   * the caller. A target interpreter has no detected environment, so this version is the only one it states before it is
    * registered.
    */
   private suspend fun probeVersionString(fileSystem: FileSystem<*>, homePath: Path): String? = withContext(Dispatchers.IO) {
     when (fileSystem.eelOrTarget) {
-      is EelOrTarget.IsEel -> pythonSdkType().getVersionString(homePath.toString())
+      is EelOrTarget.IsEel -> {
+        val version = ExecService().execute(homePath.asBinToExec(), Args(PYTHON_VERSION_ARG), processOutputTransformer = ZeroCodeVersionStringTransformer)
+        version.errorOrNull?.let { thisLogger().info("Cannot read the version of python at \"${homePath}\": ${it.message}") }
+        version.successOrNull
+      }
       is EelOrTarget.IsTarget -> when (val version = fileSystem.pythonLanguageLevel(homePath.toString())) {
         is Result.Success -> version.result.toPythonVersion()
         is Result.Failure -> {

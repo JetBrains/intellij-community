@@ -1,17 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections.quickfix;
 
-import com.google.common.collect.Lists;
-import com.intellij.python.sdk.backend.PythonEnvironment;
 import com.intellij.python.sdk.backend.PythonInterpreter;
-import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.intellij.python.sdk.backend.PythonInterpreterKt;
 import com.jetbrains.python.sdk.skeletons.PyTargetsSkeletonGeneratorKt;
 import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.ProblemDescriptor;
 import com.intellij.execution.ExecutionException;
-import com.intellij.execution.configurations.GeneralCommandLine;
-import com.intellij.execution.process.ProcessOutput;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleUtilCore;
@@ -21,29 +16,24 @@ import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.progress.Task.Backgroundable;
 import com.intellij.openapi.progress.impl.BackgroundableProcessIndicator;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.QualifiedName;
 import com.jetbrains.python.PyBundle;
-import com.jetbrains.python.PythonHelper;
 import com.jetbrains.python.configuration.PyModuleInterpreterReader;
 import com.jetbrains.python.psi.PyFromImportStatement;
 import com.jetbrains.python.psi.PyImportStatementBase;
 import com.jetbrains.python.sdk.InvalidSdkException;
-import com.jetbrains.python.sdk.PySdkUtil;
 import com.jetbrains.python.sdk.skeletons.PySkeletonGenerator;
 import com.jetbrains.python.sdk.skeletons.PySkeletonRefresher;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 
@@ -152,20 +142,17 @@ public final class GenerateBinaryStubsFix implements LocalQuickFix {
   private boolean generateSkeletonsForGiRepository(@NotNull PySkeletonRefresher refresher,
                                                    @NotNull ProgressIndicator indicator,
                                                    @Nullable String currentBinaryFilesPath) throws InvalidSdkException, ExecutionException {
-    // The helper runs on this machine, so only a detected environment of a native interpreter can run it.
-    final PythonEnvironment environment = PythonInterpreterKt.getDetectedEnvironment(Objects.requireNonNull(myInterpreter));
-    if (environment == null) return false;
-    final String homePath = environment.getPythonBinaryPath().toString();
-    GeneralCommandLine cmd = PythonHelper.EXTRA_SYSPATH.newCommandLine(homePath, Lists.newArrayList(myQualifiedName));
-    final Map<String, String> activation = PythonInterpreterExtKt.activationEnvironmentBlocking(myInterpreter).getSuccessOrNull();
-    final ProcessOutput runResult = PySdkUtil.getProcessOutput(cmd,
-                                                               new File(homePath).getParent(),
-                                                               activation != null ? activation : Map.of(), 5000
-    );
-    if (runResult.checkSuccess(LOG)) {
+    // Only a detected environment of a native interpreter gets skeletons from this fix.
+    final PythonInterpreter interpreter = Objects.requireNonNull(myInterpreter);
+    if (PythonInterpreterKt.getDetectedEnvironment(interpreter) == null) return false;
+    final List<String> extraSysPath = ExtraSysPathKt.extraSysPathBlocking(interpreter, myQualifiedName).getSuccessOrNull();
+    if (extraSysPath == null) {
+      LOG.warn("Cannot read the extra sys.path of " + myQualifiedName);
+    }
+    else {
       final PySkeletonGenerator.Builder builder = refresher.getGenerator()
         .commandBuilder()
-        .extraSysPath(StringUtil.split(runResult.getStdout(), File.pathSeparator))
+        .extraSysPath(extraSysPath)
         .extraArgs("--name-pattern", "gi.repository.*");
 
       if (currentBinaryFilesPath != null) {

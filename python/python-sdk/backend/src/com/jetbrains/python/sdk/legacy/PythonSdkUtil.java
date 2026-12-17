@@ -28,7 +28,6 @@ import com.jetbrains.python.module.PyModuleService;
 import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.sdk.ModuleOrProject;
 import com.jetbrains.python.sdk.PyRemoteSdkAdditionalDataMarker;
-import com.jetbrains.python.sdk.PySdkUtil;
 import com.jetbrains.python.sdk.filter.SdkFiltersKt;
 import com.jetbrains.python.venvReader.VirtualEnvReaderKt;
 import org.jetbrains.annotations.ApiStatus;
@@ -46,7 +45,6 @@ import java.util.List;
  * <p>
  * TODO: Extract SDK "flavor" specific methods into a "Python SDK provider" so that each SDK flavor can be defined independently
  *
- * @see PySdkUtil for run-time Python SDK utils
  */
 @ApiStatus.Internal
 public final class PythonSdkUtil {

@@ -33,7 +33,6 @@ a:com.jetbrains.python.sdk.flavors.PythonSdkFlavor
 - getIcon():javax.swing.Icon
 - getLanguageLevel(com.intellij.openapi.projectRoots.Sdk):com.jetbrains.python.psi.LanguageLevel
 - a:getName():java.lang.String
-- s:getVersionStringStatic(java.lang.String):java.lang.String
 - f:suggestLocalHomePaths(com.intellij.openapi.module.Module,com.intellij.openapi.util.UserDataHolder):java.util.Collection
 - p:suggestLocalHomePathsImpl(com.intellij.openapi.module.Module,com.intellij.openapi.util.UserDataHolder):java.util.Collection
 c:com.jetbrains.python.target.PyTargetAwareAdditionalData

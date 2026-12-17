@@ -269,7 +269,7 @@ public final class PythonSdkType extends SdkType {
         final String value = entry.getValue();
 
         if (environment.containsKey(key)) {
-          if (key.equalsIgnoreCase(PySdkUtil.PATH_ENV_VARIABLE)) {
+          if (key.equalsIgnoreCase("PATH")) {
             PythonEnvUtil.addToPathEnvVar(environment.get(key), value, false);
           }
         }
@@ -502,12 +502,8 @@ public final class PythonSdkType extends SdkType {
   @Deprecated(forRemoval = true)
   @Override
   public @Nullable String getVersionString(final @NotNull String sdkHome) {
-    // Paths like \\wsl and ssh:// can't be used here
-    if (isCustomPythonSdkHomePath(sdkHome)) {
-      return null;
-    }
-    final PythonSdkFlavor flavor = PythonSdkFlavor.getFlavor(sdkHome);
-    return flavor != null ? PythonSdkFlavor.getVersionStringStatic(sdkHome) : null;
+    // Runs nothing: the interpreter updater records the version.
+    return null;
   }
 
   @Override
@@ -548,7 +544,17 @@ public final class PythonSdkType extends SdkType {
    */
   @Deprecated(forRemoval = true)
   public static @NotNull LanguageLevel getLanguageLevelForSdk(@Nullable Sdk sdk) {
-    return PySdkUtil.getLanguageLevelForSdk(sdk);
+    if (sdk != null && PythonSdkUtil.isPythonSdk(sdk)) {
+      final PythonSdkFlavor<?> flavor = PythonSdkFlavor.getFlavor(sdk);
+      if (flavor != null) {
+        return flavor.getLanguageLevel(sdk);
+      }
+      final String versionString = sdk.getVersionString();
+      if (versionString != null) {
+        return LanguageLevel.fromPythonVersion(versionString);
+      }
+    }
+    return LanguageLevel.getDefault();
   }
 
   @Override
