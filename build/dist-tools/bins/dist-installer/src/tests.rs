@@ -5,12 +5,17 @@ use std::fs::{self, File};
 use std::io::{Cursor, Read as _, Write as _};
 use std::path::Path;
 
+#[cfg(unix)]
 use nativesig::{Kind, State};
 use serde_json::Value;
-use testkit::native::{MH_DYLIB, MachOSignature, mac_signature, mach_o, pe, windows_signature};
+use testkit::native::pe;
+#[cfg(unix)]
+use testkit::native::{MH_DYLIB, MachOSignature, mac_signature, mach_o, windows_signature};
 use testkit::{TempDir, write_file};
+#[cfg(unix)]
+use zip::CompressionMethod;
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipArchive, ZipWriter};
+use zip::{ZipArchive, ZipWriter};
 
 use crate::{run, run_with_output};
 
