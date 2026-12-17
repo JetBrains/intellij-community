@@ -16,9 +16,12 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.PsiReferenceBase
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.RequestResultProcessor
+import com.intellij.psi.search.SearchScope
+import com.intellij.psi.search.UseScopeEnlarger
 import com.intellij.psi.search.UsageSearchContext
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
@@ -218,6 +221,43 @@ internal class ReferencesSearchThreadingTest {
       }
     }
     assertFalse(completed.get(), "a canceled search must not report a normal completion")
+  }
+
+  @Test
+  fun `the effective scope works outside a read action`() = timeoutRunBlocking(30.seconds) {
+    val target = setUpSearch()
+    val scope = GlobalSearchScope.projectScope(project)
+    // the default use scope of a plain-text file asserts no read access, so a probe enlarger observes the lock directly
+    val calls = AtomicInteger()
+    val callsWithoutReadAccess = AtomicInteger()
+    val probe = object : UseScopeEnlarger() {
+      override fun getAdditionalUseScope(element: PsiElement): SearchScope? {
+        calls.incrementAndGet()
+        if (!application.isReadAccessAllowed) callsWithoutReadAccess.incrementAndGet()
+        return null
+      }
+    }
+    ExtensionTestUtil.maskExtensions(UseScopeEnlarger.EP_NAME, listOf(probe), disposable)
+    val errors = Collections.synchronizedList(ArrayList<String>())
+    val errorProcessor = object : LoggedErrorProcessor() {
+      override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+        errors.add("$message: $t")
+        return Action.NONE
+      }
+    }
+    val (offLock, inReadAction) = withContext(Dispatchers.Default) {
+      val offLock = LoggedErrorProcessor.executeWith(errorProcessor).use {
+        ReferencesSearch.SearchParameters(target, scope, false).effectiveSearchScope
+      }
+      val inReadAction = ReadAction.computeBlocking<SearchScope, RuntimeException> {
+        ReferencesSearch.SearchParameters(target, scope, false).effectiveSearchScope
+      }
+      offLock to inReadAction
+    }
+    assertEquals(2, calls.get(), "each getter call must compute the use scope once")
+    assertEquals(0, callsWithoutReadAccess.get(), "the getter must compute the use scope inside its own read action")
+    assertEquals(emptyList<String>(), errors.toList(), "the off-lock call must log no error")
+    assertEquals(inReadAction, offLock, "the scope must not depend on the read action of the caller")
   }
 
   private fun describe(reference: PsiReference): String = "${reference.element.containingFile.name}:${reference.rangeInElement}"

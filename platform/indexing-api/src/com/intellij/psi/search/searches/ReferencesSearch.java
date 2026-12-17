@@ -2,6 +2,7 @@
 package com.intellij.psi.search.searches;
 
 import com.intellij.openapi.application.DumbAwareSearchParameters;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
@@ -80,7 +81,7 @@ import org.jetbrains.annotations.Nullable;
  * <h3>For an executor</h3>
  * Extend {@link com.intellij.openapi.application.QueryExecutorBase} with {@code requireReadAction = true}, or implement {@link ReferenceSearcher}.
  * Both run the executor inside a read action, and both wait for the smart mode when the executor is not {@link com.intellij.openapi.project.DumbAware}.
- * Read the scope with {@link SearchParameters#getEffectiveSearchScope()}. It needs a read action.
+ * Read the scope with {@link SearchParameters#getEffectiveSearchScope()}. It takes its own read action, so an executor can call it on any thread.
  * Prefer {@link SearchParameters#getOptimizer()} and {@link SearchRequestCollector#searchWord} over an own file scan.
  * The platform merges the word requests of all executors into one index query and one scan of each candidate file.
  *
@@ -101,7 +102,7 @@ public final class ReferencesSearch extends ExtensibleQueryFactory<PsiReference,
    * The parameters of one reference search.
    * <p>
    * The constructor runs on any thread. It takes a read action to get the project of the element.
-   * {@link #getEffectiveSearchScope()} needs a read action on the first call, because it computes the use scope of the element.
+   * The first call of {@link #getEffectiveSearchScope()} takes a read action, because it computes the use scope of the element.
    */
   public static class SearchParameters implements DumbAwareSearchParameters, com.intellij.model.search.SearchParameters<PsiReference> {
     private final PsiElement myElementToSearch;
@@ -161,6 +162,10 @@ public final class ReferencesSearch extends ExtensibleQueryFactory<PsiReference,
       return myOptimizer;
     }
 
+    /**
+     * @return the scope determined by the user, cut to the use scope of the element unless {@link #isIgnoreAccessScope()}.
+     * The first call computes the use scope in its own read action, so any thread can call this method.
+     */
     public @NotNull SearchScope getEffectiveSearchScope () {
       if (myIgnoreAccessScope) {
         return myScope;
@@ -168,12 +173,18 @@ public final class ReferencesSearch extends ExtensibleQueryFactory<PsiReference,
 
       SearchScope scope = myEffectiveScope;
       if (scope == null) {
-        if (!myElementToSearch.isValid()) return LocalSearchScope.EMPTY;
-
-        SearchScope useScope = PsiSearchHelper.getInstance(myElementToSearch.getProject()).getUseScope(myElementToSearch);
-        myEffectiveScope = scope = myScope.intersectWith(useScope);
+        scope = ReadAction.computeBlocking(() -> computeEffectiveSearchScope());
+        if (scope == null) return LocalSearchScope.EMPTY;
+        myEffectiveScope = scope;
       }
       return scope;
+    }
+
+    /** @return {@code null} when the element is invalid, so the next call computes the scope again */
+    private @Nullable SearchScope computeEffectiveSearchScope() {
+      if (!myElementToSearch.isValid()) return null;
+      SearchScope useScope = PsiSearchHelper.getInstance(myElementToSearch.getProject()).getUseScope(myElementToSearch);
+      return myScope.intersectWith(useScope);
     }
   }
 
