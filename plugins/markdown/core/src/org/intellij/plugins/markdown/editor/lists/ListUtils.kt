@@ -10,6 +10,8 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiUtilCore
 import com.intellij.psi.util.parentOfType
+import com.intellij.psi.util.parentsOfType
+import com.intellij.psi.util.startOffset
 import com.intellij.util.text.CharArrayUtil
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownList
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownListItem
@@ -87,6 +89,9 @@ object ListUtils {
   fun Document.getLineIndentInnerSpacesLength(lineNumber: Int, file: PsiFile? = null): Int? {
     return getLineIndentSpaces(lineNumber, file)?.takeLastWhile { it == ' ' }?.length
   }
+
+  internal fun MarkdownListItem.itemsOnSameLine(lineStart: Int): Sequence<MarkdownListItem> =
+    parentsOfType<MarkdownListItem>(withSelf = true).takeWhile { it.startOffset >= lineStart }
 
   val MarkdownList.items get() = children.filterIsInstance<MarkdownListItem>()
 

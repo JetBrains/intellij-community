@@ -4,14 +4,8 @@ package org.intellij.plugins.markdown.editor.lists
 import com.intellij.openapi.editor.Caret
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler
-import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.parentOfType
 import com.intellij.psi.util.startOffset
-import org.intellij.plugins.markdown.editor.lists.ListRenumberUtils.renumberInBulk
-import org.intellij.plugins.markdown.editor.lists.ListUtils.items
-import org.intellij.plugins.markdown.editor.lists.Replacement.Companion.replaceSafelyIn
-import org.intellij.plugins.markdown.lang.psi.impl.MarkdownList
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownListItem
 
 /**
@@ -24,28 +18,17 @@ import org.intellij.plugins.markdown.lang.psi.impl.MarkdownListItem
  */
 internal class MarkdownListItemTabHandler(baseHandler: EditorActionHandler?) : ListItemIndentUnindentHandlerBase(baseHandler) {
 
-  override fun doIndentUnindent(item: MarkdownListItem, file: PsiFile, document: Document, caret: Caret): Boolean {
+  override fun getIndentReplacements(item: MarkdownListItem, file: PsiFile, document: Document, caret: Caret): List<Replacement> {
     val itemInfo = ListItemInfo(item, document)
     val newIndent = itemInfo.indentInfo.subItemIndent(file)
 
     if (!caret.hasSelection() && caret.offset <= item.startOffset) {
-      itemInfo.indentInfo.changeLineIndent(itemInfo.lines.first, newIndent, document, file)?.apply(document)
+      return listOfNotNull(itemInfo.indentInfo.changeLineIndent(itemInfo.lines.first, newIndent, document, file))
     }
-    else {
-      val lastLine = if (caret.hasSelection()) document.getLineNumber(caret.selectionEnd - 1) else itemInfo.lines.last
-      itemInfo.changeIndent(newIndent).filter { document.getLineNumber(it.range.startOffset) <= lastLine }.replaceSafelyIn(document)
-    }
-    return true
+    val lastLine = if (caret.hasSelection()) document.getLineNumber(caret.selectionEnd - 1) else itemInfo.lines.last
+    return itemInfo.changeIndent(newIndent).filter { document.getLineNumber(it.range.startOffset) <= lastLine }
   }
 
   override fun getIndentBelowListItem(indent: Int, contentColumns: Sequence<Int>): Int? =
     contentColumns.filter { it > indent }.minOrNull()
-
-  override fun updateNumbering(item: MarkdownListItem, file: PsiFile, document: Document) {
-    val list = item.parent as MarkdownList
-    list.renumberInBulk(document, recursive = false, restart = list.items.first() == item)
-
-    PsiDocumentManager.getInstance(file.project).commitDocument(document)
-    list.parentOfType<MarkdownList>()?.renumberInBulk(document, recursive = false, restart = false)
-  }
 }

@@ -11,9 +11,10 @@ import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.plugins.markdown.editor.executeAction
+import org.intellij.plugins.markdown.editor.markdownCodeInsightSettingsFixture
 import org.intellij.plugins.markdown.lang.MarkdownLanguage
 import org.intellij.plugins.markdown.lang.formatter.settings.MarkdownCustomCodeStyleSettings
-import org.intellij.plugins.markdown.settings.MarkdownCodeInsightSettings
+import org.intellij.plugins.markdown.settings.MarkdownCodeInsightSettings.ListNumberingType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -24,6 +25,7 @@ class ListItemTabHandlerAdditionalTest {
   }
 
   private val myFixture by codeInsightModuleFixture(projectFixture)
+  private val settings by markdownCodeInsightSettingsFixture { it.renumberListsOnType = false }
 
   // Tests use the list marker width by default. Tests with fixed indentation enable that setting explicitly.
   @BeforeEach
@@ -34,20 +36,285 @@ class ListItemTabHandlerAdditionalTest {
   }
 
   @Test
+  fun `test tab and shift tab renumber the outer item of an inline list`(): Unit = timeoutRunBlocking {
+    val original = "4. parent\n   1. child\n5. 1. inline<caret>"
+    myFixture.configureByText("some.md", original)
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.checkResult("4. parent\n   1. child\n   2. 1. inline<caret>")
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult(original)
+    }
+  }
+
+  @Test
+  fun `test tab renumbers a following item with an inline list`(): Unit = timeoutRunBlocking {
+    settings.state.renumberListsOnType = true
+    myFixture.configureByText("some.md", "1. parent\n2. moved<caret>\n3. 1. inline\n4. next")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.checkResult("1. parent\n   1. moved<caret>\n2. 1. inline\n3. next")
+    }
+  }
+
+  @Test
   fun `test tab handles a list item becoming code with renumbering enabled`(): Unit = timeoutRunBlocking {
     enableFixedSublistIndent()
-    val settings = MarkdownCodeInsightSettings.getInstance().state
-    val renumberListsOnType = settings.renumberListsOnType
-    settings.renumberListsOnType = true
-    try {
-      myFixture.configureByText("some.md", "- first<caret>")
-      withContext(Dispatchers.EDT) {
-        myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
-        myFixture.checkResult("    - first<caret>")
-      }
+    settings.state.renumberListsOnType = true
+    myFixture.configureByText("some.md", "- first<caret>")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.checkResult("    - first<caret>")
     }
-    finally {
-      settings.renumberListsOnType = renumberListsOnType
+  }
+
+  @Test
+  fun `test tab and shift tab renumber only the item at the caret by default`(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", "4. parent\n5. child<caret>\n9. next")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.checkResult("4. parent\n   1. child<caret>\n9. next")
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("4. parent\n5. child<caret>\n9. next")
+    }
+  }
+
+  @Test
+  fun `test tab continues the previous number only on selected lines`(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", """
+      1) parent
+         1) child
+         5) child
+      <selection>2) first
+      3) second
+      </selection>8) next
+    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      indentSelection()
+      myFixture.checkResult("""
+        1) parent
+           1) child
+           5) child
+           6) first
+           7) second
+        8) next
+      """.trimIndent())
+    }
+  }
+
+  @Test
+  fun `test shift tab renumbers only the selected items by default`(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", """
+      1. parent
+         1. first
+      <selection>   7. second
+         8. third</selection>
+         9. fourth
+      5. next
+    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("""
+        1. parent
+           1. first
+        2. second
+        3. third
+           9. fourth
+        5. next
+      """.trimIndent())
+    }
+  }
+
+  @Test
+  fun `test shift tab copies the previous number without renumbering the list`(): Unit = timeoutRunBlocking {
+    settings.state.listNumberingType = ListNumberingType.PREVIOUS_NUMBER
+    myFixture.configureByText("some.md", "4. parent\n   1. nested<caret>\n7. next")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("4. parent\n4. nested<caret>\n7. next")
+    }
+  }
+
+  @Test
+  fun `test tab uses ones in each list that intersects the selection`(): Unit = timeoutRunBlocking {
+    settings.state.renumberListsOnType = true
+    settings.state.listNumberingType = ListNumberingType.ONES
+    myFixture.configureByText("some.md", """
+      1. first
+      2. second
+      <selection>3. third
+
+      ---
+
+      1. fourth</selection>
+      2. fifth
+    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      indentSelection()
+      myFixture.checkResult("""
+        1. first
+        1. second
+           1. third
+
+        ---
+
+           1. fourth
+        1. fifth
+      """.trimIndent())
+    }
+  }
+
+  @Test
+  fun `test tab starts an empty nested list at one`(): Unit = timeoutRunBlocking {
+    enableFixedSublistIndent()
+    myFixture.configureByText("some.md", "1. parent\n2. <caret>")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.checkResult("1. parent\n    1. <caret>")
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("1. parent\n2. <caret>")
+    }
+  }
+
+  @Test
+  fun `test shift tab keeps children under a wider marker`(): Unit = timeoutRunBlocking {
+    settings.state.renumberListsOnType = true
+    myFixture.configureByText("some.md", """
+      9. parent
+         1. moved<caret>
+            1. child
+      10. next
+    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("""
+        9. parent
+        10. moved<caret>
+            1. child
+        11. next
+      """.trimIndent())
+    }
+  }
+
+  @Test
+  fun `test tab renumbers all levels in the selection and leaves other sublists alone`(): Unit = timeoutRunBlocking {
+    settings.state.renumberListsOnType = true
+    myFixture.configureByText("some.md", """
+      1. parent
+      <selection>3. first
+         1. child
+         7. child
+      4. second</selection>
+      9. next
+         1. other
+         8. other
+    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      indentSelection()
+      myFixture.checkResult("""
+        1. parent
+           1. first
+              1. child
+              2. child
+           2. second
+        2. next
+           1. other
+           8. other
+      """.trimIndent())
+    }
+  }
+
+  @Test
+  fun `test shift tab renumbers both parts of the split list and the outer list`(): Unit = timeoutRunBlocking {
+    settings.state.renumberListsOnType = true
+    myFixture.configureByText("some.md", """
+      1. parent
+         1. first
+         6. second
+         7. moved<caret>
+         8. third
+         9. fourth
+      2. next
+    """.trimIndent())
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("""
+        1. parent
+           1. first
+           2. second
+        2. moved<caret>
+           1. third
+           2. fourth
+        3. next
+      """.trimIndent())
+    }
+  }
+
+  @Test
+  fun `test shift tab renumbers the sublist of the moved item`(): Unit = timeoutRunBlocking {
+    settings.state.renumberListsOnType = true
+    myFixture.configureByText("some.md", "1. parent\n   1. moved<caret>\n      1. kid\n      5. kid")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("1. parent\n2. moved<caret>\n   1. kid\n   2. kid")
+    }
+  }
+
+  @Test
+  fun `test shift tab starts the second part of the split list at one after a blank line`(): Unit = timeoutRunBlocking {
+    settings.state.renumberListsOnType = true
+    myFixture.configureByText("some.md", "1. parent\n   1. first\n   2. moved<caret>\n\n   3. third")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("1. parent\n   1. first\n2. moved<caret>\n\n   1. third")
+    }
+  }
+
+  @Test
+  fun `test tab and shift tab keep the number of the first item of a list`(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", "3. first<caret>\n4. second")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.checkResult("   3. first<caret>\n4. second")
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("3. first<caret>\n4. second")
+    }
+  }
+
+  @Test
+  fun `test tab renumbers the item when the caret is below its first line`(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", "1. parent\n2. child\n   more<caret>")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.checkResult("1. parent\n   1. child\n      more<caret>")
+    }
+  }
+
+  @Test
+  fun `test tab starts a nested list at one after a blank line`(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", "1. parent\n\n2. child\n   more<caret>")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.checkResult("1. parent\n\n   1. child\n      more<caret>")
+    }
+  }
+
+  @Test
+  fun `test shift tab keeps a paragraph line that looks like a list number`(): Unit = timeoutRunBlocking {
+    myFixture.configureByText("some.md", "- parent\n  - It happened in\n    2020.<caret>")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+      myFixture.checkResult("- parent\n- It happened in\n  2020.<caret>")
+    }
+  }
+
+  @Test
+  fun `test tab keeps the numbers around an item that starts with a nested list`(): Unit = timeoutRunBlocking {
+    settings.state.renumberListsOnType = true
+    myFixture.configureByText("some.md", "1. first\n2. 1. inline\n3. third\n4. moved<caret>")
+    withContext(Dispatchers.EDT) {
+      myFixture.executeAction(IdeActions.ACTION_EDITOR_TAB)
+      myFixture.checkResult("1. first\n2. 1. inline\n3. third\n   1. moved<caret>")
     }
   }
 
@@ -123,7 +390,7 @@ class ListItemTabHandlerAdditionalTest {
     """.trimIndent()
     val expected = """
         1000. first
-              1000. second<caret>
+              1. second<caret>
     """.trimIndent()
     myFixture.configureByText("some.md", content)
     withContext(Dispatchers.EDT) {

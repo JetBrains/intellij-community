@@ -17,11 +17,13 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.util.endOffset
 import com.intellij.psi.util.isAncestor
 import com.intellij.psi.util.parentOfType
-import com.intellij.psi.util.siblings
 import com.intellij.psi.util.startOffset
 import com.intellij.util.text.CharArrayUtil
+import org.intellij.plugins.markdown.editor.lists.ListRenumberUtils.next
 import org.intellij.plugins.markdown.editor.lists.ListRenumberUtils.obtainMarkerNumber
+import org.intellij.plugins.markdown.editor.lists.ListRenumberUtils.previousItem
 import org.intellij.plugins.markdown.editor.lists.ListRenumberUtils.renumberInBulk
+import org.intellij.plugins.markdown.editor.lists.ListRenumberUtils.renumberWholeLists
 import org.intellij.plugins.markdown.editor.lists.ListUtils.getLineIndentRange
 import org.intellij.plugins.markdown.editor.lists.ListUtils.getLineIndentSpaces
 import org.intellij.plugins.markdown.editor.lists.ListUtils.getListItemAt
@@ -272,21 +274,15 @@ internal class MarkdownListEnterHandlerDelegate: EnterHandlerDelegate {
       this.emptyItem = null
       return EnterHandlerDelegate.Result.Stop
     }
-    if (codeInsightSettings.renumberListsOnType && listNumberingType != MarkdownCodeInsightSettings.ListNumberingType.PREVIOUS_NUMBER) {
+    if (codeInsightSettings.renumberWholeLists) {
       // Will fix numbering in a whole list
       item.list.renumberInBulk(document, recursive = false, restart = false, sequentially = listNumberingType == MarkdownCodeInsightSettings.ListNumberingType.SEQUENTIAL)
     } else {
       // Will only fix current item based on previous one
-      val previousItem = item.siblings(forward = false, withSelf = false).filterIsInstance<MarkdownListItem>().firstOrNull()
-      val previousNumber = previousItem?.obtainMarkerNumber()
+      val previousNumber = item.previousItem?.obtainMarkerNumber()
       if (previousNumber != null) {
         val marker = item.markerElement as? MarkdownListNumber
-        val currentNumber = when (listNumberingType) {
-          MarkdownCodeInsightSettings.ListNumberingType.SEQUENTIAL -> previousNumber + 1
-          MarkdownCodeInsightSettings.ListNumberingType.ONES -> 1
-          MarkdownCodeInsightSettings.ListNumberingType.PREVIOUS_NUMBER -> previousNumber
-        }
-        marker?.replaceWithOtherNumber(currentNumber)
+        marker?.replaceWithOtherNumber(listNumberingType.next(previousNumber))
       }
     }
 
