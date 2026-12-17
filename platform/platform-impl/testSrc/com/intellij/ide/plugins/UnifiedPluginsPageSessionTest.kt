@@ -1855,7 +1855,7 @@ internal class UnifiedPluginsPageSessionTest {
       val installBundle = componentsOfType(bundleDetails, JButton::class.java).single { it.text == "Install Bundle" }
       assertThat(installBundle.isFocusable).isTrue()
       assertThat(installBundle.isRequestFocusEnabled).isFalse()
-      assertThat(componentsOfType(content, JLabel::class.java).map { it.text }).contains("Included · 2 of 4 installed")
+      assertThat(componentsOfType(bundleDetails, JLabel::class.java).map { it.text }).contains("2 of 4 installed")
       waitUntilAssertSucceeds {
         val memberRows = componentsOfType(content, ListPluginComponent::class.java).filter { it.getPluginModel().pluginId == marketplaceMember.pluginId }
         assertThat(memberRows).hasSize(1)
