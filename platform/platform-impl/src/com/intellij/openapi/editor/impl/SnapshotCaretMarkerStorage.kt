@@ -92,7 +92,7 @@ internal class SnapshotCaretMarkerStorage(
   }
 
   fun add(marker: SnapshotCaretMarker, startOffset: Int, endOffset: Int, specMask: Byte, policy: MarkerPolicy) {
-    rootStore.updateRoot(currentSnapshot()) {
+    rootStore.updateCurrentRoot {
       it.insert(marker.markerHandle, startOffset, endOffset, specMask, marker.flavorFlags, policy = policy)
     }
   }

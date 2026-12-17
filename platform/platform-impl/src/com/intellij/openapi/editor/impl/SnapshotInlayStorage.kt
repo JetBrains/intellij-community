@@ -182,7 +182,7 @@ internal class SnapshotInlayStorage(
   }
 
   fun updateBlockHeight(marker: SnapshotBlockInlayMarker<*>, heightInPixels: Int) {
-    rootStore.updateRoot(currentSnapshot()) { it.updateMeasure(marker.markerHandle, heightInPixels) }
+    rootStore.updateCurrentRoot { it.updateMeasure(marker.markerHandle, heightInPixels) }
   }
 
   private fun <T : SnapshotInlayMarker<*>> register(
@@ -193,7 +193,7 @@ internal class SnapshotInlayStorage(
     policy: MarkerPolicy = DefaultMarkerPolicy,
   ): T {
     check(registeredMarkers.add(marker.markerHandle)) { "Inlay marker ${marker.id} is already registered" }
-    rootStore.updateRoot(currentSnapshot()) {
+    rootStore.updateCurrentRoot {
       it.insert(marker.markerHandle, offset, offset, specMask, marker.flavorFlags, measure, policy)
     }
     return marker

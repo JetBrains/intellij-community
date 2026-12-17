@@ -247,7 +247,7 @@ internal class SnapshotFoldingRegionStorage(
     policy: MarkerPolicy,
   ) {
     check(registeredRegions.add(region.markerHandle)) { "Fold region ${region.id} is already registered" }
-    rootStore.updateRoot(currentSnapshot()) {
+    rootStore.updateCurrentRoot {
       it.insert(region.markerHandle, startOffset, endOffset, specMask, region.flavorFlags, policy = policy)
     }
   }
@@ -303,7 +303,7 @@ internal class SnapshotFoldingRegionStorage(
     if (registered) {
       region.markDisposed()
     }
-    rootStore.updateRoot(currentSnapshot()) { it.remove(region.markerHandle) }
+    rootStore.updateCurrentRoot { it.remove(region.markerHandle) }
     if (registered) {
       model.snapshotFoldRegionInvalidated(region)
     }

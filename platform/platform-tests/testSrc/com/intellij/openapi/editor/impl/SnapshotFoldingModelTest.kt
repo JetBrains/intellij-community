@@ -10,6 +10,7 @@ import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.ex.DocumentPatch
 import com.intellij.openapi.editor.ex.FoldingListener
+import com.intellij.openapi.editor.impl.marker.MarkerPolicy
 import com.intellij.openapi.editor.impl.marker.PMarkerDirectRoot
 import com.intellij.openapi.editor.impl.marker.PMarkerInsertionRoot
 import com.intellij.openapi.editor.impl.marker.PMarkerResolution
@@ -319,6 +320,40 @@ class SnapshotFoldingModelTest {
     assertThat(foundRegion).isTrue()
     assertThat(intersectsRegion).isTrue()
     assertThat(resolutionCount).isZero()
+  }
+
+  @Test
+  fun `fold region stays valid when the snapshot changes during its insertion`(): Unit = timeoutRunBlocking {
+    val (valid, allRegionsContain) = withEditor("0123456789") { editor ->
+      val document = editor.document as DocumentImpl
+      var stampChanged = false
+      editor.foldingModel.rootStore().updateCurrentRoot { root ->
+        object : PMarkerRoot by root {
+          override val resolutionCacheIdentity: Any = Any()
+
+          override fun insert(
+            handle: SnapshotMarkerReference<*>,
+            startOffset: Int,
+            endOffset: Int,
+            specMask: Byte,
+            flavorFlags: Byte,
+            measure: Int,
+            policy: MarkerPolicy,
+          ): PMarkerRoot {
+            if (!stampChanged) {
+              stampChanged = true
+              document.setModificationStamp(document.modificationStamp + 1)
+            }
+            return root.insert(handle, startOffset, endOffset, specMask, flavorFlags, measure, policy)
+          }
+        }
+      }
+      val region = addFoldRegion(editor, 1, 3)
+      region.isValid to editor.foldingModel.allFoldRegions.contains(region)
+    }
+
+    assertThat(valid).isTrue()
+    assertThat(allRegionsContain).isTrue()
   }
 
   @Test

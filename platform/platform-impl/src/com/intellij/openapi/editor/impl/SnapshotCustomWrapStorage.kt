@@ -33,7 +33,6 @@ internal class SnapshotCustomWrapStorage(
   }
 
   fun create(offset: Int, indent: Int, priority: Int): SnapshotCustomWrap {
-    val snapshot = currentSnapshot()
     val specMask = MarkerSpec.create(
       isGreedyToLeft = false,
       isGreedyToRight = false,
@@ -41,7 +40,7 @@ internal class SnapshotCustomWrapStorage(
     )
     val wrap = SnapshotCustomWrap(this, specMask, TextRangeScalarUtil.toScalarRange(offset, offset), indent, priority)
     check(registeredWraps.add(wrap.markerHandle)) { "Custom wrap ${wrap.id} is already registered" }
-    rootStore.updateRoot(snapshot) {
+    rootStore.updateCurrentRoot {
       it.insert(wrap.markerHandle,
                 offset,
                 offset,

@@ -28,7 +28,7 @@ internal class SnapshotFocusRegionStorage(val document: DocumentImpl) {
 
     val specMask = MarkerSpec.create(isGreedyToLeft = false, isGreedyToRight = false, isStickingToRight = true)
     val region = SnapshotFocusRegion(this, specMask, TextRangeScalarUtil.toScalarRange(startOffset, endOffset))
-    rootStore.updateRoot(snapshot) {
+    rootStore.updateCurrentRoot {
       it.insert(region.markerHandle, startOffset, endOffset, specMask, region.flavorFlags)
     }
     return region
