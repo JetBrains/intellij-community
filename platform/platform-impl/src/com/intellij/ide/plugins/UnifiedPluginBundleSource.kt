@@ -58,7 +58,7 @@ internal class UnifiedPluginBundleSource(
   val marketplaceMembers = mutableMarketplaceMembers.asStateFlow()
 
   fun start() {
-    val marketplaceCatalog = MutableStateFlow(MarketplaceCatalog(0, emptyList()))
+    val marketplaceCatalog = MutableStateFlow<MarketplaceCatalog?>(null)
     scope.launch {
       marketplaceRefreshRevision.collectLatest { revision ->
         val entries = try {
@@ -67,7 +67,7 @@ internal class UnifiedPluginBundleSource(
         catch (e: Exception) {
           rethrowControlFlowException(e)
           LOG.info("Cannot load plugin bundles from Marketplace", e)
-          marketplaceCatalog.value.entries
+          marketplaceCatalog.value?.entries.orEmpty()
         }
         currentCoroutineContext().ensureActive()
         marketplaceCatalog.value = MarketplaceCatalog(revision, entries)
@@ -93,45 +93,51 @@ internal class UnifiedPluginBundleSource(
     }
     scope.launch {
       val requests = HashMap<PluginBundleRepositoryEntry, Job>()
-      val loadedBundles = MutableStateFlow<Map<PluginBundleRepositoryEntry, UnifiedPluginBundleItem>>(emptyMap())
+      val descriptorResults = MutableStateFlow<Map<PluginBundleRepositoryEntry, UnifiedPluginBundleItem?>>(emptyMap())
       var installedCatalogRevision = -1L
       var marketplaceCatalogRevision = 0L
+      var initialMarketplaceLoadFinished = false
       var installed = emptyList<UnifiedPluginBundleItem>()
       combine(
-        catalog.distinctUntilChanged(), marketplaceCatalog, installedRevision, loadedBundles,
-      ) { custom, marketplace, installedRevision, loaded ->
+        catalog.distinctUntilChanged(), marketplaceCatalog, installedRevision, descriptorResults,
+      ) { custom, marketplace, installedRevision, results ->
         if (installedCatalogRevision != installedRevision) {
           installed = readInstalled()
           installedCatalogRevision = installedRevision
         }
-        val retryMarketplace = marketplace.revision != marketplaceCatalogRevision
-        marketplaceCatalogRevision = marketplace.revision
+        val retryMarketplace = marketplace != null && marketplace.revision != marketplaceCatalogRevision
+        if (marketplace != null) marketplaceCatalogRevision = marketplace.revision
         val installedIds = installed.mapTo(HashSet(), UnifiedPluginBundleItem::id)
-        val marketplaceEntries = marketplace.entries.filterNot { it.id in installedIds }.distinctBy { it.id }
-        val customEntries = custom.filterNot { it.id in installedIds }.distinctBy { it.id }
+        val marketplaceEntries = marketplace?.entries.orEmpty().filterNot { it.id in installedIds }.distinctBy { it.id }
+        val customEntries = if (marketplace == null) emptyList() else custom.filterNot { it.id in installedIds }.distinctBy { it.id }
         val entries = marketplaceEntries + customEntries
         val entrySet = entries.toHashSet()
-        requests.keys.filter { entry ->
-          entry !in entrySet || (retryMarketplace && entry.isMarketplace && entry !in loaded)
-        }.forEach { requests.remove(it)?.cancel() }
-        if (loaded.keys.any { it !in entrySet }) {
-          loadedBundles.update { it.filterKeys(entrySet::contains) }
+        val discarded = requests.keys.filterTo(HashSet()) { entry ->
+          entry !in entrySet || (retryMarketplace && entry.isMarketplace && results[entry] == null)
+        }
+        discarded.forEach { requests.remove(it)?.cancel() }
+        if (results.keys.any { it !in entrySet || it in discarded }) {
+          descriptorResults.update { it.filterKeys { entry -> entry in entrySet && entry !in discarded } }
         }
         for (entry in entries) {
           requests.getOrPut(entry) {
             launch(descriptorDispatcher) {
               val item = readCatalogEntry(entry)
-              if (item != null) {
-                loadedBundles.update { current ->
-                  ensureActive()
-                  current + (entry to item)
-                }
+              descriptorResults.update { current ->
+                ensureActive()
+                current + (entry to item)
               }
             }
           }
         }
-        val marketplaceItems = marketplaceEntries.mapNotNull(loaded::get)
-        val customItems = customEntries.map { loaded[it] ?: UnifiedPluginBundleItem(repositoryEntry = it) }
+        if (!initialMarketplaceLoadFinished && marketplace != null) {
+          initialMarketplaceLoadFinished = marketplaceEntries.all { it in results && it !in discarded }
+        }
+        val marketplaceItems = marketplaceEntries.mapNotNull(results::get)
+        val customItems = if (initialMarketplaceLoadFinished) {
+          customEntries.map { results[it] ?: UnifiedPluginBundleItem(repositoryEntry = it) }
+        }
+        else emptyList()
         installed + (marketplaceItems + customItems).distinctBy(UnifiedPluginBundleItem::id)
       }.collect { mutableState.value = it }
     }

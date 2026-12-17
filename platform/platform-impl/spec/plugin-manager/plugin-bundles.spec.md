@@ -30,6 +30,7 @@ targets:
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRegistryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleRepositoryTest.kt
   - ../../testSrc/com/intellij/ide/plugins/PluginBundleUpdateSourcesTest.kt
+  - ../../testSrc/com/intellij/ide/plugins/UnifiedPluginBundleSourceTest.kt
   - ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageFeatureTest.kt
   - ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt
   - ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageRealRowsTest.kt
@@ -182,6 +183,8 @@ A JSON descriptor carries the identity, presentation, and plugin entries of one 
 - Use the plugin list's row height, text spacing, and icon size for the current density.
 - Use the bundle ID for selection. Selecting a bundle opens its details and clears the plugin selection.
 - Show installed bundles first, then Marketplace bundles, then custom repository bundles.
+- During the first load, show installed bundles while Marketplace loads. Add custom repository bundles after Marketplace finishes checking its descriptors.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginBundleSourceTest.kt (`custom bundles wait for Marketplace`)
 - Show one bundle per ID and give priority to the first source in this order. Use the custom repository entry if its Marketplace counterpart fails.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`shows Marketplace bundles alongside configured repository bundles`)
 - Include Marketplace bundles in the current text search. Keep installed and custom repository bundles available if the Marketplace request fails.
@@ -321,6 +324,7 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRepositoryTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleRegistryTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.PluginBundleUpdateSourcesTest
+./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.UnifiedPluginBundleSourceTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.UnifiedPluginsPageFeatureTest
 ./community/tools/bt.cmd --module intellij.platform.ide.impl.tests --filter com.intellij.ide.plugins.UnifiedPluginsPageSessionTest
 ```
