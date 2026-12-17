@@ -8,11 +8,17 @@ import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.platform.lsp.api.LspBundle
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.util.IconUtil
+import com.intellij.util.concurrency.annotations.RequiresEdt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.Location
 import org.jetbrains.annotations.Nls
 import java.awt.event.MouseEvent
@@ -26,6 +32,7 @@ import javax.swing.JList
  * @param title The title for the popup if multiple locations exist (e.g., "References", "Implementations")
  * @param mouseEvent Mouse event for popup positioning
  */
+@RequiresEdt
 fun navigateOrShowPopup(client: LspClient, locations: List<Location>, @Nls title: String, mouseEvent: MouseEvent?) {
   when {
     locations.isEmpty() -> return
@@ -34,12 +41,26 @@ fun navigateOrShowPopup(client: LspClient, locations: List<Location>, @Nls title
   }
 }
 
+/**
+ * Opens [location] of [client] in an editor and focuses it.
+ *
+ * The target file is the one that [LspClient.findTargetFile] finds, as Go to Declaration does.
+ * So a library class with text from the server (`jar:`, `jrt:` URIs) opens too.
+ * A modal progress waits for the text of such a file.
+ */
+@RequiresEdt
 fun navigateToLocation(client: LspClient, location: Location) {
-  val file = client.descriptor.findFileByUri(location.uri) ?: return
+  val file = findTargetFile(client, location.uri) ?: return
   val descriptor = OpenFileDescriptor(client.project, file, location.range.start.line, location.range.start.character)
   val fileEditorManager = FileEditorManager.getInstance(client.project)
   fileEditorManager.requestOpenTextEditor(descriptor, FileEditorOpenRequest.fromDescriptor(descriptor)
     .withRequestFocus(true))
+}
+
+private fun findTargetFile(client: LspClient, uri: String): VirtualFile? {
+  return runWithModalProgressBlocking(client.project, LspBundle.message("lsp.navigation.progress.title")) {
+    withContext(Dispatchers.IO) { client.findTargetFile(uri) }
+  }
 }
 
 /**
@@ -48,6 +69,7 @@ fun navigateToLocation(client: LspClient, location: Location) {
  *
  * Consider using [navigateOrShowPopup] instead if you want to navigate directly when there's only one location.
  */
+@RequiresEdt
 fun showLspNavigationPopup(client: LspClient, locations: List<Location>, @Nls title: String, mouseEvent: MouseEvent?) {
   if (locations.isEmpty()) return
 

@@ -36,6 +36,7 @@ jvm_library(
         "//platform/lang-api:lang",
         "//platform/platform-util-io:ide-util-io",
         "//platform/ide-core",
+        "//platform/progress/shared:ide-progress",
         "//platform/projectModel-api:projectModel",
         "//platform/util:util-ui",
         "//platform/core-ui",

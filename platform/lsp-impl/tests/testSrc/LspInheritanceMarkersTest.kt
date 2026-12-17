@@ -42,8 +42,11 @@ import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.Registration
 import org.eclipse.lsp4j.RegistrationParams
 import org.eclipse.lsp4j.SymbolKind
+import org.eclipse.lsp4j.TextDocumentContentRegistrationOptions
+import org.eclipse.lsp4j.TextDocumentContentResult
 import org.eclipse.lsp4j.TypeHierarchyItem
 import org.eclipse.lsp4j.TypeHierarchyRegistrationOptions
+import org.eclipse.lsp4j.WorkspaceServerCapabilities
 import org.eclipse.lsp4j.jsonrpc.messages.Either
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -464,6 +467,72 @@ internal class LspInheritanceMarkersTest {
       waitUntilAssertSucceeds(message = "The editor caret did not move to the target") {
         val editor = FileEditorManager.getInstance(project).selectedTextEditor
         assertEquals(Position(0, 3), editor?.caretModel?.logicalPosition?.let { Position(it.line, it.column) })
+      }
+      serverSession.awaitExpected()
+    }
+  }
+
+  @Nested
+  inner class LibraryTargets {
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = InheritanceMarkersTestCustomization(),
+      configureServerCapabilities = {
+        documentSymbolProvider = Either.forLeft(true)
+        implementationProvider = Either.forLeft(true)
+        typeHierarchyProvider = Either.forLeft(true)
+        workspace = WorkspaceServerCapabilities().apply {
+          textDocumentContent = TextDocumentContentRegistrationOptions(listOf("jrt"))
+        }
+      },
+    )
+
+    @Test
+    fun `gutter click opens a library target with the text from the server`() = timeoutRunBlocking {
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers7.txt", "interface I { fun m() }").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
+      val targetUri = "jrt://jdk/java.base/com/foo/Impl.class"
+      val target = Location(targetUri, range(1, 2, 1, 3))
+
+      serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
+        val member = methodSymbol("m", selectionRange = range(0, 18, 0, 19))
+        listOf(Either.forRight(classSymbol("I", SymbolKind.Interface, range(0, 10, 0, 11), member)))
+      }
+      serverSession.expectRequest(serverSession.PREPARE_TYPE_HIERARCHY, { it.position == Position(0, 10) }) {
+        listOf(typeHierarchyItem("I", fileUri, range(0, 10, 0, 11)))
+      }
+      serverSession.expectRequest(serverSession.TYPE_HIERARCHY_SUBTYPES) { emptyList() }
+      serverSession.expectRequest(serverSession.IMPLEMENTATION, { it.position == Position(0, 18) }) {
+        Either.forLeft(listOf(target))
+      }
+
+      openFile(serverSession, virtualFile)
+      waitUntilAssertSucceeds(message = "The gutter marker is not shown") {
+        codeInsightFixture.doHighlighting()
+        assertEquals(1, gutterTooltips().size)
+      }
+
+      serverSession.expectRequest(serverSession.IMPLEMENTATION, { it.position == Position(0, 18) }) {
+        Either.forLeft(listOf(target))
+      }
+      serverSession.expectRequest(serverSession.TEXT_DOCUMENT_CONTENT, { it.uri == targetUri }) {
+        TextDocumentContentResult("class Impl {\n  m() {}\n}")
+      }
+      // the editor of the library target pulls its own markers
+      serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == targetUri }) { emptyList() }
+
+      val renderer = codeInsightFixture.findAllGutters().single() as LineMarkerGutterIconRenderer<*>
+      val (handler, anchor) = readAction {
+        val info = renderer.lineMarkerInfo
+        @Suppress("UNCHECKED_CAST")
+        (info.navigationHandler as GutterIconNavigationHandler<PsiElement>) to info.element
+      }
+      handler.navigate(null, anchor)
+
+      waitUntilAssertSucceeds(message = "The editor did not open the library target at the caret position") {
+        val editor = FileEditorManager.getInstance(project).selectedTextEditor
+        assertEquals("Impl.class", editor?.virtualFile?.name)
+        assertEquals(Position(1, 2), editor?.caretModel?.logicalPosition?.let { Position(it.line, it.column) })
       }
       serverSession.awaitExpected()
     }
