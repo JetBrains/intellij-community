@@ -1,6 +1,7 @@
 package com.intellij.terminal.frontend.view.typeahead.v3
 
 import com.intellij.codeInsight.lookup.LookupManager
+import com.intellij.idea.AppMode
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
@@ -52,8 +53,16 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     logDebug { "Controller created: hardRightBorder=$hardRightBorder" }
   }
 
+  private fun isTypeAheadEnabled(): Boolean {
+    return !AppMode.isMonolith() || enableInMonolith
+  }
+
   override fun type(string: String) {
     if (string.isEmpty()) return
+    if (!isTypeAheadEnabled()) {
+      logDebug { "Skipping typing prediction: typeahead is disabled for this context" }
+      return
+    }
     if (isPredictionSuspended) {
       logDebug { "Skipping typing prediction while suspended: inputLength=${string.length}" }
       return
@@ -69,6 +78,10 @@ internal class TerminalTypeAheadOutputModelControllerV3(
   }
 
   override fun backspace() {
+    if (!isTypeAheadEnabled()) {
+      logDebug { "Skipping Backspace prediction: typeahead is disabled for this context" }
+      return
+    }
     handleOperation(TerminalTypeAheadOperation.Backspace)
   }
 

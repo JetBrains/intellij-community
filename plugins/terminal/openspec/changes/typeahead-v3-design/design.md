@@ -512,16 +512,25 @@ The key defaults to false.
 An enabled key selects V3 for both local and remote terminals.
 The disabled path keeps the plain local controller and V2 for remote use.
 
+V3 checks prediction eligibility in its own private `isTypeAheadEnabled` method before typing and Backspace.
+The check uses only the application mode and the existing `enableInMonolith` flag.
+Monolith prediction requires the explicit constructor override `enableInMonolith = true`, which defaults to false.
+The registry key selects the implementation without bypassing this check.
+V3 does not receive shell integration or inspect command blocks for eligibility.
+Real output processing, confirmation, and rollback remain independent of eligibility for new predictions.
+
 **Reason.** The existing selection point connects input, output updates, and controller lifetime without adding another integration layer.
-An explicit opt-in permits local debugging and split-mode latency experiments.
+The registry permits split-mode experiments, and the constructor override permits controlled local tests.
+V2 and V3 retain separate eligibility methods because their operating conditions can evolve independently.
 
 **Tradeoff.** A key change affects newly created terminal views.
-V3 does not currently inherit all V2 eligibility checks, including shell command state and the advanced typeahead setting.
-The prototype therefore needs controlled testing before wider enablement.
+The lightweight V3 check does not include V2's advanced setting or shell command restrictions.
+Further operating conditions remain a separate V3 decision.
 
 **Alternatives rejected.** Replacing V2 by default exposes unfinished input and lifecycle behavior to normal use.
 Adding a separate user setting duplicates the experimental registry switch.
 Enabling alternate prediction at the same time requires unresolved boundary and lifecycle integration.
+A shared eligibility function would couple policies that the two implementations may change independently.
 
 ## Alternatives rejected
 
@@ -644,7 +653,7 @@ They are not accepted guarantees of the design.
 | Trimmed scrollback | Confirm that saved line coordinates remain valid, or reset before restoration uses removed coordinates. |
 | Prompt and left boundary | Column zero is the current primary origin. Prompt-aware restrictions remain a separate decision. |
 | Input before prompt completion | Real prompt updates can invalidate tentative state. No prompt initialization protocol is established. |
-| Application eligibility | V3 lacks the full V2 gate for shell integration and command editing. Decide which contexts permit speculation. |
+| Application eligibility | V3 currently checks only application mode and the monolith override. Further operating conditions remain unresolved. |
 | Unicode coordinates | Surrogate protection exists. Display-cell widths and grapheme edits remain unresolved. |
 | Split content and cursor events | Confirmation runs after each event. A transient unmatched state can reset predictions before a later cursor event arrives. |
 | Editable end reset | A transition clears the estimate in `recordPrediction`. The shared operation path can subsequently assign an estimate again. |
