@@ -2,6 +2,7 @@
 package com.intellij.platform.util.io.storages.mmapped;
 
 import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorage.Page;
+import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorage.FileRegionAllocatorFactory;
 import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorage.RegionAllocationAtomicityLock;
 import com.intellij.util.io.ClosedStorageException;
 import org.jetbrains.annotations.NotNull;
@@ -9,6 +10,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
@@ -17,6 +21,7 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,9 +38,21 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
+@ParameterizedClass(name = "{0}")
+@MethodSource("pageRegionAllocators")
 public class MMappedFileStorageTest {
 
   public static final int PAGE_SIZE = 1 << 20;
+
+  @Parameter
+  FileRegionAllocatorFactory pageRegionAllocator;
+
+  static List<FileRegionAllocatorFactory> pageRegionAllocators() {
+    return List.of(
+      FileRegionAllocatorFactory.ZERO_FILLING,
+      FileRegionAllocatorFactory.SPARSE
+    );
+  }
 
   private MMappedFileStorage storage;
   private Path storagePath;
@@ -50,6 +67,7 @@ public class MMappedFileStorageTest {
     return MMappedFileStorageFactory
       .withDefaults()
       .pageSize(PAGE_SIZE)
+      .pageRegionAllocator(pageRegionAllocator)
       .open(storagePath);
   }
 
@@ -93,6 +111,29 @@ public class MMappedFileStorageTest {
           "Every byte must be zero"
         );
       }
+    }
+  }
+
+  @Test
+  public void dataWrittenToPages_SurvivesReopen_AndFileSizeIsPageAligned() throws Exception {
+    int pagesCount = 4;
+    for (int pageNo = 0; pageNo < pagesCount; pageNo++) {
+      ByteBuffer buffer = storage.pageByOffset((long)PAGE_SIZE * pageNo).rawPageBuffer();
+      buffer.put(0, (byte)(pageNo + 1));
+      buffer.put(PAGE_SIZE - 1, (byte)(pageNo + 1));
+    }
+    storage.close();
+
+    assertEquals((long)PAGE_SIZE * pagesCount, Files.size(storagePath),
+                 "File must be expanded exactly up to the last allocated page end");
+
+    storage = open();
+    for (int pageNo = 0; pageNo < pagesCount; pageNo++) {
+      ByteBuffer buffer = storage.pageByOffset((long)PAGE_SIZE * pageNo).rawPageBuffer();
+      assertEquals((byte)(pageNo + 1), buffer.get(0), "First byte of page #" + pageNo + " must survive reopen");
+      assertEquals((byte)(pageNo + 1), buffer.get(PAGE_SIZE - 1), "Last byte of page #" + pageNo + " must survive reopen");
+      //the allocator must make a new region read as zeros, even if the file stays sparse:
+      assertEquals(0, buffer.get(PAGE_SIZE / 2), "Never written byte of page #" + pageNo + " must read as zero");
     }
   }
 
@@ -143,7 +184,7 @@ public class MMappedFileStorageTest {
     ExecutorService pool = Executors.newFixedThreadPool(CPUs);
     try {
       //create dedicated storage with small pages so page-allocation is faster and fewer shadows concurrent issues:
-      try (MMappedFileStorage storage = MMappedFileStorageFactory.withDefaults().pageSize(smallPageSize).open(storagePath)) {
+      try (MMappedFileStorage storage = MMappedFileStorageFactory.withDefaults().pageSize(smallPageSize).pageRegionAllocator(pageRegionAllocator).open(storagePath)) {
         try {
           Future<Page[]>[] futures = new Future[CPUs];
 

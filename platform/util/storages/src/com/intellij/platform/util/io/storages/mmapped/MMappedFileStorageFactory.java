@@ -4,6 +4,7 @@ package com.intellij.platform.util.io.storages.mmapped;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.platform.util.io.storages.StorageFactory;
+import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorage.FileRegionAllocatorFactory;
 import com.intellij.platform.util.io.storages.mmapped.MMappedFileStorage.RegionAllocationAtomicityLock;
 import com.intellij.util.io.IOUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -30,7 +31,8 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
       DEFAULT_PAGE_SIZE,
       MMappedFileStorage.FSYNC_ON_FLUSH_BY_DEFAULT,
       /*ifFileNotPageAligned: */ THROW_EXCEPTION,
-      /*createParentDirectory: */ true
+      /*createParentDirectory: */ true,
+      FileRegionAllocatorFactory.ZERO_FILLING
     );
   }
 
@@ -52,10 +54,13 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
   /** If directories along the path to the file do not exist yet -- create them */
   private final boolean createParentDirectoriesIfNotExist;
 
+  private final FileRegionAllocatorFactory pageRegionAllocator;
+
   private MMappedFileStorageFactory(int pageSize,
                                     boolean fsyncOnFlush,
                                     @NotNull IfNotPageAligned ifFileNotPageAligned,
-                                    boolean createParentDirectoriesIfNotExist) {
+                                    boolean createParentDirectoriesIfNotExist,
+                                    @NotNull FileRegionAllocatorFactory pageRegionAllocator) {
     if (pageSize <= 0) {
       throw new IllegalArgumentException("pageSize(=" + pageSize + ") must be >0");
     }
@@ -66,10 +71,11 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
     this.fsyncOnFlush = fsyncOnFlush;
     this.ifFileNotPageAligned = ifFileNotPageAligned;
     this.createParentDirectoriesIfNotExist = createParentDirectoriesIfNotExist;
+    this.pageRegionAllocator = pageRegionAllocator;
   }
 
   public MMappedFileStorageFactory pageSize(int pageSize) {
-    return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectoriesIfNotExist);
+    return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectoriesIfNotExist, pageRegionAllocator);
   }
 
   /**
@@ -80,7 +86,7 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
    * content, and open the file as-new
    */
   public MMappedFileStorageFactory ifFileIsNotPageAligned(@NotNull IfNotPageAligned ifFileNotPageAligned) {
-    return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectoriesIfNotExist);
+    return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectoriesIfNotExist, pageRegionAllocator);
   }
 
   /**
@@ -88,11 +94,16 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
    * false: throw {@link NoSuchFileException} if parent directory doesn't exist
    */
   public MMappedFileStorageFactory createParentDirectories(boolean createParentDirectories) {
-    return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectories);
+    return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectories, pageRegionAllocator);
   }
 
   public MMappedFileStorageFactory fsyncOnFlush(boolean fsyncOnFlush) {
-    return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectoriesIfNotExist);
+    return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectoriesIfNotExist, pageRegionAllocator);
+  }
+
+  /** How to allocate the file region of a new page: {@link FileRegionAllocatorFactory#ZERO_FILLING} by default */
+  public MMappedFileStorageFactory pageRegionAllocator(@NotNull FileRegionAllocatorFactory pageRegionAllocator) {
+    return new MMappedFileStorageFactory(pageSize, fsyncOnFlush, ifFileNotPageAligned, createParentDirectoriesIfNotExist, pageRegionAllocator);
   }
 
   @Override
@@ -105,27 +116,26 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
       checkParentDirectories(absoluteStoragePath);
     }//if the storage file does exist => parentDir definitely does exist also
 
-    RegionAllocationAtomicityLock regionAllocationLock = RegionAllocationAtomicityLock.defaultLock(absoluteStoragePath);
-
+    //Un-aligned file handling uses the RegionAllocationAtomicityLock directly, whatever pageRegionAllocator is set: it is
+    // a recovery after a crash in the middle of ZERO_FILL allocation, which other allocators don't do
     long fileSize = storageFileExists ? Files.size(absoluteStoragePath) : 0;
-
     if (fileSize % pageSize != 0) {
-      dealWithPageUnAlignedFileSize(absoluteStoragePath, fileSize, regionAllocationLock);
+      dealWithPageUnAlignedFileSize(absoluteStoragePath, fileSize);
     }
 
-    return new MMappedFileStorage(absoluteStoragePath, pageSize, regionAllocationLock, fsyncOnFlush);
+    return new MMappedFileStorage(absoluteStoragePath, pageSize, pageRegionAllocator, fsyncOnFlush);
   }
 
   private void dealWithPageUnAlignedFileSize(@NotNull Path storagePath,
-                                             long fileSize,
-                                             @NotNull RegionAllocationAtomicityLock regionAllocationLock) throws IOException {
-    // It is generally an error to have the file size unaligned with page size.
-    //    Exception #1: if next-page-expansion wasn't finished because of the app crash -> check for it.
-    //    Exception #2: we're explicitly asked to ignore that and just expand the file to page-aligned size
+                                             long fileSize) throws IOException {
+    // It is generally an error to have the file size unaligned with page size -- with 2 exceptions:
+    //    Exception #1: if next-page-expansion wasn't finished because of the app crash -> check for it, fix it;
+    //    Exception #2: we're explicitly asked to ignore un-alignment and either expand the file to page-aligned size, or clear it;
     //    Otherwise: fail
 
     //Maybe there was a file expansion interrupted by app crash/kill?
     long startOfSuspiciousRegion = (fileSize / pageSize) * pageSize;
+    RegionAllocationAtomicityLock regionAllocationLock = RegionAllocationAtomicityLock.defaultLock(storagePath);
     RegionAllocationAtomicityLock.Region region = regionAllocationLock.region(startOfSuspiciousRegion, pageSize);
     if (region.isUnfinished()) {
       //There is an 'unfinished' region -- i.e. file expansion and zeroing started, but was interrupted by app crash/kill.
@@ -185,6 +195,7 @@ public class MMappedFileStorageFactory implements StorageFactory<MMappedFileStor
            ", fsyncOnFlush: " + fsyncOnFlush +
            ", ifNotPageAligned: " + ifFileNotPageAligned +
            ", createParentDirectoriesIfNotExist: " + createParentDirectoriesIfNotExist +
+           ", pageRegionAllocator: " + pageRegionAllocator +
            '}';
   }
 

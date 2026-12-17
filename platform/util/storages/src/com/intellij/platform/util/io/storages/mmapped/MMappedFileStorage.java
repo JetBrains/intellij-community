@@ -87,7 +87,7 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
   private static volatile int openedStoragesCount = 0;
   private static final AtomicInteger totalPagesMapped = new AtomicInteger();
   private static final AtomicLong totalBytesMapped = new AtomicLong();
-  /** total time (nanos) spent inside {@link Page#map(RegionAllocationAtomicityLock, FileChannel, int, Arena)} call */
+  /** total time (nanos) spent inside {@link Page#map(FileRegionAllocatorFactory.FileRegionAllocator, FileChannel, int, Arena)} call */
   private static final AtomicLong totalTimeForPageMapNs = new AtomicLong();
 
   /** Track opened storages to prevent open the same file more than once: Map[absolutePath -> storage] */
@@ -114,7 +114,7 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
 
   private final boolean fsyncOnFlush;
 
-  private final RegionAllocationAtomicityLock regionAllocationAtomicityLock;
+  private final FileRegionAllocatorFactory.FileRegionAllocator regionAllocator;
 
   /// Have storage resources been released?
   /// There is a difference between 'closed' and 'resources released': storage is open until `channel.isOpen()`, but it could
@@ -131,15 +131,15 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
   /** Use {@link MMappedFileStorageFactory} */
   MMappedFileStorage(@NotNull Path path,
                      int pageSize,
-                     @NotNull RegionAllocationAtomicityLock regionAllocationAtomicityLock,
+                     @NotNull FileRegionAllocatorFactory pageRegionAllocator,
                      boolean fsyncOnFlush) throws IOException {
-    this(path, pageSize, 0, regionAllocationAtomicityLock, fsyncOnFlush);
+    this(path, pageSize, 0, pageRegionAllocator, fsyncOnFlush);
   }
 
   private MMappedFileStorage(Path path,
                              int pageSize,
                              int pagesCountToMapInitially,
-                             @NotNull RegionAllocationAtomicityLock regionAllocationAtomicityLock,
+                             @NotNull FileRegionAllocatorFactory pageRegionAllocator,
                              boolean fsyncOnFlush) throws IOException {
     if (pageSize <= 0) {
       throw new IllegalArgumentException("pageSize(=" + pageSize + ") must be >0");
@@ -159,7 +159,6 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
 
     Path absolutePath = path.toAbsolutePath();
     this.storagePath = absolutePath;
-    this.regionAllocationAtomicityLock = regionAllocationAtomicityLock;
 
     synchronized (openedStorages) {
       MMappedFileStorage alreadyExistingStorage = openedStorages.get(absolutePath);
@@ -178,6 +177,7 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
       }
 
       channel = FileChannel.open(storagePath, READ, WRITE, CREATE);
+      regionAllocator = pageRegionAllocator.allocatorFor(storagePath, channel);
 
       //map initial pages:
       pages = new Page[pagesCountToMapInitially];
@@ -460,7 +460,7 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
       Page page = pages[pageIndex];
 
       if (page == null) {
-        page = new Page(regionAllocationAtomicityLock, pageIndex, channel, pagesArena, pageSize, byteOrder());
+        page = new Page(regionAllocator, pageIndex, channel, pagesArena, pageSize, byteOrder());
         pages[pageIndex] = page;
 
         registerMappedPage(pageSize);
@@ -486,7 +486,7 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
     ///A view on [pageSegment] -- left for backward-compatibility
     private final transient ByteBuffer pageBuffer;
 
-    private Page(@NotNull RegionAllocationAtomicityLock regionAllocationAtomicityLock,
+    private Page(@NotNull FileRegionAllocatorFactory.FileRegionAllocator regionAllocator,
                  int pageIndex,
                  @NotNull FileChannel channel,
                  @NotNull Arena segmentsOwningArena,
@@ -495,11 +495,11 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
       this.pageIndex = pageIndex;
       this.pageSize = pageSize;
       this.offsetInFile = pageIndex * (long)pageSize;
-      this.pageSegment = map(regionAllocationAtomicityLock, channel, pageSize, segmentsOwningArena);
+      this.pageSegment = map(regionAllocator, channel, pageSize, segmentsOwningArena);
       this.pageBuffer = pageSegment.asByteBuffer().order(byteOrder);
     }
 
-    private MemorySegment map(@NotNull RegionAllocationAtomicityLock regionAllocationAtomicityLock,
+    private MemorySegment map(@NotNull FileRegionAllocatorFactory.FileRegionAllocator regionAllocator,
                               @NotNull FileChannel channel,
                               int pageSize,
                               @NotNull Arena pagesArena) throws IOException {
@@ -515,53 +515,13 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
 
       long startedAtNs = System.nanoTime();
       try {
-        ensureFileRegionAllocatedAndZeroed(regionAllocationAtomicityLock, channel, pageSize);
+        regionAllocator.ensureRegionAllocated(offsetInFile, pageSize);
         return channel.map(READ_WRITE, offsetInFile, pageSize, pagesArena);
       }
       finally {
         long timeSpentNs = System.nanoTime() - startedAtNs;
         totalTimeForPageMapNs.addAndGet(timeSpentNs);
       }
-    }
-
-    private void ensureFileRegionAllocatedAndZeroed(@NotNull RegionAllocationAtomicityLock regionAllocationAtomicityLock,
-                                                    @NotNull FileChannel channel,
-                                                    int pageSize) throws IOException {
-      //Why do we zero a page via writing to FileChannel, and not just mmap page, and then fill the mmapped buffer with
-      // zeros? Because mmap is tricky: it is possible to write to a mmapped buffer beyond current EOF -- but it is
-      // an 'undefined behavior', and results vary on different platforms, and could be anything: OK, SIGBUS, very
-      // tricky bugs...
-      //Why do we write zeros from start to finish, and not just write single 0 at the end of region, and allow OS
-      // to expand the file and fill everything until new EOF? Because on many modern FSes file could be sparse, and
-      // a single write to the far end of the file could leave a huge unallocated gap in the middle of the file -- the
-      // gap which lately could lead to SIGBUS if e.g. there is no disk space to allocate block for it.
-      // Filling the file explicitly by writing zeroes _seems to_ (as of today) forces FS to allocate all the blocks
-      // immediately -- so lack of disk space or any other disk-related issues present themselves as an IOException,
-      // and not as SIGBUS.
-
-      RegionAllocationAtomicityLock.Region region = regionAllocationAtomicityLock.region(offsetInFile, pageSize);
-
-      //The difference between the branches:
-      //In the 'correct' branch: we don't touch the already existing part of the file -- because it could be already
-      //  written to, and we don't want to write zeroes over that data.
-      //In the unfinished (='recovering') branch: we intentionally zero _all_ the region -- because we know we didn't
-      //  finish page allocation, so page wasn't published for use => nobody should _legally_ write anything meaningful
-      //  into it, but page-zeroing is likely also un-finished, hence it could be some _garbage_ on the page, which we
-      //  want to erase
-      if (region.isUnfinished()) {
-        //recover from page-allocation-and-zeroing-interrupted-in-the-middle
-        LOG.warn("mmapped file region " + region + " allocation & zeroing has been started, " +
-                 "but hasn't been properly finished -- IDE was crashed/killed? -> try finishing the job");
-        IOUtil.fillFileRegionWithZeros(channel, offsetInFile, offsetInFile + pageSize);
-        region.finish();//don't use 'finally': we want to mark region 'finished' only if file region allocation & zeroing was _successful_
-      }
-      else if (channel.size() < offsetInFile + pageSize) {
-        //regular path: allocate new region
-        region.start();
-        IOUtil.allocateFileRegion(channel, offsetInFile + pageSize);
-        region.finish();//don't use 'finally': we want to mark region 'finished' only if file region allocation & zeroing was _successful_
-      }
-      //else: the region is already successfully fully allocated => nothing to allocate => skip the .lock-file create & delete
     }
 
     public ByteBuffer rawPageBuffer() {
@@ -600,7 +560,7 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
     return totalBytesMapped.get();
   }
 
-  /** total time spent inside {@link Page#map(RegionAllocationAtomicityLock, FileChannel, int, Arena)} call (including file expansion/zeroing, if needed) */
+  /** total time spent inside {@link Page#map(FileRegionAllocatorFactory.FileRegionAllocator, FileChannel, int, Arena)} call (including file expansion/zeroing, if needed) */
   public static long totalTimeForPageMap(@NotNull TimeUnit unit) {
     return unit.convert(totalTimeForPageMapNs.get(), NANOSECONDS);
   }
@@ -623,10 +583,123 @@ public final class MMappedFileStorage implements Closeable, Flushable, Unmappabl
   }
 
   /**
-   * Expanding & zeroing the file region before the actual mmapping ({@link Page#ensureFileRegionAllocatedAndZeroed(RegionAllocationAtomicityLock, FileChannel, int)})
-   * is not atomic: i.e. app crash/kill could interrupt the method call in the middle. This could lead to either
-   * not-fully-expanded file (i.e. file.length != N*pageSize), or expanded, but not fully zeroed (i.e. there is some garbage
-   * in the file).
+   * How a storage makes the file region of a new page, before it maps the region.
+   * The allocator also decides how the allocation survives an app crash in the middle of it.
+   */
+  @ApiStatus.Internal
+  public interface FileRegionAllocatorFactory {
+    ///Creates the allocator for the (channel, storagePath): a storage calls it once, as it opens the file
+    @NotNull FileRegionAllocator allocatorFor(@NotNull Path storagePath,
+                                              @NotNull FileChannel channel);
+
+    /** The allocator bound to the particular storage file */
+    @FunctionalInterface
+    interface FileRegionAllocator {
+      /// Ensure the region `[offsetInFile, offsetInFile+pageSize)` exists in the file, and its part beyond the current EOF
+      /// reads as zeros. Must not change the part of the region that is already in the file -- unless the allocator knows
+      /// its previous allocation of the region was not finished, so the region was never given out for use.
+      /// The storage calls it under its pages lock: there are no concurrent calls for the same file
+      void ensureRegionAllocated(long offsetInFile,
+                                 int pageSize) throws IOException;
+    }
+
+    /// Reliable, but slow for large pages: writes zeros into the whole new region, see [ZeroFillingRegionAllocatorFactory]
+    FileRegionAllocatorFactory ZERO_FILLING = new ZeroFillingRegionAllocatorFactory();
+
+    /// Fast, but risky: writes a single byte at the end of the new region, so the file could stay sparse, see
+    /// [SparseRegionAllocatorFactory]
+    FileRegionAllocatorFactory SPARSE = new SparseRegionAllocatorFactory();
+
+    /// Writes zeros into the whole new region, so the FS allocates all its blocks right away.
+    /// Uses [RegionAllocationAtomicityLock] to finish the allocation after a crash in the middle of it
+    final class ZeroFillingRegionAllocatorFactory implements FileRegionAllocatorFactory {
+      @Override
+      public @NotNull FileRegionAllocator allocatorFor(@NotNull Path storagePath,
+                                                       @NotNull FileChannel channel) {
+        RegionAllocationAtomicityLock regionAllocationAtomicityLock = RegionAllocationAtomicityLock.defaultLock(storagePath);
+        return (offsetInFile, pageSize) -> ensureRegionAllocated(regionAllocationAtomicityLock, channel, offsetInFile, pageSize);
+      }
+
+      private static void ensureRegionAllocated(@NotNull RegionAllocationAtomicityLock regionAllocationAtomicityLock,
+                                                @NotNull FileChannel channel,
+                                                long offsetInFile,
+                                                int pageSize) throws IOException {
+        //Why do we zero a page via writing to FileChannel, and not just mmap page, and then fill the mmapped buffer with
+        // zeros? Because mmap is tricky: it is possible to write to a mmapped buffer beyond current EOF -- but it is
+        // an 'undefined behavior', and results vary on different platforms, and could be anything: OK, SIGBUS, very
+        // tricky bugs...
+        //Why do we write zeros from start to finish, and not just write single 0 at the end of region, and allow OS
+        // to expand the file and fill everything until new EOF? Because on many modern FSes file could be sparse, and
+        // a single write to the far end of the file could leave a huge unallocated gap in the middle of the file -- the
+        // gap which lately could lead to SIGBUS if e.g. there is no disk space to allocate block for it.
+        // Filling the file explicitly by writing zeroes _seems to_ (as of today) forces FS to allocate all the blocks
+        // immediately -- so lack of disk space or any other disk-related issues present themselves as an IOException,
+        // and not as SIGBUS.
+
+        RegionAllocationAtomicityLock.Region region = regionAllocationAtomicityLock.region(offsetInFile, pageSize);
+
+        //The difference between the branches:
+        //In the 'correct' branch: we don't touch the already existing part of the file -- because it could be already
+        //  written to, and we don't want to write zeroes over that data.
+        //In the unfinished (='recovering') branch: we intentionally zero _all_ the region -- because we know we didn't
+        //  finish page allocation, so page wasn't published for use => nobody should _legally_ write anything meaningful
+        //  into it, but page-zeroing is likely also un-finished, hence it could be some _garbage_ on the page, which we
+        //  want to erase
+        if (region.isUnfinished()) {
+          //recover from page-allocation-and-zeroing-interrupted-in-the-middle
+          LOG.warn("mmapped file region " + region + " allocation & zeroing has been started, " +
+                   "but hasn't been properly finished -- IDE was crashed/killed? -> try finishing the job");
+          IOUtil.fillFileRegionWithZeros(channel, offsetInFile, offsetInFile + pageSize);
+          region.finish();//don't use 'finally': we want to mark region 'finished' only if file region allocation & zeroing was _successful_
+        }
+        else if (channel.size() < offsetInFile + pageSize) {
+          //regular path: allocate new region
+          region.start();
+          IOUtil.allocateFileRegion(channel, offsetInFile + pageSize);
+          region.finish();//don't use 'finally': we want to mark region 'finished' only if file region allocation & zeroing was _successful_
+        }
+        //else: the region is already successfully fully allocated => nothing to allocate => skip the .lock-file create & delete
+      }
+
+      @Override
+      public String toString() {
+        return "ZERO_FILLING";
+      }
+    }
+
+    /// Writes a single byte at the end of the new region: expect the FS expands the file up to it.
+    /// This is much faster than [ZeroFillingRegionAllocatorFactory], but the FS can leave the new region unallocated (sparse).
+    /// If a lack of disk space shows up later => an attempt by OS to flush the mmapped page would trigger a SIGBUS -- see the comments
+    /// in [ZeroFillingRegionAllocatorFactory#ensureRegionAllocated(RegionAllocationAtomicityLock, FileChannel, long, int)].
+    ///
+    /// **BEWARE:** it is assumed that an OS expands the file 'atomically' -- it is either expanded, or not, but never in-between => which is why
+    /// this allocator doesn't use [RegionAllocationAtomicityLock]. If this assumption turns out to be false,
+    /// [RegionAllocationAtomicityLock] may be needed.
+    final class SparseRegionAllocatorFactory implements FileRegionAllocatorFactory {
+
+      @Override
+      public @NotNull FileRegionAllocator allocatorFor(@NotNull Path storagePath,
+                                                       @NotNull FileChannel channel) {
+        return (offsetInFile, pageSize) -> {
+          long regionEndOffset = offsetInFile + pageSize;
+          if (channel.size() < regionEndOffset) {
+            ByteBuffer singleZeroByte = ByteBuffer.wrap(new byte[1]);
+            channel.write(singleZeroByte, regionEndOffset - 1);
+          }
+        };
+      }
+
+      @Override
+      public String toString() {
+        return "SPARSE";
+      }
+    }
+  }
+
+  /**
+   * Expanding & zeroing the file region before the actual mmapping (see {@link FileRegionAllocatorFactory}, e.g. {@link FileRegionAllocatorFactory.ZeroFillingRegionAllocatorFactory})
+   * may be non-atomic: i.e. app crash/kill could interrupt the method call in the middle. This could lead to either not-fully-expanded
+   * file (i.e. file.length != N*pageSize), or expanded, but not fully zeroed (i.e. there is some garbage in the file).
    * <p/>
    * Both scenarios quite probably were observed: there are quite a lot of EAs (e.g. EA-236640, EA-966425,...) about
    * "fileSize(=8323072 b) is not page(=4194304 b)-aligned", and there are a lot of other bugs that could be explained
