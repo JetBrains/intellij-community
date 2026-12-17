@@ -38,7 +38,6 @@ jvm_library(
         "//platform/structure-view-impl:structureView",
         "//platform/testFramework",
         "//java/testFramework",
-        "//libraries/junit4",
         "//java/java-impl-refactorings:impl-refactorings",
         "//java/java-frontback-psi-api:frontback-psi",
         "//platform/code-style-api:codeStyle",
