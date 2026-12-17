@@ -2,6 +2,7 @@
 
 package com.intellij.platform.buildScripts.distGenerator
 
+import java.util.TreeSet
 import org.jetbrains.intellij.build.dev.devBuildPathIdentity
 import org.jetbrains.intellij.build.dist.NATIVE_TREE_INPUT_PREFIX
 import org.jetbrains.intellij.build.dist.PluginPackingPlan
@@ -65,6 +66,7 @@ internal class DistPluginExecutionVariant(
   @JvmField val platformValues: Map<String, String>,
   @JvmField val folded: Boolean = false,
   @JvmField val executables: List<String> = emptyList(),
+  @JvmField val files: Map<String, String> = emptyMap(),
 )
 
 internal fun renderDistPluginExecutionTargets(
@@ -110,7 +112,16 @@ internal fun renderDistPluginExecutionTargets(
   val plan = record.plan
   requireNotNull(record.preparationRecipe) { "The execution record is incomplete: no preparation recipe" }
   val selected = plan.selectedPlan()
-  val executables = pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset })
+  val directFiles = directPlainCopyFiles(plan)
+  val remainderSelected = record.fileProjection.plan(plan.reusableArtifacts)
+  val remainderRequiredInputs = remainderSelected.requiredInputs.toHashSet()
+  val executablePatterns = TreeSet<String>(pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset }))
+  for (directFile in directFiles) {
+    if (directFile.executable && executablePatterns.none { matchesExecutableGlob(it, directFile.destination) }) {
+      executablePatterns.add(directFile.destination)
+    }
+  }
+  val executables = executablePatterns.toList()
   files.checkExecutionGraph(key, record, configuration.graph)
 
   val raw = LinkedHashMap<String, DistPluginRawInput>()
@@ -239,14 +250,14 @@ internal fun renderDistPluginExecutionTargets(
   }
   val directoryName = if (originalDirectoryName == derivedPluginDirectoryName(entry.mainModule)) "" else originalDirectoryName
   val destinations = files.assetDestinations(key, record)
-  val outputs = distRemainderOutputs(selected, destinations)
+  val outputs = distRemainderOutputs(remainderSelected, destinations)
   // An input with a condition reaches the chain only when its `config_setting` matches. Otherwise the chain omits each
   // asset that copies the input, by its destination. Such an asset reads no other input.
   val conditionalInputs = raw.values.filter { it.condition != null }
   for (input in conditionalInputs) {
     checkExecutionLabel(requireNotNull(input.condition))
   }
-  val conditionalAssets = selected.assets.zip(destinations).mapNotNull { (planned, destination) ->
+  val conditionalAssets = remainderSelected.assets.zip(destinations).mapNotNull { (planned, destination) ->
     val conditions = planned.asset.inputs.mapNotNull { raw.get(it)?.condition }
     if (conditions.isEmpty()) {
       return@mapNotNull null
@@ -285,7 +296,8 @@ internal fun renderDistPluginExecutionTargets(
     "optional_source_trees" to executionStrings(sourceTrees.filter { it.optionalSourceTree }.map(DistPluginRawInput::id)),
     "artifact_inputs" to executionDictionary(raw.values.filter { it.id !in resources }.map { label(it.label) to executionQuote(it.id) }),
     "resource_inputs" to executionDictionary(
-      raw.values.filter { it.id in resources && it.sourceTreePrefix == null && it.id != descriptorInput.id }.map { label(it.label) to executionQuote(it.id) }
+      raw.values.filter { it.id in resources && it.sourceTreePrefix == null && it.id != descriptorInput.id && it.id in remainderRequiredInputs }
+        .map { label(it.label) to executionQuote(it.id) }
     ),
     "libraries" to executionDictionary(requiredLibraries.map { label(it) to executionQuote(id(it)) }),
     "independent_artifacts" to executionStrings(independent.keys.map(label)),
@@ -304,6 +316,7 @@ internal fun renderDistPluginExecutionTargets(
     platformValues = platformValues,
     folded = folded,
     executables = executables,
+    files = directFiles.associateTo(LinkedHashMap()) { it.destination to label(it.label) },
   )
 }
 
@@ -453,6 +466,7 @@ internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<D
   }
   val valuesByPlatform = variants.filter { it.platform != null }.associate { requireNotNull(it.platform) to it.platformValues }
   val executablesByPlatform = variants.associate { it.platform.orEmpty() to it.executables }
+  val filesByPlatform = variants.associate { it.platform.orEmpty() to it.files }
   return buildString {
     for ((platforms, arguments, folded) in calls) {
       val platformValues = executionPlatformValues(platforms.associateWith { valuesByPlatform.getValue(it) })
@@ -465,12 +479,39 @@ internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<D
           executablesByPlatform.getValue(platform).takeIf { it.isNotEmpty() }?.let { platform to executionStrings(it, indent = 8) }
         })
       }
+      val renderedFiles = renderExecutionFiles(platforms, filesByPlatform)
       executionCall(
         "dist_complex_plugin",
-        arguments + ("platforms" to executionStrings(platforms)) + ("platform_values" to platformValues) + platformPlans + ("executables" to executables),
+        arguments + ("platforms" to executionStrings(platforms)) + ("platform_values" to platformValues) + platformPlans + ("files" to renderedFiles) + ("executables" to executables),
       )
     }
   }.removePrefix("\n")
+}
+
+/**
+ * Renders `files` for a `dist_complex_plugin` call: `{dest: label}` when neutral or when all platforms of the call
+ * share one map (after replacing each platform with `{platform}`), otherwise `{platform: {dest: label}}` without empty
+ * platforms.
+ */
+private fun renderExecutionFiles(platforms: List<String>, filesByPlatform: Map<String, Map<String, String>>): String {
+  if (platforms.isEmpty()) {
+    return executionDictionary(filesByPlatform.getValue("").toSortedMap().map { (dest, lbl) -> dest to executionQuote(lbl) })
+  }
+  val present = platforms.sorted().mapNotNull { platform ->
+    filesByPlatform.getValue(platform).takeIf { it.isNotEmpty() }?.let { platform to it }
+  }
+  if (present.isEmpty()) return "{}"
+  if (present.size == platforms.size && present.all { (_, map) -> map.entries.none { PLATFORM_TOKEN in it.key || PLATFORM_TOKEN in it.value } }) {
+    val masked = present.map { (platform, map) ->
+      map.entries.associateTo(LinkedHashMap()) { (dest, lbl) -> dest.replace(platform, PLATFORM_TOKEN) to lbl.replace(platform, PLATFORM_TOKEN) }
+    }
+    if (masked.distinct().size == 1) {
+      return executionDictionary(masked.first().toSortedMap().map { (dest, lbl) -> dest to executionQuote(lbl) })
+    }
+  }
+  return executionDictionary(present.map { (platform, map) ->
+    platform to executionDictionary(map.toSortedMap().map { (dest, lbl) -> dest to executionQuote(lbl) }, indent = 8)
+  })
 }
 
 /**

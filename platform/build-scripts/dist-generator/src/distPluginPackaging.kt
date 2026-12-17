@@ -346,9 +346,13 @@ internal fun pluginExecutables(layout: PluginLayout, distribution: SupportedDist
   return patterns.filter { pattern -> assets.any { canPlaceMatch(pattern, it) } }
 }
 
+internal fun matchesExecutableGlob(pattern: String, destination: String): Boolean {
+  return FileSystems.getDefault().getPathMatcher("glob:$pattern").matches(Path.of(destination))
+}
+
 private fun canPlaceMatch(pattern: String, asset: PluginPackingAsset): Boolean {
   return when (asset.kind) {
-    "file" -> asset.symlinkTarget == null && FileSystems.getDefault().getPathMatcher("glob:$pattern").matches(Path.of(asset.destination))
+    "file" -> asset.symlinkTarget == null && matchesExecutableGlob(pattern, asset.destination)
     "tree" -> {
       val tree = asset.destination
       val literal = pattern.substringBefore('*').substringBefore('{')
@@ -356,6 +360,51 @@ private fun canPlaceMatch(pattern: String, asset: PluginPackingAsset): Boolean {
     }
     else -> false
   }
+}
+
+/**
+ * One non-conditional plain-copy file asset of a complex plugin that `dist_complex_plugin` passes directly to
+ * `dev_plugin_component` (`files = ...`), bypassing `dev-plan.json` and `plugin-remainder-packer`.
+ */
+internal class DirectPlainCopyFile(
+  @JvmField val destination: String,
+  @JvmField val inputId: String,
+  @JvmField val label: String,
+  @JvmField val executable: Boolean,
+)
+
+/**
+ * The plain-copy file assets of [plan] that can bypass `dev-plan.json` and `plugin-remainder-packer`.
+ *
+ * Excludes conditional assets, directory/source-tree assets, assets with glob characters when executable, compiled module
+ * outputs, and any destination that lies at or below a tree asset of [plan] (so `DistPlacementInfo` stays valid).
+ */
+internal fun directPlainCopyFiles(plan: DistPluginBuildPlan): List<DirectPlainCopyFile> {
+  val selected = plan.selectedPlan()
+  val treeDestinations = selected.assets.mapNotNull { planned ->
+    planned.asset.destination.takeIf { planned.asset.kind == "tree" }
+  }
+  val rawInputs = plan.requiredRawInputs.associateBy { it.id }
+  val compiled = plan.catalogue.moduleRoots.values.flatten().toHashSet()
+  val result = ArrayList<DirectPlainCopyFile>()
+  for (planned in selected.assets) {
+    if (planned.artifact != null) continue
+    val asset = planned.asset
+    if (asset.kind != "file" || asset.recipe != null || asset.symlinkTarget != null || asset.classPath || asset.destination.isEmpty()) {
+      continue
+    }
+    if (asset.mode != 420 && asset.mode != 493) continue
+    val executable = asset.mode == 493
+    if (executable && asset.destination.any { it in GLOB_CHARACTERS }) continue
+    val input = asset.inputs.singleOrNull()?.let(rawInputs::get)?.takeIf { it.condition == null } ?: continue
+    if (input.kind == "directory" || input.sourceTreePrefix != null || input.id in compiled) continue
+    if (treeDestinations.any { tree -> tree.isEmpty() || asset.destination == tree || asset.destination.startsWith("$tree/") }) {
+      continue
+    }
+    result.add(DirectPlainCopyFile(destination = asset.destination, inputId = input.id, label = input.label, executable = executable))
+  }
+  // Keep at least one asset in the plan file so the remainder packer always has a non-empty asset table.
+  return if (result.size == selected.assets.size) emptyList() else result
 }
 
 /** One verbatim copy of a simple plugin. [prefix] is set for a directory copy of a source tree, and [tree] for a directory artifact. */

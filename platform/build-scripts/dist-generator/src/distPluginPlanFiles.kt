@@ -89,7 +89,7 @@ internal class DistPluginPlanFiles private constructor(
   fun assetDestinations(key: DistPluginPlanKey, record: DistPluginPlanRecord): List<String> {
     val binding = requireNotNull(bindings.get(key)) { "The plan file of $key is not bound" }
     require(binding.record === record) { "The plan file of $key belongs to another owner record" }
-    val assets = record.plan.projection.assets
+    val assets = record.fileProjection.assets
     if (!binding.folded) {
       return assets.map { it.destination }
     }

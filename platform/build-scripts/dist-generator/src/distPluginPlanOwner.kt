@@ -59,11 +59,16 @@ internal class DistPluginPlanRecord(
     get() = retainedRecipe?.let(::snapshotDevPluginPreparationRecipe)
 
   /**
-   * The projection as the plan file holds it: [DistPluginBuildPlan.projection] with the operations in the order of
+   * The projection as the plan file holds it: [DistPluginBuildPlan.projection] without the direct plain-copy file
+   * assets (which go straight to `dist_complex_plugin(files = ...)`), and with the operations in the order of
    * the recipe. The record checks that the recipe states the operations of the plan.
    */
   val fileProjection: PluginPackingProjection
-    get() = plan.projection.copy(operations = preparationRecipe?.operations.orEmpty())
+    get() {
+      val directDestinations = directPlainCopyFiles(plan).mapTo(HashSet()) { it.destination }
+      val assets = if (directDestinations.isEmpty()) plan.projection.assets else plan.projection.assets.filter { it.destination !in directDestinations }
+      return plan.projection.copy(assets = assets, operations = preparationRecipe?.operations.orEmpty())
+    }
 
   /**
    * This record for [variant]: the same graph, with the plan stamped for [variant].

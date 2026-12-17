@@ -176,6 +176,64 @@ class DistPluginExecutionCallsTest {
   }
 
   @Test
+  fun `a call states direct plain-copy files per platform without splitting the call`() {
+    val variants = listOf(
+      variant("darwin_aarch64", folded = true, files = mapOf("native/darwin-aarch64/tool" to "//native:darwin_tool")),
+      variant("windows_x64", folded = true, files = mapOf("native/windows-x64/tool.exe" to "//native:win_tool", "native/linux-x64/agent" to "//native:linux_agent")),
+    )
+
+    val text = renderDistPluginExecutionCalls(mainModule, variants)
+
+    assertThat(text).isEqualTo(
+      """
+      dist_complex_plugin(
+          descriptor = "//plugins/sample:descriptor_{platform}",
+          files = {
+              "darwin_aarch64": {
+                  "native/darwin-aarch64/tool": "//native:darwin_tool",
+              },
+              "windows_x64": {
+                  "native/linux-x64/agent": "//native:linux_agent",
+                  "native/windows-x64/tool.exe": "//native:win_tool",
+              },
+          },
+          main_module = "intellij.sample",
+          platforms = [
+              "darwin_aarch64",
+              "windows_x64",
+          ],
+      )
+      """.trimIndent() + "\n"
+    )
+  }
+
+  @Test
+  fun `a call folds shared direct plain-copy files when platforms differ only in the platform token`() {
+    val variants = listOf(
+      variant("darwin_aarch64", folded = true, files = mapOf("bin/tool" to "//native:tool_darwin_aarch64")),
+      variant("linux_x64", folded = true, files = mapOf("bin/tool" to "//native:tool_linux_x64")),
+    )
+
+    val text = renderDistPluginExecutionCalls(mainModule, variants)
+
+    assertThat(text).isEqualTo(
+      """
+      dist_complex_plugin(
+          descriptor = "//plugins/sample:descriptor_{platform}",
+          files = {
+              "bin/tool": "//native:tool_{platform}",
+          },
+          main_module = "intellij.sample",
+          platforms = [
+              "darwin_aarch64",
+              "linux_x64",
+          ],
+      )
+      """.trimIndent() + "\n"
+    )
+  }
+
+  @Test
   fun `slot values without a folded plan file fail the render`() {
     val variants = listOf(variant("darwin_aarch64", folded = false, values = mapOf("destination" to "lib")))
 
@@ -189,6 +247,7 @@ class DistPluginExecutionCallsTest {
     folded: Boolean,
     values: Map<String, String> = emptyMap(),
     executables: List<String> = emptyList(),
+    files: Map<String, String> = emptyMap(),
   ): DistPluginExecutionVariant {
     val descriptor = if (platform == null) "//plugins/sample:descriptor" else "//plugins/sample:descriptor_$platform"
     return DistPluginExecutionVariant(
@@ -198,6 +257,7 @@ class DistPluginExecutionCallsTest {
       platformValues = values,
       folded = folded,
       executables = executables,
+      files = files,
     )
   }
 }
