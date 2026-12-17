@@ -30,6 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
@@ -135,7 +137,7 @@ internal class IdeaFreezeReporter : FreezeListener {
     val state = freezes[freeze] ?: return
     val dir = toFile.parent
     val performanceWatcher = PerformanceWatcher.getInstance()
-    synchronized(state) {
+    state.mutex.withLock {
       state.addDump(dump)
       if (state.finished) {
         // the unfinished-freeze files are only for a freeze that kills the IDE; the freeze end has deleted them
@@ -162,7 +164,7 @@ internal class IdeaFreezeReporter : FreezeListener {
   override suspend fun uiFreezeFinished(freeze: FreezeSession, durationMs: Long) {
     val state = freezes[freeze] ?: return
     state.sampler.stop()
-    synchronized(state) {
+    state.mutex.withLock {
       state.finished = true
       cleanup(freeze.reportDir)
     }
@@ -171,7 +173,7 @@ internal class IdeaFreezeReporter : FreezeListener {
   override suspend fun uiFreezeAbandoned(freeze: FreezeSession) {
     val state = freezes.remove(freeze) ?: return
     state.sampler.stop()
-    synchronized(state) {
+    state.mutex.withLock {
       state.finished = true
       cleanup(freeze.reportDir)
     }
@@ -718,8 +720,11 @@ private fun countClassLoading(causeThreads: List<ThreadInfo>): Int =
 private fun isClassLoading(stackTraceElement: StackTraceElement): Boolean =
   "loadClass" == stackTraceElement.methodName && "java.lang.ClassLoader" == stackTraceElement.className
 
-/** The report data of one freeze. Guard the dump list and the [finished] flag with the instance monitor. */
+/** The report data of one freeze. Change the dump list, the common stack, and the [finished] flag under [mutex]. */
 private class FreezeReportState(@JvmField val sampler: IdeaFreezeSamplingTask, @JvmField val telemetry: FreezeReporterTelemetry) {
+  @JvmField
+  val mutex: Mutex = Mutex()
+
   private val dumps = ArrayList<ThreadDump>()
 
   @Volatile
@@ -729,17 +734,16 @@ private class FreezeReportState(@JvmField val sampler: IdeaFreezeSamplingTask, @
   /** Set at the freeze end. A later dump still joins the report but no longer writes the unfinished-freeze files. */
   var finished: Boolean = false
 
+  /** Call under [mutex]. */
   fun addDump(dump: ThreadDump) {
-    synchronized(this) {
-      dumps.add(dump)
-      val edtStack = dump.edtStackTrace ?: return
-      val current = commonStack
-      @Suppress("ReplaceJavaStaticMethodWithKotlinAnalog")
-      commonStack = if (current == null) java.util.List.of(*edtStack) else getStacktraceCommonPart(current, edtStack)
-    }
+    dumps.add(dump)
+    val edtStack = dump.edtStackTrace ?: return
+    val current = commonStack
+    @Suppress("ReplaceJavaStaticMethodWithKotlinAnalog")
+    commonStack = if (current == null) java.util.List.of(*edtStack) else getStacktraceCommonPart(current, edtStack)
   }
 
-  fun dumpsSnapshot(): ArrayList<ThreadDump> = synchronized(this) { ArrayList(dumps) }
+  suspend fun dumpsSnapshot(): ArrayList<ThreadDump> = mutex.withLock { ArrayList(dumps) }
 }
 
 private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, coroutineScope: CoroutineScope) :
