@@ -902,8 +902,7 @@ public final class TreeUtil {
   }
 
   public static void installActions(final @NotNull JTree tree) {
-    TreeUI ui = tree.getUI();
-    if (ui != null && ui.getClass().getName().equals("com.intellij.ui.tree.ui.DefaultTreeUI")) return;
+    if (tree.getUI() instanceof DefaultTreeUiMarker) return;
     tree.getActionMap().put("scrollUpChangeSelection", new AbstractAction() {
       @Override
       public void actionPerformed(final ActionEvent e) {

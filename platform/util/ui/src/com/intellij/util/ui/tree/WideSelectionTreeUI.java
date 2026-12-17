@@ -266,8 +266,7 @@ public class WideSelectionTreeUI extends BasicTreeUI {
 
   public static boolean isWideSelection(@NotNull JTree tree) {
     TreeUI ui = tree.getUI();
-    return ui instanceof WideSelectionTreeUI && ((WideSelectionTreeUI)ui).isWideSelection() ||
-           ui != null && ui.getClass().getName().equals("com.intellij.ui.tree.ui.DefaultTreeUI");
+    return ui instanceof WideSelectionTreeUI && ((WideSelectionTreeUI)ui).isWideSelection() || ui instanceof DefaultTreeUiMarker;
   }
 
   @Override
