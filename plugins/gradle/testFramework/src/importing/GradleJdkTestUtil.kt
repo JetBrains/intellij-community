@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
  *
  * An Eel environment gives its own test JDK. Then the function checks that this JDK fits [gradleVersion] and [javaVersionRestriction].
  * Otherwise, [GradleJvmResolver] finds a local JDK.
- * The JUnit 4 `GradleImportingTestCase.requireJdkHome` delegates to this function.
  */
 fun requireJdkHome(
   testDisposable: Disposable,

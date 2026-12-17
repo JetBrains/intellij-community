@@ -22,7 +22,6 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.coroutines.core" />
     <orderEntry type="module" module-name="intellij.libraries.mockito" />
     <orderEntry type="module" module-name="intellij.libraries.mockito.kotlin" />
-    <orderEntry type="module" module-name="intellij.libraries.junit4" />
     <orderEntry type="module" module-name="intellij.libraries.junit6" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" />
     <orderEntry type="module" module-name="intellij.platform.analysis" />

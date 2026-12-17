@@ -38,7 +38,7 @@ import org.jetbrains.plugins.gradle.service.project.open.linkAndSyncGradleProjec
 import java.util.function.Consumer
 
 /**
- * Adds the setup of the JUnit 4 `GradleProjectSdkResolverTestCase`: a test environment, a test JDK provider and a test SDK type.
+ * Adds the setup of a project SDK resolver test: a test environment, a test JDK provider and a test SDK type.
  *
  * The importing fixture needs [GradleProjectSdkResolverTestFixture.IMPORTING_OPTIONS].
  */
@@ -61,7 +61,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleProjectSdkResolverFixture(): T
   }
 
 /**
- * Replaces the members of `GradleProjectSdkResolverTestCase`.
+ * The helpers of a project SDK resolver test: the project load and reload, the test SDKs and the SDK assertions.
  */
 class GradleProjectSdkResolverTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 
@@ -135,7 +135,7 @@ class GradleProjectSdkResolverTestFixture internal constructor(val importing: Gr
   }
 
   companion object {
-    /** The importing hooks of `GradleProjectSdkResolverTestCase`: the test configures the Gradle JVM itself, see [resolveRealTestSdk]. */
+    /** The importing hooks of a project SDK resolver test: the test configures the Gradle JVM itself, see [resolveRealTestSdk]. */
     @JvmField
     val IMPORTING_OPTIONS: Consumer<GradleImportingFixtureOptions> = Consumer { options ->
       options.installGradleJvmConfigurator = false

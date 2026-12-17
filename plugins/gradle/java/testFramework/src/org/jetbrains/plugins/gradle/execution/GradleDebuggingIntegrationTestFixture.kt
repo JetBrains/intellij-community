@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Adds the helpers of the JUnit 4 `GradleDebuggingIntegrationTestCase`. The base had no setup of its own.
+ * Adds the helpers of a debugging integration test. The fixture has no setup of its own.
  */
 @TestOnly
 fun TestFixture<GradleImportingTestFixture>.gradleDebuggingIntegrationFixture(): TestFixture<GradleDebuggingIntegrationTestFixture> =
@@ -39,7 +39,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleDebuggingIntegrationFixture():
   }
 
 /**
- * Replaces the members of `GradleDebuggingIntegrationTestCase`.
+ * The helpers of a debugging integration test: the test sources and scripts, the run configurations and the debug JVM argument checks.
  */
 class GradleDebuggingIntegrationTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 

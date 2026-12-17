@@ -92,20 +92,20 @@ import kotlin.reflect.KClass
 
 /**
  * The hooks of [kotlinGradleImportingFixture].
- * Each property replaces one overridable member of the JUnit 4 `KotlinGradleImportingTestCase` or changes one default of the fixture.
+ * Each property changes one default of the fixture.
  */
 class KotlinGradleImportingFixtureOptions {
 
-    /** Replaces `testDataDirName()`. The test data directory is `idea/tests/testData/gradle/<testDataDirName>/<test name>`. */
+    /** The name of the test data directory. The test data directory is `idea/tests/testData/gradle/<testDataDirName>/<test name>`. */
     var testDataDirName: String = ""
 
-    /** Replaces an override of `testDataDirectory()`. The value `null` keeps the JUnit 4 rule, see [KotlinGradleImportingTestFixture.testDataDirectory]. */
+    /** A custom test data directory. The value `null` keeps the default rule, see [KotlinGradleImportingTestFixture.testDataDirectory]. */
     var testDataDirectory: Function<KotlinGradleImportingTestFixture, File>? = null
 
-    /** Replaces `clearTextFromMarkup`. [KotlinGradleImportingTestFixture.configureByFiles] applies it to each file text. */
+    /** Removes the markup from a file text. [KotlinGradleImportingTestFixture.configureByFiles] applies it to each file text. */
     var clearTextFromMarkup: UnaryOperator<String> = UnaryOperator.identity()
 
-    /** Replaces an override of `defaultProperties` that added entries to `super.defaultProperties`. */
+    /** Adds entries to [KotlinGradleImportingTestFixture.defaultProperties]. */
     var additionalProperties: Consumer<MutableMap<String, String>> = Consumer { }
 
     /**
@@ -116,7 +116,7 @@ class KotlinGradleImportingFixtureOptions {
 }
 
 /**
- * Creates the JUnit 6 form of the JUnit 4 `KotlinGradleImportingTestCase`.
+ * Creates a fixture that imports a Kotlin Gradle project of [gradleVersion] in each test.
  * With [kotlinPluginVersion], the test also runs with this Kotlin Gradle plugin version.
  *
  * It creates a [gradleImportingFixture] with the Kotlin JDK choice, the Kotlin Gradle VM options, the Kotlin import failure message,
@@ -188,7 +188,7 @@ private fun allowAndroidLongRunningThreads() {
     }
 }
 
-/** The `requireJdkHome` of the JUnit 4 `KotlinGradleImportingTestCase`. See https://docs.gradle.org/current/userguide/compatibility.html. */
+/** Returns JDK 17 for Gradle 7.3 or higher, else JDK 11. See https://docs.gradle.org/current/userguide/compatibility.html. */
 private fun kotlinRequireJdkHome(importing: GradleImportingTestFixture): String {
     val defaultJdkHome = { importing.requireDefaultJdkHome() }
     return if (importing.currentGradleVersion >= GradleVersion.version("7.3")) {
@@ -209,7 +209,7 @@ private fun kotlinRequireJdkHome(importing: GradleImportingTestFixture): String 
     }
 }
 
-/** The `handleImportFailure` of the JUnit 4 `KotlinGradleImportingTestCase`. It adds the intercepted Gradle output to the message. */
+/** Fails the test on an import failure. It adds the intercepted Gradle output to the message. */
 private val KOTLIN_IMPORT_FAILURE_HANDLER = GradleImportFailureHandler { _, errorMessage, errorDetails ->
     val gradleOutput = GradleProcessOutputInterceptor.getInstance()?.getOutput().orEmpty()
 
@@ -279,9 +279,9 @@ private fun checkAndroidImportingTest(method: Method, gradleVersion: GradleVersi
 }
 
 /**
- * The members of the JUnit 4 `KotlinGradleImportingTestCase`, and the members for a Kotlin Gradle plugin version.
+ * The test data, import and check helpers of a Kotlin Gradle importing test, and the members for a Kotlin Gradle plugin version.
  * [kotlinGradleImportingFixture] creates it.
- * The members of the platform base are on [importing].
+ * The platform importing members are on [importing].
  * The members that need a Kotlin Gradle plugin version fail when the fixture has no such version.
  */
 class KotlinGradleImportingTestFixture internal constructor(
@@ -494,8 +494,8 @@ class KotlinGradleImportingTestFixture internal constructor(
     }
 
     /**
-     * Replaces the override of `importProject(Boolean?)` of the JUnit 4 base: it specifies the Android SDK and imports.
-     * The `importProject()` of [importing] imports without this step, as the JUnit 4 base did.
+     * Specifies the Android SDK, then imports the project.
+     * The `importProject()` of [importing] imports without the Android SDK step.
      */
     fun importProject(skipIndexing: Boolean?) {
         AndroidStudioTestUtils.specifyAndroidSdk(Path(importing.projectPath))
@@ -721,6 +721,9 @@ class KotlinGradleImportingTestFixture internal constructor(
         const val AFTER_SUFFIX: String = ".after"
 
         const val LATEST_STABLE_GRADLE_PLUGIN_VERSION: String = "2.0.0"
+
+        /** The Gradle versions of [KotlinGradleImportingVersionsSource]. */
+        val SUPPORTED_GRADLE_VERSIONS: List<String> = listOf("6.8.3", "7.6.5")//, "9.0.0", "9.1.0") // To support them in KTIJ-36754
 
         /** The name pattern of a `@ParameterizedClass` with [MultiplePluginVersionsSource]. */
         const val KOTLIN_AND_GRADLE_PARAMETERS_NAME: String = "Gradle-{0}, KotlinGradlePlugin-{1}"

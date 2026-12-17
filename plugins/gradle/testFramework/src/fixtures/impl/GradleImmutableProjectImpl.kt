@@ -16,7 +16,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.findOrCreateDirectory
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.eel.provider.getEelDescriptor
-import com.intellij.platform.externalSystem.testFramework.ExternalSystemImportingTestCase
+import com.intellij.platform.externalSystem.testFramework.ExternalSystemExecutionOutputPrinter
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestObservation.awaitOpenProjectActivity
 import com.intellij.testFramework.closeProjectAsync
 import com.intellij.testFramework.common.runAll
@@ -170,7 +170,7 @@ internal class GradleImmutableProjectHolder {
     val watchersDisposable = Disposer.newDisposable("GradleImmutableProjectHolder")
     this.watchersDisposable = watchersDisposable
     WorkspaceModelCacheImpl.forceEnableCaching(watchersDisposable)
-    ExternalSystemImportingTestCase.installExecutionOutputPrinter(watchersDisposable)
+    ExternalSystemExecutionOutputPrinter.install(watchersDisposable)
 
     val project = GradleImmutableProject(id, projectInfo)
     this.openedProject = project

@@ -12,11 +12,10 @@ import org.jetbrains.annotations.TestOnly
 import java.util.function.Consumer
 
 /**
- * Creates the JUnit 6 form of the JUnit 4 `GradleImportingTestCase`.
+ * Creates a fixture that imports a Gradle project of [gradleVersion] in each test.
  *
  * Each test gets a new heavy project, a new project root `<project base path>/project`, the "Gradle JDK" in the JDK table,
- * the Gradle wrapper of [gradleVersion], and the other setup of the JUnit 4 base, in the same order.
- * The teardown also keeps the JUnit 4 order.
+ * and the Gradle wrapper of [gradleVersion].
  * [configure] sets the hooks, see [GradleImportingFixtureOptions].
  *
  * Use it as an instance field of a `@TestApplication` `@ParameterizedClass`:
@@ -53,7 +52,7 @@ fun gradleImportingFixture(
     testClass = extensionContext.testClass.orNull(),
     testMethod = extensionContext.testMethod.orNull(),
   )
-  // The JUnit 4 setup is blocking code. It ran on the test thread; here it runs on a thread for blocking work.
+  // The setup is blocking code. It runs on a thread for blocking work.
   withContext(Dispatchers.IO) {
     fixture.setUp()
   }

@@ -21,8 +21,8 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * Adds the helper of the JUnit 4 `GradleTasksExecutionTestCase`.
- * The JUnit 4 base had no version check; use [com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions.NO_VERSION_CHECK].
+ * Adds a helper that runs a Gradle task and returns its error output.
+ * Use [com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions.NO_VERSION_CHECK] to run the test without the version check.
  */
 @TestOnly
 fun TestFixture<GradleImportingTestFixture>.gradleTasksExecutionFixture(): TestFixture<GradleTasksExecutionTestFixture> =
@@ -32,7 +32,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleTasksExecutionFixture(): TestF
   }
 
 /**
- * Replaces the members of `GradleTasksExecutionTestCase`.
+ * The helper of a task execution test: it runs a Gradle task and returns its error output.
  */
 class GradleTasksExecutionTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 

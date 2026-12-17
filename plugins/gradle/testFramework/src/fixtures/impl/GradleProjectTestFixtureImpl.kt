@@ -17,7 +17,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.findOrCreateDirectory
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.eel.provider.getEelDescriptor
-import com.intellij.platform.externalSystem.testFramework.ExternalSystemImportingTestCase
+import com.intellij.platform.externalSystem.testFramework.ExternalSystemExecutionOutputPrinter
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestObservation.awaitOpenProjectActivity
 import com.intellij.testFramework.closeProjectAsync
 import com.intellij.testFramework.common.runAll
@@ -70,7 +70,7 @@ internal class GradleProjectTestFixtureImpl(
     _testDisposable = Disposer.newDisposable()
 
     WorkspaceModelCacheImpl.forceEnableCaching(testDisposable)
-    ExternalSystemImportingTestCase.installExecutionOutputPrinter(testDisposable)
+    ExternalSystemExecutionOutputPrinter.install(testDisposable)
 
     gradleJvmFixture = GradleJvmTestFixture(gradleVersion, javaVersionRestriction)
     gradleJvmFixture.setUp()

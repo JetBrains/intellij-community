@@ -12,8 +12,8 @@ import org.jetbrains.plugins.gradle.util.GradleTaskData
 import org.junit.jupiter.api.Assertions.assertEquals
 
 /**
- * Adds the helpers of the JUnit 4 `GradleTasksIndicesTestCase`.
- * The JUnit 4 base ran on [GradleImportingTestFixture.BASE_GRADLE_VERSION] only, without the version check:
+ * Adds the helpers of a task indices test.
+ * Run the test on [GradleImportingTestFixture.BASE_GRADLE_VERSION] only, without the version check:
  * `@GradleImportingVersionsSource(GradleTestVersions.BASE_GRADLE_VERSION)` and
  * [com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions.NO_VERSION_CHECK].
  */
@@ -25,7 +25,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleTasksIndicesFixture(): TestFix
   }
 
 /**
- * Replaces the members of `GradleTasksIndicesTestCase`.
+ * The helpers of a task indices test: the task search and the task assertions.
  */
 class GradleTasksIndicesTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 

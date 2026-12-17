@@ -37,7 +37,6 @@ fun TestFixture<KotlinGradleImportingTestFixture>.kotlinGradleCodeInsightFixture
 
 /**
  * Creates a [CodeInsightTestFixture] on the project of [com.intellij.gradle.testFramework.importing.gradleImportingFixture].
- * It replaces a code insight fixture that a JUnit 4 `GradleImportingTestCase` created in `setUpFixtures` on its project fixture.
  *
  * The fixture has its own temporary directory. Its test data path is not set.
  */

@@ -40,7 +40,7 @@ import java.lang.reflect.Method
 import java.util.concurrent.TimeUnit
 
 /**
- * Creates the JUnit 6 form of the JUnit 4 [AbstractModelBuilderTest].
+ * Creates a fixture that runs Gradle model builders on a test project with [gradleVersion].
  *
  * Each test gets a new project directory `<temp>/gradleTests/<test method name>`, so the name of the Gradle root project is the test method name.
  * The setup aborts a test when its Gradle version does not match the [TargetVersions] of the test method.
@@ -72,7 +72,7 @@ fun gradleModelBuilderFixture(gradleVersion: String): TestFixture<GradleModelBui
   }
 
 /**
- * Runs a Gradle model fetch action on a project directory, as the JUnit 4 [AbstractModelBuilderTest] did.
+ * Runs a Gradle model fetch action on a project directory.
  * Create it with [gradleModelBuilderFixture].
  */
 @TestOnly

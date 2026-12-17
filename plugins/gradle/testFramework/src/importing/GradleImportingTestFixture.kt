@@ -95,7 +95,7 @@ import com.intellij.packaging.artifacts.Artifact
 import com.intellij.packaging.artifacts.ArtifactManager
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
-import com.intellij.platform.externalSystem.testFramework.ExternalSystemImportingTestCase
+import com.intellij.platform.externalSystem.testFramework.ExternalSystemExecutionOutputPrinter
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestObservation.waitForProjectActivity
 import com.intellij.platform.externalSystem.testFramework.importData
 import com.intellij.platform.externalSystem.testFramework.service.execution.ExternalSystemTestUnknownSdkResolver
@@ -176,9 +176,8 @@ import kotlin.io.path.walk
 /**
  * The state and the helpers of one Gradle importing test. [gradleImportingFixture] creates it.
  *
- * It holds the members of the JUnit 4 chain `GradleImportingTestCase` -> `JavaExternalSystemImportingTestCase` ->
- * `ExternalSystemImportingTestCase` -> `NioExternalSystemTestCase`, which the subclasses use.
- * The members are blocking, as in the JUnit 4 base. Call them off the EDT.
+ * It holds the project state, the import helpers, the build helpers and the assertions of the test.
+ * The members are blocking. Call them off the EDT.
  */
 class GradleImportingTestFixture internal constructor(
   /** The Gradle version of the test, the parameter of the `@ParameterizedClass`. */
@@ -217,10 +216,10 @@ class GradleImportingTestFixture internal constructor(
   /** The handler of a failed import. A test can replace it, for example for one import. */
   var importFailureHandler: GradleImportFailureHandler = options.importFailureHandler ?: DEFAULT_IMPORT_FAILURE_HANDLER
 
-  /** Replaces the `useProjectTaskManager` field of `JavaExternalSystemImportingTestCase`. */
+  /** When true, [compileModules] and [buildArtifacts] build through the project task manager. */
   var useProjectTaskManager: Boolean = false
 
-  /** The Java method name of the test, or an empty string. It replaces the JUnit 4 `TestName` rule. */
+  /** The Java method name of the test, or an empty string. */
   val methodName: String get() = testMethod?.name ?: ""
 
   /** Replaces `UsefulTestCase.getTestName(boolean)`. */
@@ -244,7 +243,7 @@ class GradleImportingTestFixture internal constructor(
       return if (serviceDirectory != null) Path.of(serviceDirectory) else gradleUserHomeDir(Path.of(projectPath).getEelDescriptor())
     }
 
-  /** The restriction of the Gradle JDK. It replaces the JUnit 4 `TargetJavaVersionWatcher`. */
+  /** The restriction of the Gradle JDK from the [TargetJavaVersion] annotation of the test method. */
   val javaVersionRestriction: JavaVersionRestriction
     get() {
       val targetJavaVersion = testMethod?.getAnnotation(TargetJavaVersion::class.java)
@@ -280,7 +279,7 @@ class GradleImportingTestFixture internal constructor(
   val externalSystemConfigFileName: String get() = options.externalSystemConfigFileName
 
   // ---------------------------------------------------------------------------------------------------------------------------------
-  // Lifecycle: the order of GradleImportingTestCase.setUp and tearDown
+  // Lifecycle: setUp and tearDown
   // ---------------------------------------------------------------------------------------------------------------------------------
 
   internal fun setUp() {
@@ -290,7 +289,7 @@ class GradleImportingTestFixture internal constructor(
     projectSettings = GradleProjectSettings().withQualifiedModuleNames()
     try {
       setUpExternalSystemTestCase()
-      ExternalSystemImportingTestCase.installExecutionOutputPrinter(executionOutputDisposable)
+      ExternalSystemExecutionOutputPrinter.install(executionOutputDisposable)
 
       WriteAction.runAndWait<RuntimeException> {
         configureJdkTable()
@@ -333,7 +332,7 @@ class GradleImportingTestFixture internal constructor(
     }
   }
 
-  /** The setUp of NioExternalSystemTestCase, with the setUpInWriteAction of GradleImportingTestCase. */
+  /** Creates the heavy project fixture, runs [setUpInWriteAction] in a write action and allows the VFS access to the test roots. */
   private fun setUpExternalSystemTestCase() {
     val fixture = IdeaTestFixtureFactory.getFixtureFactory()
       .createFixtureBuilder("test", options.useDirectoryBasedStorageFormat)
@@ -439,8 +438,8 @@ class GradleImportingTestFixture internal constructor(
   }
 
   /**
-   * The JUnit 4 base allowed these threads until the end of its tearDown.
-   * The JUnit 6 thread leak check runs after the fixture teardown, so the allowance stays until the application ends.
+   * Allows the Gradle file lock threads.
+   * The thread leak check runs after the fixture teardown, so the allowance stays until the application ends.
    */
   private fun ignoreGradleLongRunningThreads() {
     if (LONG_RUNNING_THREADS_ALLOWED.compareAndSet(false, true)) {
@@ -565,7 +564,7 @@ class GradleImportingTestFixture internal constructor(
   }
 
   // ---------------------------------------------------------------------------------------------------------------------------------
-  // GradleImportingTestCase
+  // Gradle JDK, import and build scripts
   // ---------------------------------------------------------------------------------------------------------------------------------
 
   fun requireJdkHome(): String {
@@ -577,8 +576,8 @@ class GradleImportingTestFixture internal constructor(
   }
 
   /**
-   * The JDK choice of the JUnit 4 `GradleImportingTestCase.requireJdkHome`. It ignores [GradleImportingFixtureOptions.requireJdkHome].
-   * A [GradleImportingFixtureOptions.requireJdkHome] hook calls it for the JDK of the JUnit 4 base, as an override called `super`.
+   * Returns the default Gradle JDK for the [javaVersionRestriction] of the test method. It ignores [GradleImportingFixtureOptions.requireJdkHome].
+   * A [GradleImportingFixtureOptions.requireJdkHome] hook calls it to get the default JDK.
    */
   fun requireDefaultJdkHome(): String {
     return requireDefaultJdkHome(javaVersionRestriction)
@@ -586,13 +585,12 @@ class GradleImportingTestFixture internal constructor(
 
   /**
    * The JDK choice of [requireDefaultJdkHome] with [javaVersionRestriction] in place of the restriction of the test method.
-   * It replaces the JUnit 4 `GradleImportingTestCase.requireJdkHome(currentGradleVersion, javaVersionRestriction)`.
    */
   fun requireDefaultJdkHome(javaVersionRestriction: JavaVersionRestriction): String {
     return requireJdkHome(testDisposable, project.getEelDescriptor(), currentGradleVersion, javaVersionRestriction)
   }
 
-  /** The JUnit 4 `createImportSpec` of `GradleImportingTestCase` with the [GradleImportingFixtureOptions.importSpec] hook. */
+  /** Creates a modal import spec with the `--stacktrace` argument, then applies the [GradleImportingFixtureOptions.importSpec] hook. */
   fun createImportSpec(): ImportSpec {
     val externalSystemImportSpec = ImportSpecBuilder(project, externalSystemId)
       .use(ProgressExecutionMode.MODAL_SYNC)
@@ -619,7 +617,7 @@ class GradleImportingTestFixture internal constructor(
     importProject(skipIndexing)
   }
 
-  /** Replaces the Kotlin extension `GradleImportingTestCase.importProject { }`. */
+  /** Imports the root build script that [configure] builds. */
   fun importProject(configure: TestGradleBuildScriptBuilder.() -> Unit) {
     importProject(script(configure))
   }
@@ -707,7 +705,7 @@ class GradleImportingTestFixture internal constructor(
     handleImportFailure(errorInfo.first!!, errorInfo.second)
   }
 
-  /** Applies [GradleImportingFixtureOptions.injectRepo], or the JUnit 4 Maven repository patch. */
+  /** Applies [GradleImportingFixtureOptions.injectRepo], or the Maven repository patch of [injectMavenRepository]. */
   fun injectRepo(config: @NonNls String): String {
     val custom = options.injectRepo
     if (custom != null) {
@@ -756,7 +754,7 @@ class GradleImportingTestFixture internal constructor(
   @Throws(IOException::class)
   fun createSettingsFile(content: @NonNls String): VirtualFile = createProjectSubFile("settings.gradle", content)
 
-  /** Replaces the Kotlin extension `GradleImportingTestCase.createSettingsFile { }`. */
+  /** Writes the settings script that [configure] builds to the module directory [relativeModulePath]. */
   @JvmOverloads
   fun createSettingsFile(
     relativeModulePath: String = ".",
@@ -771,7 +769,7 @@ class GradleImportingTestFixture internal constructor(
     }
   }
 
-  /** Replaces the Kotlin extension `GradleImportingTestCase.createBuildFile { }`. */
+  /** Writes the build script that [configure] builds to the module directory [relativeModulePath]. */
   @JvmOverloads
   fun createBuildFile(
     relativeModulePath: String = ".",
@@ -786,7 +784,7 @@ class GradleImportingTestFixture internal constructor(
     }
   }
 
-  /** Replaces the Kotlin extension `GradleImportingTestCase.createGradleWrapper`. */
+  /** Creates the Gradle wrapper of [currentGradleVersion] in the module directory [relativeModulePath]. */
   @JvmOverloads
   fun createGradleWrapper(relativeModulePath: String = ".") {
     runWriteActionAndWait {
@@ -845,13 +843,13 @@ class GradleImportingTestFixture internal constructor(
     }
   }
 
-  /** Replaces the JUnit 4 extension `assumeOnLocalEnvironmentOnly` of `gradleTestEelUtil.kt`. */
+  /** Aborts the test when the project is not in the local environment. [cause] goes into the abort message. */
   fun assumeOnLocalEnvironmentOnly(cause: String) {
     Assumptions.assumeTrue(LocalEelDescriptor == project.getEelDescriptor()) { "Unable to run the test on a non-local environment: $cause" }
   }
 
   // ---------------------------------------------------------------------------------------------------------------------------------
-  // JavaExternalSystemImportingTestCase
+  // Compilation, artifacts and module outputs
   // ---------------------------------------------------------------------------------------------------------------------------------
 
   fun compileModules(vararg moduleNames: String) {
@@ -1294,12 +1292,13 @@ class GradleImportingTestFixture internal constructor(
 
     private val LONG_RUNNING_THREADS_ALLOWED = AtomicBoolean(false)
 
-    /** The JUnit 4 `handleImportFailure` of `GradleImportingTestCase` and `ExternalSystemImportingTestCase`. */
+    /** The default import failure handler. It fails the test, or aborts it when the Gradle distribution service is not available. */
     @JvmField
     val DEFAULT_IMPORT_FAILURE_HANDLER: GradleImportFailureHandler = GradleImportFailureHandler { _, errorMessage, errorDetails ->
       val combinedMessage = errorMessage + "\n" + errorDetails
       if (combinedMessage.contains("org.gradle.wrapper.Download.download") && combinedMessage.contains("java.net.SocketException")) {
-        // The message of ExternalResourcesChecker.reportUnavailability, which throws a JUnit 4 exception
+        // The same message as ExternalResourcesChecker.reportUnavailability.
+        // That method throws a JUnit 4 exception, so the handler aborts the test itself.
         Assumptions.abort<Unit>("Resource 'Gradle distribution service' is not available")
       }
       var failureMsg = "Import failed: $errorMessage"
@@ -1309,11 +1308,11 @@ class GradleImportingTestFixture internal constructor(
       fail<Unit>(failureMsg)
     }
 
-    /** A failure handler that ignores each failure, as `BuildViewMessagesImportingTestCase` did. */
+    /** A failure handler that ignores each failure. */
     @JvmField
     val IGNORE_IMPORT_FAILURE_HANDLER: GradleImportFailureHandler = GradleImportFailureHandler { _, _, _ -> }
 
-    /** The Maven repository patch of the JUnit 4 `injectRepo`. */
+    /** Adds the JetBrains Maven repository to all projects of [config], at the patch place mark or at the start. */
     @JvmStatic
     fun injectMavenRepository(config: @NonNls String): String {
       val mavenRepositoryPatch =

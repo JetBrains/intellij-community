@@ -48,7 +48,6 @@ jvm_library(
         "//libraries/kotlinx/coroutines/core",
         "//libraries/mockito",
         "//libraries/mockito-kotlin",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//platform/analysis-api:analysis",

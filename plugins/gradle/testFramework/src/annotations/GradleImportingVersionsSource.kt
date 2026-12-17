@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.ArgumentsSource
  * The argument is the Gradle version as a [String].
  *
  * Without [value], the versions are [com.intellij.gradle.testFramework.GradleImportingTestVersions.supportedGradleVersions].
- * They follow the `gradle.versions.to.run` system property, as the JUnit 4 `GradleImportingTestCase.data()` did.
+ * They follow the `gradle.versions.to.run` system property.
  * With [value], the versions are this fixed list.
  * A positive [last] keeps only the last [last] versions of the list.
  *

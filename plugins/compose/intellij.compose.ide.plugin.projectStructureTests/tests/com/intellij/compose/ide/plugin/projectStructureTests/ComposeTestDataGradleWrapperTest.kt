@@ -17,8 +17,8 @@ import kotlin.test.assertTrue
  * Each Gradle project in the test data of the Compose plugin modules that keeps a Gradle wrapper must declare
  * [TARGET_GRADLE_VERSION] in it.
  *
- * `GradleImportingTestCase` runs with `DistributionType.DEFAULT_WRAPPED`, so the import reads the wrapper of the
- * project. `KotlinGradleImportingTestCase.configureByFiles` copies each test data file into the project, and it writes
+ * `GradleImportingTestFixture` runs with `DistributionType.DEFAULT_WRAPPED`, so the import reads the wrapper of the
+ * project. `KotlinGradleImportingTestFixture.configureByFiles` copies each test data file into the project, and it writes
  * the wrapper of the test data over the wrapper that the test framework generates. A different version makes the
  * test download another Gradle distribution.
  */

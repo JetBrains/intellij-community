@@ -7,7 +7,7 @@ import com.intellij.gradle.testFramework.util.createGradleWrapper
 import com.intellij.openapi.externalSystem.autoimport.AutoImportProjectTracker
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
 import com.intellij.openapi.project.Project
-import com.intellij.platform.externalSystem.testFramework.ExternalSystemImportingTestCase
+import com.intellij.platform.externalSystem.testFramework.ExternalSystemExecutionOutputPrinter
 import com.intellij.platform.externalSystem.testFramework.fixtures.workspaceFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.disposableFixture
@@ -47,7 +47,7 @@ abstract class ExternalProjectsWorkspaceIntegrationTestCase {
     gradleJvmFixture.installProjectSettingsConfigurator(testDisposable)
     AutoImportProjectTracker.enableAutoReloadInTests(testDisposable)
     AutoImportProjectTracker.enableAsyncAutoReloadInTests(testDisposable)
-    ExternalSystemImportingTestCase.installExecutionOutputPrinter(testDisposable)
+    ExternalSystemExecutionOutputPrinter.install(testDisposable)
   }
 
   suspend fun openProject(relativePath: String): Project =

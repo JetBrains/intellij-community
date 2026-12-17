@@ -2,7 +2,6 @@
 package org.jetbrains.kotlin.idea.codeInsight.gradle.fixtures
 
 import com.intellij.testFramework.UsefulTestCase.IS_UNDER_SAFE_PUSH
-import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradleImportingTestCase
 import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradlePluginVersions
 import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradlePluginVersions.V_1_7_21
 import org.jetbrains.kotlin.idea.codeInsight.gradle.KotlinGradlePluginVersions.V_1_8_22
@@ -26,7 +25,7 @@ data class KotlinPluginVersionParam(
 }
 
 /**
- * Gives the Gradle versions of the JUnit 4 `KotlinGradleImportingTestCase.data()` to a `@ParameterizedClass`.
+ * Gives [KotlinGradleImportingTestFixture.SUPPORTED_GRADLE_VERSIONS] to a `@ParameterizedClass`.
  * The argument is the Gradle version as a [String].
  *
  * ```
@@ -45,7 +44,7 @@ annotation class KotlinGradleImportingVersionsSource
 
 class KotlinGradleImportingVersionsArgumentsProvider : ArgumentsProvider {
     override fun provideArguments(parameters: ParameterDeclarations, context: ExtensionContext): Stream<out Arguments> {
-        return KotlinGradleImportingTestCase.data().stream().map { Arguments.of(it[0] as String) }
+        return KotlinGradleImportingTestFixture.SUPPORTED_GRADLE_VERSIONS.stream().map { Arguments.of(it) }
     }
 }
 

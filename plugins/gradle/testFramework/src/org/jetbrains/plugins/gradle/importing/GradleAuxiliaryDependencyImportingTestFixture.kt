@@ -23,7 +23,7 @@ import java.util.function.Consumer
 import java.util.stream.Stream
 
 /**
- * Adds the setup of the JUnit 4 `GradleAuxiliaryDependencyImportingTestCase` for [scenario]:
+ * Adds the setup of an auxiliary dependency importing test for [scenario]:
  * it deletes the cached junit 4.12 artifacts and sets the "download sources" option of the IDE.
  *
  * The importing fixture needs [GradleAuxiliaryDependencyImportingTestFixture.importingOptions] of the same [scenario].
@@ -42,7 +42,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleAuxiliaryDependencyImportingFi
 }
 
 /**
- * Replaces the members of `GradleAuxiliaryDependencyImportingTestCase`.
+ * The assertions of an auxiliary dependency importing test: the library order entries and the cached sources and Javadoc.
  */
 class GradleAuxiliaryDependencyImportingTestFixture internal constructor(
   val importing: GradleImportingTestFixture,
@@ -76,7 +76,7 @@ class GradleAuxiliaryDependencyImportingTestFixture internal constructor(
     }
   }
 
-  /** The class has the name of the JUnit 4 nested class, so the names of the parameterized runs stay the same. */
+  /** One combination of the download settings and the expected sources and Javadoc. Its name is part of the names of the parameterized runs. */
   data class TestScenario(
     val pluginDownloadSourcesValue: Boolean?,
     val ideaDownloadSourcesValue: Boolean,
@@ -95,7 +95,7 @@ class GradleAuxiliaryDependencyImportingTestFixture internal constructor(
     internal const val DEPENDENCY_CACHE_PATH = "caches/modules-2/files-2.1/junit/junit/4.12/"
 
     /**
-     * The importing hooks of `GradleAuxiliaryDependencyImportingTestCase` for [scenario]:
+     * The importing hooks of an auxiliary dependency importing test for [scenario]:
      * the Windows assumption before the setup and the forced download flags as Gradle VM options.
      * [extraGradleVmOptions] adds the VM options of a subclass after them.
      */
@@ -123,7 +123,7 @@ class GradleAuxiliaryDependencyImportingTestFixture internal constructor(
     }
 
     /**
-     * The arguments of the JUnit 4 `data()`: the last 3 Gradle versions times [TEST_CASE_MATRIX].
+     * The test arguments: the last 3 Gradle versions times [TEST_CASE_MATRIX].
      * Use it with `@ParameterizedClass(name = "gradleVersion={0}, settings={1}")` and
      * `@MethodSource("org.jetbrains.plugins.gradle.importing.GradleAuxiliaryDependencyImportingTestFixture#testParameters")`.
      */

@@ -7,10 +7,9 @@ import com.intellij.gradle.testFramework.util.VersionMatcher
 import org.gradle.util.GradleVersion
 
 /**
- * The Gradle versions of the Gradle importing tests, without JUnit 4.
+ * The Gradle versions of the Gradle importing tests.
  *
- * The functions give the same result as `VersionMatcherRule` of the JUnit 4 `GradleImportingTestCase`.
- * They read the system property [GRADLE_VERSIONS_TO_RUN_PROPERTY]:
+ * The functions read the system property [GRADLE_VERSIONS_TO_RUN_PROPERTY]:
  * - no value: all [SUPPORTED_GRADLE_VERSIONS];
  * - `LAST:n`: the last `n` of [SUPPORTED_GRADLE_VERSIONS];
  * - `FIRST_LAST`: all [SUPPORTED_GRADLE_VERSIONS]; [isTargetVersion] then accepts only the boundary versions;
@@ -25,7 +24,6 @@ object GradleImportingTestVersions {
 
   /**
    * The Gradle versions that a test class runs on by default.
-   * It is the same list as `VersionMatcherRule.getSupportedGradleVersions()`.
    */
   @JvmStatic
   fun supportedGradleVersions(): List<String> {
@@ -46,7 +44,7 @@ object GradleImportingTestVersions {
 
   /**
    * Returns true when a test with [targetVersions] runs on [gradleVersion].
-   * It is the matcher of `VersionMatcherRule`: the [TargetVersions] filter and the `FIRST_LAST` boundary filter.
+   * It applies the [TargetVersions] filter and the `FIRST_LAST` boundary filter.
    */
   @JvmStatic
   fun isTargetVersion(gradleVersion: String, targetVersions: TargetVersions?): Boolean {
@@ -58,7 +56,6 @@ object GradleImportingTestVersions {
 
   /**
    * The text of the abort message when [isTargetVersion] is false.
-   * It is the description of the `VersionMatcherRule` matcher.
    */
   @JvmStatic
   fun describeTargetVersions(targetVersions: TargetVersions?): String {

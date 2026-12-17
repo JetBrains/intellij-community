@@ -22,29 +22,29 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import java.util.function.UnaryOperator
 
 /**
- * The kind of [gradleBuildViewFixture]. Each kind replaces one JUnit 4 base.
+ * The kind of [gradleBuildViewFixture]. Each kind sets up the importing fixture in a different way.
  */
 enum class GradleBuildViewKind {
   /**
-   * `BuildViewMessagesImportingTestCase`: a delegated build with the project task manager, and an import failure fails no test.
+   * A delegated build with the project task manager, and an import failure fails no test.
    */
   BUILD_VIEW_MESSAGES,
 
   /**
-   * `GradleOutputParsersMessagesImportingTestCase`: [BUILD_VIEW_MESSAGES], no Maven repository patch,
+   * The setup of [BUILD_VIEW_MESSAGES], no Maven repository patch,
    * and the import arguments of [GradleBuildViewImportingTestFixture.enableStackTraceImportingOption]
    * and [GradleBuildViewImportingTestFixture.quietLogLevelImportingOption].
    */
   OUTPUT_PARSERS,
 
   /**
-   * `GradleActionWithImportTestCase`: only the build view. The import settings stay as they are.
+   * Only the build view. The import settings stay as they are.
    */
   BUILD_VIEW_ONLY,
 }
 
 /**
- * Adds a [BuildViewTestFixture] to the importing fixture, with the setup of the JUnit 4 base that [kind] names.
+ * Adds a [BuildViewTestFixture] to the importing fixture, with the setup that [kind] names.
  */
 @TestOnly
 @JvmOverloads
@@ -73,8 +73,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleBuildViewFixture(
 }
 
 /**
- * Replaces the members of `BuildViewMessagesImportingTestCase`, `GradleOutputParsersMessagesImportingTestCase`
- * and `GradleActionWithImportTestCase`.
+ * The sync view, the build view and their assertions for a Gradle importing test.
  */
 class GradleBuildViewImportingTestFixture internal constructor(
   val importing: GradleImportingTestFixture,
@@ -85,10 +84,10 @@ class GradleBuildViewImportingTestFixture internal constructor(
 
   val buildView: BuildView get() = buildViewTestFixture.buildView
 
-  /** The `--stacktrace` import option of `GradleOutputParsersMessagesImportingTestCase`. It works with [GradleBuildViewKind.OUTPUT_PARSERS]. */
+  /** When true, the import uses the `--stacktrace` argument. It works with [GradleBuildViewKind.OUTPUT_PARSERS]. */
   var enableStackTraceImportingOption: Boolean = false
 
-  /** The `--quiet` import option of `GradleOutputParsersMessagesImportingTestCase`. It works with [GradleBuildViewKind.OUTPUT_PARSERS]. */
+  /** When true, the import uses the `--quiet` argument. It works with [GradleBuildViewKind.OUTPUT_PARSERS]. */
   var quietLogLevelImportingOption: Boolean = false
 
   fun BuildViewNodeAssertion.assertNodeWithDeprecatedGradleWarning() {
@@ -102,7 +101,7 @@ class GradleBuildViewImportingTestFixture internal constructor(
     assertEquals(reimportActionText, rerunActions[0].templateText)
   }
 
-  /** The `createImportSpec` of `GradleOutputParsersMessagesImportingTestCase`. */
+  /** Adds or removes the `--stacktrace` and `--quiet` arguments of [baseImportSpec] by the import options. */
   internal fun customizeImportSpec(baseImportSpec: ImportSpec): ImportSpec {
     val baseArguments = baseImportSpec.arguments
     val importSpecBuilder = ImportSpecBuilder(baseImportSpec)
@@ -125,7 +124,7 @@ class GradleBuildViewImportingTestFixture internal constructor(
   }
 
   companion object {
-    /** The Maven repository of `GradleOutputParsersMessagesImportingTestCase`. */
+    /** The Maven repository of the output parser tests. It is the JetBrains mirror on TeamCity. */
     @JvmStatic
     val MAVEN_REPOSITORY: String = if (GradleImportingTestFixture.IS_UNDER_TEAMCITY) {
       "https://repo.labs.intellij.net/repo1"
@@ -149,7 +148,6 @@ class GradleBuildViewImportingTestFixture internal constructor(
 
 /**
  * Asserts the "Deprecated Gradle Version" node when the IDE deprecates [gradleVersion].
- * The companion function of the JUnit 4 `BuildViewMessagesImportingTestCase` delegates to this function.
  */
 fun BuildViewNodeAssertion.assertNodeWithDeprecatedGradleWarning(gradleVersion: GradleVersion) {
   if (GradleJvmSupportMatrix.isGradleDeprecatedByIdea(gradleVersion)) {

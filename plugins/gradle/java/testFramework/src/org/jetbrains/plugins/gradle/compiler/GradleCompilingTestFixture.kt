@@ -19,21 +19,21 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * The build mode of [gradleCompilingFixture]. Each mode replaces one JUnit 4 base.
+ * The build mode of [gradleCompilingFixture].
  */
 enum class GradleCompilingMode {
-  /** `GradleCompilingTestCase`: the project settings stay as they are. */
+  /** The project settings stay as they are. */
   DEFAULT,
 
-  /** `GradleDelegatedBuildTestCase`: Gradle builds the project, through the project task manager. */
+  /** Gradle builds the project, through the project task manager. */
   DELEGATED,
 
-  /** `GradleJpsCompilingTestCase`: JPS builds the project. */
+  /** JPS builds the project. */
   JPS,
 }
 
 /**
- * Adds the setup and the helpers of the JUnit 4 `GradleCompilingTestCase` and its subclasses.
+ * Adds the build settings of [mode] and the assertions of a compiling test.
  */
 @TestOnly
 @JvmOverloads
@@ -55,7 +55,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleCompilingFixture(
 }
 
 /**
- * Replaces the members of `GradleCompilingTestCase`.
+ * The assertions of a compiling test: the copied resources and the artifact outputs.
  */
 class GradleCompilingTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 
@@ -74,7 +74,7 @@ class GradleCompilingTestFixture internal constructor(val importing: GradleImpor
     assertFalse(Files.exists(projectPath), "The path should not exist: $projectPath")
   }
 
-  /** The `assertArtifactOutputPath` override of `GradleCompilingTestCase`: [expected] is relative to `<base path>/out/artifacts`. */
+  /** Checks the output path of the artifact. [expected] is relative to `<base path>/out/artifacts`. */
   fun assertArtifactOutputPath(artifactName: String, expected: String) {
     val basePath = getArtifactBaseOutputPath(importing.project)
     importing.assertArtifactOutputPath(artifactName, basePath + expected)

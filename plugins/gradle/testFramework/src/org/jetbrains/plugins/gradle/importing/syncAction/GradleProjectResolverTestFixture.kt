@@ -25,8 +25,8 @@ import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncPhase
 import org.jetbrains.plugins.gradle.util.GradleConstants.SYSTEM_ID
 
 /**
- * Adds the helpers of the JUnit 4 `GradleProjectResolverTestCase`, `GradlePartialSyncTestCase` and `GradlePhasedSyncTestCase`.
- * These bases had no setup of their own.
+ * Adds the helpers of the project resolver, partial sync and phased sync tests.
+ * The fixture has no setup of its own.
  */
 @TestOnly
 fun TestFixture<GradleImportingTestFixture>.gradleProjectResolverFixture(): TestFixture<GradleProjectResolverTestFixture> =
@@ -36,7 +36,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleProjectResolverFixture(): Test
   }
 
 /**
- * Replaces the members of `GradleProjectResolverTestCase`, `GradlePartialSyncTestCase` and `GradlePhasedSyncTestCase`.
+ * The helpers of the project resolver, partial sync and phased sync tests: the test resolver extensions, the test projects and the imports.
  */
 class GradleProjectResolverTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 
@@ -70,9 +70,9 @@ class GradleProjectResolverTestFixture internal constructor(val importing: Gradl
   fun assertProjectStructure(projectInfo: GradleProjectInfo): Unit =
     assertProjectStructure(importing.project, projectInfo)
 
-  // GradlePartialSyncTestCase
+  // Partial sync
 
-  /** Replaces `GradlePartialSyncTestCase.importProject(importSpec)`. It does not apply the import hooks of the importing fixture. */
+  /** Imports the project with the import spec that [importSpec] configures. It does not apply the import hooks of the importing fixture. */
   fun importProject(importSpec: ImportSpecBuilder.() -> Unit) {
     val importSpecBuilder = ImportSpecBuilder(importing.project, SYSTEM_ID)
     importSpecBuilder.importSpec()
@@ -84,10 +84,10 @@ class GradleProjectResolverTestFixture internal constructor(val importing: Gradl
     return ExternalSystemApiUtil.findProjectNode(importing.project, SYSTEM_ID, importing.projectPath)!!
   }
 
-  // GradlePhasedSyncTestCase
+  // Phased sync
 
   /**
-   * Replaces `GradlePhasedSyncTestCase.importProject(errorHandler)`.
+   * Imports the project.
    * [errorHandler] handles the import failures of this import only.
    */
   fun importProject(errorHandler: (String, String?) -> Unit) {

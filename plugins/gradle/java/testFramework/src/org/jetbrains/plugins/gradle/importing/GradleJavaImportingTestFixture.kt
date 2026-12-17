@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
 
 /**
- * Adds the helpers of the JUnit 4 `GradleJavaImportingTestCase` and `GradleJavaCompilerSettingsImportingTestCase`.
- * These bases had no setup of their own.
+ * Adds the helpers of a Java importing test: the language level, bytecode, compiler argument and SDK assertions.
+ * The fixture has no setup of its own.
  */
 @TestOnly
 fun TestFixture<GradleImportingTestFixture>.gradleJavaImportingFixture(): TestFixture<GradleJavaImportingTestFixture> =
@@ -39,7 +39,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleJavaImportingFixture(): TestFi
   }
 
 /**
- * Replaces the members of `GradleJavaImportingTestCase` and `GradleJavaCompilerSettingsImportingTestCase`.
+ * The helpers of a Java importing test: the language level, bytecode, compiler argument and SDK assertions, and the Java build scripts.
  */
 class GradleJavaImportingTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 
@@ -140,7 +140,7 @@ class GradleJavaImportingTestFixture internal constructor(val importing: GradleI
     assertEquals(expectedLevel, JavaSdkVersionUtil.getJavaSdkVersion(sdk))
   }
 
-  // GradleJavaCompilerSettingsImportingTestCase
+  // Java build scripts with the toolchain and compatibility settings
 
   fun createGradleSettingsFile(vararg moduleNames: String) {
     importing.createSettingsFile {

@@ -8,9 +8,13 @@ import com.intellij.execution.RunManagerEx;
 import com.intellij.execution.RunnerAndConfigurationSettings;
 import com.intellij.execution.application.ApplicationConfiguration;
 import com.intellij.execution.application.JavaApplicationRunConfigurationImporter;
+import com.intellij.execution.configurations.ConfigurationFactory;
 import com.intellij.execution.configurations.RunConfiguration;
+import com.intellij.execution.configurations.UnknownConfigurationType;
 import com.intellij.execution.jar.JarApplicationConfiguration;
 import com.intellij.execution.jar.JarApplicationRunConfigurationImporter;
+import com.intellij.facet.Facet;
+import com.intellij.facet.FacetManager;
 import com.intellij.gradle.testFramework.annotations.GradleImportingVersionsSource;
 import com.intellij.gradle.testFramework.annotations.TargetVersions;
 import com.intellij.gradle.testFramework.importing.GradleImportingTestFixture;
@@ -46,6 +50,7 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.roots.ui.configuration.TestUnknownSdkResolver;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings;
 import org.jetbrains.plugins.gradle.settings.GradleSettings;
 import org.jetbrains.plugins.gradle.settings.TestRunner;
@@ -55,7 +60,9 @@ import org.junit.jupiter.params.ParameterizedClass;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -969,5 +976,66 @@ public class GradleSettingsImportingTest {
     assertThat(importing.getModule("project").getModuleTypeName()).isEqualTo("EMPTY_MODULE");
     assertThat(importing.getModule("project.main").getModuleTypeName()).isEqualTo("WEB_MODULE");
     assertThat(importing.getModule("project.test").getModuleTypeName()).isEqualTo("JAVA_MODULE");
+  }
+}
+
+class TestRunConfigurationImporter implements RunConfigurationImporter {
+
+  private final String myTypeName;
+  private final Map<String, Map<String, Object>> myConfigs = new HashMap<>();
+
+  TestRunConfigurationImporter(@NotNull String typeName) {
+    myTypeName = typeName;
+  }
+
+  @Override
+  public void process(@NotNull Project project, @NotNull RunConfiguration runConfig, @NotNull Map<String, Object> cfg,
+                      @NotNull IdeModifiableModelsProvider modelsProvider) {
+    myConfigs.put(runConfig.getName(), cfg);
+  }
+
+  @Override
+  public boolean canImport(@NotNull String typeName) {
+    return myTypeName.equals(typeName);
+  }
+
+  @NotNull
+  @Override
+  public ConfigurationFactory getConfigurationFactory() {
+    return UnknownConfigurationType.getInstance();
+  }
+
+  public Map<String, Map<String, Object>> getConfigs() {
+    return myConfigs;
+  }
+}
+
+class TestFacetConfigurationImporter implements FacetConfigurationImporter<Facet> {
+
+  private final String myTypeName;
+
+  private final Map<String, Map<String, Object>> myConfigs = new HashMap<>();
+
+  TestFacetConfigurationImporter(@NotNull String typeName) {
+    myTypeName = typeName;
+  }
+
+  @NotNull
+  @Override
+  public @Unmodifiable Collection<Facet> process(@NotNull Module module,
+                                                 @NotNull String name,
+                                                 @NotNull Map<String, Object> cfg,
+                                                 @NotNull FacetManager facetManager) {
+    myConfigs.put(name, cfg);
+    return Collections.emptySet();
+  }
+
+  @Override
+  public boolean canHandle(@NotNull String typeName) {
+    return myTypeName.equals(typeName);
+  }
+
+  public Map<String, Map<String, Object>> getConfigs() {
+    return myConfigs;
   }
 }

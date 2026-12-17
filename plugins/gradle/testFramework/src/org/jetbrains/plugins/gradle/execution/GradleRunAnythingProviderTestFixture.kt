@@ -41,8 +41,8 @@ import java.util.concurrent.TimeUnit
 import javax.swing.tree.DefaultMutableTreeNode
 
 /**
- * Adds the setup of the JUnit 4 `GradleRunAnythingProviderTestCase`: a [GradleRunAnythingProvider] and a project data context.
- * The JUnit 4 base ran on [com.intellij.gradle.testFramework.importing.GradleImportingTestFixture.BASE_GRADLE_VERSION] only,
+ * Adds the setup of a Run Anything provider test: a [GradleRunAnythingProvider] and a project data context.
+ * Run the test on [com.intellij.gradle.testFramework.importing.GradleImportingTestFixture.BASE_GRADLE_VERSION] only,
  * without the version check:
  * `@GradleImportingVersionsSource(GradleTestVersions.BASE_GRADLE_VERSION)` and
  * [com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions.NO_VERSION_CHECK].
@@ -60,7 +60,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleRunAnythingProviderFixture(): 
   }
 
 /**
- * Replaces the members of `GradleRunAnythingProviderTestCase`.
+ * The helpers of a Run Anything provider test: the expected tasks, the completion and the execution checks.
  */
 class GradleRunAnythingProviderTestFixture internal constructor(
   val importing: GradleImportingTestFixture,

@@ -21,7 +21,7 @@ import java.util.function.Consumer
 import java.util.function.Predicate
 
 /**
- * Adds the setup of the JUnit 4 `GradleSettingsImportingTestCase`: the registry key
+ * Adds the setup of a settings importing test: the registry key
  * [EXTERNAL_SYSTEM_CONFIGURATION_IMPORT_ENABLED] is true during the test.
  *
  * The importing fixture needs [GradleSettingsImportingTestFixture.IMPORTING_OPTIONS]:
@@ -41,7 +41,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleSettingsImportingFixture(): Te
   }
 
 /**
- * Replaces the members of `GradleSettingsImportingTestCase`.
+ * The helpers of a settings importing test: the idea-ext build scripts and the source folder assertions.
  */
 class GradleSettingsImportingTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 
@@ -86,7 +86,7 @@ class GradleSettingsImportingTestFixture internal constructor(val importing: Gra
 
   companion object {
     /**
-     * The importing hooks of `GradleSettingsImportingTestCase`.
+     * The importing hooks of a settings importing test.
      * On Gradle 6.x, the idea-ext plugin causes a deprecation warning, and the test scripts cannot remove it.
      * So the warnings are allowed before Gradle 7.0. The build scripts get no Maven repository patch.
      */

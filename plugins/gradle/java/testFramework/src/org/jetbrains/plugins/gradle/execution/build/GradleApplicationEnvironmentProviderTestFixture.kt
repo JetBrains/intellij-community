@@ -20,7 +20,7 @@ import org.jetbrains.plugins.gradle.importing.GradleSettingsImportingTestFixture
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * Adds the setup and the helper of the JUnit 4 `GradleApplicationEnvironmentProviderTestCase` on top of the settings fixture:
+ * Adds the setup and the helper of an application run test on top of the settings fixture:
  * Gradle builds the project.
  *
  * ```
@@ -38,7 +38,7 @@ fun TestFixture<GradleSettingsImportingTestFixture>.gradleApplicationEnvironment
   }
 
 /**
- * Replaces the members of `GradleApplicationEnvironmentProviderTestCase`.
+ * The helper of an application run test: it runs the application and checks its output.
  */
 class GradleApplicationEnvironmentProviderTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 

@@ -136,7 +136,6 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "//libraries/junit4",
         "//platform/analysis-api:analysis",
         "//platform/core-api:core",
         "//platform/lang-core",

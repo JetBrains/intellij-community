@@ -60,9 +60,9 @@ import java.io.File
 import java.util.function.Function
 
 /**
- * Adds the helpers of the JUnit 4 `GradleTestRunConfigurationProducerTestCase` and `TestMethodGradleConfigurationProducerTestCase`.
- * These bases had no setup of their own.
- * They ran on [GradleImportingTestFixture.BASE_GRADLE_VERSION] only, without the version check:
+ * Adds the helpers of a test run configuration producer test.
+ * The fixture has no setup of its own.
+ * Run the test on [GradleImportingTestFixture.BASE_GRADLE_VERSION] only, without the version check:
  * `@GradleImportingVersionsSource(GradleTestVersions.BASE_GRADLE_VERSION)` and
  * [com.intellij.gradle.testFramework.importing.GradleImportingFixtureOptions.NO_VERSION_CHECK].
  */
@@ -77,11 +77,11 @@ fun TestFixture<GradleImportingTestFixture>.gradleTestRunConfigurationProducerFi
   }
 
 /**
- * Replaces the members of `GradleTestRunConfigurationProducerTestCase` and `TestMethodGradleConfigurationProducerTestCase`.
- * It also has the members of `GradleRunConfigurationProducerTestCase`.
+ * The helpers of a test run configuration producer test: the template project, the producer checks and the test filter checks.
+ * It also has the helpers of [GradleRunConfigurationProducerTestFixture].
  *
  * [testClassFinder] finds the test class in a file for [extractClassData].
- * It replaces an override of `extractClassData`, for example a Kotlin light class.
+ * A custom finder can return another kind of test class, for example a Kotlin light class.
  */
 class GradleTestRunConfigurationProducerTestFixture internal constructor(
   importing: GradleImportingTestFixture,
@@ -402,7 +402,7 @@ class GradleTestRunConfigurationProducerTestFixture internal constructor(
     directory
   }
 
-  // TestMethodGradleConfigurationProducerTestCase
+  // Test filters of the test classes and methods
 
   fun assertTestFilter(className: String, methodName: String?, testFilter: String) {
     val locationProvider = { c: PsiClass?, m: PsiMethod? -> PsiLocation.fromPsiElement((m ?: c) as PsiElement?) }

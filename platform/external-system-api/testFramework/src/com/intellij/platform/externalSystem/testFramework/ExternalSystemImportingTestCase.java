@@ -1,14 +1,12 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.externalSystem.testFramework;
 
-import com.intellij.execution.process.ProcessOutputType;
 import com.intellij.find.FindManager;
 import com.intellij.find.findUsages.FindUsagesHandler;
 import com.intellij.find.findUsages.FindUsagesManager;
 import com.intellij.find.findUsages.FindUsagesOptions;
 import com.intellij.find.impl.FindManagerImpl;
 import com.intellij.openapi.Disposable;
-import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.externalSystem.importing.ImportSpec;
 import com.intellij.openapi.externalSystem.importing.ImportSpecBuilder;
 import com.intellij.openapi.externalSystem.model.DataNode;
@@ -16,10 +14,7 @@ import com.intellij.openapi.externalSystem.model.ExternalProjectInfo;
 import com.intellij.openapi.externalSystem.model.ProjectSystemId;
 import com.intellij.openapi.externalSystem.model.project.ExternalSystemSourceType;
 import com.intellij.openapi.externalSystem.model.project.ProjectData;
-import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId;
-import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener;
 import com.intellij.openapi.externalSystem.service.execution.ProgressExecutionMode;
-import com.intellij.openapi.externalSystem.service.notification.ExternalSystemProgressNotificationManager;
 import com.intellij.openapi.externalSystem.service.project.ExternalProjectRefreshCallback;
 import com.intellij.openapi.externalSystem.service.project.ProjectDataManager;
 import com.intellij.openapi.externalSystem.service.project.manage.ProjectDataManagerImpl;
@@ -62,7 +57,6 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.RunAll;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.util.CommonProcessors;
-import com.intellij.util.ExceptionUtil;
 import com.intellij.util.containers.CollectionFactory;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
@@ -72,9 +66,6 @@ import org.jetbrains.jps.model.java.JavaSourceRootType;
 import org.jetbrains.jps.model.module.JpsModuleSourceRootType;
 
 import java.io.IOException;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.AbstractSet;
 import java.util.ArrayList;
@@ -86,7 +77,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -124,75 +114,9 @@ public abstract class ExternalSystemImportingTestCase extends NioExternalSystemT
   }
 
   public static void installExecutionOutputPrinter(@NotNull Disposable parentDisposable) {
-    var outputPrinter = new ExecutionOutputPrinter(parentDisposable);
-    var notificationManager = ExternalSystemProgressNotificationManager.getInstance();
-    var notificationListener = new ExternalSystemTaskNotificationListener() {
-
-      @Override
-      public void onStart(@NotNull String projectPath, @NotNull ExternalSystemTaskId id) {
-        try {
-          outputPrinter.open(id);
-        }
-        catch (IOException e) {
-          throw new RuntimeException(e);
-        }
-        outputPrinter.print(id, "Sync: %s\n".formatted(id), ProcessOutputType.SYSTEM);
-        outputPrinter.print(id, "Project: %s\n".formatted(projectPath), ProcessOutputType.SYSTEM);
-        outputPrinter.print(id, "\n", ProcessOutputType.SYSTEM);
-      }
-
-      @Override
-      public void onTaskOutput(@NotNull ExternalSystemTaskId id, @NotNull String text, @NotNull ProcessOutputType processOutputType) {
-        outputPrinter.print(id, text, processOutputType);
-      }
-
-      @Override
-      public void onFailure(@NotNull String projectPath, @NotNull ExternalSystemTaskId id, @NotNull Exception exception) {
-        outputPrinter.print(id, ExceptionUtil.getThrowableText(exception), ProcessOutputType.STDERR);
-      }
-
-      @Override
-      public void onEnd(@NotNull String projectPath, @NotNull ExternalSystemTaskId id) {
-        outputPrinter.close(id);
-      }
-    };
-    notificationManager.addNotificationListener(notificationListener, parentDisposable);
+    ExternalSystemExecutionOutputPrinter.install(parentDisposable);
   }
 
-  @SuppressWarnings("UseOfSystemOutOrSystemErr")
-  private static class ExecutionOutputPrinter {
-
-    private final @NotNull Disposable myParentDisposable;
-    private final @NotNull ConcurrentHashMap<ExternalSystemTaskId, PrintStream> myStreams = new ConcurrentHashMap<>();
-
-    private ExecutionOutputPrinter(@NotNull Disposable disposable) {
-      myParentDisposable = disposable;
-    }
-
-    private void open(@NotNull ExternalSystemTaskId id) throws IOException {
-      var outputDir = Files.createDirectories(PathManager.getSystemDir().resolve("testlog", "syncOutput"));
-      var outputFile = Files.createTempFile(outputDir, FileUtil.sanitizeFileName(id.toString()) + "_", ".txt");
-      var outputStream = new PrintStream(Files.newOutputStream(outputFile), true, StandardCharsets.UTF_8);
-      myStreams.put(id, outputStream);
-      Disposer.register(myParentDisposable, () -> close(id));
-
-      System.out.println("Sync output: " + outputFile.toUri());
-    }
-
-    private void print(@NotNull ExternalSystemTaskId id, @NotNull String text, @NotNull ProcessOutputType processOutputType) {
-      var stream = myStreams.get(id);
-      if (stream != null) stream.print(text);
-      if (processOutputType.isStderr()) System.err.print(text);
-    }
-
-    private void close(@NotNull ExternalSystemTaskId id) {
-      var stream = myStreams.remove(id);
-      if (stream != null) {
-        stream.flush();
-        stream.close();
-      }
-    }
-  }
 
   protected void assertModulesContains(String... expectedNames) {
     ModuleAssertions.assertModulesContains(getMyProject(), expectedNames);

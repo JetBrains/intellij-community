@@ -16,7 +16,7 @@ import com.intellij.openapi.util.io.toCanonicalPath
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
-import com.intellij.platform.externalSystem.testFramework.ExternalSystemImportingTestCase
+import com.intellij.platform.externalSystem.testFramework.ExternalSystemExecutionOutputPrinter
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestObservation.awaitProjectActivity
 import com.intellij.platform.externalSystem.testFramework.fixtures.WorkspaceFixture
 import com.intellij.testFramework.common.runAll
@@ -52,7 +52,7 @@ class GradleTestFixtureImpl(
 
     AutoImportProjectTracker.enableAutoReloadInTests(testDisposable)
     AutoImportProjectTracker.enableAsyncAutoReloadInTests(testDisposable)
-    ExternalSystemImportingTestCase.installExecutionOutputPrinter(testDisposable)
+    ExternalSystemExecutionOutputPrinter.install(testDisposable)
     gradleJvmFixture.installProjectSettingsConfigurator(testDisposable)
 
     setSystemProperty(USE_PRODUCTION_DISPOSE_FOR_TESTS_KEY, true.toString(), testDisposable)

@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 
 /**
- * Adds the helpers of the JUnit 4 `GradleRunConfigurationProducerTestCase` and `GradleGroovyScriptRunConfigurationProducerTestCase`.
- * These bases had no setup of their own.
+ * Adds the helpers of a run configuration producer test.
+ * The fixture has no setup of its own.
  */
 @TestOnly
 fun TestFixture<GradleImportingTestFixture>.gradleRunConfigurationProducerFixture(): TestFixture<GradleRunConfigurationProducerTestFixture> =
@@ -40,7 +40,7 @@ fun TestFixture<GradleImportingTestFixture>.gradleRunConfigurationProducerFixtur
   }
 
 /**
- * Replaces the members of `GradleRunConfigurationProducerTestCase` and `GradleGroovyScriptRunConfigurationProducerTestCase`.
+ * The helpers of a run configuration producer test: the producer checks, the configuration contexts and the Groovy script tasks.
  */
 open class GradleRunConfigurationProducerTestFixture internal constructor(val importing: GradleImportingTestFixture) {
 
@@ -88,7 +88,7 @@ open class GradleRunConfigurationProducerTestFixture internal constructor(val im
     return fromContext as ConfigurationFromContextImpl
   }
 
-  // GradleGroovyScriptRunConfigurationProducerTestCase
+  // Tasks of a Groovy build script
 
   class TaskData(
     val name: String,
