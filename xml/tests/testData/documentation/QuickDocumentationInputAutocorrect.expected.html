@@ -1,0 +1,23 @@
+<div class='definition'><pre>autocorrect</pre></div>
+<div class='content'><details class='mdn-baseline'><summary>
+<table class='mdn-baseline'><tr><td width=2 valign=top class='mdn-baseline-icon'><icon src='com.intellij.xml.psi.impl.icons.XmlPsiImplIcons.BaselineNone'></icon>
+<td class='mdn-baseline-info'>Limited availability across major browsers
+</td></tr></table></summary>
+<p><span class='grayed'>Chrome&nbsp;153, Chrome Android&nbsp;153, Edge&nbsp;153, Firefox&nbsp;136, Firefox Android&nbsp;136, Opera&nbsp;137, Safari&nbsp;14.1, Safari iOS&nbsp;14.5</span>
+
+</details>
+The <strong><code>autocorrect</code></strong> <a href="https://developer.mozilla.org/en-us/docs/Web/HTML/Reference/Global_attributes">global attribute</a> is an <a href="https://developer.mozilla.org/en-us/docs/Glossary/Enumerated">enumerated</a> attribute that controls whether autocorrection of editable text is enabled for spelling and/or punctuation errors.
+<p>The specific autocorrection behavior, including which words are substituted, depends on the user agent and the services provided by the underlying device.
+For example, on macOS a user agent might rely on <a href="https://support.apple.com/en-vn/guide/mac-help/mh35735/mac" class="external" target="_blank" >registered replacement text and punctuation</a>.
+Other devices and browsers may use a different approach.
+<p>Autocorrection is relevant to editable text elements:
+<ul>
+<li><a href="https://developer.mozilla.org/en-us/docs/Web/HTML/Reference/Elements/input"><code>&lt;input&gt;</code></a> elements, except for <a href="https://developer.mozilla.org/en-us/docs/Web/HTML/Reference/Elements/input/password"><code>password</code></a>, <a href="https://developer.mozilla.org/en-us/docs/Web/HTML/Reference/Elements/input/email"><code>email</code></a>, and <a href="https://developer.mozilla.org/en-us/docs/Web/HTML/Reference/Elements/input/url"><code>url</code></a>, which do not support autocorrection.</li>
+<li><a href="https://developer.mozilla.org/en-us/docs/Web/HTML/Reference/Elements/textarea"><code>&lt;textarea&gt;</code></a> elements.</li>
+<li>Any element that has the <a href="https://developer.mozilla.org/en-us/docs/Web/HTML/Reference/Global_attributes/contenteditable"><code>contenteditable</code></a> attribute set.</li>
+</ul>
+<p>Editable elements have auto-correction enabled by default, except for within a <a href="https://developer.mozilla.org/en-us/docs/Web/HTML/Reference/Elements/form"><code>&lt;form&gt;</code></a> element, where the default value may be inherited from the form.
+Explicitly setting the attribute overrides the default.</div>
+<div class='content'>By <a href='https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/autocorrect/contributors.txt'>Mozilla Contributors</a>, <a href='https://creativecommons.org/licenses/by-sa/2.5/'>CC BY-SA 2.5</a></div>
+---
+[https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/autocorrect]

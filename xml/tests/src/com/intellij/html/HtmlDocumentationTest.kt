@@ -139,6 +139,21 @@ class HtmlDocumentationTest {
   }
 
   @Test
+  fun testQuickDocumentationInputAutocorrect() {
+    doTest(
+      // language=html
+      """
+      <!DOCTYPE html>
+      <html>
+      <body>
+      <input type="text" autocor<caret>rect="on">
+      </body>
+      </html>
+      """.trimIndent()
+    )
+  }
+
+  @Test
   fun testQuickDocumentationHtml5Svg() {
     doTest(
       // language=html
