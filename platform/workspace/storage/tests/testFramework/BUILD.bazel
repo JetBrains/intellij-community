@@ -33,7 +33,6 @@ jvm_library(
         "//platform/workspace/storage",
         "//platform/testFramework",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
-        "//libraries/junit4",
         "//libraries/guava",
         "//libraries/kotlin/reflect",
         "//libraries/fastutil",

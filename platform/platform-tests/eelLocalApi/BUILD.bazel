@@ -86,7 +86,6 @@ jvm_library(
         "//platform/lang-api:lang",
         "//platform/lang-impl",
         "//platform/indexing-impl/backend",
-        "//libraries/junit4",
         "@lib//:jmock",
         "//platform/observable",
         "//platform/project/shared:project",

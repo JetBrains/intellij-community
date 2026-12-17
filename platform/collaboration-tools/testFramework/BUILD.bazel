@@ -37,7 +37,6 @@ jvm_library(
         "//platform/lang-impl",
         "//platform/diff-api:diff",
         "//platform/diff-impl",
-        "//libraries/junit4",
         "//platform/testFramework",
         "//platform/platform-util-io:ide-util-io",
         "//libraries/kotlinx/coroutines/core",

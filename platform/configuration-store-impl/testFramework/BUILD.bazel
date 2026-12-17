@@ -45,7 +45,6 @@ jvm_library(
         "//java/java-impl:impl",
         "//platform/lang-api:lang",
         "//platform/lang-core",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/kotlinx/serialization/json",
         "//libraries/kotlinx/serialization/core",
