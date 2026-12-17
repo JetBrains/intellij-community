@@ -1,0 +1,7 @@
+owner 'PyCharm Environments'
+
+# Backported from 'master' branch, community/python/python-external-index/gen/OWNERSHIP, review class 'generated'
+/gen/**/*Modifications.kt
+/gen/**/impl/*Impl.kt
+# review-class: generated
+owner 'PyCharm Environments'

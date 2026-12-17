@@ -1,0 +1,12 @@
+owner 'IJPL'
+
+/src/com/intellij/ide/plugins/**
+owner 'IJPL Plugins Core'
+
+/src/com/intellij/openapi/application/TransactionGuardImpl.java
+/src/com/intellij/openapi/application/impl/**
+owner 'IJPL Threading Model'
+
+/src/com/intellij/openapi/command/**
+/src/com/intellij/openapi/editor/**
+owner 'IJPL Editor'

@@ -1,0 +1,5 @@
+owner 'PyCharm Platform'
+
+# Backported from 'master' branch, community/python/OWNERSHIP, rule "owner 'Python Ecosystem'"
+/tests/**
+owner 'Python Ecosystem'

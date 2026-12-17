@@ -1,1 +1,78 @@
 owner 'Python Ecosystem'
+
+# Backported from 'master' branch, community/python/python-sdk/OWNERSHIP, rule "owner 'PyCharm Environments'"
+/src/com/jetbrains/python/sdk/flavors/MacPythonSdkFlavor.java
+/src/com/jetbrains/python/sdk/flavors/UnixPythonSdkFlavor.java
+
+# Backported from 'master' branch, community/python/python-packaging/OWNERSHIP, rule "owner 'PyCharm Environments'"
+/src/com/jetbrains/python/packaging/PyPackageService.java
+/src/com/jetbrains/python/packaging/common/util.kt
+/src/com/jetbrains/python/packaging/utils/PyPackageCoroutine.kt
+owner 'PyCharm Environments'
+
+/helpers/**
+owner 'PyCharm Runtime'
+
+# Backported from 'master' branch, community/python/python-code-insight/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+# Backported from 'master' branch, community/python/python-navigation/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+# Backported from 'master' branch, community/python/python-psi-impl/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+# Backported from 'master' branch, community/python/python-source-roots/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/src/com/jetbrains/python/numpy/**
+/src/com/jetbrains/python/pyi/**
+/src/com/jetbrains/python/hierarchy/**
+/src/com/jetbrains/python/magicLiteral/**
+/src/com/jetbrains/python/structureView/**
+/pluginResources/com/jetbrains/python/numpy/codeInsight/scipyNameMapping.tsv
+/src/com/jetbrains/python/projectView/**
+/pluginResources/inspectionDescriptions/PyPep8Inspection.html
+
+# Backported from 'master' branch, community/python/python-code-insight/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/pluginResources/postfixTemplates/**
+/src/com/jetbrains/python/ReSTService.java
+/src/com/jetbrains/python/PyClassTreeChooserDialog.kt
+/src/com/jetbrains/python/PyGotoClassContributor.java
+/src/com/jetbrains/python/PyGotoSymbolContributor.java
+/src/com/jetbrains/python/inlayHints/PyPseudoKeywordPatternInlayHintsProvider.kt
+/src/com/jetbrains/python/inlayHints/PyNumericPromotionInlayHintsProvider.kt
+
+# Backported from 'master' branch, community/python/python-code-insight/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+# Backported from 'master' branch, community/python/bundledPyiStubs/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/python-common-tests/**
+/helpers/generator3/**
+/src/com/jetbrains/python/codeInsight/**
+/src/com/jetbrains/python/documentation/**
+/src/com/jetbrains/python/inspections/**
+/src/com/jetbrains/python/library/**
+/src/com/jetbrains/python/refactoring/**
+/src/com/jetbrains/python/requirements/**
+/src/com/jetbrains/python/traceBackParsers/**
+/src/com/jetbrains/python/editor/**
+/src/com/jetbrains/python/highlighting/PyRainbowVisitor.kt
+/helpers/typeshed/**
+/helpers/bundled_stubs/**
+
+# Backported from 'master' branch, community/python/python-navigation/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/src/com/jetbrains/python/breadcrumbs/PyBreadcrumbsInfoProvider.kt
+
+# Backported from 'master' branch, community/python/python-code-insight/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+# Backported from 'master' branch, community/python/python-syntax/OWNERSHIP, rule "owner 'PyCharm Codeinsight'"
+/pluginResources/mlcompletion/**
+/pluginResources/colorSchemes/**
+owner 'PyCharm Codeinsight'
+
+# Backported from 'master' branch, community/python/openapi/OWNERSHIP, rule "owner 'PyCharm Platform'"
+/pluginResources/icons/com/jetbrains/pythonCore/**
+/pluginResources/PythonIconMappings.json
+owner 'PyCharm Platform'
+
+/helpers/debugpy/**
+/helpers/pydev/**
+/src/com/jetbrains/python/debugger/**
+owner 'PyCharm Debugger'
+
+/helpers/jupyter_debug/**
+owner 'Jupyter Runtime and Debugger'
+
+/helpers/pycharm_matplotlib_backend/**
+/helpers/pycharm_plotly_backend/**
+owner 'Jupyter Data and Visualization'

@@ -1,0 +1,9 @@
+owner 'IJPL Remote Development Technology'
+
+# review-class: ijpl-tests
+/test/**
+owner 'IJPL Remote Development Technology'
+
+# Backported from 'master' branch, community/platform/collaboration-tools/testFramework/src/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
+/test/com/intellij/collaboration/util/FlowTestUtil.kt
+owner 'IJPL Unit Tests'
