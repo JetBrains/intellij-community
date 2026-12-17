@@ -94,6 +94,51 @@ class HtmlDocumentationTest {
   }
 
   @Test
+  fun testQuickDocumentationAriaAttr() {
+    doTest(
+      // language=html
+      """
+      <!DOCTYPE html>
+      <html>
+      <body>
+      <div aria-la<caret>bel="Close"></div>
+      </body>
+      </html>
+      """.trimIndent()
+    )
+  }
+
+  @Test
+  fun testQuickDocumentationAriaDeprecatedAttr() {
+    doTest(
+      // language=html
+      """
+      <!DOCTYPE html>
+      <html>
+      <body>
+      <div aria-gra<caret>bbed="true"></div>
+      </body>
+      </html>
+      """.trimIndent()
+    )
+  }
+
+  @Test
+  fun testQuickDocumentationRoleAttr() {
+    doTest(
+      // language=html
+      """
+      <!DOCTYPE html>
+      <html>
+      <body>
+      <div ro<caret>le="button"></div>
+      </body>
+      </html>
+      """.trimIndent()
+    )
+  }
+
+  @Test
   fun testQuickDocumentationHtml5Svg() {
     doTest(
       // language=html

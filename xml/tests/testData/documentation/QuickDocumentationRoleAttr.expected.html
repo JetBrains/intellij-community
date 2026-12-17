@@ -1,0 +1,9 @@
+<div class='definition'><pre>role</pre></div>
+<div class='content'>ARIA roles provide semantic meaning to content, allowing screen readers and other tools to present and support interaction with an object in a way that is consistent with user expectations of that type of object. <abbr>ARIA</abbr> roles can be used to describe elements that don't natively exist in HTML or exist but don't yet have full browser support.
+<p>By default, many semantic elements in HTML have a role; for example, <code>&lt;input type="radio"&gt;</code> has the "radio" role. Non-semantic elements in HTML do not have a role; <code>&lt;div&gt;</code> and <code>&lt;span&gt;</code> without added semantics return <code>null</code>. The <code>role</code> attribute can provide semantics.
+<p>ARIA roles are added to HTML elements using <code>role="role type"</code>, where <em>role type</em> is the name of a role in the ARIA specification. Some roles require the inclusion of associated ARIA states or properties; others are only valid in association with other roles.
+<p>For example, <code>&lt;ul role="tabpanel"&gt;</code> will be announced as a 'tab panel' by screen readers. However, if the tab panel doesn't have nested tabs, the element with the tabpanel role is not in fact a tab panel and accessibility has actually been negatively impacted.
+<p>The <a href="https://developer.mozilla.org/en-us/docs/Web/Accessibility/ARIA/Reference/Attributes">ARIA states and properties</a> associated with each role are included in the role's pages, with each attribute also having a dedicated page.</div>
+<div class='content'>By <a href='https://developer.mozilla.org/en-us/docs/web/accessibility/aria/reference/roles/contributors.txt'>Mozilla Contributors</a>, <a href='https://creativecommons.org/licenses/by-sa/2.5/'>CC BY-SA 2.5</a></div>
+---
+[https://developer.mozilla.org/en-us/docs/web/accessibility/aria/reference/roles]

@@ -659,6 +659,228 @@
         "level": "NONE"
       },
       "doc": "The <strong><code>writingsuggestions</code></strong> <a href=\"$MDN_URL$/Web/HTML/Reference/Global_attributes\">global attribute</a> is an <a href=\"$MDN_URL$/Glossary/Enumerated\">enumerated</a> attribute indicating if browser-provided writing suggestions should be enabled under the scope of the element or not.\n<p>Some browsers provide writing suggestions to users as they type in editable fields. Suggestions usually appear as grayed-out text positioned after the text cursor, completing the user's sentence. While this can be helpful to users, developers might want to turn writing suggestions off in some cases, such as when providing site-specific writing suggestions.\n<p>The <code>writingsuggestions</code> attribute can be set on editable fields such as <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> or <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/textarea\"><code>&lt;textarea&gt;</code></a> elements, or on other HTML elements to control the behavior of the browser's suggestions on sections of a page, or on the entire page."
+    },
+    "aria-activedescendant": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-activedescendant",
+      "doc": "The <code>aria-activedescendant</code> attribute identifies the currently active element when focus is on a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/composite_role\"><code>composite</code></a> widget, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/combobox_role\"><code>combobox</code></a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/textbox_role\"><code>textbox</code></a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/group_role\"><code>group</code></a>, or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/application_role\"><code>application</code></a>.\n<h3>Values</h3>\n<dl>\n<dt id=\"id_reference\"><a href=\"#id_reference\">ID reference</a></dt>\n<dd>\n<p>takes as its value the <code>id</code> of the currently focused element.\n</dd>\n</dl>"
+    },
+    "aria-atomic": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-atomic",
+      "doc": "In ARIA live regions, the global <code>aria-atomic</code> attribute indicates whether assistive technologies such as a screen reader will present all, or only parts of, the changed region based on the change notifications defined by the <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes/aria-relevant\"><code>aria-relevant</code></a> attribute.\n<h3>Values</h3>\n<dl>\n<dt id=\"false\"><a href=\"#false\"><code>false</code> (default)</a></dt>\n<dd>\n<p>present only the changed node or nodes.\n</dd>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>present the entire changed region as a whole, including the author-defined label if one exists.\n</dd>\n</dl>"
+    },
+    "aria-autocomplete": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-autocomplete",
+      "doc": "The <code>aria-autocomplete</code> attribute indicates whether inputting text could trigger display of one or more predictions of the user's intended value for a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/combobox_role\"><code>combobox</code></a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/searchbox_role\"><code>searchbox</code></a>, or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/textbox_role\"><code>textbox</code></a> and specifies how predictions will be presented if they are made.\n<h3>Values</h3>\n<dl>\n<dt id=\"none\"><a href=\"#none\"><code>none</code> (default)</a></dt>\n<dd>\n<p>When a user is providing input, no automatic suggestion is displayed.\n</dd>\n<dt id=\"inline\"><a href=\"#inline\"><code>inline</code></a></dt>\n<dd>\n<p><code>aria-autocomplete=\"inline\"</code> text suggesting one way to complete the provided input may be dynamically inserted after the caret.\n</dd>\n<dt id=\"list\"><a href=\"#list\"><code>list</code></a></dt>\n<dd>\n<p><code>aria-autocomplete=\"list\"</code> When a user is providing input, an element containing a collection of values that could complete the provided input may be displayed.\n</dd>\n<dt id=\"both\"><a href=\"#both\"><code>both</code></a></dt>\n<dd>\n<p><code>aria-autocomplete=\"both\"</code> an input to offer both models at the same time. When a user is providing input, an element containing a collection of values that could complete the provided input may be displayed. If displayed, one value in the collection is automatically selected, and the text needed to complete the automatically selected value appears after the caret in the input.\n</dd>\n</dl>"
+    },
+    "aria-braillelabel": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-braillelabel",
+      "doc": "The global <code>aria-braillelabel</code> property defines a string value that labels the current element, which is intended to be converted into Braille.\n<h3>Values</h3>\n<dl>\n<dt id=\"string\"><a href=\"#string\"><code>&lt;string&gt;</code></a></dt>\n<dd>\n<p>The value is a string, an unconstrained value type, that is intended to be converted into braille.\n</dd>\n</dl>"
+    },
+    "aria-brailleroledescription": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-brailleroledescription",
+      "doc": "The global <code>aria-brailleroledescription</code> attribute defines a human-readable, author-localized abbreviated description for the role of an element intended to be converted into Braille.\n<h3>Values</h3>\n<dl>\n<dt id=\"string\"><a href=\"#string\"><code>&lt;string&gt;</code></a></dt>\n<dd>\n<p>The value is a string, an unconstrained value type, that is intended to be converted into braille\n</dd>\n</dl>"
+    },
+    "aria-busy": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-busy",
+      "doc": "The <code>aria-busy</code> attribute is a global ARIA state that indicates whether an element is currently being modified.\nIt helps assistive technologies understand that changes to the content are not yet complete, and that they may want to wait before informing users of the update.\nWhile <code>aria-busy</code> is commonly used in <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Guides/Live_regions\">ARIA live regions</a> to delay announcements until updates are complete, it can also be used outside of live regions—for example, in widgets or feeds—to signal ongoing changes or loading.\n<p>When multiple parts of a live region need to be loaded before changes are announced to the user, set <code>aria-busy=\"true\"</code> until loading is complete. Then set to <code>aria-busy=\"false\"</code>. This prevents assistive technologies from announcing changes before updates are done.\n<h3>Values</h3>\n<dl>\n<dt id=\"false_default\"><a href=\"#false_default\">false (default):</a></dt>\n<dd>\n<p>There are no expected updates for the element.\n</dd>\n<dt id=\"true\"><a href=\"#true\">true</a></dt>\n<dd>\n<p>The element is being updated.\n</dd>\n</dl>"
+    },
+    "aria-checked": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-checked",
+      "doc": "The <code>aria-checked</code> attribute indicates the current \"checked\" state of checkboxes, radio buttons, and other widgets.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\nWhere possible use an HTML <a href=\"$MDN_URL$/Web/HTML/Reference/Elements/input\"><code>&lt;input&gt;</code></a> element with <code>type=\"checkbox\"</code> and <code>type=\"radio\"</code> as these have built-in semantics and do not require ARIA attributes.\n</div>\n<h3>Values</h3>\n<dl>\n<dt id=\"false\"><a href=\"#false\">false</a></dt>\n<dd>\n<p>The element supports being checked but is not currently checked.\n</dd>\n<dt id=\"true\"><a href=\"#true\">true</a></dt>\n<dd>\n<p>The element is checked.\n</dd>\n<dt id=\"mixed\"><a href=\"#mixed\">mixed</a></dt>\n<dd>\n<p>for <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/checkbox_role\"><code>checkbox</code></a> and <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/menuitemcheckbox_role\"><code>menuitemcheckbox</code></a> only, equivalent to <code>indeterminate</code>, indicating a mixed mode value of neither checked nor unchecked.\n</dd>\n<dt id=\"undefined_default\"><a href=\"#undefined_default\">undefined (default)</a></dt>\n<dd>\n<p>The element does not support being checked.\n</dd>\n</dl>"
+    },
+    "aria-colcount": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-colcount",
+      "doc": "The <code>aria-colcount</code> attribute defines the total number of columns in a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/table_role\"><code>table</code></a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/grid_role\"><code>grid</code></a>, or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/treegrid_role\"><code>treegrid</code></a> when not all columns are present in the <a href=\"$MDN_URL$/Glossary/DOM\">DOM</a>.\n<h3>Values</h3>\n<dl>\n<dt id=\"integer\"><a href=\"#integer\"><code>&lt;integer&gt;</code></a></dt>\n<dd>\n<p>The number of columns in the full table\n</dd>\n</dl>"
+    },
+    "aria-colindex": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-colindex",
+      "doc": "The <code>aria-colindex</code> attribute defines an element's column index or position with respect to the total number of columns within a <code>table</code>, <code>grid</code>, or <code>treegrid</code>.\n<h3>Values</h3>\n<dl>\n<dt id=\"integer\"><a href=\"#integer\"><code>&lt;integer&gt;</code></a></dt>\n<dd>\n<p>Integer greater than or equal to 1 and less than or equal to the total number of columns if all were present.\n</dd>\n</dl>"
+    },
+    "aria-colindextext": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-colindextext",
+      "doc": "The <code>aria-colindextext</code> attribute defines a human-readable text alternative of the numeric <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes/aria-colindex\"><code>aria-colindex</code></a>.\n<h3>Values</h3>\n<dl>\n<dt id=\"string\"><a href=\"#string\"><code>&lt;string&gt;</code></a></dt>\n<dd>\n<p>The human-readable text alternative of the numeric <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes/aria-colindex\"><code>aria-colindex</code></a>\n</dd>\n</dl>"
+    },
+    "aria-colspan": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-colspan",
+      "doc": "The <code>aria-colspan</code> attribute defines the number of columns spanned by a cell or gridcell within a <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/table_role\"><code>table</code></a>, <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/grid_role\"><code>grid</code></a>, or <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/treegrid_role\"><code>treegrid</code></a>.\n<h3>Values</h3>\n<dl>\n<dt id=\"integer\"><a href=\"#integer\"><code>&lt;integer&gt;</code></a></dt>\n<dd>\n<p>An integer greater than or equal to the default value of 1 defining the number of columns spanned by the cell. The value must be less than what would cause a cell to overlap the next cell in the same row.\n</dd>\n</dl>"
+    },
+    "aria-controls": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-controls",
+      "doc": "The global <code>aria-controls</code> property identifies the element (or elements) whose contents or presence are controlled by the element on which this attribute is set.\n<h3>Values</h3>\n<dl>\n<dt id=\"id\"><a href=\"#id\"><code>id</code> list</a></dt>\n<dd>\n<p>A space-separated list of one or more ID values referencing the elements being controlled by the current element\n</dd>\n</dl>"
+    },
+    "aria-current": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-current",
+      "doc": "A non-null <code>aria-current</code> state on an element indicates that this element represents the current item within a container or set of related elements.\n<h3>Values</h3>\n<dl>\n<dt id=\"page\"><a href=\"#page\"><code>page</code></a></dt>\n<dd>\n<p>Represents the current page within a set of pages such as the link to the current document in a breadcrumb.\n</dd>\n<dt id=\"step\"><a href=\"#step\"><code>step</code></a></dt>\n<dd>\n<p>Represents the current step within a process such as the current step in an enumerated multi step checkout flow.\n</dd>\n<dt id=\"location\"><a href=\"#location\"><code>location</code></a></dt>\n<dd>\n<p>Represents the current location within an environment or context such as the image that is visually highlighted as the current component of a flow chart.\n</dd>\n<dt id=\"date\"><a href=\"#date\"><code>date</code></a></dt>\n<dd>\n<p>Represents the current date within a collection of dates such as the current date within a calendar.\n</dd>\n<dt id=\"time\"><a href=\"#time\"><code>time</code></a></dt>\n<dd>\n<p>Represents the current time within a set of times such as the current time within a timetable.\n</dd>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>Represents the current item within a set.\n</dd>\n<dt id=\"false\"><a href=\"#false\"><code>false</code> (default)</a></dt>\n<dd>\n<p>Does not represent the current item within a set.\n</dd>\n</dl>"
+    },
+    "aria-describedby": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-describedby",
+      "doc": "The global <code>aria-describedby</code> attribute identifies the element (or elements) that describes the element on which the attribute is set.\n<h3>Values</h3>\n<dl>\n<dt id=\"id_reference_list\"><a href=\"#id_reference_list\">ID reference list</a></dt>\n<dd>\n<p>The <code>id</code> or space-separated list of element <code>id</code>s that describe the current element.\n</dd>\n</dl>"
+    },
+    "aria-description": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-description",
+      "doc": "The global <code>aria-description</code> attribute defines a string value that describes or annotates the current element.\n<div class=\"notecard note\">\n<p><strong>Note:</strong>\n<code>aria-description</code> is still in W3C Editor's Draft for ARIA 1.3. For the time being, continue to use <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes/aria-describedby\"><code>aria-describedby</code></a>, which has been supported since ARIA 1.1.\n</div>\n<h3>Values</h3>\n<dl>\n<dt id=\"string\"><a href=\"#string\"><code>&lt;string&gt;</code></a></dt>\n<dd>\n<p>The value is a string, an unconstrained value type, that is intended to be conveyed to the assistive technology user.\n</dd>\n</dl>"
+    },
+    "aria-details": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-details",
+      "doc": "The global <code>aria-details</code> attribute identifies the element (or elements) that provide additional information related to the object.\n<h3>Values</h3>\n<dl>\n<dt id=\"id_reference_list\"><a href=\"#id_reference_list\">ID reference list</a></dt>\n<dd>\n<p>An <code>id</code> or space separated list of ids of elements that provide or link to additional related information.\n</dd>\n</dl>"
+    },
+    "aria-disabled": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-disabled",
+      "doc": "The <code>aria-disabled</code> state indicates that the element is perceivable but disabled, so it is not editable or otherwise operable.\n<h3>Values</h3>\n<dl>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The element is disabled\n</dd>\n<dt id=\"false\"><a href=\"#false\"><code>false</code></a></dt>\n<dd>\n<p>The element is not disabled\n</dd>\n</dl>"
+    },
+    "aria-dropeffect": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-dropeffect",
+      "status": [
+        "Deprecated"
+      ],
+      "doc": "The global <code>aria-dropeffect</code> attribute indicates what functions may be performed when a dragged object is released on the drop target.\n<h3>Values</h3>\nThe value is a space separated list of possible actions. The following are the valid tokens:\n<dl>\n<dt id=\"copy\"><a href=\"#copy\"><code>copy</code></a></dt>\n<dd>\n<p>A duplicate of the source object will be dropped into the target.\n</dd>\n<dt id=\"execute\"><a href=\"#execute\"><code>execute</code></a></dt>\n<dd>\n<p>A function supported by the drop target is executed, using the drag source as an input.\n</dd>\n<dt id=\"link\"><a href=\"#link\"><code>link</code></a></dt>\n<dd>\n<p>A reference or shortcut to the dragged object will be created in the target object.\n</dd>\n<dt id=\"move\"><a href=\"#move\"><code>move</code></a></dt>\n<dd>\n<p>The source object will be removed from its current location and dropped into the target.\n</dd>\n<dt id=\"none\"><a href=\"#none\"><code>none</code> (default)</a></dt>\n<dd>\n<p>No operation can be performed; effectively cancels the drag operation if an attempt is made to drop on this object. Ignored if combined with any other token value; for example, 'none copy' is equivalent to a 'copy' value.\n</dd>\n<dt id=\"popup\"><a href=\"#popup\"><code>popup</code></a></dt>\n<dd>\n<p>There is a popup menu or dialog that allows the user to choose one of the drag operations (copy, move, link, execute) and any other drag functionality, such as cancel.\n</dd>\n</dl>"
+    },
+    "aria-errormessage": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-errormessage",
+      "doc": "The <code>aria-errormessage</code> attribute on an object identifies the element(s) that provides an error message for that object.\n<h3>Values</h3>\n<dl>\n<dt id=\"id_reference_list\"><a href=\"#id_reference_list\">ID reference list</a></dt>\n<dd>\n<p>The <code>id</code> or space-separated list of element <code>id</code>s that contain the error message for the current element.\n</dd>\n</dl>"
+    },
+    "aria-expanded": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-expanded",
+      "doc": "The <code>aria-expanded</code> attribute is set on an element to indicate if a control is expanded or collapsed, and whether or not the controlled elements are displayed or hidden.\n<h3>Values</h3>\n<dl>\n<dt id=\"false\"><a href=\"#false\"><code>false</code></a></dt>\n<dd>\n<p>The grouping element this element owns or controls is collapsed.\n</dd>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The grouping element this element owns or controls is expanded.\n</dd>\n<dt id=\"undefined\"><a href=\"#undefined\"><code>undefined</code> (default)</a></dt>\n<dd>\n<p>The element does not own or control a grouping element that is expandable.\n</dd>\n</dl>"
+    },
+    "aria-flowto": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-flowto",
+      "doc": "The global <code>aria-flowto</code> attribute identifies the next element (or elements) in an alternate reading order of content. This allows assistive technology to override the general default of reading in document source order at the user's discretion.\n<h3>Values</h3>\n<dl>\n<dt id=\"id\"><a href=\"#id\"><code>id</code></a></dt>\n<dd>\n<p>The <code>id</code> of the next element in the alternate reading order.\n</dd>\n<dt id=\"id_2\"><a href=\"#id_2\"><code>id</code> list</a></dt>\n<dd>\n<p>Space separated list of values referencing the <code>id</code> values of elements the user may want to go to next in the alternate reading order of content.\n</dd>\n</dl>"
+    },
+    "aria-grabbed": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-grabbed",
+      "status": [
+        "Deprecated"
+      ],
+      "doc": "The <code>aria-grabbed</code> state indicates an element's \"grabbed\" state in a drag-and-drop operation.\n<h3>Values</h3>\n<dl>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The element has been selected for dragging.\n</dd>\n<dt id=\"false\"><a href=\"#false\"><code>false</code></a></dt>\n<dd>\n<p>The element is not currently selected for dragging, but can be made available for dragging by setting the property to <code>true</code>.\n</dd>\n<dt id=\"undefined\"><a href=\"#undefined\"><code>undefined</code> (default)</a></dt>\n<dd>\n<p>The element does not support being dragged\n</dd>\n</dl>"
+    },
+    "aria-haspopup": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-haspopup",
+      "doc": "The <code>aria-haspopup</code> attribute indicates the availability and type of interactive popup element that can be triggered by the element on which the attribute is set.\n<h3>Values</h3>\n<dl>\n<dt id=\"false\"><a href=\"#false\"><code>false</code> (default)</a></dt>\n<dd>\n<p>The element does not have a popup.\n</dd>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The popup is a menu.\n</dd>\n<dt id=\"menu\"><a href=\"#menu\"><code>menu</code></a></dt>\n<dd>\n<p>The popup is a menu.\n</dd>\n<dt id=\"listbox\"><a href=\"#listbox\"><code>listbox</code></a></dt>\n<dd>\n<p>The popup is a listbox.\n</dd>\n<dt id=\"tree\"><a href=\"#tree\"><code>tree</code></a></dt>\n<dd>\n<p>The popup is a tree.\n</dd>\n<dt id=\"grid\"><a href=\"#grid\"><code>grid</code></a></dt>\n<dd>\n<p>The popup is a grid.\n</dd>\n<dt id=\"dialog\"><a href=\"#dialog\"><code>dialog</code></a></dt>\n<dd>\n<p>The popup is a dialog.\n</dd>\n</dl>"
+    },
+    "aria-hidden": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-hidden",
+      "doc": "The <code>aria-hidden</code> state indicates whether the element is exposed to an accessibility API.\n<h3>Values</h3>\n<dl>\n<dt id=\"false\"><a href=\"#false\"><code>false</code></a></dt>\n<dd>\n<p>The element is exposed to the accessibility API as if it was rendered.\n</dd>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The element is hidden from the accessibility API.\n</dd>\n<dt id=\"undefined\"><a href=\"#undefined\"><code>undefined</code> (default)</a></dt>\n<dd>\n<p>The element's hidden state is determined by the user agent based on whether it is rendered.\n</dd>\n</dl>"
+    },
+    "aria-invalid": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-invalid",
+      "doc": "The <code>aria-invalid</code> state indicates the entered value does not conform to the format expected by the application.\n<h3>Values</h3>\n<dl>\n<dt id=\"grammar\"><a href=\"#grammar\"><code>grammar</code></a></dt>\n<dd>\n<p>A grammatical error was detected.\n</dd>\n<dt id=\"false\"><a href=\"#false\"><code>false</code> (default)</a></dt>\n<dd>\n<p>There are no detected errors in the value.\n</dd>\n<dt id=\"spelling\"><a href=\"#spelling\"><code>spelling</code></a></dt>\n<dd>\n<p>A spelling error was detected.\n</dd>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The value entered by the user has failed validation.\n</dd>\n</dl>\n<p>Any value not in this list will be treated as <code>true</code>."
+    },
+    "aria-keyshortcuts": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-keyshortcuts",
+      "doc": "The global <code>aria-keyshortcuts</code> attribute indicates keyboard shortcuts that an author has implemented to activate or give focus to an element.\n<h3>Values</h3>\n<dl>\n<dt id=\"string\"><a href=\"#string\"><code>&lt;string&gt;</code></a></dt>\n<dd>\n<p>The space-separated list of key combinations that, when pressed, perform the action.\n</dd>\n</dl>"
+    },
+    "aria-label": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-label",
+      "doc": "The <code>aria-label</code> attribute defines a string value that can be used to name an element, as long as the element's role does not <a href=\"#associated_roles\">prohibit naming</a>.\n<h3>Values</h3>\n<dl>\n<dt id=\"string\"><a href=\"#string\"><code>&lt;string&gt;</code></a></dt>\n<dd>\n<p>A string of text that will be the accessible name for the object.\n</dd>\n</dl>"
+    },
+    "aria-labelledby": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-labelledby",
+      "doc": "The <code>aria-labelledby</code> attribute identifies the element (or elements) that labels the element it is applied to.\n<h3>Values</h3>\n<dl>\n<dt id=\"id_reference_list\"><a href=\"#id_reference_list\">ID reference list</a></dt>\n<dd>\n<p>Space separated list of one or more ID values referencing the elements that label the current element.\n</dd>\n</dl>"
+    },
+    "aria-level": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-level",
+      "doc": "The <code>aria-level</code> attribute defines the hierarchical level of an element within a structure.\n<h3>Values</h3>\n<dl>\n<dt id=\"integer\"><a href=\"#integer\"><code>&lt;integer&gt;</code></a></dt>\n<dd>\n<p>An integer greater than or equal to 1\n</dd>\n</dl>"
+    },
+    "aria-live": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-live",
+      "doc": "The global <code>aria-live</code> attribute indicates that an element will be updated, and describes the types of updates the user agents, assistive technologies, and user can expect from the live region.\n<h3>Values</h3>\n<dl>\n<dt id=\"assertive\"><a href=\"#assertive\"><code>assertive</code></a></dt>\n<dd>\n<p>Indicates that updates to the region have the highest priority and should be presented to the user immediately.\n</dd>\n<dt id=\"off\"><a href=\"#off\"><code>off</code> (default)</a></dt>\n<dd>\n<p>Indicates that updates to the region should <strong>not</strong> be presented to the user unless the user is currently focused on that region.\n</dd>\n<dt id=\"polite\"><a href=\"#polite\"><code>polite</code></a></dt>\n<dd>\n<p>Indicates that updates to the region should be presented at the next graceful opportunity, such as at the end of speaking the current sentence or when the user pauses typing.\n</dd>\n</dl>"
+    },
+    "aria-modal": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-modal",
+      "doc": "The <code>aria-modal</code> attribute indicates whether an element is modal when displayed.\n<h3>Values</h3>\n<dl>\n<dt id=\"false\"><a href=\"#false\"><code>false</code> (default)</a></dt>\n<dd>\n<p>Element is not modal.\n</dd>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>Element is modal.\n</dd>\n</dl>"
+    },
+    "aria-multiline": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-multiline",
+      "doc": "The <code>aria-multiline</code> attribute indicates whether a <code>textbox</code> accepts multiple lines of input or only a single line.\n<h3>Values</h3>\n<dl>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The text box accepts multiple lines of input.\n</dd>\n<dt id=\"false\"><a href=\"#false\"><code>false</code></a></dt>\n<dd>\n<p>The text box only accepts a single line of input.\n</dd>\n</dl>"
+    },
+    "aria-multiselectable": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-multiselectable",
+      "doc": "The <code>aria-multiselectable</code> attribute indicates that the user may select more than one item from the current selectable descendants.\n<h3>Values</h3>\n<dl>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>More than one item in the widget may be selected at a time\n</dd>\n<dt id=\"false\"><a href=\"#false\"><code>false</code></a></dt>\n<dd>\n<p>Only one item can be selected\n</dd>\n</dl>"
+    },
+    "aria-orientation": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-orientation",
+      "doc": "The <code>aria-orientation</code> attribute indicates whether the element's orientation is horizontal, vertical, or unknown/ambiguous.\n<h3>Values</h3>\n<dl>\n<dt id=\"horizontal\"><a href=\"#horizontal\"><code>horizontal</code></a></dt>\n<dd>\n<p>The element is oriented horizontally.\n</dd>\n<dt id=\"undefined\"><a href=\"#undefined\"><code>undefined</code> (default)</a></dt>\n<dd>\n<p>The element's orientation is unknown/ambiguous.\n</dd>\n<dt id=\"vertical\"><a href=\"#vertical\"><code>vertical</code></a></dt>\n<dd>\n<p>The element is oriented vertically.\n</dd>\n</dl>"
+    },
+    "aria-owns": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-owns",
+      "doc": "The <code>aria-owns</code> attribute identifies an element (or elements) in order to define a visual, functional, or contextual relationship between a parent and its child elements when the DOM hierarchy cannot be used to represent the relationship.\n<h3>Values</h3>\n<dl>\n<dt id=\"id\"><a href=\"#id\"><code>id</code> list</a></dt>\n<dd>\n<p>Space separated list of one or more ID values referencing the elements being owned by the current element\n</dd>\n</dl>"
+    },
+    "aria-placeholder": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-placeholder",
+      "doc": "The <code>aria-placeholder</code> attribute defines a short hint (a word or short phrase) intended to help the user with data entry when a form control has no value. The hint can be a sample value or a brief description of the expected format.\n<h3>Values</h3>\n<dl>\n<dt id=\"string\"><a href=\"#string\"><code>&lt;string&gt;</code></a></dt>\n<dd>\n<p>The word or short phrase to display in a control when the control has no value.\n</dd>\n</dl>"
+    },
+    "aria-posinset": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-posinset",
+      "doc": "The <code>aria-posinset</code> attribute defines an element's number or position in the current set of listitems or treeitems when not all items are present in the DOM.\n<h3>Values</h3>\n<dl>\n<dt id=\"integer\"><a href=\"#integer\"><code>&lt;integer&gt;</code></a></dt>\n<dd>\n<p>Integer greater than or equal to 1, and less than or equal to the value of <code>aria-setsize</code>.\n</dd>\n</dl>"
+    },
+    "aria-pressed": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-pressed",
+      "doc": "The <code>aria-pressed</code> attribute indicates the current \"pressed\" state of a toggle button.\n<h3>Values</h3>\n<dl>\n<dt id=\"false\"><a href=\"#false\"><code>false</code></a></dt>\n<dd>\n<p>The button supports being pressed but is not currently pressed.\n</dd>\n<dt id=\"mixed\"><a href=\"#mixed\"><code>mixed</code></a></dt>\n<dd>\n<p>Indicates a mixed mode value for a tri-state toggle button.\n</dd>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The button is pressed.\n</dd>\n<dt id=\"undefined\"><a href=\"#undefined\"><code>undefined</code> (default)</a></dt>\n<dd>\n<p>The element does not support being pressed.\n</dd>\n</dl>"
+    },
+    "aria-readonly": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-readonly",
+      "doc": "The <code>aria-readonly</code> attribute indicates that the element is not editable, but is otherwise operable.\n<h3>Values</h3>\n<dl>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The element is readonly.\n</dd>\n<dt id=\"false\"><a href=\"#false\"><code>false</code> (default)</a></dt>\n<dd>\n<p>The element is not readonly.\n</dd>\n</dl>"
+    },
+    "aria-relevant": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-relevant",
+      "doc": "Used in ARIA live regions, the global <code>aria-relevant</code> attribute indicates what notifications the user agent will trigger when the <a href=\"$MDN_URL$/Glossary/Accessibility_tree\">accessibility tree</a> within a live region is modified.\n<h3>Values</h3>\n<dl>\n<dt id=\"additions\"><a href=\"#additions\"><code>additions</code></a></dt>\n<dd>\n<p>Element nodes are added to the accessibility tree within the live region.\n</dd>\n<dt id=\"all\"><a href=\"#all\"><code>all</code></a></dt>\n<dd>\n<p>Shorthand for <code>additions removals text</code>.\n</dd>\n<dt id=\"removals\"><a href=\"#removals\"><code>removals</code></a></dt>\n<dd>\n<p>Text content, a text alternative, or an element node within the live region is removed from the accessibility tree.\n</dd>\n<dt id=\"text\"><a href=\"#text\"><code>text</code></a></dt>\n<dd>\n<p>Text content or a text alternative is added to any descendant in the accessibility tree of the live region.\n</dd>\n</dl>"
+    },
+    "aria-required": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-required",
+      "doc": "The <code>aria-required</code> attribute indicates that user input is required on the element before a form may be submitted.\n<h3>Values</h3>\n<dl>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The element requires a value or must be checked for the form to be submittable.\n</dd>\n<dt id=\"false\"><a href=\"#false\"><code>false</code></a></dt>\n<dd>\n<p>The element is not required.\n</dd>\n</dl>"
+    },
+    "aria-roledescription": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-roledescription",
+      "doc": "The <code>aria-roledescription</code> attribute defines a human-readable, author-localized description for the role of an element.\n<h3>Values</h3>\n<dl>\n<dt id=\"string\"><a href=\"#string\"><code>&lt;string&gt;</code></a></dt>\n<dd>\n<p>A non-empty string, an unconstrained value type, containing more than just white space.\n</dd>\n</dl>"
+    },
+    "aria-rowcount": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-rowcount",
+      "doc": "The <code>aria-rowcount</code> attribute defines the total number of rows in a table, grid, or treegrid.\n<h3>Values</h3>\n<dl>\n<dt id=\"integer\"><a href=\"#integer\"><code>&lt;integer&gt;</code></a></dt>\n<dd>\n<p>The number of rows in the full table or <code>-1</code> is the table size is not known.\n</dd>\n</dl>"
+    },
+    "aria-rowindex": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-rowindex",
+      "doc": "The <code>aria-rowindex</code> attribute defines an element's position with respect to the total number of rows within a table, grid, or treegrid.\n<h3>Values</h3>\n<dl>\n<dt id=\"integer\"><a href=\"#integer\"><code>&lt;integer&gt;</code></a></dt>\n<dd>\n<p>An integer greater than or equal to 1, greater than the <code>aria-rowindex</code> of the previous row, if any, and less than or equal to the value of <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes/aria-rowcount\"><code>aria-rowcount</code></a>.\n</dd>\n</dl>"
+    },
+    "aria-rowindextext": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-rowindextext",
+      "doc": "The <code>aria-rowindextext</code> attribute defines a human-readable text alternative of <code>aria-rowindex</code>.\n<h3>Values</h3>\n<ul>\n<li><code>&lt;string&gt;</code>\n<ul>\n<li>The human-readable text alternative of the numeric <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes/aria-rowindex\"><code>aria-rowindex</code></a></li>\n</ul>\n</li>\n</ul>"
+    },
+    "aria-rowspan": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-rowspan",
+      "doc": "The <code>aria-rowspan</code> attribute defines the number of rows spanned by a cell or gridcell within a table, grid, or treegrid.\n<h3>Values</h3>\n<dl>\n<dt id=\"integer\"><a href=\"#integer\"><code>&lt;integer&gt;</code></a></dt>\n<dd>\n<p>An integer greater than or equal to <code>0</code> and less than would cause a cell to overlap the next cell in the same column.\n</dd>\n</dl>"
+    },
+    "aria-selected": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-selected",
+      "doc": "The <code>aria-selected</code> attribute indicates the current \"selected\" state of various widgets.\n<h3>Values</h3>\n<dl>\n<dt id=\"true\"><a href=\"#true\"><code>true</code></a></dt>\n<dd>\n<p>The selectable element is selected.\n</dd>\n<dt id=\"false\"><a href=\"#false\"><code>false</code></a></dt>\n<dd>\n<p>The selectable element is not selected. Implicit default for <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Roles/tab_role\"><code>tab</code></a>.\n</dd>\n<dt id=\"undefined\"><a href=\"#undefined\"><code>undefined</code> (default)</a></dt>\n<dd>\n<p>The element is not selectable.\n</dd>\n</dl>"
+    },
+    "aria-setsize": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-setsize",
+      "doc": "The <code>aria-setsize</code> attribute defines the number of items in the current set of listitems or treeitems when not all items in the set are present in the DOM.\n<h3>Values</h3>\n<dl>\n<dt id=\"integer\"><a href=\"#integer\"><code>&lt;integer&gt;</code></a></dt>\n<dd>\n<p>The number of items in the full set or <code>-1</code> is the set size is unknown.\n</dd>\n</dl>"
+    },
+    "aria-sort": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-sort",
+      "doc": "The <code>aria-sort</code> attribute indicates if items in a table or grid are sorted in ascending or descending order.\n<h3>Values</h3>\n<dl>\n<dt id=\"ascending\"><a href=\"#ascending\"><code>ascending</code></a></dt>\n<dd>\n<p>Items are sorted in ascending order by this column.\n</dd>\n<dt id=\"descending\"><a href=\"#descending\"><code>descending</code></a></dt>\n<dd>\n<p>Items are sorted in descending order by this column.\n</dd>\n<dt id=\"none\"><a href=\"#none\"><code>none</code> (default)</a></dt>\n<dd>\n<p>There is no defined sort applied to the column.\n</dd>\n<dt id=\"other\"><a href=\"#other\"><code>other</code></a></dt>\n<dd>\n<p>A sorting algorithm other than ascending or descending has been applied.\n</dd>\n</dl>"
+    },
+    "aria-valuemax": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-valuemax",
+      "doc": "The <code>aria-valuemax</code> attribute defines the maximum allowed value for a range widget.\n<h3>Values</h3>\n<dl>\n<dt id=\"number\"><a href=\"#number\"><code>&lt;number&gt;</code></a></dt>\n<dd>\n<p>An integer or decimal number that is greater than the minimum value.\n</dd>\n</dl>"
+    },
+    "aria-valuemin": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-valuemin",
+      "doc": "The <code>aria-valuemin</code> attribute defines the minimum allowed value for a range widget.\n<h3>Values</h3>\n<dl>\n<dt id=\"number\"><a href=\"#number\"><code>&lt;number&gt;</code></a></dt>\n<dd>\n<p>A decimal number, below the maximum value.\n</dd>\n</dl>"
+    },
+    "aria-valuenow": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-valuenow",
+      "doc": "The <code>aria-valuenow</code> attribute defines the current value for a <code>range</code> widget.\n<h3>Values</h3>\n<dl>\n<dt id=\"number\"><a href=\"#number\"><code>&lt;number&gt;</code></a></dt>\n<dd>\n<p>A decimal number, between the minimum and maximum values.\n</dd>\n</dl>"
+    },
+    "aria-valuetext": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/attributes/aria-valuetext",
+      "doc": "The <code>aria-valuetext</code> attribute defines the human-readable text alternative of <code>aria-valuenow</code> for a range widget.\n<h3>Values</h3>\n<dl>\n<dt id=\"string\"><a href=\"#string\"><code>&lt;string&gt;</code></a></dt>\n<dd>\n<p>A human-readable text alternative of the <code>aria-valuenow</code> value.\n</dd>\n</dl>"
+    },
+    "role": {
+      "url": "$MDN_URL$/web/accessibility/aria/reference/roles",
+      "doc": "ARIA roles provide semantic meaning to content, allowing screen readers and other tools to present and support interaction with an object in a way that is consistent with user expectations of that type of object. <abbr>ARIA</abbr> roles can be used to describe elements that don't natively exist in HTML or exist but don't yet have full browser support.\n<p>By default, many semantic elements in HTML have a role; for example, <code>&lt;input type=\"radio\"&gt;</code> has the \"radio\" role. Non-semantic elements in HTML do not have a role; <code>&lt;div&gt;</code> and <code>&lt;span&gt;</code> without added semantics return <code>null</code>. The <code>role</code> attribute can provide semantics.\n<p>ARIA roles are added to HTML elements using <code>role=\"role type\"</code>, where <em>role type</em> is the name of a role in the ARIA specification. Some roles require the inclusion of associated ARIA states or properties; others are only valid in association with other roles.\n<p>For example, <code>&lt;ul role=\"tabpanel\"&gt;</code> will be announced as a 'tab panel' by screen readers. However, if the tab panel doesn't have nested tabs, the element with the tabpanel role is not in fact a tab panel and accessibility has actually been negatively impacted.\n<p>The <a href=\"$MDN_URL$/Web/Accessibility/ARIA/Reference/Attributes\">ARIA states and properties</a> associated with each role are included in the role's pages, with each attribute also having a dedicated page."
     }
   },
   "tags": {
