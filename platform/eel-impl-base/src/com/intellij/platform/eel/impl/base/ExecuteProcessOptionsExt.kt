@@ -4,13 +4,11 @@ package com.intellij.platform.eel.impl.base
 import com.intellij.platform.eel.EelExecApi
 import com.intellij.platform.eel.EelExecWindowsApi
 import com.intellij.platform.eel.EelProcess
+import com.intellij.platform.eel.SafeDeferred
 import com.intellij.platform.util.annotations.VisibleToClasses
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import org.jetbrains.annotations.ApiStatus
 import java.util.logging.Logger
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * If [scope] is set, bind [process] to it, so it gets killed as soon as the scope finishes.
@@ -35,8 +33,7 @@ fun EelExecApi.ExecuteProcessOptions.bindProcessToScopeIfSet(
         try {
           process.exitCode.await()
         }
-        catch (@Suppress("IncorrectCancellationExceptionHandling") _: CancellationException) {
-          currentCoroutineContext().ensureActive()
+        catch (_: SafeDeferred.CancelledDeferred) {
           // Ignore if something destroyed the scope of the process.
         }
       },
