@@ -26,11 +26,14 @@ internal class ShMarkdownRunner : MarkdownCodeFenceRunner {
   override fun hasRunConfiguration(): Boolean = true
 
   override fun modifyRunConfiguration(command: String, project: Project, context: MarkdownRunnerContext) {
-    val fenceLanguage = context.fenceLanguage?.let(CodeFenceLanguageGuesser::languageOf)
-    context.withWorkingDirectory(project) { directory ->
-      project.service<ShMarkdownRunConfigurations>().edit(
-        command, toTerminalWorkingDirectory(project, directory), configurationName(context.sourceFileUrl, fenceLanguage), ShCommandShell.of(fenceLanguage),
-      )
+    runMarkdownCommandIfTrusted(project) {
+      val fenceLanguage = context.fenceLanguage?.let(CodeFenceLanguageGuesser::languageOf)
+      context.withWorkingDirectory(project) { directory ->
+        project.service<ShMarkdownRunConfigurations>().edit(
+          command, toTerminalWorkingDirectory(project, directory), configurationName(context.sourceFileUrl, fenceLanguage), ShCommandShell.of(fenceLanguage),
+        )
+      }
+      true
     }
   }
 

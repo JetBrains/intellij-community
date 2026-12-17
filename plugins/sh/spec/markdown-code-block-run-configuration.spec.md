@@ -44,6 +44,8 @@ In the design, a `bash` block in `README.md` runs as the temporary configuration
   [@test] ../../markdown/test/src/org/intellij/plugins/markdown/extensions/MarkdownCommandRunnerLineMarkersTest.kt (`block run marker is shown for shell code fence`; `PowerShell block reaches the frontend intact without the language plugin`; `unsupported fences have no block marker without a runner`)
 - The project must be trusted. In an untrusted project, the IDE asks the user before the run. When the user does not trust the project, the block does not run, and the project stays untrusted.
   [@test] ../../markdown/test/src/org/intellij/plugins/markdown/extensions/MarkdownCommandRunnerLineMarkersTest.kt (`a shell block in an untrusted project asks for trust before the run, and a refusal keeps the project untrusted`)
+- **Modify Run Configuration** follows the same trust rule. In an untrusted project, the IDE asks the user before it opens the dialog. When the user does not trust the project, the IDE opens no dialog and adds no configuration.
+  [@test] ../../markdown/test/src/org/intellij/plugins/markdown/extensions/MarkdownCommandRunnerLineMarkersTest.kt (`Modify Run Configuration of a shell block in an untrusted project asks for trust, and a refusal sends no request`)
 - The run must have a working directory. See [Working Directory](#working-directory).
 - An existing terminal tab must report the directory where the shell starts the command. Without it, the block runs, and the IDE creates no configuration.
   [@test] ../terminal/frontend/tests/com/intellij/sh/terminal/frontend/ShFrontendTerminalRunnerTest.kt (`a reused terminal reports no directory for a command block without a directory`)
@@ -156,6 +158,7 @@ When the user runs the configuration from the run configuration list, the IDE us
 ## Modify Run Configuration Dialog
 
 **Modify Run Configuration** is in the gutter menus of the block.
+In an untrusted project, it asks for trust first. See [Eligibility](#eligibility).
 It finds the working directory first, as [Working Directory](#working-directory) states. Then it looks for a matching configuration.
 The dialog opens a matching configuration with its current settings.
 If no configuration matches, the dialog opens a new one with the command, the name, the shell, and the working directory.

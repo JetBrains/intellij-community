@@ -45,6 +45,7 @@ import com.intellij.platform.rpc.lite.RemoteApiProvider
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TrustedProjectsTestUtil
@@ -87,6 +88,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.awt.Point
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
+import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.SwingUtilities
@@ -225,6 +227,65 @@ class MarkdownCommandRunnerLineMarkersTest {
       assertFalse(TrustedProjects.isProjectTrusted(project))
     }
     finally {
+      TrustedProjects.setProjectTrusted(project, true)
+      Disposer.dispose(trustCheck)
+      TestDialogManager.setTestDialog(previousDialog)
+    }
+  }
+
+  /**
+   * The test runtime has no backend API of the Shell Script configurations, so each request of the runner ends in a warning.
+   * The runner sends its requests in order. So when the request of the trusted call fails, a request of the refused call would have failed before it.
+   */
+  @Test
+  fun `Modify Run Configuration of a shell block in an untrusted project asks for trust, and a refusal sends no request`(): Unit = timeoutRunBlocking(timeout = 60.seconds) {
+    val shellLanguage = CodeFenceLanguageGuesser.guessLanguageForExecution("bash")
+    val shellRunner = registeredRunners.first { it.isApplicable(shellLanguage) }
+    val project = myFixture.project
+    val file = myFixture.file.virtualFile
+    val directory = file.parent.path
+    val context = MarkdownRunnerContext(
+      sourceFileUrl = file.url,
+      showTargetChooser = false,
+      component = JPanel(),
+      x = 0,
+      y = 0,
+      workingDirectoryPaths = MarkdownCommandWorkingDirectoryPaths(directory, directory, "/foo"),
+      fenceLanguage = "bash",
+    )
+    val failedRequests = AtomicInteger()
+    val trustedRequestFailed = CompletableDeferred<Unit>()
+    val token = LoggedErrorProcessor.executeWith(object : LoggedErrorProcessor() {
+      override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+        if (message.startsWith("Cannot add or edit the run configuration of a Markdown code block")) {
+          failedRequests.incrementAndGet()
+          trustedRequestFailed.complete(Unit)
+        }
+        return true
+      }
+    })
+    val dialogMessage = CompletableDeferred<String>()
+    val trustCheck = Disposer.newDisposable(disposable, "trust check")
+    TrustedProjectsTestUtil.enableTrustedProjectsCheck(trustCheck)
+    val previousDialog = TestDialogManager.setTestDialog(TestDialog { message ->
+      dialogMessage.complete(message)
+      Messages.NO
+    })
+    TrustedProjects.setProjectTrusted(project, false)
+    try {
+      withContext(Dispatchers.EDT) { shellRunner.modifyRunConfiguration("pwd", project, context) }
+
+      assertEquals(MarkdownBundle.message("markdown.untrusted.project.dialog.text"), dialogMessage.await())
+      withContext(Dispatchers.EDT) {}
+      assertFalse(TrustedProjects.isProjectTrusted(project))
+
+      TrustedProjects.setProjectTrusted(project, true)
+      withContext(Dispatchers.EDT) { shellRunner.modifyRunConfiguration("pwd", project, context) }
+      trustedRequestFailed.await()
+      assertEquals(1, failedRequests.get())
+    }
+    finally {
+      token.finish()
       TrustedProjects.setProjectTrusted(project, true)
       Disposer.dispose(trustCheck)
       TestDialogManager.setTestDialog(previousDialog)
