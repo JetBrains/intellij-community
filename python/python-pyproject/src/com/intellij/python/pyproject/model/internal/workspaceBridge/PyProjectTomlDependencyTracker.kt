@@ -4,11 +4,12 @@ package com.intellij.python.pyproject.model.internal.workspaceBridge
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.platform.backend.workspace.WorkspaceModelChangeListener
 import com.intellij.platform.backend.workspace.WorkspaceModelTopics
 import com.intellij.platform.workspace.storage.VersionedStorageChange
-import com.intellij.util.asDisposable
+import com.intellij.util.disposeOnCompletion
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -18,13 +19,15 @@ import kotlinx.coroutines.CoroutineScope
 @Service(Service.Level.PROJECT)
 internal class PyProjectTomlDependencyTracker(project: Project, scope: CoroutineScope) : SimpleModificationTracker() {
   init {
-    project.messageBus.connect(scope.asDisposable()).subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
+    val connectionDisposable = Disposer.newDisposable("PyProjectTomlDependencyTracker")
+    project.messageBus.connect(connectionDisposable).subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
       override fun changed(event: VersionedStorageChange) {
         if (event.getChanges(PyProjectTomlWorkspaceEntity::class.java).any { it.oldEntity?.dependencies != it.newEntity?.dependencies }) {
           incModificationCount()
         }
       }
     })
+    connectionDisposable.disposeOnCompletion(scope)
   }
 
   companion object {
