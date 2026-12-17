@@ -36,8 +36,8 @@ import java.io.IOException
 import java.lang.management.ThreadInfo
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.Collections
 import java.util.LinkedList
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.name
 
 private val FREEZE_NOTIFIER_EP: ExtensionPointName<FreezeNotifier> = ExtensionPointName("com.intellij.diagnostic.freezeNotifier")
@@ -46,10 +46,8 @@ private val LOG = fileLogger()
 
 @Suppress("UseOptimizedEelFunctions")
 internal class IdeaFreezeReporter : FreezeListener {
-  private var dumpTask: IdeaFreezeSamplingTask? = null
-  private var freezeTelemetry: FreezeReporterTelemetry? = null
-  private val currentDumps = Collections.synchronizedList(ArrayList<ThreadDump>())
-  private var stacktraceCommonPart: List<StackTraceElement>? = null
+  /** Freezes may overlap, so each one keeps its own sampler, dumps, and telemetry. */
+  private val freezes = ConcurrentHashMap<FreezeSession, FreezeReportState>()
 
   @Volatile
   private var appClosing = false
@@ -108,68 +106,66 @@ internal class IdeaFreezeReporter : FreezeListener {
       return
     }
 
-    val previousDumpTask = dumpTask
-    if (previousDumpTask != null) {
-      previousDumpTask.stop()
-      freezeTelemetry?.finishNotSent(FreezeNotSentReason.INTERRUPTED_BY_NEW_FREEZE)
-      dumpTask = null
-      freezeTelemetry = null
-    }
-
-    reset()
-
     val maxDumpDuration = FreezeReporterRegistry.maxDumpDurationMs()
     if (maxDumpDuration <= 0) {
       telemetry.finishNotSent(FreezeNotSentReason.SAMPLING_DISABLED)
       return
     }
 
-    freezeTelemetry = telemetry
-    dumpTask = IdeaFreezeSamplingTask(freeze.reportDir, maxDumpDuration, coroutineScope)
+    evictOldestFreezes()
+    freezes[freeze] = FreezeReportState(IdeaFreezeSamplingTask(freeze.reportDir, maxDumpDuration, coroutineScope), telemetry)
+  }
+
+  /** A freeze that never finishes must not keep its state forever. */
+  private fun evictOldestFreezes() {
+    while (freezes.size >= MAX_TRACKED_FREEZES) {
+      val oldest = freezes.keys.minByOrNull { it.id } ?: return
+      val state = freezes.remove(oldest) ?: continue
+      LOG.warn("Dropping the report of $oldest: too many unrecorded freezes")
+      state.sampler.stop()
+      state.telemetry.finishNotSent(FreezeNotSentReason.INTERRUPTED_BY_NEW_FREEZE)
+    }
   }
 
   @Suppress("BlockingMethodInNonBlockingContext")
   override suspend fun dumpedThreads(freeze: FreezeSession, toFile: Path, dump: ThreadDump) {
-    val dumpTask = dumpTask ?: return
-
-    currentDumps.add(dump)
-    val edtStack = dump.edtStackTrace
-    if (edtStack != null) {
-      stacktraceCommonPart = if (stacktraceCommonPart == null) {
-        @Suppress("ReplaceJavaStaticMethodWithKotlinAnalog")
-        java.util.List.of(*edtStack)
-      }
-      else {
-        getStacktraceCommonPart(stacktraceCommonPart!!, edtStack)
-      }
-    }
+    val state = freezes[freeze] ?: return
     val dir = toFile.parent
     val performanceWatcher = PerformanceWatcher.getInstance()
-    val duration = dumpTask.totalTime + performanceWatcher.unresponsiveInterval
-    val event = createEvent(dumpTask, duration, attachments = emptyList(), dir, performanceWatcher, finished = false) ?: return
-    try {
-      Files.createDirectories(dir)
-      Files.writeString(dir.resolve(MESSAGE_FILE_NAME), event.message)
-      // Store only the common stacktrace as plain text (avoid unsafe Java binary (de)serialization of the throwable).
-      Files.writeString(dir.resolve(THROWABLE_FILE_NAME), serializeStackTrace(event.throwable.stackTrace))
-      saveAppInfo(dir.resolve(APP_INFO_FILE_NAME), false)
-    }
-    catch (e: IOException) {
-      LOG.infoWithDebug("Error on dumping threads", e)
+    synchronized(state) {
+      state.addDump(dump)
+      if (state.finished) {
+        // the unfinished-freeze files are only for a freeze that kills the IDE; the freeze end has deleted them
+        return
+      }
+
+      val duration = state.sampler.totalTime + performanceWatcher.unresponsiveInterval
+      val event = createEvent(state, duration, attachments = emptyList(), dir, performanceWatcher, finished = false) ?: return
+      try {
+        Files.createDirectories(dir)
+        Files.writeString(dir.resolve(MESSAGE_FILE_NAME), event.message)
+        // Store only the common stacktrace as plain text (avoid unsafe Java binary (de)serialization of the throwable).
+        Files.writeString(dir.resolve(THROWABLE_FILE_NAME), serializeStackTrace(event.throwable.stackTrace))
+        saveAppInfo(dir.resolve(APP_INFO_FILE_NAME), false)
+      }
+      catch (e: IOException) {
+        LOG.infoWithDebug("Error on dumping threads", e)
+      }
     }
   }
 
   override suspend fun uiFreezeFinished(freeze: FreezeSession, durationMs: Long) {
-    (dumpTask ?: return).stop()
-    cleanup(freeze.reportDir)
+    val state = freezes[freeze] ?: return
+    state.sampler.stop()
+    synchronized(state) {
+      state.finished = true
+      cleanup(freeze.reportDir)
+    }
   }
 
   override suspend fun uiFreezeRecorded(freeze: FreezeSession, durationMs: Long, reportDir: Path?) {
-    val dumpTask = dumpTask
-    if (dumpTask == null) {
-      return
-    }
-    val telemetry = freezeTelemetry ?: return
+    val state = freezes.remove(freeze) ?: return
+    val telemetry = state.telemetry
 
     try {
       if (!FreezeReporterRegistry.isReporterEnabled()) {
@@ -185,14 +181,14 @@ internal class IdeaFreezeReporter : FreezeListener {
         return
       }
 
-      if (stacktraceCommonPart.isNullOrEmpty()) {
+      if (state.commonStack.isNullOrEmpty()) {
         LOG.debug("Ignoring freeze, no common stack found in dumps")
         telemetry.finishNotSent(FreezeNotSentReason.NO_COMMON_STACK, durationMs)
         return
       }
 
-      val dumps = ArrayList(currentDumps) // defensive copy
-      if (!dumpTask.isValid() || dumps.size < MIN_DUMPS_COUNT_FOR_ANALYSIS) {
+      val dumps = state.dumpsSnapshot()
+      if (!state.sampler.isValid() || dumps.size < MIN_DUMPS_COUNT_FOR_ANALYSIS) {
         LOG.debug("Ignoring freeze, not enough dumps collected")
         telemetry.finishNotSent(FreezeNotSentReason.NOT_ENOUGH_DUMPS, durationMs)
         return
@@ -204,7 +200,7 @@ internal class IdeaFreezeReporter : FreezeListener {
         EP_NAME.forEachExtensionSafe { attachments.addAll(it.getAttachments(reportDir)) }
       }
 
-      val loggingEvent = createEvent(dumpTask, durationMs, attachments, reportDir, PerformanceWatcher.getInstance(), finished = true)
+      val loggingEvent = createEvent(state, durationMs, attachments, reportDir, PerformanceWatcher.getInstance(), finished = true)
       if (loggingEvent != null) {
         processDumps(dumps, loggingEvent, durationMs, telemetry)
       }
@@ -215,11 +211,6 @@ internal class IdeaFreezeReporter : FreezeListener {
     catch (e: Throwable) {
       telemetry.finishNotSent(FreezeNotSentReason.PROCESSING_FAILED, durationMs)
       throw e
-    }
-    finally {
-      this.dumpTask = null
-      freezeTelemetry = null
-      reset()
     }
   }
 
@@ -287,21 +278,17 @@ internal class IdeaFreezeReporter : FreezeListener {
    *
    * So the reports shorter than one second shall not be sent.
    */
-  private fun reset() {
-    currentDumps.clear()
-    stacktraceCommonPart = null
-  }
-
   private fun createEvent(
-    dumpTask: IdeaFreezeSamplingTask,
+    state: FreezeReportState,
     duration: Long,
     attachments: List<Attachment>,
     reportDir: Path?,
     performanceWatcher: PerformanceWatcher,
     finished: Boolean,
   ): LogMessage? {
+    val dumpTask = state.sampler
     if (!dumpTask.isValid()) return null
-    val causeThreads = dumpTask.causeThreads.toList()
+    val causeThreads = dumpTask.causeThreadsSnapshot()
     if (causeThreads.isEmpty()) return null
     val jitProblem = performanceWatcher.jitProblem
     val allInEdt = causeThreads.all { ThreadDumper.isEDT(it) }
@@ -313,7 +300,7 @@ internal class IdeaFreezeReporter : FreezeListener {
 
     // fallback to simple EDT common
     if (commonStack.isNullOrEmpty()) {
-      commonStack = stacktraceCommonPart
+      commonStack = state.commonStack
     }
     else {
       nonEdtCause = !ThreadDumper.isEDT(commonStackNode!!.threadInfo!!)
@@ -490,6 +477,9 @@ internal const val APP_INFO_FILE_NAME: String = ".appinfo"
 private const val COMMON_SUB_STACK_WEIGHT = 0.25
 private const val MAX_SCATTERED_DUMPS_COUNT = 10
 private const val MIN_DUMPS_COUNT_FOR_ANALYSIS = 2
+
+// a freeze that started earlier and is still unrecorded is dropped when this many are tracked
+private const val MAX_TRACKED_FREEZES = 4
 
 /**
  * Set DEBUG = true to enable freeze-detection regardless of other settings.
@@ -701,10 +691,36 @@ private fun countClassLoading(causeThreads: List<ThreadInfo>): Int =
 private fun isClassLoading(stackTraceElement: StackTraceElement): Boolean =
   "loadClass" == stackTraceElement.methodName && "java.lang.ClassLoader" == stackTraceElement.className
 
+/** The report data of one freeze. Guard the dump list and the [finished] flag with the instance monitor. */
+private class FreezeReportState(@JvmField val sampler: IdeaFreezeSamplingTask, @JvmField val telemetry: FreezeReporterTelemetry) {
+  private val dumps = ArrayList<ThreadDump>()
+
+  @Volatile
+  var commonStack: List<StackTraceElement>? = null
+    private set
+
+  /** Set at the freeze end. A later dump still joins the report but no longer writes the unfinished-freeze files. */
+  var finished: Boolean = false
+
+  fun addDump(dump: ThreadDump) {
+    synchronized(this) {
+      dumps.add(dump)
+      val edtStack = dump.edtStackTrace ?: return
+      val current = commonStack
+      @Suppress("ReplaceJavaStaticMethodWithKotlinAnalog")
+      commonStack = if (current == null) java.util.List.of(*edtStack) else getStacktraceCommonPart(current, edtStack)
+    }
+  }
+
+  fun dumpsSnapshot(): ArrayList<ThreadDump> = synchronized(this) { ArrayList(dumps) }
+}
+
 private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, coroutineScope: CoroutineScope) :
   SamplingTask(dumpInterval = 100, maxDurationMs = maxDurationMs, coroutineScope = coroutineScope) {
 
-  val causeThreads = ArrayList<ThreadInfo>()
+  private val causeThreads = ArrayList<ThreadInfo>()
+
+  @Volatile
   var sampleCount: Int = 0
     private set
 
@@ -717,11 +733,15 @@ private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, co
   }
 
   override suspend fun processDumpedThreads(infos: Array<ThreadInfo>) {
-    sampleCount++
-    getCauseThread(infos)?.let {
-      causeThreads.add(it)
+    val causeThread = getCauseThread(infos)
+    synchronized(causeThreads) {
+      causeThread?.let { causeThreads.add(it) }
+      sampleCount++
     }
   }
+
+  /** The sampling coroutine appends while a dump or the freeze end reads. */
+  fun causeThreadsSnapshot(): List<ThreadInfo> = synchronized(causeThreads) { causeThreads.toList() }
 
   override fun stop() {
     super.stop()
