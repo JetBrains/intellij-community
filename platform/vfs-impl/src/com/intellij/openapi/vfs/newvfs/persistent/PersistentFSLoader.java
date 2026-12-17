@@ -180,7 +180,8 @@ public final class PersistentFSLoader {
       executorService.async(() -> createAttributesStorage(attributesFile));
     CompletableFuture<VFSContentStorage> contentsStorageFuture =
       executorService.async(() -> createContentStorage(contentsFile));
-    CompletableFuture<PersistentFSRecordsStorage> recordsStorageFuture = executorService.async(() -> createRecordsStorage(recordsFile));
+    CompletableFuture<PersistentFSRecordsStorage> recordsStorageFuture =
+      executorService.async(() -> createRecordsStorage(recordsFile));
 
     //TODO RC: if !REUSE_DELETED_FILE_IDS -> check recordsStorage.maxAllocatedID() -> rebuild VFS if maxID >~ MAX_INT/2
     if (FSRecordsImpl.REUSE_DELETED_FILE_IDS) {
@@ -552,9 +553,7 @@ public final class PersistentFSLoader {
   public @NotNull PersistentFSRecordsStorage createRecordsStorage(@NotNull Path recordsFile) throws IOException {
     StorageFactory<PersistentFSRecordsStorage> recordsStorageFactory = PersistentFSRecordsStorageFactory.storageImplementation();
     LOG.info("VFS uses " + recordsStorageFactory + " storage for main file records table");
-    return recordsStorageFactory.wrapStorageSafely(recordsFile, records -> {
-      return records;
-    });
+    return recordsStorageFactory.open(recordsFile);
   }
 
   /** @return common version of all 3 storages, or -1, if their versions are different (i.e. inconsistent) */
