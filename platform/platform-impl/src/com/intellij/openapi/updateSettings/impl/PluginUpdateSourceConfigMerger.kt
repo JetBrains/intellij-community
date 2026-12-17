@@ -132,7 +132,6 @@ object PluginUpdateSourceConfigMerger {
     return PluginUpdateSourceServiceImpl.getImplInstance().mergeImportedSources(importedSources)
   }
 
-  @Throws(IOException::class)
   fun mergeImportedSourcesIntoConfigFile(
     sourceConfigDir: Path,
     destinationConfigDir: Path,
@@ -142,23 +141,28 @@ object PluginUpdateSourceConfigMerger {
     if (importedPluginIds.isEmpty() && downloadedFromMarketplace.isEmpty()) return
     val destinationFile = getConfigFile(destinationConfigDir) ?: return
 
-    val sourcesToImport = readImportedSources(sourceConfigDir, importedPluginIds)
-    if (downloadedFromMarketplace.isNotEmpty()) {
-      val source = PluginUpdateSourceServiceImpl.createPreApplicationMarketplaceXmlRepository()
-      for (pluginId in downloadedFromMarketplace) {
-        sourcesToImport[pluginId.idString] = source
+    try {
+      val sourcesToImport = readImportedSources(sourceConfigDir, importedPluginIds)
+      if (downloadedFromMarketplace.isNotEmpty()) {
+        val source = PluginUpdateSourceServiceImpl.createPreApplicationMarketplaceXmlRepository()
+        for (pluginId in downloadedFromMarketplace) {
+          sourcesToImport[pluginId.idString] = source
+        }
       }
+
+      if (sourcesToImport.isEmpty()) return
+
+      val destinationElements = readXMLs(destinationFile)
+      val destinationState = deserializeState(destinationElements?.state, PluginUpdateSourceServiceImpl.State::class.java)?.sources
+
+      val mergedSources = destinationState.orEmpty() + sourcesToImport
+      val fullFileElement = destinationElements?.fullFile ?: Element("application")
+
+      writeState(PluginUpdateSourceServiceImpl.State(mergedSources), destinationFile, fullFileElement)
     }
-
-    if (sourcesToImport.isEmpty()) return
-
-    val destinationElements = readXMLs(destinationFile)
-    val destinationState = deserializeState(destinationElements?.state, PluginUpdateSourceServiceImpl.State::class.java)?.sources
-
-    val mergedSources = destinationState.orEmpty() + sourcesToImport
-    val fullFileElement = destinationElements?.fullFile ?: Element("application")
-
-    writeState(PluginUpdateSourceServiceImpl.State(mergedSources), destinationFile, fullFileElement)
+    catch (e: IOException) {
+      thisLogger().warn("Cannot merge plugin update sources from $sourceConfigDir into $destinationConfigDir", e)
+    }
   }
 
   private fun readImportedSources(sourceConfigDir: Path, importedPluginIds: Set<PluginId>): MutableMap<String, XmlSerializableRepository> {

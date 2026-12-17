@@ -11,6 +11,7 @@ import org.jdom.Element
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 @TestApplication
@@ -109,6 +110,18 @@ internal class PluginUpdateSourceImportTest {
     val componentNames = JDOMUtil.load(destinationFile).getChildren("component").map { it.getAttributeValue("name") }
     assertThat(componentNames).containsExactly(PluginUpdateSourceConfigMerger.PLUGIN_UPDATE_SOURCES_COMPONENT)
     assertThat(PluginUpdateSourceTestUtil.readPluginUpdateSources(destination)).containsExactlyEntriesOf(mapOf(imported to importedSource))
+  }
+
+  @Test
+  fun `unreadable update source file does not fail the merge`() {
+    val source = tempDir.resolve("source")
+    val destination = tempDir.resolve("destination")
+    // a directory in place of the file makes every read fail with an IOException other than NoSuchFileException
+    Files.createDirectories(PluginUpdateSourceTestUtil.pluginUpdateSourcesFile(source))
+
+    PluginUpdateSourceConfigMerger.mergeImportedSourcesIntoConfigFile(source, destination, setOf(PluginId.getId("imported")))
+
+    assertThat(PluginUpdateSourceTestUtil.pluginUpdateSourcesFile(destination)).doesNotExist()
   }
 
   @Test
