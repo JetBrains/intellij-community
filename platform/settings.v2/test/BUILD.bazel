@@ -53,6 +53,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//libraries/junit4",
         "//libraries/kotlinx/serialization/core",
+        "//libraries/kotlinx/serialization/json",
         "//libraries/junit6",
         "//platform/editor-ui-api:editor-ui",
         "//platform/util/xmlDom",

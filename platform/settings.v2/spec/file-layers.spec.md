@@ -183,6 +183,9 @@ This table maps each layer and locality to its file. The requirements below defi
   See [ADR 0145](../adr/0145-a-reload-treats-a-malformed-config-as-missing.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsJsonRobustnessTest.kt
 - Values of keys that are not loaded must stay in the file.
+- A save must keep the order of the entries that the file already holds, at the top level and inside a map value.
+  Only a changed value changes in the file.
+  [@test] ../test/src/com/intellij/platform/settings/v2/SettingsSaveEntryOrderTest.kt
 
 ### Changes on disk
 
