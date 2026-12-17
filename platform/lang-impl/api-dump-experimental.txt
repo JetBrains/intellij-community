@@ -1542,16 +1542,6 @@ f:com.intellij.testIntegration.TestFinderHelper
 - com.intellij.openapi.util.ModificationTracker
 - <init>(com.intellij.openapi.vfs.VirtualFile):V
 - getModificationCount():J
-*f:com.intellij.util.indexing.dependencies.AppIndexingDependenciesService
-- com.intellij.openapi.Disposable
-- *sf:Companion:com.intellij.util.indexing.dependencies.AppIndexingDependenciesService$Companion
-- <init>():V
-- <init>(java.nio.file.Path):V
-- dispose():V
-- f:getCurrent():com.intellij.util.indexing.dependencies.AppIndexingDependenciesToken
-- f:getCurrentTokenInTest():com.intellij.util.indexing.dependencies.AppIndexingDependenciesToken
-- f:invalidateAllStamps(java.lang.String):V
-*f:com.intellij.util.indexing.dependencies.AppIndexingDependenciesService$Companion
 *f:com.intellij.util.indexing.roots.IndexableSetContributorFilesIterator
 - com.intellij.util.indexing.roots.IndexableFilesIterator
 - *sf:Companion:com.intellij.util.indexing.roots.IndexableSetContributorFilesIterator$Companion
