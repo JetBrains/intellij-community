@@ -7,6 +7,7 @@ import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.vcs.test.updateChangeListManager
 import com.intellij.vfs.AsyncVfsEventsPostProcessorImpl
+import git4idea.status.GitRefreshListener
 import git4idea.test.GitPlatformTestContext
 import git4idea.test.assertChanges
 import git4idea.test.assertNoChanges
@@ -16,8 +17,11 @@ import git4idea.test.registerRepo
 import git4idea.test.tac
 import git4idea.workingTrees.ensureWorkingTreesUpToDateForTests
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -27,6 +31,46 @@ import kotlin.time.Duration.Companion.seconds
 class GitRepositoryUpdaterTest {
   private val contextFixture = gitPlatformContextFixture()
   private val context: GitPlatformTestContext get() = contextFixture.get()
+
+  @Test
+  fun `a change to gitignore refreshes only its worktree`(): Unit = with(context) {
+    val main = initRepositoryWithRefFormat(usingReftable = false)
+    tac(".gitignore")
+    val linked = (1..4).map { index ->
+      val name = "wt-$index"
+      git("worktree add --detach $name")
+      projectNioRoot.resolve(name)
+    }.map { path ->
+      registerRepo(project, path)
+    }
+    processChangesOutsideIde()
+    val repositories = linked + main
+    val updates = repositories.associateWith { AtomicInteger() }
+    fun awaitUpdates() = timeoutRunBlocking {
+      for (repo in repositories) repo.untrackedFilesHolder.awaitNotBusy()
+    }
+    awaitUpdates()
+    val connection = project.messageBus.connect()
+    try {
+      connection.subscribe(GitRefreshListener.TOPIC, object : GitRefreshListener {
+        override fun repositoryUpdated(repository: GitRepository) {
+          updates[repository]?.incrementAndGet()
+        }
+      })
+      for (target in repositories) {
+        updates.values.forEach { it.set(0) }
+        val ignore = checkNotNull(target.root.findChild(".gitignore"))
+        ignore.toNioPath().writeText("*.generated-temp-file\n")
+        VfsUtil.markDirtyAndRefresh(false, false, true, ignore)
+        AsyncVfsEventsPostProcessorImpl.waitEventsProcessed()
+        awaitUpdates()
+        assertThat(repositories.filter { updates.getValue(it).get() > 0 }).containsExactly(target)
+      }
+    }
+    finally {
+      connection.disconnect()
+    }
+  }
 
   @ParameterizedTest(name = "reftable: {0}")
   @ValueSource(booleans = [false, true])

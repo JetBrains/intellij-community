@@ -5,12 +5,15 @@ import com.intellij.dvcs.DvcsUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.progress.util.BackgroundTaskUtil
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.changes.VcsDirtyScopeManager
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.WatchRoots
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
+import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.util.CommonProcessors
 import com.intellij.util.containers.ContainerUtil
 import com.intellij.vcsUtil.VcsUtil
@@ -140,7 +143,7 @@ internal class GitRepositoryUpdater(
           }
         }
       }
-      else if (filePath.endsWith(GitRepositoryFiles.GITIGNORE)) {
+      else if (event.fileSystem == repository.root.fileSystem && affectsIgnoreRules(event)) {
         gitignoreChanged = true
       }
     }
@@ -182,6 +185,20 @@ internal class GitRepositoryUpdater(
     }
     if (worktreesChanged) {
       repository.workingTreeHolder.scheduleReload()
+    }
+  }
+
+  private fun affectsIgnoreRules(event: VFileEvent): Boolean {
+    fun isIgnoreFile(path: String): Boolean {
+      if (!path.endsWith("/${GitRepositoryFiles.GITIGNORE}") || !FileUtil.isAncestor(repository.root.path, path, true)) return false
+      val owner = GitRepositoryManager.getInstance(repository.project).getRepositoryForFileQuick(VcsUtil.getFilePath(path, false))
+      return owner == null || owner.root == repository.root
+    }
+
+    return when (event) {
+      is VFileMoveEvent -> isIgnoreFile(event.oldPath) || isIgnoreFile(event.newPath)
+      is VFilePropertyChangeEvent -> event.isRename && (isIgnoreFile(event.oldPath) || isIgnoreFile(event.newPath))
+      else -> isIgnoreFile(event.path)
     }
   }
 
