@@ -38,8 +38,7 @@ fun spellcheckerInspectionFixture(
 }
 
 /**
- * The JUnit 5 replacement of [SpellcheckerInspectionTestCase].
- * Call a member from a background thread. The [CodeInsightTestFixture] takes the EDT calls that it needs.
+ * The fixture of the spellchecker inspection tests. Call a member from a background thread. The [CodeInsightTestFixture] takes the EDT calls that it needs.
  */
 @TestOnly
 class SpellcheckerInspectionTestFixture internal constructor(
@@ -74,7 +73,7 @@ class SpellcheckerInspectionTestFixture internal constructor(
       get() = arrayOf(GrazieSpellCheckingInspection())
 
     /**
-     * The absolute test data path for [basePath], as [SpellcheckerInspectionTestCase] computes it.
+     * The absolute test data path for [basePath]. Under Bazel, it is in the runfiles.
      */
     @JvmStatic
     fun testDataPath(basePath: String): String {

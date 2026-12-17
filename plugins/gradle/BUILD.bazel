@@ -179,7 +179,6 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//libraries/junit4",
         "//plugins/gradle",
         "//plugins/gradle/testFramework",
         "//platform/analysis-api:analysis",
