@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use avl_affected::catalog::SuiteDocument;
 use avl_testkit::traces::{example_bundle, example_file};
 use avl_trace::bundle::{BundleStatus, MANIFEST_FILE, Manifest, ROOT_DIR_NAME, SPANS_FILE, bundle_path, decode_manifest};
 use avl_trace_tools::discover::{SourceKind, Status};
 use avl_wire::report::{self, Failure, FailureKind, RunReport, TraceArchive};
 use bt_core::ResolutionInputs;
-use bt_core::catalog::SuiteDocument;
 use clap::Parser;
 use serde_json::{Value, json};
 
@@ -24,12 +24,6 @@ mod program;
 mod reports;
 
 use fixture::{Repo, documents_or_skip, fixture_repo, lane_word, run_git, suite_documents, zip_of};
-
-/// The Air area of the fixture, which this suite installs before its first use.
-fn air_area() -> &'static bt_core::Area {
-    avl_affected::bridge::install_fixture();
-    avl_affected::air_area()
-}
 
 /// The areas of the fixture, which this suite installs before its first use.
 fn air_areas() -> &'static bt_core::Areas {

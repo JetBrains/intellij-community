@@ -390,6 +390,7 @@ async fn run_trial_chain(
                     &trials.parsed.selection,
                     trials.parsed.policy,
                     trials.fresh_ide,
+                    trials.parsed.remote_project,
                     &RunSecrets::default(),
                 )
                 .await

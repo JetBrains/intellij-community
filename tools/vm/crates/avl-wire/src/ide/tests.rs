@@ -91,7 +91,14 @@ fn both_documents_round_trip_at_version_2() {
 
     let read = launch(&launch_document()).unwrap();
     assert_eq!(read.properties["air.ui.test.http.port"], "17000");
+    assert!(!read.reopen_last_projects);
     assert_eq!(serde_json::to_value(&read).unwrap(), launch_document());
+
+    let mut reopen = launch_document();
+    reopen.as_object_mut().unwrap().insert("reopenLastProjects".to_owned(), json!(true));
+    let read_reopen = launch(&reopen).unwrap();
+    assert!(read_reopen.reopen_last_projects);
+    assert_eq!(serde_json::to_value(&read_reopen).unwrap(), reopen);
 }
 
 // The fields with a default may be absent.

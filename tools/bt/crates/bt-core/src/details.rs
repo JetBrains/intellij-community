@@ -12,6 +12,7 @@ pub trait WithDetails {
     fn with_details(self, details: impl Serialize) -> Self;
 }
 
+// jscpd:ignore-start avl-base has the same conversion: the refusal crate has no serde, and only avl-affected links bt-core
 impl WithDetails for Refusal {
     fn with_details(self, details: impl Serialize) -> Self {
         let value = serde_json::to_value(details)
@@ -19,3 +20,4 @@ impl WithDetails for Refusal {
         self.with_details_json_text(value.to_string())
     }
 }
+// jscpd:ignore-end

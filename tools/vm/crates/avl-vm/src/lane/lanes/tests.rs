@@ -115,9 +115,9 @@ fn a_selector_inside_a_lane_resolves_to_its_filter() {
 #[test]
 fn a_class_that_a_suite_document_names_resolves_to_its_lane_with_no_test_target() {
     avl_affected::bridge::install_fixture();
-    let catalog = air_area().lanes().catalog().expect("the Air lane table names a catalog");
+    let catalog = avl_affected::fixture::catalog_table();
     let fake = FakeRuntime::new([(
-        format!("{}/rename-session.json", catalog.flow_profile_dir).as_str(),
+        format!("{}/rename-session.json", catalog.flow_profile_dir()).as_str(),
         r#"{"suite": "rename-session", "lane": "GUI_CHAT", "testClassName": "AirRenameSessionUiTest",
   "labels": [{"name": "testClass", "value": "com.intellij.air.integration.acp.AirRenameSessionUiTest"}], "profiles": []}"#,
     )]);
@@ -132,6 +132,46 @@ fn a_class_that_a_suite_document_names_resolves_to_its_lane_with_no_test_target(
             selectors: vec!["com.intellij.air.integration.acp.AirRenameSessionUiTest".to_owned()],
             junit5_filters: Vec::new(),
         }
+    );
+    // The FQN names the same class, and a method after `#` stays on the selector.
+    let fqn = "com.intellij.air.integration.acp.AirRenameSessionUiTest";
+    assert_eq!(resolve_selector_selection_in(&fake, fqn).unwrap(), selection);
+    assert_eq!(
+        resolve_selector_selection_in(&fake, "AirRenameSessionUiTest#renames")
+            .unwrap()
+            .selectors,
+        [format!("{fqn}#renames")]
+    );
+}
+
+/// Two suite documents whose classes share one simple name are refused by that name with both FQNs, and the FQN of
+/// either one resolves to it.
+#[test]
+fn two_documented_classes_of_one_simple_name_are_refused_by_the_simple_name() {
+    avl_affected::bridge::install_fixture();
+    let catalog = avl_affected::fixture::catalog_table();
+    let document = |suite: &str, lane: &str, fqn: &str| {
+        (
+            format!("{}/{suite}.json", catalog.flow_profile_dir()),
+            format!(
+                r#"{{"suite": "{suite}", "lane": "{lane}", "testClassName": "AirRenameUiTest",
+  "labels": [{{"name": "testClass", "value": "{fqn}"}}], "profiles": []}}"#
+            ),
+        )
+    };
+    let (first, second) = ("com.a.AirRenameUiTest", "com.b.AirRenameUiTest");
+    let documents = [document("rename-a", "UI", first), document("rename-b", "GUI_CHAT", second)];
+    let fake = FakeRuntime::new(documents.iter().map(|(path, text)| (path.as_str(), text.as_str())));
+
+    let refused = refusal(resolve_selector_selection_in(&fake, "AirRenameUiTest"));
+
+    assert_eq!(refused.exit, Exit::USAGE);
+    for expected in ["2 classes named AirRenameUiTest", first, second] {
+        assert!(refused.message.contains(expected), "no {expected:?} in:\n{}", refused.message);
+    }
+    assert_eq!(
+        resolve_selector_selection_in(&fake, second).unwrap().label,
+        ui_lane("gui-chat").unwrap().label
     );
 }
 

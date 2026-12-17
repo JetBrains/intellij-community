@@ -4,7 +4,7 @@ use super::*;
 use pretty_assertions::assert_eq;
 
 fn green_run(cases: Vec<CaseSpec>) -> FakeRuntime {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put_absolute(XML_PATH, &suite_xml(&suite("AgentThreadIdentityTest", cases)));
     fake.put_absolute(
         BEP_PATH,
@@ -29,7 +29,7 @@ fn a_full_run_spawns_bazel_once_digests_the_result_and_deletes_the_bep_file() {
     assert!(
         spawned[0]
             .iter()
-            .any(|argument| argument == "--test_filter=com.intellij.air.shared.core.AgentThreadIdentityTest"),
+            .any(|argument| argument == "--test_filter=com.intellij.sample.shared.core.AgentThreadIdentityTest"),
         "{:?}",
         spawned[0]
     );
@@ -44,7 +44,7 @@ fn a_full_run_spawns_bazel_once_digests_the_result_and_deletes_the_bep_file() {
 /// The `--json` payload is the stable contract.
 #[test]
 fn json_returns_a_structured_payload_alongside_the_digest() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     one_attempt(
         &fake,
         "FAILED",
@@ -54,7 +54,7 @@ fn json_returns_a_structured_payload_alongside_the_digest() {
                 "a",
                 "org.opentest4j.AssertionFailedError",
                 "boom",
-                "\tat com.intellij.air.shared.core.AgentThreadIdentityTest.a(X.kt:9)",
+                "\tat com.intellij.sample.shared.core.AgentThreadIdentityTest.a(X.kt:9)",
             )],
         )),
     );
@@ -121,7 +121,7 @@ fn json_returns_a_structured_payload_alongside_the_digest() {
 /// The digest goes to the caller and progress goes to stderr, which is what keeps `--json` stdout machine-clean.
 #[test]
 fn the_invoked_command_line_is_echoed_to_stderr_never_to_stdout() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put_absolute(BEP_PATH, "");
     run(&["AgentThreadIdentityTest"], &fake);
     let state = fake.state();
@@ -141,7 +141,7 @@ fn the_invoked_command_line_is_echoed_to_stderr_never_to_stdout() {
 
 #[test]
 fn a_bazel_that_cannot_even_start_is_infrastructure() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put_absolute(BEP_PATH, "");
     spawn_answers(&fake, 127, "bazel.cmd: not found");
     let outcome = run(&["AgentThreadIdentityTest"], &fake);
@@ -163,7 +163,7 @@ fn a_passthrough_bep_path_is_adopted_rather_than_breaking_result_collection() {
         &["--build_event_json_file=/tmp/mine.json"][..],
         &["--build_event_json_file", "/tmp/mine.json"][..],
     ] {
-        let fake = fake_air_tree();
+        let fake = fake_sample_tree();
         fake.put_absolute(XML_PATH, &suite_xml(&suite("AgentThreadIdentityTest", vec![case("a")])));
         fake.put_absolute(
             "/tmp/mine.json",
@@ -185,7 +185,7 @@ fn a_passthrough_bep_path_is_adopted_rather_than_breaking_result_collection() {
 #[test]
 fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
     // No BEP file written at all: the reader sees nothing, and the cleanup must still happen.
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     spawn_answers(&fake, 1, "boom");
     run(&["AgentThreadIdentityTest"], &fake);
     assert_eq!(fake.state().removed, [BEP_PATH]);
@@ -211,38 +211,20 @@ fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
         fn read_dir(&self, path: &Path) -> std::io::Result<Vec<bt_core::runtime::DirEntry>> {
             self.0.read_dir(path)
         }
-        fn list_files(&self, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
-            self.0.list_files(dir)
-        }
         fn revision_text(&self, revision: &str, path: &str) -> std::io::Result<Option<String>> {
             self.0.revision_text(revision, path)
-        }
-        fn upstream_base(&self) -> std::io::Result<String> {
-            self.0.upstream_base()
         }
         fn merge_base(&self, revision: &str) -> std::io::Result<String> {
             self.0.merge_base(revision)
         }
-        fn changed_paths(&self, commit: &str, local: Option<&[String]>) -> std::io::Result<Vec<String>> {
-            self.0.changed_paths(commit, local)
+        fn changed_paths(&self, commit: &str) -> std::io::Result<Vec<String>> {
+            self.0.changed_paths(commit)
         }
         fn exists(&self, path: &Path) -> bool {
             self.0.exists(path)
         }
-        fn checkout_tree(&self) -> std::io::Result<Option<bt_core::runtime::CheckoutTree>> {
-            self.0.checkout_tree()
-        }
-        fn commit_tree(&self, commit: &str) -> std::io::Result<String> {
-            self.0.commit_tree(commit)
-        }
-        fn git_path(&self, name: &str) -> std::io::Result<PathBuf> {
-            self.0.git_path(name)
-        }
         fn spawn(&self, command: &[OsString], heartbeat: Option<bt_core::runtime::Heartbeat<'_>>) -> SpawnResult {
             self.0.spawn(command, heartbeat)
-        }
-        fn spawn_streaming(&self, command: &[OsString]) -> SpawnResult {
-            self.0.spawn_streaming(command)
         }
         fn home_dir(&self) -> Option<PathBuf> {
             self.0.home_dir()
@@ -275,7 +257,7 @@ fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
             self.0.write_error(text);
         }
     }
-    let exploding = Exploding(fake_air_tree());
+    let exploding = Exploding(fake_sample_tree());
     let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute(["AgentThreadIdentityTest"], &exploding)));
     assert!(unwound.is_err(), "the run was supposed to blow up");
     assert_eq!(exploding.0.state().removed, [BEP_PATH]);
@@ -285,7 +267,7 @@ fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
 /// command is the class rerun, not a third guess at what went wrong.
 #[test]
 fn a_method_filtered_run_that_executes_nothing_names_the_method_filter() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     one_attempt(&fake, "FAILED", &suite_xml(&suite("AgentThreadIdentityTest", Vec::new())));
     spawn_answers(&fake, 3, "");
     let outcome = run(&["AgentThreadIdentityTest#no such method"], &fake);

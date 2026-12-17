@@ -15,7 +15,7 @@ mod render;
 mod rerun;
 mod text;
 
-const DIGEST_LABEL: &str = "//plugins/air/backend/session/runtime:air-backend-session-runtime-tests_test";
+const DIGEST_LABEL: &str = "//plugins/sample/backend/session/runtime:sample-backend-session-runtime-tests_test";
 
 fn digest_target(apply: impl FnOnce(&mut TargetResult)) -> TargetResult {
     let mut target = TargetResult {
@@ -59,7 +59,7 @@ fn digest_result(apply: impl FnOnce(&mut RunResult)) -> RunResult {
 
 fn digest_failure(apply: impl FnOnce(&mut TestCase)) -> TestCase {
     let mut failure = TestCase {
-        class_name: "com.intellij.air.threads.AgentThreadCliTest".to_owned(),
+        class_name: "com.intellij.sample.threads.AgentThreadCliTest".to_owned(),
         name: "resolvesWorktreeCwd".to_owned(),
         suite_name: String::new(),
         outcome: Outcome::Failed,
@@ -67,7 +67,7 @@ fn digest_failure(apply: impl FnOnce(&mut TestCase)) -> TestCase {
             kind: FailureKind::Failure,
             r#type: Some("org.opentest4j.AssertionFailedError".to_owned()),
             message: Some(r#"expected: <"/repo/wt"> but was: <"/repo">"#.to_owned()),
-            detail: "\tat com.intellij.air.threads.AgentThreadCliTest.resolvesWorktreeCwd(AgentThreadCliTest.kt:88)".to_owned(),
+            detail: "\tat com.intellij.sample.threads.AgentThreadCliTest.resolvesWorktreeCwd(AgentThreadCliTest.kt:88)".to_owned(),
         }),
         time_seconds: 0.1,
     };

@@ -3,10 +3,10 @@
 use super::*;
 use pretty_assertions::assert_eq;
 
-/// The air tree with a migrated community module of the ultimate root: the module list, its BUILD.bazel and the
+/// The fixture tree with a migrated community module of the ultimate root: the module list, its BUILD.bazel and the
 /// migrated list.
 fn fake_module_tree() -> FakeRuntime {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put("community/MODULE.bazel", "");
     fake.put(
         ".idea/modules.xml",
@@ -159,13 +159,13 @@ fn the_hint_of_a_refused_community_module_runs_with_its_filter() {
 /// a run directory of its own, and the digest names it.
 #[test]
 fn a_red_run_keeps_the_logs_of_its_failed_shard_and_names_the_run_directory() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     one_attempt(
         &fake,
         "FAILED",
         &suite_xml(&suite(
             "AgentThreadIdentityTest",
-            vec![failing("a", "E", "boom", "\tat com.intellij.air.X.y(X.kt:1)")],
+            vec![failing("a", "E", "boom", "\tat com.intellij.sample.X.y(X.kt:1)")],
         )),
     );
     // The log path that the fixture BEP reports for an attempt without its own.
@@ -194,7 +194,7 @@ fn a_red_run_keeps_the_logs_of_its_failed_shard_and_names_the_run_directory() {
 /// NO TESTS digest must not tell it to fix the form of a filter.
 #[test]
 fn a_class_selector_that_runs_no_test_gets_no_filter_hint() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     one_attempt(&fake, "FAILED", &suite_xml(&suite("AgentThreadIdentityTest", Vec::new())));
     spawn_answers(&fake, 3, "");
     let outcome = run(&["AgentThreadIdentityTest"], &fake);
@@ -205,17 +205,17 @@ fn a_class_selector_that_runs_no_test_gets_no_filter_hint() {
 /// The note of a nested class goes into the dry run, and a run writes it to the stderr before bazel starts.
 #[test]
 fn the_note_of_a_nested_class_is_in_the_dry_run_and_on_the_stderr() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.add_class(
-        "plugins/air/shared/core/testSrc/AgentIdTest.kt",
-        "com.intellij.air.shared.core.AgentIdTest$Parsing",
+        "plugins/sample/shared/core/testSrc/AgentIdTest.kt",
+        "com.intellij.sample.shared.core.AgentIdTest$Parsing",
     );
-    let note = "com.intellij.air.shared.core.AgentIdTest$Parsing is a nested class, so the filter is its outer class \
-                com.intellij.air.shared.core.AgentIdTest: the runner finds an @Nested class only through its outer class";
+    let note = "com.intellij.sample.shared.core.AgentIdTest$Parsing is a nested class, so the filter is its outer class \
+                com.intellij.sample.shared.core.AgentIdTest: the runner finds an @Nested class only through its outer class";
     let dry = run(&["Parsing", "--dry-run"], &fake);
     assert_mentions(
         &dry.text,
-        &["filter  com.intellij.air.shared.core.AgentIdTest", &format!("note    {note}")],
+        &["filter  com.intellij.sample.shared.core.AgentIdTest", &format!("note    {note}")],
     );
     spawn_answers(&fake, 0, "");
     run(&["Parsing"], &fake);
@@ -230,41 +230,44 @@ fn the_note_of_a_nested_class_is_in_the_dry_run_and_on_the_stderr() {
 /// package filter names no class, so it runs the main target.
 #[test]
 fn a_module_runs_the_class_of_a_tag_in_the_target_that_includes_the_tag() {
-    let root = "plugins/air/m";
-    let fake = fake_air_tree();
+    let root = "plugins/sample/m";
+    let fake = fake_sample_tree();
     fake.put(
         ".idea/modules.xml",
-        &format!(r#"<module filepath="$PROJECT_DIR$/{root}/intellij.air.m.tests.iml" />"#),
+        &format!(r#"<module filepath="$PROJECT_DIR$/{root}/intellij.sample.m.tests.iml" />"#),
     );
-    let tests = bt_core::fake::jps_json("intellij.air.m.tests", root, &[("testSrc", true)], None);
+    let tests = bt_core::fake::jps_json("intellij.sample.m.tests", root, &[("testSrc", true)], None);
     let target = |name: &str| bt_core::fake::target_json(root, "jps_test", name, None, &["JB_TEST_JUNIT5_FILTERS"], &["m_test_lib"]);
     fake.add_module(bt_core::fake::module_entry_json(
         root,
-        Some(&bt_core::fake::jps_json("intellij.air.m", root, &[("src", false)], Some(&tests))),
+        Some(&bt_core::fake::jps_json("intellij.sample.m", root, &[("src", false)], Some(&tests))),
         &[],
         Some(&[
             target("m_test"),
             target("m-slow_test"),
-            bt_core::fake::target_json(root, "jvm_library", "m_test_lib", Some("intellij.air.m.tests"), &[], &[]),
+            bt_core::fake::target_json(root, "jvm_library", "m_test_lib", Some("intellij.sample.m.tests"), &[], &[]),
         ]),
     ));
     fake.put(
         &format!("{root}/BUILD.bazel"),
-        "jps_test(\n    name = \"m_test\",\n    env = {\"JB_TEST_JUNIT5_FILTERS\": \"exclude-tag=air-slow\"},\n)\n\n\
-         jps_test(\n    name = \"m-slow_test\",\n    env = {\"JB_TEST_JUNIT5_FILTERS\": \"include-tag=air-slow\"},\n)\n",
+        "jps_test(\n    name = \"m_test\",\n    env = {\"JB_TEST_JUNIT5_FILTERS\": \"exclude-tag=sample-slow\"},\n)\n\n\
+         jps_test(\n    name = \"m-slow_test\",\n    env = {\"JB_TEST_JUNIT5_FILTERS\": \"include-tag=sample-slow\"},\n)\n",
     );
     fake.add_class_source(
         &format!("{root}/testSrc/SweepTest.kt"),
         "com.m.SweepTest",
-        "import org.junit.jupiter.api.Tag\n\n@Tag(\"air-slow\")\nclass SweepTest\n",
+        "import org.junit.jupiter.api.Tag\n\n@Tag(\"sample-slow\")\nclass SweepTest\n",
     );
     let label_of = |filter: &str| {
-        run(&["--module", "intellij.air.m.tests", "--filter", filter, "--dry-run"], &fake)
+        run(&["--module", "intellij.sample.m.tests", "--filter", filter, "--dry-run"], &fake)
             .text
             .lines()
             .find_map(|line| line.strip_prefix("label   ").map(str::to_owned))
     };
-    assert_eq!(label_of("com.m.SweepTest#sweeps").as_deref(), Some("//plugins/air/m:m-slow_test"));
-    assert_eq!(label_of("com.m.SweepTest").as_deref(), Some("//plugins/air/m:m-slow_test"));
-    assert_eq!(label_of("com.m").as_deref(), Some("//plugins/air/m:m_test"));
+    assert_eq!(
+        label_of("com.m.SweepTest#sweeps").as_deref(),
+        Some("//plugins/sample/m:m-slow_test")
+    );
+    assert_eq!(label_of("com.m.SweepTest").as_deref(), Some("//plugins/sample/m:m-slow_test"));
+    assert_eq!(label_of("com.m").as_deref(), Some("//plugins/sample/m:m_test"));
 }

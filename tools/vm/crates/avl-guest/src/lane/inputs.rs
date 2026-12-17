@@ -230,8 +230,8 @@ fn declared_runtimes(flags: &[String], runfiles_root: &Path) -> Result<Vec<CliRu
     Ok(runtimes)
 }
 
-/// One declared CLI runtime from its manifest: `version`, `package`, `entry`, `lock` and, for a script, `node`. Each path
-/// is a runfiles path or an absolute one.
+/// One declared CLI runtime from its manifest: `version`, `package`, `entry`, `lock`, for a script `node`, and the
+/// optional `home_config`. Each path is a runfiles path or an absolute one.
 ///
 /// The identity is the SHA-256 of the manifest bytes, then of the interpreter bytes when there is one, then of the lock
 /// bytes, as `DeclaredCliRuntime.resolve` computes it. The command is the interpreter, when there is one, and the entry.
@@ -250,6 +250,15 @@ fn declared_runtime(name: &str, manifest: &Path, runfiles_root: &Path) -> Result
     let entry = resolve(&require("package")?, runfiles_root).join(require("entry")?);
     let lock = resolve(&require("lock")?, runfiles_root);
     let node = value("node").map(|node| resolve(&node, runfiles_root));
+    let home_config = value("home_config").map(|config| resolve(&config, runfiles_root));
+    if let Some(config) = &home_config
+        && !config.is_file()
+    {
+        return Err(refused(format!(
+            "the declared home configuration of '{name}' is missing: {}",
+            config.display()
+        )));
+    }
     if let Some(node) = &node
         && !is_executable(node)
     {
@@ -280,6 +289,7 @@ fn declared_runtime(name: &str, manifest: &Path, runfiles_root: &Path) -> Result
         command,
         identity: sha256_hex(&digested),
         version: value("version"),
+        home_config,
     })
 }
 

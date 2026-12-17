@@ -2,12 +2,10 @@ use avl_host_testkit::{path_runner, quiet, refusal};
 use std::fs;
 use std::path::Path;
 
-use avl_affected::air_area;
+use avl_affected::VIA_MODULE;
 use avl_base::format::words as paths;
 use avl_base::{Backend, Exit, GuestOs};
 use avl_host_sys::Ctx;
-use bt_core::VIA_MODULE;
-use bt_core::lanes::Catalog;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tempfile::TempDir;
@@ -15,10 +13,9 @@ use tempfile::TempDir;
 use super::*;
 use crate::lane::testing::settings;
 
-/// The suite catalog of the Air lane table.
-fn catalog() -> Catalog<'static> {
-    avl_affected::bridge::install_fixture();
-    air_area().catalog().expect("the Air lane table names a catalog")
+/// The suite catalog table of the fixture.
+fn catalog() -> &'static avl_affected::CatalogTable {
+    avl_affected::fixture::catalog_table()
 }
 
 /// Moved here with the two helpers from `shard`, where they used to live: one owner for the escaping rule means one
@@ -111,7 +108,7 @@ impl Checkout {
     }
 
     fn profile(&self, suite: &str, content: &str) {
-        self.write(&format!("{}/{suite}.json", catalog().flow_profile_dir), content);
+        self.write(&format!("{}/{suite}.json", catalog().flow_profile_dir()), content);
     }
 
     fn path(&self) -> &Path {
@@ -439,13 +436,13 @@ fn a_flow_of_two_lanes_gets_the_same_refusal_and_lane_settles_it() {
 #[test]
 fn a_flow_refusal_keeps_bts_own_code() {
     let checkout = Checkout::new();
-    checkout.write(&format!("{}/flow-uncovered.txt", catalog().flow_text_dir), "uncovered\n");
+    checkout.write(&format!("{}/flow-uncovered.txt", catalog().flow_text_dir()), "uncovered\n");
     let settings = checkout.settings();
 
     let uncovered = refusal(resolve_named_suite_selection(&settings, "flow-uncovered", None, &quiet()));
     assert_eq!((uncovered.code.as_ref(), uncovered.exit), ("no_affected_suite", Exit::USAGE));
     assert!(
-        uncovered.message.contains(bt_core::REASON_NO_SUITE_TESTS_FLOW),
+        uncovered.message.contains(avl_affected::REASON_NO_SUITE_TESTS_FLOW),
         "{}",
         uncovered.message
     );

@@ -38,7 +38,7 @@ fn the_cli_answers_json_text_and_standard_input() {
     assert_eq!(code, 0, "{stderr}");
     assert!(text.contains(&format!("vm: the {} lane", lane_word(&document))), "{text}");
     assert!(text.contains("# takes your screen"), "{text}");
-    assert!(text.contains(&format!("bt.cmd {}", document.test_class_name)), "{text}");
+    assert!(text.contains(&format!(" --filter {}", document.test_class())), "{text}");
 
     let junit = junit_of(&document, &document.profiles[0].name, false);
     let (code, stdout, stderr) = cli(&repo, &["--json", "--no-default-roots", "-"], junit.as_bytes());

@@ -1,10 +1,9 @@
 //! [`Runtime`] over the real operating system, and the only production implementation of that seam.
 //!
 //! Three behaviours differ between the consumers, and those are injected rather than branched on: the spawn,
-//! because the lane controller resolves a selector from inside a held lease and must not start bazel while `bt`'s
-//! whole job is to run one; and the two output sinks, because the controller routes them into its own
-//! worker-tagged reporter while `bt` writes to the process's descriptors. The pinned accio is no injected spawn:
-//! the resolution of each consumer runs it ([`Runtime::accio`]).
+//! because a caller that only resolves a selector must not start bazel while `bt`'s whole job is to run one; and the
+//! two output sinks, because such a caller routes them into its own reporter while `bt` writes to the process's
+//! descriptors. The pinned accio is no injected spawn: the resolution of each consumer runs it ([`Runtime::accio`]).
 //!
 //! Portable on purpose, with no unix-only call anywhere below, because `bt.cmd` runs on Windows.
 
@@ -20,7 +19,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use refusal::Refusal;
 
 use crate::accio::accio_failed;
-use crate::runtime::{CheckoutTree, DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
+use crate::runtime::{DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
 
 /// How much of a child's output is kept.
 ///
@@ -89,14 +88,12 @@ impl OsRuntime {
         }
     }
 
-    /// The runtime a caller resolves selectors and suites through without running anything: the controller and the
-    /// trace planner.
+    /// The runtime a caller resolves selectors through without running anything.
     ///
     /// It spawns nothing but the pinned accio ([`Spawner::Refuse`]), because such a caller resolves from the checkout
-    /// and its accio index, and a resolution that reached for bazel would start it from inside a held lease or a
-    /// server request. Its digest
-    /// goes nowhere, since a runtime that refuses to spawn bazel has no test run to digest, and its diagnostics go
-    /// to `notes`, the caller's own reporter rather than the process's stderr.
+    /// and its accio index, and a resolution that reached for bazel would start it where the caller forbids it. Its
+    /// digest goes nowhere, since a runtime that refuses to spawn bazel has no test run to digest, and its diagnostics
+    /// go to `notes`, the caller's own reporter rather than the process's stderr.
     pub fn resolver(repo_root: impl Into<PathBuf>, notes: impl Fn(&str) + Send + Sync + 'static) -> Self {
         Self::builder(repo_root)
             .spawn(Spawner::Refuse)
@@ -113,10 +110,7 @@ impl OsRuntimeBuilder {
         self
     }
 
-    /// Whether the checkout is a host slot of `brd-host`. A host slot is a linked work tree too, but no `brd lease pick`
-    /// lands it: the `bt --host` client records the tree of the commit that the host ran. So the runtime of a host slot
-    /// answers no tree, and the run skips the two scans of the untracked files that a tree costs. The default is
-    /// `false`.
+    /// Whether the checkout is a host slot of `brd-host`, see [`Runtime::host_slot`]. The default is `false`.
     #[must_use]
     pub const fn host_slot(mut self, host_slot: bool) -> Self {
         self.host_slot = host_slot;
@@ -205,23 +199,23 @@ pub fn git_command() -> Command {
 impl OsRuntime {
     /// The stdout of one git command in the checkout, or an error with what git said.
     ///
-    /// Not through the injected spawn, for the reason of [`Runtime::list_files`]: a read of the checkout is not a
-    /// subprocess that the controller must keep out of a held lease.
+    /// Not through the injected spawn: a read of the checkout is not a subprocess that a resolving caller must keep
+    /// out.
     fn git(&self, args: &[&str]) -> io::Result<String> {
-        let ran = git_command()
-            .arg("-C")
-            .arg(&self.repo_root)
-            .args(args)
-            .stdin(Stdio::null())
-            .output();
-        let refused = |said: String| io::Error::other(format!("git {} failed in {}: {said}", args.join(" "), self.repo_root.display()));
-        let ran = ran.map_err(|error| refused(error.to_string()))?;
-        if !ran.status.success() {
-            let stderr = String::from_utf8_lossy(&ran.stderr).trim().to_owned();
-            return Err(refused(if stderr.is_empty() { ran.status.to_string() } else { stderr }));
-        }
-        Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
+        git_stdout(&self.repo_root, args)
     }
+}
+
+/// The stdout of one git command in the checkout at `repo_root`, or an error with what git said.
+pub fn git_stdout(repo_root: &Path, args: &[&str]) -> io::Result<String> {
+    let ran = git_command().arg("-C").arg(repo_root).args(args).stdin(Stdio::null()).output();
+    let refused = |said: String| io::Error::other(format!("git {} failed in {}: {said}", args.join(" "), repo_root.display()));
+    let ran = ran.map_err(|error| refused(error.to_string()))?;
+    if !ran.status.success() {
+        let stderr = String::from_utf8_lossy(&ran.stderr).trim().to_owned();
+        return Err(refused(if stderr.is_empty() { ran.status.to_string() } else { stderr }));
+    }
+    Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
 }
 
 /// Writes one line, appending the newline the runtime's callers leave to the sink.
@@ -300,11 +294,11 @@ fn failed_output(stdout: &[u8], stderr: &[u8]) -> String {
     sections.concat()
 }
 
-/// The controller's spawn: exit 127 with the argv it was asked to run.
+/// The spawn of a resolving caller: exit 127 with the argv it was asked to run.
 ///
-/// A selector is resolved from the checkout and the pinned accio, and a resolution that reached for bazel would start
-/// it from inside a held lease. [`Runtime::spawn`] cannot fail by contract, so the refusal arrives as the 127 the classifier
-/// reads as infrastructure. A panic would be worse: the controller holds a lease and a worker lock.
+/// A selector is resolved from the checkout and the pinned accio, and a resolution must not reach for bazel.
+/// [`Runtime::spawn`] cannot fail by contract, so the refusal arrives as the 127 the classifier reads as
+/// infrastructure. A panic would be worse: it would stop the caller in the middle of its own work.
 pub fn refuse_spawn(command: &[OsString]) -> SpawnResult {
     SpawnResult {
         exit_code: 127,
@@ -326,49 +320,6 @@ pub fn spawn_child(dir: Option<&Path>, command: &[OsString], heartbeat: Option<H
     command_for(dir, command).map_or_else(nothing_to_spawn, |child| run_to_end(child, HEARTBEAT_INTERVAL, heartbeat))
 }
 
-/// Runs a child to completion, in `dir` when one is given, with the stdin and the streams of
-/// [`Runtime::spawn_streaming`]: each stderr line goes to `error_line` as it comes, and the output is the whole stdout.
-///
-/// Never fails, as [`spawn_child`].
-pub fn spawn_streaming_child(dir: Option<&Path>, command: &[OsString], error_line: &(dyn Fn(&str) + Sync)) -> SpawnResult {
-    command_for(dir, command).map_or_else(nothing_to_spawn, |child| stream_to_end(child, error_line))
-}
-
-/// Runs a prepared command to completion, with the stdin and the streams of [`spawn_streaming_child`].
-fn stream_to_end(mut child: Command, error_line: &(dyn Fn(&str) + Sync)) -> SpawnResult {
-    let mut process = match spawn_piped(&mut child) {
-        Ok(process) => process,
-        Err(refusal) => return refusal,
-    };
-    // Held, never written, and dropped only after the child is reaped: the end of the stdin is the signal that this
-    // process is gone.
-    let stdin = process.stdin.take();
-    let (Some(mut stdout), Some(stderr)) = (process.stdout.take(), process.stderr.take()) else {
-        return SpawnResult {
-            exit_code: 127,
-            output: format!("{}: the pipes of the child are missing", child.get_program().to_string_lossy()),
-        };
-    };
-    let output = thread::scope(|scope| {
-        scope.spawn(move || {
-            let mut reader = BufReader::new(stderr);
-            let mut line = Vec::new();
-            while matches!(reader.read_until(b'\n', &mut line), Ok(read) if read > 0) {
-                let text = String::from_utf8_lossy(&line);
-                error_line(text.trim_end_matches(['\n', '\r']));
-                line.clear();
-            }
-        });
-        let mut bytes = Vec::new();
-        // What arrived before a broken pipe is what the child said; waiting for it is still the right answer.
-        let _ = stdout.read_to_end(&mut bytes);
-        String::from_utf8_lossy(&bytes).into_owned()
-    });
-    let waited = process.wait();
-    drop(stdin);
-    reaped(waited, output)
-}
-
 fn command_for(dir: Option<&Path>, command: &[OsString]) -> Option<Command> {
     let (program, args) = command.split_first()?;
     let mut child = isolated_command(program);
@@ -384,12 +335,6 @@ fn nothing_to_spawn() -> SpawnResult {
         exit_code: 127,
         output: "nothing to spawn: the command line is empty".to_owned(),
     }
-}
-
-/// Starts a prepared command with a pipe on each of its three descriptors.
-fn spawn_piped(child: &mut Command) -> Result<std::process::Child, SpawnResult> {
-    child.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    child.spawn().map_err(|error| could_not_start(child, &error))
 }
 
 /// Starts a prepared command with stdout and stderr on one pipe, and answers the child, the read end and the program.
@@ -533,12 +478,10 @@ impl Tail {
 /// The environment and the stdin of one [`git`] command.
 #[derive(Clone, Copy, Default)]
 struct Git<'a> {
-    /// The index file the command reads and writes, in place of the index of the checkout.
-    index: Option<&'a Path>,
     input: Option<&'a [u8]>,
 }
 
-/// The mode of the untracked files for the `git status` of [`Runtime::checkout_tree`].
+/// The mode of the untracked files for the `git status` of [`local_change_paths`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum UntrackedMode {
     /// Each file. The status names a nested checkout as `dir/`.
@@ -576,6 +519,9 @@ fn untracked_mode(root: &Path) -> io::Result<UntrackedMode> {
 /// The paths with local changes, sorted and unique: one `git status` in the mode of [`untracked_mode`], and the files of
 /// each untracked directory that the status names. These are the paths of `git status --untracked-files=all`, without
 /// an untracked nested checkout.
+///
+/// The status writes nothing, so it uses the fsmonitor token and the untracked cache that the index of the checkout
+/// holds. `brd lease get` hands out a lease whose index holds current ones.
 fn local_change_paths(root: &Path) -> io::Result<Vec<Vec<u8>>> {
     let mode = untracked_mode(root)?;
     let status = git(
@@ -673,13 +619,10 @@ fn git(root: &Path, args: &[&str], with: &Git<'_>) -> io::Result<Vec<u8>> {
         .arg("-C")
         .arg(root)
         .args(args)
-        .env("GIT_OPTIONAL_LOCKS", "0")
         .stdin(if with.input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    if let Some(index) = with.index {
-        command.env("GIT_INDEX_FILE", index);
-    }
+        .stderr(Stdio::piped())
+        .env("GIT_OPTIONAL_LOCKS", "0");
     let refused = |said: String| io::Error::other(format!("git {} in {}: {said}", args.join(" "), root.display()));
     let mut child = command.spawn().map_err(|error| refused(error.to_string()))?;
     let stdin = child.stdin.take();
@@ -781,36 +724,6 @@ impl Runtime for OsRuntime {
             .collect()
     }
 
-    /// Reads the index and the ignore files of the checkout through `checkout_files`, which answers as
-    /// `git ls-files --cached --others --exclude-standard` does, without the git executable. The paths start with `dir`
-    /// as the caller spelled it.
-    ///
-    /// Not through the injected spawn. That spawn refuses for the lane controller, which must not start bazel from
-    /// inside a held lease. The listing of a directory the caller named is a read of the checkout, the same kind of
-    /// call as a directory listing. An unmerged file that the index holds three times is listed once.
-    fn list_files(&self, dir: &Path) -> io::Result<Vec<PathBuf>> {
-        let refused = |said: String| io::Error::other(format!("cannot list the files under {}: {said}", dir.display()));
-        if !dir.is_dir() {
-            return Err(refused("it is not a directory".to_owned()));
-        }
-        // The real path of the directory, as `git -C` reads it: a link or a `..` in `dir` does not change the answer.
-        let (checkout, root) = checkout_files::locate(dir).map_err(|error| refused(format!("{error:#}")))?;
-        let names = checkout_files::list(&checkout, &[&root]).map_err(|error| refused(format!("{error:#}")))?;
-        let prefix = if root.is_empty() { String::new() } else { format!("{root}/") };
-        let mut files: Vec<PathBuf> = names
-            .iter()
-            .filter_map(|name| name.strip_prefix(&prefix))
-            .map(|name| {
-                let name = if cfg!(windows) { name.replace('/', "\\") } else { name.to_owned() };
-                dir.join(name)
-            })
-            // A symbolic link is listed as a path of its own. Only one to a file is a file a caller can have edited.
-            .filter(|path| path.is_file())
-            .collect();
-        files.sort();
-        Ok(files)
-    }
-
     /// A blob that git cannot read is a file that the revision does not hold, when the revision itself resolves.
     fn revision_text(&self, revision: &str, path: &str) -> io::Result<Option<String>> {
         if let Ok(blob) = self.git(&["cat-file", "blob", &format!("{revision}:{path}")]) {
@@ -820,32 +733,14 @@ impl Runtime for OsRuntime {
         Ok(None)
     }
 
-    fn upstream_base(&self) -> io::Result<String> {
-        let tracked = self
-            .git(&["symbolic-ref", "--quiet", "HEAD"])
-            .ok()
-            .and_then(|branch| self.git(&["for-each-ref", "--format=%(upstream)", branch.trim()]).ok())
-            .map(|upstream| upstream.trim().to_owned())
-            .filter(|upstream| !upstream.is_empty());
-        let upstream = match tracked {
-            Some(upstream) => upstream,
-            None => self
-                .git(&["rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD"])?
-                .trim()
-                .to_owned(),
-        };
-        Ok(self.git(&["merge-base", "HEAD", &upstream])?.trim().to_owned())
-    }
-
     fn merge_base(&self, revision: &str) -> io::Result<String> {
         Ok(self.git(&["merge-base", "HEAD", revision])?.trim().to_owned())
     }
 
     /// A `git diff` of the trees of `commit` and `HEAD` gives the paths of the commits. It reads no file of the work
     /// tree, where a diff against the work tree checks the stat of each file of the monorepo for 20 s under load. The
-    /// local changes are the paths of [`local_change_paths`], in the mode of `status.showUntrackedFiles`, so git uses
-    /// the untracked cache, or `local`.
-    fn changed_paths(&self, commit: &str, local: Option<&[String]>) -> io::Result<Vec<String>> {
+    /// local changes are the paths of [`local_change_paths`].
+    fn changed_paths(&self, commit: &str) -> io::Result<Vec<String>> {
         let root = &self.repo_root;
         let diff = git(
             root,
@@ -857,14 +752,11 @@ impl Runtime for OsRuntime {
             .filter(|path| !path.is_empty())
             .map(|path| String::from_utf8_lossy(path).into_owned())
             .collect();
-        match local {
-            Some(local) => paths.extend(local.iter().cloned()),
-            None => paths.extend(
-                local_change_paths(root)?
-                    .iter()
-                    .map(|path| String::from_utf8_lossy(path).into_owned()),
-            ),
-        }
+        paths.extend(
+            local_change_paths(root)?
+                .iter()
+                .map(|path| String::from_utf8_lossy(path).into_owned()),
+        );
         paths.sort_unstable();
         paths.dedup();
         Ok(paths)
@@ -878,96 +770,11 @@ impl Runtime for OsRuntime {
         path.exists()
     }
 
-    /// Asks git, not through the injected spawn, for the reason of [`OsRuntime::list_files`].
-    ///
-    /// A checkout whose `.git` is no file is not a linked work tree, and it costs one stat. A clean linked work tree
-    /// costs one `git status` in the mode of [`untracked_mode`], so git uses the untracked cache of the index. With
-    /// local changes, a copy of the index takes the changed paths, and `git write-tree` writes the tree of the copy.
-    /// The index of the checkout stays as it was. The paths are the paths of `git status --untracked-files=all`:
-    /// [`untracked_files`] lists the files of each untracked directory that the status names.
-    ///
-    /// Two cases differ from `git add -A`. An untracked nested checkout (`?? dir/`) is left out, where `add -A` would
-    /// add a gitlink. A directory replaced by a symbolic link makes `update-index` fail, so the answer is an error.
-    fn checkout_tree(&self) -> io::Result<Option<CheckoutTree>> {
-        let root = &self.repo_root;
-        if self.host_slot || !root.join(".git").is_file() {
-            return Ok(None);
-        }
-        // `HEAD:` is the root tree of HEAD.
-        let named = git_text(root, &["rev-parse", "HEAD", "HEAD:", "--git-path", "index"], &Git::default())?;
-        let mut lines = named.lines();
-        let (Some(head), Some(head_tree), Some(index)) = (lines.next(), lines.next(), lines.next()) else {
-            return Err(io::Error::other(format!(
-                "git rev-parse named no HEAD, tree and index in {}",
-                root.display()
-            )));
-        };
-        let paths = local_change_paths(root)?;
-        let mut input = Vec::new();
-        let mut changed = Vec::new();
-        for path in &paths {
-            input.extend_from_slice(path);
-            input.push(0);
-            changed.push(String::from_utf8_lossy(path).into_owned());
-        }
-        if changed.is_empty() {
-            return Ok(Some(CheckoutTree {
-                head: head.to_owned(),
-                tree: head_tree.to_owned(),
-                changed,
-            }));
-        }
-        // Git replaces its index by a rename, so the copy is the index before a concurrent commit or after it.
-        let copy = tempfile::Builder::new().prefix("bt-check-index-").tempfile()?;
-        std::fs::copy(root.join(index), copy.path())?;
-        let with_copy = Git {
-            index: Some(copy.path()),
-            input: None,
-        };
-        git(
-            root,
-            &["update-index", "--add", "--remove", "-z", "--stdin"],
-            &Git {
-                input: Some(&input),
-                ..with_copy
-            },
-        )?;
-        let tree = git_text(root, &["write-tree"], &with_copy)?;
-        Ok(Some(CheckoutTree {
-            head: head.to_owned(),
-            tree,
-            changed,
-        }))
-    }
-
-    fn commit_tree(&self, commit: &str) -> io::Result<String> {
-        git_text(
-            &self.repo_root,
-            &["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
-            &Git::default(),
-        )
-    }
-
-    fn git_path(&self, name: &str) -> io::Result<PathBuf> {
-        let path = git_text(&self.repo_root, &["rev-parse", "--git-path", name], &Git::default())?;
-        // Relative to the checkout root in a main checkout, absolute in a linked work tree.
-        Ok(self.repo_root.join(path))
-    }
-
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult {
         match &self.spawner {
             Spawner::Refuse => refuse_spawn(command),
             Spawner::Child => spawn_child(None, command, heartbeat),
             Spawner::ChildIn(dir) => spawn_child(Some(dir), command, heartbeat),
-        }
-    }
-
-    fn spawn_streaming(&self, command: &[OsString]) -> SpawnResult {
-        let error_line = |line: &str| (self.write_error)(line);
-        match &self.spawner {
-            Spawner::Refuse => refuse_spawn(command),
-            Spawner::Child => spawn_streaming_child(None, command, &error_line),
-            Spawner::ChildIn(dir) => spawn_streaming_child(Some(dir), command, &error_line),
         }
     }
 

@@ -92,16 +92,25 @@ pub(crate) fn frame_class(frame: &str) -> Option<&str> {
     head.rsplit_once('.').map(|(class, _)| class)
 }
 
-/// The answer of `bench triggers`.
+/// The run of a report of one run, which `bench triggers` and `bench causes` share.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct TriggerReport {
+pub(crate) struct PickedRun {
     pub(crate) session: String,
     /// The run directory name.
     pub(crate) run: String,
     pub(crate) arm: Arm,
     /// The metric whose median picked the run. A run that `--run` names has none.
     pub(crate) median_by: Option<&'static str>,
+}
+
+/// The answer of `bench triggers`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TriggerReport {
+    /// The run of the report.
+    #[serde(flatten)]
+    pub(crate) picked: PickedRun,
     /// The anchor of the loaders. A run without an anchor has none, and the report covers the whole run.
     pub(crate) at: Option<String>,
     /// The plugins of `--plugin`. Without it, the report holds every plugin.
@@ -164,7 +173,7 @@ pub(crate) fn report(session: &Path, args: &TriggersArgs) -> Result<TriggerRepor
     let SelectedRun { id, dir, median_by } = session::select_run(session, &summary, selection.run.as_deref(), selection.arm.as_ref())?;
     let run = read_run(&dir)?;
     let maps = &run.class_maps;
-    let (anchors, at) = anchor_of(session, &id.arm, args.at.as_deref(), |anchor| {
+    let (anchors, at) = anchor_of(session, &id.arm, args.cut.at.as_deref(), |anchor| {
         maps.classes_by_loader_at.contains_key(anchor)
     })?;
     let cut: &[LoaderClasses] = match &at {
@@ -206,7 +215,7 @@ pub(crate) fn report(session: &Path, args: &TriggersArgs) -> Result<TriggerRepor
             edt_nanos,
         });
     }
-    let top = usize::try_from(args.top).unwrap_or(usize::MAX);
+    let top = usize::try_from(args.cut.top).unwrap_or(usize::MAX);
     let mut triggers: Vec<TriggerRow> = groups.into_iter().map(|(trigger, members)| row(trigger, members, top)).collect();
     triggers.sort_by(|left, right| {
         right
@@ -218,10 +227,12 @@ pub(crate) fn report(session: &Path, args: &TriggersArgs) -> Result<TriggerRepor
     let total_triggers = triggers.len();
     triggers.truncate(top);
     Ok(TriggerReport {
-        session: session.display().to_string(),
-        run: id.dir_name(),
-        arm: id.arm,
-        median_by,
+        picked: PickedRun {
+            session: session.display().to_string(),
+            run: id.dir_name(),
+            arm: id.arm,
+            median_by,
+        },
         at,
         plugins: args.plugins.clone(),
         loaders,
@@ -264,17 +275,17 @@ fn row(trigger: String, mut loaders: Vec<TriggerLoader>, top: usize) -> TriggerR
 /// The start of the text of a report of one run, which `bench triggers` and `bench causes` share. The first line names
 /// the command, the session, the run and the metric whose median picked the run. The answer also holds the text of the
 /// anchor and the list of the anchors of the run, which the next line of the report names.
-pub(super) fn run_header(
-    command: &str,
-    session_name: &str,
-    run: &str,
-    median_by: Option<&str>,
-    at: Option<&str>,
-    anchors: &[&str],
-) -> (String, String, String) {
+pub(super) fn run_header(command: &str, picked: &PickedRun, at: Option<&str>, anchors: &[&str]) -> (String, String, String) {
     let mut text = String::new();
-    let picked = median_by.map_or_else(String::new, |metric| format!(" (the median run by {metric})"));
-    let _ = writeln!(text, "vm bench {command} {} {run}{picked}", session::display_name(session_name));
+    let by = picked
+        .median_by
+        .map_or_else(String::new, |metric| format!(" (the median run by {metric})"));
+    let _ = writeln!(
+        text,
+        "vm bench {command} {} {}{by}",
+        session::display_name(&picked.session),
+        picked.run
+    );
     let where_ = at.map_or_else(|| "over the whole run".to_owned(), |at| format!("at {at}"));
     let anchors = if anchors.is_empty() {
         "none".to_owned()
@@ -301,14 +312,7 @@ fn cell(value: Option<f64>) -> String {
 impl TriggerReport {
     /// The text: the run, the anchor, the table of the triggers, then the loaders of each trigger.
     pub(crate) fn text(&self) -> String {
-        let (mut text, where_, anchors) = run_header(
-            "triggers",
-            &self.session,
-            &self.run,
-            self.median_by,
-            self.at.as_deref(),
-            &self.anchors,
-        );
+        let (mut text, where_, anchors) = run_header("triggers", &self.picked, self.at.as_deref(), &self.anchors);
         let plugins = of_filters(&self.plugins);
         let _ = writeln!(
             text,

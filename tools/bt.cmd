@@ -9,18 +9,25 @@ GOTO :CMDSCRIPT
 # It lives in `community/tools` so that every tree of the monorepo runs it from one path, and so does its source,
 # so both checkout layouts build it. `bt.json` at the checkout root names the areas and their lane tables.
 #
-# Same shape as `community/tools/vm.cmd`, for the same reasons. Two rules change what a caller sees:
+# Same shape as `community/tools/vm.cmd`, with a cache in front of the build. Two rules change what a caller sees:
 #
-# 1. **No cache, and no version key.** The binary comes from the sources of the working copy, which no key can
-#    name. A wrong key is silent: BT would report a verdict about test-selection code it did not run. So every
-#    invocation runs `bazel build`, the event file of the build names the binary, and the build is the freshness
-#    guarantee. It is no `bazel run`, for the reason of note 1 of vm.cmd: a `bazel run` drops the analysis that
-#    the last build made. The cost is ~1.3 s of analysis, warm. A broken MODULE.bazel stops BT too, so the
-#    exit-6 message below leaves the output of Bazel on stderr.
+# 1. **A cache that the sources key.** The binary comes from the `polyglot_cached_build` step of
+#    polyglot-wrapper.sh, and `bt_sources` below names the paths of the key. The key is the content of the files
+#    that can change the binary: the BT workspace, the `distpath` crate that bt-core links and the files of its
+#    workspace, the Rust tool rules, the patches of rules_rs and rules_rust, and the `MODULE.bazel`, `.bazelrc` and
+#    `.bazelversion` files of each root. These select the Rust toolchain, the crate versions and the flags. A hit
+#    starts the copy in the cache of the user with no Bazel. It takes no lock of the Bazel server of the checkout,
+#    and it starts no cold server. A miss runs `bazel build`, and the event file of the build names the binary.
+#    It is no `bazel run`, for the reason of note 1 of vm.cmd: a `bazel run` drops the analysis that the last build
+#    made. A miss writes one line to stderr before the build. While stderr is a pipe, the line names the log that
+#    keeps the build output, and the log reaches stderr when the build fails. So a broken MODULE.bazel stops BT
+#    with its message. `BT_SELF_BUILD_MS` names the wall time of a miss, and a hit
+#    unsets it. The key leaves out the C toolchain, the other files that the root `.bazelrc` imports, and the
+#    `.bazelrc` of the user. A new file that the build of bt reads gets its path in `bt_sources`.
 #
-# 2. **`AIR_BT_BIN` overrides everything, checked before Bazel is consulted at all.** It names an explicit
+# 2. **`BT_BIN` overrides everything, checked before Bazel is consulted at all.** It names an explicit
 #    binary and skips the build: a debugger attaching to it, a hand-built binary, or one binary held for the
-#    whole of a comparison. Mirrors `AIR_VM_BIN`.
+#    whole of a comparison. Each wrapper of this directory has such a variable.
 
 # A .cmd file has no shebang, so an ENOEXEC fallback picks the interpreter - dash on Ubuntu, bash on
 # macOS. Pin it, as tests.cmd and vm.cmd do, rather than leaving the wrapper's behaviour to the caller.
@@ -48,31 +55,54 @@ unset JAVA_RUNFILES RUNFILES_DIR RUNFILES_MANIFEST_FILE RUNFILES_MANIFEST_ONLY T
 
 # The override is checked before Bazel is consulted at all: naming a binary that is not there is a mistake
 # worth reporting, not a reason to quietly build a different one.
-polyglot_exec_override bt AIR_BT_BIN 6 "$@"
+polyglot_exec_override bt BT_BIN 6 "$@"
 
-# The build output goes to stderr as it comes, so stdout stays for the one payload a `--json` run writes. A failure
-# of the build is infrastructure, which this wrapper reports as 6 - BT's own code for a run that said nothing about
-# the tests.
+# Nothing of a build reaches stdout, which stays for the one payload a `--json` run writes. A failure of the build is
+# infrastructure, which this wrapper reports as 6 - BT's own code for a run that said nothing about the tests.
 #
 # 6 is right *here* and wrong in vm.cmd, which uses 78 for the same class of failure. Both wrappers report
 # their own infrastructure failure with a code the tool they launch cannot mistake for a verdict: BT defines
 # 6 as `exit::INFRA`, which already means "the run said nothing", so wrapper and binary agree; the VM
 # controller defines 6 as `Exit::TESTS_FAILED`, a red lane. **The asymmetry is deliberate; do not harmonize
 # the two wrappers on one number.**
-polyglot_build_binary bt "$target" 6 bt
+#
+# The sources of the key (note 1), relative to the Community root. The globs pick up a new patch of the Rust rules;
+# a glob without a match stays literal, so the key fails and each run builds.
+#
+# 263 only: the distribution tools of this branch are in `build/dev-dist-tools`, where master has `build/dist-tools`.
+# See `plugins/air/BRANCH-263-DIVERGENCE.md` section 3.12.
+bt_sources=(
+  tools/bt
+  build/dev-dist-tools/crates/distpath build/dev-dist-tools/Cargo.toml build/dev-dist-tools/Cargo.lock
+  build/dev-dist-tools/.cargo build/dev-dist-tools/BUILD.bazel build/dev-dist-tools/defs.bzl
+  build/rust-tools
+  MODULE.bazel .bazelrc common.bazelrc .bazelversion
+)
+for patch in "$community_root"/build/rules_rs-*.patch "$community_root"/build/rules_rust-*.patch; do
+  bt_sources+=("${patch#"$community_root"/}")
+done
+if [ "$root" != "$community_root" ]; then
+  bt_sources+=(../MODULE.bazel ../.bazelrc ../.bazelversion)
+fi
+built_wall_ms=""
+polyglot_cached_build bt "$target" 6 bt "${bt_sources[@]}"
 
-# The digest of the run names the time of this build, so the wait of a narrow run is not a mystery.
-export BT_SELF_BUILD_MS="$built_wall_ms"
+# The digest of the run names the time of a build, so the wait of a narrow run is not a mystery. A hit has no build.
+if [ -n "$built_wall_ms" ]; then
+  export BT_SELF_BUILD_MS="$built_wall_ms"
+else
+  unset BT_SELF_BUILD_MS
+fi
 exec "$resolved" "$@"
 
 :CMDSCRIPT
 
 setlocal
 
-REM Same design as the POSIX half: no cache, AIR_BT_BIN honored first, otherwise a `bazel build` on every
-REM invocation, and the binary from the build event file (the `build` step of polyglot-wrapper.cmd). BT is a
-REM developer tool used on Windows, which is why nothing on this target's dependency path may be
-REM Windows-incompatible.
+REM BT_BIN is honored first, as in the POSIX half. CMD has no `find` and no `cksum` for the key of the sources, so
+REM this half has no cache: it runs a `bazel build` on each invocation and takes the binary from the build event file
+REM (the `build` step of polyglot-wrapper.cmd). BT is a developer tool used on Windows, which is why nothing on this
+REM target's dependency path may be Windows-incompatible.
 
 call "%~dp0polyglot-wrapper.cmd"
 set "TARGET=%LABEL_PREFIX%tools/bt:bt"
@@ -93,12 +123,12 @@ shift
 goto :PARSEARGS
 :PARSED
 
-if defined AIR_BT_BIN (
-  if not exist "%AIR_BT_BIN%" (
-    echo bt: AIR_BT_BIN is not an executable file: %AIR_BT_BIN% 1>&2
+if defined BT_BIN (
+  if not exist "%BT_BIN%" (
+    echo bt: BT_BIN is not an executable file: %BT_BIN% 1>&2
     exit /B 6
   )
-  "%AIR_BT_BIN%"%ARGS%
+  "%BT_BIN%"%ARGS%
   exit /B %ERRORLEVEL%
 )
 

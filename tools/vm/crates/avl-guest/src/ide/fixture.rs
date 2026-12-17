@@ -110,6 +110,7 @@ impl Fixture {
             project_dir: prepared.project_dir.clone(),
             launch_name: launch_name.to_owned(),
             product_digest: "product-1".to_owned(),
+            reopen_last_projects: false,
         }
     }
 }

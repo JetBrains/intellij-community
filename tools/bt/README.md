@@ -11,34 +11,34 @@ Run a test target from the ultimate root. From `community/`, drop the `@communit
 
 | Crate | Content | Bazel test target |
 |---|---|---|
-| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the suite catalog, the selection of `--affected`, the bazel command line, the shard advice, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
+| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the selection of `--affected`, the bazel command line, the shard advice, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
 | `crates/bt-junit` | The JUnit XML reader: a scanner that keeps the cases of a truncated `test.xml`, and the simple-name class pattern. | `@community//tools/bt/crates/bt-junit:bt-junit_test` |
 | `crates/refusal` | The refusal of a person- or agent-facing CLI: a stable code, a message, the exit code, and the details as JSON text. It has no dependency, and each tool keeps its own exit codes. | `@community//tools/bt/crates/refusal:refusal_test` |
 | `bins/bt` | The binary: the command line and the help, one invocation end to end, the text digest, the `--json` payload, and the process boundary. | `@community//tools/bt/bins/bt:bt_test` |
 
 `bt_rust_crate` in `defs.bzl` declares each crate: its library or binary, its `<crate>_test` and its `<crate>-clippy`.
 It binds `rust_tool_crate`, the shared macro core in `community/build/rust-tools/defs.bzl`, to the `@bt` hub. bt-core
-takes the slash-path rules from `distpath` and the file listing of a checkout from `checkout-files`, two crates of the
-distribution tools, through path dependencies. `_CROSS_MODULE_CRATES` in `defs.bzl` maps them to their targets in this
-module, so Bazel builds each once.
+takes the slash-path rules from `distpath` of the distribution tools through a path dependency. `_CROSS_MODULE_CRATES`
+in `defs.bzl` maps it to its target in this module, so Bazel builds it once.
 `optimized_binary` of the core declares a shipped binary: one file, and always optimized. `defs.bzl` re-exports it for
-the Air UI-lane workspace. The spec of a Rust tool workspace is `community/build/rust-tools/README.md`.
+the UI-lane workspace, `community/tools/vm`. The spec of a Rust tool workspace is `community/build/rust-tools/README.md`.
 
 ## The binaries
 
 `BUILD.bazel` declares `:bt`, which `community/tools/bt.cmd` runs: `@community//tools/bt:bt` from an ultimate root and
-`//tools/bt:bt` from a community root. `windows_clippy_tests` of the core declares the Windows targets.
+`//tools/bt:bt` from a community root. On macOS and Linux the wrapper keeps a copy of the binary in the cache of the user,
+keyed by the content of its sources and of the toolchain files. A call with a known key starts that copy with no Bazel.
+Note 1 of `bt.cmd` names the paths of the key. The Windows half builds on each call. `windows_clippy_tests` of the core declares the Windows targets.
 `:bt-windows-x86_64` and `:bt-windows-arm64` are compile checks you build by hand (`manual`), and
 `:clippy-windows-x86_64` and `:clippy-windows-arm64` lint the `cfg(windows)` code from a Unix host.
 
 ## Areas
 
 `bt.json` at the checkout root names each area: a repo-relative directory, and the lane table of that directory.
-`crates/bt-core/src/areas.rs` and `crates/bt-core/src/lanes.rs` give the two shapes. `--lane` reads the lane tables, a
-flow or a suite selector reads the suite catalog of one area, and a module inside an area runs without the migrated
-list. A checkout without `bt.json` has no area: a label, a pattern, a directory, a class and a module resolve, and a
-flow or a suite selector refuses. The ultimate checkout names `plugins/air`, with its lane table
-`plugins/air/tests/integration/lanes.json`.
+`crates/bt-core/src/areas.rs` and `crates/bt-core/src/lanes.rs` give the two shapes. `--lane` reads the lane tables, and
+a module inside an area runs without the migrated list. A checkout without `bt.json` has no area: a label, a pattern, a
+directory, a class and a module resolve. A product joins bt through `bt.json` alone, and bt holds no name of an area.
+`bt --help` lists the lanes of each area that `bt.json` names.
 
 ## Affected runs
 
@@ -46,17 +46,20 @@ flow or a suite selector refuses. The ultimate checkout names `plugins/air`, wit
 `crates/bt-core/src/affected_targets.rs` holds the rules. The change is each path that differs from the merge base of
 HEAD and `master`, or of HEAD and `<rev>`: the commits after the merge base, the index, the work tree and each untracked
 file that git does not ignore. A `git diff` of the two trees gives the commits, and one `git status` gives the local
-changes. A run that reads the tree for the check record takes the local changes of that status. `--affected` takes no
-selector and no `--filter`.
+changes. The status runs in the mode of `status.showUntrackedFiles`, because git keeps the untracked cache of the index
+only for that mode. In the normal mode, `git ls-files --others` then lists the files of each untracked directory. The
+status writes no index. `brd lease get` hands out a lease whose index holds a current fsmonitor token and untracked
+cache, so the status takes about 1.4 s in the monorepo. `--affected` takes no selector and no `--filter`.
 
 A path joins the selection by the first rule that answers:
 
 1. `bt.json`, the lane table, a file of the Bazel configuration, and a path at or under `affected.toolchainPaths` of the
    lane table select the whole lane. The configuration is `MODULE.bazel`, a `*.MODULE.bazel`, `MODULE.bazel.lock`, a
    `.bazelrc` or `*.bazelrc`, `.bazelversion`, `.bazelignore`, `.bazeliskrc`, `REPO.bazel`, a `WORKSPACE`, a `.bzl`,
-   `bazel.cmd`, and the manifests and lock files that a module extension reads: `Cargo.toml`, `Cargo.lock`,
-   `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `bun.lock`. A toolchain path holds the files that Bazel
-   reads through a toolchain, which the query graph does not show.
+   and the manifests and lock files that a module extension reads: `Cargo.toml`, `Cargo.lock`, `package.json`,
+   `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `bun.lock`. The bazel wrapper `bazel.cmd` is not configuration: it starts
+   bazelisk, and `.bazelversion` names the Bazel version. A toolchain path holds the files that Bazel reads through a
+   toolchain, which the query graph does not show.
 2. A path under a directory of the `.bazelignore` of its repository reaches no sandboxed test. The repositories are the
    main one and each `local_path_override` of the root `MODULE.bazel`, by its module name: `community/` is `@community`.
 3. A `BUILD.bazel` that came or went selects the whole lane, because files move between packages. A changed one gives
@@ -77,8 +80,7 @@ A selected target is a test rule under a pattern of the lane, without `manual`, 
 runs outside the sandbox and never caches (`no-sandbox` or `local`, with `external` or `no-cache`) reads files that the
 graph does not name. `affected.checkoutReaders` of the lane table names the globs of its inputs by its label: `*` inside
 one segment, `**` for any segments. A changed path that a glob matches selects the target. Such a test without a row
-runs on each change, so a missing row costs time and never misses a test. The libraries that the lane builds apart
-(`buildsExcludedTestLibs`) build only when the change reaches them.
+runs on each change, so a missing row costs time and never misses a test.
 
 The test run names the labels through `--target_pattern_file=out/bt/affected-targets.txt`, so no list passes the command
 line, and it passes `--skip_incompatible_explicit_targets`, because a named label of a target that is incompatible with
@@ -98,14 +100,13 @@ A class name or an FQN resolves in the whole repository, through the pinned acci
 `community/tools/accio.cmd`, or `tools/accio.cmd` in a community checkout. bt never runs an accio of the PATH.
 `crates/bt-core/src/selector.rs` resolves it, and `crates/bt-core/src/accio.rs` reads the answers.
 
-1. The committed suite documents give the classes of the UI lanes. Such a class runs in the lane of its document.
-2. `accio symbol <name> --kind class --limit 200` gives the other classes. A name with more classes than the limit is
-   refused: pass the FQN.
-3. `accio modules --paths <file>...` gives the module root of each class. The JPS module whose test source root holds
+1. `accio symbol <name> --kind class --limit 200` gives the classes. A name with more classes than the limit is refused:
+   pass the FQN.
+2. `accio modules --paths <file>...` gives the module root of each class. The JPS module whose test source root holds
    the file owns the class. A class outside every test source root is no test class.
-4. The test target and the module rule are the ones of `--module`, below, for the owner. The JUnit tags of the class
+3. The test target and the module rule are the ones of `--module`, below, for the owner. The JUnit tags of the class
    come from its file. bt reads the file only when a test target of the module names a tag.
-5. Two classes of one simple name are refused with both FQNs and their labels.
+4. Two classes of one simple name are refused with both FQNs and their labels.
 
 The filter is `<FQN>[#method]`. The runner finds an `@Nested` class only through its outer class, so a nested class
 without a method runs through its outer class, and a `note` line says so. bt passes no `--no-build`, so accio builds
@@ -174,9 +175,6 @@ takes each row from the run. The line names how many rows changed, entered and l
 with `--fresh`, and bt does not write a file whose text stays. For a new file the output names the line `class_weights = "<file name>"` to add to the `jps_test`
 call. `--dry-run` runs the targets and writes nothing. `bins/bt/src/shards.rs` holds the command.
 
-A run over many targets writes the Bazel profile `out/bt/profile.json.gz`. A run of one target writes no profile, so
-the profile of the last run over many targets stays.
-
 A shard that hits the Bazel timeout of its target is a shard timeout. The digest names the shard and the test where it
 stopped, and that test is not a failure. The `--json` payload lists the shard in `shardTimeouts`. Such a target also
 gets a `shards` line, without the margin, because its times are lower bounds: it wants one shard more than it ran, but
@@ -184,7 +182,7 @@ no more shards than its top-level classes. When one more shard cannot help, beca
 shards or one class fills a shard alone, the line says to raise the timeout or to split the class.
 
 The digest of a test run ends with a `time` line: the build of bt by `bt.cmd` (`BT_SELF_BUILD_MS`, from the build
-metrics of its `bazel build`), the two reads of the check record, and the bazel commands with the analysis phase that
+metrics of its `bazel build`, absent when the cache of the wrapper had the binary), and the bazel commands with the analysis phase that
 bazel reports. A narrow cached run is almost all of that, so the line shows where its time went without a profile. A
 part of 10 s or more gets a `note` line with its cause and what to do.
 
@@ -245,67 +243,30 @@ any other exit of bazel.
 
 Bazel exits 0 for a pattern under an ignored directory: it only warns, and it builds nothing for that pattern. So a
 green build is `BUILD OK` only when the BEP names a completed target and bazel dropped no pattern. Otherwise the digest
-is `BUILD EMPTY`, the exit code is 4, and the build records nothing. In the ultimate root, the root `.bazelignore`
+is `BUILD EMPTY` and the exit code is 4. In the ultimate root, the root `.bazelignore`
 lists `community`, so `//community/<rest>` runs as `@community//<rest>`, as a directory selector does. A test run maps
 its label the same way. bt runs every pattern in the checkout root, whatever the working directory. A `//` pattern
 whose directory is not in the checkout is refused with exit 2, and the message names the `@community` spelling when
 the directory is under `community/`.
 `--json`, `--dry-run`, `--verbose` and `--host` work as for a test run.
 
-## The check record
-
-A green run records the tree of the checkout that it saw, for `brd lease pick` of Branch Deck. A repository whose
-`.branchdeck.toml` sets `pick_requires_check` in `[lease]` lands a lease only when a record names the tree of its HEAD.
-bt is the only writer. `bins/bt/src/check.rs` holds the rules:
-
-1. Only a linked work tree records, such as a lease of Branch Deck: its `.git` is a file. The main checkout pays one
-   stat and records nothing, because no pick lands it. A host slot of `brd-host` records nothing either: the agent
-   sets `BD_HOST_RUN` for its command, no pick lands the slot, and the client records the commit (rule 5).
-2. The tree is `HEAD^{tree}` of a clean work tree. With local changes, it is the tree that `git add -A` would give,
-   which `Runtime::checkout_tree` writes from a copy of the index. The index of the work tree stays as it was. An
-   untracked nested checkout is left out, and a directory replaced by a symbolic link gives a warning and no record.
-3. A local run reads the tree before its first bazel spawn and again after a green result. It records only when both
-   are the same tree. A red run, a dry run and a run during which the files changed record nothing. Each read is one
-   `git status` in the mode of `status.showUntrackedFiles`, because git uses the untracked cache of the index only for
-   that mode. In the normal mode, `git ls-files --others` then lists the files of each untracked directory. The paths
-   are the paths of `git status --untracked-files=all`. A status in the other mode walks each directory of the
-   monorepo and takes minutes.
-4. A record of a tree with local changes names those paths on the stderr. The pick finds the record only for a commit
-   of the same files, so commit or delete scratch files before the last check.
-5. A `--host` run records the tree of the commit that the report of `brd-host` names as the one that ran, and the
-   HEAD that the report names. That commit holds the local changes of the checkout, so rule 4 applies to it too.
-6. A green `--affected` run records the tree, as each green run does. Its patterns are the patterns of the lane, then
-   `--affected <merge base>`. A selection without a test target runs no test and records nothing.
-7. The file is `bd-checks.jsonl` in the git directory (`git rev-parse --git-path bd-checks.jsonl`), so each linked work
-   tree has its own. Each write replaces the file in one step. It keeps the last 100 records, one JSON object a line:
-
-```json
-{"schema":1,"tree":"<tree>","head":"<commit>","tool":"bt","command":"test","patterns":["//plugins/air/..."],"exit":0,"at":1793112160851}
-```
-
-`command` is `test` or `build`. `patterns` holds the target patterns of bazel, then `--filter <value>` for a test run
-that took only some classes. For a `--host` run it holds the arguments of bt on the host, and that record also has
-`"host":"<alias>"`. `at` is in milliseconds since the epoch. A raw
-`./bazel.cmd` run records nothing, because `bazel.cmd` gives the process to bazelisk.
-
 ## Runs on another machine
 
-`--host <alias>` runs the same command on another machine, such as `bt --host studio --lane fast`. The flag can stand
+`--host <alias>` runs the same command on another machine, such as `bt --host <alias> --lane <name>`. The flag can stand
 before or after the selector. `bins/bt/src/remote.rs` starts `brd-host` of Branch Deck, and the agent `brd-host serve`
 on the host does the rest. bt finds `brd-host` on the PATH, else at `~/.local/bin/brd-host`, where `brd install` links
 it. Without it, bt refuses with 6 and `host_not_installed`, and the message names `brd install`. The contract of
 `brd-host` is `openspec/specs/cli/host/spec.md` of Branch Deck. No step of a run uses ssh. The command line is:
 
 ```sh
-brd-host run <alias> --nice 0 --no-outputs --fetch out/bt-runs [--repo <path>] --report-fd 3 -- ./community/tools/bt.cmd <args>
+brd-host run <alias> --nice 0 --no-outputs --fetch out/bt-runs --report-fd 3 -- ./community/tools/bt.cmd <args>
 ```
 
 1. `brd-host` writes HEAD and the local changes as one commit, untracked files included and ignored files left out.
    The index, the files and the refs of the checkout stay as they are, and no ref names the commit. A clean checkout
    ships HEAD itself.
 2. `brd-host` sends the git objects that the host lacks, as a thin pack, to the main repository of the host.
-   `--host-repo` or `BT_HOST_REPO` names that repository. Without them, the host file that `brd-host setup` writes
-   names it.
+   The host file that `brd-host setup` writes names that repository.
 3. The agent checks out the commit in a host slot, and runs `./community/tools/bt.cmd` there with the same arguments,
    less `--host`. Its stderr and the lines of `brd-host` stream here as they come. The stdout of `brd-host` is the
    digest or the `--json` payload, and bt reads it. `brd-host` writes one JSON report of the run to the descriptor 3:
@@ -328,16 +289,16 @@ one used longest ago, else the run waits in a queue, one line a minute. `brd-hos
 from its path. The host keeps a fixed set of warm slots, so two checkouts never make it clone and nothing returns a
 slot by hand.
 
-## Links into the Air UI-lane workspace
+## Links into the UI-lane workspace
 
-The Air UI-lane workspace, `community/tools/vm`, links crates of this workspace through path
+The UI-lane workspace, `community/tools/vm`, links crates of this workspace through path
 dependencies. `avl.bzl` there maps each such crate to its label in this module (`_CROSS_MODULE_CRATES`), so Bazel
 builds it once. rules_rs reads the `[package]` and `[dependencies]` of such a crate without this workspace. The same
 holds for a crate of this workspace that such a crate links, such as `refusal`. So each of these crates spells each
 `[package]` field and each normal dependency inline. Keep the values equal to `[workspace.package]` and
 `[workspace.dependencies]`.
 
-That build links this workspace's `serde`, `serde_json` and `regex`, which are other crates than the ones the Air
+That build links this workspace's `serde`, `serde_json` and `regex`, which are other crates than the ones the UI-lane
 workspace links. Cargo unifies them, so only Bazel shows the difference. A public API of a linked crate therefore
 hands a value across as JSON text (`Refusal::details_json_text`, `Affected::to_json_text`, `LaneCount::to_json_text`),
 and takes no `regex::Regex` and no `serde_json::Value` from its caller.
@@ -346,7 +307,7 @@ and takes no `regex::Regex` and no `serde_json::Value` from its caller.
 
 ```sh
 cd community && ./bazel.cmd test //tools/bt/...
-cd community && ./bazel.cmd test //build/rust-tools:duplicate-code_test   # no copy-paste clone in the Rust tools
+./community/tools/code-gates.cmd community/build/rust-tools   # no copy-paste clone in the Rust tools
 cd community/tools/bt && cargo test && cargo clippy --all-targets
 ./bazel.cmd test @community//tools/bt/... @community//tools/vm/...    # from the ultimate root
 ```

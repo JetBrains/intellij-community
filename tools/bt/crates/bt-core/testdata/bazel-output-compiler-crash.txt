@@ -1,8 +1,8 @@
 INFO: Invocation ID: 5fc0695b-6fff-4efd-a1d6-1230e563e89c
 INFO: Checking for file changes...
-INFO: Analyzed target //plugins/air/tests/integration/contract:contract_test (1671 packages loaded, 103295 targets configured, 21 aspect applications).
-ERROR: /repo/plugins/air/tests/integration/bridge/BUILD.bazel:74:12: compile //plugins/air/tests/integration/bridge:bridge_test_lib (kt: 463, java: 0) failed: (Exit -1): java failed: error executing JvmCompile command (from _jvm_library_jps rule target //plugins/air/tests/integration/bridge:bridge_test_lib) external/community++jbr_toolchains+remotejbr25_macos_aarch64/bin/java -XX:+UseG1GC '-XX:MinHeapFreeRatio=40' '-XX:MaxHeapFreeRatio=40' -Xmx10g -Xms256m '-XX:SoftRefLRUPolicyMSPerMB=50' ... (remaining 15 arguments skipped)
-Kotlinc Runner: Error: [Internal Error] java.lang.RuntimeException: Error generating class file com/intellij/air/integration/bridge/authored/AirAuthoredBodies.class (compiled from [/cache/MonorepoBazel/4c6/execroot/_main/plugins/air/tests/integration/bridge/testGen/AirAuthoredBodies.generated.kt]): Method too large: com/intellij/air/integration/bridge/authored/AirAuthoredBodies.run (Lcom/intellij/air/integration/bridge/AirUiTestBridges;Lcom/intellij/air/integration/bridge/AirFlowActionAuthoredStep;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+INFO: Analyzed target //plugins/sample/tests/integration/contract:contract_test (1671 packages loaded, 103295 targets configured, 21 aspect applications).
+ERROR: /repo/plugins/sample/tests/integration/bridge/BUILD.bazel:74:12: compile //plugins/sample/tests/integration/bridge:bridge_test_lib (kt: 463, java: 0) failed: (Exit -1): java failed: error executing JvmCompile command (from _jvm_library_jps rule target //plugins/sample/tests/integration/bridge:bridge_test_lib) external/community++jbr_toolchains+remotejbr25_macos_aarch64/bin/java -XX:+UseG1GC '-XX:MinHeapFreeRatio=40' '-XX:MaxHeapFreeRatio=40' -Xmx10g -Xms256m '-XX:SoftRefLRUPolicyMSPerMB=50' ... (remaining 15 arguments skipped)
+Kotlinc Runner: Error: [Internal Error] java.lang.RuntimeException: Error generating class file com/intellij/sample/integration/bridge/authored/SampleAuthoredBodies.class (compiled from [/cache/MonorepoBazel/4c6/execroot/_main/plugins/sample/tests/integration/bridge/testGen/SampleAuthoredBodies.generated.kt]): Method too large: com/intellij/sample/integration/bridge/authored/SampleAuthoredBodies.run (Lcom/intellij/sample/integration/bridge/SampleUiTestBridges;Lcom/intellij/sample/integration/bridge/SampleFlowActionAuthoredStep;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	at org.jetbrains.kotlin.codegen.ClassFileFactory$OutputClassFile.asByteArray(ClassFileFactory.kt:207)
 	at org.jetbrains.kotlin.jvm.abi.JvmAbiOutputExtension$AbiOutputFiles.asList(JvmAbiOutputExtension.kt:93)
 	at com.intellij.tools.build.bazel.jvmIncBuilder.impl.KotlinCompilerRunner.lambda$createAbiOutputConsumer$0(KotlinCompilerRunner.java:435)
@@ -43,7 +43,7 @@ Kotlinc Runner: Error: [Internal Error] java.lang.RuntimeException: Error genera
 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:1189)
 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:778)
 	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:765)
-Caused by: org.jetbrains.org.objectweb.asm.MethodTooLargeException: Method too large: com/intellij/air/integration/bridge/authored/AirAuthoredBodies.run (Lcom/intellij/air/integration/bridge/AirUiTestBridges;Lcom/intellij/air/integration/bridge/AirFlowActionAuthoredStep;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+Caused by: org.jetbrains.org.objectweb.asm.MethodTooLargeException: Method too large: com/intellij/sample/integration/bridge/authored/SampleAuthoredBodies.run (Lcom/intellij/sample/integration/bridge/SampleUiTestBridges;Lcom/intellij/sample/integration/bridge/SampleFlowActionAuthoredStep;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	at org.jetbrains.org.objectweb.asm.MethodWriter.computeMethodInfoSize(MethodWriter.java:2088)
 	at org.jetbrains.org.objectweb.asm.ClassWriter.toByteArray(ClassWriter.java:512)
 	at org.jetbrains.org.objectweb.asm.ClassWriter.replaceAsmInstructions(ClassWriter.java:782)
@@ -56,7 +56,7 @@ Caused by: org.jetbrains.org.objectweb.asm.MethodTooLargeException: Method too l
 	at org.jetbrains.kotlin.codegen.ClassFileFactory$OutputClassFile.asByteArray(ClassFileFactory.kt:205)
 	... 39 more
 
-Target //plugins/air/tests/integration/contract:contract_test failed to build
+Target //plugins/sample/tests/integration/contract:contract_test failed to build
 Use --verbose_failures to see the command lines of failed build steps.
 INFO: Elapsed time: 226.538s, Critical Path: 181.38s
 INFO: 10 processes: 1194 action cache hit, 8 disk cache hit, 2 internal.

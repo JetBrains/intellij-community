@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use bt_core::fake::{FakeRuntime, area, flow_catalog_tree, kdoc};
+use avl_affected::fixture::{catalog_table, flow_catalog_tree, kdoc};
+use bt_core::fake::FakeRuntime;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
@@ -73,7 +74,7 @@ fn checkout() -> FakeRuntime {
 #[test]
 fn each_commit_names_the_suites_that_its_files_reach() {
     let files = parse_changed_files(CHANGED_FILES_TEXT).unwrap();
-    let document = affected(&checkout(), area(), "4444444444444444444444444444444444444444", &files).unwrap();
+    let document = affected(&checkout(), catalog_table(), "4444444444444444444444444444444444444444", &files).unwrap();
     let launch_preset = |via: &[&str]| {
         [
             json!({
@@ -146,7 +147,7 @@ fn an_unmapped_path_keeps_the_flows_of_its_reason() {
     let fake = checkout();
     let launch = "plugins/air/frontend/src/Launch.kt";
     fake.put(launch, &kdoc(&["@flow flow-new-session-launch"]));
-    let document = affected(&fake, area(), "4444", &[changed(launch, "CHANGED", "1111")]).unwrap();
+    let document = affected(&fake, catalog_table(), "4444", &[changed(launch, "CHANGED", "1111")]).unwrap();
     assert_eq!(
         serde_json::to_value(&document.commits[0].unmapped).unwrap(),
         json!([{"path": launch, "reason": "flow_declares_no_suite", "flows": ["flow-new-session-launch"]}])

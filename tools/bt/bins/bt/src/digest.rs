@@ -328,15 +328,13 @@ pub(crate) struct RenderOptions {
 /// How many targets that did not build the digest names one by one.
 const MAX_UNBUILT_TARGETS: usize = 6;
 
-/// Where the time of a run went, beside the tests: the build of bt, the check record and the bazel commands. A narrow
+/// Where the time of a run went, beside the tests: the build of bt and the bazel commands. A narrow
 /// run of one cached class is all of that and almost no test, so the line shows an agent what to fix without a
 /// profile.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct RunTime {
     /// The build of bt by its wrapper, when the wrapper named its time.
     pub(crate) self_build_ms: Option<u64>,
-    /// The two scans of the checkout for the check record: before the run and after a green result.
-    pub(crate) check_record_ms: u64,
     /// The bazel commands of the run, from the first spawn to the end of the last one.
     pub(crate) bazel_ms: u64,
     /// The analysis phase that bazel reported, a part of [`RunTime::bazel_ms`].
@@ -351,9 +349,6 @@ fn render_time(time: &RunTime) -> Vec<String> {
     let mut parts = Vec::new();
     if let Some(build) = time.self_build_ms {
         parts.push(format!("bt build {}", format_duration(build)));
-    }
-    if time.check_record_ms > 0 {
-        parts.push(format!("check record {}", format_duration(time.check_record_ms)));
     }
     if time.analysis_ms > 0 {
         parts.push(format!(
@@ -370,14 +365,6 @@ fn render_time(time: &RunTime) -> Vec<String> {
             "note   bt built itself for {}: its sources changed, or the Bazel server of this checkout started cold. \
              The next run reuses the build",
             format_duration(build)
-        ));
-    }
-    if time.check_record_ms >= SLOW_PART_MS {
-        lines.push(format!(
-            "note   the check record read the status of the checkout for {}. A heavy load of the machine, or an \
-             index without an untracked cache, makes the read slow. With `core.untrackedCache=true`, one `git status` in \
-             the checkout writes that cache into the index",
-            format_duration(time.check_record_ms)
         ));
     }
     if time.analysis_ms >= SLOW_PART_MS && time.analysis_ms * 2 >= time.bazel_ms {
@@ -486,7 +473,7 @@ const fn whole_seconds(milliseconds: u64) -> u64 {
     milliseconds.saturating_add(500) / 1000
 }
 
-/// `//plugins/air/shared/core:air-shared-core-tests_test` as `air-shared-core-tests_test`.
+/// `//platform/util:util-tests_test` as `util-tests_test`.
 fn target_name(label: &str) -> &str {
     label.rsplit_once(':').map_or(label, |(_, name)| name)
 }
