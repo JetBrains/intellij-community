@@ -56,7 +56,8 @@ class GitRepositoriesHolder(
 
   fun getAll(): List<GitRepositoryModel> {
     logErrorIfNotInitialized()
-    return repositories.values.sorted().toList()
+    // A copy first: `sorted` on the concurrent view fails when the last repository goes away during the call.
+    return repositories.values.toTypedArray().sorted()
   }
 
   fun get(repositoryId: RepositoryId): GitRepositoryModel? {
