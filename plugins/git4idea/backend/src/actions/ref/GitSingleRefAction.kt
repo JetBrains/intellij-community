@@ -10,6 +10,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsActions
 import com.intellij.vcs.git.actions.GitSingleRefActions
 import com.intellij.vcs.git.actions.branch.GitBranchActionToBeWrapped
+import com.intellij.vcs.git.branch.GitGroupBranchDataKeys
 import com.intellij.vcs.git.workingTrees.GitWorkingTreesUtil
 import git4idea.GitLocalBranch
 import git4idea.GitReference
@@ -34,7 +35,7 @@ abstract class GitSingleRefAction<T : GitReference>(
   }
 
   final override fun update(e: AnActionEvent) {
-    val project = e.project
+    val project = GitGroupBranchDataKeys.getSettingsProject(e)
     val repositories = GitBranchActionsUtil.getAffectedRepositories(e)
     val ref = getRef(e, repositories)
     e.presentation.isEnabledAndVisible = isEnabledAndVisible(project, repositories, ref)
@@ -47,7 +48,7 @@ abstract class GitSingleRefAction<T : GitReference>(
   }
 
   final override fun actionPerformed(e: AnActionEvent) {
-    val project = e.project ?: return
+    val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
     val repositories = GitBranchActionsUtil.getAffectedRepositories(e)
     val ref = getRef(e, repositories) ?: return
 

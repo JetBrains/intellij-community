@@ -6,14 +6,17 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.project.Project
 import com.intellij.vcs.git.actions.GitSingleRefActions
 import com.intellij.vcs.git.actions.branch.GitBranchActionToBeWrapped
+import com.intellij.vcs.git.branch.GitGroupBranchDataKeys
 import com.intellij.vcs.git.branch.popup.GitBranchesPopupKeys
 import com.intellij.vcs.git.icons.GitIcons
 import git4idea.GitBranch
 import git4idea.GitReference
 import git4idea.GitTag
 import git4idea.actions.branch.GitBranchActionsDataKeys
+import git4idea.branch.GitBranchUtil
 import git4idea.i18n.GitBundle
 import git4idea.repo.GitRepository
 import git4idea.workingTrees.GitCreateWorkingTreeService
@@ -28,7 +31,7 @@ internal class GitCreateWorkingTreeAction : GitBranchActionToBeWrapped, DumbAwar
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
   override fun update(e: AnActionEvent) {
-    val project = e.project
+    val project = GitGroupBranchDataKeys.getSettingsProject(e)
     val status = GitWorkingTreesService.getWorktreeSupportStatus(project)
     if (status is GitWorktreeSupportStatus.Unsupported) {
       e.presentation.isEnabledAndVisible = false
@@ -50,7 +53,8 @@ internal class GitCreateWorkingTreeAction : GitBranchActionToBeWrapped, DumbAwar
     }
     e.presentation.isEnabled = true
 
-    val localBranchFromContext = getRefFromContext(e, contextRepository, explicitRefFromCtx)
+    val affectedCandidates = if (contextRepository == null && project != null) findAffectedCandidates(e, project) else null
+    val localBranchFromContext = getRefFromContext(e, listOfNotNull(contextRepository).ifEmpty { affectedCandidates.orEmpty() }, explicitRefFromCtx)
     if (localBranchFromContext == null) {
       e.presentation.text = GitBundle.message("action.Git.CreateNewWorkingTree.text")
       e.presentation.description = GitBundle.message("action.Git.CreateNewWorkingTree.description")
@@ -79,17 +83,24 @@ internal class GitCreateWorkingTreeAction : GitBranchActionToBeWrapped, DumbAwar
   }
 
   override fun actionPerformed(e: AnActionEvent) {
-    val project = e.project ?: return
+    val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
     val status = GitWorkingTreesService.getWorktreeSupportStatus(project)
     val contextRepository = resolveContextRepository(e, status)
     if (contextRepository != null && contextRepository.isFresh) return
-    val refFromContext = getRefFromContext(e, contextRepository)
+    val affectedCandidates = if (contextRepository == null) findAffectedCandidates(e, project) else null
+    val refFromContext = getRefFromContext(e, listOfNotNull(contextRepository).ifEmpty { affectedCandidates.orEmpty() })
 
     // When creating from a specific ref, the ref belongs to a specific repository, so no switching is offered.
-    // Otherwise the dialog lets the user pick/switch the target repository among all worktree-capable ones.
-    val candidates = if (refFromContext != null && contextRepository != null) listOf(contextRepository)
-        else GitWorkingTreesService.findWorktreeCapableRepositories(project)
-    val initialRepository = contextRepository ?: candidates.firstOrNull() ?: return
+    // When the context names several repositories, such as HEAD of a project row of the branches tree, the dialog offers
+    // those only. Otherwise the dialog lets the user pick/switch the target repository among all worktree-capable ones.
+    val candidates = when {
+      refFromContext != null && contextRepository != null -> listOf(contextRepository)
+      affectedCandidates != null -> affectedCandidates
+      else -> GitWorkingTreesService.findWorktreeCapableRepositories(project)
+    }
+    val initialRepository = contextRepository
+                            ?: affectedCandidates?.let { affected -> GitBranchUtil.guessWidgetRepository(project, e.dataContext)?.takeIf { it in affected } }
+                            ?: candidates.firstOrNull() ?: return
 
     val openAfterCreation = e.getData(GitBranchesPopupKeys.OPEN_CREATED_WORKTREE) ?: true
 
@@ -102,14 +113,28 @@ internal class GitCreateWorkingTreeAction : GitBranchActionToBeWrapped, DumbAwar
     ?: e.getData(GitBranchActionsDataKeys.SELECTED_REPOSITORY)
     ?: (status as? GitWorktreeSupportStatus.SingleRepository)?.repository
 
+  /**
+   * The worktree-capable repositories of [GitBranchActionsDataKeys.AFFECTED_REPOSITORIES] when the context names several
+   * of them and no single one, else `null`. A linked working tree of the context stands for its repository, as in
+   * [GitWorkingTreesService.findWorktreeCapableRepositories].
+   */
+  private fun findAffectedCandidates(e: AnActionEvent, project: Project): List<GitRepository>? {
+    val affected = e.getData(GitBranchActionsDataKeys.AFFECTED_REPOSITORIES)?.takeIf { it.size > 1 } ?: return null
+    val commonGitDirs = affected.mapTo(HashSet()) { it.repositoryFiles.commonGitDir.path }
+    return GitWorkingTreesService.findWorktreeCapableRepositories(project)
+      .filter { it.repositoryFiles.commonGitDir.path in commonGitDirs }
+      .ifEmpty { null }
+  }
+
+  /** With [GitBranchActionsDataKeys.USE_CURRENT_BRANCH], the current branch of [repositories] when they all have the same one. */
   private fun getRefFromContext(
     e: AnActionEvent,
-    repository: GitRepository?,
+    repositories: List<GitRepository>,
     explicitRefFromCtx: GitReference? = e.getData(GitSingleRefActions.SELECTED_REF_DATA_KEY),
   ): GitReference? {
     val ref = when {
       explicitRefFromCtx != null -> explicitRefFromCtx
-      e.getData(GitBranchActionsDataKeys.USE_CURRENT_BRANCH) == true -> repository?.currentBranch
+      e.getData(GitBranchActionsDataKeys.USE_CURRENT_BRANCH) == true -> repositories.map { it.currentBranch }.distinct().singleOrNull()
       else -> null
     }
     return if (ref is GitBranch || ref is GitTag) ref else null

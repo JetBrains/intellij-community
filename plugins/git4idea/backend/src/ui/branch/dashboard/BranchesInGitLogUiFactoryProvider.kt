@@ -7,9 +7,9 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.UiDataProvider
+import com.intellij.openapi.application.runInEdt
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Comparing
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsActions
 import com.intellij.openapi.util.registry.Registry
@@ -17,6 +17,8 @@ import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.VcsRoot
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ex.IdeFocusTraversalPolicy
+import com.intellij.openapi.workspace.WorkspaceMembersListener
+import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.ui.IdeBorderFactory.createBorder
 import com.intellij.ui.OnePixelSplitter
 import com.intellij.ui.SideBorder
@@ -136,6 +138,11 @@ internal class BranchesVcsLogUi(
 
     filterUi.addFilterListener(logUiFilterListener)
     logUiFilterListener.onFiltersChanged()
+    // The filtering logic depends on the number of projects of the workspace, see [DefaultBranchDashboardFilteringLogic].
+    logData.project.workspaceOrNull?.messageBus?.connect(this)?.subscribe(WorkspaceMembersListener.TOPIC, object : WorkspaceMembersListener {
+      override fun memberAdded(project: Project) = runInEdt { logUiFilterListener.onFiltersChanged() }
+      override fun memberRemoved(project: Project) = runInEdt { logUiFilterListener.onFiltersChanged() }
+    })
 
     val selectionHandler = SelectionHandler()
     val treePanel = BranchesDashboardTreeComponent.create(this,
@@ -206,6 +213,7 @@ internal class BranchesVcsLogUi(
       }.let { panel ->
         UiDataProvider.wrapComponent(panel) { sink ->
           sink[GitGroupBranchDataKeys.MULTIPLE_REPOSITORIES] = roots.size > 1
+          sink[GitGroupBranchDataKeys.SETTINGS_PROJECT] = logData.project
           sink[VcsLogInternalDataKeys.LOG_UI_PROPERTIES] = properties
           sink[QuickActionProvider.KEY] = object : QuickActionProvider {
             override fun getName(): @NlsActions.ActionText String? = null
@@ -244,12 +252,10 @@ internal class BranchesVcsLogUi(
         }
 
     override fun filterBy(branches: List<String>, repositories: Set<GitRepository>) {
-      if (logData.project.service<BranchesDashboardFilteringLogic>().filterByBranchAndRoot() && repositories.isNotEmpty()) {
-        val roots = repositories.map { it.root }.takeIf { !Comparing.haveEqualElements(logData.roots, it) }
-        filterUi.filterBy(branches, roots)
-      }
-      else {
-        filterUi.filterBy(branches)
+      val logic = logData.project.service<BranchesDashboardFilteringLogic>()
+      when (val rootFilter = BranchesLogRootFilter.of(logic, repositories, logData.roots)) {
+        BranchesLogRootFilter.Keep -> filterUi.filterBy(branches)
+        is BranchesLogRootFilter.Set -> filterUi.filterBy(branches, rootFilter.roots)
       }
     }
 

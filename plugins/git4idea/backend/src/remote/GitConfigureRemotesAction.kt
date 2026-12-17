@@ -18,11 +18,13 @@ package git4idea.remote
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.vcs.git.branch.GitGroupBranchDataKeys
 import git4idea.GitUtil.getRepositoryManager
 
 class GitConfigureRemotesAction : DumbAwareAction() {
   override fun update(e: AnActionEvent) {
-    e.presentation.isEnabledAndVisible = e.project != null && !getRepositoryManager(e.project!!).repositories.isEmpty()
+    val project = GitGroupBranchDataKeys.getSettingsProject(e)
+    e.presentation.isEnabledAndVisible = project != null && !getRepositoryManager(project).repositories.isEmpty()
   }
 
   override fun getActionUpdateThread(): ActionUpdateThread {
@@ -30,7 +32,7 @@ class GitConfigureRemotesAction : DumbAwareAction() {
   }
 
   override fun actionPerformed(e: AnActionEvent) {
-    val project = e.project!!
+    val project = GitGroupBranchDataKeys.getSettingsProject(e)!!
     GitConfigureRemotesDialog(project, getRepositoryManager(project).repositories).show()
   }
 }

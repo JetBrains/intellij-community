@@ -19,23 +19,34 @@ internal class BranchesTreeSelection(selectionPaths: Array<TreePath>?) {
     get() = selectedNodeDescriptors.mapNotNull { (it as? BranchNodeDescriptor.Ref)?.refInfo }
 
   val headSelected: Boolean
-    get() = selectedNodeDescriptors.any { it == BranchNodeDescriptor.Head }
+    get() = selectedNodeDescriptors.any { it is BranchNodeDescriptor.Head }
+
+  /**
+   * The repositories of the selected HEAD rows that a project row holds, see [BranchNodeDescriptor.Head.repositories].
+   * It is empty for a HEAD row of each repository.
+   */
+  val selectedHeadRepositories: Set<GitRepository>
+    get() = selectedNodeDescriptors.flatMapTo(mutableSetOf()) { (it as? BranchNodeDescriptor.Head)?.repositories.orEmpty() }
+
+  /** The project rows that hold the selected rows, see [BranchNodeDescriptor.Project]. */
+  val selectedProjectGroups: Set<BranchesProjectGroup>
+    get() = selectedNodes.mapNotNullTo(mutableSetOf()) { node -> projectGroupOf(node) }
 
   val selectedRemotes: Set<RemoteInfo>
-    get() = selectedNodes.mapNotNullTo(mutableSetOf()) {
-      val descriptor = it.getNodeDescriptor()
-      val parentDescriptor = it.parent?.getNodeDescriptor()
-      if (descriptor is BranchNodeDescriptor.RemoteGroup) {
-        RemoteInfo(descriptor.remote.name, (parentDescriptor as? BranchNodeDescriptor.Repository)?.repository)
-      }
-      else null
+    get() = selectedNodes.mapNotNullTo(mutableSetOf()) { node ->
+      val descriptor = node.getNodeDescriptor() as? BranchNodeDescriptor.RemoteGroup ?: return@mapNotNullTo null
+      val parentDescriptor = node.parent?.getNodeDescriptor()
+      RemoteInfo(descriptor.remote.name, (parentDescriptor as? BranchNodeDescriptor.Repository)?.repository, projectGroupOf(node))
     }
+
+  private fun projectGroupOf(node: BranchTreeNode): BranchesProjectGroup? =
+    (findNodeDescriptorInPath(node) { it is BranchNodeDescriptor.Project } as? BranchNodeDescriptor.Project)?.group
 
   val selectedBranchFilters: List<String>
     get() = selectedNodeDescriptors.mapNotNull {
       when (it) {
         is BranchNodeDescriptor.Branch -> it.branchInfo.branchName
-        BranchNodeDescriptor.Head -> VcsLogUtil.HEAD
+        is BranchNodeDescriptor.Head -> VcsLogUtil.HEAD
         else -> null
       }
     }
@@ -52,16 +63,30 @@ internal class BranchesTreeSelection(selectionPaths: Array<TreePath>?) {
       else null
     }
 
-  val logNavigatableNodeDescriptor: VcsLogNavigatable?
-    get() = selectedNodes.firstNotNullOfOrNull { node ->
+  val hasLogNavigatable: Boolean
+    get() = getLogNavigatable { null } != null
+
+  /**
+   * The ref of the log the first selected ref row leads to. HEAD of a project row leads to HEAD of a repository of its
+   * project, see [BranchNodeDescriptor.Head.repositories]: [preferredRepository] when the project has it, else the first
+   * one. HEAD of each repository leads to HEAD of no particular repository.
+   */
+  fun getLogNavigatable(preferredRepository: () -> GitRepository?): VcsLogNavigatable? =
+    selectedNodes.firstNotNullOfOrNull { node ->
       val nodeDescriptor = node.getNodeDescriptor()
       when (nodeDescriptor) {
-        is BranchNodeDescriptor.Head -> VcsLogNavigatable.Branch(null, VcsLogUtil.HEAD)
+        is BranchNodeDescriptor.Head -> VcsLogNavigatable.Branch(headRepository(nodeDescriptor, preferredRepository), VcsLogUtil.HEAD)
         is BranchNodeDescriptor.Branch -> VcsLogNavigatable.Branch(getParentRepository(node), nodeDescriptor.branchInfo.branchName)
         is BranchNodeDescriptor.Ref -> VcsLogNavigatable.Ref(getParentRepository(node), nodeDescriptor.refInfo.refName)
         else -> null
       }
     }
+
+  private fun headRepository(head: BranchNodeDescriptor.Head, preferredRepository: () -> GitRepository?): GitRepository? {
+    val repositories = head.repositories ?: return null
+    if (repositories.size <= 1) return repositories.singleOrNull()
+    return preferredRepository()?.takeIf { it in repositories } ?: repositories.first()
+  }
 
   private fun getParentRepository(node: BranchTreeNode): GitRepository? = getSelectedRepositories(node).firstOrNull()
 
@@ -84,7 +109,7 @@ internal class BranchesTreeSelection(selectionPaths: Array<TreePath>?) {
       return if (repoInPath != null) listOf(repoInPath) else (node.getNodeDescriptor() as? BranchNodeDescriptor.Ref)?.refInfo?.repositories.orEmpty()
     }
 
-    private fun findNodeDescriptorInPath(node: BranchTreeNode, condition: (BranchNodeDescriptor) -> Boolean): BranchNodeDescriptor? {
+    internal fun findNodeDescriptorInPath(node: BranchTreeNode, condition: (BranchNodeDescriptor) -> Boolean): BranchNodeDescriptor? {
       var curNode: BranchTreeNode? = node
       while (curNode != null) {
         val node = curNode.parent

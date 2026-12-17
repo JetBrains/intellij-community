@@ -1166,6 +1166,9 @@
     <listener class="git4idea.repo.GitToolWindowActivationListener"
               topic="com.intellij.openapi.wm.ex.ToolWindowManagerListener"
               activeInHeadlessMode="false" activeInTestMode="false"/>
+    <listener class="git4idea.ui.branch.dashboard.BranchesWorkspaceTreeRestoreListener"
+              topic="com.intellij.ide.projectView.impl.ProjectViewListener"
+              activeInHeadlessMode="false" activeInTestMode="false"/>
 
   </projectListeners>
 </idea-plugin>

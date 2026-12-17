@@ -9,6 +9,7 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.platform.project.projectId
 import com.intellij.vcs.git.actions.GitSingleRefActions
+import com.intellij.vcs.git.branch.GitGroupBranchDataKeys
 import com.intellij.vcs.git.branch.popup.GitBranchesPopupKeys
 import com.intellij.vcs.git.repo.GitRepositoryModel
 import com.intellij.vcs.git.rpc.GitOperationsApi
@@ -65,7 +66,7 @@ class GitCheckoutWithUpdateAction : GitBranchActionToBeWrapped, DumbAwareAction(
   ) {
     companion object {
       fun create(e: AnActionEvent): ActionData? {
-        val project = e.project ?: return null
+        val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return null
         val branch = e.getData(GitSingleRefActions.SELECTED_REF_DATA_KEY) as? GitStandardLocalBranch ?: return null
 
         val repositories = e.getData(GitBranchesPopupKeys.AFFECTED_REPOSITORIES)

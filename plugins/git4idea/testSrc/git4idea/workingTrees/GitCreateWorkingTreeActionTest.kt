@@ -13,8 +13,12 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.vcs.git.actions.GitSingleRefActions
 import git4idea.GitLocalBranch
 import git4idea.GitReference
+import git4idea.actions.branch.GitBranchActionsDataKeys
 import git4idea.i18n.GitBundle
+import git4idea.repo.GitRepository
 import git4idea.test.GitSingleRepoContext
+import git4idea.test.createSubRepository
+import git4idea.test.git
 import git4idea.test.gitSingleRepoContextFixture
 import git4idea.ui.branch.GitBranchActionWrapper
 import git4idea.workingTrees.actions.GitCreateWorkingTreeAction
@@ -68,6 +72,43 @@ internal class GitCreateWorkingTreeActionTest {
       .describedAs("The branch submenu of the Git Log must pass its branch to the action")
       .isEqualTo(GitBundle.message("action.Git.CreateNewWorkingTree.from.branch.text", branch.name))
   }
+
+  @Test
+  fun `test HEAD of several repositories gets their common current branch`(): Unit = with(context) {
+    val first = repo.createSubRepository("first")
+    val second = repo.createSubRepository("second", addToGitIgnore = false)
+    val event = currentBranchEvent(listOf(first, second))
+    GitCreateWorkingTreeAction().update(event)
+    assertThat(event.presentation.isEnabledAndVisible).isTrue()
+    assertThat(event.presentation.text)
+      .describedAs("HEAD of a project row of the branches tree stands for the current branch of the repositories of its project")
+      .isEqualTo(GitBundle.message("action.Git.CreateNewWorkingTree.from.branch.text", first.currentBranch!!.name))
+  }
+
+  @Test
+  fun `test HEAD of several repositories on different branches gets no branch`(): Unit = with(context) {
+    val first = repo.createSubRepository("first")
+    val second = repo.createSubRepository("second", addToGitIgnore = false)
+    second.git("checkout -b other")
+    second.update()
+    val event = currentBranchEvent(listOf(first, second))
+    GitCreateWorkingTreeAction().update(event)
+    assertThat(event.presentation.isEnabledAndVisible).isTrue()
+    assertThat(event.presentation.text).isEqualTo(GitBundle.message("action.Git.CreateNewWorkingTree.text"))
+  }
+}
+
+/** The context of HEAD of a project row of the branches tree, see `BranchesDashboardTreeController`. */
+private fun GitSingleRepoContext.currentBranchEvent(repositories: List<GitRepository>): AnActionEvent {
+  val ctx = DataContext { dataId ->
+    when (dataId) {
+      CommonDataKeys.PROJECT.name -> project
+      GitBranchActionsDataKeys.USE_CURRENT_BRANCH.name -> true
+      GitBranchActionsDataKeys.AFFECTED_REPOSITORIES.name -> repositories
+      else -> null
+    }
+  }
+  return AnActionEvent.createEvent(GitCreateWorkingTreeAction(), ctx, null, ActionPlaces.UNKNOWN, ActionUiKind.NONE, null)
 }
 
 // A fresh repository with no commits needs a dedicated fixture (`makeInitialCommit = false`), so it lives in a

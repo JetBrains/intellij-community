@@ -1,4 +1,6 @@
 f:com.intellij.vcs.git.icons.GitIcons
+- sf:ProjectFolder:javax.swing.Icon
+- sf:ProjectFolderOpened:javax.swing.Icon
 - sf:PullRequestOpen:javax.swing.Icon
 - sf:Worktree:javax.swing.Icon
 c:git4idea.DialogManager

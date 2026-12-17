@@ -12,7 +12,11 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vcs.ProjectLevelVcsManager
+import com.intellij.openapi.vcs.VcsListener
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.workspace.WorkspaceMembersListener
+import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.platform.util.coroutines.sync.OverflowSemaphore
 import com.intellij.util.ThreeState
 import com.intellij.util.asDisposable
@@ -58,6 +62,7 @@ class SyncBranchesDashboardTreeModel(logData: VcsLogData)
       refs,
       if (showOnlyMy) { ref -> (ref as? BranchInfo)?.isMy == ThreeState.YES } else { _ -> true },
       groupingConfig,
+      projectGroups(),
     )
     setTree(treeNodes)
   }
@@ -82,6 +87,7 @@ class AsyncBranchesDashboardTreeModel(private val cs: CoroutineScope, logData: V
           val refs = refs.copy()
           val showOnlyMy = showOnlyMy
           val groupingConfig = groupingConfig.toMap()
+          val projectGroups = projectGroups()
 
           withContext(Dispatchers.Default) {
             NodeDescriptorsModel.buildTreeNodes(
@@ -89,6 +95,7 @@ class AsyncBranchesDashboardTreeModel(private val cs: CoroutineScope, logData: V
               refs,
               if (showOnlyMy) { ref -> (ref as? BranchInfo)?.isMy == ThreeState.YES } else { _ -> true },
               groupingConfig,
+              projectGroups,
             )
           }
         }
@@ -126,6 +133,10 @@ abstract class BranchesDashboardTreeModelBase(
       updateBranchesTree()
     }
   }
+
+  /** The connections to the VCS mappings of the member projects of the workspace, see [listenToMappings]. EDT only. */
+  private val memberMappingsConnections = HashMap<Project, Disposable>()
+  private var isDisposed = false
 
   init {
     project.messageBus.connect(this).subscribe(GitRepository.GIT_REPO_STATE_CHANGE, object : GitRepositoryStateChangeListener {
@@ -173,7 +184,9 @@ abstract class BranchesDashboardTreeModelBase(
     })
     project.messageBus.connect(this)
       .subscribe(GitBranchIncomingOutgoingManager.GIT_INCOMING_OUTGOING_CHANGED, GitIncomingOutgoingListener {
-        updateBranchesIncomingOutgoingState()
+        runInEdt {
+          updateBranchesIncomingOutgoingState()
+        }
       })
 
     val changeListener = DataPackChangeListener {
@@ -186,6 +199,25 @@ abstract class BranchesDashboardTreeModelBase(
       logData.removeDataPackChangeListener(changeListener)
     }
 
+    // The tree shows a row for each project of a workspace of several projects, see [BranchesProjectGroups]. The VCS
+    // mappings of each project tell which repositories its row holds.
+    val workspace = project.workspaceOrNull
+    if (workspace != null) {
+      workspace.messageBus.connect(this).subscribe(WorkspaceMembersListener.TOPIC, object : WorkspaceMembersListener {
+        override fun memberAdded(member: Project) = runInEdt {
+          listenToMappings(member)
+          refreshTree()
+        }
+
+        override fun memberRemoved(member: Project) = runInEdt {
+          memberMappingsConnections.remove(member)?.let(Disposer::dispose)
+          refreshTree()
+        }
+      })
+      // A member that is in the workspace before the subscription gives no event.
+      runInEdt { workspace.projects.forEach(::listenToMappings) }
+    }
+
     project.messageBus.connect(this).subscribe(GitFetchInProgressListener.TOPIC, object : GitFetchInProgressListener {
       override fun fetchStarted() = runInEdt { startLoading() }
       override fun fetchFinished() = runInEdt { finishLoading() }
@@ -193,11 +225,39 @@ abstract class BranchesDashboardTreeModelBase(
   }
 
   override fun dispose() {
+    isDisposed = true
+    // The connections are children of the model, Disposer disposes them. The map must not keep a closed project.
+    memberMappingsConnections.clear()
     refs.forEach { infos, _ -> infos.clear() }
     rootsToFilter = null
   }
 
+  /**
+   * Rebuilds the tree when the VCS mappings of [member] change, because they give the repositories of its project row.
+   * The connection of a member goes away when it leaves the workspace, so the model keeps no closed project.
+   */
+  @RequiresEdt
+  private fun listenToMappings(member: Project) {
+    if (isDisposed || member == project || member.isDisposed || member in memberMappingsConnections) return
+    val connection = Disposer.newDisposable(this, "Branches tree: VCS mappings of ${member.name}")
+    memberMappingsConnections[member] = connection
+    member.messageBus.connect(connection).subscribe(ProjectLevelVcsManager.VCS_CONFIGURATION_CHANGED, VcsListener {
+      runInEdt { if (!isDisposed) refreshTree() }
+    })
+  }
+
   protected abstract fun refreshTree()
+
+  /** The projects of the workspace with their repositories, or `null` while the tree shows no project rows. */
+  @RequiresEdt
+  internal fun projectGroups(): List<BranchesProjectGroup>? = BranchesProjectGroups.compute(project, shownRepositories())
+
+  /** The repositories whose refs the tree shows: each repository of the project, or the ones of [rootsToFilter]. */
+  private fun shownRepositories(): List<GitRepository> {
+    val allRepositories = GitRepositoryManager.getInstance(project).repositories
+    val rootsToFilter = rootsToFilter ?: return allRepositories
+    return allRepositories.filter { rootsToFilter.contains(it.root) }
+  }
 
   @RequiresEdt
   protected fun updateBranchesTree() {
@@ -217,14 +277,7 @@ abstract class BranchesDashboardTreeModelBase(
     startLoading()
 
     try {
-      val allRepositories = GitRepositoryManager.getInstance(project).repositories
-      val rootsToFilter = rootsToFilter
-      val repositories = if (rootsToFilter == null) {
-        allRepositories
-      }
-      else {
-        allRepositories.filter { rootsToFilter.contains(it.root) }
-      }
+      val repositories = shownRepositories()
 
       val newLocalBranches = BranchesDashboardUtil.getLocalBranches(project, repositories)
       val newRemoteBranches = BranchesDashboardUtil.getRemoteBranches(project, repositories)
@@ -262,6 +315,7 @@ abstract class BranchesDashboardTreeModelBase(
     refreshTree()
   }
 
+  @RequiresEdt
   private fun updateBranchesIncomingOutgoingState() {
     val incomingOutgoingManager = GitBranchIncomingOutgoingManager.getInstance(project)
     for (localBranch in refs.localBranches) {

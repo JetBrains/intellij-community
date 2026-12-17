@@ -4,12 +4,12 @@ package git4idea.actions;
 import com.intellij.ide.ActivityTracker;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.util.concurrency.annotations.RequiresEdt;
+import com.intellij.vcs.git.branch.GitGroupBranchDataKeys;
 import git4idea.GitVcs;
 import git4idea.fetch.GitFetchResult;
 import git4idea.i18n.GitBundle;
@@ -36,7 +36,7 @@ public class GitFetch extends DumbAwareAction {
 
   @Override
   public void actionPerformed(@NotNull AnActionEvent e) {
-    Project project = e.getData(CommonDataKeys.PROJECT);
+    Project project = GitGroupBranchDataKeys.getSettingsProject(e);
     if (project == null) return;
     performFetch(project, result -> onFetchFinished(project, result));
   }
@@ -48,7 +48,7 @@ public class GitFetch extends DumbAwareAction {
   }
 
   private static void performUpdate(@NotNull AnActionEvent e) {
-    Project project = e.getProject();
+    Project project = GitGroupBranchDataKeys.getSettingsProject(e);
     if (project == null) {
       e.getPresentation().setEnabledAndVisible(false);
       return;

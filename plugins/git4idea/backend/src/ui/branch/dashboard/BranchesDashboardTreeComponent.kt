@@ -7,6 +7,7 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces.VCS_LOG_BRANCHES_PLACE
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.PlatformDataKeys
@@ -64,6 +65,7 @@ object BranchesDashboardTreeComponent {
   ): JComponent {
     val tree = BranchesTreeComponent(project).apply {
       accessibleContext.accessibleName = message("git.log.branches.tree.accessible.name")
+      installProjectRows(parentDisposable)
     }
 
     val filteringTree = FilteringBranchesTree(project, model, tree, place = VCS_LOG_BRANCHES_PLACE, disposable = parentDisposable).apply {
@@ -111,7 +113,7 @@ object BranchesDashboardTreeComponent {
       .let {
         val treeExpander = DefaultTreeExpander(tree)
         UiDataProvider.wrapComponent(it) { sink ->
-          uiController.uiDataSnapshot(sink)
+          DataSink.uiDataSnapshot(sink, uiController)
           sink[PlatformDataKeys.TREE_EXPANDER] = treeExpander
         }
       }

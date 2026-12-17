@@ -1,13 +1,16 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package git4idea.ui.branch.dashboard
 
+import com.intellij.dvcs.DvcsUtil
 import com.intellij.dvcs.branch.GroupingKey
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys.SELECTED_ITEMS
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.project.Project
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.vcs.git.actions.GitSingleRefActions
 import git4idea.actions.branch.GitBranchActionsDataKeys
+import git4idea.branch.GitBranchUtil
 import git4idea.repo.GitRemote
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
@@ -31,7 +34,7 @@ internal class BranchesDashboardTreeController(
       when (selectionHandler.selectionAction) {
         BranchesDashboardTreeSelectionHandler.SelectionAction.FILTER -> updateLogBranchFilter()
         BranchesDashboardTreeSelectionHandler.SelectionAction.NAVIGATE ->
-          tree.getSelection().logNavigatableNodeDescriptor?.let { logNavigatableSelection ->
+          tree.getSelection().getLogNavigatable(::guessWidgetRepository)?.let { logNavigatableSelection ->
             selectionHandler.navigateTo(logNavigatableSelection, false)
           }
         null -> return@TreeSelectionListener
@@ -43,7 +46,14 @@ internal class BranchesDashboardTreeController(
   fun updateLogBranchFilter() {
     val treeSelection = tree.getSelection()
     val selectedFilters = treeSelection.selectedBranchFilters
-    val repositories = if (repositoryGroupingEnabled()) treeSelection.repositoriesOfSelectedBranches else emptySet()
+    // A ref of a project row stands for the repositories of its project only, as a ref of a repository row does. So refs
+    // of one project filter the log by the roots of the project too, see [DefaultBranchDashboardFilteringLogic].
+    // The log filter cannot pair a ref with the repositories of its project, it shows each selected ref in each filtered
+    // root. So refs of several projects filter the log by their names only, as refs of the flat tree do.
+    val inOneProject = treeSelection.selectedProjectGroups.size == 1
+    val repositories =
+      if (repositoryGroupingEnabled() || inOneProject) treeSelection.repositoriesOfSelectedBranches + treeSelection.selectedHeadRepositories
+      else emptySet()
 
     selectionHandler.filterBy(selectedFilters, repositories)
   }
@@ -56,26 +66,24 @@ internal class BranchesDashboardTreeController(
     val selectedRemotes = tree.getSelection().selectedRemotes
     if (selectedRemotes.isEmpty()) return emptyMap()
 
+    val allRepositories = GitRepositoryManager.getInstance(project).repositories
     val result = hashMapOf<GitRepository, MutableSet<GitRemote>>()
-    if (repositoryGroupingEnabled()) {
-      for (selectedRemote in selectedRemotes) {
-        val repository = selectedRemote.repository ?: continue
-        val remote = repository.remotes.find { it.name == selectedRemote.remoteName } ?: continue
-        result.getOrPut(repository) { hashSetOf() }.add(remote)
-      }
-    }
-    else {
-      val remoteNames = selectedRemotes.mapTo(hashSetOf()) { it.remoteName }
-      for (repository in GitRepositoryManager.getInstance(project).repositories) {
-        val remotes = repository.remotes.filter { remote -> remoteNames.contains(remote.name) }
-        if (remotes.isNotEmpty()) {
-          result.getOrPut(repository) { hashSetOf() }.addAll(remotes)
+    selectedRemotes.forEach { selectedRemote ->
+      // A remote stands for the repository of its repository row, else for the repositories of its project row.
+      val repositories = selectedRemote.repository?.let(::listOf) ?: selectedRemote.projectGroup?.repositories ?: allRepositories
+      repositories.forEach { repository ->
+        repository.remotes.find { it.name == selectedRemote.remoteName }?.let { remote ->
+          result.getOrPut(repository) { hashSetOf() }.add(remote)
         }
       }
     }
 
     return result
   }
+
+  /** The repository of the branch widget, the one of the file of the editor. HEAD of a project row prefers it. */
+  @RequiresEdt
+  private fun guessWidgetRepository(): GitRepository? = GitBranchUtil.guessWidgetRepository(project, DvcsUtil.getSelectedFile(project))
 
   private fun repositoryGroupingEnabled(): Boolean = model.groupingConfig[GroupingKey.GROUPING_BY_REPOSITORY] ?: false
 
@@ -102,12 +110,17 @@ internal class BranchesDashboardTreeController(
       val selectedDescriptor = selectedNode.getNodeDescriptor()
       if (selection.headSelected) {
         sink[GitBranchActionsDataKeys.USE_CURRENT_BRANCH] = true
+        val headRepositories = (selectedDescriptor as? BranchNodeDescriptor.Head)?.repositories
+        if (headRepositories != null) {
+          sink[GitBranchActionsDataKeys.AFFECTED_REPOSITORIES] = headRepositories
+          sink[GitBranchActionsDataKeys.SELECTED_REPOSITORY] = headRepositories.singleOrNull()
+        }
       }
 
       val selectedRef = selectedDescriptor as? BranchNodeDescriptor.Ref ?: return
       sink[GitSingleRefActions.SELECTED_REF_DATA_KEY] = selectedRef.refInfo.ref
 
-      val selectedRepositories = BranchesTreeSelection.Companion.getSelectedRepositories(selectedNode)
+      val selectedRepositories = BranchesTreeSelection.getSelectedRepositories(selectedNode)
       sink[GitBranchActionsDataKeys.AFFECTED_REPOSITORIES] = selectedRepositories
       sink[GitBranchActionsDataKeys.SELECTED_REPOSITORY] = selectedRepositories.singleOrNull()
     }

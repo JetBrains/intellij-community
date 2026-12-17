@@ -7,6 +7,7 @@ import com.intellij.dvcs.repo.Repository
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.ui.tree.ui.TreeRowHeightEstimateProvider
 import com.intellij.util.EventDispatcher
 import com.intellij.util.ThreeState
 import com.intellij.vcs.git.branch.GitInOutCountersInProject
@@ -20,9 +21,11 @@ import git4idea.branch.GitBranchIncomingOutgoingManager
 import git4idea.branch.GitRefType
 import git4idea.i18n.GitBundle.message
 import git4idea.repo.GitRefUtil
+import git4idea.repo.GitRefUtil.getCurrentTag
 import git4idea.repo.GitRemote
 import git4idea.repo.GitRepository
 import git4idea.ui.branch.GitBranchManager
+import git4idea.ui.branch.dashboard.NodeDescriptorsModel.restrictTo
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.VisibleForTesting
@@ -31,7 +34,11 @@ import java.util.Objects
 import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.tree.DefaultMutableTreeNode
 
-internal data class RemoteInfo(val remoteName: String, val repository: GitRepository?)
+/**
+ * A selected remote row. [repository] is the repository row that holds it, and [projectGroup] is the project row that holds it,
+ * see [BranchNodeDescriptor.Project]. A remote of a project row stands for the repositories of its project only.
+ */
+internal data class RemoteInfo(val remoteName: String, val repository: GitRepository?, val projectGroup: BranchesProjectGroup?)
 
 internal sealed interface RefInfo {
   var isFavorite: Boolean
@@ -82,12 +89,33 @@ sealed class BranchNodeDescriptor {
     override fun toString() = "ROOT"
   }
 
-  internal object Head : BranchNodeDescriptor() {
+  /**
+   * The current revision. [repositories] are the repositories of the [Project] row that holds the row, or `null` for
+   * each repository of the tree.
+   */
+  internal class Head(val repositories: List<GitRepository>? = null) : BranchNodeDescriptor() {
     override val displayName: @Nls String = message("group.Git.HEAD.Branch.Filter.title")
     override val children: List<BranchNodeDescriptor>
       get() = emptyList()
 
     override fun toString() = "HEAD"
+  }
+
+  /**
+   * A project of the workspace, see [BranchesProjectGroup]. The tree shows such rows at its top level only while the
+   * workspace holds more than one project. Each row then holds the refs of the repositories of its project.
+   *
+   * The renderer gives the height of the row, so the tree measures it before the first paint with [rowHeightEstimate].
+   */
+  internal class Project(val group: BranchesProjectGroup, override val children: List<BranchNodeDescriptor>)
+    : BranchNodeDescriptor(), TreeRowHeightEstimateProvider {
+    override val displayName: @NlsSafe String = group.name
+
+    /** The height the renderer gave the row last time, see [TreeRowHeightEstimateProvider]. */
+    @Volatile
+    override var rowHeightEstimate: Int = 0
+
+    override fun toString(): String = "PROJECT:${group.id}"
   }
 
   internal class TopLevelGroup(
@@ -206,20 +234,81 @@ abstract class BranchesTreeModelBase : BranchesTreeModel {
 
 @VisibleForTesting
 internal object NodeDescriptorsModel {
-  fun buildTreeNodes(project: Project, refs: RefsCollection, filter: (RefInfo) -> Boolean, groupingConfig: Map<GroupingKey, Boolean>): List<BranchNodeDescriptor> {
+  /**
+   * Builds the top-level rows of the tree. With [projectGroups], each group gets a [BranchNodeDescriptor.Project] row
+   * that holds the refs of the repositories of the group only, see [restrictTo]. [groupingConfig] applies to the rows
+   * below each project row, and it does not change the project rows.
+   */
+  fun buildTreeNodes(
+    project: Project,
+    refs: RefsCollection,
+    filter: (RefInfo) -> Boolean,
+    groupingConfig: Map<GroupingKey, Boolean>,
+    projectGroups: List<BranchesProjectGroup>? = null,
+  ): List<BranchNodeDescriptor> {
+    if (projectGroups == null) return buildRefNodes(project, refs, filter, groupingConfig, BranchNodeDescriptor.Head()) { it }
+
+    val branchManager = project.service<GitBranchManager>()
+    val incomingOutgoingManager = GitBranchIncomingOutgoingManager.getInstance(project)
+    return projectGroups.map { group ->
+      val repositories = group.repositories.toSet()
+      val children = buildRefNodes(project, refs, filter, groupingConfig, BranchNodeDescriptor.Head(group.repositories)) { refInfo ->
+        refInfo.restrictTo(repositories, branchManager, incomingOutgoingManager)
+      }
+      BranchNodeDescriptor.Project(group, children)
+    }
+  }
+
+  private fun buildRefNodes(
+    project: Project,
+    refs: RefsCollection,
+    filter: (RefInfo) -> Boolean,
+    groupingConfig: Map<GroupingKey, Boolean>,
+    head: BranchNodeDescriptor.Head,
+    transform: (RefInfo) -> RefInfo?,
+  ): List<BranchNodeDescriptor> {
     val groupByRepository = groupingConfig[GroupingKey.GROUPING_BY_REPOSITORY]!!
     val groupByPrefix = groupingConfig[GroupingKey.GROUPING_BY_DIRECTORY]!!
 
     val incomingOutgoingManager = GitBranchIncomingOutgoingManager.getInstance(project)
     val topLevelGroups = mutableListOf<BranchNodeDescriptor>()
-    topLevelGroups += BranchNodeDescriptor.Head
+    topLevelGroups += head
     refs.forEach { refs, group ->
-      val children = groupByRepoAndPrefixIfApplicable(incomingOutgoingManager, refs.asSequence().filter(filter), groupByRepository, groupByPrefix)
+      val groupRefs = refs.asSequence().filter(filter).mapNotNull(transform)
+      val children = groupByRepoAndPrefixIfApplicable(incomingOutgoingManager, groupRefs, groupByRepository, groupByPrefix)
       if (children.isNotEmpty()) {
         topLevelGroups += BranchNodeDescriptor.TopLevelGroup(group, children)
       }
     }
     return topLevelGroups
+  }
+
+  /**
+   * The ref as the repositories of one project see it: its [RefInfo.repositories] in [repositories] only, and the state
+   * that depends on them computed for them again. It is `null` when no repository of [repositories] has the ref.
+   */
+  private fun RefInfo.restrictTo(
+    repositories: Set<GitRepository>,
+    branchManager: GitBranchManager,
+    incomingOutgoingManager: GitBranchIncomingOutgoingManager,
+  ): RefInfo? {
+    val inGroup = this.repositories.filter { it in repositories }
+    if (inGroup.isEmpty()) return null
+    if (inGroup.size == this.repositories.size) return this
+
+    val refType = GitRefType.of(ref)
+    val isFavorite = inGroup.any { branchManager.isFavorite(refType, it, refName) }
+    return when (this) {
+      is BranchInfo -> {
+        val localBranch = branch as? GitLocalBranch
+        val incomingOutgoing =
+          if (localBranch != null) incomingOutgoingManager.getIncomingOutgoingState(inGroup, localBranch)
+          else GitInOutCountersInProject.EMPTY
+        copy(isCurrent = inGroup.any { it.currentBranch == branch }, isFavorite = isFavorite,
+             incomingOutgoingState = incomingOutgoing, repositories = inGroup).also { it.isMy = isMy }
+      }
+      is TagInfo -> copy(isCurrent = inGroup.any { getCurrentTag(it) == tag }, isFavorite = isFavorite, repositories = inGroup)
+    }
   }
 
   private fun groupByRepoAndPrefixIfApplicable(

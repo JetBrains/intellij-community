@@ -10,7 +10,6 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.CompositeShortcutSet
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.actionSystem.ToggleAction
@@ -22,6 +21,7 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.vcs.git.actions.GitSingleRefActions
+import com.intellij.vcs.git.branch.GitGroupBranchDataKeys
 import com.intellij.vcs.git.branch.GitInOutCountersInProject
 import com.intellij.vcs.log.VcsLogProperties
 import com.intellij.vcs.log.impl.VcsProjectLog
@@ -146,11 +146,11 @@ internal object BranchesDashboardActions {
     }
 
     override fun actionPerformed(e: AnActionEvent) {
-      val project = e.project ?: return
+      val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
       val selection = e.getData(GIT_BRANCHES_TREE_SELECTION) ?: return
 
       if (selection.headSelected) {
-        val repositories = GitRepositoryManager.getInstance(project).repositories
+        val repositories = selection.selectedHeadRepositories.toList().ifEmpty { GitRepositoryManager.getInstance(project).repositories }
         createOrCheckoutNewBranch(project, repositories, HEAD, initialName = repositories.getCommonCurrentBranch())
       }
       else {
@@ -173,7 +173,7 @@ internal object BranchesDashboardActions {
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-      val enabledAndVisible = e.project?.let(::hasRemotes) ?: false
+      val enabledAndVisible = GitGroupBranchDataKeys.getSettingsProject(e)?.let(::hasRemotes) ?: false
       e.presentation.isEnabledAndVisible = enabledAndVisible
 
       if (enabledAndVisible) {
@@ -202,7 +202,7 @@ internal object BranchesDashboardActions {
     }
 
     override fun actionPerformed(e: AnActionEvent) {
-      val project = e.project ?: return
+      val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
       val selection = e.getData(GIT_BRANCHES_TREE_SELECTION) ?: return
 
       val branches = selection.selectedBranches
@@ -241,7 +241,7 @@ internal object BranchesDashboardActions {
     }
 
     override fun actionPerformed(e: AnActionEvent) {
-      val project = e.project ?: return
+      val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
       val selection = e.getData(GIT_BRANCHES_TREE_SELECTION) ?: return
 
       delete(project, selection)
@@ -301,7 +301,7 @@ internal object BranchesDashboardActions {
     }
 
     override fun actionPerformed(e: AnActionEvent) {
-      val project = e.project ?: return
+      val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
       val selection = e.getData(GIT_BRANCHES_TREE_SELECTION) ?: return
       val gitBrancher = GitBrancher.getInstance(project)
 
@@ -334,7 +334,7 @@ internal object BranchesDashboardActions {
     }
 
     override fun actionPerformed(e: AnActionEvent) {
-      val project = e.project ?: return
+      val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
       val selection = e.getData(GIT_BRANCHES_TREE_SELECTION) ?: return
       val (branchOne, branchTwo) = getBranchPair(selection, project, e) ?: return
 
@@ -347,11 +347,18 @@ internal object BranchesDashboardActions {
       val branches = selection.selectedBranches
       return when {
         branches.size == 1 && selection.headSelected -> {
-          val guessRepo = GitBranchUtil.guessWidgetRepository(project, e.dataContext)
-                          ?: branches.single().repositories.singleOrNull()
-                          ?: return null
+          val branch = branches.single()
+          val widgetRepo = GitBranchUtil.guessWidgetRepository(project, e.dataContext)
+          // HEAD of a project row stands for the repositories of its project only, see [BranchNodeDescriptor.Head.repositories].
+          val headRepositories = selection.selectedHeadRepositories
+          val guessRepo =
+            if (headRepositories.isEmpty()) widgetRepo ?: branch.repositories.singleOrNull()
+            else widgetRepo?.takeIf { it in headRepositories }
+                 ?: headRepositories.firstOrNull { it in selection.getSelectedRepositories(branch) }
+                 ?: headRepositories.singleOrNull()
+          if (guessRepo == null) return null
           val currentBranch = guessRepo.currentBranch ?: return null
-          branches.single() to BranchInfo(currentBranch, true, false, GitInOutCountersInProject.EMPTY, listOf(guessRepo))
+          branch to BranchInfo(currentBranch, true, false, GitInOutCountersInProject.EMPTY, listOf(guessRepo))
         }
         branches.size == 2 -> {
           branches[0] to branches[1]
@@ -422,7 +429,7 @@ internal object BranchesDashboardActions {
 
     override fun update(e: AnActionEvent) {
       super.update(e)
-      val project = e.getData(CommonDataKeys.PROJECT)
+      val project = GitGroupBranchDataKeys.getSettingsProject(e)
       if (project == null) {
         e.presentation.isEnabled = false
         return
@@ -458,14 +465,14 @@ internal object BranchesDashboardActions {
 
   class ToggleFavoriteAction : RefActionBase(text = messagePointer("action.Git.Toggle.Favorite.title"), icon = AllIcons.Nodes.Favorite) {
     override fun actionPerformed(e: AnActionEvent) {
-      val project = e.project ?: return
       val selection = e.getData(GIT_BRANCHES_TREE_SELECTION) ?: return
 
-      val gitBranchManager = project.service<GitBranchManager>()
       selection.selectedRefsToRepositories.forEach { (refInfo, repositories) ->
         val type = GitRefType.of(refInfo.ref)
         for (repository in repositories) {
-          gitBranchManager.setFavorite(type, repository, refInfo.refName, !refInfo.isFavorite)
+          // The tree reads the favorites of the project of its repositories. In a frame of several projects, the project
+          // of the event can be another one, see [GitGroupBranchDataKeys.SETTINGS_PROJECT].
+          repository.project.service<GitBranchManager>().setFavorite(type, repository, refInfo.refName, !refInfo.isFavorite)
         }
       }
     }
@@ -556,7 +563,7 @@ internal object BranchesDashboardActions {
     }
 
     override fun update(e: AnActionEvent) {
-      val project = e.project
+      val project = GitGroupBranchDataKeys.getSettingsProject(e)
       val controller = e.getData(BRANCHES_UI_CONTROLLER)
       val selectedRemotes = controller?.getSelectedRemotes() ?: emptyMap()
       val enabled = project != null && selectedRemotes.isNotEmpty()
@@ -568,7 +575,7 @@ internal object BranchesDashboardActions {
     }
 
     override fun actionPerformed(e: AnActionEvent) {
-      val project = e.project ?: return
+      val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
       val controller = e.getData(BRANCHES_UI_CONTROLLER)!!
       val selectedRemotes = controller.getSelectedRemotes()
 
@@ -586,7 +593,7 @@ internal object BranchesDashboardActions {
     override fun update(e: AnActionEvent) {
       val selection = e.getData(GIT_BRANCHES_TREE_SELECTION)
       val selectedRefs = selection?.selectedRefs
-      val project = e.project
+      val project = GitGroupBranchDataKeys.getSettingsProject(e)
       val enabled = project != null && !selectedRefs.isNullOrEmpty()
       e.presentation.isEnabled = enabled
       if (enabled) {
@@ -613,7 +620,7 @@ internal object BranchesDashboardActions {
     override fun update(e: AnActionEvent) {
       val selection = e.getData(GIT_BRANCHES_TREE_SELECTION)
       val branches = selection?.selectedBranches
-      val project = e.project
+      val project = GitGroupBranchDataKeys.getSettingsProject(e)
       val enabled = project != null && !branches.isNullOrEmpty()
       e.presentation.isEnabled = enabled
       e.presentation.description = description()
@@ -630,7 +637,7 @@ internal object BranchesDashboardActions {
     }
 
     override fun update(e: AnActionEvent) {
-      val enabled = e.project != null
+      val enabled = GitGroupBranchDataKeys.getSettingsProject(e) != null
                     && e.getData(BRANCHES_UI_CONTROLLER) != null
                     && !e.getData(GIT_BRANCHES_TREE_SELECTION)?.selectedBranchFilters.isNullOrEmpty()
                     && e.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT) is BranchesTreeComponent
@@ -651,20 +658,22 @@ internal object BranchesDashboardActions {
 
     override fun update(e: AnActionEvent) {
       val uiController = e.getData(BRANCHES_UI_CONTROLLER)
-      val project = e.project
+      val project = GitGroupBranchDataKeys.getSettingsProject(e)
       val visible = project != null && uiController != null
       if (!visible) {
         e.presentation.isEnabledAndVisible = false
         return
       }
 
-      e.presentation.isEnabled = e.getData(GIT_BRANCHES_TREE_SELECTION)?.logNavigatableNodeDescriptor != null
+      e.presentation.isEnabled = e.getData(GIT_BRANCHES_TREE_SELECTION)?.hasLogNavigatable == true
       e.presentation.isVisible = true
     }
 
     override fun actionPerformed(e: AnActionEvent) {
+      val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
       val controller = e.getData(BRANCHES_UI_CONTROLLER) ?: return
-      val selection = e.getData(GIT_BRANCHES_TREE_SELECTION)?.logNavigatableNodeDescriptor ?: return
+      val selection = e.getData(GIT_BRANCHES_TREE_SELECTION)
+                        ?.getLogNavigatable { GitBranchUtil.guessWidgetRepository(project, e.dataContext) } ?: return
       controller.navigateLogToRef(selection)
     }
   }

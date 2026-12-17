@@ -18,6 +18,7 @@ import git4idea.repo.GitRepository
 import git4idea.ui.branch.dashboard.BranchInfo
 import git4idea.ui.branch.dashboard.BranchNodeDescriptor
 import git4idea.ui.branch.dashboard.BranchTreeNode
+import git4idea.ui.branch.dashboard.BranchesProjectGroup
 import git4idea.ui.branch.dashboard.BranchesTreeModel
 import git4idea.ui.branch.dashboard.BranchesTreeModelBase
 import git4idea.ui.branch.dashboard.FilteringBranchesTreeBase
@@ -30,6 +31,9 @@ import org.junit.jupiter.api.Assertions.assertEquals
 
 internal class GitBranchesTreeTestContext(private val groupByDirectories: Boolean, private val groupByRepos: Boolean, private val project: Project) {
   val tree = Tree()
+
+  /** The projects of the workspace, see [NodeDescriptorsModel.buildTreeNodes]. The next [setRawState] applies a change. */
+  var projectGroups: List<BranchesProjectGroup>? = null
   private val model = object : BranchesTreeModelBase() {
     override val groupingConfig: Map<GroupingKey, Boolean> = buildMap {
       this[GroupingKey.GROUPING_BY_REPOSITORY] = groupByRepos
@@ -42,6 +46,7 @@ internal class GitBranchesTreeTestContext(private val groupByDirectories: Boolea
         refs,
         if (onlyMy) { ref -> (ref as? BranchInfo)?.isMy == ThreeState.YES } else { _ -> true },
         groupingConfig,
+        projectGroups,
       ))
     }
   }
