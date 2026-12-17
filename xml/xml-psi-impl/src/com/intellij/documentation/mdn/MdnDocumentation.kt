@@ -637,10 +637,14 @@ enum class MdnCssSymbolKind {
 
   protected abstract fun decorateName(name: String): String
 
-  open fun getSymbolDoc(documentation: MdnCssDocumentation, name: String): MdnSymbolDocumentation? =
-    getDocumentationMap(documentation)[name.lowercase(Locale.US)]?.let {
-      MdnSymbolDocumentationAdapter(decorateName(name), documentation, it)
-    }
+  open fun getSymbolDoc(documentation: MdnCssDocumentation, name: String): MdnSymbolDocumentation? {
+    val documentationMap = getDocumentationMap(documentation)
+    val lowercaseName = name.lowercase(Locale.US)
+    // MDN keys most functional pseudo-classes and pseudo-elements, such as `:state()`, without the parentheses
+    val symbolDocumentation = documentationMap[lowercaseName]
+                              ?: lowercaseName.removeSuffix("()").takeIf { it != lowercaseName }?.let { documentationMap[it] }
+    return symbolDocumentation?.let { MdnSymbolDocumentationAdapter(decorateName(name), documentation, it) }
+  }
 }
 
 @ApiStatus.Internal
