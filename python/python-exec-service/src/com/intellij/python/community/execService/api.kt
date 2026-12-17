@@ -25,6 +25,7 @@ import com.intellij.python.community.execService.impl.DirEntry
 import com.intellij.python.community.execService.impl.ExecServiceImpl
 import com.intellij.python.community.execService.impl.PyExecBundle.message
 import com.intellij.python.community.execService.impl.Uploader
+import com.intellij.python.community.execService.impl.processLaunchers.isProhibitedToExec
 import com.intellij.python.community.execService.impl.transformerToHandler
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.jetbrains.python.PyInternalExecApi
@@ -99,6 +100,13 @@ data class BinOnTarget(
  * [workDir] is an optional workdir that must be on the same eel
  */
 fun PythonBinary.asBinToExec(workDir: EelPath? = null): BinaryToExec = BinOnEel(this, workDir = workDir)
+
+/**
+ * Whether [ExecService] refuses to run this binary: it is in an open project that the user has not trusted. A caller
+ * that failed to run the binary uses it to tell the trust of the project from a broken binary.
+ */
+@ApiStatus.Internal
+suspend fun PythonBinary.isRefusedAsUntrusted(): Boolean = isProhibitedToExec(this)
 
 /**
  * Execute [binary] right directly on the eel it resides on.

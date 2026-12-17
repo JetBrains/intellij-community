@@ -180,11 +180,7 @@ private class EelProcessCommands(
     val (nioPathToExec, nioWorkDir) = withContext(Dispatchers.IO) {
       Pair(path.asNioPath().toAbsolutePath(), workDir?.asNioPath())
     }
-    val pathIsProhibited = getProhibitedPaths().any { prohibitedParent ->
-      nioPathToExec.startsWith(prohibitedParent) ||
-      (nioWorkDir != null && nioWorkDir.startsWith(prohibitedParent))
-    }
-    if (pathIsProhibited) {
+    if (isProhibitedToExec(nioPathToExec, nioWorkDir)) {
       log.trace { "Prohibited exec $nioPathToExec" }
       return Result.failure(ExecErrorReason.CantStart(null, PyExecBundle.message("py.exec.error.not.trusted", nioPathToExec)))
     }
@@ -212,6 +208,17 @@ private class EelProcessCommands(
     catch (e: ExecuteProcessException) {
       return Result.failure(ExecErrorReason.CantStart(e.errno, e.message))
     }
+  }
+}
+
+/**
+ * Whether the trust gate refuses to run [binary] in [workDir]: one of them is in an open project that the user has not
+ * trusted.
+ */
+internal suspend fun isProhibitedToExec(binary: Path, workDir: Path? = null): Boolean {
+  val path = withContext(Dispatchers.IO) { binary.toAbsolutePath() }
+  return getProhibitedPaths().any { prohibitedParent ->
+    path.startsWith(prohibitedParent) || (workDir != null && workDir.startsWith(prohibitedParent))
   }
 }
 

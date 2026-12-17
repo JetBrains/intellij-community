@@ -310,7 +310,9 @@ public final class PythonSdkUpdater {
 
   /**
    * Updates the SDK as {@link #updateVersionAndPathsSynchronouslyAndScheduleRemaining(Sdk, Project)} describes, but
-   * shows an error message if the first synchronous part of the update fails.
+   * shows an error message if the first synchronous part of the update fails. In an untrusted project the exec service
+   * runs no binary of the project, so the update fails without a fault of the SDK, and the trust of the project updates
+   * it again, see {@link PythonSdkTrustListener}.
    *
    * @see #updateVersionAndPathsSynchronouslyAndScheduleRemaining(Sdk, Project)
    */
@@ -318,7 +320,7 @@ public final class PythonSdkUpdater {
 
   public static void updateOrShowError(@NotNull Sdk sdk, @Nullable Project project, @Nullable Component ownerComponent) {
     boolean versionAndPathsUpdated = updateVersionAndPathsSynchronouslyAndScheduleRemaining(sdk, project);
-    if (!versionAndPathsUpdated) {
+    if (!versionAndPathsUpdated && !isRefusedAsUntrusted(sdk, project)) {
       ApplicationManager.getApplication().invokeLater(
         () ->
           Messages.showErrorDialog(
@@ -328,6 +330,18 @@ public final class PythonSdkUpdater {
           )
       );
     }
+  }
+
+  /**
+   * Whether the exec service refuses to run the binary of {@code sdk}, because it is in an open project that the user has
+   * not trusted. On the EDT the check runs under a modal progress, as the synchronous update does.
+   */
+  private static boolean isRefusedAsUntrusted(@NotNull Sdk sdk, @Nullable Project project) {
+    final String homePath = sdk.getHomePath();
+    if (homePath == null) return false;
+    if (!ApplicationManager.getApplication().isDispatchThread()) return LocalVersionProbeKt.isRefusedAsUntrustedBlocking(homePath);
+    return ProgressManager.getInstance().runProcessWithProgressSynchronously(
+      () -> LocalVersionProbeKt.isRefusedAsUntrustedBlocking(homePath), PyBundle.message("sdk.gen.updating.interpreter"), false, project);
   }
 
   /**

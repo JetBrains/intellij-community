@@ -3,6 +3,7 @@ package com.jetbrains.python.sdk
 
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
+import com.intellij.ide.trustedProjects.TrustedProjectsListener
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
@@ -48,6 +49,19 @@ internal class PythonSdkUpdateProjectActivity : ProjectActivity, DumbAware {
     if (dropUpdaterInHeadless()) return  // see PythonHeadlessSdkUpdater
     if (project.isDisposed) return
 
+    for (sdk in PythonSdkUpdater.getPythonSdks(project)) {
+      PythonSdkUpdater.scheduleUpdate(sdk, project)
+    }
+  }
+}
+
+/**
+ * In an untrusted project the exec service runs no binary of the project, so the update of an SDK in the project records
+ * no version. The trust of the project updates each Python SDK of the project again.
+ */
+internal class PythonSdkTrustListener : TrustedProjectsListener {
+  override fun onProjectTrusted(project: Project) {
+    if (dropUpdaterInHeadless()) return  // see PythonHeadlessSdkUpdater
     for (sdk in PythonSdkUpdater.getPythonSdks(project)) {
       PythonSdkUpdater.scheduleUpdate(sdk, project)
     }

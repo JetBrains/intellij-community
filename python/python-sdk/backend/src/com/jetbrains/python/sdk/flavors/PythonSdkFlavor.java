@@ -7,23 +7,26 @@ import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.execution.process.ProcessOutput;
 import com.intellij.execution.target.TargetConfigurationWithId;
 import com.intellij.execution.target.TargetEnvironmentConfiguration;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.module.Module;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.projectRoots.SdkAdditionalData;
 import com.intellij.openapi.util.UserDataHolder;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.python.community.execService.python.VersionParserKt;
+import com.intellij.python.sdk.backend.PySdkBundle;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.intellij.util.ui.EDT;
 import com.jetbrains.python.parser.icons.PythonParserIcons;
 import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.run.CommandLinePatcher;
 import com.jetbrains.python.sdk.CustomSdkHomePattern;
+import com.jetbrains.python.sdk.LocalVersionProbeKt;
 import com.jetbrains.python.sdk.PyRemoteSdkAdditionalDataMarker;
-import com.jetbrains.python.sdk.PySdkUtil;
 import com.jetbrains.python.sdk.PythonEnvUtil;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.jetbrains.python.sdk.PythonSdkAdditionalData;
@@ -43,7 +46,6 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
-import static com.jetbrains.python.PythonBinaryKt.PYTHON_VERSION_ARG;
 import static com.jetbrains.python.sdk.flavors.PySdkFlavorUtilKt.getFileExecutionError;
 import static com.jetbrains.python.sdk.flavors.PySdkFlavorUtilKt.getFileExecutionErrorOnEdt;
 
@@ -344,19 +346,18 @@ public abstract class PythonSdkFlavor<D extends PyFlavorData> {
   }
 
   /**
+   * The version string of the local Python at {@code sdkHome}, from a run of the binary through ExecService.
+   *
    * @deprecated use {@link com.intellij.python.sdk.backend.PythonInterpreterKt#getVersion(PythonInterpreter, Continuation)}
    * or {@link com.intellij.python.community.execService.python.ApiKt#validatePythonAndGetInfo(Path, Continuation)}
    */
   @Deprecated(forRemoval = true)
-  //because of process output
   @RequiresBackgroundThread(generateAssertion = false)
   public static @Nullable String getVersionStringStatic(@Nullable String sdkHome) {
-    if (sdkHome == null) {
-      return null;
-    }
-    final String runDirectory = Path.of(sdkHome).getParent().toString();
-    final ProcessOutput processOutput = PySdkUtil.getProcessOutput(runDirectory, new String[]{sdkHome, PYTHON_VERSION_ARG}, 10000);
-    return getVersionStringFromOutput(processOutput);
+    if (sdkHome == null) return null;
+    if (!ApplicationManager.getApplication().isDispatchThread()) return LocalVersionProbeKt.localVersionStringBlocking(sdkHome);
+    return ProgressManager.getInstance().runProcessWithProgressSynchronously(
+      () -> LocalVersionProbeKt.localVersionStringBlocking(sdkHome), PySdkBundle.message("python.sdk.run.wait"), false, null);
   }
 
   /**

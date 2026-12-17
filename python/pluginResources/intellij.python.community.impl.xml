@@ -321,6 +321,8 @@
               topic="com.jetbrains.python.sdk.PySdkListener"/>
     <listener class="com.jetbrains.python.formatter.PyNewFormatterDefaultsReformatListener"
               topic="com.intellij.openapi.actionSystem.ex.AnActionListener"/>
+    <listener class="com.jetbrains.python.sdk.PythonSdkTrustListener"
+              topic="com.intellij.ide.trustedProjects.TrustedProjectsListener"/>
   </applicationListeners>
 
   <extensions defaultExtensionNs="com.intellij">
