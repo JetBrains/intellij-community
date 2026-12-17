@@ -107,6 +107,9 @@ private val ideStartTime = ZonedDateTime.now()
 
 private val EP_NAME = ExtensionPointName<FreezeListener>("com.intellij.diagnostic.freezeListener")
 
+private val coroutineDumpGate = CoroutineDumpGate()
+private const val SKIPPED_COROUTINE_DUMP_NOTE = "\nCoroutine dump skipped: another freeze thread dump is building one\n"
+
 internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : PerformanceWatcher() {
   private val logDir = PathManager.getLogDir()
 
@@ -598,7 +601,15 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
     override suspend fun processDumpedThreads(infos: Array<ThreadInfo>) {
       // finish processing even after the freeze end
       val processingTask = coroutineScope.launch(CoroutineName("async freeze dumper") + blockingDispatcher) {
-        val rawDump = ThreadDumper.getThreadDumpInfo(infos, true)
+        val rawDump = if (Registry.`is`("performance.watcher.parallel.coroutine.dumps", false)) {
+          ThreadDumper.getThreadDumpInfo(infos, true)
+        }
+        else {
+          coroutineDumpGate.withSlot { holdsSlot ->
+            val dump = ThreadDumper.getThreadDumpInfo(infos, true, holdsSlot)
+            if (holdsSlot) dump else ThreadDump(dump.rawDump + SKIPPED_COROUTINE_DUMP_NOTE, dump.edtStackTrace, dump.threadInfos)
+          }
+        }
         val dump = EventCountDumper.addEventCountersTo(rawDump)
         dumpedThreads(dump)
       }
