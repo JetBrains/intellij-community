@@ -72,38 +72,32 @@ _HELP_PLUGIN_RESOURCES_PROVIDED_AT = "HELP_PLUGIN_RESOURCES_PROVIDED_AT"
 
 def _help_plugin_resources_impl(repository_ctx):
     path = repository_ctx.getenv(_HELP_PLUGIN_RESOURCES_PROVIDED_AT, "")
-    has_resources = False
+    srcs = "[]"
     if path:
         source = repository_ctx.path(path)
+        if source.exists and not source.is_dir:
+            fail("%s names no directory: %s" % (_HELP_PLUGIN_RESOURCES_PROVIDED_AT, path))
         app_js = source.get_child("topics", "app.js")
         repository_ctx.watch(app_js)
-        if source.exists and source.is_dir and app_js.exists and not app_js.is_dir:
+        if app_js.exists:
+            if app_js.is_dir:
+                fail("%s/topics/app.js is a directory" % path)
             repository_ctx.symlink(source, "resources")
-            has_resources = True
-    if has_resources:
-        build_content = """package(default_visibility = ["//visibility:public"])
-
-filegroup(
-    name = "resources",
-    srcs = glob(
+            srcs = """glob(
         [
             "resources/topics/**",
             "resources/images/**",
             "resources/zh-cn/topics/**",
         ],
         allow_empty = True,
-    ),
-)
-"""
-    else:
-        build_content = """package(default_visibility = ["//visibility:public"])
+    )"""
+    repository_ctx.file("BUILD.bazel", """package(default_visibility = ["//visibility:public"])
 
 filegroup(
     name = "resources",
-    srcs = [],
+    srcs = %s,
 )
-"""
-    repository_ctx.file("BUILD.bazel", build_content)
+""" % srcs)
 
 help_plugin_resources = repository_rule(
     doc = """The offline help resources directory that a CI build provides, or no files.
