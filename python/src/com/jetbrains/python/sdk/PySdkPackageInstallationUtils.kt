@@ -27,9 +27,8 @@ private const val PATH_NOT_UPDATED_MARKER = "PYCHARM-PATH-NOT-UPDATED: "
 internal suspend fun installExecutableViaPythonScript(pythonExecutable: BinaryToExec, vararg args: String): PyResult<Path> {
   val output = ExecService().executeHelper(pythonExecutable, PyHelper("pycharm_package_installer.py"), Args(*args)).getOr { return it }
 
-  // The tool is installed and its path is reported below, so this is not a failure to hand to the caller. It is
-  // not nothing either: the tool will not answer to its own name in a terminal, and the log is the only place
-  // that says why. Showing it belongs to the settings page, which has no slot for a warning on a success yet.
+  // The tool is installed and its path is reported below, so this is not a failure to hand to the caller.
+  // Surfacing it to the user is PY-95112.
   output.lineSequence().firstOrNull { it.startsWith(PATH_NOT_UPDATED_MARKER) }?.let { line ->
     LOG.warn("pycharm_package_installer.py left PATH alone: ${line.removePrefix(PATH_NOT_UPDATED_MARKER).trim()}")
   }

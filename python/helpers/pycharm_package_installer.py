@@ -158,14 +158,15 @@ Add that directory to your PATH yourself to invoke {package} by name. Until then
 `{package_executable}`
 """
 
-# Appends the bin directory to the user PATH through the documented Windows API instead of writing
-# HKCU\\Environment ourselves: SetEnvironmentVariable picks the key and broadcasts WM_SETTINGCHANGE,
-# so shells started afterwards see the new PATH without a re-login.
+# Appends the bin directory to the user PATH: one registry write of the value and its type, then a
+# deletion of a variable that does not exist, which is how WM_SETTINGCHANGE gets broadcast, so shells
+# started afterwards see the new PATH without a re-login.
 ADD_TO_WINDOWS_PATH = r"""
 $ErrorActionPreference = 'Stop'
+# Best effort: a mode that forbids the type also forbids most of what follows, and the reason for that
+# has to reach stdout rather than die on the encoding.
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 try {
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-
     # The variable name is read from the environment so that this can be exercised against a scratch
     # variable instead of the real PATH; nothing sets it in production.
     $name = $env:PYCHARM_TOOL_PATH_VAR
@@ -195,26 +196,37 @@ try {
     }
 
     if (-not $listed) {
-        $new = ($entries + $dir) -join ';'
-        $value = $new
-        if ($kind -eq 'ExpandString') { $value = [System.Environment]::ExpandEnvironmentVariables($new) }
-        # SetEnvironmentVariable always stores REG_SZ, so a PATH that was REG_EXPAND_SZ gets its type
-        # put back right after. The order matters: every intermediate state resolves, while restoring
-        # the type first would leave a literal %VAR% inside a REG_SZ value - a broken PATH entry - if
-        # the run died in between.
-        [System.Environment]::SetEnvironmentVariable($name, $value, 'User')
-        if ($kind -eq 'ExpandString') { Set-ItemProperty -Path $key -Name $name -Value $new -Type ExpandString }
+        Set-ItemProperty -Path $key -Name $name -Value (($entries + $dir) -join ';') -Type $kind
+        # The write above reaches the registry and nothing else. Deleting a variable that is not there
+        # changes nothing either, and broadcasts WM_SETTINGCHANGE, which is what this call is for.
+        [System.Environment]::SetEnvironmentVariable('PYCHARM_TOOL_PATH_BROADCAST', $null, 'User')
     }
 }
 catch {
     # Only a failure reason is printed, and on stdout, because PowerShell wraps its other streams in
-    # CLIXML once they are redirected.
-    [Console]::Out.WriteLine($_.Exception.Message)
+    # CLIXML once they are redirected. Write-Output rather than [Console], which the mode this message
+    # most often reports forbids.
+    Write-Output $_.Exception.Message
     exit 1
 }
 
 exit 0
 """
+
+# Long enough for a start that an antivirus scan holds up, short enough that an installation does not
+# hang on it.
+POWERSHELL_TIMEOUT_SECONDS = 60
+
+
+def windows_powershell() -> str:
+    """The interpreter by full path, falling back to the name when `SystemRoot` is not set."""
+    # CreateProcess searches the directory of the running python.exe, and the current directory,
+    # before PATH, and the interpreter is the one the user chose.
+    system_root = os.environ.get("SystemRoot")
+    if not system_root:
+        return "powershell"
+    return os.path.join(system_root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+
 
 class PackageInstallationError(RuntimeError):
     def __init__(self, return_code: int = 0, log: Optional[str] = None):
@@ -525,18 +537,20 @@ class Installer:
 
         try:
             completed = subprocess.run(
-                ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", command],
+                [windows_powershell(), "-NoProfile", "-NonInteractive", "-EncodedCommand", command],
                 env=env,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
+                timeout=POWERSHELL_TIMEOUT_SECONDS,
             )
         except OSError as error:
-            # powershell.exe is absent from Nano Server and from minimal Windows container images.
             return "PowerShell could not be started: {error}".format(error=error)
+        except subprocess.TimeoutExpired:
+            return "PowerShell did not answer within {seconds} seconds".format(
+                seconds=POWERSHELL_TIMEOUT_SECONDS
+            )
 
         if completed.returncode != 0:
-            # Constrained Language Mode, which WDAC and Device Guard turn on, forbids the .NET calls
-            # above and lands here rather than in the branch above.
             reported = completed.stdout.decode("utf-8", "replace").strip()
             return reported or "PowerShell exited with code {code}".format(code=completed.returncode)
 
