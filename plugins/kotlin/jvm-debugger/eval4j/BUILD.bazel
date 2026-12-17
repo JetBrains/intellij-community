@@ -7,7 +7,6 @@ load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_mod
 jps_test(
     name = "kotlin-jvm-debugger-eval4j-tests_test",
     timeout = "short",
-    env = {"JB_TEST_FILTER": "org.jetbrains.eval4j.test.Eval4jTest"},
     tags = ["community-aggregator"],
     runtime_deps = [
         ":kotlin-jvm-debugger-eval4j-tests_test_lib",
@@ -99,7 +98,7 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//libraries/asm",
-        "//libraries/junit4",
+        "//libraries/junit6",
         "//java/debugger/impl",
         "//plugins/kotlin/jvm-debugger/eval4j",
     ],

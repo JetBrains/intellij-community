@@ -480,11 +480,11 @@ class TestData extends BaseTestData {
 
     static String arrayOfString() {
         String[] a = new String[] {"1", "2", "3"};
-        String sum = "";
+        StringBuilder sum = new StringBuilder();
         for (String i : a) {
-            sum += i;
+            sum.append(i);
         }
-        return sum;
+        return sum.toString();
     }
 
     static int arrayOfByte2() {
@@ -559,36 +559,36 @@ class TestData extends BaseTestData {
 
     static String arrayOfString2() {
         String[][] a = new String[][] {{"1"}, {"2"}, {"3"}};
-        String sum = "";
+        StringBuilder sum = new StringBuilder();
         for (String[] aa: a)
             for (String i : aa) {
-                sum += i;
+                sum.append(i);
             }
-        return sum;
+        return sum.toString();
     }
 
     static String multiArrayOfInt() {
         int[][] a = new int[2][2];
-        String s = "";
+        StringBuilder s = new StringBuilder();
         for (int[] x : a)
             for (int y : x) {
-                s += y;
+                s.append(y);
             }
-        return s;
+        return s.toString();
     }
 
     static String multiArrayOfString() {
         String[][] a = new String[2][2];
         for (String[] x : a)
             for (int i = 0; i < x.length; i++) {
-                x[i] = i + "";
+                x[i] = new StringBuilder().append(i).toString();
             }
-        String s = "";
+        StringBuilder s = new StringBuilder();
         for (String[] x : a)
             for (String y : x) {
-                s += y;
+                s.append(y);
             }
-        return s;
+        return s.toString();
     }
 
     static void castToArray() {

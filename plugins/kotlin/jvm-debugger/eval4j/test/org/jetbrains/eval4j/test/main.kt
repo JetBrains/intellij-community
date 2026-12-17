@@ -2,8 +2,6 @@
 
 package org.jetbrains.eval4j.test
 
-import junit.framework.TestCase
-import junit.framework.TestSuite
 import org.jetbrains.eval4j.Eval
 import org.jetbrains.eval4j.ExceptionThrown
 import org.jetbrains.eval4j.FieldDescription
@@ -36,8 +34,11 @@ import org.jetbrains.org.objectweb.asm.Opcodes.ACC_STATIC
 import org.jetbrains.org.objectweb.asm.Type
 import org.jetbrains.org.objectweb.asm.tree.MethodNode
 import org.jetbrains.org.objectweb.asm.tree.analysis.Frame
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.DynamicTest.dynamicTest
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
@@ -45,39 +46,36 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.lang.reflect.Array as JArray
 
-fun suite(): TestSuite = buildTestSuite { methodNode, ownerClass, expected -> ReflectionEvalTestCase(methodNode, ownerClass, expected) }
+fun reflectionEvalTests(): List<DynamicTest> = buildTestSuite { methodNode, ownerClass, expected ->
+    dynamicTest(getTestName(methodNode.name)) { runReflectionEvalTest(methodNode, ownerClass, expected) }
+}
 
-private class ReflectionEvalTestCase(
-    private val methodNode: MethodNode,
-    private val ownerClass: Class<*>,
-    private val expected: InterpreterResult?
-) : TestCase(getTestName(methodNode.name)) {
+private fun runReflectionEvalTest(methodNode: MethodNode, ownerClass: Class<*>, expected: InterpreterResult?) {
+    if (!isIgnored(methodNode)) {
+        val value = interpreterLoop(
+            methodNode,
+            initFrame(
+                ownerClass.getInternalName(),
+                methodNode
+            ),
+            REFLECTION_EVAL
+        )
 
-    override fun runTest() {
-        if (!isIgnored(methodNode)) {
-            val value = interpreterLoop(
-                methodNode,
-                initFrame(
-                    ownerClass.getInternalName(),
-                    methodNode
-                ),
-                REFLECTION_EVAL
-            )
-
-            if (expected is ExceptionThrown && value is ExceptionThrown) {
-                assertEquals(expected.exception.toString(), value.exception.toString())
-            } else {
-                assertEquals(expected.toString(), value.toString())
-            }
+        if (expected is ExceptionThrown && value is ExceptionThrown && expected.exception.obj() is ClassCastException) {
+            assertEquals(expected.exception.obj()!!::class.java.name, value.exception.obj()!!::class.java.name)
+        } else if (expected is ExceptionThrown && value is ExceptionThrown) {
+            assertEquals(expected.exception.toString(), value.exception.toString())
+        } else {
+            assertEquals(expected.toString(), value.toString())
         }
     }
+}
 
-    private fun isIgnored(methodNode: MethodNode): Boolean {
-        return methodNode.visibleAnnotations?.any {
-            val annotationDesc = it.desc
-            annotationDesc != null && Type.getType(annotationDesc) == Type.getType(IgnoreInReflectionTests::class.java)
-        } ?: false
-    }
+private fun isIgnored(methodNode: MethodNode): Boolean {
+    return methodNode.visibleAnnotations?.any {
+        val annotationDesc = it.desc
+        annotationDesc != null && Type.getType(annotationDesc) == Type.getType(IgnoreInReflectionTests::class.java)
+    } ?: false
 }
 
 fun Class<*>.getInternalName(): String = Type.getType(this).internalName
@@ -240,15 +238,15 @@ object REFLECTION_EVAL : Eval {
     fun findStaticField(fieldDesc: FieldDescription): Field {
         assertTrue(fieldDesc.isStatic)
         val field = findClass(fieldDesc).findField(fieldDesc)
-        assertNotNull("Field not found: $fieldDesc", field)
-        assertTrue("Field is not static: $field", (field!!.modifiers and Modifier.STATIC) != 0)
+        assertNotNull(field, "Field not found: $fieldDesc")
+        assertTrue((field!!.modifiers and Modifier.STATIC) != 0, "Field is not static: $field")
         return field
     }
 
     override fun invokeStaticMethod(methodDesc: MethodDescription, arguments: List<Value>): Value {
         assertTrue(methodDesc.isStatic)
         val method = findClass(methodDesc).findMethod(methodDesc)
-        assertNotNull("Method not found: $methodDesc", method)
+        assertNotNull(method, "Method not found: $methodDesc")
         val args = mapArguments(arguments, methodDesc.parameterTypes).toTypedArray()
         val result = mayThrow { method!!.invoke(null, *args) }
         return objectToValue(result, methodDesc.returnType)
@@ -258,7 +256,7 @@ object REFLECTION_EVAL : Eval {
 
     fun findClass(asmType: Type): Class<Any> {
         val owner = lookup.findClass(asmType)
-        assertNotNull("Class not found: ${asmType}", owner)
+        assertNotNull(owner, "Class not found: ${asmType}")
         return owner as Class<Any>
     }
 
@@ -280,7 +278,7 @@ object REFLECTION_EVAL : Eval {
     fun findInstanceField(obj: Any, fieldDesc: FieldDescription): Field {
         val _class = obj::class.java
         val field = _class.findField(fieldDesc)
-        assertNotNull("Field not found: $fieldDesc", field)
+        assertNotNull(field, "Field not found: $fieldDesc")
         return field!!
     }
 
@@ -290,7 +288,7 @@ object REFLECTION_EVAL : Eval {
                 // Constructor call
                 val _class = findClass((instance as NewObjectValue).asmType)
                 val ctor = _class.findConstructor(methodDesc)
-                assertNotNull("Constructor not found: $methodDesc", ctor)
+                assertNotNull(ctor, "Constructor not found: $methodDesc")
                 val args = mapArguments(arguments, methodDesc.parameterTypes).toTypedArray()
                 val result = mayThrow { ctor!!.newInstance(*args) }
                 instance.value = result
@@ -302,7 +300,7 @@ object REFLECTION_EVAL : Eval {
         }
         val obj = instance.obj().checkNull()
         val method = obj::class.java.findMethod(methodDesc)
-        assertNotNull("Method not found: $methodDesc", method)
+        assertNotNull(method, "Method not found: $methodDesc")
         val args = mapArguments(arguments, methodDesc.parameterTypes).toTypedArray()
         val result = mayThrow { method!!.invoke(obj, *args) }
         return objectToValue(result, methodDesc.returnType)

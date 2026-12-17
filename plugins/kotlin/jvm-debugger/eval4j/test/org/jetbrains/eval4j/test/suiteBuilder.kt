@@ -2,8 +2,6 @@
 
 package org.jetbrains.eval4j.test
 
-import junit.framework.TestCase
-import junit.framework.TestSuite
 import org.jetbrains.eval4j.ExceptionThrown
 import org.jetbrains.eval4j.InterpreterResult
 import org.jetbrains.eval4j.ObjectValue
@@ -14,12 +12,13 @@ import org.jetbrains.org.objectweb.asm.MethodVisitor
 import org.jetbrains.org.objectweb.asm.Opcodes.API_VERSION
 import org.jetbrains.org.objectweb.asm.Type
 import org.jetbrains.org.objectweb.asm.tree.MethodNode
+import org.junit.jupiter.api.DynamicTest
 import java.lang.reflect.Modifier
 
 fun buildTestSuite(
-    create: (MethodNode, Class<*>, InterpreterResult?) -> TestCase
-): TestSuite {
-    val suite = TestSuite()
+    create: (MethodNode, Class<*>, InterpreterResult?) -> DynamicTest
+): List<DynamicTest> {
+    val suite = ArrayList<DynamicTest>()
 
     val ownerClass = TestData::class.java
     ownerClass.classLoader!!.getResourceAsStream(ownerClass.getInternalName() + ".class")!!.use { inputStream ->
@@ -34,7 +33,7 @@ fun buildTestSuite(
                 override fun visitEnd() {
                     val testCase = buildTestCase(ownerClass, this, create)
                     if (testCase != null) {
-                        suite.addTest(testCase)
+                        suite.add(testCase)
                     }
                 }
             }
@@ -47,8 +46,8 @@ fun buildTestSuite(
 private fun buildTestCase(
     ownerClass: Class<TestData>,
     methodNode: MethodNode,
-    create: (MethodNode, Class<out Any?>, InterpreterResult?) -> TestCase
-): TestCase? {
+    create: (MethodNode, Class<out Any?>, InterpreterResult?) -> DynamicTest
+): DynamicTest? {
     var expected: InterpreterResult? = null
     for (method in ownerClass.declaredMethods) {
         if (method.name == methodNode.name) {
