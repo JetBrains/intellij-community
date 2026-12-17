@@ -11,6 +11,7 @@ import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.playback.PlaybackContext
 import com.intellij.openapi.ui.playback.commands.PlaybackCommandCoroutineAdapter
 import com.intellij.util.io.PreemptiveSafeFileOutputStream
+import com.intellij.util.io.createDirectories
 import com.intellij.util.system.OS
 import com.intellij.util.ui.ImageUtil
 import com.intellij.util.ui.StartupUiUtil
@@ -28,10 +29,14 @@ import java.awt.Robot
 import java.awt.Toolkit
 import java.awt.Window
 import java.awt.image.BufferedImage
-import java.io.File
 import java.io.IOException
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
+import kotlin.io.path.Path
+import kotlin.io.path.absolutePathString
+import kotlin.io.path.exists
+import kotlin.io.path.name
 import kotlin.time.Duration.Companion.seconds
 
 private val LOG: Logger
@@ -84,17 +89,17 @@ class TakeScreenshotCommand(text: String, line: Int) : PlaybackCommandCoroutineA
  */
 fun takeScreenshotOfScreen(fullPathToFile: String, formatName: String = "jpg") {
   if (isWaylandPortalScreenshotEnabled()) {
-    takeScreenshotWithPortal(File(fullPathToFile))
+    takeScreenshotWithPortal(Path(fullPathToFile))
   }
   else {
     takeScreenshotWithAwtRobot(fullPathToFile, formatName)
   }
 }
 
-private fun takeScreenshotWithPortal(file: File) {
+private fun takeScreenshotWithPortal(file: Path) {
   try {
-    savePortalScreenshot(file.toPath())
-    LOG.info("Screenshot saved: ${file.absolutePath}")
+    savePortalScreenshot(file)
+    LOG.info("Screenshot saved: ${file.absolutePathString()}")
   }
   catch (e: Exception) {
     LOG.warn("Cannot take a screenshot through the desktop portal", e)
@@ -106,7 +111,7 @@ private fun isWaylandPortalScreenshotEnabled(): Boolean =
 
 fun takeScreenshotWithAwtRobot(fullPathToFile: String, formatName: String = "jpg") {
   val image = captureScreenWithAwtRobot() ?: return
-  writeScreenshot(image, formatName, File(fullPathToFile))
+  writeScreenshot(image, formatName, Path(fullPathToFile))
 }
 
 private fun captureScreenWithAwtRobot(): BufferedImage? {
@@ -120,11 +125,11 @@ private fun captureScreenWithAwtRobot(): BufferedImage? {
   }
 }
 
-private fun writeScreenshot(image: BufferedImage, formatName: String, file: File) {
+private fun writeScreenshot(image: BufferedImage, formatName: String, file: Path) {
   try {
     writeScreenshotAtomically(image, formatName, file)
     if (file.exists()) {
-      LOG.info("Screenshot saved: ${file.absolutePath}")
+      LOG.info("Screenshot saved: ${file.absolutePathString()}")
     }
   }
   catch (e: IOException) {
@@ -147,8 +152,8 @@ private fun writeScreenshot(image: BufferedImage, formatName: String, file: File
  *
  * Concurrent calls must use different target paths. Callers must serialize writes to the same [file].
  */
-internal fun writeScreenshotAtomically(image: BufferedImage, formatName: String, file: File) {
-  val output = PreemptiveSafeFileOutputStream(file.toPath())
+internal fun writeScreenshotAtomically(image: BufferedImage, formatName: String, file: Path) {
+  val output = PreemptiveSafeFileOutputStream(file)
   var complete = false
   try {
     val encoded = ImageIO.write(image, formatName, output)
@@ -203,7 +208,7 @@ private fun paintShowingWindowsInto(image: BufferedImage) {
   }
 }
 
-suspend fun captureComponent(component: Component, file: File) {
+suspend fun captureComponent(component: Component, file: Path) {
   if (component.width == 0 || component.height == 0) {
     LOG.info(component.name + " has zero size, skipping")
     LOG.info(component.javaClass.toString())
@@ -223,12 +228,15 @@ suspend fun captureComponent(component: Component, file: File) {
   g.dispose()
 }
 
-fun getNextFolder(base: File): File {
+fun getNextFolder(base: Path): Path {
   val counter = "%03d".format(screenshotSequence.getAndIncrement())
-  val name = "${counter}_${base.name}"
-  val folder = File(base.parentFile, name)
-
-  folder.mkdirs()
+  val folder = base.resolveSibling("${counter}_${base.name}")
+  try {
+    folder.createDirectories()
+  }
+  catch (e: IOException) {
+    LOG.info("Cannot create the folder for screenshots: $folder", e)
+  }
   return folder
 }
 
@@ -244,7 +252,7 @@ internal fun takeFullScreenshot(childFolder: String? = null): String? {
   // On Wayland, `java.awt.Robot` triggers system dialog about granting permissions each time, and it can't be disabled.
   if (StartupUiUtil.isWayland && !usePortal) return null
 
-  var screenshotPath = LogDirHandler.currentLogDir().resolve("screenshots").resolve(childFolder ?: "default").toFile()
+  var screenshotPath = LogDirHandler.currentLogDir().resolve("screenshots").resolve(childFolder ?: "default")
   screenshotPath = getNextFolder(screenshotPath)
   val screenshotPathWithFile = screenshotPath.resolve("full_screen.png")
   if (usePortal) {
@@ -257,7 +265,7 @@ internal fun takeFullScreenshot(childFolder: String? = null): String? {
     writeScreenshot(image, "png", screenshotPathWithFile)
   }
   if (screenshotPathWithFile.exists()) {
-    return screenshotPathWithFile.absolutePath
+    return screenshotPathWithFile.absolutePathString()
   }
   return null
 }
@@ -267,7 +275,7 @@ internal suspend fun takeScreenshotOfAllWindows(childFolder: String? = null) {
   if (ApplicationManager.getApplication().isHeadlessEnvironment) return
 
   val projects = ProjectManager.getInstance().openProjects.filterNot { it.isDisposed }
-  var screenshotPath = LogDirHandler.currentLogDir().resolve("screenshots").resolve(childFolder ?: "default").toFile()
+  var screenshotPath = LogDirHandler.currentLogDir().resolve("screenshots").resolve(childFolder ?: "default")
   screenshotPath = getNextFolder(screenshotPath)
 
   for (project in projects) {
@@ -277,7 +285,7 @@ internal suspend fun takeScreenshotOfAllWindows(childFolder: String? = null) {
           val prefix = if (projects.size == 1) "" else "${project.name}_"
           for (it in Window.getWindows()) {
             LOG.info("Capturing screenshot of ${it.javaClass}")
-            val file = File(screenshotPath, prefix + it.name + ".png")
+            val file = screenshotPath.resolve(prefix + it.name + ".png")
 
             captureComponent(it, file)
 
@@ -292,10 +300,10 @@ internal suspend fun takeScreenshotOfAllWindows(childFolder: String? = null) {
   }
 }
 
-private fun toLoggedImageLink(file: File): String {
+private fun toLoggedImageLink(file: Path): String {
   // makes is possible to open image from console output
   if (OS.CURRENT == OS.Windows) {
-    return "file:///" + file.absolutePath.replace('\\', '/')
+    return "file:///" + file.absolutePathString().replace('\\', '/')
   }
-  return "file://" + file.absolutePath
+  return "file://" + file.absolutePathString()
 }

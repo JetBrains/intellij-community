@@ -20,6 +20,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
+import kotlin.io.path.exists
 
 internal class ScreenshotPublicationTest {
   @TempDir
@@ -28,7 +29,7 @@ internal class ScreenshotPublicationTest {
   @ParameterizedTest
   @ValueSource(strings = ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "wbmp"])
   fun `publishes the final image only after encoding finishes`(format: String) {
-    val file = directory.resolve("heartbeat.$format").toFile()
+    val file = directory.resolve("heartbeat.$format")
     var pixelsRead = false
     // A collector can inspect the final path while the IDE still encodes the image.
     // ObservedImage intercepts the raster accessors that these ImageIO encoders call.
@@ -42,14 +43,14 @@ internal class ScreenshotPublicationTest {
 
     // Require the encoder to reach the hook so this test always checks visibility during the write.
     assertTrue(pixelsRead, "The assertion must run during encoding")
-    assertEquals(10, ImageIO.read(file).width)
-    Files.list(directory).use { assertEquals(listOf(file.toPath()), it.toList()) }
+    assertEquals(10, ImageIO.read(file.toFile()).width)
+    Files.list(directory).use { assertEquals(listOf(file), it.toList()) }
   }
 
   @ParameterizedTest
   @ValueSource(strings = ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "wbmp"])
   fun `aborts the temporary output when encoding fails`(format: String) {
-    val file = directory.resolve("heartbeat.$format").toFile()
+    val file = directory.resolve("heartbeat.$format")
     // Use the same raster hook to throw while the real ImageIO encoder reads the pixels.
     // This checks failure cleanup with the actual output stream already open.
     val image = ObservedImage { throw IOException("Cannot read the screenshot pixels") }
@@ -74,7 +75,7 @@ internal class ScreenshotPublicationTest {
       encodingStarted.countDown()
       assertTrue(allowEncodingToFinish.await(10, TimeUnit.SECONDS), "The collector did not release the encoder")
     }
-    val encoding = FutureTask { writeScreenshotAtomically(image, "png", file.toFile()) }
+    val encoding = FutureTask { writeScreenshotAtomically(image, "png", file) }
     val writer = Thread(encoding, "screenshot-encoder").apply { isDaemon = true }
 
     try {
