@@ -19,6 +19,9 @@ import org.jetbrains.annotations.ApiStatus
  * The option "Classic Tree View" of the section trees: the Agent Sessions tree of Air and the Workspace tree of JetBrains
  * Light. With it on, a section tree shows the classic look of [SectionTreePainter]. The setting is one for the
  * application, so each section tree of each frame follows it.
+ *
+ * Air changes it with [ClassicTreeViewToggleAction] in the menu of its tree. JetBrains Light shows it as an advanced
+ * setting.
  */
 @Service(Service.Level.APP)
 @State(name = "ClassicTreeView", storages = [Storage("classicTreeView.xml")], category = SettingsCategory.UI)
@@ -51,20 +54,12 @@ class ClassicTreeViewSettings : SerializablePersistentStateComponent<ClassicTree
 }
 
 /**
- * The toggle of [ClassicTreeViewSettings]. Each section tree registers it in its own menu, with its own action ID and
- * text. A subclass hides it where the tree is absent, see [isAvailable].
+ * The toggle of [ClassicTreeViewSettings]. A section tree registers it in its own menu, with its own action ID and
+ * text.
  */
 @ApiStatus.Internal
-open class ClassicTreeViewToggleAction : DumbAwareToggleAction() {
+class ClassicTreeViewToggleAction : DumbAwareToggleAction() {
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
-
-  /** Whether the menu of [e] shows the toggle. */
-  protected open fun isAvailable(e: AnActionEvent): Boolean = true
-
-  override fun update(e: AnActionEvent) {
-    super.update(e)
-    e.presentation.isEnabledAndVisible = isAvailable(e)
-  }
 
   override fun isSelected(e: AnActionEvent): Boolean = ClassicTreeViewSettings.getInstance().classicTreeView.value
 
