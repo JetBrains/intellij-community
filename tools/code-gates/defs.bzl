@@ -24,8 +24,9 @@ _UNUSED_ON = Label("//tools/code-gates:unused_on")
 # The variables that an accio test takes from the environment of the client: the index home of accio and the cache of
 # the wrapper live under the home of the user, and the wrapper looks for a newer accio on the PATH. `ACCIO_GATE_INDEX`
 # selects the prebuilt index of CI. accio opens an index with the library environment of its process, so a query sees
-# the `CARGO_HOME` and the `RUST_SRC_PATH` that built the index.
+# the `ACCIO_BAZEL_OUTPUT_BASE`, `CARGO_HOME`, and `RUST_SRC_PATH` that built the index.
 _ACCIO_INHERITED_ENVIRONMENT = [
+    "ACCIO_BAZEL_OUTPUT_BASE",
     "ACCIO_GATE_INDEX",
     "ACCIO_HOME",
     "CARGO_HOME",
