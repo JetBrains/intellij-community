@@ -58,6 +58,7 @@ a:com.intellij.platform.lsp.api.LspClientDescriptor
 - f:getPresentableName():java.lang.String
 - f:getProject():com.intellij.openapi.project.Project
 - f:getRoots():com.intellij.openapi.vfs.VirtualFile[]
+- getServerStopGracePeriodMillis():J
 - getWorkspaceConfiguration(org.eclipse.lsp4j.ConfigurationItem):java.lang.Object
 - a:isSupportedFile(com.intellij.openapi.vfs.VirtualFile):Z
 - startServerProcess():com.intellij.execution.process.BaseProcessHandler

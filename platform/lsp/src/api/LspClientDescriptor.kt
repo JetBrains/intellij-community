@@ -195,6 +195,13 @@ abstract class LspClientDescriptor protected constructor(
   open val lspCommunicationChannel: LspCommunicationChannel = LspCommunicationChannel.StdIO
 
   /**
+   * How long the client waits after the graceful termination signal before it kills the server process.
+   * A server that persists state on exit needs more than the default to close cleanly.
+   * A kill can leave that state dirty and make the next start of the server slow.
+   */
+  open val serverStopGracePeriodMillis: Long = 1000
+
+  /**
    * Returns a [DocumentUri](https://microsoft.github.io/language-server-protocol/specification/#documentUri), which can be used in various
    * requests to the LSP server.
    * The default implementation simply calls [getFilePath] and converts it to `file://...` URI.
