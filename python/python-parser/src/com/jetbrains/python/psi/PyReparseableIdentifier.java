@@ -4,11 +4,14 @@ import com.intellij.lang.ASTFactory;
 import com.intellij.lang.ASTNode;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.registry.Registry;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.impl.source.tree.LeafReparseKt;
 import com.jetbrains.python.PyNames;
+import com.jetbrains.python.PythonLanguage;
 import com.jetbrains.python.lexer.PythonHighlightingLexer;
 import com.jetbrains.python.lexer.PythonLexer;
+import com.jetbrains.python.parsing.console.PythonConsoleData;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,6 +55,13 @@ public class PyReparseableIdentifier extends PyReparseableTokenType {
 
     if (newText.isEmpty()) {
       LOG.debug("New text is empty");
+      return null;
+    }
+
+    // The lexer and the parser of Cython and of the console read more identifier texts, for example `cpdef` or a magic command.
+    PsiFile file = leaf.getPsi().getContainingFile();
+    if (file == null || !file.getLanguage().is(PythonLanguage.INSTANCE) || PythonConsoleData.isConsole(file)) {
+      LOG.debug("Not a plain Python file");
       return null;
     }
 

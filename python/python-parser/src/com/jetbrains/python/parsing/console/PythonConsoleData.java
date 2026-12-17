@@ -82,4 +82,13 @@ public class PythonConsoleData {
     }
     return virtualFile == null ? null : virtualFile.getUserData(KEY);
   }
+
+  /**
+   * Whether {@code file} is a console file or a copy of one.
+   * The virtual file of a console holds the data, and a copy of the console for a reparse finds it with {@link #of}.
+   */
+  @ApiStatus.Internal
+  public static boolean isConsole(@NotNull PsiFile file) {
+    return file.getViewProvider().getVirtualFile().getUserData(KEY) != null || of(file) != null;
+  }
 }
