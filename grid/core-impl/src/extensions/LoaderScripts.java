@@ -1,5 +1,6 @@
 package com.intellij.database.extensions;
 
+import com.intellij.ide.script.ExtensionsService;
 import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.util.text.StringUtil;
 import kotlinx.coroutines.Job;

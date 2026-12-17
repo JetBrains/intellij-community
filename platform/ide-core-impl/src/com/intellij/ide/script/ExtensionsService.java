@@ -1,8 +1,9 @@
-package com.intellij.database.extensions;
+package com.intellij.ide.script;
 
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.extensions.PluginId;
 import kotlinx.coroutines.Job;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.function.Predicate;
 
+@ApiStatus.Internal
 public class ExtensionsService {
   public static ExtensionsService getInstance() {
     return ApplicationManager.getApplication().getService(ExtensionsService.class);

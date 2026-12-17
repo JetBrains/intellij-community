@@ -2,6 +2,7 @@ package com.intellij.database.extensions
 
 import com.intellij.database.GridScopeProvider
 import com.intellij.ide.plugins.PluginManagerCore
+import com.intellij.ide.script.ExtensionsService
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.application.ApplicationInfo
 import com.intellij.openapi.application.ApplicationManager

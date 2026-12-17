@@ -71,7 +71,7 @@
                 id="TableResultPanelDataRule" order="before BasicUiDataRule, before ServiceViewProvidersDataRule"/>
     <uiDataRule implementation="com.intellij.database.run.ui.InnerEditorsTableResultPanelUIDataRule"
                 id="InnerEditorsTableResultPanelUIDataRule" order="before TableResultPanelDataRule"/>
-    <applicationService serviceInterface="com.intellij.database.extensions.ExtensionsService" serviceImplementation="com.intellij.database.extensions.ExtensionsServiceImpl"/>
+    <applicationService serviceInterface="com.intellij.ide.script.ExtensionsService" serviceImplementation="com.intellij.database.extensions.ExtensionsServiceImpl"/>
     <database.datagrid.valueEditorTab implementation="com.intellij.database.run.ui.AggregateValueEditorTab"/>
     <database.datagrid.valueEditorTab implementation="com.intellij.database.run.ui.EditorValueEditorTab"/>
     <database.datagrid.valueEditorTab implementation="com.intellij.database.run.ui.RecordViewTab"/>
