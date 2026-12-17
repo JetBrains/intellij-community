@@ -1,0 +1,8 @@
+/src/internal/**
+owner 'IJPL UI'
+
+/src/threadingModelHelper/**
+owner 'IJPL Threading Model'
+
+/src/inspections/remotedev/**
+owner 'RD Split Kernel'

@@ -1,1 +1,5 @@
-owner 'IJPL UI'
+owner 'IJPL Legacy'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL Legacy'

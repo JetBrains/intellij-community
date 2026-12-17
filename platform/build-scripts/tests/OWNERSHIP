@@ -1,0 +1,4 @@
+# review-class: self-approve
+# Backported from 'master' branch, community/platform/build-scripts/OWNERSHIP, rule '/tests/testSrc/org/jetbrains/intellij/build/dist/**'
+/testSrc/org/jetbrains/intellij/build/devDist/**
+owner 'IJ Build Scripts Maintainers'

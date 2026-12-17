@@ -1,1 +1,20 @@
 owner 'IJPL'
+
+/src/com/intellij/ui/**
+/src/com/intellij/ide/projectView/**
+/src/com/intellij/ide/actions/searcheverywhere/**
+/src/com/intellij/ide/util/gotoByName/**
+/src/com/intellij/platform/lang/lsWidget/**
+owner 'IJPL UI'
+
+/src/com/intellij/application/options/Continuation*
+/src/com/intellij/application/options/*Indent*
+/src/com/intellij/psi/codeStyle/**
+/src/com/intellij/application/options/codeStyle/**
+owner 'IJPL Code Style'
+
+/src/com/intellij/codeInsight/codeVision/**
+/src/com/intellij/codeInsight/hints/**
+/src/com/intellij/openapi/editor/*Indent*
+/src/com/intellij/openapi/editor/*LineWrapPosition*
+owner 'IJPL Editor'

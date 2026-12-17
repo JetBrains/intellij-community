@@ -1,0 +1,7 @@
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL Version Control Experience'
+
+# Backported from 'master' branch, community/platform/vcs-impl/shared/testFramework/src/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
+/testSrc/com/intellij/platform/vcs/impl/changes/ChangesViewTestBase.kt
+owner 'IJPL Unit Tests'

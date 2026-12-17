@@ -1,1 +1,7 @@
 owner 'Java Build tools'
+
+# Backported from 'master' branch, community/platform/external-system-api/gen/OWNERSHIP, review class 'generated'
+/gen/**/*Modifications.kt
+/gen/**/impl/*Impl.kt
+# review-class: generated
+owner 'Java Build tools'

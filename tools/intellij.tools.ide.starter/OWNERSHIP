@@ -1,1 +1,4 @@
 owner 'Functional Automation'
+
+/src/com/intellij/ide/starter/profiler/**
+owner 'Performance Infrastructure'

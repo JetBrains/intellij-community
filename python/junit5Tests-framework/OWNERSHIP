@@ -1,1 +1,8 @@
 owner 'PyCharm Infrastructure'
+
+# Moved here from community/python/testSrc; ownership stays with the Python team.
+/src/com/jetbrains/python/junit5/**
+owner 'Python Ecosystem'
+
+/src/com/jetbrains/python/junit5/framework/**
+owner 'PyCharm Exec Experts'
