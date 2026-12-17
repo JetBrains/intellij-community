@@ -2,6 +2,8 @@
 package org.intellij.plugins.intelliLang.inject.java;
 
 import com.intellij.codeInsight.AnnotationUtil;
+import com.intellij.ide.highlighter.JavaClassFileType;
+import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.lang.Language;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
@@ -44,13 +46,16 @@ import com.intellij.psi.PsiModifierList;
 import com.intellij.psi.PsiModifierListOwner;
 import com.intellij.psi.PsiNameValuePair;
 import com.intellij.psi.PsiParameter;
+import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.PsiReturnStatement;
 import com.intellij.psi.PsiStatement;
 import com.intellij.psi.PsiTemplateExpression;
 import com.intellij.psi.PsiVariable;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
+import com.intellij.psi.impl.search.AnnotatedElementsSearcher;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.search.searches.AnnotatedElementsSearch;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.ui.IconManager;
@@ -108,6 +113,38 @@ public final class JavaLanguageInjectionSupport extends AbstractLanguageInjectio
   @Override
   public @NotNull String getId() {
     return JAVA_SUPPORT_ID;
+  }
+
+  @Override
+  public void collectTargetMethodNamesAndMetaAnnotations(@NotNull Project project,
+                                                         @NotNull String annotationFqn,
+                                                         @NotNull GlobalSearchScope scope,
+                                                         @NotNull Set<String> methodNames,
+                                                         @NotNull Set<String> annotationNames) {
+    GlobalSearchScope javaScope = GlobalSearchScope.getScopeRestrictedByFileTypes(scope, JavaFileType.INSTANCE, JavaClassFileType.INSTANCE);
+    AnnotatedElementsSearch.Parameters parameters =
+      new AnnotatedElementsSearch.Parameters(project, annotationFqn, javaScope, true,
+                                             PsiClass.class, PsiParameter.class, PsiMethod.class, PsiRecordComponent.class);
+    new AnnotatedElementsSearcher().execute(parameters, element -> {
+      if (element instanceof PsiParameter parameter) {
+        if (parameter.getDeclarationScope() instanceof PsiMethod method) {
+          methodNames.add(method.getName());
+        }
+      }
+      else if (element instanceof PsiClass psiClass && psiClass.isAnnotationType()) {
+        ContainerUtil.addIfNotNull(annotationNames, psiClass.getQualifiedName());
+      }
+      else if (element instanceof PsiMethod method) {
+        methodNames.add(method.getName());
+      }
+      else if (element instanceof PsiRecordComponent component) {
+        var psiClass = component.getContainingClass();
+        if (psiClass != null) {
+          ContainerUtil.addIfNotNull(methodNames, psiClass.getName());
+        }
+      }
+      return true;
+    });
   }
 
   @Override

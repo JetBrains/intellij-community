@@ -1,33 +1,22 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.plugins.intelliLang.inject.java;
 
-import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.ModificationTracker;
-import com.intellij.psi.JavaPsiFacade;
-import com.intellij.psi.PsiClass;
-import com.intellij.psi.PsiElement;
-import com.intellij.psi.PsiMethod;
-import com.intellij.psi.PsiParameter;
-import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.psi.search.searches.AnnotatedElementsSearch;
-import com.intellij.psi.search.searches.AnnotatedElementsSearch.Parameters;
 import com.intellij.psi.util.CachedValue;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
-import com.intellij.util.containers.ContainerUtil;
 import org.intellij.plugins.intelliLang.Configuration;
 import org.intellij.plugins.intelliLang.ConfigurationCache;
 import org.intellij.plugins.intelliLang.inject.InjectorUtils;
+import org.intellij.plugins.intelliLang.inject.LanguageInjectionSupport;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 @Service(Service.Level.PROJECT)
@@ -43,42 +32,25 @@ public final class InjectionCache {
     myAnnoIndex = CachedValuesManager.getManager(project).createCachedValue(() -> {
       Set<String> result = collectMethodNamesWithLanguage(
         configuration.getAdvancedConfiguration().getLanguageAnnotationClass());
-      ModificationTracker modificationTracker = PsiModificationTracker.getInstance(project).forLanguage(JavaLanguage.INSTANCE);
-      return new CachedValueProvider.Result<>(result, modificationTracker, configuration);
+      return new CachedValueProvider.Result<>(result, PsiModificationTracker.MODIFICATION_COUNT, configuration);
     }, false);
   }
 
   private @NotNull Set<String> collectMethodNamesWithLanguage(String annotationClassName) {
     GlobalSearchScope allScope = GlobalSearchScope.allScope(myProject);
-
     Set<String> result = new HashSet<>();
-    List<PsiClass> annoClasses = new ArrayList<>(List.of(JavaPsiFacade.getInstance(myProject).findClasses(annotationClassName, allScope)));
-    for (int cursor = 0; cursor < annoClasses.size(); cursor++) {
-      Parameters parameters = new Parameters(annoClasses.get(cursor), allScope, true,
-                                             PsiClass.class, PsiParameter.class, PsiMethod.class, PsiRecordComponent.class);
-      AnnotatedElementsSearch.searchElements(parameters).forEach(element -> {
-        if (element instanceof PsiParameter psiParameter) {
-          final PsiElement scope = psiParameter.getDeclarationScope();
-          if (scope instanceof PsiMethod psiMethod) {
-            ContainerUtil.addIfNotNull(result, psiMethod.getName());
-          }
-        }
-        else if (element instanceof PsiClass psiClass && psiClass.isAnnotationType() && !annoClasses.contains(psiClass)) {
-          if (psiClass.getQualifiedName() != null) {
-            annoClasses.add(psiClass);
-          }
-        }
-        else if (element instanceof PsiMethod psiMethod) {
-          ContainerUtil.addIfNotNull(result, psiMethod.getName());
-        }
-        else if (element instanceof PsiRecordComponent psiRecordComponent) {
-          final PsiClass psiClass = psiRecordComponent.getContainingClass();
-          if (psiClass != null) {
-            ContainerUtil.addIfNotNull(result, psiClass.getName());
-          }
-        }
-        return true;
-      });
+    Set<String> processed = new HashSet<>();
+    ArrayDeque<String> pending = new ArrayDeque<>();
+    pending.add(annotationClassName);
+    while (!pending.isEmpty()) {
+      String annotationName = pending.removeFirst();
+      if (!processed.add(annotationName)) continue;
+
+      Set<String> annotationNames = new HashSet<>();
+      for (LanguageInjectionSupport support : LanguageInjectionSupport.EP_NAME.getExtensionList()) {
+        support.collectTargetMethodNamesAndMetaAnnotations(myProject, annotationName, allScope, result, annotationNames);
+      }
+      pending.addAll(annotationNames);
     }
     return result;
   }

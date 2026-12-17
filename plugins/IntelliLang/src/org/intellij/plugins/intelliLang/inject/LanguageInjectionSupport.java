@@ -13,6 +13,7 @@ import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.Ref;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiLanguageInjectionHost;
+import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.ui.SimpleColoredText;
 import com.intellij.util.Consumer;
 import org.intellij.plugins.intelliLang.Configuration;
@@ -21,6 +22,8 @@ import org.jdom.Element;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Set;
 
 /**
  * Provides host-language specific ways to configure language injections to some host-specific places
@@ -43,6 +46,16 @@ public abstract class LanguageInjectionSupport {
    * User visible Support ID name, usually is equal to the host language
    */
   public abstract @NlsSafe @NotNull String getId();
+
+  /**
+   * Collects possible method names and annotation class names for the given annotation
+   */
+  @ApiStatus.Internal
+  public void collectTargetMethodNamesAndMetaAnnotations(@NotNull Project project,
+                                                         @NotNull String annotationFqn,
+                                                         @NotNull GlobalSearchScope scope,
+                                                         @NotNull Set<String> methodNames,
+                                                         @NotNull Set<String> annotationNames) { }
 
   /**
    * @return classes which have methods, that returns {@link com.intellij.patterns.ElementPattern}.

@@ -80,6 +80,8 @@ jvm_library(
         "//plugins/kotlin/base/testFramework",
         "//java/testFramework",
         "//java/java-psi-api:psi",
+        "//java/java-indexing-api:indexing",
+        "//java/langInjection",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",

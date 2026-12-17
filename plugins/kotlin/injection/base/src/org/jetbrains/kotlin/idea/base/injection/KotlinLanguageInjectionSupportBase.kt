@@ -30,6 +30,7 @@ import org.intellij.plugins.intelliLang.inject.config.BaseInjection
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.kotlin.idea.KotlinFileType
+import org.jetbrains.kotlin.idea.caches.KotlinAnnotatedCallableNames
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -57,6 +58,16 @@ internal val KOTLIN_SUPPORT_ID = "kotlin"
 @ApiStatus.Internal
 abstract class KotlinLanguageInjectionSupportBase : AbstractLanguageInjectionSupport() {
     override fun getId(): String = KOTLIN_SUPPORT_ID
+
+    override fun collectTargetMethodNamesAndMetaAnnotations(
+        project: Project,
+        annotationFqn: String,
+        scope: GlobalSearchScope,
+        methodNames: MutableSet<String>,
+        annotationNames: MutableSet<String>
+    ) {
+        KotlinAnnotatedCallableNames.collect(project, annotationFqn, scope, methodNames, annotationNames)
+    }
 
     override fun createAddActions(project: Project?, consumer: Consumer<in BaseInjection>?): Array<AnAction> {
         return super.createAddActions(project, consumer).apply {
