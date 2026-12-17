@@ -1,6 +1,6 @@
 package com.jetbrains.performancePlugin
 
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
 
 fun replaceFileTestTemplate(generifyErrorMessageFunc: (String) -> String) {
   val exceptionMessage = """
@@ -11,7 +11,7 @@ fun replaceFileTestTemplate(generifyErrorMessageFunc: (String) -> String) {
     """.trimIndent()
 
   val cleanedMessage = generifyErrorMessageFunc(exceptionMessage)
-  Assert.assertEquals("""
+  Assertions.assertEquals("""
     Saving store content at: <FILE>
     java.lang.AssertionError: VirtualFileUrl: file://<FILE>: <NUM> with Property: entitySource absent at other
     java.nio.file.AccessDeniedException: <FILE>> <FILE>
@@ -32,7 +32,7 @@ fun replaceNumberTestTemplate(generifyErrorMessageFunc: (String) -> String) {
 
   // text1234text => text<NUM>text
   val cleanedMessage = generifyErrorMessageFunc(exceptionMessage)
-  Assert.assertEquals("""
+  Assertions.assertEquals("""
   Check after replaceBySource
   
   Entity source filter: <NUM>
@@ -53,7 +53,7 @@ fun replaceIDTestTemplate(generifyErrorMessageFunc: (String) -> String) {
 
   // text@3ba5aac, text => text<ID>, text
   val cleanedMessage = generifyErrorMessageFunc(exceptionMessage)
-  Assert.assertEquals(
+  Assertions.assertEquals(
     """
         Unhandled exception in [CoroutineName(ProjectLifecycleScopeService), StandaloneCoroutine{Cancelling}<ID>, Dispatchers.Default]
         com.intellij.serviceContainer.AlreadyDisposedException: Cannot create com.intellij.openapi.externalSystem.ExternalSystemModulePropertyManager because container is already disposed (container=Module: 'resource-acquisition-is-initialization' (disposed))
@@ -69,7 +69,7 @@ fun replaceHashesTestTemplate(generifyErrorMessageFunc: (String) -> String) {
 
   // java-design-patterns-master.db451f59 => java-design-patterns-master.<HASH>
   val cleanedMessage = generifyErrorMessageFunc(exceptionMessage)
-  Assert.assertEquals(
+  Assertions.assertEquals(
     """
         startupPerformanceTests<NUM>
         java-design-patterns-master.<HASH>
