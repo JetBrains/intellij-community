@@ -39,7 +39,6 @@ public class ProjectNode extends ExternalSystemNode<ProjectData> {
 
   @Override
   protected @NotNull List<? extends ExternalSystemNode<?>> doBuildChildren() {
-    setIdeGrouping(null);
     final List<? extends ExternalSystemNode<?>> children = super.doBuildChildren();
     final List<ExternalSystemNode<?>> visibleChildren = ContainerUtil.filter(children, node -> node.isVisible());
     if (getExternalProjectsView().getGroupModules()) {
@@ -83,19 +82,6 @@ public class ProjectNode extends ExternalSystemNode<ProjectData> {
       }
     }
     return desc.toString();
-  }
-
-  public @Nullable String getIdeGrouping() {
-    ProjectData data = getData();
-    if (data == null) return null;
-    return data.getIdeGrouping();
-  }
-
-  private void setIdeGrouping(@Nullable String ideGrouping) {
-    ProjectData data = getData();
-    if (data != null) {
-      data.setIdeGrouping(ideGrouping);
-    }
   }
 
   @Override

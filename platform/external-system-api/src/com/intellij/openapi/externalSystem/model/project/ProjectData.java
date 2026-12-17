@@ -18,7 +18,6 @@ public class ProjectData extends AbstractNamedData implements ExternalConfigPath
 
   private String group;
   private String version;
-  private String ideGrouping;
 
   @PropertyMapping({"owner", "externalName", "ideProjectFileDirectoryPath", "linkedExternalProjectPath"})
   public ProjectData(@NotNull ProjectSystemId owner,
@@ -42,14 +41,6 @@ public class ProjectData extends AbstractNamedData implements ExternalConfigPath
   @Override
   public @NotNull String getLinkedExternalProjectPath() {
     return linkedExternalProjectPath;
-  }
-
-  public @Nullable String getIdeGrouping() {
-    return ideGrouping;
-  }
-
-  public void setIdeGrouping(@Nullable String ideGrouping) {
-    this.ideGrouping = ideGrouping;
   }
 
   @Override

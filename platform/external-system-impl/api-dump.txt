@@ -1403,7 +1403,6 @@ c:com.intellij.openapi.externalSystem.view.ProjectNode
 - p:doUpdate(com.intellij.ide.projectView.PresentationData):V
 - getEffectiveRoot():com.intellij.openapi.externalSystem.view.ModuleNode
 - getGroup():com.intellij.openapi.externalSystem.view.ExternalSystemNode
-- getIdeGrouping():java.lang.String
 - p:getMenuId():java.lang.String
 - p:update(com.intellij.ide.projectView.PresentationData):V
 c:com.intellij.openapi.externalSystem.view.RunConfigurationNode
