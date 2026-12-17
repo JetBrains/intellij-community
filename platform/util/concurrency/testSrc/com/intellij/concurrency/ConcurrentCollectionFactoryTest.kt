@@ -7,6 +7,8 @@ import com.intellij.util.containers.ReferenceQueueable
 import com.sun.management.ThreadMXBean
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import java.lang.management.ManagementFactory
@@ -18,6 +20,7 @@ import java.util.concurrent.ConcurrentMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 class ConcurrentCollectionFactoryTest {
@@ -396,6 +399,58 @@ class ConcurrentCollectionFactoryTest {
       thread.join(10_000)
       assertThat(thread.isAlive).isFalse()
       assertThat(allocated.get()).isZero()
+    }
+  }
+
+  @Test
+  fun `get keeps returning the value for int key zero while other keys are added`() {
+    stressResize(
+      createMap = { ConcurrentCollectionFactory.createConcurrentIntObjectMap<Any>() },
+      put = { map, key, value -> map.put(key, value) },
+      getZero = { map -> map.get(0) },
+    )
+  }
+
+  @Test
+  fun `get keeps returning the value for long key zero while other keys are added`() {
+    stressResize(
+      createMap = { ConcurrentCollectionFactory.createConcurrentLongObjectMap<Any>() },
+      put = { map, key, value -> map.put(key.toLong(), value) },
+      getZero = { map -> map.get(0L) },
+    )
+  }
+
+  private fun <M> stressResize(createMap: () -> M, put: (M, Int, Any) -> Unit, getZero: (M) -> Any?) {
+    Executors.newSingleThreadExecutor().use { executor ->
+      repeat(2000) {
+        val map = createMap()
+        val value = Any()
+        put(map, 0, value)
+
+        val firstRead = CountDownLatch(1)
+        val done = AtomicBoolean()
+        val reader = executor.submit {
+          try {
+            assertSame(value, getZero(map))
+          }
+          finally {
+            firstRead.countDown()
+          }
+          while (!done.get()) {
+            assertSame(value, getZero(map))
+          }
+        }
+        try {
+          assertTrue(firstRead.await(10, TimeUnit.SECONDS))
+          for (key in 1..1024) {
+            put(map, key, Any())
+          }
+        }
+        finally {
+          done.set(true)
+        }
+        reader.get(10, TimeUnit.SECONDS)
+      }
     }
   }
 

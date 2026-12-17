@@ -1667,7 +1667,7 @@ final class ConcurrentIntObjectHashMap<V> implements ConcurrentIntObjectMap<V> {
           return null;
         }
         for (; ; ) {
-          if ((e.key == k)) {
+          if (e.hash == h && e.key == k) {
             return e;
           }
           if (e.hash < 0) {

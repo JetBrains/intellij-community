@@ -1626,7 +1626,7 @@ final class ConcurrentLongObjectHashMap<V> implements ConcurrentLongObjectMap<V>
           return null;
         }
         for (; ; ) {
-          if ((e.key == k)) {
+          if (e.hash == h && e.key == k) {
             return e;
           }
           if (e.hash < 0) {
