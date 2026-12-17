@@ -5,9 +5,10 @@ from _pydevd_bundle.pydevd_xml import var_to_xml
 
 
 def _int_renderer(expression):
-    """A renderer of builtins.int, in the message form that the IDE sends."""
+    """A renderer of int, in the message form that the IDE sends. Python 2 names the module of int __builtin__."""
+    int_path = int.__module__ + '.int'
     return parse_set_type_renderers_message('\t'.join(
-        ['RENDERERS', '9', 'builtins.int', 'builtins.int', 'int', '', '0', '0', expression, '1', '0']))
+        ['RENDERERS', '9', int_path, int_path, 'int', '', '0', '0', expression, '1', '0']))
 
 
 def _var_attributes(xml):
@@ -19,7 +20,7 @@ def test_type_renderer_id_is_a_separate_attribute():
     attributes = _var_attributes(var_to_xml(42, 'a', user_type_renderers=_int_renderer('hex(self)')))
 
     assert attributes['value'] == '0x2a'
-    assert attributes['typeRendererId'] == 'builtins.int'
+    assert attributes['typeRendererId'] == int.__module__ + '.int'
 
 
 def test_renderer_of_int_keeps_the_str_of_an_int():
