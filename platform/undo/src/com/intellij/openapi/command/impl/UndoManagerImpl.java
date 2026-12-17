@@ -151,6 +151,24 @@ public class UndoManagerImpl extends UndoManager implements Disposable {
     return state.getNextNanoTime(editor, false);
   }
 
+  @ApiStatus.Internal
+  @Override
+  public long getNextGlobalUndoNanoTime() {
+    return state.getNextGlobalUndoNanoTime();
+  }
+
+  @ApiStatus.Internal
+  @Override
+  public long getNextGlobalRedoUndoneNanoTime() {
+    return state.getNextGlobalRedoUndoneNanoTime();
+  }
+
+  @ApiStatus.Internal
+  @Override
+  public long getLastGlobalChangeNanoTime() {
+    return state.getLastGlobalChangeNanoTime();
+  }
+
   @Override
   public boolean isNextUndoAskConfirmation(@NotNull FileEditor editor) {
     return state.isNextAskConfirmation(editor, true);

@@ -219,6 +219,13 @@ public final class CommandMerger {
     return !undoableActions.isEmpty();
   }
 
+  /**
+   * Returns the time of the first action of the merger that has a recorded time, or {@code -1} when no action has one.
+   */
+  long getStartPerformedNanoTime() {
+    return UndoableGroup.getStartPerformedNanoTime(undoableActions);
+  }
+
   @NotNull UndoRedoList<UndoableAction> getCurrentActions() {
     return undoableActions;
   }

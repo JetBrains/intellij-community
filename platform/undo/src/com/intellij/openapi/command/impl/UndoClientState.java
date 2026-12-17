@@ -49,6 +49,8 @@ final class UndoClientState {
   private @NotNull UndoRedoInProgress undoRedoInProgress = UndoRedoInProgress.NONE;
   private int commandTimestamp = 1;
   private int dumpCount = 0;
+  // the time of the last command that cleared the global redo stack, or -1
+  private long lastGlobalChangeNanoTime = -1;
 
   UndoClientState(@Nullable Project project, @NotNull UndoCapabilities undoCapabilities) {
     this.project = project;
@@ -118,6 +120,39 @@ final class UndoClientState {
     return lastAction == null ? -1 : lastAction.getGroupStartPerformedTimestamp();
   }
 
+  /**
+   * Returns the time of the next global undo, or {@code -1} when {@link #isUndoRedoAvailable} gives {@code false} for it.
+   * It does not flush the command merger: a flush on a read stops the merge of the pending commands with the next ones.
+   */
+  long getNextGlobalUndoNanoTime() {
+    Collection<DocumentReference> globalRefs = Collections.emptyList();
+    if (commandMerger.isUndoAvailable(globalRefs)) {
+      return commandMerger.getStartPerformedNanoTime();
+    }
+    if (!undoStacksHolder.canBeUndoneOrRedone(globalRefs)) {
+      return -1;
+    }
+    UndoableGroup lastAction = undoStacksHolder.getLastAction(globalRefs);
+    return lastAction == null ? -1 : lastAction.getGroupStartPerformedTimestamp();
+  }
+
+  /**
+   * Returns the time of the undo that put the next global redo on the redo stack, or {@code -1} when
+   * {@link #isUndoRedoAvailable} gives {@code false} for that redo.
+   */
+  long getNextGlobalRedoUndoneNanoTime() {
+    Collection<DocumentReference> globalRefs = Collections.emptyList();
+    if (!redoStacksHolder.canBeUndoneOrRedone(globalRefs)) {
+      return -1;
+    }
+    UndoableGroup lastAction = redoStacksHolder.getLastAction(globalRefs);
+    return lastAction == null ? -1 : lastAction.getUndoneNanoTime();
+  }
+
+  long getLastGlobalChangeNanoTime() {
+    return lastGlobalChangeNanoTime;
+  }
+
   boolean isNextAskConfirmation(@NotNull FileEditor editor, boolean isUndo) {
     UndoableGroup lastAction = getLastAction(editor, isUndo);
     return lastAction != null && lastAction.shouldAskConfirmation( /*redo=*/ !isUndo);
@@ -153,6 +188,9 @@ final class UndoClientState {
   private void commitCommand(@NotNull PerformedCommand performedCommand) {
     if (performedCommand.shouldClearRedoStack()) {
       redoStacksHolder.clearStacks(performedCommand.affectedDocuments().asCollection(), performedCommand.isGlobal());
+      if (performedCommand.isGlobal()) {
+        lastGlobalChangeNanoTime = System.nanoTime();
+      }
     }
     CommandMergerFlushReason flushReason = commandMerger.shouldFlush(performedCommand);
     if (flushReason != null) {

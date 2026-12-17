@@ -45,6 +45,7 @@ final class UndoableGroup implements Dumpable {
   private @Nullable EditorAndState stateAfter;
   private boolean isTemporary;
   private boolean isValid;
+  private long undoneNanoTime = -1L;
 
   UndoableGroup(
     @NotNull List<CommandId> commandIds,
@@ -183,13 +184,32 @@ final class UndoableGroup implements Dumpable {
   }
 
   long getGroupStartPerformedTimestamp() {
-    if (actions.isEmpty()) {
-      return -1L;
+    return getStartPerformedNanoTime(actions);
+  }
+
+  /**
+   * Returns the time of the first action of {@code actions} that has a recorded time, or {@code -1} when no action has one.
+   * A mention and an action that keeps no time have no recorded time, so they do not count.
+   */
+  static long getStartPerformedNanoTime(@NotNull Collection<? extends UndoableAction> actions) {
+    for (UndoableAction action : actions) {
+      long time = action.getPerformedNanoTime();
+      if (time > 0) {
+        return time;
+      }
     }
-    return Math.min(
-      actions.getFirst().getPerformedNanoTime(),
-      actions.getLast().getPerformedNanoTime()
-    );
+    return -1L;
+  }
+
+  /**
+   * Returns the time of the undo that put this group on the redo stack, or {@code -1} for a group that was never undone.
+   */
+  long getUndoneNanoTime() {
+    return undoneNanoTime;
+  }
+
+  void setUndoneNanoTime(long undoneNanoTime) {
+    this.undoneNanoTime = undoneNanoTime;
   }
 
   void invalidateActionsFor(@NotNull DocumentReference ref) {
@@ -261,6 +281,7 @@ final class UndoableGroup implements Dumpable {
     );
     copy.isTemporary = isTemporary;
     copy.originalContext = originalContext;
+    copy.undoneNanoTime = undoneNanoTime;
     return copy;
   }
 

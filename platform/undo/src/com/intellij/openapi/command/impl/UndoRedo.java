@@ -138,6 +138,9 @@ abstract class UndoRedo {
 
     stacksHolder.removeFromStacks(undoableGroup);
     if (!drop) {
+      if (!isRedo) {
+        undoableGroup.setUndoneNanoTime(System.nanoTime());
+      }
       stacksHolderReversed.addToStacks(undoableGroup);
     }
 
