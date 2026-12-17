@@ -40,6 +40,8 @@ import java.util.LinkedList
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.name
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.milliseconds
 
 private val FREEZE_NOTIFIER_EP: ExtensionPointName<FreezeNotifier> = ExtensionPointName("com.intellij.diagnostic.freezeNotifier")
 
@@ -140,8 +142,9 @@ internal class IdeaFreezeReporter : FreezeListener {
         return
       }
 
-      val duration = state.sampler.totalTime + performanceWatcher.unresponsiveInterval
-      val event = createEvent(state, duration, attachments = emptyList(), dir, performanceWatcher, finished = false) ?: return
+      val sampled = state.sampler.sampled(end = null)
+      val duration = sampled.summary.coverage.inWholeMilliseconds + performanceWatcher.unresponsiveInterval
+      val event = createEvent(state, sampled, duration, attachments = emptyList(), dir, performanceWatcher, finished = false) ?: return
       try {
         Files.createDirectories(dir)
         Files.writeString(dir.resolve(MESSAGE_FILE_NAME), event.message)
@@ -198,8 +201,10 @@ internal class IdeaFreezeReporter : FreezeListener {
         return
       }
 
+      // the sampler stops a while after the freeze end, and under load much later; those samples show a responsive EDT
+      val sampled = state.sampler.sampled(end = freeze.startedAt + durationMs.milliseconds)
       val dumps = state.dumpsSnapshot()
-      if (!state.sampler.isValid() || dumps.size < MIN_DUMPS_COUNT_FOR_ANALYSIS) {
+      if (!sampled.isValid() || dumps.size < MIN_DUMPS_COUNT_FOR_ANALYSIS) {
         LOG.debug("Ignoring freeze, not enough dumps collected")
         telemetry.finishNotSent(FreezeNotSentReason.NOT_ENOUGH_DUMPS, durationMs)
         return
@@ -211,7 +216,7 @@ internal class IdeaFreezeReporter : FreezeListener {
         EP_NAME.forEachExtensionSafe { attachments.addAll(it.getAttachments(reportDir)) }
       }
 
-      val loggingEvent = createEvent(state, durationMs, attachments, reportDir, PerformanceWatcher.getInstance(), finished = true)
+      val loggingEvent = createEvent(state, sampled, durationMs, attachments, reportDir, PerformanceWatcher.getInstance(), finished = true)
       if (loggingEvent != null) {
         processDumps(dumps, loggingEvent, durationMs, telemetry)
       }
@@ -291,21 +296,22 @@ internal class IdeaFreezeReporter : FreezeListener {
    */
   private fun createEvent(
     state: FreezeReportState,
+    sampled: SampledFreeze,
     duration: Long,
     attachments: List<Attachment>,
     reportDir: Path?,
     performanceWatcher: PerformanceWatcher,
     finished: Boolean,
   ): LogMessage? {
-    val dumpTask = state.sampler
-    if (!dumpTask.isValid()) return null
-    val causeThreads = dumpTask.causeThreadsSnapshot()
+    if (!sampled.isValid()) return null
+    val causeThreads = sampled.causeThreads
     if (causeThreads.isEmpty()) return null
+    val intervalMs = sampled.intervalMs
     val jitProblem = performanceWatcher.jitProblem
     val allInEdt = causeThreads.all { ThreadDumper.isEDT(it) }
-    val root = buildTree(threadInfos = causeThreads, time = dumpTask.dumpInterval)
+    val root = buildTree(threadInfos = causeThreads, time = intervalMs)
     val classLoadingRatio = countClassLoading(causeThreads) * 100 / causeThreads.size
-    val commonStackNode = root.findDominantCommonStack((causeThreads.size * dumpTask.dumpInterval * COMMON_SUB_STACK_WEIGHT).toLong())
+    val commonStackNode = root.findDominantCommonStack((causeThreads.size * intervalMs * COMMON_SUB_STACK_WEIGHT).toLong())
     var commonStack = commonStackNode?.getStack()
     var nonEdtCause = false
 
@@ -333,19 +339,18 @@ internal class IdeaFreezeReporter : FreezeListener {
     val durationInSeconds = duration / 1000
     val edtNote = if (allInEdt) "in EDT " else ""
     var message = """Freeze ${edtNote}for $durationInSeconds seconds
-${if (finished) "" else if (appClosing) "IDE is closing. " else "IDE KILLED! "}Sampled time: ${dumpTask.sampleCount * dumpTask.dumpInterval}ms, sampling rate: ${dumpTask.dumpInterval}ms"""
+${if (finished) "" else if (appClosing) "IDE is closing. " else "IDE KILLED! "}${formatSampledTime(sampled.summary, intervalMs)}"""
     if (jitProblem != null) {
       message += ", $jitProblem"
     }
-    val total = dumpTask.totalTime
-    val gcTime = dumpTask.gcTime
-    if (total > 0) {
-      message += ", GC time: ${gcTime}ms (${gcTime * 100 / total}%), Class loading: $classLoadingRatio%"
+    val gcTime = formatGcTime(sampled.summary)
+    if (gcTime != null) {
+      message += ", $gcTime, Class loading: $classLoadingRatio%"
     }
     if (DebugAttachDetector.isDebugEnabled()) {
       message += ", debug agent: on"
     }
-    val processCpuLoad = dumpTask.processCpuLoad
+    val processCpuLoad = state.sampler.processCpuLoad
     if (processCpuLoad > 0) {
       message += ", CPU load: ${(processCpuLoad * 100).toInt()}%"
     }
@@ -732,11 +737,9 @@ private class FreezeReportState(@JvmField val sampler: IdeaFreezeSamplingTask, @
 private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, coroutineScope: CoroutineScope) :
   SamplingTask(dumpInterval = 100, maxDurationMs = maxDurationMs, coroutineScope = coroutineScope) {
 
-  private val causeThreads = ArrayList<ThreadInfo>()
+  private class Sample(@JvmField val point: SamplePoint, @JvmField val causeThread: ThreadInfo?)
 
-  @Volatile
-  var sampleCount: Int = 0
-    private set
+  private val samples = ArrayList<Sample>()
 
   private val stopLock = Any()
   private var stopped = false
@@ -748,14 +751,21 @@ private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, co
 
   override suspend fun processDumpedThreads(infos: Array<ThreadInfo>, sample: SamplePoint) {
     val causeThread = getCauseThread(infos)
-    synchronized(causeThreads) {
-      causeThread?.let { causeThreads.add(it) }
-      sampleCount++
+    synchronized(samples) {
+      samples.add(Sample(sample, causeThread))
     }
   }
 
-  /** The sampling coroutine appends while a dump or the freeze end reads. */
-  fun causeThreadsSnapshot(): List<ThreadInfo> = synchronized(causeThreads) { causeThreads.toList() }
+  /**
+   * The samples taken until [end], or all samples when [end] is `null`.
+   * The sampling coroutine appends while a dump or the freeze end reads.
+   */
+  fun sampled(end: ComparableTimeMark?): SampledFreeze {
+    val kept = synchronized(samples) {
+      if (end == null) samples.toList() else samples.filter { it.point.at <= end }
+    }
+    return SampledFreeze(kept.mapNotNull { it.causeThread }, SamplingSummary.of(start, kept.map { it.point }), dumpInterval)
+  }
 
   override fun stop() {
     super.stop()
@@ -794,8 +804,10 @@ private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, co
       }
     }
   }
+}
 
-  fun isValid(): Boolean = sampleCount > (1000 / dumpInterval)
+private class SampledFreeze(@JvmField val causeThreads: List<ThreadInfo>, @JvmField val summary: SamplingSummary, @JvmField val intervalMs: Int) {
+  fun isValid(): Boolean = summary.sampleCount > (1000 / intervalMs)
 }
 
 @ApiStatus.Internal

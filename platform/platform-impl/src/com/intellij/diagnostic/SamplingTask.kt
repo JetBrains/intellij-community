@@ -36,12 +36,8 @@ internal abstract class SamplingTask(
   val processCpuLoad: Double = (ManagementFactory.getOperatingSystemMXBean() as OperatingSystemMXBean).processCpuLoad
 
   /** From the task start to the start of the last sample, in milliseconds. */
-  val totalTime: Long
+  private val totalTime: Long
     get() = lastSample?.let { (it.at - start.at).inWholeMilliseconds } ?: 0
-
-  /** The GC time from the task start to the start of the last sample, in milliseconds. */
-  val gcTime: Long
-    get() = lastSample?.let { (it.gcTime - start.gcTime).inWholeMilliseconds } ?: 0
 
   init {
     // lazy start to avoid race with inheritor's constructors
