@@ -456,12 +456,13 @@ private fun commonLayoutRoot(assets: List<ConcreteLayoutAsset>): String {
     val parts = candidate.split('/')
     common = common.take(common.zip(parts).takeWhile { (first, second) -> first == second }.size)
   }
-  require(common.isNotEmpty()) { "Prepared layout assets have no common destination root: $candidates" }
+  if (common.isEmpty()) return ""
   return common.joinToString("/")
 }
 
 private fun relativeLayoutPath(root: String, path: String): String {
   return when {
+    root.isEmpty() -> path
     path == root -> ""
     path.startsWith("$root/") -> path.removePrefix("$root/")
     else -> error("Layout path '$path' is outside its prepared root '$root'")
