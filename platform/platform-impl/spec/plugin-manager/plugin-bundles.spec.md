@@ -206,10 +206,15 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 - Show Included and Recommended entries with the standard plugin rows and actions when the plugin model is available.
 - Use the regular row padding inside the highlight. Extend the highlight to both edges of each card.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`bundle members open plugin details in the same pane and return to the list`)
+- Place the bundle action below the description. Show the installed count beside the action when it is ready.
+- Place included plugins below the bundle action without a visible heading. Give their grid an accessible name.
+- Separate Recommended with a divider and an instruction to install those plugins separately. Hide the section when it has no entries.
 - Lay out Included and Recommended entries in grids. Keep descriptor order from one row to the next.
+- Use 8 pixels of side padding at the default UI scale. Fit each grid to its cards.
 - Use the same card width in both grids.
 - Set each card's height from its content. Start the next grid row below the tallest card in the row above.
-- Limit each plugin row to 360 pixels at the default UI scale. Fit more columns as the pane widens.
+- Use 252 pixels as the minimum width for an additional column. Limit each card to 360 pixels at the default UI scale.
+- At the default standalone dialog width and split, use two columns for groups with two or more entries.
   [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginsPageRealRowsTest.kt (`bundle member grids wrap on resize and cap row widths`)
 - Load missing plugin models for the selected bundle from Marketplace. Keep catalog rows available as the request runs.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (

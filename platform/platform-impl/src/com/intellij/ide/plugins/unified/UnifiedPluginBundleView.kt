@@ -27,6 +27,7 @@ import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.components.panels.HorizontalLayout
 import com.intellij.ui.components.panels.ListLayout
+import com.intellij.ui.components.panels.ListLayout.GrowPolicy
 import com.intellij.ui.popup.list.SelectablePanel
 import com.intellij.util.IconUtil
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -352,9 +353,9 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
 ) : AutoCloseable {
   private val rowMetrics = UnifiedPluginRowMetrics.forCompactRows(density.compactRows)
   private val memberIconSize = (PluginLogo.height() * density.pluginIconScale).toInt()
-  private val contents = JPanel(ListLayout.vertical(10)).apply {
+  private val contents = JPanel(ListLayout.vertical(10, horGrow = GrowPolicy.NO_GROW)).apply {
     background = PluginManagerConfigurable.MAIN_BG_COLOR
-    border = JBUI.Borders.empty(16)
+    border = JBUI.Borders.empty(16, DETAILS_GRID_INSET)
   }
   private val scrollPane = JBScrollPane(contents).apply {
     border = CustomLineBorder(PluginManagerConfigurable.SEARCH_FIELD_BORDER_COLOR, JBUI.insetsTop(1))
@@ -395,20 +396,39 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
     isFocusable = false
     lineWrap = true
     wrapStyleWord = true
-    border = JBUI.Borders.emptyBottom(8)
+    border = JBUI.Borders.empty(0, DETAILS_TEXT_INDENT, 8, DETAILS_TEXT_INDENT)
     columns = 20
   }
   private val actionButton = JButton().apply {
     isRequestFocusEnabled = false
     addActionListener { displayed?.let { requestAction?.invoke(it) } }
   }
-  private val actionStatus = JBLabel().apply { foreground = UIUtil.getContextHelpForeground() }
-  private val included = MemberGroup()
-  private val recommended = MemberGroup()
+  private val actionStatus = bundleLabel().apply { foreground = UIUtil.getContextHelpForeground() }
+  private val included = MemberGroup(IdeBundle.message("plugin.bundles.details.included.accessible.name"))
+  private val noIncludedPlugins = bundleLabel(IdeBundle.message("plugin.bundles.details.empty")).apply {
+    border = JBUI.Borders.empty(0, DETAILS_TEXT_INDENT)
+    isVisible = false
+  }
+  private val recommendedTitle = IdeBundle.message("plugin.bundles.details.recommended")
+  private val recommendedHeader = JPanel(ListLayout.vertical(ROW_GAP)).apply {
+    isOpaque = false
+    isVisible = false
+    border = JBUI.Borders.compound(
+      JBUI.Borders.empty(8, DETAILS_TEXT_INDENT, 4, DETAILS_TEXT_INDENT),
+      CustomLineBorder(PluginManagerConfigurable.SEARCH_FIELD_BORDER_COLOR, JBUI.insetsTop(1)),
+      JBUI.Borders.emptyTop(14),
+    )
+    add(bundleLabel(recommendedTitle).apply { font = JBFont.label().asBold() })
+    add(bundleLabel(IdeBundle.message("plugin.bundles.details.recommended.install.separately")).apply {
+      foreground = UIUtil.getContextHelpForeground()
+    })
+  }
+  private val recommended = MemberGroup(recommendedTitle)
 
   init {
     contents.add(JPanel(HorizontalLayout(JBUI.scale(10))).apply {
       isOpaque = false
+      border = JBUI.Borders.empty(0, DETAILS_TEXT_INDENT)
       add(iconLabel)
       add(JPanel(ListLayout.vertical(0)).apply {
         isOpaque = false
@@ -416,34 +436,41 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
         add(vendorLabel)
         add(sourceLabel)
       })
-    })
+    }, GrowPolicy.GROW)
+    contents.add(description, GrowPolicy.GROW)
     if (requestAction != null) {
-      contents.add(JPanel(HorizontalLayout(JBUI.scale(8))).apply {
+      contents.add(JPanel(HorizontalLayout(12)).apply {
         isOpaque = false
+        border = JBUI.Borders.empty(0, DETAILS_TEXT_INDENT)
         add(actionButton)
         add(actionStatus)
-      })
+      }, GrowPolicy.GROW)
     }
-    contents.add(description)
     contents.add(included.component)
+    contents.add(noIncludedPlugins)
+    contents.add(recommendedHeader, GrowPolicy.GROW)
     contents.add(recommended.component)
     scrollPane.viewport.addChangeListener {
       val width = scrollPane.viewport.extentSize.width
       if (viewportWidth != width) {
         viewportWidth = width
         description.revalidate()
-        included.revalidateGrid()
-        recommended.revalidateGrid()
+        included.component.revalidate()
+        recommended.component.revalidate()
       }
     }
   }
 
   @RequiresEdt
   fun render(item: UnifiedPluginBundleItem, members: BundleMemberModels, actionState: PluginBundleActionState) {
+    val includedIds = item.included
     actionButton.text = IdeBundle.message(if (item.installed) "plugin.bundles.uninstall.action" else "plugin.bundles.install.action")
     actionButton.isEnabled = actionState == PluginBundleActionState.READY
     actionStatus.text = when (actionState) {
-      PluginBundleActionState.READY -> ""
+      PluginBundleActionState.READY -> {
+        val installed = includedIds.count { id -> members.installationStates[id]?.fullyInstalled ?: (id in members.installed) }
+        if (includedIds.isEmpty()) "" else IdeBundle.message("plugin.bundles.details.installed.count", installed, includedIds.size)
+      }
       PluginBundleActionState.WORKING -> IdeBundle.message("plugin.bundles.operation.working")
       PluginBundleActionState.INSTALL_PENDING -> IdeBundle.message("plugin.bundles.install.pending")
       PluginBundleActionState.UNINSTALL_PENDING -> IdeBundle.message("plugin.bundles.uninstall.pending")
@@ -469,16 +496,16 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
     }
     displayed = item
     displayedMembers = members
-    val installed = item.included.count { id -> members.installationStates[id]?.fullyInstalled ?: (id in members.installed) }
-    val memberIds = item.included + item.recommended
-    val bindings = reconcileRows(memberIds, members)
+    val recommendedIds = item.recommended
+    val bindings = reconcileRows(includedIds + recommendedIds, members)
     memberRows = bindings.associateBy { it.item.pluginId }
-    included.render(IdeBundle.message("plugin.bundles.details.included", installed, item.included.size), item.included)
-    recommended.render(IdeBundle.message("plugin.bundles.details.recommended"), item.recommended)
+    included.render(includedIds)
+    noIncludedPlugins.isVisible = includedIds.isEmpty()
+    recommendedHeader.isVisible = recommendedIds.isNotEmpty()
+    recommended.render(recommendedIds)
     rowFactory?.rowsRendered(bindings)
-    recommended.component.isVisible = item.recommended.isNotEmpty()
-    included.revalidateGrid()
-    recommended.revalidateGrid()
+    included.component.revalidate()
+    recommended.component.revalidate()
     contents.revalidate()
     contents.repaint()
   }
@@ -519,26 +546,23 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
     recommended.clear()
   }
 
-  private inner class MemberGroup {
-    private val heading = bundleLabel().apply { font = JBFont.label().asBold() }
-    private val rowPanel = JPanel(BundleMemberGridLayout(
+  private inner class MemberGroup(@Nls groupName: String) {
+    val component = JPanel(BundleMemberGridLayout(
       availableWidth = {
         if (viewportWidth == 0) return@BundleMemberGridLayout JBUI.scale(MAX_MEMBER_WIDTH)
         val contentInsets = contents.insets
         (viewportWidth - contentInsets.left - contentInsets.right).coerceAtLeast(0)
       },
       largestGroupSize = { displayed?.let { maxOf(it.included.size, it.recommended.size) } ?: 0 },
-    )).apply { isOpaque = false }
-    private val emptyLabel = bundleLabel(IdeBundle.message("plugin.bundles.details.empty"))
-    val component: JComponent = JPanel(ListLayout.vertical(ROW_GAP)).apply {
+    )).apply {
       isOpaque = false
-      add(heading)
-      add(rowPanel)
+      isVisible = false
+      getAccessibleContext().accessibleName = groupName
     }
 
-    fun render(title: @Nls String, ids: List<PluginId>) {
-      heading.text = title
-      val components = if (ids.isEmpty()) listOf(emptyLabel) else ids.map { id ->
+    fun render(ids: List<PluginId>) {
+      component.isVisible = ids.isNotEmpty()
+      val components = ids.map { id ->
         memberRows[id]?.row?.component ?: placeholders.getOrPut(id) {
           JPanel(BorderLayout(JBUI.scale(rowMetrics.iconGap), 0)).apply {
             isOpaque = false
@@ -555,21 +579,18 @@ internal class UnifiedPluginBundleDetailsView @RequiresEdt constructor(
           }
         }
       }
-      for (child in rowPanel.components) {
-        if (child !in components) rowPanel.remove(child)
+      for (child in component.components) {
+        if (child !in components) component.remove(child)
       }
       components.forEachIndexed { index, child ->
-        if (child.parent !== rowPanel) rowPanel.add(child, index)
-        else if (rowPanel.getComponentZOrder(child) != index) rowPanel.setComponentZOrder(child, index)
+        if (child.parent !== component) component.add(child, index)
+        else if (component.getComponentZOrder(child) != index) component.setComponentZOrder(child, index)
       }
-    }
-
-    fun revalidateGrid() {
-      rowPanel.revalidate()
     }
 
     fun clear() {
-      rowPanel.removeAll()
+      component.removeAll()
+      component.isVisible = false
     }
   }
 }
@@ -638,5 +659,7 @@ private const val THUMBNAIL_LIMIT = 3
 private const val IDLE_GRADIENT_OPACITY = 32f / 255f
 private const val HOVER_GRADIENT_OPACITY = 48f / 255f
 private const val SELECTED_GRADIENT_OPACITY = 64f / 255f
-private const val MIN_MEMBER_COLUMN_WIDTH = 320
+private const val DETAILS_GRID_INSET = 8
+private const val DETAILS_TEXT_INDENT = 8
+private const val MIN_MEMBER_COLUMN_WIDTH = 252
 private const val MAX_MEMBER_WIDTH = 360

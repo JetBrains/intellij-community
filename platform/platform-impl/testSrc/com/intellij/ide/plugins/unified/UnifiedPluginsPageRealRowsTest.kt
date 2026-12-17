@@ -49,6 +49,7 @@ import javax.swing.JPanel
 import javax.swing.JTextArea
 import javax.swing.JToggleButton
 import javax.swing.KeyStroke
+import javax.swing.ScrollPaneConstants
 import javax.swing.SwingUtilities
 
 @TestApplication
@@ -111,13 +112,13 @@ internal class UnifiedPluginsPageRealRowsTest {
       UnifiedPluginBundleDetailsView(UnifiedPluginsPageDensityVariant.Baseline, null, null) { _, _ -> }.use { view ->
         view.render(bundle, BundleMemberModels(), PluginBundleActionState.READY)
         val description = UIUtil.uiTraverser(view.component).filter(JTextArea::class.java).toList().single()
-        val includedPanel = UIUtil.uiTraverser(view.component).filter(JBLabel::class.java).toList()
-          .single { it.text == IdeBundle.message("plugin.bundles.details.included", 0, 0) }.parent
+        val emptyMessage = componentsOfType(view.component, JBLabel::class.java)
+          .single { it.text == IdeBundle.message("plugin.bundles.details.empty") }
         listOf(280, 560, 280).map { width ->
           view.component.setSize(JBUI.scale(width), JBUI.scale(180))
           layoutRecursively(view.component)
           val lastLine = checkNotNull(description.modelToView2D(description.document.length))
-          Layout(lastLine.y, description.height - lastLine.maxY, includedPanel.y - description.y - lastLine.maxY)
+          Layout(lastLine.y, description.height - lastLine.maxY, emptyMessage.y - description.y - lastLine.maxY)
         }
       }
     }
@@ -143,7 +144,7 @@ internal class UnifiedPluginsPageRealRowsTest {
       val factory = RecordingRowFactory()
       val ids = bundle.included + bundle.recommended
       val members = BundleMemberModels(rows = ids.associateWith { item(it.idString) })
-      UnifiedPluginBundleDetailsView(UnifiedPluginsPageDensityVariant.Baseline, null, factory) { _, _ -> }.use { view ->
+      UnifiedPluginBundleDetailsView(UnifiedPluginsPageDensityVariant.Baseline, {}, factory) { _, _ -> }.use { view ->
         view.render(bundle, members, PluginBundleActionState.READY)
         val groups = listOf(bundle.included, bundle.recommended).map { group ->
           group.map { id -> factory.row(PluginSectionId.Marketplace, members.rows.getValue(id)).component }
@@ -152,12 +153,37 @@ internal class UnifiedPluginsPageRealRowsTest {
         val normalHeight = cardWithError.component.preferredSize.height
         val errorHeight = JBUI.scale(32)
         cardWithError.setHeight(normalHeight + errorHeight)
-        val scrollPane = view.component as JBScrollPane
-        for ((width, columns) in listOf(280 to 1, 540 to 1, 720 to 2, 1180 to 3, 280 to 1)) {
+        val scrollPane = (view.component as JBScrollPane).apply {
+          verticalScrollBarPolicy = ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS
+          verticalScrollBar.apply {
+            isOpaque = true
+            preferredSize = Dimension(JBUI.scale(14), preferredSize.height)
+          }
+        }
+        val bundleAction = componentsOfType(scrollPane, JButton::class.java)
+          .single { it.text == IdeBundle.message("plugin.bundles.uninstall.action") }
+        val installedCount = bundleAction.parent.components.filterIsInstance<JBLabel>().single()
+        assertThat(installedCount.text).isEqualTo(IdeBundle.message("plugin.bundles.details.installed.count", 0, 4))
+
+        val labels = componentsOfType(scrollPane, JBLabel::class.java)
+        val recommendedHint = labels.single { it.text == IdeBundle.message("plugin.bundles.details.recommended.install.separately") }
+        val recommendedHeader = recommendedHint.parent
+        val grids = groups.map { it.first().parent as JComponent }
+        val (includedGrid, recommendedGrid) = grids
+        assertThat(includedGrid.accessibleContext.accessibleName)
+          .isEqualTo(IdeBundle.message("plugin.bundles.details.included.accessible.name"))
+        for (grid in grids) {
+          assertThat(grid.parent).isSameAs(scrollPane.viewport.view)
+          assertThat(grid.border).isNull()
+        }
+        val defaultDetailsWidth = 549
+        val widthsAndColumns = listOf(280 to 1, 480 to 1, defaultDetailsWidth to 2, 880 to 3, 1560 to 4, 280 to 1)
+        for ((width, columns) in widthsAndColumns) {
           scrollPane.setSize(JBUI.scale(width), JBUI.scale(160))
           layoutRecursively(scrollPane)
+          assertThat(scrollPane.viewport.extentSize.width).isEqualTo(scrollPane.width - JBUI.scale(14))
 
-          for (group in groups) {
+          for ((group, grid) in groups.zip(grids)) {
             val first = group.first()
             assertThat(group.filter { it.y == first.y }).containsExactlyElementsOf(group.take(columns))
             assertThat(group.map { it.width }).containsOnly(first.width)
@@ -168,11 +194,17 @@ internal class UnifiedPluginsPageRealRowsTest {
               assertThat(below.first().y).isEqualTo(above.maxOf { it.y + it.height } + gap)
             }
             assertThat(first.width).isBetween(1, JBUI.scale(360))
-            if (width == 540 || width == 1180) assertThat(first.width).isEqualTo(JBUI.scale(360))
+            if (width == 480 || width == 1560) assertThat(first.width).isEqualTo(JBUI.scale(360))
+            if (width == defaultDetailsWidth) assertThat(first.width).isGreaterThanOrEqualTo(JBUI.scale(252))
             for ((left, right) in group.take(columns).zipWithNext()) {
               assertThat(right.x).isGreaterThan(left.x + left.width)
             }
+            assertThat(grid.x).isEqualTo(JBUI.scale(8))
+            assertThat(grid.width).isEqualTo(group.maxOf { it.x + it.width })
           }
+          assertThat(includedGrid.y).isGreaterThanOrEqualTo(bundleAction.parent.y + bundleAction.parent.height)
+          assertThat(recommendedHeader.y).isGreaterThan(includedGrid.y + includedGrid.height)
+          assertThat(recommendedGrid.y).isGreaterThan(recommendedHeader.y + recommendedHeader.height)
           assertThat(groups[0].first().width).isEqualTo(groups[1].first().width)
           val finalRow = groups.last().last()
           val finalRowBottom = SwingUtilities.convertPoint(finalRow, 0, finalRow.height, scrollPane.viewport.view).y
@@ -190,17 +222,27 @@ internal class UnifiedPluginsPageRealRowsTest {
         val descriptor = checkNotNull(bundle.descriptor)
         val oneRecommended = descriptor.copy(recommended = descriptor.recommended.take(1))
         view.render(bundle.copy(descriptor = oneRecommended), members, PluginBundleActionState.READY)
-        scrollPane.setSize(JBUI.scale(720), JBUI.scale(160))
+        scrollPane.setSize(JBUI.scale(defaultDetailsWidth), JBUI.scale(160))
         layoutRecursively(scrollPane)
         val includedRow = groups[0].first()
         val recommendedRow = groups[1].first()
         assertThat(recommendedRow.width).isEqualTo(includedRow.width)
+        assertThat(recommendedGrid.width).isEqualTo(recommendedRow.width)
+        assertThat(recommendedGrid.width).isLessThan(includedGrid.width)
 
         val oneInEachGroup = oneRecommended.copy(included = descriptor.included.take(1))
         view.render(bundle.copy(descriptor = oneInEachGroup), members, PluginBundleActionState.READY)
         layoutRecursively(scrollPane)
         assertThat(recommendedRow.width).isEqualTo(JBUI.scale(360))
         assertThat(includedRow.width).isEqualTo(recommendedRow.width)
+
+        val empty = descriptor.copy(included = emptyList(), recommended = emptyList())
+        view.render(bundle.copy(descriptor = empty), members, PluginBundleActionState.READY)
+        layoutRecursively(scrollPane)
+        assertThat(includedGrid.isVisible).isFalse()
+        assertThat(recommendedGrid.isVisible).isFalse()
+        assertThat(recommendedHeader.isVisible).isFalse()
+        assertThat(labels.single { it.text == IdeBundle.message("plugin.bundles.details.empty") }.isVisible).isTrue()
       }
     }
   }
