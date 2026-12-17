@@ -9,7 +9,8 @@ GOTO :CMDSCRIPT
 # Downloads and executes accio with version pinning and checksum verification.
 # The archives are the assets of a GitHub release of JetBrains/accio, mirrored to intellij-build-dependencies.
 # The cache redirector cannot read the internal GitHub repository, so the mirror is necessary.
-# An accio on the PATH wins over the pin when its version is at or above the pin: a developer build stays the one in use.
+# An accio on the PATH wins over the pin when its version is at or above the pin, or when --version marks a (source) build:
+# a developer build stays the one in use.
 # An older one gets one note on stderr, and the pinned accio runs. A cache file holds the version of the accio on the PATH.
 # It stays valid while it is newer than the binary and the directory of the binary, so a normal call starts no extra process.
 # ACCIO_WRAPPER_ACTIVE stops a loop when that accio is this wrapper.
@@ -60,7 +61,8 @@ if [ -z "${ACCIO_WRAPPER_ACTIVE:-}" ] && accio_local="$(command -v accio 2>/dev/
   accio_version=
   accio_probed=
   if [ -n "$accio_cache" ] \
-    && read -r accio_cached_version accio_cached_path 2>/dev/null < "$accio_cache" \
+    && read -r accio_cached_fmt accio_cached_version accio_cached_path 2>/dev/null < "$accio_cache" \
+    && [ "$accio_cached_fmt" = v2 ] \
     && [ "$accio_cached_path" = "$accio_local" ] \
     && [ "$accio_cache" -nt "$accio_local" ] \
     && [ "$accio_cache" -nt "${accio_local%/*}" ]; then
@@ -72,16 +74,17 @@ if [ -z "${ACCIO_WRAPPER_ACTIVE:-}" ] && accio_local="$(command -v accio 2>/dev/
 '
     accio_version="${accio_version%%"$accio_nl"*}"
     case "$accio_version" in
+      "accio "?*" (source)"|"accio "?*" (source) "*) accio_version=source ;;
       "accio "?*) accio_version="${accio_version#accio }"; accio_version="${accio_version%% *}"; accio_version="${accio_version%%-*}" ;;
       *) accio_version= ;;
     esac
     if [ -z "$accio_version" ]; then accio_version=none; fi
     if [ -n "$accio_cache" ]; then
-      { mkdir -p "${accio_cache%/*}" && printf '%s %s\n' "$accio_version" "$accio_local" > "$accio_cache.$$" \
+      { mkdir -p "${accio_cache%/*}" && printf 'v2 %s %s\n' "$accio_version" "$accio_local" > "$accio_cache.$$" \
         && mv -f "$accio_cache.$$" "$accio_cache"; } 2>/dev/null || rm -f "$accio_cache.$$" 2>/dev/null || true
     fi
   fi
-  if accio_at_least "$accio_version" "$accio_pin"; then
+  if [ "$accio_version" = source ] || accio_at_least "$accio_version" "$accio_pin"; then
     export ACCIO_WRAPPER_ACTIVE=1
     exec "$accio_local" "$@"
   fi
@@ -133,7 +136,7 @@ REM to verify all platform checksums before committing.
 set "TOOL_VERSION=0.96.1-62d8904"
 set "ACCIO_ARCHIVE_VERSION=v0.96.1"
 
-REM An accio.exe on the PATH wins over the pin when its version is at or above the pin.
+REM An accio.exe on the PATH wins over the pin when its version is at or above the pin, or when --version marks a (source) build.
 REM A cache file holds its version by path, size and time, so a normal call starts no extra process.
 REM Only cmd builtins and goto: a ( ) block breaks on a path with (x86).
 if defined ACCIO_WRAPPER_ACTIVE goto :ACCIO_PINNED
@@ -148,19 +151,20 @@ set "ACCIO_VERSION="
 set "ACCIO_PROBED="
 if not defined ACCIO_CACHE goto :ACCIO_PROBE
 if not exist "%ACCIO_CACHE%" goto :ACCIO_PROBE
-for /f "usebackq tokens=1-3* delims=;" %%a in ("%ACCIO_CACHE%") do if "%%d"=="%ACCIO_LOCAL%" if "%%b;%%c"=="%ACCIO_STAMP%" set "ACCIO_VERSION=%%a"
+for /f "usebackq tokens=1-4* delims=;" %%a in ("%ACCIO_CACHE%") do if "%%a"=="v2" if "%%e"=="%ACCIO_LOCAL%" if "%%c;%%d"=="%ACCIO_STAMP%" set "ACCIO_VERSION=%%b"
 if defined ACCIO_VERSION goto :ACCIO_COMPARE
 
 :ACCIO_PROBE
 set "ACCIO_PROBED=1"
 set "ACCIO_VERSION=none"
-for /f "tokens=1,2" %%a in ('call "%ACCIO_LOCAL%" --version ^<nul 2^>nul') do if "%%a"=="accio" set "ACCIO_VERSION=%%b"
+for /f "tokens=1,2,3" %%a in ('call "%ACCIO_LOCAL%" --version ^<nul 2^>nul') do if "%%a"=="accio" set "ACCIO_VERSION=%%b" & if "%%c"=="(source)" set "ACCIO_VERSION=source"
 if not defined ACCIO_CACHE goto :ACCIO_COMPARE
 for %%D in ("%ACCIO_CACHE%") do if not exist "%%~dpD" mkdir "%%~dpD" 2>nul
-2>nul >"%ACCIO_CACHE%.tmp" echo %ACCIO_VERSION%;%ACCIO_STAMP%;%ACCIO_LOCAL%
+2>nul >"%ACCIO_CACHE%.tmp" echo v2;%ACCIO_VERSION%;%ACCIO_STAMP%;%ACCIO_LOCAL%
 move /y "%ACCIO_CACHE%.tmp" "%ACCIO_CACHE%" >nul 2>nul
 
 :ACCIO_COMPARE
+if "%ACCIO_VERSION%"=="source" goto :ACCIO_RUN_LOCAL
 REM Compare major.minor.patch. An unparsable version is older.
 set "ACCIO_A1="
 set "ACCIO_A2="
