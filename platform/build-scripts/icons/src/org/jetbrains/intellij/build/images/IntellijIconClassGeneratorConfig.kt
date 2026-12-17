@@ -392,11 +392,6 @@ class IntellijIconClassGeneratorConfig : IconClasses() {
         packageName = "com.intellij.designer",
       )
 
-      "intellij.r.psi" -> IntellijIconClassGeneratorModuleConfig(
-        className = "RIcons",
-        packageName = "com.intellij.r.psi.icons",
-      )
-
       "intellij.platform.debugger.impl" -> IntellijIconClassGeneratorModuleConfig(
         className = "PlatformDebuggerImplIcons",
         packageName = "icons",
