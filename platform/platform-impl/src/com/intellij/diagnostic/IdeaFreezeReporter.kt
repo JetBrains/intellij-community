@@ -38,6 +38,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.LinkedList
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.name
 
 private val FREEZE_NOTIFIER_EP: ExtensionPointName<FreezeNotifier> = ExtensionPointName("com.intellij.diagnostic.freezeNotifier")
@@ -442,6 +443,9 @@ private fun buildTree(threadInfos: List<ThreadInfo>, time: Int): CallTreeNode {
 
 private val EP_NAME = ExtensionPointName<FreezeProfiler>("com.intellij.diagnostic.freezeProfiler")
 
+/** The sampling task whose freeze runs the [FreezeProfiler] session now. */
+private val profilerOwner = AtomicReference<IdeaFreezeSamplingTask?>()
+
 private const val REPORT_PREFIX = "report"
 private const val DUMP_PREFIX = "dump"
 private const val MESSAGE_FILE_NAME = ".message"
@@ -757,8 +761,11 @@ private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, co
     fireStopEvent()
   }
 
+  /** Overlapping freezes share the profilers, so only the first freeze of an overlap gets a profiler session. */
   private fun fireStartEvent() {
-    EP_NAME.forEachExtensionSafe { it.start(reportDir) }
+    if (profilerOwner.compareAndSet(null, this)) {
+      EP_NAME.forEachExtensionSafe { it.start(reportDir) }
+    }
   }
 
   /** Stops the profilers once. A second call waits until the first one ends, because the report reads the files of the profilers. */
@@ -766,7 +773,14 @@ private class IdeaFreezeSamplingTask(val reportDir: Path, maxDurationMs: Int, co
     synchronized(stopLock) {
       if (!stopped) {
         stopped = true
-        EP_NAME.forEachExtensionSafe { it.stop(reportDir) }
+        if (profilerOwner.get() === this) {
+          try {
+            EP_NAME.forEachExtensionSafe { it.stop(reportDir) }
+          }
+          finally {
+            profilerOwner.set(null)
+          }
+        }
       }
     }
   }
