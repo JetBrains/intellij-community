@@ -6,11 +6,14 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.impl.source.tree.LeafReparseKt;
+import com.jetbrains.python.PyNames;
 import com.jetbrains.python.lexer.PythonHighlightingLexer;
 import com.jetbrains.python.lexer.PythonLexer;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Set;
 
 @ApiStatus.Internal
 public class PyReparseableIdentifier extends PyReparseableTokenType {
@@ -20,6 +23,17 @@ public class PyReparseableIdentifier extends PyReparseableTokenType {
 
   /** The number of chars of the next token that the check lexes, so that it finds a string prefix before a string. */
   private static final int SUFFIX_LOOKAHEAD = 64;
+
+  /**
+   * The identifier texts that the parser reads.
+   * `_` is a wildcard pattern. `type`, `match`, `case` and `lazy` start a statement.
+   * `async` and `await` are keywords in an async scope before Python 3.7.
+   * `print` is a keyword in Python 2, and `print_function` of `__future__` turns this off.
+   */
+  private static final Set<String> SOFT_KEYWORDS = Set.of(
+    "_", PyNames.TYPE, PyNames.MATCH, PyNames.CASE, PyNames.LAZY, PyNames.ASYNC, PyNames.AWAIT, PyNames.PRINT,
+    PyNames.FUTURE_MODULE, FutureFeature.PRINT_FUNCTION.toString()
+  );
 
   public PyReparseableIdentifier(@NotNull String debugName) {
     super(debugName);
@@ -38,6 +52,11 @@ public class PyReparseableIdentifier extends PyReparseableTokenType {
 
     if (newText.isEmpty()) {
       LOG.debug("New text is empty");
+      return null;
+    }
+
+    if (SOFT_KEYWORDS.contains(leaf.getText()) || SOFT_KEYWORDS.contains(newText.toString())) {
+      LOG.debug("The parser reads the old or the new text");
       return null;
     }
 

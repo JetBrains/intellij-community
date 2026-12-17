@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.minutes
 /**
  * Makes each one-char insertion and deletion at each offset of the samples with the leaf reparse on,
  * and compares the tree after the commit with a new parse.
- * The samples have identifiers, strings and comments, the leaves of `PyReparseableTokenType`.
+ * The samples have identifiers, strings, comments and soft keywords, the leaves of `PyReparseableTokenType`.
  */
 @Subsystems.Parsing
 @Layers.Functional
@@ -41,8 +41,11 @@ class PythonReparseableLeavesBruteForceTest {
         "async def f():\n    await g(x, *y, **z)\n",
         // An identifier next to a string: without its first char, "xr" is the prefix of a raw string.
         "print(xr'a', xb\"c\")\n",
+        // The parser reads the text of a soft keyword: `_` is a wildcard pattern, `type`, `match` and `case` start a statement.
+        "match c:\n    case _x:\n        pass\n",
+        "typ X = int\nmatc x:\n    case 1: pass\n",
       )
-      val result = support.bruteForce(samples, chars = "a1r '\"#(:\n")
+      val result = support.bruteForce(samples, chars = "a1r_eh '\"#(:\n")
       result.assertNoProblem()
       assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 100, "too few leaf reparses: ${result.kinds}")
     }
