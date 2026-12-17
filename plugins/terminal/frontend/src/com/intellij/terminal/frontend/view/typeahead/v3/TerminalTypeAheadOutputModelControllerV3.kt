@@ -93,9 +93,12 @@ internal class TerminalTypeAheadOutputModelControllerV3(
       "cursor=${event.cursorLogicalLineIndex}:${event.cursorColumnIndex}"
     }
     val previousState = realState
-    updateRealState(event)
-    realState?.let { handler.onRealStateUpdated(it) }
+    realState = previousState?.let { updateRealState(it, event) }
     val relativeLineIndex = previousState?.let { it.region.startPosition.lineIndex - event.startLineLogicalIndex }
+    if (relativeLineIndex != null && relativeLineIndex < 0) {
+      logDebug { "Real update starts below the tracked line; retaining its text, cursor=${realState?.cursorPosition}" }
+    }
+    realState?.let { handler.onRealStateUpdated(it) }
     val isLineRemoved = relativeLineIndex != null && relativeLineIndex >= 0 && event.findLineStartOffset(relativeLineIndex) == null
     if (isLineRemoved || !confirmPredictions(previousState)) {
       if (isLineRemoved) logDebug { "Mismatch: the content update removed the tracked line" }
@@ -112,7 +115,11 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     if (prediction == null && previousState != null && event.startLineLogicalIndex > previousState.region.startPosition.lineIndex) {
       restoreRealLine()
     }
-    val displayEvent = if (prediction != null) preserveShownPrediction(event, prediction) else event
+    val displayEvent = if (prediction != null) {
+      logDebug { "Preserving the prediction in a real update: prediction=${prediction.id}, epoch=${prediction.epochId}" }
+      preserveShownPrediction(event, prediction, outputModel, requireNotNull(realState).region.endColumn)
+    }
+    else event
     updateOutputModel { outputModel.updateContent(displayEvent) }
     lastShownPredictionId = prediction?.id ?: 0
     logDebug { "Applied content update: preservedPrediction=${prediction?.id}" }
@@ -257,135 +264,8 @@ internal class TerminalTypeAheadOutputModelControllerV3(
     if (lastShownPredictionId == 0) return
 
     logDebug { "Restoring the real line: start=${state.region.startPosition}, cursor=${state.cursorPosition}, length=${state.text.length}" }
-    val lineIndex = TerminalLineIndex.of(state.region.startPosition.lineIndex)
-    val lineStart = outputModel.getStartOfLine(lineIndex)
-    val lineEnd = outputModel.getEndOfLine(lineIndex)
-    val replaceEnd = if (state.region.endColumn != null) {
-      (lineStart + state.region.endColumn.toLong()).coerceAtMost(lineEnd)
-    }
-    else if (!state.hasLineBreak && lineIndex < outputModel.lastLineIndex) {
-      outputModel.getStartOfLine(lineIndex + 1)
-    }
-    else {
-      lineEnd
-    }
-    val screenTopLine = outputModel.getLineByOffset(outputModel.screenTopOffset)
-    val event = TerminalContentUpdatedEvent(
-      text = outputModel.getText(lineStart, outputModel.endOffset).toString(),
-      styles = outputModel.getStylesInRange(lineStart, outputModel.endOffset).map { it.toDto() },
-      osc8Hyperlinks = outputModel.getHyperlinksInRange(lineStart, outputModel.endOffset),
-      startLineLogicalIndex = state.region.startPosition.lineIndex,
-      cursorLogicalLineIndex = state.cursorPosition.lineIndex,
-      cursorColumnIndex = state.cursorPosition.columnIndex,
-      screenTopLogicalLineIndex = screenTopLine.toAbsolute(),
-      screenTopColumnIndex = (outputModel.screenTopOffset - outputModel.getStartOfLine(screenTopLine)).toInt(),
-    ).replaceText(state.region.startPosition.columnIndex, (replaceEnd - lineStart).toInt(), state.text, state.styles, state.hyperlinks)
+    val event = prepareRealLineRestore(state, outputModel)
     updateOutputModel { outputModel.updateContent(event) }
-  }
-
-  private fun updateRealState(event: TerminalContentUpdatedEvent) {
-    val state = realState ?: return
-    val cursorPosition = TerminalLogicalPosition(event.cursorLogicalLineIndex, event.cursorColumnIndex)
-    val relativeLineIndex = state.region.startPosition.lineIndex - event.startLineLogicalIndex
-    if (relativeLineIndex < 0) {
-      realState = state.copy(hasLineBreak = true, isLinePresent = true).withCursorPosition(cursorPosition)
-      logDebug { "Real update starts below the tracked line; retaining its text, cursor=$cursorPosition" }
-      return
-    }
-
-    val lineStart = event.findLineStartOffset(relativeLineIndex)
-    if (lineStart == null) {
-      realState = state.copy(
-        text = "",
-        styles = emptyList(),
-        hyperlinks = emptyList(),
-        hasLineBreak = false,
-        isLinePresent = false,
-      ).withCursorPosition(cursorPosition)
-      return
-    }
-    val lineBreak = event.text.indexOf('\n', lineStart)
-    val lineEnd = if (lineBreak == -1) event.text.length else lineBreak
-    val startOffset = lineStart + minOf(state.region.startPosition.columnIndex, lineEnd - lineStart)
-    val endOffset = if (state.region.endColumn != null) {
-      lineStart + minOf(state.region.endColumn, lineEnd - lineStart)
-    }
-    else {
-      lineEnd
-    }
-    realState = state.copy(
-      text = event.text.substring(startOffset, endOffset),
-      styles = event.styles.mapNotNull { style ->
-        val start = maxOf(style.startOffset, startOffset.toLong())
-        val end = minOf(style.endOffset, endOffset.toLong())
-        if (start < end) style.copy(startOffset = start - startOffset, endOffset = end - startOffset) else null
-      },
-      hyperlinks = event.osc8Hyperlinks.mapNotNull { link ->
-        val start = maxOf(link.startOffset, startOffset.toLong())
-        val end = minOf(link.endOffset, endOffset.toLong())
-        if (start < end) link.copy(startOffset = start - startOffset, endOffset = end - startOffset) else null
-      },
-      hasLineBreak = lineBreak != -1,
-      isLinePresent = true,
-    ).withCursorPosition(cursorPosition)
-  }
-
-  private fun TerminalTypeAheadRealState.withCursorPosition(position: TerminalLogicalPosition): TerminalTypeAheadRealState {
-    val cursorColumn = minOf(position.columnIndex, region.endColumn ?: position.columnIndex)
-    return copy(
-      text = if (isLinePresent && position.lineIndex == region.startPosition.lineIndex) {
-        text.padEnd((cursorColumn - region.startPosition.columnIndex).coerceAtLeast(0))
-      }
-      else text,
-      cursorPosition = position,
-      hasLineBreak = hasLineBreak || position.lineIndex > region.startPosition.lineIndex,
-    )
-  }
-
-  private fun preserveShownPrediction(
-    event: TerminalContentUpdatedEvent,
-    prediction: TerminalTypeAheadPrediction,
-  ): TerminalContentUpdatedEvent {
-    logDebug { "Preserving the prediction in a real update: prediction=${prediction.id}, epoch=${prediction.epochId}" }
-    val hasLineBreak = prediction.text.endsWith('\n')
-    val cursorPosition = if (hasLineBreak) {
-      TerminalLogicalPosition(prediction.startPosition.lineIndex + 1, 0)
-    }
-    else {
-      prediction.cursorPosition
-    }
-    val displayEvent = event.copy(
-      cursorLogicalLineIndex = cursorPosition.lineIndex,
-      cursorColumnIndex = cursorPosition.columnIndex,
-    )
-    val relativeLineIndex = prediction.startPosition.lineIndex - event.startLineLogicalIndex
-    if (relativeLineIndex < 0) return displayEvent
-
-    val lineStart = requireNotNull(event.findLineStartOffset(relativeLineIndex))
-    val lineBreak = event.text.indexOf('\n', lineStart)
-    val lineEnd = if (lineBreak == -1) event.text.length else lineBreak
-    val replaceStart = lineStart + minOf(prediction.startPosition.columnIndex, lineEnd - lineStart)
-    val endColumn = requireNotNull(realState).region.endColumn
-    val replaceEnd = if (endColumn != null) {
-      lineStart + minOf(endColumn, lineEnd - lineStart)
-    }
-    else if (hasLineBreak && lineBreak != -1) {
-      lineEnd + 1
-    }
-    else {
-      lineEnd
-    }
-    val padding = (prediction.startPosition.columnIndex - (lineEnd - lineStart)).coerceAtLeast(0)
-    val replacementText = " ".repeat(padding) + prediction.text
-    val shownStart = outputModel.logicalPositionToOffset(prediction.startPosition)
-    val shownTextLength = prediction.text.length - if (hasLineBreak) 1 else 0
-    val shownStyles = outputModel.getStylesInRange(shownStart, shownStart + shownTextLength.toLong()).map { style ->
-      style.toDto().copy(
-        startOffset = style.startOffset + padding,
-        endOffset = style.endOffset + padding,
-      )
-    }
-    return displayEvent.replaceText(replaceStart, replaceEnd, replacementText, shownStyles)
   }
 
   private fun recordPrediction(prediction: TerminalTypeAheadPrediction?) {

@@ -60,8 +60,9 @@ This keeps activation changes separate from responsibility changes.
 
 ## Consequences
 
-The controller still contains region extraction, confirmation, event preservation, and restoration.
-Those operations use the region descriptor instead of buffer flags.
+The controller retains real state, confirmation, and document writes.
+Shared helpers extract the real region and prepare events that preserve predictions or restore real content.
+These calculations use the region descriptor instead of buffer flags.
 Predicted line transitions continue to suspend further prediction until real output resolves the transition.
 The initial soft boundary remains a heuristic when input begins within existing text.
 Focused scenarios cover partial confirmation, grey text, surrogate deletion, timeout rollback, and alternate region preservation.
