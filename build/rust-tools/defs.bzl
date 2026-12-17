@@ -5,6 +5,7 @@ known only at run time, so the `defs.bzl` of the workspace loads the functions o
 through `rust_tool_hub`.
 """
 
+load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
 load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
 load("@rules_rs//rs:rust_library.bzl", "rust_library")
@@ -242,8 +243,19 @@ _RULES_RS_SOURCES = [
     Label("@rules_rs//rs:rust_proc_macro"),
 ]
 
+_EXEC_LTO = Label("//build/rust-tools:exec_lto")
+_EXEC_LTO_THIN = Label("//build/rust-tools:exec_lto_thin")
+_EXEC_LTO_FAT = Label("//build/rust-tools:exec_lto_fat")
+
+_EXEC_LTO_RUSTC_FLAGS = select({
+    _EXEC_LTO_THIN: ["-Clto=thin"],
+    _EXEC_LTO_FAT: ["-Clto=fat"],
+    "//conditions:default": [],
+})
+
 # The attributes of `rust_tool_identity_inputs`. A rule that writes a tool identity adds them to its own attributes.
 RUST_TOOL_IDENTITY_ATTRS = {
+    "_exec_lto": attr.label(default = _EXEC_LTO, providers = [BuildSettingInfo]),
     "_rules_rs_sources": attr.label_list(default = _RULES_RS_SOURCES),
 }
 
@@ -259,10 +271,10 @@ def rust_tool_identity_inputs(ctx, binary):
     The identity is equal on every host and changes when a build of the binary can change. It states each crate that
     the binary links and each proc macro with its own crates, except the host-only crates of `_HOST_CRATES`: the name,
     the type, the edition and the label. Each file is a source or a compile data file of such a crate, with its short
-    path as the name. The facts also state the version, the compilation mode options and the extra flags of the Rust
-    toolchain. The files also hold the Starlark sources of rules_rs. `locked` holds the rustc name of each crate of the
-    walk and of each host-only crate, sorted, for the packages of `Cargo.lock` that pin them. The caller adds the files
-    that pin the features of a crate, such as `Cargo.toml` of the workspace.
+    path as the name. The facts also state the version, the compilation mode options, the LTO mode and the extra flags
+    of the Rust toolchain. The files also hold the Starlark sources of rules_rs. `locked` holds the rustc name of each
+    crate of the walk and of each host-only crate, sorted, for the packages of `Cargo.lock` that pin them. The caller
+    adds the files that pin the features of a crate, such as `Cargo.toml` of the workspace.
 
     Args:
       ctx: the context of a rule with `RUST_TOOL_IDENTITY_ATTRS` and the toolchain `RUST_TOOLCHAIN_TYPE`.
@@ -300,8 +312,11 @@ def rust_tool_identity_inputs(ctx, binary):
 
     toolchain = ctx.toolchains[RUST_TOOLCHAIN_TYPE]
     mode = ctx.var["COMPILATION_MODE"]
+    exec_lto = ctx.attr._exec_lto[BuildSettingInfo].value
+    lto_mode = exec_lto if toolchain.lto.mode == "manual" and exec_lto else toolchain.lto.mode
     facts.append("rustc %s" % toolchain.version)
     facts.append("compilation mode %s %s" % (mode, toolchain.compilation_mode_opts[mode]))
+    facts.append("lto %s" % lto_mode)
     facts.append("extra rustc flags %s" % toolchain.extra_rustc_flags)
     facts.append("extra exec rustc flags %s" % toolchain.extra_exec_rustc_flags)
     locked = {crate.name: None for crate in crates} | {crate: None for crate in _HOST_CRATES}
@@ -702,8 +717,12 @@ def _rust_tool_targets(
         crate_extra["rustc_env"] = rustc_env
     if library_tags and not is_binary:
         crate_extra["tags"] = library_tags
-    if target_compatible_with != None and is_binary:
-        crate_extra["target_compatible_with"] = target_compatible_with
+    if is_binary:
+        crate_extra["rustc_flags"] = (
+            crate_attrs["rustc_flags"] + _EXEC_LTO_RUSTC_FLAGS if "rustc_flags" in crate_attrs else _EXEC_LTO_RUSTC_FLAGS
+        )
+        if target_compatible_with != None:
+            crate_extra["target_compatible_with"] = target_compatible_with
     (rust_binary if is_binary else rust_library)(
         name = crate_target,
         srcs = srcs,
@@ -728,6 +747,7 @@ def _rust_tool_targets(
             deps = [":" + crate_target] + deps,
             edition = crate_attrs["edition"],
             lint_config = lints,
+            rustc_flags = _EXEC_LTO_RUSTC_FLAGS,
             visibility = visibility,
             **binary_attrs
         )
@@ -842,6 +862,7 @@ def _rust_tool_targets(
 _COMPILATION_MODE = "//command_line_option:compilation_mode"
 _EXTRA_RUSTC_FLAGS = str(Label("@rules_rust//rust/settings:extra_rustc_flags"))
 _FEATURES = "//command_line_option:features"
+_LTO = str(Label("@rules_rust//rust/settings:lto"))
 
 # The features of the cc toolchain that select the static MSVC C runtime for a configuration. The patch of rules_rust
 # `rules_rust-msvc-crt-transition.patch` then gives each crate of it `-Ctarget-feature=+crt-static`.
@@ -851,10 +872,14 @@ def _optimized_transition_impl(settings, attr):
     features = settings[_FEATURES]
     if attr.static_msvc_crt and attr.platform and attr.platform.name.endswith("-windows-msvc"):
         features = features + [feature for feature in _STATIC_MSVC_CRT_FEATURES if feature not in features]
+    extra_rustc_flags = without_optimized_test_rustc_flags(settings[_EXTRA_RUSTC_FLAGS])
+    if attr.lto == "fat" and "-Ccodegen-units=1" not in extra_rustc_flags:
+        extra_rustc_flags = extra_rustc_flags + ["-Ccodegen-units=1"]
     return {
         _COMPILATION_MODE: "opt",
         _PLATFORMS: [str(attr.platform)] if attr.platform else settings[_PLATFORMS],
-        _EXTRA_RUSTC_FLAGS: without_optimized_test_rustc_flags(settings[_EXTRA_RUSTC_FLAGS]),
+        _LTO: attr.lto,
+        _EXTRA_RUSTC_FLAGS: extra_rustc_flags,
         _FEATURES: features,
     }
 
@@ -865,7 +890,7 @@ def _optimized_transition_impl(settings, attr):
 _optimized_transition = transition(
     implementation = _optimized_transition_impl,
     inputs = [_PLATFORMS, _EXTRA_RUSTC_FLAGS, _FEATURES],
-    outputs = [_COMPILATION_MODE, _PLATFORMS, _EXTRA_RUSTC_FLAGS, _FEATURES],
+    outputs = [_COMPILATION_MODE, _PLATFORMS, _LTO, _EXTRA_RUSTC_FLAGS, _FEATURES],
 )
 
 def _optimized_binary_impl(ctx):
@@ -882,7 +907,7 @@ def _optimized_binary_impl(ctx):
     )]
 
 optimized_binary = rule(
-    doc = """One shipped binary, optimized, for the host or for one named platform.
+    doc = """One shipped binary, optimized with LTO, for the host or for one named platform.
 
     Its only file is the binary. The wrappers (their build event file, or `bazel run --script_path`), `$(rlocationpath)`
     (`ui_lane_ide.bzl`), the controller's `cquery ... [0]` for the guest agent, and `bazel-build-run.cmd` each need
@@ -896,6 +921,11 @@ optimized_binary = rule(
         "binary_name": attr.string(
             doc = "The file name of the binary, without the extension. When set, the file is `<name>/<binary_name>`, " +
                   "so that a wrapper runs the binary under its own name. When unset, the file is `<name>`.",
+        ),
+        "lto": attr.string(
+            default = "fat",
+            values = ["fat", "thin", "off", "unspecified"],
+            doc = "The `@rules_rust//rust/settings:lto` mode of the binary. `fat` also sets `-Ccodegen-units=1`.",
         ),
         "platform": attr.label(doc = "The platform to build for; the host's when unset."),
         "static_msvc_crt": attr.bool(

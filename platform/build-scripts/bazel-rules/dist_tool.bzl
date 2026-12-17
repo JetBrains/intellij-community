@@ -1,8 +1,25 @@
 """A tool binary of the distribution build that every product shares."""
 
 load("//build/rust-tools:defs.bzl", "RUST_TOOLCHAIN_TYPE", "RUST_TOOL_IDENTITY_ATTRS", "rust_tool_identity_inputs")
-load(":dist_plugin_descriptor.bzl", "dist_neutral_product_transition")
 load(":dist_tool_info.bzl", "DistToolInfo")
+
+_STAMP_CLASS_FLAG = str(Label("//build:dist_stamp_class"))
+_LTO = str(Label("@rules_rust//rust/settings:lto"))
+_EXEC_LTO = str(Label("//build/rust-tools:exec_lto"))
+
+def _dist_tool_transition_impl(_settings, _attr):
+    return {
+        _STAMP_CLASS_FLAG: "",
+        _LTO: "manual",
+        _EXEC_LTO: "thin",
+    }
+
+# Resets the product stamp class so every product shares one tool binary, and enables Thin LTO for the tool.
+_dist_tool_transition = transition(
+    implementation = _dist_tool_transition_impl,
+    inputs = [],
+    outputs = [_STAMP_CLASS_FLAG, _LTO, _EXEC_LTO],
+)
 
 def _dist_tool_impl(ctx):
     tool = ctx.executable.tool
@@ -49,14 +66,14 @@ dist_tool = rule(
 
 A rule reached in a product configuration names its tool with `cfg = "exec"`. The exec configuration keeps the product
 flag, so each product compiled its own copy of the tool, and a worker tool started one process per product. This rule
-resets the flag, so every product gets the same binary.
+resets the flag and enables Thin LTO, so every product gets the same optimized binary.
 
 `DistToolInfo` holds `<name>/<tool>.identity`, and every action of the tool declares it as an input with
 `dist_tool_inputs`. The file states the crates, the sources, the Rust toolchain and the rules_rs sources of the tool,
 and it is equal on every host. The remote cache key of an action of the tool omits the binary and its runfiles and keeps
 this file, see `community/build/bazel_scrubbing.cfg`.""",
     implementation = _dist_tool_impl,
-    cfg = dist_neutral_product_transition,
+    cfg = _dist_tool_transition,
     executable = True,
     toolchains = [RUST_TOOLCHAIN_TYPE],
     attrs = dict(

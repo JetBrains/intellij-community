@@ -4,8 +4,41 @@
 # copies, and `defs.bzl` holds the rules that apply them under Bazel.
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("//tools/code-gates:defs.bzl", "code_gates")
 load(":defs.bzl", "COMMUNITY_WORKSPACE_LINTS", "rust_lints_equal_check")
+
+# Selects `-Clto` on `rust_binary` targets of `_rust_tool_targets` when a transition sets `@rules_rust//rust/settings:lto`
+# to `"manual"`. `dist_tool` uses this in the exec configuration, where `rules_rust` otherwise disables LTO.
+string_flag(
+    name = "exec_lto",
+    build_setting_default = "",
+    scope = "target",
+    values = [
+        "",
+        "thin",
+        "fat",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "exec_lto_thin",
+    flag_values = {
+        ":exec_lto": "thin",
+        "@rules_rust//rust/settings:lto": "manual",
+    },
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "exec_lto_fat",
+    flag_values = {
+        ":exec_lto": "fat",
+        "@rules_rust//rust/settings:lto": "manual",
+    },
+    visibility = ["//visibility:public"],
+)
 
 # `community/.bazelrc` gives `clippy.toml` to the Bazel clippy aspect as `@rules_rust//rust/settings:clippy.toml`.
 # `rust_fmt_test` of `defs.bzl` reads `rustfmt.toml`.

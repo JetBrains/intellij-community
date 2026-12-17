@@ -176,5 +176,7 @@ xxh3 = { path = "crates/xxh3" }
 
 [profile.release]
 opt-level = 3
+lto = "fat"
+codegen-units = 1
 debug = "line-tables-only"
 strip = "debuginfo"
