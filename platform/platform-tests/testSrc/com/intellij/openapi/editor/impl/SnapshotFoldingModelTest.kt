@@ -349,6 +349,7 @@ class SnapshotFoldingModelTest {
         }
       }
       val region = addFoldRegion(editor, 1, 3)
+      assertThat(stampChanged).isTrue()
       region.isValid to editor.foldingModel.allFoldRegions.contains(region)
     }
 
