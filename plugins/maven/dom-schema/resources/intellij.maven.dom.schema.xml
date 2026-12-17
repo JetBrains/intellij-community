@@ -7,6 +7,7 @@
     <module name="intellij.platform.core"/>
     <module name="intellij.xml.psi"/>
     <module name="intellij.xml.psi.impl"/>
+    <module name="intellij.platform.backend"/>
   </dependencies>
   <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij">
