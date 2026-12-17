@@ -158,7 +158,6 @@ jvm_library(
         "//platform/testFramework/common",
         "//platform/code-style-api:codeStyle",
         "//plugins/mermaid/markdown",
-        "//libraries/junit4",
         "//libraries/junit6",
     ],
 )

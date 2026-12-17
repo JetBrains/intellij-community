@@ -7,7 +7,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.jcef.JBCefApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
@@ -30,15 +29,13 @@ import kotlin.time.Duration.Companion.seconds
 @ExtendWith(WaitForBuiltInServerExtension::class)
 @TestApplication
 class PreviewSanityTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectFixture = projectFixture(openAfterCreation = true)
 
   @TestDisposable
   lateinit var disposable: Disposable
 
   private val project: Project
-    get() = projectModel.project
+    get() = projectFixture.get()
 
   // An environment without JCEF, such as a CI agent, skips the tests instead of failing them.
   @BeforeEach

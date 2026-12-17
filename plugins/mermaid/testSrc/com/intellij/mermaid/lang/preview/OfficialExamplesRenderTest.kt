@@ -10,12 +10,11 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.TestTemplate
 import org.junit.jupiter.api.extension.ExtendWith
-import org.junit.jupiter.api.extension.RegisterExtension
 
 @PreviewTest
 @WithJcef
@@ -23,15 +22,13 @@ import org.junit.jupiter.api.extension.RegisterExtension
 @TestApplication
 @IJIgnore(issue = "IJPL-245868")
 class OfficialExamplesRenderTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectFixture = projectFixture(openAfterCreation = true)
 
   @TestDisposable
   lateinit var disposable: Disposable
 
   private val project: Project
-    get() = projectModel.project
+    get() = projectFixture.get()
 
   @TestTemplate
   @ExtendWith(OfficialDocumentationExamplesContext::class)

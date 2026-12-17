@@ -1,7 +1,7 @@
 package com.intellij.mermaid.lang
 
 import com.intellij.openapi.application.PluginPathManager
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.PlatformTestUtil
 import java.nio.file.Path
 import kotlin.io.path.Path
 
@@ -14,7 +14,7 @@ object MermaidTestingUtil {
   }
 
   fun getTestName(name: String?, lowercaseFirstLetter: Boolean): String {
-    val testName = UsefulTestCase.getTestName(name, lowercaseFirstLetter)
+    val testName = PlatformTestUtil.getTestName(name.orEmpty(), lowercaseFirstLetter)
     return testName.trimStart().replace(' ', '_')
   }
 }

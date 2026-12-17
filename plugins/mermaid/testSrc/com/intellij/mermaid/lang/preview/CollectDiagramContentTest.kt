@@ -9,7 +9,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.intellij.lang.annotations.Language
@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import kotlin.io.path.readText
 
@@ -27,15 +26,13 @@ import kotlin.io.path.readText
 @ExtendWith(WaitForBuiltInServerExtension::class)
 @TestApplication
 class CollectDiagramContentTest {
-  @JvmField
-  @RegisterExtension
-  val projectModel = ProjectModelExtension()
+  private val projectFixture = projectFixture(openAfterCreation = true)
 
   @TestDisposable
   lateinit var disposable: Disposable
 
   private val project: Project
-    get() = projectModel.project
+    get() = projectFixture.get()
 
   private val testDataPath: Path
     get() = obtainTestDataPath().resolve("preview/render")
