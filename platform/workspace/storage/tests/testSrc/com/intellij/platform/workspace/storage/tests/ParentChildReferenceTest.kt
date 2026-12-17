@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.workspace.storage.tests
 
 import com.intellij.platform.workspace.storage.ConnectionId
@@ -261,5 +261,79 @@ class ParentChildReferenceTest {
       assertTrue { child.childData in parentEntity.children.map { it.childData } }
     }
     assertEquals(3, parentEntity.children.size)
+  }
+
+  @Test
+  fun `attach detached parent with many children preserves order and clears entity links`() {
+    val childCount = 10_000
+    val expectedChildData = List(childCount) { index -> "Child$index" }
+    val childBuilders = expectedChildData.map { ChildMultipleEntity(it, MySource) }
+    val parentEntity = ParentMultipleEntity("ParentData", MySource) {
+      children = childBuilders
+    }
+    parentEntity as ModifiableWorkspaceEntityBase<ParentMultipleEntity, *>
+
+    val preAddChildrenSnapshot = parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<*>?
+    assertNotNull(preAddChildrenSnapshot)
+    assertEquals(childCount, preAddChildrenSnapshot.size)
+    val expectedSnapshot: List<*> = preAddChildrenSnapshot.toMutableList()
+
+    val builder = MutableEntityStorage.create()
+    builder.addEntity(parentEntity)
+
+    assertEquals(expectedSnapshot, preAddChildrenSnapshot)
+    val remainingParentLinks = parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<*>?
+    assertNotNull(remainingParentLinks)
+    assertTrue(remainingParentLinks.isEmpty())
+    childBuilders.forEach { child ->
+      child as ModifiableWorkspaceEntityBase<*, *>
+      assertNull(child.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
+    }
+
+    val childrenFromStore = builder.entities(ChildMultipleEntity::class.java).toList()
+    assertEquals(childCount, childrenFromStore.size)
+    childrenFromStore.forEach { child ->
+      assertEquals(parentEntity.id, child.parentEntity.asBase().id)
+    }
+
+    val parentEntityFromStore = builder.entities(ParentMultipleEntity::class.java).single()
+    assertEquals(expectedChildData, parentEntityFromStore.children.map { it.childData })
+  }
+
+  @Test
+  fun `attach detached child with many siblings preserves order and clears entity links`() {
+    val childCount = 10_000
+    val expectedChildData = List(childCount) { index -> "Child$index" }
+    val childBuilders = expectedChildData.map { ChildMultipleEntity(it, MySource) }
+    val parentEntity = ParentMultipleEntity("ParentData", MySource) {
+      children = childBuilders
+    }
+    parentEntity as ModifiableWorkspaceEntityBase<ParentMultipleEntity, *>
+
+    val preAddChildrenSnapshot = parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<*>?
+    assertNotNull(preAddChildrenSnapshot)
+    assertEquals(childCount, preAddChildrenSnapshot.size)
+    val expectedSnapshot: List<*> = preAddChildrenSnapshot.toMutableList()
+
+    val builder = MutableEntityStorage.create()
+    builder.addEntity(childBuilders.first())
+
+    assertEquals(expectedSnapshot, preAddChildrenSnapshot)
+    val remainingParentLinks = parentEntity.entityLinks[EntityLink(true, CHILDREN_CONNECTION_ID)] as List<*>?
+    assertNotNull(remainingParentLinks)
+    assertTrue(remainingParentLinks.isEmpty())
+    childBuilders.forEach { child ->
+      child as ModifiableWorkspaceEntityBase<*, *>
+      assertNull(child.entityLinks[EntityLink(false, CHILDREN_CONNECTION_ID)])
+    }
+
+    val childrenFromStore = builder.entities(ChildMultipleEntity::class.java).toList()
+    assertEquals(childCount, childrenFromStore.size)
+    childrenFromStore.forEach { child ->
+      assertEquals(parentEntity.id, child.parentEntity.asBase().id)
+    }
+
+    val parentEntityFromStore = builder.entities(ParentMultipleEntity::class.java).single()
+    assertEquals(expectedChildData, parentEntityFromStore.children.map { it.childData })
   }
 }
