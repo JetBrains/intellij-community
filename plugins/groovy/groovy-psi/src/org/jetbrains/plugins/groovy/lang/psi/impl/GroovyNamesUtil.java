@@ -1,4 +1,4 @@
-// Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.groovy.lang.psi.impl;
 
 import com.intellij.lexer.Lexer;
@@ -24,10 +24,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class GroovyNamesUtil {
-  private static final Pattern PATTERN = Pattern.compile("[A-Za-z][a-z0-9]*");
+  private static final Pattern PATTERN = Pattern.compile("\\p{javaJavaIdentifierStart}[\\p{Lower}\\p{Digit}]*");
 
-  private GroovyNamesUtil() {
-  }
+  private GroovyNamesUtil() {}
 
   public static boolean isIdentifier(@Nullable String text) {
     if (text == null) return false;
@@ -77,10 +76,6 @@ public final class GroovyNamesUtil {
     char c = Character.toLowerCase(str.charAt(0));
     if (c == str.charAt(0)) return str;
     return c + str.substring(1);
-  }
-
-  public static String camelToSnake(final String string) {
-    return StringUtil.join(camelizeString(string), s -> StringUtil.decapitalize(s), "-");
   }
 
   public static boolean isKeyword(@NotNull String name) {
