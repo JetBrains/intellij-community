@@ -4,6 +4,7 @@ package com.intellij.diagnostic
 
 import com.intellij.diagnostic.PerformanceWatcherImpl.PerformanceWatcherSamplingTask
 import com.intellij.featureStatistics.fusCollectors.LifecycleUsageTriggerCollector
+import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.internal.DebugAttachDetector
 import com.intellij.internal.statistic.utils.PluginInfo
@@ -599,6 +600,10 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
     }
 
     override suspend fun processDumpedThreads(infos: Array<ThreadInfo>) {
+      // the processing below may start much later; the counters must describe the moment of the thread infos
+      val eventQueue = IdeEventQueue.getInstance()
+      val postedEventCount = eventQueue.getPostedEventCount()
+      val returnedEventCount = eventQueue.getReturnedEventCount()
       // finish processing even after the freeze end
       val processingTask = coroutineScope.launch(CoroutineName("async freeze dumper") + blockingDispatcher) {
         val rawDump = if (Registry.`is`("performance.watcher.parallel.coroutine.dumps", false)) {
@@ -610,7 +615,7 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
             if (holdsSlot) dump else ThreadDump(dump.rawDump + SKIPPED_COROUTINE_DUMP_NOTE, dump.edtStackTrace, dump.threadInfos)
           }
         }
-        val dump = EventCountDumper.addEventCountersTo(rawDump)
+        val dump = EventCountDumper.addEventCountersTo(rawDump, postedEventCount, returnedEventCount)
         dumpedThreads(dump)
       }
       dumpTasks += processingTask
