@@ -35,7 +35,7 @@ fun performLspRename(editor: Editor?, lspClient: LspClient, params: RenameParams
  *
  * For example, a client asks the server for the form of a file rename with `workspace/willRenameFiles` and the same old and new URI.
  */
-@ApiStatus.Experimental
+@ApiStatus.Internal
 fun performLspRename(editor: Editor?, lspClient: LspClient, request: (Lsp4jServer) -> CompletableFuture<WorkspaceEdit?>) {
   try {
     runWithModalProgressBlocking(lspClient.project, LspBundle.message("lsp.rename.progress.title")) {

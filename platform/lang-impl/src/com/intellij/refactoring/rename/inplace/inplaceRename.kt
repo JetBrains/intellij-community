@@ -215,35 +215,55 @@ private fun startRenameTemplate(
 }
 
 /**
- * Starts the inline rename template over ranges that the caller found, as [inplaceRename] does over the usages of a [RenameTarget].
- * A language server client uses it: the server gives the ranges, and the client renames after the template.
+ * The ranges of [startInplaceRenameOfRanges].
  *
- * @param primaryRange the range of the document of [editor] where the user types the new name
+ * @param primaryRange the range of the document where the user types the new name
  * @param otherRanges the other ranges of the document, which repeat the typed name
  * @param initialName the text of [primaryRange] when the template starts
- * @param textOptions the start values of the settings inlay; no inlay if both values are null
- * @param onTextOptionsChanged gets the values that the user chose in the settings inlay
- * @param onMoreOptions runs after the template ends and puts the old text back, if the user asks for the rename dialog: "More options" in
- * the settings inlay, or the Rename action on a range of the template
- * @param onFinished gets the new name on Enter, after the old text is put back.
- * The editor shows the picture of the template until [onFinished] returns, so the user does not see the old text.
  */
 @ApiStatus.Internal
-fun startInplaceRenameOfRanges(
-  project: Project,
-  editor: Editor,
-  primaryRange: TextRange,
-  otherRanges: List<TextRange>,
-  initialName: String,
-  textOptions: TextOptions,
-  onTextOptionsChanged: (TextOptions) -> Unit,
-  onMoreOptions: () -> Unit,
-  onFinished: (String) -> Unit,
-) {
-  val originSegment = SegmentData(primaryRange, PRIMARY_VARIABLE_NAME, MyLookupExpression(initialName, null, null, null, false, null))
-  val segments = ArrayList<SegmentData>(otherRanges.size + 1)
+class InplaceRenameRanges(
+  val primaryRange: TextRange,
+  val otherRanges: List<TextRange>,
+  val initialName: String,
+)
+
+/**
+ * What the template of [startInplaceRenameOfRanges] tells the caller.
+ */
+@ApiStatus.Internal
+interface InplaceRenameOfRangesListener {
+  /**
+   * The values of the settings inlay. The template reads them at the start and sets them when the user changes them.
+   * No inlay if both values are null.
+   */
+  var textOptions: TextOptions
+
+  /**
+   * Runs after the template ends and puts the old text back, if the user asks for the rename dialog: "More options" in the settings
+   * inlay, or the Rename action on a range of the template.
+   */
+  fun moreOptionsRequested()
+
+  /**
+   * Gets the new name on Enter, after the old text is put back.
+   * The editor shows the picture of the template until it returns, so the user does not see the old text.
+   */
+  fun finished(newName: String)
+}
+
+/**
+ * Starts the inline rename template over [ranges] that the caller found, as [inplaceRename] does over the usages of a [RenameTarget].
+ * A language server client uses it: the server gives the ranges, and the client renames after the template.
+ */
+@ApiStatus.Internal
+fun startInplaceRenameOfRanges(project: Project, editor: Editor, ranges: InplaceRenameRanges, listener: InplaceRenameOfRangesListener) {
+  val initialName = ranges.initialName
+  val originSegment = SegmentData(ranges.primaryRange, PRIMARY_VARIABLE_NAME,
+                                  MyLookupExpression(initialName, null, null, null, false, null))
+  val segments = ArrayList<SegmentData>(ranges.otherRanges.size + 1)
   segments += originSegment
-  otherRanges.forEachIndexed { index, range ->
+  ranges.otherRanges.forEachIndexed { index, range ->
     segments += SegmentData(range, usageVariablePrefix + index, InplaceRenameUsageExpression { newName: String -> newName })
   }
   segments.sortWith(Comparator.comparing(SegmentData::range, Segment.BY_START_OFFSET_THEN_END_OFFSET))
@@ -252,7 +272,8 @@ fun startInplaceRenameOfRanges(
   val data = TemplateData(template, segments.map(SegmentData::range))
   val commandName = RefactoringBundle.message("rename.command.name.0.in.place.template", initialName)
   startRenameTemplate(
-    project, editor, data, commandName, textOptions, onTextOptionsChanged,
+    project, editor, data, commandName, listener.textOptions,
+    onTextOptionsChanged = { newOptions -> listener.textOptions = newOptions },
     onTemplateStarted = {},
     // The Rename action on the template, also "More options" of the inlay, ends the template and asks the caller for the dialog.
     createContinuation = { templateState ->
@@ -261,12 +282,12 @@ fun startInplaceRenameOfRanges(
 
         override fun resumeRefactoring(project: Project, editor: Editor): Boolean {
           templateState.gotoEnd(true)
-          onMoreOptions()
+          listener.moreOptionsRequested()
           return true
         }
       }
     },
-    performRename = onFinished,
+    performRename = listener::finished,
     freezeEditorOnFinish = true,
   )
 }
