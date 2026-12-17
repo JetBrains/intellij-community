@@ -1348,6 +1348,33 @@ def _dev_plugin_component_impl(ctx):
     for source in declared:
         if source not in bound:
             fail("unbound independent artifact: %s" % source.path)
+
+    source_by_token = {}
+    for target, token in ctx.attr.file_sources.items():
+        target_files = target[DefaultInfo].files.to_list()
+        if len(target_files) != 1 or target_files[0].is_directory:
+            fail("file source %s for %s must produce one regular file, got %d" % (target.label, token, len(target_files)))
+        if token in source_by_token:
+            fail("duplicate file source token: %s" % token)
+        source_by_token[token] = target_files[0]
+    copied_files = []
+    collection_files = []
+    used_file_tokens = {}
+    for relative in sorted(ctx.attr.files.keys()):
+        _check_asset_destination(ctx.label, relative, "file")
+        token = ctx.attr.files[relative]
+        if token not in source_by_token:
+            fail("file %s references unknown source token: %s" % (relative, token))
+        used_file_tokens[token] = True
+        source_file = source_by_token[token]
+        copied_files.append(source_file)
+        payload.append(source_file)
+        _place_reused(reused, destination(relative), source_file)
+        collection_files.append({"destination": relative, "source": source_file.path})
+    for token in source_by_token:
+        if token not in used_file_tokens:
+            fail("unbound file source token: %s" % token)
+
     for source in inputs:
         if source.is_directory:
             fail("component metadata must be a regular File: %s" % source.path)
@@ -1371,6 +1398,8 @@ def _dev_plugin_component_impl(ctx):
         collection["descriptorRemainder"] = {"directory": remainder.root, "metadata": remainder.metadata.path}
     if remainder.refused_modules:
         collection["refusedModules"] = remainder.refused_modules
+    if collection_files:
+        collection["files"] = collection_files
     if ctx.attr.executables:
         collection["executables"] = ctx.attr.executables
     spec = ctx.actions.declare_file(ctx.label.name + ".collection.json")
@@ -1399,7 +1428,7 @@ def _dev_plugin_component_impl(ctx):
     ctx.actions.run(
         mnemonic = "CollectDevPluginComponent",
         executable = ctx.executable._collector,
-        inputs = depset([spec] + inputs),
+        inputs = depset([spec] + inputs + copied_files),
         outputs = outputs,
         arguments = [arguments],
         execution_requirements = {"block-network": "1", "no-remote-cache": "1", "no-remote-exec": "1"},
@@ -1457,6 +1486,15 @@ keyed by the module. A native tree states its destination under `native-tree:<mo
 `lib/<native_lib_dir>`.""",
         ),
         "component_name": attr.string(mandatory = True),
+        "files": attr.string_dict(
+            doc = """The plain-copy files of the component, keyed by destination relative to the plugin directory and valued by
+the source token in `file_sources`. Each file bypasses the remainder packer and is hashed directly by the collector.""",
+        ),
+        "file_sources": attr.label_keyed_string_dict(
+            allow_files = True,
+            cfg = _module_transition,
+            doc = "The targets whose one regular file `files` copies, mapped to the source tokens that `files` names.",
+        ),
         "executables": attr.string_list(
             doc = """The files the plugin ships with the executable bit on `target_platform`, as `java.nio` globs relative to
 the plugin directory. The collector marks each regular file that a pattern matches, and fails for a pattern that matches
@@ -1616,6 +1654,7 @@ def dist_complex_plugin(
         remainder_trees = [],
         remainder_executables = [],
         independent_destinations = {},
+        files = {},
         executables = [],
         stamp_class_modes = [],
         embed_content_modules = True,
@@ -1673,6 +1712,9 @@ def dist_complex_plugin(
         remainder_executables: The destinations of `remainder_files` with the executable mode.
         independent_destinations: The destination of a reused jar outside `lib/modules/<module>.jar`, keyed by the
             module, and the destination of each native tree, keyed by `native-tree:<module>`.
+        files: Direct plain-copy files that bypass the remainder packer. Either `{destination: label}` (shared across all
+            chains, with optional `{platform}` token substitution) or, for a call with `platforms`,
+            `{platform: {destination: label}}` without empty platforms.
         executables: The `java.nio` globs, relative to the plugin directory, of the files that the plugin ships with
             the executable bit. A list for a call that serves every platform. A dict from a platform of `platforms`
             to its list for a call with platforms, without a platform whose list is empty.
@@ -1702,6 +1744,25 @@ def dist_complex_plugin(
     for platform in executables if executables and platforms else []:
         if platform not in platforms or not executables[platform]:
             fail("%s states executables for '%s', which is no platform of the call or has no pattern" % (main_module, platform))
+    files_by_platform = False
+    if files:
+        if type(files) != "dict":
+            fail("%s states non-dict files" % main_module)
+        value_types = {type(v): True for v in files.values()}
+        if len(value_types) != 1:
+            fail("%s mixes per-platform and shared entries in files" % main_module)
+        if "dict" in value_types:
+            if not platforms:
+                fail("%s serves every platform, so its files are a dict from destination to label" % main_module)
+            files_by_platform = True
+            for platform, platform_files in files.items():
+                if platform not in platforms or not platform_files:
+                    fail("%s states files for '%s', which is no platform of the call or has no entry" % (main_module, platform))
+                for dest, label in platform_files.items():
+                    if type(label) != "string":
+                        fail("%s on %s: file %s must map to a label string" % (main_module, platform, dest))
+        elif "string" not in value_types:
+            fail("%s states invalid files values" % main_module)
     descriptor_id = "descriptor:" + main_module
     plan_stem = plan_package + ":" + main_module + ("." + plan_class if plan_class else "")
     chain_stem = main_module + ("." + chain_class if chain_class else "")
@@ -1740,6 +1801,7 @@ def dist_complex_plugin(
             remainder_trees = [_resolve_slot(main_module, destination, values) for destination in remainder_trees],
             remainder_executables = [_resolve_slot(main_module, destination, values) for destination in remainder_executables],
             independent_destinations = {key: _resolve_slot(main_module, value, values) for key, value in independent_destinations.items()},
+            files = _dict_for_platform(files.get(platform, {}) if files_by_platform else files, platform, "files"),
             executables = (executables.get(platform, []) if platform else executables) if executables else [],
             stamp_class_modes = stamp_class_modes,
             embed_content_modules = embed_content_modules,
@@ -1768,6 +1830,7 @@ def dist_complex_plugin_variant(
         remainder_trees = [],
         remainder_executables = [],
         independent_destinations = {},
+        files = {},
         executables = [],
         stamp_class_modes = [],
         embed_content_modules = True,
@@ -1945,6 +2008,8 @@ def dist_complex_plugin_variant(
         independent_destinations = independent_destinations,
         plugin_directory = plugin_directory,
         component_name = component_name,
+        files = files,
+        file_sources = {label: label for label in files.values()},
         executables = executables,
         target_platform = target_platform,
         stamp_class_modes = stamp_class_modes,

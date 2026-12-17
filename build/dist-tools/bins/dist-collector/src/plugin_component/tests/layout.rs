@@ -99,7 +99,7 @@ fn prepared_component_refuses_a_layout() {
     let mut spec = fixture.spec;
     spec["layout"] = json!("metadata/layout.json");
     write_json("component-spec.json", &spec);
-    run_collector(&plugin_component_args()).assert_error("names no copied files and no layout");
+    run_collector(&plugin_component_args()).assert_error("names no layout");
 }
 
 /// The layout fixture with the members of each jar, as the bridge of an `ij_plugin` target states them.

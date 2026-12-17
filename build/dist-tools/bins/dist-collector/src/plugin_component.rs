@@ -228,6 +228,7 @@ pub(crate) struct PreparedSpec {
     /// The classpath descriptor that the record embeds.
     pub(crate) descriptor: String,
     pub(crate) independent: Vec<Independent>,
+    pub(crate) files: Vec<PackedFile>,
     pub(crate) executables: Executables,
 }
 
@@ -346,8 +347,8 @@ impl PluginComponentSpec {
             bail!("unsupported plugin component version: {}", spec.version);
         }
         validate_plugin_directory(&spec.plugin_directory)?;
-        if spec.files.is_some() || spec.layout.is_some() {
-            bail!("a prepared plugin component names no copied files and no layout");
+        if spec.layout.is_some() {
+            bail!("a prepared plugin component names no layout");
         }
         if outputs.runtime_layout_part.is_some() {
             bail!("--runtime-layout-part applies only to a packed plugin component");
@@ -365,6 +366,7 @@ impl PluginComponentSpec {
             assets: spec.assets.unwrap_or_default(),
             descriptor,
             independent,
+            files: spec.files.unwrap_or_default(),
             executables: Executables::compile(spec.executables.unwrap_or_default())?,
         };
         let mut metadata = vec![file, &spec.assets, &spec.descriptor, &spec.remainder.metadata];
@@ -389,10 +391,26 @@ impl PluginComponentSpec {
                 payload.push(&tree.source);
             }
         }
+        let mut file_destinations = Vec::with_capacity(spec.files.len());
+        for copied in &spec.files {
+            file_destinations.push(copied.destination.as_str());
+            payload.push(copied.source.as_str());
+        }
+        validate_packed_destinations(&file_destinations)?;
         validate_artifact_paths(outputs, &metadata, &payload)?;
         for artifact in &spec.independent {
             if overlap(&artifact.source, &spec.remainder.directory)? {
                 bail!("independent artifact {} overlaps the remainder", artifact.artifact);
+            }
+        }
+        for copied in &spec.files {
+            let overlaps_remainder = overlap(&copied.source, &spec.remainder.directory)?
+                || match &spec.descriptor_remainder {
+                    Some(part) => overlap(&copied.source, &part.directory)?,
+                    None => false,
+                };
+            if overlaps_remainder {
+                bail!("copied file {} overlaps the remainder", copied.destination);
             }
         }
         Ok(Self::Prepared(spec))
@@ -1054,6 +1072,7 @@ fn collect_prepared(spec: &PreparedSpec) -> anyhow::Result<Vec<SourcedFile>> {
             independent.len() - used.len()
         );
     }
+    collect_copied_files(&spec.plugin_directory, &spec.files, &mut files)?;
     // A tree entry and an asset with equal metadata at one destination pass the inventory rules, so the identities
     // need their own check. The inventory checks the other rules of all files together.
     let mut destinations: HashMap<String, &str> = HashMap::with_capacity(files.len());
@@ -1093,8 +1112,15 @@ fn collect_packed(spec: &PackedSpec) -> anyhow::Result<Vec<SourcedFile>> {
             ..SourcedFile::new(&jar.source, format!("{}/{}", spec.plugin_directory, jar.destination))
         });
     }
-    for copied in &spec.files {
-        let destination = format!("{}/{}", spec.plugin_directory, copied.destination);
+    collect_copied_files(&spec.plugin_directory, &spec.files, &mut files)?;
+    Ok(files)
+}
+
+/// Appends the copied files and trees of a plugin component. Each file takes its mode from `copied.mode` (default 0644)
+/// and from `executables` later; the collector reads no mode from the disk.
+fn collect_copied_files(plugin_directory: &str, copied_files: &[PackedFile], files: &mut Vec<SourcedFile>) -> anyhow::Result<()> {
+    for copied in copied_files {
+        let destination = format!("{plugin_directory}/{}", copied.destination);
         let executable = copied.mode == Some(FileMode::Executable);
         if copied.tree {
             let tree = CopiedTree {
@@ -1109,7 +1135,7 @@ fn collect_packed(spec: &PackedSpec) -> anyhow::Result<Vec<SourcedFile>> {
                 bail!("copied tree {} is not a directory: {}", copied.destination, copied.source);
             }
             files.push(CopiedTree::directory(&copied.source, &destination));
-            tree.walk(root, "", &mut files)?;
+            tree.walk(root, "", files)?;
             continue;
         }
         files.push(SourcedFile {
@@ -1117,7 +1143,7 @@ fn collect_packed(spec: &PackedSpec) -> anyhow::Result<Vec<SourcedFile>> {
             ..SourcedFile::new(&copied.source, destination)
         });
     }
-    Ok(files)
+    Ok(())
 }
 
 /// One copied tree of a packed plugin. `name` is the last name of the source, which a staging link repeats.

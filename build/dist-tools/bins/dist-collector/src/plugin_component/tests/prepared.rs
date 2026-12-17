@@ -614,3 +614,53 @@ fn prepared_component_reads_the_two_parts_of_a_split_remainder() {
         &["the descriptor part of a remainder omits no asset"],
     );
 }
+
+/// Direct `files` of a prepared spec bypass the remainder packer, hash their sources directly, take the executable bit
+/// only from `executables` (ignoring disk permissions), and fail on collisions with remainder or independent paths.
+#[cfg(unix)]
+#[test]
+fn prepared_component_collects_direct_files_and_applies_executables() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let _directory = WorkingDirectory::enter();
+    let mut fixture = Prepared::new();
+    write_file("resources/agent", "#!/bin/sh\necho hi\n");
+    write_file("resources/digests.txt", "abc  agent\n");
+    // Deliberately invert disk permissions: non-executable on disk for `agent`, executable on disk for `digests.txt`.
+    std::fs::set_permissions("resources/agent", std::fs::Permissions::from_mode(0o644)).unwrap();
+    std::fs::set_permissions("resources/digests.txt", std::fs::Permissions::from_mode(0o755)).unwrap();
+    fixture.spec["files"] = json!([
+        {"destination": "native/agent", "source": "resources/agent"},
+        {"destination": "native/digests.txt", "source": "resources/digests.txt"},
+    ]);
+    fixture.spec["executables"] = json!(["native/agent"]);
+    fixture.write();
+    run_collector(&plugin_component_args()).assert_success();
+    let entries = manifest_entries("component.json");
+    assert_eq!(entries["plugins/demo/native/agent"]["source"], "resources/agent");
+    assert_eq!(entries["plugins/demo/native/agent"]["executable"], json!(true));
+    assert_eq!(entries["plugins/demo/native/agent"].get("mode"), None);
+    assert_eq!(entries["plugins/demo/native/digests.txt"]["source"], "resources/digests.txt");
+    assert_eq!(entries["plugins/demo/native/digests.txt"].get("executable"), None);
+    assert_eq!(entries["plugins/demo/native/digests.txt"].get("mode"), None);
+
+    for output in ["component.json", "component.plugin-classpath-part"] {
+        std::fs::remove_file(output).unwrap();
+    }
+
+    // Colliding with a remainder file fails.
+    fixture.spec["files"] = json!([{"destination": "lib/demo.jar", "source": "resources/digests.txt"}]);
+    fixture.spec["executables"] = json!([]);
+    fixture.write();
+    require_refused("collision with remainder", &["conflicting plugin destinations"]);
+
+    // Colliding with an independent file fails.
+    fixture.spec["files"] = json!([{"destination": "lib/member.jar", "source": "resources/digests.txt"}]);
+    fixture.write();
+    require_refused("collision with independent", &["conflicting plugin destinations"]);
+
+    // Overlapping the remainder directory fails.
+    fixture.spec["files"] = json!([{"destination": "native/x", "source": "payload/remainder/x"}]);
+    fixture.write();
+    require_refused("source overlaps remainder", &["overlaps the remainder"]);
+}

@@ -449,6 +449,34 @@ _component_test = analysistest.make(
     } | _PRODUCT_ATTRS,
 )
 
+def _direct_files_component_test_impl(ctx):
+    """Direct `files` bypass the remainder packer and reach the collector action inputs, component payload, and
+    `DistPlacementInfo` (including `executables` matching)."""
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    component = target[IntellijDevComponentInfo]
+    placement = target[DistPlacementInfo]
+    actions = [action for action in analysistest.target_actions(env) if action.mnemonic == "CollectDevPluginComponent"]
+    asserts.equals(env, 1, len(actions))
+    action_inputs = _short_paths(actions[0].inputs.to_list())
+    payload_paths = _short_paths(component.payload.to_list())
+    expected_file = ctx.attr.expected_file[0][DefaultInfo].files.to_list()[0]
+    asserts.true(env, expected_file.short_path in action_inputs)
+    asserts.true(env, expected_file.short_path in payload_paths)
+    asserts.equals(env, expected_file.short_path, placement.files[ctx.attr.expected_destination].short_path)
+    asserts.equals(env, ctx.attr.expected_executables, placement.executables)
+    return analysistest.end(env)
+
+_direct_files_component_test = analysistest.make(
+    _direct_files_component_test_impl,
+    config_settings = _PRODUCT_CONFIG,
+    attrs = {
+        "expected_file": attr.label(mandatory = True, allow_single_file = True, cfg = dist_stamp_class_consumer_transition),
+        "expected_destination": attr.string(mandatory = True),
+        "expected_executables": attr.string_list(default = []),
+    } | _PRODUCT_ATTRS,
+)
+
 def _derived_remainder_test_impl(ctx):
     """The derived form binds the platform-substituted resource, adds the descriptor under the derived ID, and states
     the plugin directory of the runtime layout part from the main module."""
@@ -1916,6 +1944,40 @@ def dev_plugin_remainder_test_suite(name):
         )
         refused_graph_tests.append(refused_graph_test)
 
+    # Direct `files` per platform in `dist_complex_plugin`: different files per platform, bypassing the remainder.
+    direct_files_module = "test.%s.direct_files" % name
+    direct_files_platforms = ["linux_x64", "windows_x64"]
+    _file(name = direct_files_module + ".dev-plan.json")
+    _file(name = name + "_direct_linux_bin")
+    _file(name = name + "_direct_windows_exe")
+    dist_complex_plugin(
+        main_module = direct_files_module,
+        descriptor = ":" + normal_descriptor,
+        platforms = direct_files_platforms,
+        files = {
+            "linux_x64": {"bin/agent": ":" + name + "_direct_linux_bin"},
+            "windows_x64": {"bin/agent.exe": ":" + name + "_direct_windows_exe"},
+        },
+        executables = {
+            "linux_x64": ["bin/agent"],
+        },
+        tags = ["manual"],
+    )
+    direct_files_tests = []
+    for platform, expected_file, expected_dest, expected_exec in [
+        ("linux_x64", ":" + name + "_direct_linux_bin", "plugins/" + direct_files_module.replace(".", "-") + "/bin/agent", ["plugins/" + direct_files_module.replace(".", "-") + "/bin/agent"]),
+        ("windows_x64", ":" + name + "_direct_windows_exe", "plugins/" + direct_files_module.replace(".", "-") + "/bin/agent.exe", []),
+    ]:
+        test_name = "%s_%s_direct_files_test" % (direct_files_module, platform)
+        _direct_files_component_test(
+            name = test_name,
+            target_under_test = ":%s_%s_component" % (direct_files_module, platform),
+            expected_file = expected_file,
+            expected_destination = expected_dest,
+            expected_executables = expected_exec,
+        )
+        direct_files_tests.append(test_name)
+
     native.test_suite(
         name = name,
         tests = [
@@ -1942,5 +2004,5 @@ def dev_plugin_remainder_test_suite(name):
         ] + split_tests + [
             plan_home_test,
             archive_chain_test,
-        ] + derived_tests + folded_tests + class_tests + refused_graph_tests,
+        ] + derived_tests + folded_tests + class_tests + refused_graph_tests + direct_files_tests,
     )

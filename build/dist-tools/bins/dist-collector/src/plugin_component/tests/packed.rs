@@ -153,7 +153,7 @@ fn packed_component_refuses_stale_inputs() {
             |spec| {
                 spec.as_object_mut().unwrap().remove("jars");
             },
-            "names no copied files",
+            "invalid declared artifact path",
         ),
         (
             "plugin escape",
@@ -277,9 +277,9 @@ fn a_spec_takes_only_the_keys_of_its_shape() {
         "component-spec.json",
         &json!({"version": 1, "pluginDirectory": "plugins/demo", "descriptor": "metadata/plugin.xml",
                 "remainder": {"directory": "payload/remainder", "metadata": "metadata/remainder.json"},
-                "assets": "metadata/assets.json", "files": [], "independent": []}),
+                "assets": "metadata/assets.json", "layout": "metadata/layout.json", "independent": []}),
     );
-    run_collector(&plugin_component_args()).assert_error("names no copied files");
+    run_collector(&plugin_component_args()).assert_error("names no layout");
     let mut spec = packed_spec(false);
     spec["independent"] = json!([]);
     write_json("component-spec.json", &spec);
