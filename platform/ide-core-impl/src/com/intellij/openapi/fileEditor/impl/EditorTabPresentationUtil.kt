@@ -5,12 +5,15 @@ import com.intellij.diagnostic.PluginException
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileEditor.UniqueVFilePathBuilder
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.lazyDumbAwareExtensions
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.jetbrains.annotations.ApiStatus.Experimental
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.awt.Color
@@ -60,7 +63,9 @@ object EditorTabPresentationUtil {
         provider.getEditorTabTitleAsync(project, file)
       }
       catch (e: CancellationException) {
-        throw e
+        currentCoroutineContext().ensureActive()
+        thisLogger().error(PluginException(Throwable("Unexpected cancellation exception", e), extension.pluginDescriptor.pluginId))
+        continue
       }
       catch (e: Throwable) {
         thisLogger().error(PluginException(e, extension.pluginDescriptor.pluginId))
@@ -102,7 +107,9 @@ object EditorTabPresentationUtil {
         }
       }
       catch (e: CancellationException) {
-        throw e
+        currentCoroutineContext().ensureActive()
+        thisLogger().error(PluginException(Throwable("Unexpected cancellation exception", e), extension.pluginDescriptor.pluginId))
+        continue
       }
       catch (e: Throwable) {
         thisLogger().error(PluginException(e, extension.pluginDescriptor.pluginId))
@@ -132,7 +139,9 @@ object EditorTabPresentationUtil {
         continue
       }
       catch (e: CancellationException) {
-        throw e
+        ProgressManager.checkCanceled()
+        thisLogger().error(PluginException(Throwable("Unexpected cancellation exception", e), extension.pluginDescriptor.pluginId))
+        continue
       }
       catch (e: Throwable) {
         thisLogger().error(PluginException(e, extension.pluginDescriptor.pluginId))
