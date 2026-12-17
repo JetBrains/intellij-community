@@ -3,10 +3,12 @@ package org.jetbrains.kotlin.gradle.idea.importing.multiplatformTests.k2
 
 import com.intellij.codeInsight.daemon.impl.LineMarkersPass.getDisplayedLineMarkers
 import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl
+import com.intellij.execution.TestStateStorage
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.vfs.findFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiManager
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.gradle.multiplatformTests.junit5.K2TestApplication
@@ -23,6 +25,7 @@ import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.plugins.gradle.tooling.annotation.PluginTargetVersions
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
+import java.io.File
 import javax.swing.Icon
 
 @TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/idea/tests/testData/gradle")
@@ -123,7 +126,10 @@ class KotlinMppRunConfigurationsTest(val versions: KmpVersions) : KotlinMppImpor
             runAfterTestExecution {
                 val nativeTestFile = mpp.importing.projectRoot.findFile("src/nativeTest/kotlin/NativeTest.kt") ?: error("Missing 'NativeTest.kt'")
                 runInEdtAndWait(writeIntent = false) { TestDaemonCodeAnalyzerImpl(mpp.project).waitForTermination() }
-                runInEdtAndWait { codeInsightTestFixture.openFileInEditor(nativeTestFile) }
+                runInEdtAndWait {
+                    codeInsightTestFixture.openFileInEditor(nativeTestFile)
+                    awaitSavedTestHistory()
+                }
                 codeInsightTestFixture.doHighlighting()
                 runInEdtAndWait {
                     val psi = PsiManager.getInstance(mpp.project).findFile(nativeTestFile) ?: error("Missing 'NativeTest.kt' PsiFile")
@@ -169,7 +175,10 @@ class KotlinMppRunConfigurationsTest(val versions: KmpVersions) : KotlinMppImpor
             runAfterTestExecution {
                 val nativeTestFile = mpp.importing.projectRoot.findFile("src/commonTest/kotlin/CommonTest.kt") ?: error("Missing 'CommonTest.kt'")
                 runInEdtAndWait(writeIntent = false) { TestDaemonCodeAnalyzerImpl(mpp.project).waitForTermination() }
-                runInEdtAndWait { codeInsightTestFixture.openFileInEditor(nativeTestFile) }
+                runInEdtAndWait {
+                    codeInsightTestFixture.openFileInEditor(nativeTestFile)
+                    awaitSavedTestHistory()
+                }
                 codeInsightTestFixture.doHighlighting()
                 runInEdtAndWait {
                     val psi = PsiManager.getInstance(mpp.project).findFile(nativeTestFile) ?: error("Missing 'CommonTest.kt' PsiFile")
@@ -189,5 +198,14 @@ class KotlinMppRunConfigurationsTest(val versions: KmpVersions) : KotlinMppImpor
                 }
             }
         }
+    }
+
+    private fun awaitSavedTestHistory() {
+        val historyRoot = TestStateStorage.getTestHistoryRoot(mpp.project)
+        PlatformTestUtil.waitWithEventsDispatching(
+            "The test runner did not save the test history",
+            { historyRoot.listFiles { file: File -> file.extension == "xml" }?.isNotEmpty() == true },
+            60,
+        )
     }
 }
