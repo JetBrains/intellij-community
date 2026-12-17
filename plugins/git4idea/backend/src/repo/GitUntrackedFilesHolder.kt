@@ -13,6 +13,7 @@ import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.progress.util.BackgroundTaskUtil
 import com.intellij.openapi.project.InitialVfsRefreshService
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.VcsException
@@ -23,11 +24,19 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.platform.vcs.impl.shared.SingleTaskRunner
+import com.intellij.vcsUtil.VcsFileUtil
 import com.intellij.vcsUtil.VcsUtil
 import git4idea.GitContentRevision
 import git4idea.GitRefreshUsageCollector.logUntrackedRefresh
+import git4idea.commands.Git
+import git4idea.commands.GitCommand
+import git4idea.commands.GitLineHandler
+import git4idea.config.GitExecutableManager
+import git4idea.config.GitVersion
+import git4idea.config.GitVersionSpecialty
 import git4idea.ignore.GitRepositoryIgnoredFilesHolder
 import git4idea.index.LightFileStatus.StatusRecord
+import git4idea.index.NUL
 import git4idea.index.getFileStatus
 import git4idea.index.isIgnored
 import git4idea.index.isUntracked
@@ -356,35 +365,34 @@ class GitUntrackedFilesHolder internal constructor(
   }
 
 
-  private suspend fun refreshFiles(dirtyScope: DirtyScope): RefreshResult {
+  private suspend fun refreshFiles(dirtyScope: DirtyScope): GitUntrackedRefresh {
     try {
       val withIgnored = AdvancedSettings.getBoolean("vcs.process.ignored")
-      val fileStatuses = withContext(Dispatchers.IO) {
+      return withContext(Dispatchers.IO) {
         val dirtyFiles = when (dirtyScope) {
           DirtyScope.Everything -> emptyList()
           is DirtyScope.Files -> dirtyScope.files
         }
         coroutineToIndicator {
-          getFileStatus(project, repoRoot, dirtyFiles, false, true, withIgnored)
+          readUntrackedBatch(repository, dirtyFiles, withIgnored) ?: readStatus(dirtyFiles, withIgnored)
         }
       }
-
-      val untracked = HashSet<FilePath>()
-      val ignored = HashSet<FilePath>()
-      for (status in fileStatuses) {
-        if (isUntracked(status.index)) {
-          untracked.add(getFilePath(repoRoot, status))
-        }
-        if (isIgnored(status.index)) {
-          ignored.add(getFilePath(repoRoot, status))
-        }
-      }
-      return RefreshResult(untracked, ignored)
     }
     catch (e: VcsException) {
       LOG.warn(e)
-      return RefreshResult()
+      return GitUntrackedRefresh()
     }
+  }
+
+  private fun readStatus(files: List<FilePath>, withIgnored: Boolean): GitUntrackedRefresh {
+    val statuses = getFileStatus(project, repoRoot, files, withRenames = false, withUntracked = true, withIgnored = withIgnored)
+    val untracked = HashSet<FilePath>()
+    val ignored = HashSet<FilePath>()
+    for (status in statuses) {
+      if (isUntracked(status.index)) untracked.add(getFilePath(repoRoot, status))
+      if (isIgnored(status.index)) ignored.add(getFilePath(repoRoot, status))
+    }
+    return GitUntrackedRefresh(untracked, ignored)
   }
 
   private inner class MyGitRepositoryIgnoredFilesHolder : GitRepositoryIgnoredFilesHolder() {
@@ -452,9 +460,91 @@ private sealed interface DirtyScope {
   object Everything : DirtyScope
 }
 
-private data class RefreshResult(
+internal data class GitUntrackedRefresh(
   val untracked: Set<FilePath> = emptySet(),
   val ignored: Set<FilePath> = emptySet(),
 )
 
 private data class UpdatedValue<T>(val old: T, val new: T)
+
+private const val MAX_BATCH_FILES = 1024
+private const val MAX_BATCHES = 4
+private const val UNIX_PATH_BYTES = 32 * 1024 - 256
+private const val PORTABLE_PATH_CHARS = 6 * 1024
+
+// GitUtil.createHandlerWithPaths drops all paths when the command line is too long. Avoid that
+// full walk for file-only refreshes. A directory pathspec needs status to expand its children.
+internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>, withIgnored: Boolean): GitUntrackedRefresh? {
+  if (files.size !in 2..MAX_BATCH_FILES) return null
+  val root = repository.root
+  // Match the existing status threshold in characters, then budget each process separately.
+  if (files.sumOf { it.path.length - root.path.length } <= VcsFileUtil.FILE_PATH_LIMIT) return null
+  val project = repository.project
+  val manager = GitExecutableManager.getInstance()
+  if (!manager.getExecutable(project, root.toNioPath()).isLocal) return null
+  if (withIgnored && !GitVersionSpecialty.STATUS_SUPPORTS_IGNORED_MODES.existsIn(manager.tryGetVersion(project) ?: GitVersion.NULL)) return null
+
+  val batches = untrackedBatches(root, files) ?: return null
+  val untracked = HashSet<FilePath>()
+  val ignored = HashSet<FilePath>()
+  try {
+    val git = Git.getInstance()
+    for (paths in batches) {
+      untracked.addAll(git.untrackedFilePathsNoChunk(project, root, paths))
+      if (!withIgnored) continue
+
+      // Keep ignored ancestors even when the requested child no longer exists.
+      val handler = GitLineHandler(project, root, GitCommand.LS_FILES)
+      handler.setSilent(true)
+      handler.addParameters("--others", "--ignored", "--exclude-standard", "--directory", "-z")
+      handler.endOptions()
+      handler.addParameters(paths)
+      val output = git.runCommand(handler).getOutputOrThrow()
+      for (path in output.splitToSequence(NUL)) {
+        if (path.isNotEmpty()) ignored.add(GitContentRevision.createPath(root, path, path.endsWith("/")))
+      }
+    }
+  }
+  catch (e: VcsException) {
+    Logger.getInstance(GitUntrackedFilesHolder::class.java).debug("Retrying partial refresh with git status", e)
+    return null
+  }
+  // A file can turn into a directory or change its ignore state between the two commands.
+  val requested = files.toHashSet()
+  if (untracked.any { it.isDirectory || it !in requested }) return null
+  for (path in ignored) {
+    if (path.isDirectory) {
+      val prefix = path.path.trimEnd('/') + "/"
+      if (files.none { it.path.startsWith(prefix) } || untracked.any { it.path.startsWith(prefix) }) return null
+    }
+    else if (path !in requested || path in untracked) return null
+  }
+  return GitUntrackedRefresh(untracked, ignored)
+}
+
+private fun untrackedBatches(root: VirtualFile, files: List<FilePath>): List<List<String>>? {
+  // Reserve room for options and quotes. Bound the number of index reads per refresh.
+  val useBytes = SystemInfo.isMac || SystemInfo.isLinux
+  val budget = if (useBytes) UNIX_PATH_BYTES else PORTABLE_PATH_CHARS
+  val prefix = root.path.trimEnd('/') + "/"
+  val result = mutableListOf<List<String>>()
+  var batch = mutableListOf<String>()
+  var size = 0
+  for (file in files) {
+    if (file.isDirectory || !file.path.startsWith(prefix)) return null
+    val path = file.path.substring(prefix.length)
+    if (path.isEmpty() || path.any { it in ":*?[\\\uFFFD" }) return null
+    val cost = (if (useBytes) path.toByteArray().size else path.length) + 3
+    if (cost > budget) return null
+    if (size + cost > budget) {
+      result.add(batch)
+      if (result.size == MAX_BATCHES) return null
+      batch = mutableListOf()
+      size = 0
+    }
+    batch.add(path)
+    size += cost
+  }
+  result.add(batch)
+  return result
+}

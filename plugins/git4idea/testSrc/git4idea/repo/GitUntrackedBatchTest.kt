@@ -1,0 +1,95 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package git4idea.repo
+
+import com.intellij.openapi.util.SystemInfo
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.vcsUtil.VcsUtil
+import git4idea.index.getFileStatus
+import git4idea.test.git
+import git4idea.test.gitPlatformContextFixture
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import java.nio.file.Files
+import kotlin.io.path.writeText
+
+@TestApplication
+internal class GitUntrackedBatchTest {
+  private val context = gitPlatformContextFixture()
+
+  @Test
+  fun `publish the first and last file together after multiple batches`(): Unit = timeoutRunBlocking {
+    with(context.get()) {
+      val repo = initRepositoryWithRefFormat(usingReftable = false)
+      val holder = repo.untrackedFilesHolder
+      holder.invalidate()
+      holder.awaitNotBusy()
+      val first = projectNioRoot.resolve("first.txt")
+      val last = projectNioRoot.resolve("last.txt")
+      first.writeText("first")
+      last.writeText("last")
+      val count = if (SystemInfo.isMac || SystemInfo.isLinux) 400 else 100
+      val removed = (1..count).map { projectNioRoot.resolve("removed-$it-" + "x".repeat(80)) }
+      val paths = (listOf(first) + removed + listOf(last)).map { VcsUtil.getFilePath(it, false) }
+      holder.markPossiblyUntracked(paths)
+      holder.awaitNotBusy()
+      assertThat(holder.untrackedFilePaths).contains(paths.first(), paths.last())
+      Files.delete(first)
+      Files.delete(last)
+      holder.markPossiblyUntracked(paths)
+      holder.awaitNotBusy()
+      assertThat(holder.untrackedFilePaths).doesNotContain(paths.first(), paths.last())
+    }
+  }
+
+  @Test
+  fun `keep ignored parents and exclude unrelated files when paths exceed the command line limit`(): Unit = with(context.get()) {
+    val repo = initRepositoryWithRefFormat(usingReftable = false)
+    projectNioRoot.resolve(".gitignore").writeText("build/\n*.tmp\n")
+    projectNioRoot.resolve("tracked.tmp").writeText("tracked")
+    git("add -f .gitignore tracked.tmp")
+    projectNioRoot.resolve("unrelated").writeText("outside")
+    projectNioRoot.resolve("unrelated.tmp").writeText("outside")
+    val build = Files.createDirectory(projectNioRoot.resolve("build"))
+    val child = build.resolve("child")
+    child.writeText("ignored")
+    val files = (1..100).map { i ->
+      val dir = Files.createDirectory(projectNioRoot.resolve("dir-$i-" + "a".repeat(70)))
+      dir.resolve(if (i % 2 == 0) "новый файл.tmp" else "new file").also { it.writeText("new") }
+    }
+    val paths = (files + listOf(child, projectNioRoot.resolve("tracked.tmp"))).map { VcsUtil.getFilePath(it.toFile(), false) }
+    val result = checkNotNull(readUntrackedBatch(repo, paths, withIgnored = true))
+    val status = paths.chunked(25).flatMap {
+      getFileStatus(project, repo.root, it, withRenames = false, withUntracked = true, withIgnored = true)
+    }
+    val ignoredPaths = status.filter { it.index == '!' }.map { projectNioRoot.resolve(it.path) }
+    assertThat(result.ignored.map { it.ioFile.toPath() }).containsExactlyInAnyOrderElementsOf(ignoredPaths)
+    val expected = files.partition { it.fileName.toString().endsWith(".tmp") }
+    assertThat(result.untracked.map { it.ioFile.toPath() }).containsExactlyInAnyOrderElementsOf(expected.second)
+    assertThat(result.ignored.map { it.ioFile.toPath() }).containsExactlyInAnyOrderElementsOf(expected.first + listOf(build))
+    assertThat(result.ignored.single { it.ioFile.toPath() == build }.isDirectory).isTrue()
+    val withoutIgnored = checkNotNull(readUntrackedBatch(repo, paths, withIgnored = false))
+    assertThat(withoutIgnored.untracked).isEqualTo(result.untracked)
+    assertThat(withoutIgnored.ignored).isEmpty()
+
+    files.forEach { Files.delete(it) }
+    Files.delete(child)
+    val deleted = checkNotNull(readUntrackedBatch(repo, paths, withIgnored = true))
+    assertThat(deleted.untracked).isEmpty()
+    assertThat(deleted.ignored.map { it.ioFile.toPath() }).containsExactly(build)
+  }
+
+  @Test
+  fun `leave full refreshes directories patterns and oversized lists to status`(): Unit = with(context.get()) {
+    val repo = initRepositoryWithRefFormat(usingReftable = false)
+    fun path(name: String) = VcsUtil.getFilePath(projectNioRoot.resolve(name).toFile(), false)
+    val paths = (1..100).map { path("file-$it-" + "a".repeat(80)) }
+    val folder = VcsUtil.getFilePath(projectNioRoot.resolve("folder").toFile(), true)
+    assertThat(readUntrackedBatch(repo, emptyList(), withIgnored = true)).isNull()
+    assertThat(readUntrackedBatch(repo, paths.take(2), withIgnored = true)).isNull()
+    assertThat(readUntrackedBatch(repo, paths + folder, withIgnored = true)).isNull()
+    assertThat(readUntrackedBatch(repo, paths + path("[abc]"), withIgnored = true)).isNull()
+    assertThat(readUntrackedBatch(repo, List(900) { path("file-$it-" + "a".repeat(160)) }, withIgnored = true)).isNull()
+    assertThat(readUntrackedBatch(repo, List(10_000) { path("file-$it") }, withIgnored = true)).isNull()
+  }
+}
