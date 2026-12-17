@@ -2,7 +2,7 @@
 package com.intellij.platform.ide.nonModalWelcomeScreen.homeFolderNotification
 
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
@@ -15,7 +15,7 @@ import com.intellij.ui.EditorNotifications
  * The platform updates a banner only after a refactoring of a file. It does not do that after a move of the directory that holds
  * the file, or after a move in a dumb project, which goes without the refactoring.
  */
-internal class WelcomeHomeFolderNotificationUpdater(private val project: Project) : BulkFileListener {
+internal class WelcomeHomeFolderNotificationUpdater(private val project: Project) : BulkFileListenerBackgroundable {
   override fun after(events: List<VFileEvent>) {
     // A project listener gets VFS events before the project store is set.
     // An open project can already have editors while startup activities still run.

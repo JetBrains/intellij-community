@@ -14,7 +14,7 @@ import com.intellij.openapi.project.runInDumbMode
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
@@ -201,7 +201,7 @@ internal class WelcomeHomeFolderNotificationUpdaterTest {
    */
   private fun changesHome(action: () -> Unit): Boolean {
     var result = false
-    withVfsListener(object : BulkFileListener {
+    withVfsListener(object : BulkFileListenerBackgroundable {
       override fun after(events: List<VFileEvent>) {
         result = result || events.any(::changesWelcomeProjectDirectory)
       }
@@ -209,9 +209,9 @@ internal class WelcomeHomeFolderNotificationUpdaterTest {
     return result
   }
 
-  private fun withVfsListener(listener: BulkFileListener, action: () -> Unit) {
+  private fun withVfsListener(listener: BulkFileListenerBackgroundable, action: () -> Unit) {
     val connection = application.messageBus.connect(disposable)
-    connection.subscribe(VirtualFileManager.VFS_CHANGES, listener)
+    connection.subscribe(VirtualFileManager.VFS_CHANGES_BG, listener)
     try {
       runWriteAction(action)
     }
