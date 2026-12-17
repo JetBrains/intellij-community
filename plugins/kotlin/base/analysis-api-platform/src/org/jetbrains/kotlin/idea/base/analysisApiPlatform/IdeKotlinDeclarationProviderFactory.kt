@@ -142,7 +142,7 @@ private class IdeKotlinDeclarationProvider(
 
     @KaExperimentalApi
     override val mayHaveTopLevelCallable: ((packageFqName: FqName, name: Name) -> Boolean)? =
-        mayHaveDeclarationService?.let { service -> service::mayHaveTopLevelKotlinCallableDeclaration }
+        mayHaveDeclarationService?.let { service -> { packageFqName, name -> service.mayHaveTopLevelKotlinCallableDeclaration(packageFqName, name, scope) } }
 
     override fun getTopLevelKotlinClassLikeDeclarationNamesInPackage(packageFqName: FqName): Set<Name> = withRestrictedDataAccess {
         getNamesInPackage(KotlinTopLevelClassLikeDeclarationByPackageShortNameIndex.NAME, packageFqName, scope)
@@ -150,7 +150,7 @@ private class IdeKotlinDeclarationProvider(
 
     @KaExperimentalApi
     override val mayHaveTopLevelKotlinClassLikeDeclaration: ((classId: ClassId) -> Boolean)? =
-        mayHaveDeclarationService?.let { service -> service::mayHaveTopLevelKotlinClassLikeDeclaration }
+        mayHaveDeclarationService?.let { service -> { classId -> service.mayHaveTopLevelKotlinClassLikeDeclaration(classId, scope) } }
 
     override fun findFilesForFacadeByPackage(packageFqName: FqName): Collection<KtFile> = withRestrictedDataAccess {
         KotlinFileFacadeClassByPackageIndex[packageFqName.asString(), project, scope]
