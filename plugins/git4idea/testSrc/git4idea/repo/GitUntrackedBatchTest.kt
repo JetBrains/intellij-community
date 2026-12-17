@@ -5,6 +5,8 @@ import com.intellij.openapi.util.SystemInfo
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.vcsUtil.VcsUtil
+import git4idea.config.GitVersion
+import git4idea.config.GitVersionSpecialty
 import git4idea.index.getFileStatus
 import git4idea.test.git
 import git4idea.test.gitPlatformContextFixture
@@ -16,6 +18,29 @@ import kotlin.io.path.writeText
 @TestApplication
 internal class GitUntrackedBatchTest {
   private val context = gitPlatformContextFixture()
+
+  @Test
+  fun `require support for nested ignored files and their ignored ancestors`() {
+    val support = GitVersionSpecialty.LS_FILES_REPORTS_NESTED_IGNORED_FILES
+    assertThat(support.existsIn(GitVersion.NULL)).isFalse()
+    assertThat(support.existsIn(GitVersion(2, 23, 4, 0))).isFalse()
+    assertThat(support.existsIn(GitVersion(2, 24, 0, 0))).isFalse()
+    assertThat(support.existsIn(GitVersion(2, 26, 0, 0))).isFalse()
+    assertThat(support.existsIn(GitVersion(2, 27, 0, 0))).isTrue()
+  }
+
+  @Test
+  fun `batch paths that fit alone but overflow the status command`(): Unit = with(context.get()) {
+    val repo = initRepositoryWithRefFormat(usingReftable = false)
+    val paths = (10..99).map { i ->
+      val file = projectNioRoot.resolve("file $i-" + "x".repeat(75))
+      VcsUtil.getFilePath(file, false)
+    }
+    assertThat(paths.sumOf { it.path.length - repo.root.path.length }).isEqualTo(7560)
+    paths.first().ioFile.writeText("new")
+    val result = checkNotNull(readUntrackedBatch(repo, paths, withIgnored = false))
+    assertThat(result.untracked).containsExactly(paths.first())
+  }
 
   @Test
   fun `check conflicts between the two reads with the case sensitivity of the root`(): Unit = with(context.get()) {
@@ -40,6 +65,10 @@ internal class GitUntrackedBatchTest {
     val nested = Files.createDirectories(build.resolve("deep"))
     val files = (1..100).map { nested.resolve("file-$it-" + "a".repeat(80)) }
     val paths = files.map { VcsUtil.getFilePath(it, false) }
+    if (!GitVersionSpecialty.LS_FILES_REPORTS_NESTED_IGNORED_FILES.existsIn(repo)) {
+      assertThat(readUntrackedBatch(repo, paths, withIgnored = true)).isNull()
+      return@with
+    }
     fun checkBatch() {
       val result = checkNotNull(readUntrackedBatch(repo, paths, withIgnored = true))
       assertThat(result.untracked).isEmpty()
@@ -92,6 +121,11 @@ internal class GitUntrackedBatchTest {
       dir.resolve(if (i % 2 == 0) "новый файл.tmp" else "new file").also { it.writeText("new") }
     }
     val paths = (files + listOf(child, projectNioRoot.resolve("tracked.tmp"))).map { VcsUtil.getFilePath(it.toFile(), false) }
+    if (!GitVersionSpecialty.LS_FILES_REPORTS_NESTED_IGNORED_FILES.existsIn(repo)) {
+      assertThat(readUntrackedBatch(repo, paths, withIgnored = true)).isNull()
+      assertThat(readUntrackedBatch(repo, paths, withIgnored = false)).isNotNull()
+      return@with
+    }
     val result = checkNotNull(readUntrackedBatch(repo, paths, withIgnored = true))
     val status = paths.chunked(25).flatMap {
       getFileStatus(project, repo.root, it, withRenames = false, withUntracked = true, withIgnored = true)

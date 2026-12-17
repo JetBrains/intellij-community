@@ -32,7 +32,6 @@ import git4idea.commands.Git
 import git4idea.commands.GitCommand
 import git4idea.commands.GitLineHandler
 import git4idea.config.GitExecutableManager
-import git4idea.config.GitVersion
 import git4idea.config.GitVersionSpecialty
 import git4idea.ignore.GitRepositoryIgnoredFilesHolder
 import git4idea.index.LightFileStatus.StatusRecord
@@ -481,7 +480,9 @@ internal data class GitUntrackedRefresh(
 
 private data class UpdatedValue<T>(val old: T, val new: T)
 
-private const val ROOT_ANCHOR = ".git"
+// Git 2.27 can also match .gitignore when the pathspec is just ".git".
+private const val ROOT_ANCHOR = ".git/HEAD"
+private const val STATUS_COMMAND_RESERVE = 1024
 private const val MAX_BATCH_FILES = 1024
 private const val MAX_BATCHES = 4
 private const val UNIX_PATH_BYTES = 32 * 1024 - 256
@@ -492,12 +493,14 @@ private const val PORTABLE_PATH_CHARS = 6 * 1024
 internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>, withIgnored: Boolean): GitUntrackedRefresh? {
   if (files.size !in 2..MAX_BATCH_FILES) return null
   val root = repository.root
-  // Match the existing status threshold in characters, then budget each process separately.
-  if (files.sumOf { it.path.length - root.path.length } <= VcsFileUtil.FILE_PATH_LIMIT) return null
+  // Reserve space for the executable, configuration and status options. Count a separator and
+  // possible quotes for every relative path before GitUtil can discard the entire path list.
+  val pathLength = files.sumOf { it.path.length - root.path.length + 2 }
+  if (pathLength <= VcsFileUtil.FILE_PATH_LIMIT - STATUS_COMMAND_RESERVE) return null
   val project = repository.project
-  val manager = GitExecutableManager.getInstance()
-  if (!manager.getExecutable(project, root.toNioPath()).isLocal) return null
-  if (withIgnored && !GitVersionSpecialty.STATUS_SUPPORTS_IGNORED_MODES.existsIn(manager.tryGetVersion(project) ?: GitVersion.NULL)) return null
+  val executable = GitExecutableManager.getInstance().getExecutable(project, root.toNioPath())
+  if (!executable.isLocal) return null
+  if (withIgnored && !GitVersionSpecialty.LS_FILES_REPORTS_NESTED_IGNORED_FILES.existsIn(project, executable)) return null
 
   val batches = untrackedBatches(root, files) ?: return null
   val untracked = HashSet<FilePath>()
@@ -515,7 +518,7 @@ internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>
       handler.endOptions()
       handler.addParameters(paths)
       // Git can abort if an ignored ancestor is above the common pathspec prefix (build/ vs
-      // build/deep/). The reserved .git path keeps the prefix at the root without matching files.
+      // build/deep/). The reserved .git/HEAD path keeps the prefix at the root without matching files.
       val firstDirectory = paths.first().substringBefore('/') + "/"
       if (paths.all { it.startsWith(firstDirectory) }) handler.addParameters(ROOT_ANCHOR)
       val output = git.runCommand(handler).getOutputOrThrow()

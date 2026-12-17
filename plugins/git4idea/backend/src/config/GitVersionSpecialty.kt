@@ -164,7 +164,13 @@ enum class GitVersionSpecialty(val version: GitVersion) {
    *
    * @see git4idea.repo.GitConfig.configuredHookEvents
    */
-  CONFIG_BASED_HOOKS(GitVersion(2, 54, 0, 0));
+  CONFIG_BASED_HOOKS(GitVersion(2, 54, 0, 0)),
+
+  /**
+   * With file pathspecs, ls-files --others --ignored --directory can omit nested ignored files
+   * before 2.24 and ignored ancestors of explicitly requested files before 2.27.
+   */
+  LS_FILES_REPORTS_NESTED_IGNORED_FILES(GitVersion(2, 27, 0, 0));
 
   open fun existsIn(gitVersion: GitVersion): Boolean = gitVersion.isLaterOrEqual(version)
 
