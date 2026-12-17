@@ -1,6 +1,7 @@
 package com.intellij.platform.lsp.impl.features.codeLens
 
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.LspCachedCodeLens
 import com.intellij.platform.lsp.api.customization.LspCodeLensSupport
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.aggregateToPullResult
@@ -9,6 +10,7 @@ import com.intellij.platform.lsp.impl.features.highlightingCommon.LspHighlightin
 import com.intellij.platform.lsp.impl.features.highlightingCommon.LspPullResult
 import com.intellij.platform.lsp.impl.supportsCodeLens
 import com.intellij.platform.lsp.impl.supportsCodeLensResolve
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.eclipse.lsp4j.CodeLens
 import org.eclipse.lsp4j.CodeLensParams
 
@@ -52,3 +54,8 @@ internal class LspCodeLensCache(private val lspClient: LspClientImpl) : LspHighl
     }
   }
 }
+
+/** The cached code lenses of [file] for [com.intellij.platform.lsp.api.LspClient.getCachedCodeLenses]. */
+@RequiresReadLock
+internal fun LspCodeLensCache.getCachedCodeLenses(file: VirtualFile): List<LspCachedCodeLens> =
+  getHighlightings(file).map { LspCachedCodeLens(it.textRange, it.highlightingInfo) }

@@ -1,4 +1,9 @@
+*f:com.intellij.platform.lsp.api.LspCachedCodeLens
+- <init>(com.intellij.openapi.util.TextRange,org.eclipse.lsp4j.CodeLens):V
+- f:getCodeLens():org.eclipse.lsp4j.CodeLens
+- f:getTextRange():com.intellij.openapi.util.TextRange
 com.intellij.platform.lsp.api.LspClient
+- *:getCachedCodeLenses(com.intellij.openapi.vfs.VirtualFile):java.util.List
 - *:sendRequestWithPartialResults(kotlin.jvm.functions.Function1,kotlin.jvm.functions.Function2,kotlin.coroutines.Continuation):java.lang.Object
 a:com.intellij.platform.lsp.api.LspClientDescriptor
 - *:getCrashPolicy():com.intellij.platform.lsp.api.LspCrashPolicy

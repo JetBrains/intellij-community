@@ -8,7 +8,9 @@ import com.intellij.codeInsight.multiverse.codeInsightContext
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.writeCommandAction
+import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
 import com.intellij.platform.lsp.api.customization.LspCodeLensSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
@@ -445,6 +447,31 @@ class LspCodeLensTest {
 
       codeInsight.doHighlighting()
       assertEquals(emptyList<String?>(), codeInsight.gutterTooltips())
+
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `the client API gives the cached code lenses with their ranges in the document`() = timeoutRunBlocking {
+      val virtualFile = codeInsight.configureLspFile("cached-lens-api.txt")
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val client: LspClient = fakeLspIntegration.client
+      val document = codeInsight.editor.document
+
+      serverSession.expectRequest(serverSession.CODE_LENS, {
+        serverSession.isForTestText(it, virtualFile)
+      }) {
+        listOf(CodeLens(Range(Position(1, 4), Position(1, 8)), Command("Run", GUTTER_LENS_COMMAND), null))
+      }
+
+      writeCommandAction(project, "") { document.setText("// header\nfun main() {}") }
+
+      waitUntilAssertSucceeds(message = "the code lens must reach the cache") {
+        codeInsight.doHighlighting()
+        val lenses = withContext(Dispatchers.IO) { readAction { client.getCachedCodeLenses(virtualFile) } }
+        // An assertion error, not an exception of `single`, makes the wait retry.
+        assertEquals(listOf(GUTTER_LENS_COMMAND to TextRange(14, 18)), lenses.map { it.codeLens.command.command to it.textRange })
+      }
 
       serverSession.awaitExpected()
     }
