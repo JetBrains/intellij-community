@@ -5,8 +5,10 @@ import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 @StressTestApplication
@@ -16,8 +18,8 @@ class VFSInitializationBenchmarkTest {
   @Test
   @Throws(Exception::class)
   fun benchmarkVfsInitializationTime_CreateVfsFromScratch(@TempDir temporaryDirectory: Path) {
+    var cachesDir: Path = temporaryDirectory
     Benchmark.newBenchmark("create VFS from scratch") {
-      val cachesDir: Path = temporaryDirectory
       val version = 1
 
       val initializationResult = PersistentFSConnector.connect(
@@ -25,7 +27,13 @@ class VFSInitializationBenchmarkTest {
         version
       )
       initializationResult.connection.close()
+      assertTrue(initializationResult.vfsCreatedAnew,
+                 "Must create VFS from scratch, but: $initializationResult")
     }
+      .setup {
+        //each attempt needs an empty folder: the VFS files of the previous attempt turn the creation into an opening
+        cachesDir = Files.createTempDirectory(temporaryDirectory, "vfs")
+      }
       .warmupIterations(1)
       .attempts(4)
       .start()
