@@ -2,12 +2,14 @@
 package com.intellij.openapi.vfs.local;
 
 import com.intellij.openapi.extensions.ExtensionPointName;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.TestOnly;
 
 import java.io.IOException;
 import java.util.List;
 
+@ApiStatus.OverrideOnly
 public abstract class PluggableFileWatcher {
   public static final ExtensionPointName<PluggableFileWatcher> EP_NAME =
     ExtensionPointName.create("com.intellij.vfs.local.pluggableFileWatcher");
