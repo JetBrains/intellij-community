@@ -78,10 +78,11 @@ internal class PsiDocumentManagerIsCommittedPerformanceTest {
   }
 
   private fun benchmark(name: String, committed: Document) {
-    assertTrue(documentManager.isCommitted(committed))
+    val manager = documentManager
+    assertTrue(manager.isCommitted(committed))
     Benchmark.newBenchmark(name) {
       repeat(CALLS) {
-        if (!documentManager.isCommitted(committed)) throw AssertionError("$committed must stay committed")
+        if (!manager.isCommitted(committed)) throw AssertionError("$committed must stay committed")
       }
     }.runAsStressTest().start()
   }
