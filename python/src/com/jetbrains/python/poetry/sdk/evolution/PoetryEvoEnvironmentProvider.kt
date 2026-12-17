@@ -1,9 +1,11 @@
 package com.jetbrains.python.poetry.sdk.evolution
 
+import com.intellij.python.sdk.backend.resolvePythonHome
 import com.jetbrains.python.getOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.intellij.python.sdk.backend.evolution.envNotFound
+import com.jetbrains.python.poetry.findPoetryLock
 import com.jetbrains.python.sdk.add.v2.FileSystemWithEel
 import com.jetbrains.python.sdk.add.v2.FileSystem
 import com.jetbrains.python.sdk.poetry.poetryCacheEnvFor
@@ -125,6 +127,16 @@ internal class PoetryEvoEnvironmentProvider : PyEvoEnvironmentProvider {
     // `poetry config virtualenvs.path` run of its own — a whole poetry start-up for a heading that says no more.
     val cacheSection = EvoSectionDto(label = PySdkBundle.message("evolution.poetry.in.caches"), leaves = perVersionLeaves)
     return result.copy(sections = result.sections + cacheSection)
+  }
+
+  /**
+   * Poetry manages the project's `.venv` when the project has a `poetry.lock`: poetry uses an existing `.venv` of the
+   * project, however it was made. A `pyvenv.cfg` marker of another tool, such as uv, wins before this rule. A cache
+   * environment of poetry comes from the listing of poetry, see `ListedEnvironments`.
+   */
+  override suspend fun managedEnvRefOf(pyProject: PyProject, pythonBinary: Path, fileSystem: FileSystemWithEel): PyEnvRef? {
+    if (pythonBinary.resolvePythonHome().normalize() != defaultVenvDir(pyProject.baseDir).normalize()) return null
+    return if (findPoetryLock(pyProject) != null) PyEnvRef(POETRY_IN_PROJECT_ENV_REF) else null
   }
 
   override fun envRefOf(pyProject: PyProject, pythonBinary: Path): PyEnvRef =

@@ -8,7 +8,10 @@ import com.intellij.python.hatch.PythonVirtualEnvironment
 import com.intellij.python.hatch.HATCH_TOML
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.community.execService.UploadConfig
+import com.intellij.python.sdk.backend.resolvePythonHome
 import com.intellij.python.sdk.common.PyEnvRef
+import com.jetbrains.python.hatch.sdk.configuration.configuredHatchEnvs
+import com.jetbrains.python.hatch.sdk.configuration.declaresHatchProject
 import com.jetbrains.python.project.PyProject
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.python.sdk.backend.evolution.interpreterRefOf
@@ -39,6 +42,7 @@ import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.getOrNull
 import com.jetbrains.python.hatch.sdk.createSdk
 import com.jetbrains.python.sdk.add.v2.FileSystem
+import com.jetbrains.python.sdk.add.v2.FileSystemWithEel
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.resolvePythonBinary
@@ -55,6 +59,16 @@ internal class HatchEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   override val icon get() = PythonHatchCommonIcons.Logo
 
   override val stepDescription: String get() = PySdkBundle.message("evolution.node.step.hatch")
+
+  /**
+   * Hatch manages the environment when a file of the project names its directory as the `path` of a Hatch environment.
+   * The ref is the name of the environment. An environment in the data directory of hatch comes from the listing of
+   * hatch, see `ListedEnvironments`.
+   */
+  override suspend fun managedEnvRefOf(pyProject: PyProject, pythonBinary: Path, fileSystem: FileSystemWithEel): PyEnvRef? {
+    if (!pyProject.declaresHatchProject()) return null
+    return pyProject.configuredHatchEnvs()[pythonBinary.resolvePythonHome().normalize()]?.let(::PyEnvRef)
+  }
 
   override suspend fun loadSections(context: EvoToolContext, discovered: List<DiscoveredVenv>): EvoLoadResultDto {
     val hatchService = context.pyProject.pyProject.baseDir.getHatchService(context.fileSystem).getOrNull()

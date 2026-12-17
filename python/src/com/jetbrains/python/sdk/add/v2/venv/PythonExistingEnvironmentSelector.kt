@@ -18,6 +18,7 @@ import com.jetbrains.python.sdk.add.v2.ManuallyAddedSelectableInterpreter
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.jetbrains.python.sdk.add.v2.PythonAddInterpreterModel
 import com.jetbrains.python.sdk.add.v2.PythonExistingEnvironmentConfigurator
+import com.jetbrains.python.sdk.add.v2.listedEnvironments
 import com.jetbrains.python.sdk.add.v2.PythonInterpreterComboBox
 import com.jetbrains.python.sdk.add.v2.PythonInterpreterCreationTargets
 import com.jetbrains.python.sdk.add.v2.ValidatedPath
@@ -70,6 +71,7 @@ internal class PythonExistingEnvironmentSelector<P : PathHolder>(model: PythonAd
       moduleOrProject = moduleOrProject,
       fileSystem = model.fileSystem,
       targetPanelExtension = model.state.targetPanelExtension.get(),
+      listedEnvironments = { model.listedEnvironments(module) },
     )
     return pythonInterpreter
   }

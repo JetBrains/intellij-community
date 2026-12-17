@@ -107,6 +107,8 @@ internal class CliBasedHatchService<P : PathHolder> private constructor(
    * exception to that naming — its own directory carries the *project's* name — and asking for it by omission is what
    * settles it without a second call.
    *
+   * An environment whose `path` the project sets is no sibling: it lives at that path, which the details give.
+   *
    * Environments hatch keeps for itself live elsewhere, under `.internal`, and would not be found this way. They never
    * reach here: [HatchEnv.showWithDetails] drops them.
    *
@@ -130,7 +132,9 @@ internal class CliBasedHatchService<P : PathHolder> private constructor(
     val separator = defaultEnvPath[separatorAt]
 
     val available = virtualEnvironments.map { env ->
-      val homeOnTarget = if (env.name == DEFAULT_ENV_NAME) defaultEnvPath else "$envsRoot$separator${env.name}"
+      // An environment with its own `path` lives there, and not next to the default one.
+      val homeOnTarget = environments[env.name]?.path?.let { workingDirectoryPath.resolve(it).normalize().toString() }
+                         ?: if (env.name == DEFAULT_ENV_NAME) defaultEnvPath else "$envsRoot$separator${env.name}"
       val pythonHomePath = fileSystem.parsePath(homeOnTarget).getOr { return it }
       val pythonVirtualEnvironment = resolvePythonVirtualEnvironment(fileSystem, pythonHomePath).getOr { return it }
       HatchVirtualEnvironment(hatchEnvironment = env, pythonVirtualEnvironment = pythonVirtualEnvironment)

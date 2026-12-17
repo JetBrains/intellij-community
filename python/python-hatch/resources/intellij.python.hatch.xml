@@ -30,10 +30,11 @@
   <!-- endregion -->
 
   <extensions defaultExtensionNs="Pythonid">
-    <!-- Between conda and pip. Declared from this side because this is the optional module: both anchors it names are
-         in the python plugin, which is always loaded when this one is. -->
+    <!-- Between conda and pipenv. Declared from this side because this is the optional module: both anchors it names are
+         in the python plugin, which is always loaded when this one is. Before pipenv, because the order also decides which
+         tool claims an environment, and a `path` of hatch names its folder, while pipenv takes any `.venv` there is. -->
     <evoEnvironmentProvider id="HatchEvoProvider"
-                            order="after CondaEvoProvider, before PipEvoProvider"
+                            order="after CondaEvoProvider, before PipenvEvoProvider"
                             implementation="com.intellij.python.hatch.sdk.evolution.HatchEvoEnvironmentProvider"/>
 
     <pySdkProvider implementation="com.intellij.python.hatch.impl.sdk.HatchSdkProvider"/>

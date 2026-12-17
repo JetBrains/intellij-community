@@ -7,7 +7,12 @@ import com.intellij.python.pyproject.model.api.getModuleSdkState
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.PythonInterpreterRegistry
+import com.intellij.python.sdk.backend.evolution.ListedEnvironments
+import com.intellij.python.sdk.backend.evolution.managedEnvironmentOf
 import com.intellij.python.sdk.backend.writeInterpreterEntryForTests
+import com.intellij.python.sdk.common.PyEnvRef
+import com.intellij.python.sdk.common.PyInterpreterRef
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.allure.Layers
@@ -25,9 +30,12 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.project.name
+import com.jetbrains.python.project.project
+import com.jetbrains.python.sdk.add.v2.toFileSystem
 import com.jetbrains.python.sdk.configuration.CreateInterpreterInfo
 import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithTool
 import com.jetbrains.python.sdk.configuration.createInterpreter
+import com.jetbrains.python.venvReader.VirtualEnvReader
 import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +65,33 @@ internal class HatchRecreateForEntryEnvTest {
       try {
         assertNamedByEntry(interpreter, key)
         assertThat(pyProject.baseDir.resolve(".hatch").resolve("test")).isDirectory()
+      }
+      finally {
+        removeTestInterpreterFromOpenProjects(interpreter)
+      }
+    }
+  }
+
+  /**
+   * [PY-94984](https://youtrack.jetbrains.com/issue/PY-94984): Select existing gives a created Hatch environment to Hatch,
+   * under the name of the environment, and Hatch builds the interpreter from that name.
+   */
+  @Test
+  fun `a created hatch environment is claimed by hatch under its name`(@PythonBinaryPath python: PythonBinary): Unit = timeoutRunBlocking(5.minutes) {
+    withHatchOf(python) {
+      writeToml("test")
+      val key = entryKeyOf(pyProject, HatchPyTool.getInstance().fusId, "test")
+      removeTestInterpreterFromOpenProjects(recreateEnvironmentFor(HatchPyTool.getInstance(), pyProject, key))
+      val binary = checkNotNull(VirtualEnvReader().findPythonInPythonRoot(pyProject.baseDir.resolve(".hatch").resolve("test")))
+
+      val managed = checkNotNull(managedEnvironmentOf(pyProject, binary, binary.toFileSystem()) { ListedEnvironments(emptyMap()) }) { "Hatch must claim the environment" }
+      assertThat(managed.tool.fusId).isEqualTo(HatchPyTool.getInstance().fusId)
+      assertThat(managed.envRef).isEqualTo(PyEnvRef("test"))
+
+      val interpreter = PythonInterpreterRegistry.getInstance(pyProject.project)
+        .build(pyProject, PyInterpreterRef.native(managed.tool.fusId, managed.envRef)).orThrow()
+      try {
+        assertNamedByEntry(interpreter, key)
       }
       finally {
         removeTestInterpreterFromOpenProjects(interpreter)

@@ -63,6 +63,10 @@ class CondaViewModel<P : PathHolder>(
       if (condaExecutable?.successOrNull != null) {
         detectCondaEnvironments(forceRefresh = false)
       }
+      else {
+        // A conda that the dialog did not find lists nothing, so a caller that waits for the list gets an empty one.
+        condaEnvironmentsResult.value = PyResult.success(emptyList())
+      }
     }
   }
 

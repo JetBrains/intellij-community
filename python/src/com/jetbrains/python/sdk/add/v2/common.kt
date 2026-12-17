@@ -22,6 +22,8 @@ import com.intellij.python.community.impl.pipenv.common.icons.PythonCommunityImp
 import com.intellij.python.community.impl.poetry.common.icons.PythonCommunityImplPoetryCommonIcons
 import com.intellij.python.hatch.common.icons.PythonHatchCommonIcons
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.evolution.ListedEnvironments
+import com.intellij.python.sdk.backend.evolution.managedEnvironmentOf
 import com.intellij.python.uv.common.icons.PythonUvCommonIcons
 import com.intellij.python.community.impl.conda.CondaPyTool
 import com.intellij.python.community.impl.pipenv.PipEnvPyTool
@@ -44,6 +46,7 @@ import com.jetbrains.python.sdk.LOGGER
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.jetbrains.python.sdk.createSdkGuessingTypeByPath
 import com.jetbrains.python.sdk.findInstalledPython
+import com.jetbrains.python.sdk.findPyProject
 import com.jetbrains.python.statistics.InterpreterCreationMode
 import com.jetbrains.python.statistics.InterpreterTarget
 import com.jetbrains.python.statistics.InterpreterType
@@ -251,19 +254,37 @@ internal suspend fun installBasePython(installable: InstallableSelectableInterpr
 }
 
 
+/**
+ * Builds the interpreter of this Python. With [listedEnvironments], the tool that manages the environment builds it, see
+ * [managedEnvironmentOf]. Without them, when no tool claims the environment, or when that tool cannot build it, pip
+ * builds it. Only an environment that
+ * the user picks needs the search. An environment that the dialog has just made is pip's.
+ */
 internal suspend fun <P : PathHolder> InterpreterWithPath<P>.setupSdk(
   moduleOrProject: ModuleOrProject,
   fileSystem: FileSystem<P>,
   targetPanelExtension: TargetPanelExtension?,
+  listedEnvironments: (suspend () -> ListedEnvironments)? = null,
 ): PyResult<PythonInterpreter> {
   when (this) {
     is ExistingSelectableInterpreter -> return PyResult.success(pythonInterpreterWrapper.pythonInterpreter)
     is DetectedSelectableInterpreter, is ManuallyAddedSelectableInterpreter -> Unit
   }
 
-  // A plain venv or a system Python: the pip node builds it, as it does for the widget.
-  (homePath as? PathHolder.Eel)?.let { fileSystem.addInterpreterByBinary(moduleOrProject, PipPyTool.getInstance(), it.path) }
-    ?.let { return it }
+  val pythonBinary = (homePath as? PathHolder.Eel)?.path
+  if (pythonBinary != null) {
+    val pyProject = moduleOrProject.findPyProject()
+    val managed = (fileSystem as? FileSystemWithEel)?.let { eelFileSystem ->
+      if (pyProject == null || listedEnvironments == null) null
+      else managedEnvironmentOf(pyProject, pythonBinary, eelFileSystem, listedEnvironments)
+    }
+    if (managed != null) {
+      val byTool = fileSystem.addInterpreterByEnvRef(moduleOrProject, managed.tool, managed.envRef)
+      byTool?.successOrNull?.let { return PyResult.success(it) }
+      byTool?.errorOrNull?.let { LOGGER.info("${managed.tool.fusId.value} cannot build the environment of $pythonBinary, so pip builds it: ${it.message}") }
+    }
+    fileSystem.addInterpreterByBinary(moduleOrProject, PipPyTool.getInstance(), pythonBinary)?.let { return it }
+  }
   // Do our best to guess the flavor
   return createSdkGuessingTypeByPath(homePath, fileSystem, moduleOrProject, targetPanelExtension)
 }

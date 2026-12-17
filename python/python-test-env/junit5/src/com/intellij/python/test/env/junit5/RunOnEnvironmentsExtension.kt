@@ -11,8 +11,11 @@ import com.intellij.python.community.impl.pipenv.PipEnvPyTool
 import com.intellij.python.community.impl.poetry.backend.PoetryPyTool
 import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase
 import com.intellij.python.junit5Tests.framework.env.RunOnEnvironments
+import com.intellij.python.junit5Tests.framework.env.TestHatchDirs
 import com.intellij.python.junit5Tests.framework.env.TestOnEnvironments
+import com.intellij.python.junit5Tests.framework.env.testHatchExecutable
 import com.intellij.python.junit5Tests.framework.resolvePythonTool
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.setCustomExecutablePath
 import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.intellij.python.test.env.conda.CondaPyEnvironment
@@ -143,13 +146,18 @@ class RunOnEnvironmentsExtension : TestTemplateInvocationContextProvider, ClassT
         factory.createEnvironment(envSpec)
       }
 
-      // Configure poetry, pipenv, uv, and conda.
+      // Configure poetry, pipenv, hatch, uv, and conda.
       // Only detect tool paths from this environment if not already configured
       // by other extensions (e.g. @RequiresPoetry), to avoid overwriting a valid
       // path with a potentially broken one from an environment that doesn't ship the tool.
       val pythonBinary = env.pythonPath
       checkAndGetToolPath(pythonBinary, "poetry", false)?.let { PoetryPyTool.getInstance().setCustomExecutablePath(localEel.descriptor, Path.of(it)) }
       checkAndGetToolPath(pythonBinary, "pipenv", false)?.let { PipEnvPyTool.getInstance().setCustomExecutablePath(localEel.descriptor, Path.of(it)) }
+      // Hatch keeps its data, its cache and its config in the folders of the test run, see [TestHatchDirs].
+      checkAndGetToolPath(pythonBinary, "hatch", false)?.let { hatch ->
+        PyTool.EP_NAME.extensionList.firstOrNull { it.fusId.value == "hatch" }
+          ?.setCustomExecutablePath(localEel.descriptor, testHatchExecutable(Path.of(hatch)))
+      }
 
       val uv = VirtualEnvReader().resolvePythonHomeFromPythonBinary(pythonBinary).resolvePythonTool("uv")
       UvPyTool.getInstance().setCustomExecutablePath(localEel.descriptor, uv)

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pixi.backend.evolution
 
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.python.pixi.backend.sdk.PixiSdkFlavor
 import com.intellij.platform.eel.provider.localEel
 import com.intellij.python.junit5Tests.framework.errorSinkFixture
@@ -141,11 +142,40 @@ internal class PixiEvoEnvironmentProviderTest {
     assertThat(result.isFailure).isTrue()
   }
 
+  /** [PY-94984](https://youtrack.jetbrains.com/issue/PY-94984): Select existing gives a declared environment to Pixi by its name. */
+  @Test
+  fun `a declared environment is claimed by Pixi under its name`(): Unit = timeoutRunBlocking {
+    val root = pathFixture.get()
+    root.resolve("pixi.toml").writeText("[workspace]\n[environments]\ndocs = []\n")
+    val binary = pixiPython(root.resolve(".pixi/envs/docs"))
+    val context = context()
+
+    val envRef = PixiEvoEnvironmentProvider().managedEnvRefOf(context.workspace.pyProject, binary, context.fileSystem)
+
+    assertThat(envRef).isEqualTo(PyEnvRef("docs"))
+  }
+
+  @Test
+  fun `an undeclared environment is not claimed by Pixi`(): Unit = timeoutRunBlocking {
+    val root = pathFixture.get()
+    root.resolve("pixi.toml").writeText("[workspace]\n")
+    val binary = pixiPython(root.resolve(".pixi/envs/undeclared"))
+    val context = context()
+
+    assertThat(PixiEvoEnvironmentProvider().managedEnvRefOf(context.workspace.pyProject, binary, context.fileSystem)).isNull()
+  }
+
   @Test
   fun `a project without a Pixi manifest has no Pixi widget rows`(): Unit = timeoutRunBlocking {
     val result = PixiEvoEnvironmentProvider().loadSections(context(), emptyList())
 
     assertThat(result).isEqualTo(EvoLoadResultDto.Ok(emptyList()))
+  }
+
+  /** The Python binary of the Pixi environment at [home], in the layout of this OS: the root on Windows, `bin` elsewhere. */
+  private fun pixiPython(home: Path): Path {
+    val binary = if (SystemInfo.isWindows) home.resolve("python.exe") else home.resolve("bin").resolve("python")
+    return binary.apply { parent.createDirectories(); writeText("") }
   }
 
   private fun context(): EvoToolContext {

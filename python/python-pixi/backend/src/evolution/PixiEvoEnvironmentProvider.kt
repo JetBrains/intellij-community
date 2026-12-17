@@ -17,6 +17,7 @@ import com.intellij.python.pixi.backend.workspace.pixiFileExists
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.resolvePythonBinary
+import com.intellij.python.sdk.backend.resolvePythonHome
 import com.intellij.python.sdk.backend.resolveExecutable
 import com.intellij.python.sdk.backend.evolution.DiscoveredVenv
 import com.intellij.python.sdk.backend.evolution.EvoRecreateSpec
@@ -95,6 +96,15 @@ internal class PixiEvoEnvironmentProvider : PyEvoEnvironmentProvider {
       is EelOrTarget.IsEel -> Result.success(binary)
       is EelOrTarget.IsTarget -> if (pixiFileExists(fileSystem, binary).getOr { return it }) Result.success(binary) else envNotFound(envRef)
     }
+  }
+
+  /** A declared environment of the Pixi workspace of [pyProject] whose directory holds [pythonBinary], by its name. */
+  override suspend fun managedEnvRefOf(pyProject: PyProject, pythonBinary: Path, fileSystem: FileSystemWithEel): PyEnvRef? {
+    val workspace = findPixiWorkspace(pyProject.baseDir) ?: return null
+    val envDir = pythonBinary.resolvePythonHome().normalize()
+    return workspace.environments
+      .firstOrNull { name -> fileSystem.resolveInWorkingDir(workspace.root, ".pixi/envs/$name")?.path?.normalize() == envDir }
+      ?.let(::PyEnvRef)
   }
 
   override suspend fun envDirectory(pyProject: PyProject, envRef: PyEnvRef, fileSystem: FileSystemWithEel): Path? {

@@ -643,7 +643,8 @@
                             order="after PoetryEvoProvider"
                             implementation="com.jetbrains.python.conda.sdk.evolution.CondaEvoEnvironmentProvider"/>
 
-    <!-- Between conda and pip, like hatch: pipenv is a project tool, so it precedes the generic pip fallback. -->
+    <!-- Between conda and pip: pipenv is a project tool, so it precedes the generic pip fallback. Hatch and pixi insert
+         themselves before it, see managedEnvironmentOf for why the order matters. -->
     <evoEnvironmentProvider id="PipenvEvoProvider"
                             order="after CondaEvoProvider, before PipEvoProvider"
                             implementation="com.jetbrains.python.pipenv.sdk.evolution.PipenvEvoEnvironmentProvider"/>

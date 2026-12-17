@@ -53,6 +53,12 @@ class HatchEnvironmentDetails(
    */
   val template: @NlsSafe String? = null,
 
+  /**
+   * The directory of the environment when the project sets it, relative to the project or absolute. Hatch keeps an
+   * environment without it in its own data directory.
+   */
+  val path: @NlsSafe String? = null,
+
   val installer: String? = null,
 
   /**

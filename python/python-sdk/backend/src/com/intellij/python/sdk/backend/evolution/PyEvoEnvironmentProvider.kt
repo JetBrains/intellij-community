@@ -269,6 +269,16 @@ interface PyEvoEnvironmentProvider {
   val pyvenvMarker: String? get() = null
 
   /**
+   * The ref of the existing environment of [pythonBinary] in [pyProject] when a file of the project names it as an
+   * environment of this tool, or `null`. The ref is the one this tool builds the environment from, so a tool that names
+   * its environments, such as Hatch, gives the name. It runs no tool: what a tool lists comes from the caller of
+   * [managedEnvironmentOf], see [ListedEnvironments].
+   *
+   * The core reads [pyvenvMarker] before it asks, and a marker always wins, so a tool with a marker needs no override.
+   */
+  suspend fun managedEnvRefOf(pyProject: PyProject, pythonBinary: Path, fileSystem: FileSystemWithEel): PyEnvRef? = null
+
+  /**
    * One line saying what picking a row in this node's submenu does — see [EvoNodeDto.stepDescription].
    *
    * Declared by the tool because only the tool knows what its list means. `null` leaves the frontend's general wording.
@@ -458,6 +468,62 @@ fun List<DiscoveredVenv>.withCreators(providers: List<PyEvoEnvironmentProvider>)
   }
   if (byMarker.isEmpty()) return this
   return map { venv -> venv.copy(creator = byMarker.firstOrNull { (marker, _) -> marker in venv.config }?.second) }
+}
+
+/** The keys of the `pyvenv.cfg` of the environment of [pythonBinary], or an empty map when it has none. */
+@ApiStatus.Internal
+suspend fun pyvenvConfigOf(pythonBinary: Path): Map<String, String> =
+  withContext(Dispatchers.IO) { parsePyvenvCfg(pythonBinary.resolvePythonHome().resolve("pyvenv.cfg")) }
+
+/** An existing environment and the tool that manages it, see [managedEnvironmentOf]. */
+@ApiStatus.Internal
+data class ManagedEnvironment(val tool: PyTool, val envRef: PyEnvRef)
+
+/**
+ * The environments that the tools list for a project, each by its Python home. A listed environment has the ref that its
+ * tool builds it from, or `null` when the provider of the tool names it from its binary, see
+ * [PyEvoEnvironmentProvider.envRefOf]. The caller has asked the tools, so [managedEnvironmentOf] runs none.
+ */
+@ApiStatus.Internal
+class ListedEnvironments(byTool: Map<FusId, Map<Path, PyEnvRef?>>) {
+  private val byTool: Map<FusId, Map<Path, PyEnvRef?>> =
+    byTool.mapValues { (_, envs) -> envs.mapKeys { (home, _) -> home.normalize() } }
+
+  internal fun lists(tool: PyTool, pythonHome: Path): Boolean = byTool[tool.fusId]?.containsKey(pythonHome) == true
+
+  internal fun envRefOf(tool: PyTool, pythonHome: Path): PyEnvRef? = byTool[tool.fusId]?.get(pythonHome)
+}
+
+/**
+ * The tool that manages the existing environment of [pythonBinary] in [pyProject], with the ref it builds the environment
+ * from, or `null` for a plain environment of pip. The tool whose [PyEvoEnvironmentProvider.pyvenvMarker] the `pyvenv.cfg`
+ * of the environment holds always wins. Otherwise it is the first tool, in the order of the extension point, that claims
+ * the environment by a file of the project, see [PyEvoEnvironmentProvider.managedEnvRefOf], or that lists it in [listed].
+ * That order also sorts the nodes of the interpreter widget, so a `poetry.lock` wins over a `Pipfile` for the same `.venv`,
+ * as poetry precedes pipenv. [listed] is asked once, and only when no marker decides.
+ */
+@ApiStatus.Internal
+suspend fun managedEnvironmentOf(
+  pyProject: PyProject,
+  pythonBinary: Path,
+  fileSystem: FileSystemWithEel,
+  listed: suspend () -> ListedEnvironments,
+): ManagedEnvironment? {
+  val providers = PyEvoEnvironmentProvider.EP_NAME.extensionList
+  val config = pyvenvConfigOf(pythonBinary)
+  providers.firstOrNull { provider -> provider.pyvenvMarker?.let { it in config } == true }?.let { marked ->
+    return ManagedEnvironment(marked.tool, marked.envRefOf(pyProject, pythonBinary))
+  }
+  val pythonHome = pythonBinary.resolvePythonHome().normalize()
+  var listings: ListedEnvironments? = null
+  for (provider in providers) {
+    provider.managedEnvRefOf(pyProject, pythonBinary, fileSystem)?.let { return ManagedEnvironment(provider.tool, it) }
+    val listed = listings ?: listed().also { listings = it }
+    if (listed.lists(provider.tool, pythonHome)) {
+      return ManagedEnvironment(provider.tool, listed.envRefOf(provider.tool, pythonHome) ?: provider.envRefOf(pyProject, pythonBinary))
+    }
+  }
+  return null
 }
 
 /**

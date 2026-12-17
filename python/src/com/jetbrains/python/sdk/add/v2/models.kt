@@ -63,8 +63,8 @@ abstract class PythonAddInterpreterModel<P : PathHolder>(
 
   val condaViewModel: CondaViewModel<P> = CondaViewModel(fileSystem, propertyGraph, projectPathFlows)
   internal val uvViewModel: UvViewModel<P> = UvViewModel(fileSystem, propertyGraph, projectPathFlows)
-  internal val pipenvViewModel: PipenvViewModel<P> = PipenvViewModel(fileSystem, propertyGraph)
-  internal val poetryViewModel: PoetryViewModel<P> = PoetryViewModel(fileSystem, propertyGraph)
+  internal val pipenvViewModel: PipenvViewModel<P> = PipenvViewModel(fileSystem, propertyGraph, projectPathFlows)
+  internal val poetryViewModel: PoetryViewModel<P> = PoetryViewModel(fileSystem, propertyGraph, projectPathFlows)
   internal val hatchViewModel: HatchViewModel<P> = HatchViewModel(fileSystem, propertyGraph, projectPathFlows)
   val venvViewModel: VenvViewModel<P> = VenvViewModel(fileSystem, propertyGraph, projectPathFlows)
 
@@ -93,7 +93,12 @@ abstract class PythonAddInterpreterModel<P : PathHolder>(
   }
 
   // If the project is provided, sdks associated with it will be kept in the list of interpreters. If not, then they will be filtered out.
+  /** The scope of the dialog, see [initialize]. The dialog cancels it when it closes, also before OK builds the interpreter. */
+  internal var dialogScope: CoroutineScope? = null
+    private set
+
   open fun initialize(scope: CoroutineScope) {
+    dialogScope = scope
     listOf(condaViewModel, uvViewModel, pipenvViewModel, poetryViewModel, hatchViewModel, venvViewModel).forEach { it.initialize(scope) }
 
     this.detectedInterpreters = combine(

@@ -55,8 +55,9 @@
     <packageInstalledIconProvider implementation="com.intellij.python.pixi.backend.packaging.PixiPackageInstalledIconProvider"/>
     <projectSdkConfigurationExtension id="pixi"
                                       implementation="com.intellij.python.pixi.backend.sdk.PixiSdkConfiguration"/>
+    <!-- After hatch, which is optional: an anchor that does not resolve is ignored. -->
     <evoEnvironmentProvider id="PixiEvoProvider"
-                            order="after CondaEvoProvider, before PipEvoProvider"
+                            order="after CondaEvoProvider, after HatchEvoProvider, before PipenvEvoProvider"
                             implementation="com.intellij.python.pixi.backend.evolution.PixiEvoEnvironmentProvider"/>
     <pySdkDataProvider implementation="com.intellij.python.pixi.backend.sdk.PixiSdkDataProvider"/>
     <pythonFlavorProvider implementation="com.intellij.python.pixi.backend.sdk.PixiSdkFlavorProvider"/>

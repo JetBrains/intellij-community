@@ -169,7 +169,7 @@ internal class PyHatchSdkConfiguration : PyProjectSdkConfigurationExtension {
  * Whether the files of this project configure Hatch: a `hatch.toml`, or a `[tool.hatch]` table in the `pyproject.toml`.
  * The build backend hatchling also reads `[tool.hatch]`, so a project that only builds with hatchling also passes.
  */
-private suspend fun PyProject.declaresHatchProject(): Boolean =
+internal suspend fun PyProject.declaresHatchProject(): Boolean =
   hasHatchToml() || pyProjectHatchTable() != null
 
 /**
@@ -179,13 +179,13 @@ private suspend fun PyProject.declaresHatchProject(): Boolean =
 private suspend fun PyProject.declaresHatchEnvironments(): Boolean =
   hasHatchToml() || pyProjectHatchTable()?.safeGet<TomlTable>("envs", unquotedDottedKey = false)?.successOrNull != null
 
-private suspend fun PyProject.hasHatchToml(): Boolean = withContext(Dispatchers.IO) { baseDir.resolve(HATCH_TOML).exists() }
+internal suspend fun PyProject.hasHatchToml(): Boolean = withContext(Dispatchers.IO) { baseDir.resolve(HATCH_TOML).exists() }
 
 /**
  * The `[tool.hatch]` table of the `pyproject.toml` of this project, or `null` when the file or the table is not there.
  * [PyProjectToml.parseCached] gives no table for a file without a `[project]` table.
  */
-private suspend fun PyProject.pyProjectHatchTable(): TomlTable? {
+internal suspend fun PyProject.pyProjectHatchTable(): TomlTable? {
   val pyProjectToml = withContext(Dispatchers.IO) { PyProjectToml.findPyProjectTomlFile(this@pyProjectHatchTable) } ?: return null
   val parsed = PyProjectToml.parseCached(project, pyProjectToml.virtualFile) ?: return null
   return parsed.toml.safeGet<TomlTable>("tool.hatch", unquotedDottedKey = true).successOrNull

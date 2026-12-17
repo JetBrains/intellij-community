@@ -1,7 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.python.junit5Tests.unit.hatch
+package com.intellij.python.junit5Tests.env.tests.hatch
 
 import com.intellij.idea.TestFor
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.platform.eel.provider.localEel
 import com.intellij.python.hatch.HatchPyTool
@@ -100,7 +101,9 @@ internal class HatchManagesEnvironmentTest {
   private suspend fun venvAt(relativeDir: String): Path = withContext(Dispatchers.IO) {
     val home = pyProjectFixture.get().baseDir.resolve(relativeDir)
     home.resolve("pyvenv.cfg").also { it.parent.createDirectories() }.writeText("version = 3.12.4\n")
-    home.resolve("bin").createDirectories().resolve("python").apply { writeText("") }
+    // The layout of this OS: `Scripts` on Windows, `bin` elsewhere.
+    val binary = if (SystemInfo.isWindows) home.resolve("Scripts").resolve("python.exe") else home.resolve("bin").resolve("python")
+    binary.apply { parent.createDirectories(); writeText("") }
   }
 
   private suspend fun writeProjectFile(name: String, text: String) {
