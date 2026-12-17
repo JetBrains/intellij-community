@@ -7,13 +7,16 @@ import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.search.RootBoundSearchScope;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public abstract class LibraryScopeBase extends GlobalSearchScope {
+import java.util.Collection;
+
+public abstract class LibraryScopeBase extends GlobalSearchScope implements RootBoundSearchScope {
   private final Object2IntMap<VirtualFile> myEntries;
   protected final ProjectFileIndex myIndex;
 
@@ -33,6 +36,11 @@ public abstract class LibraryScopeBase extends GlobalSearchScope {
   @Override
   public boolean contains(@NotNull VirtualFile file) {
     return myEntries.containsKey(getFileRoot(file));
+  }
+
+  @Override
+  public @NotNull Collection<@NotNull VirtualFile> getBoundRoots() {
+    return myEntries.keySet();
   }
 
   protected @Nullable VirtualFile getFileRoot(@NotNull VirtualFile file) {

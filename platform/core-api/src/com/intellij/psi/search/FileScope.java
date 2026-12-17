@@ -18,7 +18,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Objects;
 
-final class FileScope extends GlobalSearchScope implements VirtualFileEnumeration {
+final class FileScope extends GlobalSearchScope implements VirtualFileEnumeration, RootBoundSearchScope {
   private final VirtualFile myVirtualFile; // files can be out of project roots
   private final @Nullable @Nls String myDisplayName;
   private final Module myModule;
@@ -39,6 +39,11 @@ final class FileScope extends GlobalSearchScope implements VirtualFileEnumeratio
   @Override
   public boolean contains(@NotNull VirtualFile file) {
     return Comparing.equal(myVirtualFile, file);
+  }
+
+  @Override
+  public @NotNull Collection<@NotNull VirtualFile> getBoundRoots() {
+    return myVirtualFile == null ? Collections.emptyList() : Collections.singletonList(myVirtualFile);
   }
 
   @Override

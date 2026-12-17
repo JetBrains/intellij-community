@@ -17,6 +17,7 @@ import com.intellij.openapi.roots.impl.ModuleOrderEnumerator;
 import com.intellij.openapi.roots.libraries.Library;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.search.RootBoundSearchScope;
 import com.intellij.util.containers.CollectionFactory;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -32,7 +33,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public final class LibraryRuntimeClasspathScope extends GlobalSearchScope {
+public final class LibraryRuntimeClasspathScope extends GlobalSearchScope implements RootBoundSearchScope {
   private final ProjectFileIndex myIndex;
   private final Object2IntMap<VirtualFile> myEntries = new Object2IntOpenHashMap<>();
 
@@ -127,6 +128,11 @@ public final class LibraryRuntimeClasspathScope extends GlobalSearchScope {
   @Override
   public boolean contains(@NotNull VirtualFile file) {
     return myEntries.containsKey(getFileRoot(file));
+  }
+
+  @Override
+  public @NotNull Collection<@NotNull VirtualFile> getBoundRoots() {
+    return myEntries.keySet();
   }
 
   private @Nullable VirtualFile getFileRoot(@NotNull VirtualFile file) {

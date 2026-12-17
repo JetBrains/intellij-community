@@ -32,6 +32,7 @@ import com.intellij.projectModel.ModuleDependenciesGraph;
 import com.intellij.projectModel.ModuleDependenciesGraphService;
 import com.intellij.psi.search.DelegatingGlobalSearchScope;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.search.NarrowingSearchScope;
 import com.intellij.util.ConcurrencyUtil;
 import com.intellij.util.containers.ConcurrentFactoryMap;
 import com.intellij.util.containers.ContainerUtil;
@@ -218,17 +219,7 @@ public final class LibraryScopeCache {
     GlobalSearchScope allCandidates = uniquesList.isEmpty() ? myLibrariesOnlyScope : getScopeForLibraryUsedIn(uniquesList);
     if (libraryScope != null) {
       // prefer current library
-      return new DelegatingGlobalSearchScope(allCandidates, libraryScope) {
-        @Override
-        public int compare(@NotNull VirtualFile file1, @NotNull VirtualFile file2) {
-          boolean c1 = libraryScope.contains(file1);
-          boolean c2 = libraryScope.contains(file2);
-          if (c1 && !c2) return 1;
-          if (c2 && !c1) return -1;
-
-          return super.compare(file1, file2);
-        }
-      };
+      return new PreferredLibraryScope(allCandidates, libraryScope);
     }
     return allCandidates;
   }
@@ -291,6 +282,31 @@ public final class LibraryScopeCache {
     }
 
     return GlobalSearchScope.union(united.toArray(GlobalSearchScope.EMPTY_ARRAY));
+  }
+
+  /** The files of the candidates, with the files of one library first. */
+  private static final class PreferredLibraryScope extends DelegatingGlobalSearchScope implements NarrowingSearchScope {
+    private final GlobalSearchScope myLibraryScope;
+
+    private PreferredLibraryScope(@NotNull GlobalSearchScope allCandidates, @NotNull GlobalSearchScope libraryScope) {
+      super(allCandidates, libraryScope);
+      myLibraryScope = libraryScope;
+    }
+
+    @Override
+    public @NotNull GlobalSearchScope getNarrowedScope() {
+      return myBaseScope;
+    }
+
+    @Override
+    public int compare(@NotNull VirtualFile file1, @NotNull VirtualFile file2) {
+      boolean c1 = myLibraryScope.contains(file1);
+      boolean c2 = myLibraryScope.contains(file2);
+      if (c1 && !c2) return 1;
+      if (c2 && !c1) return -1;
+
+      return super.compare(file1, file2);
+    }
   }
 
   private static final class LibrariesOnlyScope extends DelegatingGlobalSearchScope {

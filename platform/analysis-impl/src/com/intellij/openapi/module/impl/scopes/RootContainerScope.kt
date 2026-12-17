@@ -17,6 +17,7 @@ import com.intellij.psi.search.CodeInsightContextFileInfo
 import com.intellij.psi.search.CodeInsightContextInfo
 import com.intellij.psi.search.DoesNotContainFileInfo
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.search.RootBoundSearchScope
 import com.intellij.psi.search.UnionCapableScope
 import com.intellij.psi.search.createContainingContextFileInfo
 import com.intellij.util.containers.SmartHashSet
@@ -32,7 +33,10 @@ abstract class RootContainerScope internal constructor(
 ) : GlobalSearchScope(project),
     CodeInsightContextAwareSearchScope,
     ActualCodeInsightContextInfo,
-    UnionCapableScope {
+    UnionCapableScope,
+    RootBoundSearchScope {
+
+  override fun getBoundRoots(): Collection<VirtualFile> = rootContainer.getRoots()
 
   protected val myProjectFileIndex: ProjectFileIndex = ProjectRootManager.getInstance(project).getFileIndex()
 

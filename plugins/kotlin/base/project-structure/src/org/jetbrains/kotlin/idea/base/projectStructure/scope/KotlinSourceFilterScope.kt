@@ -6,6 +6,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.search.DelegatingGlobalSearchScope
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.search.NarrowingSearchScope
 import org.jetbrains.kotlin.idea.base.projectStructure.RootKindFilter
 import org.jetbrains.kotlin.idea.base.projectStructure.RootKindMatcher
 
@@ -14,8 +15,10 @@ class KotlinSourceFilterScope private constructor(
     delegate: GlobalSearchScope,
     private val project: Project,
     private val filter: RootKindFilter
-) : DelegatingGlobalSearchScope(delegate) {
+) : DelegatingGlobalSearchScope(delegate), NarrowingSearchScope {
     override fun getProject() = project
+
+    override fun getNarrowedScope(): GlobalSearchScope = myBaseScope
 
     override fun contains(file: VirtualFile): Boolean {
         if (!super.contains(file)) {
