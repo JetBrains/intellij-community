@@ -2227,6 +2227,12 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     return myLayout.getEditorMouseAreaByOffset(offset);
   }
 
+  boolean isInTextPadding(int x) {
+    if (getBorder() == null) return false;
+    int distanceFromText = isMirrored() ? x : getWidth() - 1 - x;
+    return distanceFromText >= 0 && distanceFromText < getInsets().right;
+  }
+
   @Override
   public int getLineNumberAreaOffset() {
     return myLayout.getLineNumberAreaOffset();

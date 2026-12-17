@@ -72,7 +72,8 @@ internal val LIVE_PREVIEW_GRAY_FENCE_KEYS: Set<TextAttributesKey> =
  * Hides line numbers, indent guides, the right margin and the line between the gutter and the text while live preview is on.
  * While live preview is on, hides the gutter icon of an alert title.
  * Adds a padding of two times the font size above the first line while live preview is on, except in a diff.
- * Adds a padding of 0.5 font sizes between the gutter and the text while live preview is on, except in a diff.
+ * Adds 0.75 font sizes of padding between the gutter markers and the text, except in a diff.
+ * The gutter paints the caret row through this padding.
  * A change of the font size updates the paddings.
  * Keeps the caret out of the virtual space after the end of a line while live preview is on.
  * Restores the font of the global scheme and the saved settings from before live preview when live preview turns off.
@@ -85,7 +86,7 @@ internal val LIVE_PREVIEW_GRAY_FENCE_KEYS: Set<TextAttributesKey> =
  * While live preview is on, the markers and the language of a code fence are gray and plain, so the header of the block stays quiet.
  * The gray is the color of a line comment.
  * While live preview is on, the text takes a centered column of 55 font sizes, or the full width of a narrower editor.
- * The column is centered in the full editor width, so the gutter and the left padding are parts of the left margin.
+ * The column is centered in the full editor width, so the gutter is a part of the left margin.
  */
 internal class MarkdownLivePreviewEditorAppearance private constructor(
   private val editor: EditorEx,
@@ -107,6 +108,9 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
 
   /** The content border before live preview. */
   private var preLivePreviewContentBorder: Border? = null
+
+  /** The gutter border before live preview. */
+  private var preLivePreviewGutterBorder: Border? = null
 
   /** A setting before live preview. A null [override] means that the setting had no override. */
   private class SavedSetting(
@@ -147,7 +151,7 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     })
     editor.addPropertyChangeListener({ event ->
       if (event.propertyName == EditorEx.PROP_FONT_SIZE_2D && preLivePreviewSettings != null) {
-        applyContentPadding()
+        applyPaddings()
         centerText()
       }
     }, this)
@@ -165,13 +169,15 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
       }
       preLivePreviewGutterBackground = editor.gutterComponentEx.isPaintBackground
       preLivePreviewContentBorder = editor.contentComponent.border
+      preLivePreviewGutterBorder = editor.gutterComponentEx.border
     }
     applyFont()
     if (editor is EditorImpl) editor.putUserData(ChangeEditorFontSizeStrategy.KEY, fontSizeStrategy)
+    // The gutter padding is a part of the gutter width that centering reads.
+    applyPaddings()
     centerText()
     applyFenceAttributes()
     if (editor.editorKind != EditorKind.DIFF) editor.gutterComponentEx.isPaintBackground = false
-    applyContentPadding()
     (editor as? EditorImpl)?.addHighlightingPredicate(ALERT_GUTTER_ICON_FILTER_KEY, ALERT_GUTTER_ICON_FILTER)
     settings.isLineNumbersShown = false
     settings.isIndentGuidesShown = false
@@ -198,7 +204,8 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
         if (override == null) settingsState.clearOverriding(setting.property) else setting.property.set(settingsState, override)
       }
       editor.gutterComponentEx.isPaintBackground = preLivePreviewGutterBackground
-      setContentBorder(preLivePreviewContentBorder)
+      editor.contentComponent.border = preLivePreviewContentBorder
+      editor.gutterComponentEx.border = preLivePreviewGutterBorder
       (editor as? EditorImpl)?.removeHighlightingPredicate(ALERT_GUTTER_ICON_FILTER_KEY)
     }
   }
@@ -296,24 +303,19 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
 
   private fun zoomPoint(): Point? = if (GraphicsEnvironment.isHeadless()) null else editor.scrollPane.viewport.mousePosition
 
-  private fun applyContentPadding() {
+  /** Adds padding above the first line and between the gutter markers and the text. */
+  private fun applyPaddings() {
     if (editor.editorKind == EditorKind.DIFF) return
-    val top = (editor.colorsScheme.editorFontSize2D * TOP_PADDING_HEIGHT_EM).roundToInt()
-    val border = BorderFactory.createEmptyBorder(top, leftPadding(), 0, 0)
-    setContentBorder(JBUI.Borders.merge(preLivePreviewContentBorder, border, false))
+    val fontSize = editor.colorsScheme.editorFontSize2D
+    val topPadding = (fontSize * TOP_PADDING_HEIGHT_EM).roundToInt()
+    val gutterPadding = (fontSize * GUTTER_PADDING_WIDTH_EM).roundToInt()
+    val contentBorder = BorderFactory.createEmptyBorder(topPadding, 0, 0, 0)
+    val gutterBorder = BorderFactory.createEmptyBorder(0, 0, 0, gutterPadding)
+    editor.contentComponent.border = JBUI.Borders.merge(preLivePreviewContentBorder, contentBorder, false)
+    editor.gutterComponentEx.border = JBUI.Borders.merge(preLivePreviewGutterBorder, gutterBorder, false)
   }
 
-  /** Returns the width of the padding between the gutter and the text. A diff has no padding. */
-  private fun leftPadding(): Int =
-    if (editor.editorKind == EditorKind.DIFF) 0 else (editor.colorsScheme.editorFontSize2D * LEFT_PADDING_WIDTH_EM).roundToInt()
-
-  private fun setContentBorder(border: Border?) {
-    editor.contentComponent.border = border
-    // The soft wraps read the text width only when the visible area changes, and a new border keeps the visible area.
-    (editor.softWrapModel as? SoftWrapModelImpl)?.applianceManager?.updateAvailableArea()
-  }
-
-  /** Gives the same margin to both sides of the text column. The left margin includes the base gutter and the left padding. */
+  /** Gives the same margin to both sides of the text column. The left margin includes the base gutter. */
   private fun centerText() {
     if (editor.isDisposed || preLivePreviewSettings == null) return
     val scrollPane = editor.scrollPane
@@ -327,7 +329,7 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
       setTextColumnMargins(0, 0)
     }
     else {
-      setTextColumnMargins(maxOf(0, margin - baseGutterWidth - leftPadding()), margin)
+      setTextColumnMargins(maxOf(0, margin - baseGutterWidth), margin)
     }
   }
 
@@ -340,7 +342,7 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     private val KEY = Key.create<MarkdownLivePreviewEditorAppearance>("markdown.live.preview.appearance")
 
     private const val TOP_PADDING_HEIGHT_EM = 2f
-    private const val LEFT_PADDING_WIDTH_EM = 0.5f
+    private const val GUTTER_PADDING_WIDTH_EM = 0.75f
     private const val TEXT_COLUMN_WIDTH_EM = 55
 
     private val ALERT_GUTTER_ICON_FILTER_KEY = Key.create<EditorHighlightingPredicate>("markdown.live.preview.alert.gutter.icon.filter")

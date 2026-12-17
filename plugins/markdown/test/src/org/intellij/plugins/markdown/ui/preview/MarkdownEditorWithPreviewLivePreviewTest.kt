@@ -68,6 +68,7 @@ import org.intellij.plugins.markdown.settings.MarkdownSettings
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -379,15 +380,20 @@ class MarkdownEditorWithPreviewLivePreviewTest {
     withContext(Dispatchers.EDT) {
       val editorWithPreview = createEditor()
       val contentComponent = editorWithPreview.editor.contentComponent
+      val gutter = (editorWithPreview.editor as EditorEx).gutterComponentEx
+      val originalBorder = JBUI.Borders.emptyRight(3)
+      gutter.border = originalBorder
+      val originalPadding = gutter.insets.right
 
       editorWithPreview.setLivePreviewLayout()
       editorWithPreview.waitForFont(StartupUiUtil.labelFont.fontName)
-      val paddings = Insets(editorWithPreview.topPadding(), editorWithPreview.leftPadding(), 0, 0)
-      assertEquals(paddings, contentComponent.insets, "Live preview must add the top padding and the left padding")
+      assertEquals(Insets(editorWithPreview.topPadding(), 0, 0, 0), contentComponent.insets, "Live preview must add the top padding")
+      assertEquals(originalPadding + editorWithPreview.gutterPadding(), gutter.insets.right, "Live preview must add the gutter padding")
 
       editorWithPreview.setLayout(Layout.SHOW_EDITOR)
       editorWithPreview.waitForFont(EditorColorsManager.getInstance().globalScheme.editorFontName)
-      assertEquals(Insets(0, 0, 0, 0), contentComponent.insets, "Editor Only must remove the paddings")
+      assertEquals(Insets(0, 0, 0, 0), contentComponent.insets, "Editor Only must remove the top padding")
+      assertSame(originalBorder, gutter.border, "Editor Only must restore the gutter border")
     }
   }
 
@@ -398,7 +404,8 @@ class MarkdownEditorWithPreviewLivePreviewTest {
       editorWithPreview.setLivePreviewLayout()
       editorWithPreview.waitForFont(StartupUiUtil.labelFont.fontName)
       val oldPadding = editorWithPreview.editor.contentComponent.insets.top
-      val oldLeftPadding = editorWithPreview.editor.contentComponent.insets.left
+      val gutter = (editorWithPreview.editor as EditorEx).gutterComponentEx
+      val oldGutterPadding = gutter.insets.right
 
       val previewFontSize = changePreviewFontSize()
       editorWithPreview.waitForFontSize(UISettingsUtils.getInstance().scaleFontSize(previewFontSize.toFloat()))
@@ -406,9 +413,9 @@ class MarkdownEditorWithPreviewLivePreviewTest {
       val newPadding = editorWithPreview.editor.contentComponent.insets.top
       assertEquals(editorWithPreview.topPadding(), newPadding, "A font size change must update the top padding")
       assertTrue(newPadding > oldPadding, "A larger font size must make the top padding larger")
-      val newLeftPadding = editorWithPreview.editor.contentComponent.insets.left
-      assertEquals(editorWithPreview.leftPadding(), newLeftPadding, "A font size change must update the left padding")
-      assertTrue(newLeftPadding > oldLeftPadding, "A larger font size must make the left padding larger")
+      val newGutterPadding = gutter.insets.right
+      assertEquals(editorWithPreview.gutterPadding(), newGutterPadding, "A font size change must update the gutter padding")
+      assertTrue(newGutterPadding > oldGutterPadding, "A larger font size must make the gutter padding larger")
     }
   }
 
@@ -430,10 +437,9 @@ class MarkdownEditorWithPreviewLivePreviewTest {
       editor.layOutScrollPane(textWidth + 400)
       val right = editor.extraViewportRightInset()
       assertTrue(right > 0, "A wide editor must reserve the width on the right of the text column")
-      val leftPadding = editorWithPreview.leftPadding()
-      assertEquals(right, gutter.preferredSize.width + leftPadding, "The gutter and the left padding must be as wide as the right margin")
-      val visibleWidth = editor.scrollingModel.visibleArea.width - leftPadding
-      assertTrue(visibleWidth - textWidth in 0..1, "The text area must be 55 font sizes wide ($visibleWidth and $textWidth)")
+      assertEquals(right, gutter.preferredSize.width, "The gutter must be as wide as the right margin")
+      val visibleWidth = editor.scrollingModel.visibleArea.width
+      assertTrue(visibleWidth - textWidth in 0..1, "The visible area must be 55 font sizes wide ($visibleWidth and $textWidth)")
 
       editorWithPreview.setLayout(Layout.SHOW_EDITOR)
       editorWithPreview.waitForFont(EditorColorsManager.getInstance().globalScheme.editorFontName)
@@ -758,7 +764,7 @@ class MarkdownEditorWithPreviewLivePreviewTest {
 
   private fun MarkdownEditorWithPreview.topPadding(): Int = (editor.colorsScheme.editorFontSize2D * 2).roundToInt()
 
-  private fun MarkdownEditorWithPreview.leftPadding(): Int = (editor.colorsScheme.editorFontSize2D * 0.5f).roundToInt()
+  private fun MarkdownEditorWithPreview.gutterPadding(): Int = (editor.colorsScheme.editorFontSize2D * 0.75f).roundToInt()
 
   private fun MarkdownEditorWithPreview.waitForSoftWraps(enabled: Boolean) {
     waitFor({ "The editor soft wraps are ${editor.settings.isUseSoftWraps} instead of $enabled" }) {

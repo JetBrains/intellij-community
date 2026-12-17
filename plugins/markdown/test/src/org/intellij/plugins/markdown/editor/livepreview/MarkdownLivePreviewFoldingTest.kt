@@ -1685,7 +1685,7 @@ class MarkdownLivePreviewFoldingTest {
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     MarkdownLivePreviewReconciler.getExisting(myFixture.editor)!!.reconcileNow()
     assertEquals(1, tablePictures().size)
-    assertEquals(myFixture.editor.contentComponent.insets.left, myFixture.editor.offsetToXY(table.length + 1).x)
+    assertEquals(0, myFixture.editor.offsetToXY(table.length + 1).x)
   }
 
   @Test
@@ -1937,12 +1937,8 @@ class MarkdownLivePreviewFoldingTest {
     assertEquals(1, tablePictures().size)
   }
 
-  /** Gives the text a width of [columns] columns. The content insets are not a part of this width. */
   private fun showTablePictures(columns: Int = 80) {
-    val editor = myFixture.editor
-    val insets = editor.contentComponent.insets
-    val width = columns * EditorUtil.getSpaceWidth(Font.PLAIN, editor) + insets.left + insets.right
-    EditorTestUtil.setEditorVisibleSizeInPixels(editor, width, 12 * editor.lineHeight)
+    EditorTestUtil.setEditorVisibleSize(myFixture.editor, columns, 12)
     MarkdownLivePreviewReconciler.getExisting(myFixture.editor)!!.reconcileNow()
     PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
   }

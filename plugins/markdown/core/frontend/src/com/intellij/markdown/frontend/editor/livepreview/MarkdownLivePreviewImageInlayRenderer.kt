@@ -152,11 +152,9 @@ class MarkdownLivePreviewImageInlayRenderer(
   /**
    * The drawn size: the intrinsic size, shrunk to the visible width and the maximum height. Null while the size is unknown.
    * A placeholder takes the visible width and a fixed height.
-   * The visible width has no part of the content insets.
    */
   private fun getDimension(): Dimension? {
-    val contentInsets = editor.contentComponent.insets
-    val visibleWidth = editor.scrollingModel.visibleArea.width - contentInsets.left - contentInsets.right - 2 * getHorizontalInset()
+    val visibleWidth = editor.scrollingModel.visibleArea.width - 2 * getHorizontalInset()
     if (inlayText != null) return Dimension(max(1, visibleWidth), PLACEHOLDER_HEIGHT_IN_LINES * editor.lineHeight)
     if (!editor.isProjectTrusted()) return null
     val size = inlaySize ?: return null

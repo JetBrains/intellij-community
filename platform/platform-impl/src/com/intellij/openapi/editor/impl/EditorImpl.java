@@ -3250,6 +3250,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
   }
 
   private boolean isInsideGutterWhitespaceArea(@NotNull MouseEvent e) {
+    if (e.getSource() == myGutterComponent && myGutterComponent.isInTextPadding(e.getX())) return true;
     EditorMouseEventArea area = getMouseEventArea(e);
     return area == EditorMouseEventArea.FOLDING_OUTLINE_AREA &&
            myGutterComponent.convertX(e.getX()) > myGutterComponent.getWhitespaceSeparatorOffset();

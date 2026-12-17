@@ -63,6 +63,8 @@ import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junitpioneer.jupiter.Issue;
 
 import javax.swing.BorderFactory;
@@ -609,6 +611,26 @@ public class EditorImplTest {
       assertEquals(1, highlighters.length);
       assertEquals(7, highlighters[0].getStartOffset());
       assertEquals(8, highlighters[0].getEndOffset());
+    });
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  public void testClickInGutterPaddingMovesCaretToLineStart(boolean mirrored) {
+    myFixture.runTest(() -> {
+      myFixture.initText("abc<caret>\ndef");
+      var editor = (EditorEx)myFixture.getEditor();
+      editor.setVerticalScrollbarOrientation(mirrored ? EditorEx.VERTICAL_SCROLLBAR_LEFT : EditorEx.VERTICAL_SCROLLBAR_RIGHT);
+      var gutter = editor.getGutterComponentEx();
+      gutter.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 12));
+      gutter.setSize(gutter.getPreferredSize());
+      int x = mirrored ? 6 : gutter.getWidth() - 6;
+      int y = editor.visualLineToY(1) + editor.getLineHeight() / 2;
+      gutter.dispatchEvent(new MouseEvent(gutter, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                                          InputEvent.BUTTON1_DOWN_MASK, x, y, 1, false, MouseEvent.BUTTON1));
+      gutter.dispatchEvent(new MouseEvent(gutter, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(),
+                                          0, x, y, 1, false, MouseEvent.BUTTON1));
+      myFixture.checkResultByText("abc\n<caret>def");
     });
   }
 
