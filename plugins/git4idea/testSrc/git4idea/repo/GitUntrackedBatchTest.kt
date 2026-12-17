@@ -18,6 +18,40 @@ internal class GitUntrackedBatchTest {
   private val context = gitPlatformContextFixture()
 
   @Test
+  fun `check conflicts between the two reads with the case sensitivity of the root`(): Unit = with(context.get()) {
+    val child = VcsUtil.getFilePath(projectNioRoot.resolve("build/file.txt"), false)
+    val sibling = VcsUtil.getFilePath(projectNioRoot.resolve("Build/other.txt"), false)
+    val directory = VcsUtil.getFilePath(projectNioRoot.resolve("Build"), true)
+    val requested = listOf(child, sibling)
+    val conflict = GitUntrackedRefresh(untracked = setOf(child), ignored = setOf(directory))
+    assertThat(conflict.isConsistentWith(requested, caseSensitive = false)).isFalse()
+    assertThat(conflict.isConsistentWith(requested, caseSensitive = true)).isTrue()
+
+    val ignoredOnly = GitUntrackedRefresh(ignored = setOf(directory))
+    assertThat(ignoredOnly.isConsistentWith(listOf(child), caseSensitive = false)).isTrue()
+    assertThat(ignoredOnly.isConsistentWith(listOf(child), caseSensitive = true)).isFalse()
+  }
+
+  @Test
+  fun `preserve an ignored ancestor above the common directory of every requested file`(): Unit = with(context.get()) {
+    val repo = initRepositoryWithRefFormat(usingReftable = false)
+    projectNioRoot.resolve(".gitignore").writeText("build/\n.*\n")
+    val build = projectNioRoot.resolve("build")
+    val nested = Files.createDirectories(build.resolve("deep"))
+    val files = (1..100).map { nested.resolve("file-$it-" + "a".repeat(80)) }
+    val paths = files.map { VcsUtil.getFilePath(it, false) }
+    fun checkBatch() {
+      val result = checkNotNull(readUntrackedBatch(repo, paths, withIgnored = true))
+      assertThat(result.untracked).isEmpty()
+      assertThat(result.ignored).containsExactly(VcsUtil.getFilePath(build, true))
+    }
+    files.first().writeText("ignored")
+    checkBatch()
+    Files.delete(files.first())
+    checkBatch()
+  }
+
+  @Test
   fun `publish the first and last file together after multiple batches`(): Unit = timeoutRunBlocking {
     with(context.get()) {
       val repo = initRepositoryWithRefFormat(usingReftable = false)

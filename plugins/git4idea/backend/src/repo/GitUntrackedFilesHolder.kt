@@ -463,10 +463,25 @@ private sealed interface DirtyScope {
 internal data class GitUntrackedRefresh(
   val untracked: Set<FilePath> = emptySet(),
   val ignored: Set<FilePath> = emptySet(),
-)
+) {
+  // A file can turn into a directory or change its ignore state between the two commands.
+  internal fun isConsistentWith(files: List<FilePath>, caseSensitive: Boolean): Boolean {
+    val requested = RecursiveFilePathSet(caseSensitive).apply { addAll(files) }
+    val excluded = RecursiveFilePathSet(caseSensitive).apply { addAll(ignored) }
+    if (untracked.any { it.isDirectory || !requested.containsExplicitly(it) || excluded.hasAncestor(it) }) return false
+    return ignored.all { path ->
+      if (path.isDirectory) {
+        val prefix = path.path.trimEnd('/') + "/"
+        files.any { it.path.startsWith(prefix, ignoreCase = !caseSensitive) }
+      }
+      else requested.containsExplicitly(path)
+    }
+  }
+}
 
 private data class UpdatedValue<T>(val old: T, val new: T)
 
+private const val ROOT_ANCHOR = ".git"
 private const val MAX_BATCH_FILES = 1024
 private const val MAX_BATCHES = 4
 private const val UNIX_PATH_BYTES = 32 * 1024 - 256
@@ -499,6 +514,10 @@ internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>
       handler.addParameters("--others", "--ignored", "--exclude-standard", "--directory", "-z")
       handler.endOptions()
       handler.addParameters(paths)
+      // Git can abort if an ignored ancestor is above the common pathspec prefix (build/ vs
+      // build/deep/). The reserved .git path keeps the prefix at the root without matching files.
+      val firstDirectory = paths.first().substringBefore('/') + "/"
+      if (paths.all { it.startsWith(firstDirectory) }) handler.addParameters(ROOT_ANCHOR)
       val output = git.runCommand(handler).getOutputOrThrow()
       for (path in output.splitToSequence(NUL)) {
         if (path.isNotEmpty()) ignored.add(GitContentRevision.createPath(root, path, path.endsWith("/")))
@@ -509,29 +528,19 @@ internal fun readUntrackedBatch(repository: GitRepository, files: List<FilePath>
     Logger.getInstance(GitUntrackedFilesHolder::class.java).debug("Retrying partial refresh with git status", e)
     return null
   }
-  // A file can turn into a directory or change its ignore state between the two commands.
-  val requested = files.toHashSet()
-  if (untracked.any { it.isDirectory || it !in requested }) return null
-  for (path in ignored) {
-    if (path.isDirectory) {
-      val prefix = path.path.trimEnd('/') + "/"
-      if (files.none { it.path.startsWith(prefix) } || untracked.any { it.path.startsWith(prefix) }) return null
-    }
-    else if (path !in requested || path in untracked) return null
-  }
-  return GitUntrackedRefresh(untracked, ignored)
+  return GitUntrackedRefresh(untracked, ignored).takeIf { it.isConsistentWith(files, root.isCaseSensitive) }
 }
 
 private fun untrackedBatches(root: VirtualFile, files: List<FilePath>): List<List<String>>? {
   // Reserve room for options and quotes. Bound the number of index reads per refresh.
   val useBytes = SystemInfo.isMac || SystemInfo.isLinux
-  val budget = if (useBytes) UNIX_PATH_BYTES else PORTABLE_PATH_CHARS
+  val budget = (if (useBytes) UNIX_PATH_BYTES else PORTABLE_PATH_CHARS) - ROOT_ANCHOR.length - 1
   val prefix = root.path.trimEnd('/') + "/"
   val result = mutableListOf<List<String>>()
   var batch = mutableListOf<String>()
   var size = 0
   for (file in files) {
-    if (file.isDirectory || !file.path.startsWith(prefix)) return null
+    if (file.isDirectory || !file.path.startsWith(prefix, ignoreCase = !root.isCaseSensitive)) return null
     val path = file.path.substring(prefix.length)
     if (path.isEmpty() || path.any { it in ":*?[\\\uFFFD" }) return null
     val cost = (if (useBytes) path.toByteArray().size else path.length) + 3
