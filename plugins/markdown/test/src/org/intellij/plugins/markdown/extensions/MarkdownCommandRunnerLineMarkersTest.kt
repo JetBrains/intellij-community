@@ -2,6 +2,7 @@
 package org.intellij.plugins.markdown.extensions
 
 // @spec plugins/sh/spec/markdown-code-block-run-configuration.spec.md
+// @spec plugins/sh/spec/markdown-code-block-line-run-configuration.spec.md
 
 import com.intellij.codeInsight.daemon.impl.LineMarkersPass.getDisplayedLineMarkers
 import com.intellij.icons.AllIcons

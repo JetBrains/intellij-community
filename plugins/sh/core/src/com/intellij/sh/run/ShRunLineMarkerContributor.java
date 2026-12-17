@@ -16,13 +16,15 @@ import com.intellij.sh.ShBundle;
 import com.intellij.sh.psi.ShFile;
 import com.intellij.util.containers.ContainerUtil;
 import kotlin.jvm.functions.Function1;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.Icon;
 import java.util.List;
 
-final class ShRunLineMarkerContributor implements RunLineMarkerContributorBase, DumbAware {
+@ApiStatus.Internal
+public final class ShRunLineMarkerContributor implements RunLineMarkerContributorBase, DumbAware {
   @Override
   public @Nullable InfoBase getInfo(@NotNull PsiElement element) {
     if (element instanceof OuterLanguageElementImpl || !(element instanceof LeafElement leaf) || element.getTextRange().getStartOffset() != 0)

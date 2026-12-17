@@ -30,6 +30,15 @@ class ShSpecReferencesTest {
         communityRoot.resolve("platform/lang-impl/testSources/com/intellij/execution/impl"),
       ),
       sectionRequirements = mapOf(
+        "markdown-code-block-line-run-configuration.spec.md" to setOf(
+          "Summary",
+          "Scope",
+          "Current Behavior",
+          "Proposed Behavior",
+          "Association Rules",
+          "Run Configuration Lifecycle",
+          "Open Questions",
+        ),
         "air-chat-code-block-run-configuration.spec.md" to setOf(
           "Summary",
           "Scope",
