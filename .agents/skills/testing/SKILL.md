@@ -85,6 +85,34 @@ bt gives all arguments after `--` to Bazel without a change. Run `./community/to
 
 `bt build` exits 0 for a green build, 4 for `BUILD EMPTY`, 5 for a build failure, and 6 for an infrastructure failure.
 
+### Rust tests and clippy
+
+For Rust workspaces that Bazel builds, run tests and clippy with `bt.cmd` or `./bazel.cmd test` instead of `cargo test`
+or `cargo clippy`. Bazel reuses the remote cache and the local disk cache. `cargo test` bypasses the Bazel cache and
+compiles a separate `target/` directory in each `branch-deck` slot.
+
+Pass a Bazel label or subtree to `bt.cmd`. To filter a single Rust test case, prefer `--filter <rust::path>`. It works
+with Rust tests and disables sharding. Passing `-- --test_filter=<case>` to `bt.cmd` or `--test_filter=<case>` to
+`./bazel.cmd test` also works:
+
+```bash
+# Run all tests, clippy, and rustfmt targets of a Rust crate or workspace
+./community/tools/bt.cmd //plugins/air/native/shared/air-core/...
+
+# Run one Rust test target
+./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test
+
+# Filter a single Rust test case (preferred: disables sharding)
+./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test --filter proto::tests::the_derived_id_matches_the_vectors_of_the_contract
+
+# Alternate forms via Bazel --test_filter
+./community/tools/bt.cmd //plugins/air/native/shared/air-core:air-core-test -- --test_filter=proto::tests::the_derived_id_matches_the_vectors_of_the_contract
+./bazel.cmd test //plugins/air/native/shared/air-core:air-core-test --test_filter=proto::tests::the_derived_id_matches_the_vectors_of_the_contract
+```
+
+Use `cargo` only for tasks outside Bazel: `cargo fmt` to apply formatting, `manual` tests (such as Docker or sbx tests),
+benchmarks, `Cargo.lock` updates, and Windows cross-clippy.
+
 ### When bt refuses the module
 
 bt refuses a module whose tests do not run under Bazel yet, and a module without a test target. It exits with code 2 and prints the commands to run. Run the first command. For a module whose tests do not run under Bazel, it is the `tests.cmd` command:

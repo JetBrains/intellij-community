@@ -39,6 +39,7 @@ The `branch-deck` skill is optional. The skill list of the agent names it, or `~
 ### After Code Changes
 
 - **Run the affected tests:** `{{TOOLS_DIR}}/bt.cmd --module <module> --filter <FQN>`, or `node --test <file>` for a `*.test.mjs` file. Always name the module and an FQN. When bt refuses the module, run the first command of the refusal. Neither runner needs a `bazel build` first, and a module rule can override the runner. Skip this when the plugin has no tests. See [TESTING](../.agents/skills/testing/SKILL.md).
+- **Rust workspaces built by Bazel:** run tests and clippy with `{{TOOLS_DIR}}/bt.cmd <label>` or `./bazel.cmd test <label>`, not `cargo test` or `cargo clippy`. Use `cargo` only for tasks outside Bazel (`cargo fmt`, `manual` tests, benchmarks, and `Cargo.lock`).
 - **Bazel compilation without tests:** run `./bazel.cmd build <target>` for the affected modules. Skip this when you changed only `.js`, `.mjs`, `.md`, `.txt`, or `.json` files.
 - After you change a `BUILD*`, `MODULE.bazel`, `WORKSPACE*` or `*.bzl` file, run `./bazel.cmd run //:format.check`. If it reports a diff, run `./bazel.cmd run //:format`, inspect the changes, and run the check again.
 <!-- IF_EDITION:ULTIMATE -->- After you change an `*.iml`, a `BUILD.bazel`, or a `.idea/` file, run `./build/jpsModelToBazel.cmd`.
