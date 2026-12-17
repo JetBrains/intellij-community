@@ -119,7 +119,11 @@ private fun parseContentModuleInfo(data: ByteArray, locationSource: String?): Co
  * Inside the build scripts use [BuildContext::getBundledPluginModules] instead. Otherwise, if it's called often, use [BundledPluginModulesResolver] instead to cache the results.
  */
 @ApiStatus.Internal
-fun computeBundledPluginModulesForProduct(productProperties: ProductProperties, outputProvider: ModuleOutputProvider): List<String> {
+fun computeBundledPluginModulesForProduct(productProperties: ProductProperties, outputProvider: ModuleOutputProvider,
+                                          descriptorFiles: PluginDescriptorFileCache = PluginDescriptorFileCache(outputProvider)): List<String> {
+  if (productProperties.loadAllBundledPluginsWithModularLoader) {
+    return filterBundledPluginsByProductMode(productProperties.productLayout.bundledPluginModules, productProperties, outputProvider, descriptorFiles)
+  }
   val rootModule = productProperties.rootModuleForModularLoader ?: return productProperties.productLayout.bundledPluginModules
   return loadRawProductModules(rootModule, outputProvider).bundledPluginMainModules.map { it.name }
 }
@@ -131,12 +135,13 @@ fun computeBundledPluginModulesForProduct(productProperties: ProductProperties, 
 class BundledPluginModulesResolver(private val outputProvider: ModuleOutputProvider) {
   private val bundledPluginModulesByProduct = ConcurrentHashMap<ProductProperties, List<String>>()
   private val embeddedFrontendByProduct = ConcurrentHashMap<ProductProperties, Optional<ProductProperties>>()
+  private val descriptorFiles = PluginDescriptorFileCache(outputProvider)
 
   /**
    * Returns the list of bundled plugins for [productProperties] and caches the result.
    */
   fun getBundledPluginModules(productProperties: ProductProperties): List<String> {
-    return bundledPluginModulesByProduct.computeIfAbsent(productProperties) { computeBundledPluginModulesForProduct(it, outputProvider) }
+    return bundledPluginModulesByProduct.computeIfAbsent(productProperties) { computeBundledPluginModulesForProduct(it, outputProvider, descriptorFiles) }
   }
 
   /**
