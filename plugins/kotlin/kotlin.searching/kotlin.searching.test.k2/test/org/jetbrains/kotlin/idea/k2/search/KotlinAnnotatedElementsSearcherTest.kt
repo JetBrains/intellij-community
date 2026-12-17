@@ -6,6 +6,7 @@ import com.intellij.openapi.application.readActionBlocking
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiClass
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.searches.AnnotatedElementsSearch
 import com.intellij.psi.stubs.StubUpdatingIndex
 import com.intellij.testFramework.IndexingTestUtil
@@ -29,6 +30,76 @@ import kotlin.time.Duration.Companion.minutes
 @TestApplication
 class KotlinAnnotatedElementsSearcherTest {
     private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
+
+    @Test
+    fun testApproximateSearchIncludesUnresolvedAnnotations(): Unit = timeoutRunBlocking {
+        checkApproximateSearch(byName = false, local = false)
+    }
+
+    @Test
+    fun testApproximateSearchByNameIncludesUnresolvedAnnotations(): Unit = timeoutRunBlocking {
+        checkApproximateSearch(byName = true, local = false)
+    }
+
+    @Test
+    fun testApproximateLocalSearchIncludesUnresolvedAnnotations(): Unit = timeoutRunBlocking {
+        checkApproximateSearch(byName = false, local = true)
+    }
+
+    @Test
+    fun testExactSearchRejectsAnnotationsWithSameShortName(): Unit = timeoutRunBlocking {
+        val project = fixture.project
+        fixture.addClass("package test; public @interface SearchAnnotation {}")
+        fixture.addClass("package other; public @interface SearchAnnotation {}")
+        val file = fixture.addFileToProject(
+            "test/SearchTarget.kt",
+            """
+                package test
+                import test.SearchAnnotation as Alias
+                @Alias class SearchTarget
+                @other.SearchAnnotation class OtherTarget
+            """.trimIndent()
+        )
+        IndexingTestUtil.suspendUntilIndexesAreReady(project)
+
+        val actual = readAction {
+            val parameters = AnnotatedElementsSearch.Parameters(
+                findPsiClass(project, "test.SearchAnnotation"),
+                GlobalSearchScope.fileScope(project, file.virtualFile),
+                false,
+                PsiClass::class.java
+            )
+            AnnotatedElementsSearch.searchElements(parameters).findAll().map { (it as PsiClass).name }
+        }
+        assertEquals(listOf("SearchTarget"), actual)
+    }
+
+    private suspend fun checkApproximateSearch(byName: Boolean, local: Boolean) {
+        val project = fixture.project
+        fixture.addClass("package test; public @interface SearchAnnotation {}")
+        val file = fixture.addFileToProject(
+            "test/SearchTarget.kt",
+            """
+                package test
+                import test.SearchAnnotation as Alias
+                import missing.SearchAnnotation as UnresolvedAlias
+                @Alias class SearchTarget
+                @UnresolvedAlias class UnresolvedTarget
+            """.trimIndent()
+        )
+        IndexingTestUtil.suspendUntilIndexesAreReady(project)
+
+        val actual = readAction {
+            val scope = if (local) LocalSearchScope(file) else GlobalSearchScope.fileScope(project, file.virtualFile)
+            val parameters = if (byName) {
+                AnnotatedElementsSearch.Parameters(project, "test.SearchAnnotation", scope, true, PsiClass::class.java)
+            } else {
+                AnnotatedElementsSearch.Parameters(findPsiClass(project, "test.SearchAnnotation"), scope, true, PsiClass::class.java)
+            }
+            AnnotatedElementsSearch.searchElements(parameters).findAll().map { (it as PsiClass).name }.sortedBy { it }
+        }
+        assertEquals(listOf("SearchTarget", "UnresolvedTarget"), actual)
+    }
 
     @Test
     fun testReindexesFileWhenAnnotationIndexPointsToClass(): Unit = timeoutRunBlocking(timeout = 1.minutes) {

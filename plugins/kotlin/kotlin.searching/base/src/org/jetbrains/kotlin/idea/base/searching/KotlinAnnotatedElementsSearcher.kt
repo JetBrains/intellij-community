@@ -112,11 +112,8 @@ class KotlinAnnotatedElementsSearcher : QueryExecutor<PsiModifierListOwner, Anno
         }
 
         val annClass = p.annotationClass
-        return if (annClass != null) {
-            processAnnotatedMembers(annClass, p.scope, consumer = handler)
-        } else {
-            processAnnotatedMembers(null, p.annotationName!!, p.project, p.scope, { true }, consumer = handler)
-        }
+        assert(annClass == null || annClass.isAnnotationType) { "Annotation type should be passed to annotated members search" }
+        return processAnnotatedMembers(annClass, p.annotationName, p.project, p.scope, { true }, p.isApproximate, handler)
     }
 
     companion object {
@@ -127,7 +124,7 @@ class KotlinAnnotatedElementsSearcher : QueryExecutor<PsiModifierListOwner, Anno
             consumer: (KtDeclaration, KtAnnotationUseSiteTarget?) -> Boolean
         ): Boolean {
             assert(annClass.isAnnotationType) { "Annotation type should be passed to annotated members search" }
-            return processAnnotatedMembers(annClass, null, null, useScope, preFilter, consumer)
+            return processAnnotatedMembers(annClass, null, null, useScope, preFilter, false, consumer)
         }
 
         private fun processAnnotatedMembers(
@@ -136,6 +133,7 @@ class KotlinAnnotatedElementsSearcher : QueryExecutor<PsiModifierListOwner, Anno
             explicitProject: Project?,
             useScope: SearchScope,
             preFilter: (KtAnnotationEntry) -> Boolean,
+            approximate: Boolean,
             consumer: (KtDeclaration, KtAnnotationUseSiteTarget?) -> Boolean
         ): Boolean {
             val candidates = ReadAction.nonBlocking(fun(): Collection<SmartPsiElementPointer<KtAnnotationEntry>> {
@@ -143,7 +141,7 @@ class KotlinAnnotatedElementsSearcher : QueryExecutor<PsiModifierListOwner, Anno
                 val project = explicitProject ?: annClass?.project ?: return emptyList()
                 val shortName = StringUtil.getShortName(annotationFQN)
                 // Resolve-free fast path is only available when the search was set up with a concrete PsiClass.
-                val psiBasedClassResolver = annClass?.let { PsiBasedClassResolver.getInstance(it) }
+                val psiBasedClassResolver = if (approximate) null else annClass?.let { PsiBasedClassResolver.getInstance(it) }
 
                 val annotations = if (useScope is GlobalSearchScope) {
                     val scope = KotlinSourceFilterScope.everything(useScope, project)
@@ -156,6 +154,7 @@ class KotlinAnnotatedElementsSearcher : QueryExecutor<PsiModifierListOwner, Anno
                 for (elt in annotations) {
                     fun acceptCandidateAnnotation(): Boolean {
                         if (!preFilter(elt)) return false
+                        if (approximate) return true
                         val psiBasedResolveResult = psiBasedClassResolver?.let { resolver ->
                             elt.calleeExpression?.constructorReferenceExpression?.let { ref ->
                                 resolver.canBeTargetReference(ref)
