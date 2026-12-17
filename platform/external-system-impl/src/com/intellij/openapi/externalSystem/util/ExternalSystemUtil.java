@@ -510,7 +510,8 @@ public final class ExternalSystemUtil {
         }
         return;
       }
-      if (error instanceof ExternalSystemPartialResolutionException) {
+      if (error instanceof ExternalSystemPartialResolutionException partialError &&
+          partialError.getPartialProjectData() != null) {
         // The resolve failed but produced partial project data.
         importProjectData(project, importSpec, externalSystemId, externalProjectPath);
       }

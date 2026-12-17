@@ -11,16 +11,23 @@ import com.intellij.openapi.externalSystem.util.ExternalSystemTelemetryUtil
 import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.diagnostic.telemetry.helpers.use
+import com.intellij.platform.workspace.jps.entities.ModuleEntity
+import com.intellij.platform.workspace.jps.entities.exModuleOptions
+import com.intellij.platform.workspace.storage.EntitySource
+import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.ImmutableEntityStorage
 import com.intellij.platform.workspace.storage.MutableEntityStorage
+import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.toBuilder
 import com.intellij.util.application
 import io.opentelemetry.api.trace.Tracer
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.gradle.issue.GradleIssueFailure
+import org.jetbrains.plugins.gradle.service.execution.GradleExecutionReporterImpl
 import org.jetbrains.plugins.gradle.service.modelAction.GradleModelFetchActionListener
 import org.jetbrains.plugins.gradle.service.project.ProjectResolverContext
+import org.jetbrains.plugins.gradle.service.syncAction.GradleEntitySource
 import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncContributor
 import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncExtension
 import org.jetbrains.plugins.gradle.service.syncAction.GradleSyncListener
@@ -132,6 +139,10 @@ private class GradleSyncActionRunner {
           }
         }
       }
+      if (shouldSkipEmptyFailedModelUpdate(context, phase, storage)) {
+        cleanupStaticEntitiesIfSyncedModulesExist(context, phase)
+        return@use
+      }
       updateWorkspaceModel(context, phase) { projectBuilder ->
         val syncBuilder = storage.toBuilder()
         GradleSyncExtension.EP_NAME.forEachExtensionSafeOrdered { extension ->
@@ -142,6 +153,52 @@ private class GradleSyncActionRunner {
         extension.updateBridgeModel(context, phase)
       }
       SYNC_LISTENER.onSyncPhaseCompleted(context, phase)
+    }
+  }
+
+  private fun shouldSkipEmptyFailedModelUpdate(
+    context: ProjectResolverContext,
+    phase: GradleSyncPhase,
+    storage: ImmutableEntityStorage,
+  ): Boolean {
+    if (phase < GradleSyncPhase.PROJECT_MODEL_PHASE) return false
+    val reporter = context.reporter as? GradleExecutionReporterImpl ?: return false
+    if (!reporter.hasFailures()) return false
+    return storage.entities<ModuleEntity>().none()
+  }
+
+  private suspend fun cleanupStaticEntitiesIfSyncedModulesExist(
+    context: ProjectResolverContext,
+    phase: GradleSyncPhase,
+  ) {
+    val snapshot = context.project.workspaceModel.currentSnapshot
+    if (!hasStaticGradleEntities(context, snapshot) || !hasSyncedGradleModules(context, snapshot)) return
+    updateWorkspaceModel(context, phase) { projectBuilder ->
+      if (hasSyncedGradleModules(context, projectBuilder)) {
+        projectBuilder.replaceBySource({ isStaticGradleEntitySource(context, it) }, ImmutableEntityStorage.empty())
+      }
+    }
+  }
+
+  private fun isStaticGradleEntitySource(context: ProjectResolverContext, entitySource: EntitySource): Boolean {
+    return entitySource is GradleEntitySource &&
+           entitySource.projectPath == context.projectPath &&
+           entitySource.phase is GradleSyncPhase.Static
+  }
+
+  private fun hasStaticGradleEntities(context: ProjectResolverContext, storage: EntityStorage): Boolean {
+    return storage.entitiesBySource { isStaticGradleEntitySource(context, it) }.any()
+  }
+
+  private fun hasSyncedGradleModules(context: ProjectResolverContext, storage: EntityStorage): Boolean {
+    return storage.entities<ModuleEntity>().any { module ->
+      val source = module.entitySource
+      val isSyncedPhasedModule = source is GradleEntitySource &&
+                                 source.projectPath == context.projectPath &&
+                                 source.phase >= GradleSyncPhase.PROJECT_MODEL_PHASE
+      val isSyncedBridgeModule = module.exModuleOptions?.externalSystem == GradleConstants.SYSTEM_ID.id &&
+                                 module.exModuleOptions?.rootProjectPath == context.projectPath
+      isSyncedPhasedModule || isSyncedBridgeModule
     }
   }
 
