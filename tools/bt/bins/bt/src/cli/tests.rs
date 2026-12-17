@@ -58,7 +58,7 @@ fn payload() -> JsonPayload {
         ran_targets: 0,
         targets: Vec::new(),
         failures: vec![JsonFailure {
-            label: "//plugins/air/shared/core:ai-agent-core-tests_test".to_owned(),
+            label: "//plugins/sample/shared/core:ai-agent-core-tests_test".to_owned(),
             class_name: "AgentThreadIdentityTest".to_owned(),
             name: "resolvesWorktreeCwd".to_owned(),
             failure_type: None,
@@ -175,10 +175,10 @@ fn help_is_written_to_stdout() {
 #[test]
 fn an_unresolvable_selector_refuses_without_reaching_bazel() {
     let dir = tempfile::tempdir().expect("a temporary directory");
-    let answer = invoke(Some(dir.path()), &["plugins/air/no-such-dir"]);
+    let answer = invoke(Some(dir.path()), &["plugins/sample/no-such-dir"]);
     assert_eq!(answer.exit_code, exit::USAGE, "{answer:?}");
     assert_eq!(answer.stdout, "");
-    assert!(answer.stderr.contains("plugins/air/no-such-dir"), "{}", answer.stderr);
+    assert!(answer.stderr.contains("plugins/sample/no-such-dir"), "{}", answer.stderr);
 
     let class = invoke(Some(dir.path()), &["AgentThreadCliTest"]);
     assert_eq!(class.exit_code, exit::INFRA, "{class:?}");

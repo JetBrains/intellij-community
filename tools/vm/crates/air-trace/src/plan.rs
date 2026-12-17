@@ -24,10 +24,10 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use avl_affected::{air_area, air_areas};
+use avl_affected::air_areas;
+use avl_affected::catalog::{SuiteDocument, SuiteProfile};
 use avl_base::sync::lock;
 use avl_trace_tools::discover::{Bundle, Root, RootState, Scanner, Summary};
-use bt_core::catalog::{SuiteDocument, SuiteProfile};
 use bt_core::{OsRuntime, ResolutionInputs, Runtime};
 use catalog::{Catalog, lane_of, read_catalog};
 
@@ -330,6 +330,8 @@ pub(crate) struct Planner<'r> {
     scenario_rank: HashMap<ScenarioRef, usize>,
     /// Every class to run, with its lane.
     class_lanes: HashMap<String, String>,
+    /// Every class to run, with its fully qualified name, which the host run filters by.
+    class_fqns: HashMap<String, String>,
     /// Every repository path to join through `bt`, in the order given.
     paths: Vec<String>,
     /// Every class to resolve through `bt`, as its name and the input that named it, in the order given. The plan
@@ -360,6 +362,7 @@ impl<'r> Planner<'r> {
             result: PlanResult::default(),
             scenario_rank: HashMap::new(),
             class_lanes: HashMap::new(),
+            class_fqns: HashMap::new(),
             paths: Vec::new(),
             pending_classes: Vec::new(),
             changed: Vec::new(),
@@ -457,7 +460,7 @@ impl<'r> Planner<'r> {
             .unwrap_or(usize::MAX);
         self.scenario_rank.insert(reference.clone(), rank);
         self.result.scenarios.push(reference);
-        self.class_lanes.insert(owner.test_class_name.clone(), lane_of(owner).to_owned());
+        self.add_class(&owner.test_class_name, lane_of(owner), owner.test_class());
     }
 
     /// Plans every matched scenario and answers how many there were.
@@ -468,9 +471,10 @@ impl<'r> Planner<'r> {
         matches.len()
     }
 
-    /// Plans a class whose scenarios the catalog does not declare, which is an authored journey.
-    fn add_class(&mut self, class_name: &str, lane: &str) {
+    /// Plans a class by its simple name, with its lane and its fully qualified name.
+    fn add_class(&mut self, class_name: &str, lane: &str, fqn: &str) {
         self.class_lanes.insert(class_name.to_owned(), lane.to_owned());
+        self.class_fqns.insert(class_name.to_owned(), fqn.to_owned());
     }
 
     fn add_bundle(&mut self, bundle: PlannedBundle) {
@@ -491,7 +495,12 @@ impl<'r> Planner<'r> {
             return Ok(());
         }
         let loaded = self.catalog()?;
-        let affected = avl_affected::affected_suites(self.runtime, air_area(), &self.paths, avl_affected::Baseline::Upstream)?;
+        let affected = avl_affected::affected_suites(
+            self.runtime,
+            avl_affected::air_catalog(),
+            &self.paths,
+            avl_affected::Baseline::Upstream,
+        )?;
         let mut unmapped_paths = BTreeSet::new();
         for entry in &affected.unmapped {
             unmapped_paths.insert(entry.path.clone());
@@ -509,7 +518,7 @@ impl<'r> Planner<'r> {
                 anyhow::bail!(
                     "bt reached the suite {}, which the planner's read of {} does not hold",
                     reached.suite,
-                    air_area().catalog()?.flow_profile_dir
+                    avl_affected::air_catalog().flow_profile_dir()
                 );
             };
             for scenario in &owner.profiles {
@@ -528,11 +537,11 @@ impl<'r> Planner<'r> {
                 self.changed.push(normalized);
             }
         }
-        if bt_core::reached_by_module_only(&affected) {
+        if avl_affected::reached_by_module_only(&affected) {
             self.note(format!(
                 "every suite came from a {} endpoint, so the answer covers whole modules; a @flow tag on the file \
                  would narrow it",
-                bt_core::VIA_MODULE.trim_end_matches(':')
+                avl_affected::VIA_MODULE.trim_end_matches(':')
             ));
         }
         Ok(())

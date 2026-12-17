@@ -198,7 +198,8 @@ pub(crate) enum BenchVerb {
     /// com.intellij.openapi.extensions. and com.intellij.util.messages. A class without
     /// an owner in plugin-classes.txt is a platform class. A row holds a trigger frame, its loaders, their classes and
     /// EDT ms before the anchor, and the first load of its earliest loader. The loaders of each trigger follow the
-    /// table. A loader without a stack is in the row `(no activation stack)`.
+    /// table. A loader without a stack is in the row `(no activation stack)`. A loader counts when it has a class before
+    /// the anchor, and its classes and EDT ms are those before it. --top also limits the loaders of each trigger.
     ///
     /// The help of `bench` states the order of a class attribution.
     Triggers(TriggersArgs),
@@ -212,7 +213,7 @@ pub(crate) enum BenchVerb {
     /// the top instead, as for `triggers`, with the same skipped frames. The caller of a row is the most common frame
     /// of another owner below its entry frame. A frame keeps its class and method and drops its file and line. A row
     /// holds an entry frame, its classes before the anchor, its loaders and its first classes. A class of the plugin
-    /// log without a stack in the log is in the row `(no stack)`.
+    /// log without a stack in the log is in the row `(no stack)`. A class counts when the JVM loaded it before the anchor.
     ///
     /// The help of `bench` states the order of a class attribution.
     Causes(CausesArgs),
@@ -371,11 +372,19 @@ pub(crate) struct TriggersArgs {
     /// Keeps only the loaders of this plugin id. Repeat it for more plugins.
     #[arg(long = "plugin", value_name = "ID")]
     pub(crate) plugins: Vec<String>,
-    /// The anchor: a loader counts when it has a class before it, and its classes and EDT ms are those before it. The
-    /// default is the main anchor of the arm, as for `classes`. `quit` is the start of application.exit.
+    #[command(flatten)]
+    pub(crate) cut: ReportCut,
+}
+
+/// The anchor and the row limit of `bench triggers` and `bench causes`. The help of each verb says what counts before
+/// the anchor and what a row holds.
+#[derive(Clone, Debug, PartialEq, Eq, clap::Args)]
+pub(crate) struct ReportCut {
+    /// The anchor: the report counts the classes that the JVM loaded before it. The default is the main anchor of the
+    /// arm, as for `classes`. `quit` is the start of application.exit.
     #[arg(long, value_name = "ANCHOR", value_parser = clap::builder::PossibleValuesParser::new(CLASS_ANCHORS))]
     pub(crate) at: Option<String>,
-    /// The rows of the trigger table at most, and the loaders of each trigger at most.
+    /// The rows of the table at most.
     #[arg(long, value_name = "N", default_value_t = DEFAULT_TOP, value_parser = clap::value_parser!(u32).range(1..))]
     pub(crate) top: u32,
 }
@@ -391,13 +400,8 @@ pub(crate) struct CausesArgs {
     /// modules.
     #[arg(long = "module", value_name = "NAME")]
     pub(crate) modules: Vec<String>,
-    /// The anchor: a class counts when the JVM loaded it before the anchor. The default is the main anchor of the arm,
-    /// as for `classes`. `quit` is the start of application.exit.
-    #[arg(long, value_name = "ANCHOR", value_parser = clap::builder::PossibleValuesParser::new(CLASS_ANCHORS))]
-    pub(crate) at: Option<String>,
-    /// The rows of the entry table at most.
-    #[arg(long, value_name = "N", default_value_t = DEFAULT_TOP, value_parser = clap::value_parser!(u32).range(1..))]
-    pub(crate) top: u32,
+    #[command(flatten)]
+    pub(crate) cut: ReportCut,
     /// The session of the same arm without --class-causes whose classes the report attributes. The stacks slow a run
     /// down, so the run with the stacks can load other classes before the anchor than a normal run. With BASELINE the
     /// report takes the classes of the baseline run and only the stacks of the run of SESSION, and it counts the

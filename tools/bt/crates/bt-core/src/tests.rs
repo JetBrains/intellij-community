@@ -5,8 +5,7 @@ use crate::exit;
 use crate::fake::refusal;
 use crate::selector::Selector;
 
-/// The six codes are a published contract (the Air testing reference documents them and an agent's shell branches
-/// on them), so they are pinned by value rather than by name.
+/// The six codes are a published contract (an agent's shell branches on them), so they are pinned by value rather than by name.
 #[test]
 fn the_exit_code_vocabulary_is_pinned_by_value() {
     assert_eq!(
@@ -34,8 +33,7 @@ fn a_refusal_carries_a_code_and_bts_own_exit_code() {
 /// The details cross into another build of `serde_json` as text, so the text must be the value's own JSON.
 #[test]
 fn the_details_travel_as_json_text() {
-    let refused =
-        Refusal::new("no_affected_suite", exit::USAGE, "nothing").with_details(serde_json::json!({"flow": "flow-x", "lanes": ["ui"]}));
-    assert_eq!(refused.details_json_text(), Some(r#"{"flow":"flow-x","lanes":["ui"]}"#));
+    let refused = Refusal::new("unknown_lane", exit::USAGE, "nothing").with_details(serde_json::json!({"lane": "x", "lanes": ["fast"]}));
+    assert_eq!(refused.details_json_text(), Some(r#"{"lane":"x","lanes":["fast"]}"#));
     assert_eq!(Refusal::new("usage", exit::USAGE, "bare").details_json_text(), None);
 }

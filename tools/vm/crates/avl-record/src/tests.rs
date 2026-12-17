@@ -274,14 +274,15 @@ fn a_cancelled_run_finishes_the_bundle_too() {
     let mut lines = traces::file_lines(TRANSCRIPT)[..2].to_vec();
     lines[0] = h.rooted(&lines[0]);
     let (reader, mut writer) = io::pipe().unwrap();
-    writer.write_all(&lines.join(&b'\n')).unwrap();
-    writer.write_all(b"\n").unwrap();
     let acks = SharedBuffer::default();
     let (stop, stopped) = crossbeam_channel::bounded(1);
     let running = {
         let acks = acks.clone();
         thread::spawn(move || serve(options, reader, acks, stopped))
     };
+    // The recorder reads while the test writes: a pipe can hold less than the two lines.
+    writer.write_all(&lines.join(&b'\n')).unwrap();
+    writer.write_all(b"\n").unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
     while !acks.text().contains(r#""line":2"#) && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(5));

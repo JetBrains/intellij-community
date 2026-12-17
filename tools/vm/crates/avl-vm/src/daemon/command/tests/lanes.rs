@@ -138,6 +138,7 @@ fn a_plan_of_the_light_lane_beside_another_lane_is_refused() {
             progress_gap: Duration::from_secs(1),
         },
         fresh_ide: false,
+        remote_project: false,
     };
     assert_eq!(light_lane_target(&plan(&["ui", "gui-chat"]), "vm").unwrap(), DaemonTarget::Lanes);
     assert_eq!(light_lane_target(&plan(&["ui-light"]), "vm").unwrap(), DaemonTarget::LightLane);

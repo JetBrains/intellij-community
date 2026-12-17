@@ -2,13 +2,12 @@
 //! them.
 //!
 //! An area is how a product tree joins `bt` without this crate naming any of its paths. `--lane` looks the lane up in
-//! every area's table, a flow or a suite selector reads the one area whose table names a suite catalog, and a module
-//! inside an area runs without the migrated list ([`Area::owns`]).
+//! every area's table, and a module inside an area runs without the migrated list ([`Area::owns`]).
 //!
 //! `bt.json` is a flat object with one key:
 //!
 //! ```json
-//! { "areas": [ { "dir": "plugins/air", "lanes": "plugins/air/tests/integration/lanes.json" } ] }
+//! { "areas": [ { "dir": "plugins/sample", "lanes": "plugins/sample/tests/integration/lanes.json" } ] }
 //! ```
 //!
 //! - `dir`: the repo-relative directory the area owns.
@@ -19,8 +18,8 @@
 use refusal::Refusal;
 use serde::Deserialize;
 
-use crate::exit::{fail_infra, fail_usage};
-use crate::lanes::{Catalog, LaneSpec, Lanes};
+use crate::exit::fail_infra;
+use crate::lanes::{LaneSpec, Lanes};
 use crate::runtime::{Runtime, repo_file};
 
 /// The file that lists the areas, relative to the repository root.
@@ -56,16 +55,6 @@ impl Area {
 
     pub const fn lanes(&self) -> &Lanes {
         &self.lanes
-    }
-
-    /// The suite catalog the lane table names, or the refusal for an area that names none.
-    pub fn catalog(&self) -> Result<Catalog<'_>, Refusal> {
-        self.lanes.catalog().ok_or_else(|| {
-            fail_usage(format!(
-                "the lane table {} of area {} names no suite catalog",
-                self.lanes_file, self.dir
-            ))
-        })
     }
 
     /// Whether a repo-relative path is the area's directory or a path under it.
@@ -132,11 +121,6 @@ impl Areas {
         self.areas.is_empty()
     }
 
-    /// The area that owns a repo-relative path. A nested area wins over the area around it.
-    pub fn by_dir(&self, path: &str) -> Option<&Area> {
-        self.areas.iter().filter(|area| area.owns(path)).max_by_key(|area| area.dir.len())
-    }
-
     /// The lane of that name and its area, or `None` for a name no area declares.
     ///
     /// Two areas that declare one name are refused rather than chosen between: which of the two runs would depend
@@ -156,21 +140,6 @@ impl Areas {
     /// Every lane name of every area, in listed order.
     pub fn lane_names(&self) -> Vec<&str> {
         self.areas.iter().flat_map(|area| area.lanes.names()).collect()
-    }
-
-    /// The one area whose lane table names a suite catalog, which a flow or a suite selector reads.
-    pub fn with_catalog(&self) -> Result<&Area, Refusal> {
-        let found: Vec<&Area> = self.areas.iter().filter(|area| area.lanes.catalog().is_some()).collect();
-        match found.as_slice() {
-            [only] => Ok(only),
-            [] => Err(fail_usage(format!(
-                "no area of {AREAS_FILE} names a suite catalog, so a flow or a suite selector names nothing here"
-            ))),
-            _ => Err(fail_infra(format!(
-                "the areas {} each name a suite catalog; {AREAS_FILE} allows one",
-                found.iter().map(|area| area.dir.as_str()).collect::<Vec<_>>().join(", ")
-            ))),
-        }
     }
 }
 

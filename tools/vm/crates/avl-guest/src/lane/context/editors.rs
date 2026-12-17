@@ -2,7 +2,9 @@
 //!
 //! The platform keeps the open editors of a project in the product workspace file of the project,
 //! `<config>/workspace/<project workspace id>.xml`. The component `FileEditorManager` holds the tabs of the main window,
-//! and `DockManager` holds the editor windows of the dock. The project's `.idea/workspace.xml` holds the id of that file
+//! and `WorkspaceDockManager` holds the editor windows of the dock of the workspace, in the file of the host project.
+//! `WorkspaceFileEditorManager` is the workspace name of the tabs, and `DockManager` is the old name of the windows.
+//! A file that an older build wrote keeps the old names. The project's `.idea/workspace.xml` holds the id of that file
 //! and no editor tab. A start reopens each tab of these components. An IDE that a kill ended keeps the tabs of its last
 //! save there, so a start on the same context reopens the file that the killed scenario showed.
 
@@ -18,7 +20,12 @@ mod tests;
 pub(crate) const PRODUCT_WORKSPACE_DIR: &str = "workspace";
 
 /// The components of a product workspace file from which the platform reopens editors at the start.
-pub(crate) const RESTORED_EDITOR_COMPONENTS: [&str; 2] = ["DockManager", "FileEditorManager"];
+pub(crate) const RESTORED_EDITOR_COMPONENTS: [&str; 4] = [
+    "DockManager",
+    "FileEditorManager",
+    "WorkspaceDockManager",
+    "WorkspaceFileEditorManager",
+];
 
 /// The start of a component element.
 const OPEN: &str = "<component";

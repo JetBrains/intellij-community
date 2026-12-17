@@ -110,6 +110,7 @@ const IMAGE_ARCHIVE_TIMEOUT: Duration = Duration::from_mins(10);
 #[cfg(test)]
 #[cfg(unix)]
 mod pin_tests;
+pub(crate) mod remote;
 #[cfg(test)]
 mod tests;
 
@@ -132,6 +133,9 @@ pub(crate) const DOCKERFILE: &str = include_str!("../../../../docker/Dockerfile"
 pub(crate) const ENTRYPOINT: &str = include_str!("../../../../docker/air-display");
 
 /// The packages a worker needs beyond the base image. The image installs them at build time.
+///
+/// `openssh-client` is the `ssh` program of `run --remote-project`: the lane IDE starts it to reach the remote
+/// container through Eel over SSH, and the controller makes the key of the worker with its `ssh-keygen`.
 ///
 /// `x11-utils` is not decoration: the window manager script of `LinuxIdeDistribution.linuxCommandLine` shells out to
 /// `xprop` to decide whether a window manager is registered. Without `xprop`, it starts no window manager.
@@ -171,6 +175,7 @@ pub(crate) const GUEST_PACKAGES: &[&str] = &[
     // The merge-conflict and worktree scenarios spawn `git` from the lane IDE. The base does not ship it, and five
     // `ui` scenarios failed without it on 2026-09-30.
     "git",
+    "openssh-client",
     // No video encoder: `air-trace-record` encodes the per-scenario video itself.
 ];
 
@@ -1051,17 +1056,7 @@ impl Docker {
                 log.display()
             ),
         );
-        self.runner
-            .checked_to_file(ctx, &self.build_argv(&tag, &context), &log, &log_options(DOCKER_BUILD_TIMEOUT))
-            .await
-            .map_err(|error| match error {
-                ProcError::Exited { refusal, .. } => Refusal::new(
-                    "docker_build_failed",
-                    refusal.exit,
-                    format!("{}; the build log is {}", refusal.message, log.display()),
-                ),
-                other => other.into(),
-            })?;
+        self.build_into_log(ctx, &self.build_argv(&tag, &context), &log).await?;
         self.write_image_record(&tag, ImageSource::Built)?;
         if self.settings.docker_push {
             self.publish(ctx, &tag, &context).await?;
@@ -1073,6 +1068,23 @@ impl Docker {
             }
         }
         Ok(tag)
+    }
+
+    /// Runs the image build `argv` with its output in `log`. A build that exits is `docker_build_failed`, and the
+    /// refusal names the log.
+    async fn build_into_log(&self, ctx: &Ctx, argv: &[String], log: &Path) -> Result<(), Refusal> {
+        self.runner
+            .checked_to_file(ctx, argv, log, &log_options(DOCKER_BUILD_TIMEOUT))
+            .await
+            .map_err(|error| match error {
+                ProcError::Exited { refusal, .. } => Refusal::new(
+                    "docker_build_failed",
+                    refusal.exit,
+                    format!("{}; the build log is {}", refusal.message, log.display()),
+                ),
+                other => other.into(),
+            })?;
+        Ok(())
     }
 
     /// Pulls the tag in the dialect of the engine: from the registry in the Docker dialect, from the file mirror in
@@ -1292,6 +1304,14 @@ impl Docker {
     /// Writes the Dockerfile and the entrypoint into a fresh build context under the runtime root, one directory per
     /// image digest. Fresh, so a context left by an interrupted build cannot add a file the digest does not cover.
     fn write_build_context(&self, tag: &str) -> Result<PathBuf, Refusal> {
+        // The Dockerfile sets the mode of the entrypoint with `COPY --chmod`, so the file here needs none. A Windows
+        // host has no mode to give it.
+        self.fresh_build_context(tag, &[("Dockerfile", DOCKERFILE), ("air-display", ENTRYPOINT)])
+    }
+
+    /// Writes `files`, each a name and its text, into a fresh build context of the image digest of `tag` under the
+    /// runtime root, and answers the context.
+    fn fresh_build_context(&self, tag: &str, files: &[(&str, &str)]) -> Result<PathBuf, Refusal> {
         let context = self.digest_directory(tag);
         let failed = || format!("cannot write the Docker build context {}", context.display());
         match std::fs::remove_dir_all(&context) {
@@ -1300,10 +1320,9 @@ impl Docker {
             Err(error) => return Err(state_write_failed(format!("{}: {error}", failed()))),
         }
         std::fs::create_dir_all(&context).or_refuse("state_write_failed", Exit::FAILURE, failed)?;
-        std::fs::write(context.join("Dockerfile"), DOCKERFILE).or_refuse("state_write_failed", Exit::FAILURE, failed)?;
-        // The Dockerfile sets the mode of the entrypoint with `COPY --chmod`, so the file here needs none. A Windows
-        // host has no mode to give it.
-        std::fs::write(context.join("air-display"), ENTRYPOINT).or_refuse("state_write_failed", Exit::FAILURE, failed)?;
+        for (name, text) in files {
+            std::fs::write(context.join(name), text).or_refuse("state_write_failed", Exit::FAILURE, failed)?;
+        }
         Ok(context)
     }
 
@@ -1464,13 +1483,20 @@ impl Docker {
     }
 
     /// `docker stop --time 10`: a SIGTERM to the entrypoint, then a SIGKILL after ten seconds. `stop -t 10` in the
-    /// Apple dialect.
+    /// Apple dialect. The remote container of the worker stops with it ([`Docker::stop_remote`]).
     pub(crate) async fn stop(&self, ctx: &Ctx, worker: &str) -> Result<(), Refusal> {
-        let time = match self.dialect() {
+        self.checked(ctx, &["stop", self.stop_time_flag(), "10", worker], DOCKER_STOP_TIMEOUT)
+            .await?;
+        self.stop_remote(ctx, worker).await
+    }
+
+    /// The flag of `stop` that takes the seconds before the SIGKILL: `--time` in the Docker dialect, `-t` in the
+    /// Apple one.
+    const fn stop_time_flag(&self) -> &'static str {
+        match self.dialect() {
             Dialect::Docker => "--time",
             Dialect::AppleContainer => "-t",
-        };
-        self.checked(ctx, &["stop", time, "10", worker], DOCKER_STOP_TIMEOUT).await
+        }
     }
 
     /// The verb that removes a container: `rm` in the Docker dialect, `delete` in the Apple one.
@@ -1481,11 +1507,13 @@ impl Docker {
         }
     }
 
-    /// Removes the worker's container, running or not, and its create record. The volume stays.
+    /// Removes the worker's container, running or not, and its create record. The volume stays. The remote container
+    /// of the worker goes with it ([`Docker::remove_remote`]).
     pub(crate) async fn remove(&self, ctx: &Ctx, worker: &str) -> Result<(), Refusal> {
         self.checked(ctx, &[self.remove_verb(), "--force", worker], DOCKER_REMOVE_TIMEOUT)
             .await?;
-        remove_if_present(&self.settings.docker_create_record_path(worker))
+        remove_if_present(&self.settings.docker_create_record_path(worker))?;
+        self.remove_remote(ctx, worker).await
     }
 
     /// Removes the worker's container only when it does not run, and its create record. The volume stays.
@@ -1493,9 +1521,13 @@ impl Docker {
     /// `docker rm` without `--force` is refused by the engine for a running container. That makes the engine the last
     /// check, after the caller's own: a container that a start brought up after the caller read its state is not
     /// killed.
+    ///
+    /// The remote container of the worker goes with it ([`Docker::remove_remote`]). Its removal uses `--force`,
+    /// because only a run of the worker uses it, and the worker does not run.
     pub(crate) async fn remove_stopped(&self, ctx: &Ctx, worker: &str) -> Result<(), Refusal> {
         self.checked(ctx, &[self.remove_verb(), worker], DOCKER_REMOVE_TIMEOUT).await?;
-        remove_if_present(&self.settings.docker_create_record_path(worker))
+        remove_if_present(&self.settings.docker_create_record_path(worker))?;
+        self.remove_remote(ctx, worker).await
     }
 
     /// Removes the worker's volume, which is everything the worker had staged. A missing volume is no error.

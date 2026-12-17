@@ -113,12 +113,6 @@ pub fn shard_advice(result: &RunResult) -> Vec<ShardAdvice> {
     advice
 }
 
-/// The shard count that the class times of a target want: its seconds over [`SECONDS_PER_SHARD`] or over its heaviest
-/// top-level class, whichever is more, from 1 to [`MAX_SHARDS`].
-pub fn wanted_shards(timing: &TargetTiming) -> u32 {
-    ClassLoad::of(timing).wanted_shards()
-}
-
 /// The top-level classes of a target: their seconds, the seconds of the heaviest, and their count.
 struct ClassLoad {
     seconds: f64,
@@ -136,6 +130,8 @@ impl ClassLoad {
         }
     }
 
+    /// The shard count that the class times want: their seconds over [`SECONDS_PER_SHARD`] or over the heaviest
+    /// top-level class, whichever is more, from 1 to [`MAX_SHARDS`].
     fn wanted_shards(&self) -> u32 {
         let wanted = (self.seconds / self.heaviest.max(SECONDS_PER_SHARD)).ceil();
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "clamped into 1..=MAX_SHARDS")]

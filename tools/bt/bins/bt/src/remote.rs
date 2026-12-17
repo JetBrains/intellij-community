@@ -26,13 +26,12 @@ use bt_core::modules::bt_wrapper;
 use bt_core::runtime::{Runtime, repo_file};
 use bt_core::{Refusal, exit};
 
-use crate::check::{Check, CheckCommand, HostSnapshot, record_host_run};
 use crate::execute::{JsonPayload, Outcome, infra_payload};
 
 pub(crate) mod brd_host;
 
-/// The flags of this module with a value, which the host run does not get.
-const HOST_FLAGS: [&str; 2] = ["--host", "--host-repo"];
+/// The flag of this module, with a value, which the host run does not get.
+const HOST_FLAG: &str = "--host";
 
 /// The exit code of `brd-host` when the host did not run the command, so a caller can run it locally.
 pub(crate) const NOT_RUN: i32 = 75;
@@ -52,8 +51,6 @@ pub(crate) mod code {
 pub(crate) struct Host<'a> {
     /// The alias of the host file, which `brd-host setup` writes.
     pub(crate) alias: &'a str,
-    /// `--host-repo`: the main repository on the host.
-    pub(crate) repo: Option<&'a str>,
 }
 
 /// A refusal of `brd-host`: the code and the message of its report, and its exit code.
@@ -80,8 +77,6 @@ impl HostRefusal {
 pub(crate) struct HostRun<'a> {
     /// The local checkout. `brd-host` runs in it and finds the commit there.
     pub(crate) checkout: &'a Path,
-    /// `--repo` of `brd-host run`: the main repository on the host.
-    pub(crate) repo: Option<&'a str>,
     pub(crate) command: &'a [String],
     /// The directories whose new entries come back, relative to the slot root.
     pub(crate) fetch: &'a [String],
@@ -90,13 +85,6 @@ pub(crate) struct HostRun<'a> {
 /// A run that the host ran to its end.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HostOutcome {
-    /// The commit that the host ran, or empty when the report names none. With local changes, it is a commit of the
-    /// working tree on top of HEAD, which no ref names.
-    pub(crate) commit: String,
-    /// HEAD of the checkout when the run started, or empty when the report names none.
-    pub(crate) head: String,
-    /// Whether the host ran the working tree, not the committed HEAD. False in the report of an older `brd-host`.
-    pub(crate) working_tree: bool,
     /// The exit code of the command.
     pub(crate) code: i32,
     /// The stdout of the command.
@@ -110,11 +98,9 @@ pub(crate) trait HostLink {
     fn run(&self, alias: &str, request: &HostRun<'_>) -> Result<HostOutcome, HostRefusal>;
 }
 
-/// One run on the host, given as the whole local command line. A green run records the tree of the commit that the
-/// host ran, when the report names that commit. That tree holds the local changes of the checkout.
+/// One run on the host, given as the whole local command line.
 pub(crate) fn run_on_host(
     host: &Host<'_>,
-    check: CheckCommand,
     json: bool,
     argv: &[OsString],
     runtime: &dyn Runtime,
@@ -124,16 +110,9 @@ pub(crate) fn run_on_host(
     runtime.write_error(&format!("> {}: bt {}", host.alias, forwarded.join(" ")));
     // The slot on the host is a checkout of the same repository, so it has the local layout.
     let command: Vec<String> = std::iter::once(bt_wrapper(runtime).to_owned()).chain(forwarded).collect();
-    // The record names the command apart, so the patterns of a build go without the verb.
-    let patterns = match check {
-        CheckCommand::Build => command.get(2..),
-        CheckCommand::Test => command.get(1..),
-    }
-    .unwrap_or_default();
     let fetch = [RUNS_DIR.to_owned()];
     let request = HostRun {
         checkout: runtime.repo_root(),
-        repo: host.repo,
         command: &command,
         fetch: &fetch,
     };
@@ -149,21 +128,7 @@ pub(crate) fn run_on_host(
         }
         Err(refusal) => return Err(host_refusal(host.alias, &refusal)),
     };
-    let answered = answer(runtime, host.alias, json, &ran)?;
-    if answered.exit_code == exit::GREEN && !ran.commit.is_empty() {
-        let check = Check {
-            command: check,
-            patterns,
-            host: Some(host.alias),
-        };
-        let snapshot = HostSnapshot {
-            commit: &ran.commit,
-            head: &ran.head,
-            working_tree: ran.working_tree,
-        };
-        record_host_run(runtime, &snapshot, &check);
-    }
-    Ok(answered)
+    answer(runtime, host.alias, json, &ran)
 }
 
 /// The command line of the host: the local one less the flags of this module. Everything after `--` is bazel's.
@@ -176,13 +141,11 @@ pub(crate) fn host_args(argv: &[OsString]) -> Vec<String> {
             forwarded.extend(arguments.by_ref());
             break;
         }
-        if HOST_FLAGS.contains(&argument.as_str()) {
+        if argument == HOST_FLAG {
             arguments.next();
             continue;
         }
-        let is_host_flag = HOST_FLAGS
-            .iter()
-            .any(|flag| argument.strip_prefix(flag).is_some_and(|rest| rest.starts_with('=')));
+        let is_host_flag = argument.strip_prefix(HOST_FLAG).is_some_and(|rest| rest.starts_with('='));
         if !is_host_flag {
             forwarded.push(argument);
         }

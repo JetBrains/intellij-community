@@ -62,7 +62,7 @@ fn every_committed_class_plans_its_suites_scenarios() {
             continue;
         }
         let host = command_of(&result, CommandKind::Host, lane);
-        assert_eq!(host.lines, vec![host_line(&document.test_class_name)], "{suite}");
+        assert_eq!(host.lines, vec![host_line(lane, document.test_class())], "{suite}");
         // A suite of an explicit-only lane is planned when its own class names it, with the warning of its lane.
         let warning = if explicit_only(lane) {
             format!("{HOST_WARNING}; {}", explicit_warning(lane))
@@ -80,9 +80,10 @@ fn every_committed_class_plans_its_suites_scenarios() {
     }
 }
 
-/// The host line of one class of a lane that has no passthrough.
-fn host_line(class: &str) -> String {
-    format!("./community/tools/bt.cmd {class}")
+/// The host line of one class of a lane that has no passthrough: the label of the lane and the FQN of the class.
+fn host_line(lane: &str, fqn: &str) -> String {
+    let label = avl_affected::ui_lane(lane).expect("a lane of the controller").label;
+    format!("./community/tools/bt.cmd {label} --filter {fqn}")
 }
 
 /// A VM line is one self-leased run: `vm.cmd run` without a receipt warms the analysis, takes a lease and releases
@@ -152,7 +153,7 @@ fn plan_classes_with(classes: &[(&str, &str)], lanes: &[(&str, &str)]) -> PlanRe
         Box::new(|_: &Path, _: &str| Ok::<_, Refusal>(Vec::new())),
     );
     for (class, lane) in classes {
-        planner.add_class(class, lane);
+        planner.add_class(class, lane, &format!("com.example.{class}"));
     }
     planner.finish();
     planner.result
@@ -215,7 +216,12 @@ fn an_explicit_only_class_plans_the_piped_guest_run_and_no_host_run_of_the_live_
     assert_eq!(ui.lines, vec!["./community/tools/vm.cmd run AirFlowSessionUiTest".to_owned()]);
     assert_eq!(ui.warning, None);
     let ui_host = command_of(&result, CommandKind::Host, "ui");
-    assert_eq!(ui_host.lines, vec!["./community/tools/bt.cmd AirFlowSessionUiTest".to_owned()]);
+    assert_eq!(
+        ui_host.lines,
+        vec![
+            "./community/tools/bt.cmd //plugins/air/tests/integration/ui:ui_lane_test --filter com.example.AirFlowSessionUiTest".to_owned()
+        ]
+    );
     assert_eq!(ui_host.warning.as_deref(), Some(HOST_WARNING));
 }
 
@@ -313,10 +319,11 @@ fn a_program_id_reaches_the_scenarios_that_run_it() {
 /// A checkout that the fake accio answers: one generated suite, so the catalog reads, and the authored class
 /// `AirFlowSmokeTest` in the module of the jcp lane.
 fn accio_runtime() -> bt_core::fake::FakeRuntime {
-    let catalog = air_area().catalog().expect("the Air lane table names a catalog");
+    let catalog = avl_affected::fixture::catalog_table();
     let fake = bt_core::fake::FakeRuntime::new([(
-        format!("{}/rename-session.json", catalog.flow_profile_dir).as_str(),
-        bt_core::fake::suite_document_text("rename-session", "UI", "AirRenameSessionGeneratedFlowUiTest", "flow-rename-session").as_str(),
+        format!("{}/rename-session.json", catalog.flow_profile_dir()).as_str(),
+        avl_affected::fixture::suite_document_text("rename-session", "UI", "AirRenameSessionGeneratedFlowUiTest", "flow-rename-session")
+            .as_str(),
     )]);
     let root = "plugins/air/tests/integration/jcp";
     fake.add_class(

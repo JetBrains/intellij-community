@@ -193,7 +193,7 @@ fn a_recycle_removes_the_restored_tabs_and_a_restart_keeps_them() {
     assert_eq!(
         relaunch(Relaunch::Recycle),
         [format!(
-            "removed the restored editor tabs (DockManager, FileEditorManager) from {}",
+            "removed the restored editor tabs (DockManager, FileEditorManager, WorkspaceDockManager, WorkspaceFileEditorManager) from {}",
             file.display()
         )]
     );
@@ -471,4 +471,138 @@ fn a_switch_keeps_the_record_of_the_ide_that_it_quits_and_holds_the_kept_record_
              its record",
         ]
     );
+}
+
+/// The owner gives a changed fake agent to a held IDE before each decision. The copy in the context of the IDE becomes
+/// the new binary by a rename, so a running agent process keeps its file, and the registry serves the new package. A
+/// `fresh` decision leaves the copies to the launch, and the same inputs again change nothing.
+#[test]
+fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
+    use crate::lane::context::{FAKE_AGENT, LaneContext};
+    use crate::lane::services::testing::{FIXTURE_JAVA, fixture_genui_jar, get};
+    use crate::lane::testing::lane_context_testdata;
+    use avl_wire::program::lane::parse_lane_document;
+
+    let root = TempDir::new().unwrap();
+    let context_dir = root.path().join("ide/air-ui-lane");
+    let (old_agent, new_agent) = (root.path().join("old-agent"), root.path().join("new-agent"));
+    fs::write(&old_agent, "the old fake agent").unwrap();
+    fs::write(&new_agent, "the new fake agent").unwrap();
+    let document = parse_lane_document(&fs::read(lane_context_testdata("ui.json")).unwrap()).unwrap();
+    let identity = LaneIdentity::new("air-ui-lane", 27_100);
+    let genui = fixture_genui_jar();
+    let mut owner = IdeOwner::new(launch_inputs(root.path()));
+    owner.services = Some(LaneServices {
+        key: "air-ui-lane".to_owned(),
+        registry: Some(
+            registry::start(
+                0,
+                "token",
+                Packages::assemble(&old_agent, package::guest_platform()).unwrap(),
+                Vec::new(),
+            )
+            .unwrap(),
+        ),
+        cloud: cloud::start(0, "token", Organization::None).unwrap(),
+        feedback: None,
+        _codex: None,
+    });
+    owner.held = Some(held_ide(&context_dir, "start-mve37si6"));
+    let copy = context_dir.join("home").join(FAKE_AGENT);
+    let mut lines: Vec<String> = Vec::new();
+    let mut refresh = |agent: &Path, action: IdeAction| {
+        let mut noted = Vec::new();
+        owner
+            .refresh_lane_inputs(
+                &LaneContext {
+                    document: &document,
+                    identity: &identity,
+                    java: Path::new(FIXTURE_JAVA),
+                    fake_agent: agent,
+                    genui_fixture_jar: &genui,
+                    runtimes: &[],
+                    live: None,
+                },
+                action,
+                &mut Records(&mut |record| {
+                    if let RunEventKind::Output(output) = record {
+                        noted.push(output.text);
+                    }
+                }),
+            )
+            .unwrap();
+        lines.extend(noted);
+    };
+
+    refresh(&old_agent, IdeAction::Fresh);
+    assert!(!copy.exists(), "a fresh launch writes the copies with the other context files");
+    refresh(&old_agent, IdeAction::Reuse);
+    let mut running = fs::File::open(&copy).unwrap();
+    refresh(&new_agent, IdeAction::Relaunch);
+    refresh(&new_agent, IdeAction::Reuse);
+
+    let mut seen = String::new();
+    io::Read::read_to_string(&mut running, &mut seen).unwrap();
+    assert_eq!(seen, "the old fake agent", "the running agent process keeps the file it opened");
+    assert_eq!(fs::read_to_string(&copy).unwrap(), "the new fake agent");
+    let registry = owner.services.as_ref().unwrap().registry.as_ref().unwrap();
+    let package = get(
+        registry.address(),
+        &format!("/packages/acp-fake-agent-{}.zip", package::guest_platform()),
+    );
+    assert_eq!(
+        package.body(),
+        Packages::assemble(&new_agent, package::guest_platform())
+            .unwrap()
+            .archive(package::guest_platform())
+            .unwrap()
+    );
+    assert_eq!(
+        lines,
+        [
+            "the fake agent changed: the copy in the context of 'air-ui-lane' is replaced, and the next process runs it",
+            "the jar of the GenUI fixture app server changed: the copy in the context of 'air-ui-lane' is replaced, and \
+             the next process runs it",
+            "the fake agent changed: the registry of 'air-ui-lane' serves its new package",
+            "the fake agent changed: the copy in the context of 'air-ui-lane' is replaced, and the next process runs it",
+        ]
+    );
+}
+
+// A restart reopens the previous projects only when both the remote container file and the remote driven project
+// marker exist. A recycle removes the marker so the replacement IDE boots on the local project and lets Reset switch
+// cleanly.
+#[test]
+fn remote_restart_reopens_last_projects_and_recycle_clears_the_marker() {
+    let root = TempDir::new().unwrap();
+    let config = root.path().join("config");
+    let remote_file = root.path().join("air-remote-container.json");
+    let marker = config.join(remote_container::DRIVEN_PROJECT_MARKER_FILE);
+
+    assert!(!should_reopen_last_projects(Relaunch::Restart, &config, &remote_file));
+
+    fs::write(&remote_file, "{}\n").unwrap();
+    assert!(!should_reopen_last_projects(Relaunch::Restart, &config, &remote_file));
+
+    fs::create_dir_all(marker.parent().unwrap()).unwrap();
+    fs::write(&marker, "{}\n").unwrap();
+    assert!(should_reopen_last_projects(Relaunch::Restart, &config, &remote_file));
+    assert!(!should_reopen_last_projects(Relaunch::Recycle, &config, &remote_file));
+
+    before_relaunch(Relaunch::Restart, &config, &mut Records(&mut |_| {})).unwrap();
+    assert!(marker.is_file(), "a restart keeps the remote driven project marker");
+
+    let mut lines = Vec::new();
+    before_relaunch(
+        Relaunch::Recycle,
+        &config,
+        &mut Records(&mut |record| {
+            if let RunEventKind::Output(output) = record {
+                lines.push(output.text);
+            }
+        }),
+    )
+    .unwrap();
+    assert!(!marker.exists(), "a recycle removes the remote driven project marker");
+    assert_eq!(lines, [format!("removed the remote driven project marker {}", marker.display())]);
 }

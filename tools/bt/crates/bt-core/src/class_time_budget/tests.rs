@@ -4,13 +4,16 @@ use super::*;
 use crate::fake::timing;
 
 fn timings() -> Vec<TargetTiming> {
-    vec![timing("//air:tests", &[("com.air.SlowTest", 35.4), ("com.air.AtLimitTest", 30.0)])]
+    vec![timing(
+        "//sample:tests",
+        &[("com.sample.SlowTest", 35.4), ("com.sample.AtLimitTest", 30.0)],
+    )]
 }
 
 fn budget() -> ClassTimeBudget {
     ClassTimeBudget {
         seconds: 30,
-        baseline: "plugins/air/tests/integration/class-time-budget.tsv".to_owned(),
+        baseline: "plugins/sample/tests/integration/class-time-budget.tsv".to_owned(),
     }
 }
 
@@ -20,22 +23,22 @@ fn a_class_over_the_limit_without_a_reason_is_a_violation() {
     let violations = budget().violations(&timings(), &baseline);
 
     assert_eq!(violations.len(), 1);
-    assert_eq!(violations[0].target_label, "//air:tests");
-    assert_eq!(violations[0].class_name, "com.air.SlowTest");
+    assert_eq!(violations[0].target_label, "//sample:tests");
+    assert_eq!(violations[0].class_name, "com.sample.SlowTest");
     assert!((violations[0].seconds - 35.4).abs() < 0.000_1);
-    assert_eq!(violations[0].summary(), "com.air.SlowTest in //air:tests: 35.4s > 30s");
+    assert_eq!(violations[0].summary(), "com.sample.SlowTest in //sample:tests: 35.4s > 30s");
 }
 
 #[test]
 fn a_class_over_the_limit_with_a_reason_is_allowed() {
-    let baseline = ClassTimeBudgetBaseline::parse("com.air.SlowTest\tUses a costly project fixture\n").expect("baseline parses");
+    let baseline = ClassTimeBudgetBaseline::parse("com.sample.SlowTest\tUses a costly project fixture\n").expect("baseline parses");
 
     assert_eq!(budget().violations(&timings(), &baseline), Vec::<ClassTimeBudgetViolation>::new());
 }
 
 #[test]
 fn a_class_at_the_limit_is_allowed() {
-    let timings = [timing("//air:tests", &[("com.air.AtLimitTest", 30.0)])];
+    let timings = [timing("//sample:tests", &[("com.sample.AtLimitTest", 30.0)])];
     let baseline = ClassTimeBudgetBaseline::default();
 
     assert_eq!(budget().violations(&timings, &baseline), Vec::<ClassTimeBudgetViolation>::new());
@@ -54,16 +57,16 @@ fn a_non_jvm_suite_identifier_can_have_a_baseline_reason() {
 #[test]
 fn a_baseline_requires_unique_class_names_and_reasons() {
     assert_eq!(
-        ClassTimeBudgetBaseline::parse("com.air.SlowTest\n").unwrap_err(),
+        ClassTimeBudgetBaseline::parse("com.sample.SlowTest\n").unwrap_err(),
         "line 1 has no tab between class name and reason"
     );
     assert_eq!(
-        ClassTimeBudgetBaseline::parse("com.air.SlowTest\t   \n").unwrap_err(),
+        ClassTimeBudgetBaseline::parse("com.sample.SlowTest\t   \n").unwrap_err(),
         "line 1 has no single-line reason"
     );
     assert_eq!(
-        ClassTimeBudgetBaseline::parse("com.air.SlowTest\tfirst reason\ncom.air.SlowTest\tsecond reason\n").unwrap_err(),
-        "line 2 repeats class com.air.SlowTest"
+        ClassTimeBudgetBaseline::parse("com.sample.SlowTest\tfirst reason\ncom.sample.SlowTest\tsecond reason\n").unwrap_err(),
+        "line 2 repeats class com.sample.SlowTest"
     );
 }
 

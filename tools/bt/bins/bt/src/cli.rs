@@ -2,11 +2,9 @@
 //!
 //! # `bt` writes no envelope, deliberately
 //!
-//! The Air UI-lane controller wraps a refusal in `{"schemaVersion":1,"ok":false,…}` and a success in the matching
-//! `ok:true` object. `bt` does not, and this is a divergence rather than an omission: its output contract is older
-//! and narrower, and it is what an agent's shell script already reads. `bt <selector> --json` writes exactly one
-//! payload to stdout and prose to stderr; a refusal writes one bare message line to stderr and leaves by one of
-//! `bt`'s own six exit codes. An envelope would put a second JSON object where a caller expects one payload.
+//! `bt <selector> --json` writes exactly one payload to stdout and prose to stderr; a refusal writes one bare message
+//! line to stderr and leaves by one of `bt`'s own six exit codes. That is what an agent's shell script already reads,
+//! and an envelope would put a second JSON object where a caller expects one payload.
 //!
 //! # stdout carries exactly one thing
 //!

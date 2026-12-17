@@ -473,6 +473,7 @@ async fn help_after_the_command_is_that_commands_own_help() {
     let text = envelope["data"]["usage"].as_str().expect("the help text");
     assert!(text.contains(&format!("{PROGRAM} run")), "{text}");
     assert!(text.contains("--fresh-ide"), "{text}");
+    assert!(text.contains("--remote-project"), "{text}");
 
     let prose = hermetic.invoke(&["--text", "lease", "acquire", "-h"]).await;
     assert_eq!(prose.exit, Exit::OK);

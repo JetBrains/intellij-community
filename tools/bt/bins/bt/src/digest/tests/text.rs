@@ -31,11 +31,11 @@ fn clamp_lines_preserves_clipping_and_omitted_counts() {
 }
 
 #[test]
-fn trim_frames_keeps_the_first_frame_and_the_air_frames() {
+fn trim_frames_keeps_the_first_frame_and_the_sample_frames() {
     let detail = [
         "org.opentest4j.AssertionFailedError: boom",
         "\tat org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)",
-        "\tat com.intellij.air.threads.AgentThreadCliTest.resolves(AgentThreadCliTest.kt:88)",
+        "\tat com.intellij.sample.threads.AgentThreadCliTest.resolves(AgentThreadCliTest.kt:88)",
         "\tat java.base/java.lang.reflect.Method.invoke(Method.java:568)",
         "\tat com.intellij.testFramework.UsefulTestCase.runBare(UsefulTestCase.java:412)",
         "\tat kotlinx.coroutines.BuildersKt.runBlocking(Builders.kt:1)",
@@ -49,7 +49,7 @@ fn trim_frames_keeps_the_first_frame_and_the_air_frames() {
         TrimmedStack {
             frames: vec![
                 "at org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)".to_owned(),
-                "at com.intellij.air.threads.AgentThreadCliTest.resolves(AgentThreadCliTest.kt:88)".to_owned(),
+                "at com.intellij.sample.threads.AgentThreadCliTest.resolves(AgentThreadCliTest.kt:88)".to_owned(),
             ],
             omitted: 3,
         }
@@ -59,7 +59,7 @@ fn trim_frames_keeps_the_first_frame_and_the_air_frames() {
 #[test]
 fn trim_frames_caps_the_kept_frames_and_reports_the_remainder() {
     let detail: Vec<String> = (0..20)
-        .map(|index| format!("\tat com.intellij.air.F{index}.m(F.kt:{index})"))
+        .map(|index| format!("\tat com.intellij.sample.F{index}.m(F.kt:{index})"))
         .collect();
     let trimmed = trim_frames(&detail.join("\n"), DEFAULT_MAX_FRAMES);
     assert_eq!((trimmed.frames.len(), trimmed.omitted), (6, 14));
@@ -79,14 +79,14 @@ fn trim_frames_preserves_limits_and_ignores_non_frame_lines() {
         "    at kotlinx.coroutines.JobSupport.run(JobSupport.kt:2)",
         "\tat example.Helper.run(Helper.kt:3)",
         "   ... 5 more",
-        "\tat com.intellij.air.Sample.run(Sample.kt:4)",
+        "\tat com.intellij.sample.Sample.run(Sample.kt:4)",
         "\tat org.junit.platform.Runner.run(Runner.java:5)",
     ]
     .join("\n");
     let interesting = [
         "at java.lang.AssertionError.fail(AssertionError.java:1)",
         "at example.Helper.run(Helper.kt:3)",
-        "at com.intellij.air.Sample.run(Sample.kt:4)",
+        "at com.intellij.sample.Sample.run(Sample.kt:4)",
     ];
     for limit in [0, 1, 2, 3, 20] {
         let trimmed = trim_frames(&detail, limit);
@@ -99,7 +99,7 @@ fn trim_frames_preserves_limits_and_ignores_non_frame_lines() {
 #[test]
 fn trim_frames_keeps_counts_across_line_endings() {
     let first = "at java.lang.AssertionError.fail(AssertionError.java:1)";
-    let last = "at com.intellij.air.Sample.run(Sample.kt:4)";
+    let last = "at com.intellij.sample.Sample.run(Sample.kt:4)";
     for newline in ["\n", "\r\n"] {
         for suffix in [String::new(), newline.to_owned(), newline.repeat(2)] {
             let detail = format!(
@@ -144,16 +144,16 @@ fn relativize_testlogs_names_the_checkouts_symlink() {
     use bt_core::result::relativize_testlogs;
     assert_eq!(
         relativize_testlogs(
-            "/Users/x/.cache/bazel/_bazel_x/abc/execroot/_main/bazel-out/darwin_arm64-fastbuild/testlogs/plugins/air/acp/acp-tests_test/shard_1_of_6/test.log"
+            "/Users/x/.cache/bazel/_bazel_x/abc/execroot/_main/bazel-out/darwin_arm64-fastbuild/testlogs/plugins/sample/acp/acp-tests_test/shard_1_of_6/test.log"
         ),
-        "out/bazel-testlogs/plugins/air/acp/acp-tests_test/shard_1_of_6/test.log"
+        "out/bazel-testlogs/plugins/sample/acp/acp-tests_test/shard_1_of_6/test.log"
     );
     assert_eq!(relativize_testlogs("/tmp/other.log"), "/tmp/other.log");
     // A Windows execroot, whose separators the marker has to see through. Left alone, the digest names a path under
     // bazel's output base instead of one in the checkout.
     assert_eq!(
-        relativize_testlogs(r"C:\exec\bazel-out\x64_windows-fastbuild\testlogs\plugins\air\acp\acp-tests_test\test.log"),
-        "out/bazel-testlogs/plugins/air/acp/acp-tests_test/test.log"
+        relativize_testlogs(r"C:\exec\bazel-out\x64_windows-fastbuild\testlogs\plugins\sample\acp\acp-tests_test\test.log"),
+        "out/bazel-testlogs/plugins/sample/acp/acp-tests_test/test.log"
     );
 }
 

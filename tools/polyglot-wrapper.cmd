@@ -67,22 +67,22 @@ set "POLYGLOT_CODE=%~4"
 set "POLYGLOT_BASENAME=%~5"
 set "POLYGLOT_OUTPUT=%~6"
 set "RESOLVED="
-if not exist "%ROOT%\out\air" mkdir "%ROOT%\out\air"
+if not exist "%ROOT%\out\%POLYGLOT_NAME%" mkdir "%ROOT%\out\%POLYGLOT_NAME%"
 REM One %RANDOM% read, reused: two reads give two different names.
 set "POLYGLOT_STAMP=%RANDOM%"
-set "POLYGLOT_EVENTS=%ROOT%\out\air\%POLYGLOT_NAME%.events.%POLYGLOT_STAMP%.json"
-set "POLYGLOT_LOG=%ROOT%\out\air\%POLYGLOT_NAME%.build.%POLYGLOT_STAMP%.log"
-set "POLYGLOT_PATH=%ROOT%\out\air\%POLYGLOT_NAME%.path.%POLYGLOT_STAMP%.txt"
+set "POLYGLOT_EVENTS=%ROOT%\out\%POLYGLOT_NAME%\events.%POLYGLOT_STAMP%.json"
+set "POLYGLOT_LOG=%ROOT%\out\%POLYGLOT_NAME%\build.%POLYGLOT_STAMP%.log"
+set "POLYGLOT_PATH=%ROOT%\out\%POLYGLOT_NAME%\path.%POLYGLOT_STAMP%.txt"
 REM `--config=bt` (`community/common.bazelrc`) keeps the progress and result lines of Bazel short, and nothing of the
 REM build reaches stdout, which a wrapper may answer on.
 pushd "%ROOT%"
 if /I "%POLYGLOT_OUTPUT%"=="log" goto :BUILDLOG
-call bazel.cmd build --config=bt --build_event_json_file="%POLYGLOT_EVENTS%" --nobuild_event_json_file_path_conversion "%POLYGLOT_TARGET%" 1>&2
+call "%ROOT%\bazel.cmd" build --config=bt --build_event_json_file="%POLYGLOT_EVENTS%" --nobuild_event_json_file_path_conversion "%POLYGLOT_TARGET%" 1>&2
 set "POLYGLOT_STATUS=%ERRORLEVEL%"
 popd
 goto :BUILT
 :BUILDLOG
-call bazel.cmd build --config=bt --build_event_json_file="%POLYGLOT_EVENTS%" --nobuild_event_json_file_path_conversion "%POLYGLOT_TARGET%" >"%POLYGLOT_LOG%" 2>&1
+call "%ROOT%\bazel.cmd" build --config=bt --build_event_json_file="%POLYGLOT_EVENTS%" --nobuild_event_json_file_path_conversion "%POLYGLOT_TARGET%" >"%POLYGLOT_LOG%" 2>&1
 set "POLYGLOT_STATUS=%ERRORLEVEL%"
 popd
 if not "%POLYGLOT_STATUS%"=="0" type "%POLYGLOT_LOG%" 1>&2

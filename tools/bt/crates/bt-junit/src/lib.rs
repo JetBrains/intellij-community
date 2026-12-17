@@ -7,11 +7,9 @@
 //! enough to be authoritative. A truncated document is the normal case for the runs this reader exists to
 //! explain. The tag boundaries and nesting rules are ours; attributes and entities are quick-xml's.
 //!
-//! `bt` and the Air UI-lane tooling read documents through this crate. Three crates of the lane tooling link it
-//! directly through a path dependency: `avl-report` for the run reports and their aggregates, `air-trace` for the
-//! trace bundles, and `avl-vm`, the `vm` controller. So they all read a document the same way. The guest agent does
-//! not link it. [`simple_class_name_pattern`] is the class-name filter that `bt` and the `/run` request of the
-//! controller both build, so it is spelled here once.
+//! `bt` reads documents through this crate, and another tool can link it through a path dependency, so they all read a
+//! document the same way. [`simple_class_name_pattern`] is the class-name filter that each of them builds, so it is
+//! spelled here once.
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -440,7 +438,7 @@ fn scan(xml: &str) -> (Vec<Suite>, Integrity) {
             let case = TestCase {
                 class_name: tag.attribute("classname").unwrap_or_default(),
                 name: tag.attribute("name").unwrap_or_default(),
-                suite_name: state.current.as_ref().map(|suite| suite.name.clone()).unwrap_or_default(),
+                suite_name: state.current.as_ref().map_or_default(|suite| suite.name.clone()),
                 outcome: Outcome::Passed,
                 failure: None,
                 time_seconds: tag.seconds("time"),

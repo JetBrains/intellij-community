@@ -89,6 +89,7 @@ async fn run_iteration_with(fixture: &Fixture, ctx: &Ctx, fresh_ide: bool, secre
             &lane_ui(),
             POLICY,
             fresh_ide,
+            false,
             secrets,
         )
         .await

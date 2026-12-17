@@ -1,11 +1,11 @@
-//! Tests of the help, the dry run, the excluded build and the exits of the Bazel invocation.
+//! Tests of the help, the dry run and the exits of the Bazel invocation.
 
 use super::*;
 use pretty_assertions::assert_eq;
 
 #[test]
 fn help_exits_green_with_the_usage_text() {
-    let outcome = run(&["--help"], &fake_air_tree());
+    let outcome = run(&["--help"], &fake_sample_tree());
     assert_eq!(outcome.exit_code, exit::GREEN);
     assert!(outcome.text.contains("Agent-friendly wrapper"), "{}", outcome.text);
 }
@@ -14,7 +14,7 @@ fn help_exits_green_with_the_usage_text() {
 /// ran `bt` with an unset variable does not read green.
 #[test]
 fn no_arguments_is_a_usage_failure_that_still_prints_the_help() {
-    let outcome = run(&[], &fake_air_tree());
+    let outcome = run(&[], &fake_sample_tree());
     assert_eq!(outcome.exit_code, exit::USAGE);
     assert!(outcome.text.contains("Usage:"), "{}", outcome.text);
 }
@@ -25,7 +25,7 @@ fn dry_run_resolves_without_spawning_bazel() {
         &dry_run(&["AgentThreadIdentityTest"]),
         &[
             &format!("label   {CORE_LABEL}"),
-            "filter  com.intellij.air.shared.core.AgentThreadIdentityTest",
+            "filter  com.intellij.sample.shared.core.AgentThreadIdentityTest",
             "--test_sharding_strategy=disabled",
         ],
     );
@@ -36,59 +36,39 @@ fn dry_run_on_a_lane_prints_the_lane_flags() {
     assert_mentions(
         &dry_run(&["--lane", "fast"]),
         &[
-            "label   //plugins/air/...",
-            "--test_tag_filters=-air-integration-ui,-air-integration-headless",
+            "label   //plugins/sample/...",
+            "--test_tag_filters=-sample-integration-ui,-sample-integration-headless",
         ],
     );
 }
 
-/// The excluded targets are compiled before the test invocation, in their own spawn, so `--lane fast` still answers
-/// whether they build. Order matters: a compile break must not cost a whole lane run first.
+/// The fast lane is one `bazel test`: the `build_test` of the area compiles the libraries of the targets that the lane
+/// excludes, so no build runs apart.
 #[test]
-fn the_fast_lane_builds_the_excluded_targets_before_it_runs_anything() {
-    let fake = fake_air_tree();
+fn the_fast_lane_spawns_one_bazel_test() {
+    let fake = fake_sample_tree();
     run(&["--lane", "fast"], &fake);
     let spawned = fake.spawned();
-    assert_eq!(spawned.len(), 2, "{spawned:?}");
-    let build = spawned[0].join(" ");
-    assert!(build.contains(" build "), "{build}");
-    assert!(
-        build.contains("//plugins/air/frontend/llm:air-frontend-llm-tests_test_lib"),
-        "{build}"
-    );
-    assert!(spawned[1].join(" ").contains(" test "), "{:?}", spawned[1]);
-}
-
-/// A target that does not compile is the answer, not a footnote after a green lane.
-#[test]
-fn a_failed_excluded_build_stops_the_lane_and_reports_build_failed() {
-    let fake = run_with_a_failed_excluded_build();
-    assert!(
-        !fake.spawned().iter().any(|argv| argv.join(" ").contains(" test ")),
-        "the lane ran anyway"
-    );
-    assert!(
-        fake.state().stderr.join("\n").contains("ui_test does not compile"),
-        "bazel's own words are the only evidence of a failed build"
-    );
+    assert_eq!(spawned.len(), 1, "{spawned:?}");
+    assert!(spawned[0].join(" ").contains(" test "), "{:?}", spawned[0]);
 }
 
 /// A run that bazel failed before its first test names the cause in the words of bazel, in the digest and in the
 /// payload, not only "0 tests ran".
 #[test]
 fn a_run_that_failed_to_load_a_label_names_the_bazel_error() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     let no_such_package =
-        "no such package 'plugins/air/gone': BUILD file not found in any of the following directories.\n - plugins/air/gone";
+        "no such package 'plugins/sample/gone': BUILD file not found in any of the following directories.\n - plugins/sample/gone";
     fake.put_absolute(
         BEP_PATH,
-        &bep_lines(&loading_failure_events("//plugins/air/gone:gone_test", no_such_package)),
+        &bep_lines(&loading_failure_events("//plugins/sample/gone:gone_test", no_such_package)),
     );
     let answer = |exit_code| SpawnResult {
         exit_code,
         output: "ERROR: Build did NOT complete successfully".to_owned(),
     };
-    fake.state().spawn_results = [answer(0), answer(1)].into();
+    fake.state().spawn_results = [answer(1)].into();
     let outcome = run(&["--lane", "fast", "--json"], &fake);
 
     assert_eq!(outcome.exit_code, exit::BUILD_FAILED, "{}", outcome.text);
@@ -100,9 +80,9 @@ fn a_run_that_failed_to_load_a_label_names_the_bazel_error() {
     );
 }
 
-/// A lane run whose excluded build passes and whose `bazel test` fails with `output` and no BEP error.
+/// A lane run whose `bazel test` fails with `output` and no BEP error.
 fn failed_build_tree(output: &str) -> FakeRuntime {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put_absolute(
         BEP_PATH,
         &bep_lines(&[json!({"id": {"buildFinished": {}}, "finished": {"exitCode": {"name": "BUILD_FAILURE", "code": 1}}})]),
@@ -111,7 +91,7 @@ fn failed_build_tree(output: &str) -> FakeRuntime {
         exit_code,
         output: output.to_owned(),
     };
-    fake.state().spawn_results = [answer(0, ""), answer(1, output)].into();
+    fake.state().spawn_results = [answer(1, output)].into();
     fake
 }
 
@@ -149,16 +129,13 @@ fn a_failed_build_without_a_known_error_shows_the_tail_of_bazel() {
     assert_eq!(fake.state().stderr.join("\n").matches("ERROR: a genrule failed").count(), 1);
 }
 
-/// The OS runtime creates the BEP file to reserve its name, so the early answers must remove it too, not only a run.
+/// The OS runtime creates the BEP file to reserve its name, so an early answer must remove it too, not only a run.
 #[test]
-fn the_bep_file_is_deleted_after_a_dry_run_and_after_a_failed_excluded_build() {
-    let fake = fake_air_tree();
+fn the_bep_file_is_deleted_after_a_dry_run() {
+    let fake = fake_sample_tree();
     let outcome = run(&["--lane", "fast", "--dry-run"], &fake);
     assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
     assert_eq!(fake.state().removed, [BEP_PATH], "after --dry-run");
-
-    let fake = run_with_a_failed_excluded_build();
-    assert!(fake.state().removed.contains(&BEP_PATH.to_owned()), "after a failed excluded build");
 }
 
 /// Exit codes of bazel that are no verdict: an interrupt (8), a refused command line (2), an analysis failure without
@@ -170,13 +147,13 @@ const NO_VERDICT_CODES: [i32; 9] = [8, 2, 7, 33, 36, 37, 127, -1, 130];
 #[test]
 fn a_test_invocation_without_a_verdict_is_infra_with_the_tail_of_bazel() {
     for code in NO_VERDICT_CODES {
-        let fake = fake_air_tree();
+        let fake = fake_sample_tree();
         fake.put_absolute(BEP_PATH, &bep_lines(&[json!({"id": {"started": {}}, "started": {}})]));
         let answer = |exit_code, output: &str| SpawnResult {
             exit_code,
             output: output.to_owned(),
         };
-        fake.state().spawn_results = [answer(0, ""), answer(code, "ERROR: the server crashed")].into();
+        fake.state().spawn_results = [answer(code, "ERROR: the server crashed")].into();
         let outcome = run(&["--lane", "fast"], &fake);
         assert_eq!(outcome.exit_code, exit::INFRA, "{code}: {}", outcome.text);
         assert_mentions(&fake.state().stderr.join("\n"), &["ERROR: the server crashed"]);

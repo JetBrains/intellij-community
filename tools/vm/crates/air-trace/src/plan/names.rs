@@ -4,12 +4,13 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use avl_affected::catalog::{SuiteDocument, SuiteProfile};
 use avl_base::format::first_line;
 use bt_core::{Selector, SelectorKind};
 
+use super::catalog::lane_of;
 use super::{Kind, Planner, Unmapped, reason};
 use crate::{Exit, Refusal};
-use bt_core::catalog::{SuiteDocument, SuiteProfile};
 
 /// One JUnit case, or one failure of a report, as a class and a name.
 pub(crate) struct TestCase {
@@ -68,24 +69,41 @@ impl Planner<'_> {
     /// Whether the checkout has the flow's text, which is how a flow with no scenario at all is still recognized as
     /// a flow rather than as an unknown name.
     fn flow_text_exists(&self, flow: &str) -> bool {
-        let Ok(catalog) = avl_affected::air_area().catalog() else {
-            return false;
-        };
-        catalog
-            .flow_text_dir
+        avl_affected::air_catalog()
+            .flow_text_dir()
             .split('/')
             .fold(self.repo_root.clone(), |path, segment| path.join(segment))
             .join(format!("{flow}.txt"))
             .exists()
     }
 
-    /// Plans a test class the catalog does not generate, which is an authored journey or a class in no UI lane at
-    /// all.
+    /// Plans a test class whose scenarios the catalog does not declare: an authored journey, or a class in no UI lane
+    /// at all.
     ///
-    /// Resolved by `bt`'s selector through the runtime `vm.cmd run <Class>` uses, so the planner and the run agree
-    /// on which target a class is in. [`Planner::plan`] calls it for each queued class after the last input. The target decides the lane: a target a UI lane runs is that lane's, and a
-    /// class in any other target runs no IDE and records no trace.
+    /// A class of a suite document runs in the lane of its document, as `vm.cmd run <Class>` runs it. Any other class
+    /// is resolved by `bt`'s selector through the runtime `vm.cmd run <Class>` uses, so the planner and the run agree
+    /// on which target a class is in. [`Planner::plan`] calls it for each queued class after the last input. The
+    /// target decides the lane: a target a UI lane runs is that lane's, and a class in any other target runs no IDE
+    /// and records no trace.
     pub(crate) fn resolve_class(&mut self, class_name: &str, given: &str) {
+        let simple = simple_class_name(class_name);
+        if let Ok(loaded) = self.catalog() {
+            match avl_affected::catalog::documents_of_class(&loaded.suites, class_name).as_slice() {
+                [] => {}
+                [document] => {
+                    let lane = lane_of(document);
+                    self.add_class(simple, lane, document.test_class());
+                    self.read(given, Kind::Name, format!("the {lane} class {simple}"));
+                    return;
+                }
+                several => {
+                    let classes: Vec<&str> = several.iter().map(|document| document.test_class()).collect();
+                    let detail = format!("{} classes named {simple}: {}", classes.len(), classes.join(", "));
+                    self.unmapped(Unmapped::new(given, reason::UNKNOWN_NAME, detail));
+                    return;
+                }
+            }
+        }
         let selector = match Selector::classify(class_name) {
             Ok(selector) => selector,
             Err(refusal) => {
@@ -108,9 +126,9 @@ impl Planner<'_> {
             return;
         }
         let label = &resolution.labels[0];
-        let simple = simple_class_name(class_name);
         if let Some(lane) = avl_affected::ui_lane_of_label(label).map(|lane| lane.name) {
-            self.add_class(simple, lane);
+            let fqn = resolution.filter.as_deref().unwrap_or(class_name);
+            self.add_class(simple, lane, fqn);
             self.read(given, Kind::Name, format!("the {lane} class {simple}"));
         } else {
             let detail = format!("resolves to {label}, which launches no IDE");

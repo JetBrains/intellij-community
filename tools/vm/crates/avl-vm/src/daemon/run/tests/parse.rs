@@ -166,6 +166,7 @@ async fn parse_run_composes_a_lanes_filters() {
                 "--timeout",
                 "600",
                 "--fresh-ide",
+                "--remote-project",
             ]),
         )
         .await
@@ -185,6 +186,13 @@ async fn parse_run_composes_a_lanes_filters() {
         }
     );
     assert!(parsed_run.fresh_ide);
+    assert!(parsed_run.remote_project);
+    let plain = fixture
+        .host
+        .parse_run(&Ctx::background(), &parsed(&["--lane", "ui"]))
+        .await
+        .unwrap();
+    assert!(!plain.remote_project, "a run starts no remote container unless it asks for one");
 }
 
 // An explicit-only lane is one `run` of its documents, and `shard` and `flake`, which read one selection to repeat it,
@@ -421,8 +429,23 @@ async fn a_run_plan_holds_every_reached_lane() {
 // line whichever order they were typed in.
 #[test]
 fn the_same_options_spell_the_same_command_line() {
-    let typed = parsed(&["--fresh-ide", "--filter", "exclude-classname=.*Slow.*", "--lane", "ui"]);
-    let reordered = parsed(&["--lane", "ui", "--filter", "exclude-classname=.*Slow.*", "--fresh-ide"]);
+    let typed = parsed(&[
+        "--remote-project",
+        "--fresh-ide",
+        "--filter",
+        "exclude-classname=.*Slow.*",
+        "--lane",
+        "ui",
+    ]);
+    let reordered = parsed(&[
+        "--lane",
+        "ui",
+        "--filter",
+        "exclude-classname=.*Slow.*",
+        "--fresh-ide",
+        "--remote-project",
+    ]);
+    assert_eq!(typed.argv().last().map(String::as_str), Some("--remote-project"));
     assert_eq!(typed.argv(), reordered.argv());
     assert_eq!(parsed(&typed.argv().iter().map(String::as_str).collect::<Vec<_>>()), typed);
 }

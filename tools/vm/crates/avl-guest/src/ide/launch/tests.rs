@@ -453,3 +453,27 @@ fn a_publish_replaces_the_file_atomically_and_privately() {
         "a failed publish left a temporary file"
     );
 }
+
+// `reopen_last_projects` omits `project_dir` from `argv` so the IDE reopens its previous projects on a restart.
+#[test]
+fn reopen_last_projects_omits_project_dir_from_launch_argv() {
+    let fixture = Fixture::new();
+    let context = prepared(&fixture.context_document(true));
+    let mut document = fixture.launch_document("restart-1", &context);
+    let paths = LaunchPaths::new(&document);
+
+    assert_eq!(
+        launch_argv(&document, &paths.context.arg_file),
+        vec![
+            format!("{}/bin/java", document.java_home),
+            format!("@{}", paths.context.arg_file),
+            document.project_dir.clone(),
+        ]
+    );
+
+    document.reopen_last_projects = true;
+    assert_eq!(
+        launch_argv(&document, &paths.context.arg_file),
+        vec![format!("{}/bin/java", document.java_home), format!("@{}", paths.context.arg_file)]
+    );
+}

@@ -1,16 +1,18 @@
 use avl_base::{Exit, RefusalExt};
-use bt_core::WithDetails;
 use pretty_assertions::assert_eq;
 
 use super::*;
+use crate::suites::Affected;
 
-/// The details cross between the two builds of `serde_json` as text, and arrive as the same value.
+/// The details of a BT refusal are JSON text, and arrive as the same value.
 #[test]
 fn a_refusal_keeps_its_code_exit_message_and_details() {
-    let refused = bt_core::Refusal::new("no_affected_suite", bt_core::exit::USAGE, "no suite").with_details(bt_core::suites::Affected {
+    let affected = Affected {
         lanes: vec!["ui".to_owned()],
-        ..bt_core::suites::Affected::default()
-    });
+        ..Affected::default()
+    };
+    let refused = bt_core::Refusal::new("no_affected_suite", bt_core::exit::USAGE, "no suite")
+        .with_details_json_text(serde_json::to_string(&affected).expect("an answer serializes"));
     let converted = refusal(refused);
     assert_eq!(converted.code, "no_affected_suite");
     assert_eq!(converted.message, "no suite");
@@ -47,10 +49,9 @@ fn every_bt_exit_maps_by_its_meaning() {
     );
 }
 
-/// The fixture that the tests install is the Air area: the same directory and the same lane table file.
+/// The fixture that the tests install is the Air area.
 #[test]
 fn the_fixture_is_the_air_area() {
-    assert_eq!((bt_core::fake::AREA_DIR, bt_core::fake::LANES_FILE), (AIR_DIR, AIR_LANES_FILE));
     install_fixture();
     assert_eq!(air_area().dir(), AIR_DIR);
     assert!(air_area().lanes().get("fast").is_some());
@@ -60,7 +61,8 @@ fn the_fixture_is_the_air_area() {
 #[test]
 fn areas_without_the_air_area_are_refused() {
     let areas: &'static Areas = Box::leak(Box::new(Areas::default()));
-    let refused = install_areas(areas).expect_err("no Air area");
+    let catalog = CatalogTable::parse(CATALOG_FIXTURE_TEXT).expect("the fixture parses");
+    let refused = install_air(areas, Box::leak(Box::new(catalog))).expect_err("no Air area");
     assert_eq!((refused.code.as_ref(), refused.exit), ("air_area_missing", Exit::DATA_ERR));
     assert!(refused.message.contains("bt.json"), "{}", refused.message);
 }

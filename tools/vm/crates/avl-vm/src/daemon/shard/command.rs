@@ -360,6 +360,7 @@ async fn run_shard(
             &selection,
             parsed.policy,
             parsed.fresh_ide,
+            parsed.remote_project,
             &RunSecrets::default(),
         )
         .await;
