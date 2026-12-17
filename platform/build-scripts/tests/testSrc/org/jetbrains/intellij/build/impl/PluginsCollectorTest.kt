@@ -2,6 +2,7 @@
 package org.jetbrains.intellij.build.impl
 
 import com.intellij.platform.buildScripts.concurrency.TaskFailedException
+import com.intellij.platform.productMode.ProductMode
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
@@ -339,11 +340,196 @@ class PluginsCollectorTest {
     val compatible = isPluginCompatible(
       plugin = descriptor,
       availableModulesAndPlugins = HashSet(),
-      nonCheckedModules = HashMap(),
+      providers = PluginProviders(emptyList()),
       bundledPluginIds = emptySet(),
     )
 
     assertThat(compatible).isTrue()
+  }
+
+  @Test
+  fun `frontend drops a plugin whose main descriptor depends on a backend module`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addPlugin(project, "demo.backend", moduleDependencies = listOf("intellij.platform.backend"))
+    addPlugin(project, "demo.frontend", moduleDependencies = listOf("intellij.platform.frontend"))
+
+    assertThat(filterForFrontend(project, listOf("demo.backend", "demo.frontend"))).containsExactly("demo.frontend")
+  }
+
+  @Test
+  fun `frontend drops a plugin whose required or embedded content module depends on a backend module`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addContentModule(project, "demo.required.impl", moduleDependencies = listOf("intellij.platform.backend"))
+    addPlugin(project, "demo.required", content = mapOf("demo.required.impl" to "required"))
+    addContentModule(project, "demo.embedded.impl", moduleDependencies = listOf("intellij.platform.jps.build"))
+    addPlugin(project, "demo.embedded", content = mapOf("demo.embedded.impl" to "embedded"))
+    addPlugin(project, "demo.kept")
+
+    assertThat(filterForFrontend(project, listOf("demo.required", "demo.embedded", "demo.kept"))).containsExactly("demo.kept")
+  }
+
+  @Test
+  fun `frontend keeps a plugin whose optional content module depends on a backend module`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addContentModule(project, "demo.optional.backend", moduleDependencies = listOf("intellij.platform.backend"))
+    addContentModule(project, "demo.optional.onDemand", moduleDependencies = listOf("intellij.platform.backend"))
+    addPlugin(project, "demo.optional", content = mapOf("demo.optional.backend" to "optional", "demo.optional.onDemand" to "on-demand"))
+
+    assertThat(filterForFrontend(project, listOf("demo.optional"))).containsExactly("demo.optional")
+  }
+
+  @Test
+  fun `frontend drops a plugin that depends on an optional backend content module of another plugin`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addContentModule(project, "demo.json.backend", moduleDependencies = listOf("intellij.platform.backend"))
+    addPlugin(project, "demo.json", content = mapOf("demo.json.backend" to "optional"))
+    addPlugin(project, "demo.search", moduleDependencies = listOf("demo.json.backend"))
+
+    assertThat(filterForFrontend(project, listOf("demo.json", "demo.search"))).containsExactly("demo.json")
+  }
+
+  @Test
+  fun `frontend drops a plugin that requires a dropped plugin`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addPlugin(project, "demo.ranking.models", depends = listOf("demo.ranking"))
+    addPlugin(project, "demo.ranking.ui", depends = listOf("demo.ranking.models"))
+    addPlugin(project, "demo.ranking", moduleDependencies = listOf("intellij.platform.backend"))
+    addPlugin(project, "demo.byAlias", pluginDependencies = listOf("com.demo.ranking.alias"))
+    addContentModule(project, "demo.ranking.impl", moduleDependencies = emptyList())
+    addPlugin(project, "demo.ranking.withAlias", aliases = listOf("com.demo.ranking.alias"), content = mapOf("demo.ranking.impl" to "optional"),
+              moduleDependencies = listOf("intellij.platform.backend"))
+    addPlugin(project, "demo.byContentModule", moduleDependencies = listOf("demo.ranking.impl"))
+    addPlugin(project, "demo.optionalDepends", optionalDepends = listOf("demo.ranking"))
+
+    val bundledPluginModules = listOf("demo.ranking.ui", "demo.ranking.models", "demo.ranking", "demo.byAlias", "demo.ranking.withAlias",
+                                      "demo.byContentModule", "demo.optionalDepends")
+    assertThat(filterForFrontend(project, bundledPluginModules)).containsExactly("demo.optionalDepends")
+  }
+
+  @Test
+  fun `frontend filter keeps the order of the list`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addPlugin(project, "demo.c")
+    addPlugin(project, "demo.b", moduleDependencies = listOf("intellij.platform.backend"))
+    addPlugin(project, "demo.a")
+
+    assertThat(filterForFrontend(project, listOf("demo.c", "demo.b", "demo.a"))).containsExactly("demo.c", "demo.a")
+  }
+
+  @Test
+  fun `monolith keeps a plugin that depends on a backend module`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addPlugin(project, "demo.backend", moduleDependencies = listOf("intellij.platform.backend"))
+
+    assertThat(filterBundledPlugins(project, listOf("demo.backend"), ProductMode.MONOLITH)).containsExactly("demo.backend")
+  }
+
+  @Test
+  fun `compatible plugins require the dependencies of required and embedded content modules`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addContentModule(project, "demo.required.impl", moduleDependencies = listOf("demo.missing"))
+    addPlugin(project, "demo.required", content = mapOf("demo.required.impl" to "required"))
+    addContentModule(project, "demo.optional.impl", moduleDependencies = listOf("demo.missing"))
+    addPlugin(project, "demo.optional", content = mapOf("demo.optional.impl" to "optional"))
+
+    assertThat(collectCompatiblePlugins(project)).containsExactly("demo.optional")
+  }
+
+  @Test
+  fun `compatible plugins do not depend on the product mode`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addContentModule(project, "demo.json.backend", moduleDependencies = listOf("intellij.platform.backend"))
+    addPlugin(project, "demo.json", content = mapOf("demo.json.backend" to "optional"))
+    addPlugin(project, "demo.search", moduleDependencies = listOf("demo.json.backend"))
+    addPlugin(project, "demo.backend", moduleDependencies = listOf("intellij.platform.backend"))
+    val platformDescriptor = """<idea-plugin><content><module name="intellij.platform.backend"/></content></idea-plugin>"""
+
+    assertThat(collectCompatiblePlugins(project, platformDescriptor)).containsExactly("demo.json", "demo.search", "demo.backend")
+  }
+
+  @Test
+  fun `a required content module may depend on its own plugin`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addSourceModule(project, "demo.self.impl", "demo.self.impl.xml", """<idea-plugin><dependencies><plugin id="demo.self"/></dependencies></idea-plugin>""")
+    addPlugin(project, "demo.self", content = mapOf("demo.self.impl" to "required"))
+
+    assertThat(filterForFrontend(project, listOf("demo.self"))).containsExactly("demo.self")
+    assertThat(collectCompatiblePlugins(project)).containsExactly("demo.self")
+  }
+
+  @Test
+  fun `compatible plugins accept a content module that a compatible plugin and an incompatible plugin both declare`() {
+    val project = JpsElementFactory.getInstance().createModel().project
+    addContentModule(project, "demo.shared", moduleDependencies = emptyList())
+    addContentModule(project, "demo.dfa.core", moduleDependencies = listOf("demo.shared"))
+    addPlugin(project, "demo.dfa", content = mapOf("demo.dfa.core" to "required"))
+    addPlugin(project, "demo.native", content = mapOf("demo.shared" to "required"))
+    addPlugin(project, "demo.rider", depends = listOf("demo.missing"), content = mapOf("demo.shared" to "required"))
+
+    assertThat(collectCompatiblePlugins(project)).containsExactly("demo.dfa", "demo.native")
+  }
+
+  private fun collectCompatiblePlugins(project: JpsProject, platformDescriptor: String = "<idea-plugin/>"): List<String> {
+    val platform = PlatformLayout()
+    platform.descriptorCacheContainer.forPlatform(platform).put(PRODUCT_DESCRIPTOR_META_PATH, platformDescriptor.toByteArray())
+    val published = LinkedHashSet<PluginLayout>()
+    collectCompatiblePluginsToPublish(
+      pluginsToPublish = published,
+      platformLayout = platform,
+      productProperties = CollectorProductProperties(),
+      outputProvider = SourceOnlyCollectorOutputProvider(project),
+    )
+    return published.map { it.mainModule }
+  }
+
+  private fun filterForFrontend(project: JpsProject, bundledPluginModules: List<String>): List<String> {
+    return filterBundledPlugins(project, bundledPluginModules, ProductMode.FRONTEND)
+  }
+
+  private fun filterBundledPlugins(project: JpsProject, bundledPluginModules: List<String>, productMode: ProductMode): List<String> {
+    val outputProvider = SourceOnlyCollectorOutputProvider(project)
+    return filterBundledPluginsByProductMode(
+      bundledPluginModules = bundledPluginModules,
+      productProperties = CollectorProductProperties().apply { this.productMode = productMode },
+      outputProvider = outputProvider,
+      descriptorFiles = PluginDescriptorFileCache(outputProvider),
+    )
+  }
+
+  private fun addPlugin(
+    project: JpsProject,
+    mainModule: String,
+    moduleDependencies: List<String> = emptyList(),
+    pluginDependencies: List<String> = emptyList(),
+    depends: List<String> = emptyList(),
+    optionalDepends: List<String> = emptyList(),
+    aliases: List<String> = emptyList(),
+    content: Map<String, String> = emptyMap(),
+  ) {
+    val contentXml = content.entries.joinToString(separator = "") { (name, loading) -> """<module name="$name" loading="$loading"/>""" }
+    val dependsXml = depends.joinToString(separator = "") { "<depends>$it</depends>" } +
+                     optionalDepends.joinToString(separator = "") { """<depends optional="true" config-file="$it.xml">$it</depends>""" }
+    addSourceModule(project, mainModule, "META-INF/plugin.xml", """
+      <idea-plugin>
+        <id>$mainModule</id>
+        ${aliases.joinToString(separator = "") { """<module value="$it"/>""" }}
+        $dependsXml
+        <dependencies>${dependenciesXml(moduleDependencies, pluginDependencies)}</dependencies>
+        <content>$contentXml</content>
+      </idea-plugin>
+    """.trimIndent())
+  }
+
+  private fun addContentModule(project: JpsProject, moduleName: String, moduleDependencies: List<String>) {
+    addSourceModule(project, moduleName, "$moduleName.xml", """
+      <idea-plugin>
+        <dependencies>${dependenciesXml(moduleDependencies, emptyList())}</dependencies>
+      </idea-plugin>
+    """.trimIndent())
+  }
+
+  private fun dependenciesXml(modules: List<String>, plugins: List<String>): String {
+    return modules.joinToString(separator = "") { """<module name="$it"/>""" } + plugins.joinToString(separator = "") { """<plugin id="$it"/>""" }
   }
 
   private fun addDescriptorLibrary(module: JpsModule, descriptorPath: String): Path {

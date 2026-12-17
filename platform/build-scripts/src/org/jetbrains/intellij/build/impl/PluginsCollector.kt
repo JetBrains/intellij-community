@@ -7,6 +7,7 @@ import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.Pair
 import com.intellij.platform.pluginSystem.parser.impl.elements.ModuleVisibilityValue
 import com.intellij.platform.pluginSystem.parser.impl.parseContentAndXIncludes
+import com.intellij.platform.runtime.product.impl.ProductModeLoadingRules
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
@@ -31,6 +32,8 @@ import org.jetbrains.intellij.build.telemetry.use
 import org.jetbrains.jps.model.module.JpsModule
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
 
@@ -118,6 +121,61 @@ fun getBundledPluginModules(productProperties: ProductProperties, outputProvider
   return loadRawProductModules(rootModule, outputProvider).bundledPluginMainModules.map { it.name }
 }
 
+/**
+ * Returns [bundledPluginModules] without the plugins that the product mode of [productProperties] cannot load.
+ *
+ * The function reads the source descriptors with [readPluginDescriptor] and checks them with [isPluginCompatible].
+ * A name that no bundled plugin declares belongs to the platform, so the function treats it as available.
+ * A module from [ProductModeLoadingRules.getIncompatibleRootModules] is never available.
+ */
+internal fun filterBundledPluginsByProductMode(
+  bundledPluginModules: List<String>,
+  productProperties: ProductProperties,
+  outputProvider: ModuleOutputProvider,
+  descriptorFiles: PluginDescriptorFileCache,
+): List<String> {
+  val incompatibleModules = ProductModeLoadingRules.getIncompatibleRootModules(productProperties.productMode).mapTo(HashSet()) { it.name }
+
+  val resolveContext = descriptorResolveContext(outputProvider, productProperties.javaClass.simpleName, sourceOnly = true)
+  val allBundledPlugins = bundledPluginModules.toSet()
+  val nonTrivialPlugins = groupPluginLayoutsByMainModule(productProperties.productLayout)
+  val descriptors = bundledPluginModules.mapNotNull { moduleName ->
+    readPluginDescriptor(
+      moduleName = moduleName,
+      skipImplementationDetails = false,
+      applyPublishFilters = false,
+      allBundledPlugins = allBundledPlugins,
+      nonTrivialPlugins = nonTrivialPlugins,
+      productProperties = productProperties,
+      resolveContext = resolveContext,
+      descriptorFiles = descriptorFiles,
+      incompatibleModules = incompatibleModules,
+    )
+  }
+
+  val providers = PluginProviders(descriptors)
+  val bundledNames = HashSet<String>()
+  for (descriptor in descriptors) {
+    bundledNames.add(descriptor.id)
+    bundledNames.addAll(descriptor.declaredModules)
+    bundledNames.addAll(descriptor.refusedContentModules)
+  }
+  val availableModulesAndPlugins = HashSet<String>()
+  val incompatiblePlugins = descriptors.filterNotTo(HashSet()) { descriptor ->
+    availableModulesAndPlugins.contains(descriptor.id) || isPluginCompatible(
+      plugin = descriptor,
+      availableModulesAndPlugins = availableModulesAndPlugins,
+      providers = providers,
+      bundledPluginIds = emptySet(),
+      isProvidedByPlatform = { it !in bundledNames && it !in incompatibleModules },
+    )
+  }.mapTo(HashSet()) { it.mainModule }
+  if (incompatiblePlugins.isNotEmpty()) {
+    Span.current().addEvent("bundled plugins that product mode '${productProperties.productMode.id}' cannot load: ${incompatiblePlugins.sorted()}")
+  }
+  return bundledPluginModules.filter { it !in incompatiblePlugins }
+}
+
 fun collectCompatiblePluginsToPublish(pluginsToPublish: MutableSet<PluginLayout>, platformLayout: PlatformLayout, context: BuildContext) {
   collectCompatiblePluginsToPublish(
     pluginsToPublish = pluginsToPublish,
@@ -161,6 +219,7 @@ fun collectCompatiblePluginsToPublish(
     resolveContext = resolveContext,
     modules = modules,
     descriptorFiles = descriptorFiles,
+    incompatibleModules = emptySet(),
   )
   val allBundledPluginModules = java.util.Set.copyOf(bundledPluginModules)
   val descriptorMap = allDescriptors.filterValuesTo { it.mainModule !in allBundledPluginModules && !it.isImplementationDetail }
@@ -171,11 +230,12 @@ fun collectCompatiblePluginsToPublish(
     .plus(productModuleAliases)
     .minus(descriptorMap.values.asSequence().map { it.id }.toSet())
     .toSet()
+  val providers = PluginProviders(descriptorMapWithBundled.values)
   for (descriptor in descriptorMap.values) {
     if (isPluginCompatible(
         plugin = descriptor,
         availableModulesAndPlugins = availableModulesAndPlugins,
-        nonCheckedModules = descriptorMapWithBundled,
+        providers = providers,
         bundledPluginIds = bundledPluginIds,
       )) {
       val layouts = descriptor.pluginLayouts.toMutableList()
@@ -250,6 +310,7 @@ private fun collectBundledLayoutNames(
         productProperties = productProperties,
         resolveContext = resolveContext,
         descriptorFiles = descriptorFiles,
+        incompatibleModules = emptySet(),
       ) ?: continue
 
       result.add(descriptor.id)
@@ -264,26 +325,27 @@ private fun collectBundledLayoutNames(
 internal fun isPluginCompatible(
   plugin: PluginDescriptor,
   availableModulesAndPlugins: MutableSet<String>,
-  nonCheckedModules: MutableMap<String, PluginDescriptor>,
+  providers: PluginProviders,
   bundledPluginIds: Set<String>,
+  isProvidedByPlatform: (String) -> Boolean = { false },
 ): Boolean {
   val includedModules = plugin.pluginLayouts.asSequence()
     .flatMap { it.includedModules.asSequence() }
     .mapTo(HashSet()) { it.moduleName }
-  nonCheckedModules.remove(plugin.id)
-  for (declaredModule in plugin.declaredModules) {
-    nonCheckedModules.remove(declaredModule)
-  }
+  providers.markChecked(plugin)
   for (requiredDependency in plugin.requiredDependencies) {
     if (availableModulesAndPlugins.contains(requiredDependency)
         || includedModules.contains(requiredDependency)
+        || isProvidedByPlatform(requiredDependency)
         || requiredDependency.startsWith("com.intellij.modules.os.")
         || requiredDependency.startsWith("com.intellij.modules.arch.")) {
       continue
     }
 
-    val requiredPlugin = nonCheckedModules[requiredDependency]
-    if (requiredPlugin != null && isPluginCompatible(requiredPlugin, availableModulesAndPlugins, nonCheckedModules, bundledPluginIds)) {
+    val containingPlugins = providers.getProviders(requiredDependency)
+    if (containingPlugins.any {
+        !providers.isChecked(it) && isPluginCompatible(it, availableModulesAndPlugins, providers, bundledPluginIds, isProvidedByPlatform)
+      }) {
       continue
     }
 
@@ -301,6 +363,37 @@ internal fun isPluginCompatible(
   return true
 }
 
+/**
+ * The plugins that declare each plugin ID, plugin alias and content module name.
+ * One name can have more than one provider. For example, a Rider plugin and a CLion plugin can declare the same content module.
+ * [isPluginCompatible] marks each plugin that it checks, and it does not check a marked plugin again.
+ */
+internal class PluginProviders(descriptors: Iterable<PluginDescriptor>) {
+  private val providers = HashMap<String, MutableList<PluginDescriptor>>()
+  private val checkedPlugins = Collections.newSetFromMap(IdentityHashMap<PluginDescriptor, Boolean>())
+
+  init {
+    val seen = Collections.newSetFromMap(IdentityHashMap<PluginDescriptor, Boolean>())
+    for (descriptor in descriptors) {
+      if (!seen.add(descriptor)) {
+        continue
+      }
+      providers.getOrPut(descriptor.id) { ArrayList() }.add(descriptor)
+      for (module in descriptor.declaredModules) {
+        providers.getOrPut(module) { ArrayList() }.add(descriptor)
+      }
+    }
+  }
+
+  fun getProviders(name: String): List<PluginDescriptor> = providers.get(name) ?: emptyList()
+
+  fun isChecked(plugin: PluginDescriptor): Boolean = checkedPlugins.contains(plugin)
+
+  fun markChecked(plugin: PluginDescriptor) {
+    checkedPlugins.add(plugin)
+  }
+}
+
 fun collectPluginDescriptors(
   skipImplementationDetails: Boolean,
   skipBundled: Boolean,
@@ -316,6 +409,7 @@ fun collectPluginDescriptors(
     resolveContext = descriptorResolveContext(context),
     modules = context.project.modules,
     descriptorFiles = PluginDescriptorFileCache(context.outputProvider),
+    incompatibleModules = emptySet(),
   )
 }
 
@@ -328,6 +422,7 @@ private fun collectPluginDescriptors(
   resolveContext: DescriptorResolveContext,
   modules: List<JpsModule>,
   descriptorFiles: PluginDescriptorFileCache,
+  incompatibleModules: Set<String>,
 ): MutableMap<String, PluginDescriptor> {
   return spanBuilder("collect plugin descriptors")
     .setAttribute("skip.implementation.details", skipImplementationDetails)
@@ -355,6 +450,7 @@ private fun collectPluginDescriptors(
           productProperties = productProperties,
           resolveContext = resolveContext,
           descriptorFiles = descriptorFiles,
+          incompatibleModules = incompatibleModules,
         )
       }
 
@@ -409,6 +505,7 @@ private fun readPluginDescriptor(
   productProperties: ProductProperties,
   resolveContext: DescriptorResolveContext,
   descriptorFiles: PluginDescriptorFileCache,
+  incompatibleModules: Set<String>,
 ): PluginDescriptor? {
   if (resolveContext.outputProvider.findRequiredModule(moduleName).isTestModule() && !allBundledPlugins.contains(moduleName)) {
     return null
@@ -515,15 +612,32 @@ private fun readPluginDescriptor(
   }
 
   val declaredModules = HashSet<String>()
+  val refusedContentModules = HashSet<String>()
+  val contentModuleDependencies = LinkedHashSet<String>()
   addPluginAliases(xml, declaredModules)
   // one `<content>` block per namespace, so every block counts
   for (content in xml.getChildren("content")) {
     for (module in content.getChildren("module")) {
       val contentModuleName = module.getAttributeValue("name")
-      if (contentModuleName != null && !contentModuleName.isEmpty()) {
-        descriptorFiles.contentModuleInfo(contentModuleName)?.let { declaredModules.addAll(it.aliases) }
-        declaredModules.add(contentModuleName)
+      if (contentModuleName.isNullOrEmpty()) {
+        continue
       }
+
+      val info = descriptorFiles.contentModuleInfo(contentModuleName)
+      val loading = module.getAttributeValue("loading")
+      if (loading == "required" || loading == "embedded") {
+        // the plugin cannot load without a required or embedded module, so the plugin requires each dependency of the module
+        info?.let {
+          contentModuleDependencies.addAll(it.moduleDependencies)
+          contentModuleDependencies.addAll(it.pluginDependencies)
+        }
+      }
+      else if (info != null && info.moduleDependencies.any { it in incompatibleModules }) {
+        refusedContentModules.add(contentModuleName)
+        continue
+      }
+      info?.let { declaredModules.addAll(it.aliases) }
+      declaredModules.add(contentModuleName)
     }
   }
 
@@ -552,6 +666,7 @@ private fun readPluginDescriptor(
       }
     }
   }
+  contentModuleDependencies.filterNotTo(requiredDependencies) { it == id || it in declaredModules }
 
   val incompatiblePlugins = HashSet<String>()
   for (pluginId in xml.getChildren("incompatible-with")) {
@@ -568,6 +683,7 @@ private fun readPluginDescriptor(
     mainModule = moduleName,
     pluginLayouts = pluginLayouts,
     isImplementationDetail = isImplementationDetail,
+    refusedContentModules = refusedContentModules,
   )
 }
 
@@ -598,4 +714,10 @@ class PluginDescriptor(
   @JvmField val pluginLayouts: List<PluginLayout>,
   /** Whether the descriptor states `implementation-detail="true"`. A user cannot disable such a plugin. */
   @JvmField val isImplementationDetail: Boolean = false,
+  /**
+   * The optional and on-demand content modules that the product mode does not load.
+   * Such a module depends directly on a module from [ProductModeLoadingRules.getIncompatibleRootModules].
+   * [declaredModules] does not hold these modules.
+   */
+  @JvmField val refusedContentModules: Set<String> = emptySet(),
 )

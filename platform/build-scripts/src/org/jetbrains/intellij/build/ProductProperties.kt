@@ -275,6 +275,8 @@ abstract class ProductProperties {
    * Set to `true` to make the module-based loader load every bundled plugin of the distribution, as the path-based loader does.
    * The build then takes the bundled plugins from [ProductModulesLayout.bundledPluginModules], not from the `product-modules.xml` file,
    * and the launcher gets `-Dintellij.platform.load.all.bundled.plugins=true`.
+   * The build drops each plugin from this list that [productMode] cannot load. A plugin goes when its main descriptor, or the descriptor
+   * of a `required` or `embedded` content module, depends on a module that [productMode] does not load or on a dropped plugin.
    * This property makes sense only if [rootModuleForModularLoader] is set to a non-null value.
    */
   @ApiStatus.Experimental

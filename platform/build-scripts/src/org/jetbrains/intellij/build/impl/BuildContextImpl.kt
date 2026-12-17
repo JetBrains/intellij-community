@@ -328,9 +328,18 @@ class BuildContextImpl internal constructor(
 
   override fun getBundledPluginModules(): List<String> {
     if (productProperties.loadAllBundledPluginsWithModularLoader) {
-      return productProperties.productLayout.bundledPluginModules
+      return bundledPluginModulesCompatibleWithProductMode
     }
     return bundledPluginModulesForModularLoader ?: productProperties.productLayout.bundledPluginModules
+  }
+
+  private val bundledPluginModulesCompatibleWithProductMode by lazy {
+    filterBundledPluginsByProductMode(
+      bundledPluginModules = productProperties.productLayout.bundledPluginModules,
+      productProperties = productProperties,
+      outputProvider = outputProvider,
+      descriptorFiles = PluginDescriptorFileCache(outputProvider),
+    )
   }
 
   private val bundledPluginModulesForModularLoader by lazy {
