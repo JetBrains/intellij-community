@@ -2,7 +2,8 @@
 
 Read [`README.md`](README.md) first. Read [Rust Code Style](../../.agents/skills/code-style/references/rust/rust.md) for the
 idioms: the error model, the command line, the crate rule, the subset rule, the test layout, the lints and the banned
-methods. These rules apply to both workspaces, this one and `build/dist-tools` in the ultimate root.
+methods. These rules apply to this workspace and to the Bazel-only targets under `build/dist-tools` in the ultimate
+root (`zkm-scramble` and `plan-corpus`).
 
 - **Name no implementation language in a spec or in the guide.** Write "the packer", "the composer", "the collector"
   and "the descriptor writer". The language belongs in the ADRs only.
@@ -20,10 +21,10 @@ methods. These rules apply to both workspaces, this one and `build/dist-tools` i
 - **Pass the Windows gate after a change of file-system code.** Run the two `clippy-windows-*` tests and the
   cross-target `cargo clippy` of the README section "The Windows gate". They lint the `cfg(windows)` code from a macOS
   or Linux host. No test runs on Windows.
-- **Keep clippy clean in both workspaces.** `cargo clippy --all-targets` must print no warning in this directory and in
-  `build/dist-tools` before a commit. The policy is `community/build/rust-tools/lints.toml`. Change it there, run
-  `bun community/build/rust-tools/sync.mjs`, then run it again with `--check`.
+- **Keep clippy clean.** `cargo clippy --all-targets` must print no warning in this directory before a commit. The
+  policy is `community/build/rust-tools/lints.toml`. Change it there, run `bun community/build/rust-tools/sync.mjs`,
+  then run it again with `--check`.
 - **Run cargo in the workspace directory, never with `--manifest-path` from elsewhere.** Cargo reads
   `.cargo/config.toml` from the current directory, not from the manifest. Run from the ultimate root, it misses the
-  `target-dir` and writes `target/` into the workspace, and `git add -A` committed that once. `.gitignore` of both
-  workspaces now ignores `target/`.
+  `target-dir` and writes `target/` into the workspace, and `git add -A` committed that once. `.gitignore` of this
+  workspace now ignores `target/`.

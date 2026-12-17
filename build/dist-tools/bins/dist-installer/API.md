@@ -1,6 +1,6 @@
 # dist-installer
 
-This tool runs three validation checks. Bazel checks installer exports. JPS checks distribution homes.
+This tool runs installer validation checks and self-contained distribution primitives. Bazel checks installer exports. JPS checks distribution homes and calls the published facade.
 
 ## Supported subset
 
@@ -20,14 +20,53 @@ This tool runs three validation checks. Bazel checks installer exports. JPS chec
   classes under its prefix.
 - `forbiddenSubPaths` lists class-path substrings to refuse. `forbiddenSubPathExceptions` lists path prefixes that
   exempt class files.
-- Each command writes an empty output file only after its check passes.
+- `plugin-repository-xml` reads a JSON specification (`--spec=<file>`) with `buildNumber`, `plugins`, and optional
+  `bundles`, and writes `plugins.xml` and `bundles/<id>.json` into `--dir=<dir>`.
+- `blockmap` writes `<zip>.blockmap.zip` and `<zip>.hash.json` beside each `--file=<zip>`.
+- `help-plugin` writes the offline help plugin archive `--out=<file>` from `--product-name` or `--application-info`,
+  `--build-number` or `--build-number-file`, `--main-jar` (jar or classes directory), optional `--lib-jar`, and help
+  resource directories (`--topics`, `--search`, optional `--images`, optional `--zh-cn-topics` and `--zh-cn-search`).
+- `sign-native-jar` signs unsigned macOS and Windows binaries of `--library=<jar>` or `--candidates=<zip>` with
+  `--sign-client`, `--sign-options`, and `--sign-credentials`, and writes either an overlay zip (`--overlay=<zip>`) or a
+  signed jar (`--out=<jar>`, with `--library`).
+  - `--kinds=all|mac|windows` selects which binary kinds are signed (default `all`; JPS passes `--kinds=mac`).
+  - By default, each file written by the signing client is verified with `nativesig::state` and must report `Signed`.
+    Pass `--allow-unsigned` only for legacy development-mode runs.
+  - `--out=<jar>` preserves the exact entry set, entry order, and compression methods of the input jar (no package
+    index is added). It writes to a temporary sibling file and renames it into place, so in-place `--out=<library>` is
+    safe. When `--out` is a symbolic link, the rename replaces the link with a regular file and leaves the link target
+    unchanged.
+  - `--overlay=<zip>` refuses a path that resolves to the same file as `--library` or `--candidates`.
+- `--out=<file>` is optional on the three check commands. When `--out` is given, the check writes an empty output file
+  only after it passes.
+- `--format=text|json` is optional and defaults to `text`. With `--format=json`, the command writes one JSON object to
+  stdout with `"ok": true|false` and `"command": "<name>"` (plus command-specific fields on success, or `"error"` and
+  `"problems"` on failure), including on argument and usage errors. An unsupported `--format` value is reported as text
+  on stderr. It exits with `0` when `ok` is `true` and `1` when `ok` is `false`.
+
+## Known differences from legacy JPS `PluginRepositoryXmlGenerator.kt`
+
+`plugin-repository-xml` shares its implementation with `crates/pluginrepo` and has these accepted differences from the
+legacy Kotlin generator:
+
+- Bundle inputs are validated strictly: `name`, `vendor`, and `description` must be nonblank, and plugin IDs across
+  `included` and `recommended` must be distinct and nonblank.
+- `bundles/<id>.json` serializes bundle fields before `version`, `since`, and `until` (same JSON object semantics,
+  different key order).
+- There is no special-case exemption for nameless `com.intellij.appcode.*` or
+  `com.intellij.mobile.AppleGradlePluginGenerator` plugins.
+- Every XML value is escaped, `<version>` is omitted when absent instead of writing `null`, `<dependencies><plugin>`
+  entries without `id` are skipped instead of writing `null`, and non-ASCII characters in `download-url` are
+  UTF-8 percent-encoded.
 
 ## Refusals
 
 | Input | Refused by | Result |
 |---|---|---|
 | No command, an unknown command, a positional argument, an unknown option, or an option in the wrong form | command dispatch or `cli` | The error names the command or argument. |
-| Missing `--dir` or `--out`, or missing `--rules` | command dispatch | The command prints its usage. |
+| Missing `--dir`, missing `--rules`, an empty `--out`, an unsupported `--format`, or an unsupported `--kinds` | command dispatch | The command prints its usage (or JSON error when `--format=json`). |
+| Missing `--spec`, `--dir`, `--file`, `--main-jar`, `--topics`, `--search`, `--out`, `--sign-client`, `--sign-options`, or `--sign-credentials` | command dispatch | The command prints its usage (or JSON error when `--format=json`). |
+| Mutually exclusive options (`--application-info`/`--product-name`, `--build-number`/`--build-number-file`, `--library`/`--candidates`, `--overlay`/`--out`, `--candidates` with `--out`, unpaired `--zh-cn-*`) | command dispatch | The error names the conflicting options. |
 | A rule file that is not valid JSON or has an unknown field | `check-class-files` | The error names the rule file. |
 | One version prefix in more than one rule file | `check-class-files` | The error names both files and the prefix. |
 | An invalid Java version, a class version above its rule, or a version rule that matches no class | `check-class-files` | The error names the rule or class path. |
@@ -35,5 +74,9 @@ This tool runs three validation checks. Bazel checks installer exports. JPS chec
 | A root that is not a directory, a jar that is not a ZIP archive, or an entry that cannot be read | `native-signatures` | The error names the path. |
 | A jar entry that is a macOS or a Windows binary without a signature, or a signable entry that `nativesig` refuses | `native-signatures` | The error lists each entry as `<jar>!/<entry>`, sorted, with the jar relative to the root. A refused entry has the reason. |
 | A root or entry named `__MACOSX` or `.DS_Store`, in any ASCII case | `junk-files` | The error lists every matching path. |
+| Invalid JSON spec, empty `buildNumber`, missing `pluginXml`/`pluginXmlFile`, missing zip, or invalid bundle definition | `plugin-repository-xml` | The error names the offending path or field. |
+| Missing or unreadable archive file | `blockmap` | The error names the archive path. |
+| Empty `--build-number-file`, invalid `ApplicationInfo.xml`, or directory name mismatch with `--expected-directory` | `help-plugin` | The error names the file or mismatched name. |
+| `--overlay` resolving to the same file as `--library` or `--candidates`, signing client failure, or unsigned client output (without `--allow-unsigned`) | `sign-native-jar` | The error names the path or entry and leaves the input untouched. |
 
 The command does not create its output file when a check fails. Bazel also removes action outputs before it runs the command.

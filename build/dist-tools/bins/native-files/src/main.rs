@@ -28,15 +28,9 @@
 //! A run that succeeds writes nothing to stdout or stderr.
 
 mod archive;
-mod check;
-mod options;
-mod overlay;
-mod pool;
-mod signing;
 mod skipped;
 mod tree;
 
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
@@ -46,10 +40,11 @@ use std::process::ExitCode;
 
 use anyhow::{Context as _, bail};
 use jarpack::nativelib;
-use jarpack::{Entry, Jar, NativeFile, Target};
+use jarpack::{Entry, Jar, Target};
+use nativesign::PlannedFile;
+use nativesign::signing::{self, Signing};
+use nativesign::{check, overlay, pool};
 use platform::Platform;
-
-use crate::signing::Signing;
 
 fn main() -> ExitCode {
     cli::main(run)
@@ -247,12 +242,6 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mod
         skipped_file,
         signing,
     })))
-}
-
-/// One file of the plan with its bytes: the bytes of the jar entry, or the signed bytes.
-struct PlannedFile<'a> {
-    file: NativeFile,
-    data: Cow<'a, [u8]>,
 }
 
 fn execute(request: &Request) -> anyhow::Result<()> {

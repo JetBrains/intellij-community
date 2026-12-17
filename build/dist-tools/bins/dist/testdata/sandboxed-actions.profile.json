@@ -1,0 +1,602 @@
+{
+ "otherData": {
+  "bazel_version": "release 9.1.0-jb_20260505_126 996316f",
+  "build_id": "086e1977-00b9-497f-9c2a-2aa3d708f011",
+  "output_base": "/Users/develar/Library/Caches/JetBrains/MonorepoBazel/4c616e6d297c4a435f1efb2eedd3f40c",
+  "date": "2026-08-25T13:47:50.597541Z",
+  "profile_start_ts": 1787665670597
+ },
+ "traceEvents": [
+  {
+   "name": "thread_name",
+   "ph": "M",
+   "pid": 1,
+   "tid": 881331,
+   "args": {
+    "name": "skyframe-evaluator-execution-1"
+   }
+  },
+  {
+   "name": "thread_sort_index",
+   "ph": "M",
+   "pid": 1,
+   "tid": 881331,
+   "args": {
+    "sort_index": 30001
+   }
+  },
+  {
+   "cat": "action processing",
+   "name": "Materializing the project model tree @@//build:idea_platform_project_model_tree",
+   "ph": "X",
+   "ts": 4019842,
+   "dur": 13635410,
+   "pid": 1,
+   "out": "bazel-out/darwin_arm64-fastbuild/bin/build/idea_platform_project_model_tree.tree",
+   "args": {
+    "target": "//build:idea_platform_project_model_tree",
+    "mnemonic": "IntellijProjectModelTree"
+   },
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "action.prepare",
+   "ph": "X",
+   "ts": 4019873,
+   "dur": 7627067,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "Action.execute",
+   "ph": "X",
+   "ts": 11647202,
+   "dur": 4917118,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "context.prefetchInputs",
+   "ph": "X",
+   "ts": 11647306,
+   "dur": 4578,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "AbstractSpawnStrategy.getInputMapping",
+   "ph": "X",
+   "ts": 11647307,
+   "dur": 3348,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "compose prefetches",
+   "ph": "X",
+   "ts": 11651202,
+   "dur": 651,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "mergeBulkTransfer",
+   "ph": "X",
+   "ts": 11651857,
+   "dur": 18,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "action count (local)",
+   "name": "Resources acquired",
+   "ph": "X",
+   "ts": 11651895,
+   "dur": 4912400,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.createFileSystem",
+   "ph": "X",
+   "ts": 11655915,
+   "dur": 1461051,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.populateInputsAndDirsToCreate",
+   "ph": "X",
+   "ts": 11655928,
+   "dur": 2511,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.filterInputsAndDirsToCreate",
+   "ph": "X",
+   "ts": 11658447,
+   "dur": 1458023,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.createDirectories",
+   "ph": "X",
+   "ts": 13116478,
+   "dur": 223,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.createInputs",
+   "ph": "X",
+   "ts": 13116707,
+   "dur": 0,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "subprocess.run",
+   "ph": "X",
+   "ts": 13116971,
+   "dur": 3444441,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.verifyPostCondition",
+   "ph": "X",
+   "ts": 16561436,
+   "dur": 0,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.copyOutputs",
+   "ph": "X",
+   "ts": 16561438,
+   "dur": 1519,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.delete",
+   "ph": "X",
+   "ts": 16562960,
+   "dur": 1325,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "complete action execution",
+   "name": "actuallyCompleteAction",
+   "ph": "X",
+   "ts": 16564322,
+   "dur": 1090354,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "checkOutputs",
+   "ph": "X",
+   "ts": 16564613,
+   "dur": 1089806,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "outputService.finalizeAction",
+   "ph": "X",
+   "ts": 17654425,
+   "dur": 6,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "action processing",
+   "name": "Assembling idea dev fragment @@//build:idea_dev_plugins_plugins_air",
+   "ph": "X",
+   "ts": 17693676,
+   "dur": 9863338,
+   "pid": 1,
+   "out": "bazel-out/darwin_arm64-fastbuild/bin/build/idea_dev_plugins_plugins_air.home",
+   "args": {
+    "target": "//build:idea_dev_plugins_plugins_air",
+    "mnemonic": "IntellijDevPluginsAir"
+   },
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "action.prepare",
+   "ph": "X",
+   "ts": 17693684,
+   "dur": 16176,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "Action.execute",
+   "ph": "X",
+   "ts": 17710266,
+   "dur": 9830478,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "context.prefetchInputs",
+   "ph": "X",
+   "ts": 17710294,
+   "dur": 13470,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "AbstractSpawnStrategy.getInputMapping",
+   "ph": "X",
+   "ts": 17710294,
+   "dur": 4975,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "compose prefetches",
+   "ph": "X",
+   "ts": 17716057,
+   "dur": 7656,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "mergeBulkTransfer",
+   "ph": "X",
+   "ts": 17723714,
+   "dur": 46,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "action count (local)",
+   "name": "Resources acquired",
+   "ph": "X",
+   "ts": 17723807,
+   "dur": 9816918,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.createFileSystem",
+   "ph": "X",
+   "ts": 17729649,
+   "dur": 3497886,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.populateInputsAndDirsToCreate",
+   "ph": "X",
+   "ts": 17729657,
+   "dur": 2553,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.filterInputsAndDirsToCreate",
+   "ph": "X",
+   "ts": 17732216,
+   "dur": 3494838,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.createDirectories",
+   "ph": "X",
+   "ts": 21227058,
+   "dur": 232,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.createInputs",
+   "ph": "X",
+   "ts": 21227293,
+   "dur": 0,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "subprocess.run",
+   "ph": "X",
+   "ts": 21227538,
+   "dur": 6301588,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.verifyPostCondition",
+   "ph": "X",
+   "ts": 27529134,
+   "dur": 0,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.copyOutputs",
+   "ph": "X",
+   "ts": 27529135,
+   "dur": 7821,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.delete",
+   "ph": "X",
+   "ts": 27536962,
+   "dur": 3752,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "complete action execution",
+   "name": "actuallyCompleteAction",
+   "ph": "X",
+   "ts": 27540745,
+   "dur": 16229,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "checkOutputs",
+   "ph": "X",
+   "ts": 27544285,
+   "dur": 12660,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "cat": "general information",
+   "name": "outputService.finalizeAction",
+   "ph": "X",
+   "ts": 27556951,
+   "dur": 6,
+   "pid": 1,
+   "tid": 881331
+  },
+  {
+   "name": "thread_name",
+   "ph": "M",
+   "pid": 1,
+   "tid": 881342,
+   "args": {
+    "name": "skyframe-evaluator-execution-12"
+   }
+  },
+  {
+   "name": "thread_sort_index",
+   "ph": "M",
+   "pid": 1,
+   "tid": 881342,
+   "args": {
+    "sort_index": 30012
+   }
+  },
+  {
+   "cat": "action processing",
+   "name": "Assembling idea dev fragment @@//build:idea_dev_plugins_plugins_rest",
+   "ph": "X",
+   "ts": 18057856,
+   "dur": 13226675,
+   "pid": 1,
+   "out": "bazel-out/darwin_arm64-fastbuild/bin/build/idea_dev_plugins_plugins_rest.home",
+   "args": {
+    "target": "//build:idea_dev_plugins_plugins_rest",
+    "mnemonic": "IntellijDevPluginsRest"
+   },
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "action.prepare",
+   "ph": "X",
+   "ts": 18057898,
+   "dur": 1054385,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "Action.execute",
+   "ph": "X",
+   "ts": 19112968,
+   "dur": 11918199,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "context.prefetchInputs",
+   "ph": "X",
+   "ts": 19113154,
+   "dur": 18110,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "AbstractSpawnStrategy.getInputMapping",
+   "ph": "X",
+   "ts": 19113155,
+   "dur": 7791,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "compose prefetches",
+   "ph": "X",
+   "ts": 19121927,
+   "dur": 9267,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "mergeBulkTransfer",
+   "ph": "X",
+   "ts": 19131199,
+   "dur": 56,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "action count (local)",
+   "name": "Resources acquired",
+   "ph": "X",
+   "ts": 19131277,
+   "dur": 11899876,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.createFileSystem",
+   "ph": "X",
+   "ts": 19137859,
+   "dur": 3765400,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.populateInputsAndDirsToCreate",
+   "ph": "X",
+   "ts": 19137873,
+   "dur": 3517,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.filterInputsAndDirsToCreate",
+   "ph": "X",
+   "ts": 19141397,
+   "dur": 3761257,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.createDirectories",
+   "ph": "X",
+   "ts": 22902664,
+   "dur": 289,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.createInputs",
+   "ph": "X",
+   "ts": 22902956,
+   "dur": 0,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "subprocess.run",
+   "ph": "X",
+   "ts": 22903263,
+   "dur": 8124519,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.copyOutputs",
+   "ph": "X",
+   "ts": 31027789,
+   "dur": 2550,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.verifyPostCondition",
+   "ph": "X",
+   "ts": 31027789,
+   "dur": 0,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "sandbox.delete",
+   "ph": "X",
+   "ts": 31030344,
+   "dur": 798,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "complete action execution",
+   "name": "actuallyCompleteAction",
+   "ph": "X",
+   "ts": 31031171,
+   "dur": 253239,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "checkOutputs",
+   "ph": "X",
+   "ts": 31032385,
+   "dur": 251923,
+   "pid": 1,
+   "tid": 881342
+  },
+  {
+   "cat": "general information",
+   "name": "outputService.finalizeAction",
+   "ph": "X",
+   "ts": 31284314,
+   "dur": 5,
+   "pid": 1,
+   "tid": 881342
+  }
+ ]
+}

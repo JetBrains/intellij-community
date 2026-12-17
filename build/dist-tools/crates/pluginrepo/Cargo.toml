@@ -1,0 +1,26 @@
+[package]
+name = "pluginrepo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+appinfo.workspace = true
+distpath.workspace = true
+flate2.workspace = true
+jarpack.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+testkit.workspace = true

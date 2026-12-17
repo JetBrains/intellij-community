@@ -10,7 +10,7 @@ use std::path::Path;
 use anyhow::{Context as _, bail};
 use filemeta::EntryType;
 
-use crate::PlannedFile;
+use nativesign::PlannedFile;
 
 /// Writes the planned files below `dir` and the inventory of the tree to `metadata_file`.
 ///

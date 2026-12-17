@@ -78,7 +78,6 @@ pub(crate) struct Problems {
 }
 
 impl Problems {
-    #[cfg(test)]
     pub(crate) fn lines(&self) -> &[String] {
         &self.lines
     }

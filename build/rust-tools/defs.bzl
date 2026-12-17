@@ -381,6 +381,7 @@ def rust_tool_crate(
         closure_platform = None,
         integration_tests = True,
         rustc_env = {},
+        rustc_flags = None,
         target_compatible_with = None,
         library_tags = [],
         clippy_on_windows = True,
@@ -454,6 +455,7 @@ def rust_tool_crate(
       integration_tests: declares a test per `tests/*.rs`.
       rustc_env: the compile-time environment (`option_env!`) of the library or the binary. Its unit test takes it
         from the crate.
+      rustc_flags: the `rustc_flags` of the library or the binary, such as a `select` of linker arguments for one OS.
       target_compatible_with: the constraints of the tests, the binaries and the clippy test. The library carries
         none, because a `rust_binary` lists its dependencies as `proc_macro_deps` too, and Bazel analyzes those in
         the exec configuration. A constrained library would then refuse a cross build on a host that it excludes. Use
@@ -526,7 +528,9 @@ def rust_tool_crate(
         name = name,
         crate_target = crate_target,
         is_binary = is_binary,
-        crate_attrs = {"aliases": aliases, "crate_name": crate_name, "edition": hub.edition()},
+        crate_attrs = {"aliases": aliases, "crate_name": crate_name, "edition": hub.edition()} | (
+            {"rustc_flags": rustc_flags} if rustc_flags != None else {}
+        ),
         lints = lints,
         clippy_config = clippy_config,
         deps = deps,

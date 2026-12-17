@@ -1,0 +1,14 @@
+load("//build/dist-tools:defs.bzl", "dist_rust_crate")
+load("//build/rust-tools:defs.bzl", "optimized_binary")
+
+dist_rust_crate(
+    name = "stage-home",
+    closure = True,
+)
+
+optimized_binary(
+    name = "stage-home_opt",
+    binary = ":stage-home",
+    binary_name = "stage-home",
+    visibility = ["//visibility:public"],
+)

@@ -32,6 +32,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "artifact-directory"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cli",
+ "homearchive",
+ "testkit",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -246,6 +256,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "dist"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "appinfo",
+ "cli",
+ "component",
+ "distpath",
+ "flate2",
+ "fscopy",
+ "homearchive",
+ "libc",
+ "pluginrepo",
+ "prompt",
+ "rayon",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sha2",
+ "testkit",
+ "walkdir",
+ "windows-sys",
+ "zip",
+]
+
+[[package]]
 name = "dist-collector"
 version = "0.1.0"
 dependencies = [
@@ -294,7 +330,10 @@ dependencies = [
  "anyhow",
  "cli",
  "flate2",
+ "helpplugin",
  "nativesig",
+ "nativesign",
+ "pluginrepo",
  "rayon",
  "serde",
  "serde_json",
@@ -447,6 +486,49 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+
+[[package]]
+name = "help-plugin"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cli",
+ "helpplugin",
+ "testkit",
+ "zip",
+]
+
+[[package]]
+name = "helpplugin"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "appinfo",
+ "distpath",
+ "flate2",
+ "jarpack",
+ "pluginrepo",
+ "testkit",
+ "walkdir",
+ "zip",
+]
+
+[[package]]
+name = "homearchive"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "appinfo",
+ "component",
+ "distpath",
+ "flate2",
+ "fscopy",
+ "rayon",
+ "serde_json",
+ "tar",
+ "testkit",
+ "walkdir",
+]
 
 [[package]]
 name = "httpdate"
@@ -640,6 +722,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2"
 
 [[package]]
+name = "linux-archive"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cli",
+ "homearchive",
+ "testkit",
+]
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -702,7 +794,7 @@ dependencies = [
  "flate2",
  "fscopy",
  "jarpack",
- "nativesig",
+ "nativesign",
  "platform",
  "sha2",
  "tar",
@@ -718,6 +810,23 @@ dependencies = [
  "anyhow",
  "sha2",
  "testkit",
+]
+
+[[package]]
+name = "nativesign"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "crc32fast",
+ "flate2",
+ "fscopy",
+ "jarpack",
+ "nativesig",
+ "sha2",
+ "tar",
+ "tempfile",
+ "testkit",
+ "zip",
 ]
 
 [[package]]
@@ -797,6 +906,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-repository"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "appinfo",
+ "cli",
+ "flate2",
+ "jarpack",
+ "pluginrepo",
+ "serde_json",
+ "testkit",
+ "walkdir",
+ "zip",
+]
+
+[[package]]
 name = "pluginlayout"
 version = "0.1.0"
 dependencies = [
@@ -825,6 +950,24 @@ dependencies = [
  "sha2",
  "tar",
  "tempfile",
+ "testkit",
+ "walkdir",
+ "zip",
+]
+
+[[package]]
+name = "pluginrepo"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "appinfo",
+ "distpath",
+ "flate2",
+ "jarpack",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sha2",
  "testkit",
  "walkdir",
  "zip",
@@ -1075,6 +1218,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "shared-index"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cli",
+ "distpath",
+ "serde",
+ "serde_json",
+ "sha2",
+ "testkit",
+]
+
+[[package]]
 name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1103,6 +1259,16 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "stage-home"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cli",
+ "homearchive",
+ "testkit",
+]
 
 [[package]]
 name = "strsim"

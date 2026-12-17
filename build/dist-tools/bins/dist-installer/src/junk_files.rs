@@ -2,13 +2,41 @@
 
 //! The check of junk paths in an installer home.
 
-use std::path::Path;
+use std::fmt;
+use std::path::{Path, PathBuf};
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result};
 use walkdir::WalkDir;
 
 /// The names of the files and directories that an installer must not hold, in any case.
 const JUNK_NAMES: [&str; 2] = ["__MACOSX", ".DS_Store"];
+
+/// The junk paths of a check, in walk order. The error of [`check`] is this type when the check found a junk path.
+#[derive(Debug)]
+pub(crate) struct Problems {
+    root: PathBuf,
+    paths: Vec<String>,
+}
+
+impl Problems {
+    pub(crate) fn paths(&self) -> &[String] {
+        &self.paths
+    }
+}
+
+impl fmt::Display for Problems {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{} has {} junk file(s):\n{}",
+            self.root.display(),
+            self.paths.len(),
+            self.paths.join("\n")
+        )
+    }
+}
+
+impl std::error::Error for Problems {}
 
 /// Refuses `dir` when a file, a directory or a link below it has a junk name, such as `.DS_Store`, in any case. The error
 /// names every such path.
@@ -22,7 +50,11 @@ pub(crate) fn check(dir: &Path) -> Result<()> {
         }
     }
     if !junk.is_empty() {
-        bail!("{} has {} junk file(s):\n{}", dir.display(), junk.len(), junk.join("\n"));
+        return Err(Problems {
+            root: dir.to_path_buf(),
+            paths: junk,
+        }
+        .into());
     }
     Ok(())
 }

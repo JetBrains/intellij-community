@@ -6,6 +6,7 @@ mod class_files;
 mod commands;
 mod junk_files;
 mod native_signatures;
+mod primitives;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -16,7 +17,18 @@ fn main() -> ExitCode {
 }
 
 fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
-    cli::exit_code(errors, commands::run(args), 1)
+    run_with_output(args, &mut std::io::stdout(), errors)
+}
+
+pub(crate) fn run_with_output(args: impl IntoIterator<Item = OsString>, output: &mut dyn Write, errors: &mut dyn Write) -> u8 {
+    match commands::run(args, output) {
+        Ok(commands::Outcome::Passed) => 0,
+        Ok(commands::Outcome::Failed) => 1,
+        Err(error) => {
+            cli::report(errors, &error);
+            1
+        }
+    }
 }
 
 #[cfg(test)]

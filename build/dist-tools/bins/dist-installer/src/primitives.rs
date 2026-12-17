@@ -1,0 +1,352 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+
+//! Self-contained distribution primitives exposed by the `dist-installer` facade.
+
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context as _, Result, bail, ensure};
+use helpplugin::{HelpPluginForProduct, read_product_name, write_help_plugin_for_product};
+use nativesign::overlay::{self, Input};
+use nativesign::signing::{KindFilter, SignPolicy, Signing};
+use pluginrepo::blockmap;
+use pluginrepo::plugin_repository::bundles::{self, BundleInput};
+use pluginrepo::plugin_repository::{self, PLUGINS_XML};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use zip::write::SimpleFileOptions;
+use zip::{ZipArchive, ZipWriter};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PluginRepositorySpec {
+    build_number: String,
+    #[serde(default)]
+    plugins: Vec<PluginSpec>,
+    #[serde(default)]
+    bundles: Vec<BundleSpec>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PluginSpec {
+    zip: PathBuf,
+    relative_path: Option<String>,
+    plugin_xml: Option<String>,
+    plugin_xml_file: Option<PathBuf>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BundleSpec {
+    id: String,
+    name: String,
+    vendor: String,
+    description: String,
+    included: Vec<String>,
+    #[serde(default)]
+    recommended: Vec<String>,
+    icon_svg: Option<PathBuf>,
+    product_code: Option<String>,
+    replaces: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PluginRepositoryXmlSummary {
+    pub(crate) plugins_xml: String,
+    pub(crate) plugin_count: usize,
+    pub(crate) bundle_count: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BlockMapOutput {
+    pub(crate) file: String,
+    pub(crate) blockmap: String,
+    pub(crate) hash: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BlockMapSummary {
+    pub(crate) outputs: Vec<BlockMapOutput>,
+}
+
+pub(crate) enum ProductSource {
+    ApplicationInfo(PathBuf),
+    ProductName(String),
+}
+
+pub(crate) enum BuildNumberSource {
+    Value(String),
+    File(PathBuf),
+}
+
+pub(crate) struct HelpPluginRequest {
+    pub(crate) product: ProductSource,
+    pub(crate) build_number: BuildNumberSource,
+    pub(crate) plugin_version: Option<String>,
+    pub(crate) expected_directory: Option<String>,
+    pub(crate) main_jar: PathBuf,
+    pub(crate) lib_jars: Vec<PathBuf>,
+    pub(crate) topics: PathBuf,
+    pub(crate) images: Option<PathBuf>,
+    pub(crate) search: PathBuf,
+    pub(crate) zh_cn_topics: Option<PathBuf>,
+    pub(crate) zh_cn_search: Option<PathBuf>,
+    pub(crate) out: PathBuf,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HelpPluginSummary {
+    pub(crate) out: String,
+    pub(crate) directory_name: String,
+    pub(crate) plugin_xml: String,
+}
+
+pub(crate) enum SignNativeJarTarget {
+    Overlay { input: Input, overlay: PathBuf },
+    SignedJar { library: PathBuf, out: PathBuf },
+}
+
+pub(crate) struct SignNativeJarRequest {
+    pub(crate) target: SignNativeJarTarget,
+    pub(crate) client: PathBuf,
+    pub(crate) options: PathBuf,
+    pub(crate) credentials: PathBuf,
+    pub(crate) signed_files: Option<PathBuf>,
+    pub(crate) kinds: KindFilter,
+    pub(crate) verify_signed: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SignNativeJarSummary {
+    pub(crate) output: String,
+    pub(crate) signed_files: Vec<String>,
+}
+
+pub(crate) fn plugin_repository_xml(spec_path: &Path, dir: &Path) -> Result<PluginRepositoryXmlSummary> {
+    let raw = fs::read(spec_path).with_context(|| format!("cannot read {}", spec_path.display()))?;
+    let spec: PluginRepositorySpec = serde_json::from_slice(&raw).with_context(|| format!("cannot parse {}", spec_path.display()))?;
+    ensure!(!spec.build_number.trim().is_empty(), "buildNumber must not be empty");
+
+    let mut plugins = Vec::with_capacity(spec.plugins.len());
+    for entry in spec.plugins {
+        let zip_path = if entry.zip.is_absolute() { entry.zip } else { dir.join(entry.zip) };
+        let relative_path = match entry.relative_path {
+            Some(path) if !path.trim().is_empty() => path,
+            Some(_) => bail!("relativePath for {} must not be empty", zip_path.display()),
+            None => slash_relative_path(dir, &zip_path)?,
+        };
+        let descriptor = match (entry.plugin_xml, entry.plugin_xml_file) {
+            (Some(xml), None) => xml,
+            (None, Some(file)) => fs::read_to_string(&file).with_context(|| format!("cannot read {}", file.display()))?,
+            (Some(_), Some(_)) => bail!("{} sets both pluginXml and pluginXmlFile", zip_path.display()),
+            (None, None) => bail!("{} must set pluginXml or pluginXmlFile", zip_path.display()),
+        };
+        let size = fs::metadata(&zip_path)
+            .with_context(|| format!("cannot read {}", zip_path.display()))?
+            .len();
+        plugins.push(plugin_repository::read_plugin(
+            &descriptor,
+            &relative_path,
+            size,
+            &spec.build_number,
+        )?);
+    }
+
+    let bundles = bundles::from_inputs(
+        spec.bundles
+            .into_iter()
+            .map(|bundle| BundleInput {
+                id: bundle.id,
+                name: bundle.name,
+                vendor: bundle.vendor,
+                description: bundle.description,
+                included: bundle.included,
+                recommended: bundle.recommended,
+                icon_svg: bundle.icon_svg,
+                product_code: bundle.product_code,
+                replaces: bundle.replaces,
+            })
+            .collect(),
+    )?;
+
+    fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
+    for bundle in &bundles {
+        bundle.write_descriptor(dir, &spec.build_number)?;
+    }
+
+    let plugin_count = plugins.len();
+    let bundle_count = bundles.len();
+    let plugins_xml_path = dir.join(PLUGINS_XML);
+    let xml = plugin_repository::plugins_xml(plugins, &bundles, &spec.build_number);
+    fs::write(&plugins_xml_path, xml).with_context(|| format!("cannot write {}", plugins_xml_path.display()))?;
+
+    Ok(PluginRepositoryXmlSummary {
+        plugins_xml: plugins_xml_path.display().to_string(),
+        plugin_count,
+        bundle_count,
+    })
+}
+
+pub(crate) fn write_blockmaps(files: &[PathBuf]) -> Result<BlockMapSummary> {
+    let outputs: Vec<BlockMapOutput> = if files.len() > 1 {
+        files.par_iter().map(|file| write_one_blockmap(file)).collect::<Result<_>>()?
+    } else {
+        files.iter().map(|file| write_one_blockmap(file)).collect::<Result<_>>()?
+    };
+    Ok(BlockMapSummary { outputs })
+}
+
+fn write_one_blockmap(file: &Path) -> Result<BlockMapOutput> {
+    blockmap::write_block_map(file)?;
+    Ok(BlockMapOutput {
+        file: file.display().to_string(),
+        blockmap: append_suffix(file, ".blockmap.zip").display().to_string(),
+        hash: append_suffix(file, ".hash.json").display().to_string(),
+    })
+}
+
+fn append_suffix(file: &Path, suffix: &str) -> PathBuf {
+    let mut name = file.as_os_str().to_owned();
+    name.push(suffix);
+    PathBuf::from(name)
+}
+
+pub(crate) fn help_plugin(request: &HelpPluginRequest) -> Result<HelpPluginSummary> {
+    let product_name = match &request.product {
+        ProductSource::ApplicationInfo(path) => read_product_name(path)?,
+        ProductSource::ProductName(name) => name.clone(),
+    };
+    let build_number = match &request.build_number {
+        BuildNumberSource::Value(value) => value.clone(),
+        BuildNumberSource::File(path) => {
+            let text = fs::read_to_string(path).with_context(|| format!("cannot read the build number of {}", path.display()))?;
+            let trimmed = text.trim();
+            if trimmed.is_empty() {
+                bail!("the build number file {} is empty", path.display());
+            }
+            trimmed.to_owned()
+        }
+    };
+    let output = write_help_plugin_for_product(&HelpPluginForProduct {
+        product_name: &product_name,
+        build_number: &build_number,
+        plugin_version: request.plugin_version.as_deref(),
+        expected_directory: request.expected_directory.as_deref(),
+        main_jar: &request.main_jar,
+        lib_jars: &request.lib_jars,
+        topics: &request.topics,
+        images: request.images.as_deref(),
+        search: &request.search,
+        zh_cn_topics: request.zh_cn_topics.as_deref(),
+        zh_cn_search: request.zh_cn_search.as_deref(),
+        out: &request.out,
+    })?;
+    Ok(HelpPluginSummary {
+        out: request.out.display().to_string(),
+        directory_name: output.directory_name,
+        plugin_xml: output.plugin_xml,
+    })
+}
+
+pub(crate) fn sign_native_jar(request: &SignNativeJarRequest) -> Result<SignNativeJarSummary> {
+    let write_signed_files = request.signed_files.is_some();
+    let signing = Signing {
+        client: request.client.clone(),
+        options: request.options.clone(),
+        credentials: request.credentials.clone(),
+        signed_files: request.signed_files.clone().unwrap_or_default(),
+    };
+    let policy = SignPolicy {
+        kinds: request.kinds,
+        verify_signed: request.verify_signed,
+    };
+    match &request.target {
+        SignNativeJarTarget::Overlay { input, overlay } => {
+            let signed_files = overlay::write_overlay_with_policy(input, overlay, &signing, policy, write_signed_files)?;
+            Ok(SignNativeJarSummary {
+                output: overlay.display().to_string(),
+                signed_files,
+            })
+        }
+        SignNativeJarTarget::SignedJar { library, out } => {
+            let signed_map = overlay::sign_library_entries(library, &signing, policy, write_signed_files)?;
+            write_signed_jar(library, out, &signed_map)?;
+            Ok(SignNativeJarSummary {
+                output: out.display().to_string(),
+                signed_files: signed_map.into_keys().collect(),
+            })
+        }
+    }
+}
+
+fn write_signed_jar(library: &Path, out: &Path, signed_map: &BTreeMap<String, Vec<u8>>) -> Result<()> {
+    if let Some(parent) = out.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
+    }
+    let temp = overlay::temp_sibling(out);
+    let write_result = (|| -> Result<()> {
+        {
+            let input = File::open(library).with_context(|| format!("cannot open {}", library.display()))?;
+            let mut archive = ZipArchive::new(input).with_context(|| format!("cannot read {}", library.display()))?;
+            let mut writer = ZipWriter::new(File::create(&temp).with_context(|| format!("cannot create {}", temp.display()))?);
+            for index in 0..archive.len() {
+                let file = archive
+                    .by_index(index)
+                    .with_context(|| format!("cannot read entry {index} of {}", library.display()))?;
+                if let Some(signed_bytes) = signed_map.get(file.name()) {
+                    let mut options = SimpleFileOptions::default().compression_method(file.compression());
+                    if let Some(modified) = file.last_modified() {
+                        options = options.last_modified_time(modified);
+                    }
+                    if let Some(mode) = file.unix_mode() {
+                        options = options.unix_permissions(mode);
+                    }
+                    writer
+                        .start_file(file.name(), options)
+                        .with_context(|| format!("cannot write {} to {}", file.name(), temp.display()))?;
+                    writer
+                        .write_all(signed_bytes)
+                        .with_context(|| format!("cannot write {} to {}", file.name(), temp.display()))?;
+                } else {
+                    writer
+                        .raw_copy_file(file)
+                        .with_context(|| format!("cannot copy entry {index} to {}", temp.display()))?;
+                }
+            }
+            writer.finish().with_context(|| format!("cannot finish {}", temp.display()))?;
+        }
+        overlay::replace_file(&temp, out)?;
+        Ok(())
+    })();
+    if write_result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    write_result
+}
+
+fn slash_relative_path(dir: &Path, path: &Path) -> Result<String> {
+    let relative = path
+        .strip_prefix(dir)
+        .with_context(|| format!("{} is not inside {}", path.display(), dir.display()))?;
+    let parts: Vec<String> = relative
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    ensure!(
+        !parts.is_empty(),
+        "zip path {} equals target directory {}",
+        path.display(),
+        dir.display()
+    );
+    Ok(parts.join("/"))
+}

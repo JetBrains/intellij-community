@@ -9,7 +9,7 @@ use std::path::Path;
 use anyhow::Context as _;
 use tar::{EntryType, Header};
 
-use crate::PlannedFile;
+use nativesign::PlannedFile;
 
 /// Writes the planned files into an uncompressed ustar archive at `archive`.
 ///

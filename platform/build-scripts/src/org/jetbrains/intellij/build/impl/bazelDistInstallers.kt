@@ -254,7 +254,6 @@ private fun stageHomes(inputs: BazelDistInstallerInputs, context: BuildContext):
           runProcess(
             args = listOf(
               inputs.distTool.toString(),
-              "stage-home",
               "--export=${export.export}",
               "--layout=${export.layout}",
               "--out=$dir",

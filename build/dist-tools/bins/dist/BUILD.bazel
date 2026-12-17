@@ -1,0 +1,27 @@
+load("//build/dist-tools:defs.bzl", "dist_rust_crate")
+load("//build/rust-tools:defs.bzl", "optimized_binary")
+
+# The linker arguments that embed a manifest with `level='asInvoker'` into a Windows binary, as the restarter does in
+# `community/native/restarter/.cargo/config.toml`. Without a manifest, Windows installer detection asks for elevation
+# when the file name holds a word such as "update".
+_WINDOWS_MANIFEST_FLAGS = [
+    "-Clink-arg=/MANIFEST:EMBED",
+    "-Clink-arg=/MANIFESTUAC:level='asInvoker'",
+]
+
+dist_rust_crate(
+    name = "dist",
+    rustc_flags = select({
+        "@platforms//os:windows": _WINDOWS_MANIFEST_FLAGS,
+        "//conditions:default": [],
+    }),
+)
+
+# `./build/dist.cmd` runs this file, `dist_opt/dist`: the binary, always optimized. The unit test stays on
+# `:dist`.
+optimized_binary(
+    name = "dist_opt",
+    binary = ":dist",
+    binary_name = "dist",
+    visibility = ["//visibility:public"],
+)

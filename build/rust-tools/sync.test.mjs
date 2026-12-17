@@ -262,14 +262,14 @@ describe("detectRoots and resolveManifests", () => {
     deepEqual(detectRoots("/repo/community", (file) => files.has(file)), {community: "/repo/community", ultimate: "/repo"})
     const manifests = resolveManifests({community: "/repo/community", ultimate: "/repo"})
     equal(manifests[0].file, "/repo/community/build/dist-tools/Cargo.toml")
-    equal(manifests[1].file, "/repo/build/dist-tools/Cargo.toml")
+    equal(manifests[3].file, "/repo/docs/ij-void/portal-server/Cargo.toml")
   })
 
   it("has no ultimate root in a community checkout", () => {
     deepEqual(detectRoots("/community", () => false), {community: "/community", ultimate: null})
     const manifests = resolveManifests({community: "/community", ultimate: null})
     equal(manifests[0].file, "/community/build/dist-tools/Cargo.toml")
-    equal(manifests[1].file, null)
+    equal(manifests[3].file, null)
   })
 })
 
@@ -293,7 +293,7 @@ describe("runCli", () => {
       // The community workspace has a stale table, a drifted rustfmt.toml and no clippy.toml. The ultimate one is in sync.
       // The controller workspace has the tables, no rustfmt.toml, and a clippy.toml of its own, which `skips` keeps.
       const communityDir = join(community, "build/dist-tools")
-      const ultimateDir = join(root, "build/dist-tools")
+      const ultimateDir = join(root, "docs/ij-void/portal-server")
       const vmDir = join(community, "tools/vm")
       const communityManifest = join(communityDir, "Cargo.toml")
       const ultimateManifest = join(ultimateDir, "Cargo.toml")
@@ -330,7 +330,7 @@ describe("runCli", () => {
       match(text, /4 file\(s\) differ/)
       equal(existsSync(join(vmDir, "rustfmt.toml")), false)
       // The ultimate workspace is in sync, so no line names it.
-      equal(err.some((line) => line.startsWith("build/")), false)
+      equal(err.some((line) => line.startsWith("docs/")), false)
     })
   })
 

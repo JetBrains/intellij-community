@@ -13,21 +13,18 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 cli.workspace = true
-# The CRC of an overlay entry, see `overlay.rs`.
-crc32fast.workspace = true
 filemeta.workspace = true
-flate2.workspace = true
 fscopy.workspace = true
 jarpack.workspace = true
-# The kind and the signature state of a native file.
-nativesig.workspace = true
+nativesign.workspace = true
 platform.workspace = true
-# The content name of a signing candidate of a pool, see `pool.rs`.
-sha2.workspace = true
 # The archive of the `ij_plugin` rule: an uncompressed ustar.
 tar.workspace = true
 
 [dev-dependencies]
+crc32fast.workspace = true
+flate2.workspace = true
+sha2.workspace = true
 tempfile.workspace = true
 testkit.workspace = true
 zip.workspace = true

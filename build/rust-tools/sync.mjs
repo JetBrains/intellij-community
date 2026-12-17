@@ -22,7 +22,6 @@ export const configFiles = ["rustfmt.toml", "clippy.toml"]
  */
 export const manifestPaths = [
   "community/build/dist-tools/Cargo.toml",
-  "build/dist-tools/Cargo.toml",
   "community/tools/bt/Cargo.toml",
   "community/tools/vm/Cargo.toml",
   "docs/ij-void/portal-server/Cargo.toml",

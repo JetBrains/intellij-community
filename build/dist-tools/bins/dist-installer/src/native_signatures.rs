@@ -2,15 +2,43 @@
 
 //! The check of unsigned native files inside the jars of an installer home.
 
+use std::fmt;
 use std::fs::File;
 use std::io::{BufReader, Read as _};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
 use nativesig::State;
 use rayon::prelude::*;
 use walkdir::WalkDir;
 use zip::ZipArchive;
+
+/// The unsigned native entries of a check, sorted. The error of [`check`] is this type when the check found a problem.
+#[derive(Debug)]
+pub(crate) struct Problems {
+    home: PathBuf,
+    entries: Vec<String>,
+}
+
+impl Problems {
+    pub(crate) fn entries(&self) -> &[String] {
+        &self.entries
+    }
+}
+
+impl fmt::Display for Problems {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{} has {} unsigned native file(s) in jars:\n{}",
+            self.home.display(),
+            self.entries.len(),
+            self.entries.join("\n")
+        )
+    }
+}
+
+impl std::error::Error for Problems {}
 
 /// Refuses `home` when an entry of a `.jar` file below it is a macOS or a Windows file without a signature, as
 /// [`nativesig::kind`] and [`nativesig::state`] decide it. The error names each such entry as `<jar>!/<entry>`, with the
@@ -33,12 +61,11 @@ pub(crate) fn check(home: &Path) -> Result<()> {
     let mut problems: Vec<String> = problems.into_iter().flatten().collect();
     if !problems.is_empty() {
         problems.sort();
-        bail!(
-            "{} has {} unsigned native file(s) in jars:\n{}",
-            home.display(),
-            problems.len(),
-            problems.join("\n")
-        );
+        return Err(Problems {
+            home: home.to_path_buf(),
+            entries: problems,
+        }
+        .into());
     }
     Ok(())
 }

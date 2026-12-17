@@ -1,12 +1,11 @@
 # rust-tools
 
-The shared configuration of the Rust tool workspaces, and the spec of what each workspace has. All six Cargo workspaces
+The shared configuration of the Rust tool workspaces, and the spec of what each workspace has. All five Cargo workspaces
 follow it.
 
 | Workspace | Crate hub | Crate macro |
 |---|---|---|
 | `community/build/dist-tools`: the distribution tools | `@dt` | `dist_rust_crate` |
-| `build/dist-tools`: the ultimate distribution tools | the crates of `@dt` | `dist_rust_binary` |
 | `community/tools/bt`: BT | `@bt` | `bt_rust_crate` |
 | `community/tools/vm`: the Air UI-lane tooling | `@avl` | `avl_crate` |
 | `docs/ij-void/portal-server`: the server of the docs portal | none | none |
