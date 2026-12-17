@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 internal class PyPartialStubMarkersInvalidatorTest {
   private val projectFixture = projectFixture()
 
-  @Test // junit5-skill
+  @Test
   @TestFor(issues = ["PY-94992"])
   fun `subscribe does not fail on a cancelled scope`() {
     val cancelledScope = CoroutineScope(Job().apply { cancel() })

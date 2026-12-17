@@ -68,12 +68,9 @@ class PyPartialStubMarkersInvalidator(
         }
       }, parentDisposable)
     }
-    catch (e: Throwable) {
-      Disposer.dispose(parentDisposable)
-      throw e
+    finally {
+      parentDisposable.disposeOnCompletion(coroutineScope)
     }
-
-    parentDisposable.disposeOnCompletion(coroutineScope)
   }
 
   private suspend fun clearPathCaches(project: Project) {
