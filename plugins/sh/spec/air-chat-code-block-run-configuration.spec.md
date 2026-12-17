@@ -33,6 +33,8 @@ The UX-3913 design does not show Air chat code blocks.
 
 ## Eligibility
 
+- The IDE must load the Shell Script plugin to give the run a configuration. The block still runs when the plugin is disabled.
+  Untested
 - The chat must map the fence language to Shell Script, for example `bash`. For another language, the chat does not show **Run in Terminal**.
   Untested
 - The block must contain text other than whitespace. For a blank block, the IDE creates no configuration.
