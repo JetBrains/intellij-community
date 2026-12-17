@@ -1,0 +1,5 @@
+java XML psiParameter().ofMethod(0, psiMethod().withName("parse").withParameters("java.lang.String").definedInClass("library.Parser"))
+java XML psiParameter().ofMethod(1, psiMethod().withName("withContext").withParameters("java.lang.String", "java.lang.String").definedInClass("library.Parser"))
+java XML psiParameter().ofMethod(0, psiMethod().withName("parseAll").withParameters("java.lang.String[]").definedInClass("library.Parser"))
+java XML psiParameter().ofMethod(0, psiMethod().withName("matches").withParameters("java.lang.String").definedInClass("library.Parser"))
+java XML psiParameter().ofMethod(1, psiMethod().withName("parseExtension").withParameters("java.lang.String", "java.lang.String").definedInClass("library.DeclarationsKt"))

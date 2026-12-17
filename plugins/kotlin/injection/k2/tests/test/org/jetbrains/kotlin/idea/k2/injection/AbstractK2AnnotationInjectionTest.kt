@@ -4,6 +4,9 @@ package org.jetbrains.kotlin.idea.k2.injection
 import com.intellij.openapi.application.readAction
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.InjectionTestFixture
+import org.intellij.plugins.intelliLang.Configuration
+import org.intellij.plugins.intelliLang.inject.config.BaseInjection
+import org.intellij.plugins.intelliLang.inject.config.InjectionPlace
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
@@ -27,18 +30,35 @@ abstract class AbstractK2AnnotationInjectionTest {
 
     private fun doTest(testDataFilePath: String): Unit = timeoutRunBlocking {
         val testDataFile = File(testDataFilePath)
-        val dependencies = InTextDirectivesUtils.findListWithPrefixes(testDataFile.readText(), "// DEPENDENCY:")
-        myFixture.testDataPath = testDataFile.parent
-        myFixture.configureByFiles(testDataFile.name, *dependencies.toTypedArray())
-        myFixture.checkHighlighting(false, false, false)
+        val text = testDataFile.readText()
+        val dependencies = InTextDirectivesUtils.findListWithPrefixes(text, "// DEPENDENCY:")
+        val injectionsFile = InTextDirectivesUtils.findStringWithPrefixes(text, "// INJECTION_CONFIG:")
+        val configuredInjections = injectionsFile?.let {
+            File(testDataFile.parentFile, it).readLines().filter { line -> line.isNotBlank() }.map { line ->
+                val (supportId, languageId, pattern) = line.split(' ', limit = 3)
+                BaseInjection(supportId).apply {
+                    injectedLanguageId = languageId
+                    setInjectionPlaces(InjectionPlace(compiler.createElementPattern(pattern, injectionsFile), true))
+                }
+            }
+        }.orEmpty()
+        val configuration = Configuration.getProjectInstance(myFixture.project)
+        configuration.replaceInjections(configuredInjections, emptyList(), true)
+        try {
+            myFixture.testDataPath = testDataFile.parent
+            myFixture.configureByFiles(testDataFile.name, *dependencies.toTypedArray())
+            myFixture.checkHighlighting(false, false, false)
 
-        val injections = readAction {
-            InjectionTestFixture(myFixture).getAllInjections()
-                .map { (_, file) -> "${file.language.id}: ${file.text}" }
-                .sorted()
-                .joinToString("\n", postfix = "\n")
+            val injections = readAction {
+                InjectionTestFixture(myFixture).getAllInjections()
+                    .map { (_, file) -> "${file.language.id}: ${file.text}" }
+                    .sorted()
+                    .joinToString("\n", postfix = "\n")
+            }
+            KotlinTestUtils.assertEqualsToFile(File(testDataFilePath + ".injections"), injections)
+        } finally {
+            configuration.replaceInjections(emptyList(), configuredInjections, true)
         }
-        KotlinTestUtils.assertEqualsToFile(File(testDataFilePath + ".injections"), injections)
     }
 
     companion object {

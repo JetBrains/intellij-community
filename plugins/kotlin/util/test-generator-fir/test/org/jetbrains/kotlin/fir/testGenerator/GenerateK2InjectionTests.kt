@@ -51,6 +51,23 @@ internal fun MutableTWorkspace.generateK2InjectionTests() {
             model("kotlinInjectedInMarkdownHighlighting", pattern = Patterns.MD)
         }
 
+        for (callableNameIndex in listOf(false, true)) {
+            val suffix = if (callableNameIndex) "WithCallableNameIndex" else ""
+            val testPackage = "org.jetbrains.kotlin.idea.k2.injection"
+            val suite = Junit5Suite(
+                classAnnotations = listOf(
+                    "RegistryKey(key = \"kotlin.highlighting.injection.use.probably.injected.callable.names\", value = \"$callableNameIndex\")"
+                ),
+                imports = listOf("com.intellij.testFramework.junit5.RegistryKey")
+            )
+            testClass<AbstractK2AnnotationInjectionTest>(
+                generatedClassName = "$testPackage.K2KotlinMethodInjectionWithJavaRules${suffix}TestGenerated",
+                junit5 = suite
+            ) {
+                model("javaRulesOnKotlinMethods", pattern = Patterns.KT.withPrecondition { it != "Declarations.kt" })
+            }
+        }
+
         testClass<AbstractK2KotlinInMarkdownAnalysisTest>(junit5 = Junit5Suite()) {
             model("kotlinInjectedInMarkdownHighlighting", pattern = Patterns.MD)
         }

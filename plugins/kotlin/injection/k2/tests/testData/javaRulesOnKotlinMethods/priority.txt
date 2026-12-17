@@ -1,0 +1,2 @@
+java XML psiParameter().ofMethod(0, psiMethod().withName("parse").withParameters("java.lang.String").definedInClass("library.Parser"))
+kotlin RegExp kotlinParameter().ofFunction(0, kotlinFunction().withName("parse").definedInClass("library.Parser"))

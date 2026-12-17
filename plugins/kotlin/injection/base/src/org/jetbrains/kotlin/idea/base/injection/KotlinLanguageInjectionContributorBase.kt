@@ -48,6 +48,7 @@ import org.jetbrains.kotlin.analysis.api.resolution.single
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.resolution.tryResolveCall
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.asJava.toPsiParameters
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.idea.base.projectStructure.RootKindFilter
 import org.jetbrains.kotlin.idea.base.projectStructure.matches
@@ -106,7 +107,7 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
     abstract fun injectionInfoByAnnotation(callableDeclaration: KtCallableDeclaration): InjectionInfo?
 
     abstract fun injectionInfoByParameterAnnotation(functionReference: KtReference, argumentName: Name?, argumentIndex: Int): InjectionInfo?
-    
+
     abstract fun injectionInfoByExtensionReceiverParameter(callableDeclaration: KtCallableDeclaration): InjectionInfo?
 
     private val absentKotlinInjection: BaseInjection = BaseInjection("ABSENT_KOTLIN_BASE_INJECTION")
@@ -279,15 +280,13 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
 
         val callee = qualifiedExpression.getCalleeExpressionIfAny() ?: return null
 
-        val kotlinInjections: List<BaseInjection> = configuration.getInjections(KOTLIN_SUPPORT_ID)
-
         for (reference in callee.references) {
             ProgressManager.checkCanceled()
 
             if (reference !is KtReference) continue
 
             val resolvedTo = reference.resolve() as? KtCallableDeclaration ?: continue
-            val injectionInfo = resolvedTo.receiverTypeReference?.findInjection(configuration, kotlinInjections)
+            val injectionInfo = resolvedTo.receiverTypeReference?.findInjection(configuration)
                 ?: injectionInfoByExtensionReceiverParameter(resolvedTo)
             injectionInfo?.let { return it }
         }
@@ -564,6 +563,10 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
         configuration: Configuration
     ): InjectionInfo? {
         ktParameter.findInjection(configuration)?.let { return it }
+        val javaInjections = configuration.getInjections(JavaLanguageInjectionSupport.JAVA_SUPPORT_ID)
+        if (javaInjections.isNotEmpty()) {
+            ktParameter.toPsiParameters().firstNotNullOfOrNull { findInjection(it, javaInjections) }?.let { return it }
+        }
 
         // Found psi element after resolve can be obtained from compiled declaration but annotations parameters are lost there.
         // Search for original descriptor for K1 or symbol for K2 from reference.
@@ -581,9 +584,9 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
         return null
     }
 
-    private fun KtElement.findInjection(configuration: Configuration, injections: List<BaseInjection>? = null): InjectionInfo? =
+    private fun KtElement.findInjection(configuration: Configuration): InjectionInfo? =
         findInjection(
-            this, injections ?: configuration.getInjections(KOTLIN_SUPPORT_ID)
+            this, configuration.getInjections(KOTLIN_SUPPORT_ID)
         )?.let { return it }
 
     private fun isAnalyzeOff(configuration: Configuration): Boolean {
