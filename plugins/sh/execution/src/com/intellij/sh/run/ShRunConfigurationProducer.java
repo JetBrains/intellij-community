@@ -59,8 +59,8 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
   }
 
   /**
-   * Tells if {@code configuration} runs the shell file of {@code context} with the interpreter and options of the file.
-   * A configuration with another interpreter does not match, as for a run from the gutter.
+   * Tells if {@code configuration} runs the shell file of {@code context} in its parent directory.
+   * If the file has a shebang, the interpreter and options must also match.
    */
   @Override
   public boolean isConfigurationFromContext(@NotNull ShRunConfiguration configuration, @NotNull ConfigurationContext context) {
@@ -69,14 +69,16 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
     PsiElement psiLocation = context.getPsiLocation();
     if (psiLocation == null) return false;
     PsiFile psiFile = psiLocation.getContainingFile();
-    if (!(psiFile instanceof ShFile)) return false;
+    if (!(psiFile instanceof ShFile shFile)) return false;
     FileViewProvider viewProvider = psiFile.getViewProvider();
     if (viewProvider instanceof MultiplePsiFilesPerDocumentFileViewProvider) return false;
     VirtualFile virtualFile = psiFile.getVirtualFile();
     if (virtualFile == null || !hasScriptFile(configuration, virtualFile)) return false;
 
-    Pair<String, String> interpreter =
-      getShellFileInterpreter(ShShebangParserUtil.getShebangExecutable((ShFile)psiFile), psiFile.getProject());
+    var shebang = ShShebangParserUtil.getShebangExecutable(shFile);
+    if (shebang == null) return true;
+
+    var interpreter = parseInterpreterAndOptions(shebang);
     return hasInterpreter(configuration, interpreter.first, interpreter.second);
   }
 

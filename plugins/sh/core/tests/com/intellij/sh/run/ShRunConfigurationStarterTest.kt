@@ -1516,6 +1516,21 @@ internal class ShRunConfigurationStarterTest {
   }
 
   @Test
+  fun `the context menu finds a shell file without a shebang without resolving the default shell`(): Unit = timeoutRunBlocking {
+    val file = scriptFixture.get()
+    val producer = RunConfigurationProducer.EP_NAME.extensionList.single { it.configurationType == ShConfigurationType.getInstance() }
+    val settings = starter.prepare(file)!!
+
+    val existing = readAction {
+      val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
+      producer.findExistingConfiguration(context)
+    }
+
+    assertThat(existing).isSameAs(settings)
+    assertThat(defaultShell.callsUnderReadLock.get()).isZero()
+  }
+
+  @Test
   fun `a removal of the shebang of a shell file gives a new configuration with the default shell`(): Unit = timeoutRunBlocking {
     val file = noShebangShellFixture.get()
     val settings = starter.prepare(file)!!
