@@ -48,6 +48,7 @@
     <orderEntry type="module" module-name="intellij.idea.community.customization" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.plugin" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.util.jdom" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.projectFrame" scope="TEST" />
   </component>
   <component name="TestModuleProperties" production-module="intellij.platform.projectView.frontend" />
 </module>

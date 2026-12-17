@@ -69,6 +69,7 @@ jvm_library(
         "//aether-dependency-resolver/plugin",
         "//platform/vcs/plugin",
         "//platform/util/jdom",
+        "//platform/project-frame",
     ],
 )
 ### auto-generated section `build intellij.platform.projectView.tests` end
