@@ -72,11 +72,22 @@ public final class ThreadDumper {
    */
   @ApiStatus.Internal
   public static @NotNull ThreadDump getThreadDumpInfo(ThreadInfo @NotNull [] threadInfos, boolean stripCoroutineDump) {
+    return getThreadDumpInfo(threadInfos, stripCoroutineDump, true);
+  }
+
+  /**
+   * @param stripCoroutineDump   see {@link #getThreadDumpInfo(ThreadInfo[], boolean)}
+   * @param includeCoroutineDump whether to append a coroutine dump. It is the most expensive part of a dump.
+   */
+  @ApiStatus.Internal
+  public static @NotNull ThreadDump getThreadDumpInfo(ThreadInfo @NotNull [] threadInfos,
+                                                      boolean stripCoroutineDump,
+                                                      boolean includeCoroutineDump) {
     sort(threadInfos);
     StringWriter writer = new StringWriter();
     StackTraceElement[] edtStack = dumpThreadInfos(threadInfos, writer);
     dumpVirtualThreads(writer);
-    String coroutineDump = CoroutineDumperKt.dumpCoroutines(null, stripCoroutineDump, true);
+    String coroutineDump = includeCoroutineDump ? CoroutineDumperKt.dumpCoroutines(null, stripCoroutineDump, true) : null;
     if (coroutineDump != null) {
       if (stripCoroutineDump) {
         writer.write("\n" + COROUTINE_DUMP_HEADER_STRIPPED + "\n");
