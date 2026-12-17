@@ -160,6 +160,7 @@ jvm_library(
         "//python/junit5Tests-framework:community-junit5Tests-testFramework",
         "//python/services/shared",
         "//python/python-venv:venv",
+        "//platform/credential-store",
         "//python/services/system-python",
         "//libraries/caffeine",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",

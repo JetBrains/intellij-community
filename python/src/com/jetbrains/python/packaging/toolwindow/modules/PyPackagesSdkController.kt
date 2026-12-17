@@ -115,6 +115,7 @@ internal class PyPackagesSdkController(private val project: Project) : Disposabl
     packagingScope.launch {
       val items = loadItems()
       withContext(Dispatchers.EDT) {
+        if (toolWindowService.currentInterpreter != interpreter) return@withContext
         sdkList.removeListSelectionListener(selectionListener)
         try {
           refreshModuleList(items)

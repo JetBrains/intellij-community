@@ -239,8 +239,7 @@ internal class PyPackagingTreeView(
   private fun updateValidRepositories(validRepoData: List<PyPackagesViewData>) {
     for (data in validRepoData) {
       val existingRepo = findTableForRepo(data.repository)
-      val totalForRepo = if (data.sortedAll.size > data.displayable.size) data.sortedAll.size else data.result.total
-      val moreItems = (totalForRepo - data.displayable.size).coerceAtLeast(0)
+      val moreItems = (data.sortedAll.size - data.displayable.size).coerceAtLeast(0)
 
       if (existingRepo != null) {
         updateExistingRepository(existingRepo, data.displayable, moreItems, data.sortedAll)

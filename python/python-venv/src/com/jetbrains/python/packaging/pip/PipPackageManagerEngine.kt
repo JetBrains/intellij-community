@@ -8,6 +8,7 @@ import com.intellij.python.community.execService.ExecService
 import com.intellij.python.community.execService.python.PyHelper
 import com.intellij.python.pyproject.PyDependencyGroup
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.util.Url
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.onFailure
 import com.jetbrains.python.packaging.PyPIPackageUtil
@@ -80,10 +81,10 @@ class PipPackageManagerEngine(
     return PyResult.success(packages)
   }
 
-  private suspend fun runPackagingTool(operation: String, arguments: Args): PyResult<String> = withContext(Dispatchers.IO) {
+  private suspend fun runPackagingTool(operation: String, arguments: Args, indexUrl: Url? = null): PyResult<String> = withContext(Dispatchers.IO) {
     val parameters = Args(operation)
     if (operation == "install") {
-      PyProxyUtils.proxyString?.let {
+      PyProxyUtils.proxyStringFor(indexUrl)?.let {
         parameters.addArgs("--proxy", it)
       }
     }
@@ -93,8 +94,15 @@ class PipPackageManagerEngine(
     ExecService().executeHelper(interpreter, PyHelper(PACKAGING_TOOL_NAME), parameters)
   }
 
-  private suspend fun runPackagingTool(operation: String, arguments: List<String>): PyResult<String> =
-    runPackagingTool(operation, Args(*arguments.toTypedArray()))
+  private suspend fun runPackagingTool(operation: String, arguments: List<String>, indexUrl: Url? = null): PyResult<String> =
+    runPackagingTool(operation, Args(*arguments.toTypedArray()), indexUrl)
+
+  /**
+   * One install batch for pip: the arguments to pass and the target [indexUrl]
+   * (`null` for a local-file install), used by [performInstall] for the per-batch
+   * "No proxy" check via [PyProxyUtils.proxyStringFor].
+   */
+  private data class InstallBatch(val arguments: Args, val indexUrl: Url?)
 
   /**
    * Partitions packages by repository and prepares install arguments.
@@ -103,10 +111,11 @@ class PipPackageManagerEngine(
    *                Package-specific options like `--hash` are not supported - use [syncRequirementsTxt] instead.
    * @return Argument groups for `pip install [options] [--index-url URL] package1 package2 ...`
    */
-  private fun partitionPackagesBySource(installRequest: PythonPackageInstallRequest, options: List<String>): List<Args> {
+  private fun partitionPackagesBySource(installRequest: PythonPackageInstallRequest, options: List<String>): List<InstallBatch> {
     when (installRequest) {
       is PythonPackageInstallRequest.ByLocation -> {
-        return listOf(Args(*options.toTypedArray()).addArgs(installRequest.location.toString()))
+        val location = installRequest.location.toString()
+        return listOf(InstallBatch(Args(*options.toTypedArray()).addArgs(location), indexUrl = PyProxyUtils.parseIndexUrl(location)))
       }
       is PythonPackageInstallRequest.ByRepositoryPythonPackageSpecifications -> {
         return partitionPackagesBySource(installRequest.specifications, options)
@@ -121,7 +130,7 @@ class PipPackageManagerEngine(
    *                Package-specific options like `--hash` are not supported - use [syncRequirementsTxt] instead.
    * @return Argument groups for `pip install [options] [--index-url URL] package1 package2 ...`
    */
-  private fun partitionPackagesBySource(specifications: List<PythonRepositoryPackageSpecification>, options: List<String>): List<Args> {
+  private fun partitionPackagesBySource(specifications: List<PythonRepositoryPackageSpecification>, options: List<String>): List<InstallBatch> {
     val (pypiSpecs, nonPypi) = specifications.partition {
       val url = it.repository.urlForInstallation?.toString()
       url == null || url == PyPIPackageUtil.PYPI_LIST_URL
@@ -140,22 +149,26 @@ class PipPackageManagerEngine(
           specs.mapTo(this) { it.nameWithVersionSpecs }
         }
 
-        Args().addArgs(argsStr)
+        InstallBatch(Args().addArgs(argsStr), indexUrl = PyProxyUtils.parseIndexUrl(url))
       }
 
-    val pypi = mutableListOf<Args>()
+    val pypi = mutableListOf<InstallBatch>()
     if (pypiSpecs.isNotEmpty()) {
-      pypi.add(Args().addArgs(options + pypiSpecs.map { it.nameWithVersionSpecs }))
+      pypi.add(InstallBatch(
+        arguments = Args().addArgs(options + pypiSpecs.map { it.nameWithVersionSpecs }),
+        indexUrl = PyProxyUtils.parseIndexUrl(PyPIPackageUtil.PYPI_LIST_URL),
+      ))
     }
 
     return pypi + byRepository
   }
 
-  suspend fun performInstall(argumentsGroups: List<Args>): PyResult<Unit> {
-    for (argumentsGroup in argumentsGroups) {
+  private suspend fun performInstall(argumentsGroups: List<InstallBatch>): PyResult<Unit> {
+    for (batch in argumentsGroups) {
       val result = runPackagingTool(
         operation = "install",
-        arguments = argumentsGroup
+        arguments = batch.arguments,
+        indexUrl = batch.indexUrl,
       )
 
       result.onFailure {

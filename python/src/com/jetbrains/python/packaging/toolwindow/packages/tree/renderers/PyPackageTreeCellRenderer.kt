@@ -18,7 +18,6 @@ import com.jetbrains.python.packaging.common.PythonPackage
 import com.jetbrains.python.packaging.toolwindow.model.DependencyGroupNode
 import com.jetbrains.python.packaging.toolwindow.model.DisplayablePackage
 import com.jetbrains.python.packaging.toolwindow.PyPackageIcons
-import com.jetbrains.python.packaging.toolwindow.PyPackagingToolWindowService
 import com.jetbrains.python.packaging.toolwindow.model.InstallablePackage
 import com.jetbrains.python.packaging.toolwindow.model.InstalledPackage
 import com.jetbrains.python.packaging.toolwindow.model.LoadingNode
@@ -218,7 +217,8 @@ internal class PyPackageTreeCellRenderer(
 
     val location = pkg.instance.editableLocation
     val isLocalInstall = location != null
-    val italic = pkg.isEditMode || isLocalInstall
+    // Workspace members install editable but render plain; only user-driven `pip install -e` is italic.
+    val italic = !pkg.isProjectPackage && (pkg.isEditMode || isLocalInstall)
     val baseStyle = if (italic) SimpleTextAttributes.STYLE_ITALIC else SimpleTextAttributes.STYLE_PLAIN
     val baseAttributes = if (!pkg.isDeclared || isUndeclaredChild) {
       SimpleTextAttributes(baseStyle, WARNING_COLOR)

@@ -549,6 +549,9 @@ class PyPackagesTreePane(
       name = PyPackageName.from(pkg.name),
       version = pkg.instance.version.ifEmpty { null },
       group = pkg.dependencyGroup?.name,
+      // Workspace members install editable but render plain so project rows stay apart from
+      // true editable packages.
+      isEditable = !pkg.isProjectPackage && (pkg.isEditMode || pkg.instance.editableLocation != null),
     ).also { appendConvertedChildren(pkg, memberNames, it.children) }
 
   private fun requirementNode(pkg: RequirementPackage, memberNames: MutableSet<WorkspaceMemberName>): PackageTreeNode {
@@ -557,6 +560,7 @@ class PyPackagesTreePane(
       name = PyPackageName.from(pkg.name),
       version = pkg.instance.version.ifEmpty { null },
       group = pkg.group,
+      isEditable = !pkg.isProjectPackage && (pkg.instance.isEditableMode || pkg.instance.editableLocation != null),
     ).also { appendConvertedChildren(pkg, memberNames, it.children) }
   }
 
@@ -696,7 +700,14 @@ class PyPackagesTreePane(
       val selfMatches = node.name.name.contains(query)
       val filteredChildren = node.children.mapNotNull { match(it) }
       if (!selfMatches && filteredChildren.isEmpty()) return null
-      return PackageTreeNode(node.name, filteredChildren.toMutableList(), node.group, node.version)
+      return PackageTreeNode(
+        name = node.name,
+        children = filteredChildren.toMutableList(),
+        group = node.group,
+        version = node.version,
+        extras = node.extras,
+        isEditable = node.isEditable,
+      )
     }
     return nodes.mapNotNull { match(it) }
   }
@@ -829,7 +840,10 @@ class PyPackagesTreePane(
         is PkgTreeRow.ModuleDep -> AllIcons.Nodes.Module
         is PkgTreeRow.Package -> PACKAGE_ICON
       }
-      append(row.pkg.name.name)
+      val nameAttributes =
+        if (row.pkg.isEditable) SimpleTextAttributes(SimpleTextAttributes.STYLE_ITALIC, null)
+        else SimpleTextAttributes.REGULAR_ATTRIBUTES
+      append(row.pkg.name.name, nameAttributes)
       val version = row.pkg.version
       if (!version.isNullOrEmpty()) {
         append(" $version", VERSION_ATTRIBUTES)

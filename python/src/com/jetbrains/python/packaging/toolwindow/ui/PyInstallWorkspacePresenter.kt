@@ -3,9 +3,11 @@ package com.jetbrains.python.packaging.toolwindow.ui
 
 import com.intellij.python.pyproject.model.spi.ProjectName
 import com.intellij.python.pyproject.PyDependencyGroup
+import com.jetbrains.python.packaging.PyPackageName
 import com.jetbrains.python.packaging.management.PyWorkspaceMember
 import com.jetbrains.python.packaging.management.PythonWorkspaceSupport
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.name
 
 /**
  * Immutable snapshot of the install dialog's workspace-selector state.
@@ -47,12 +49,17 @@ internal class PyInstallWorkspaceState private constructor(
       val pyProjectMap = members.mapNotNull { member ->
         workspace?.resolvePyProject(member)?.let { pyProject -> member to pyProject }
       }.toMap()
+      val sdkPyProjectGroups = if (sdkPyProject != null && sdkPyProject !in pyProjectMap.values && workspace != null) {
+        workspace.getDependencyGroups(ProjectName(sdkPyProject.name)).values.flatten().distinct()
+      }
+      else emptyList()
       return compute(
         members = members,
         groupsByMember = groupsByMember,
         pyProjectMap = pyProjectMap,
         sdkModuleName = sdkModuleName,
         sdkPyProject = sdkPyProject,
+        sdkPyProjectGroups = sdkPyProjectGroups,
         preselectModuleName = preselectModuleName,
       )
     }
@@ -72,11 +79,16 @@ internal class PyInstallWorkspaceState private constructor(
       pyProjectMap: Map<PyWorkspaceMember, PyProject>,
       sdkModuleName: String?,
       sdkPyProject: PyProject?,
+      sdkPyProjectGroups: List<PyDependencyGroup> = emptyList(),
       preselectModuleName: String?,
     ): PyInstallWorkspaceState {
       if (pyProjectMap.isEmpty() && sdkModuleName != null) {
         val fallback = PyWorkspaceMember(sdkModuleName)
-        val groups = if (groupsByMember.isNotEmpty()) mapOf(fallback to groupsByMember.values.first()) else emptyMap()
+        val groups = when {
+          sdkPyProjectGroups.isNotEmpty() -> mapOf(fallback to sdkPyProjectGroups)
+          groupsByMember.isNotEmpty() -> mapOf(fallback to groupsByMember.values.first())
+          else -> emptyMap()
+        }
         val memberMap = sdkPyProject?.let { mapOf(fallback to it) } ?: emptyMap()
         return PyInstallWorkspaceState(
           availableModules = listOf(fallback),
@@ -86,14 +98,33 @@ internal class PyInstallWorkspaceState private constructor(
           selectedModule = fallback,
         )
       }
-      val selected = preselectModuleName?.let { name -> members.find { it.name == name } }
-                     ?: pyProjectMap.entries.find { (_, p) -> p == sdkPyProject }?.key
-                     ?: members.find { it.name == sdkModuleName }
-                     ?: members.firstOrNull()
+      // Prepend the SDK's own project when a uv workspace nested inside a sub-project leaves out
+      // the repo-root project the current venv belongs to. A member without a resolved PyProject
+      // whose normalized name matches is treated as the same project to keep the dropdown unique.
+      val sdkEntry: Pair<PyWorkspaceMember, PyProject>? = run {
+        if (sdkPyProject == null || sdkModuleName == null) return@run null
+        if (pyProjectMap.values.any { it == sdkPyProject }) return@run null
+        val sdkNormalized = PyPackageName.normalizePackageName(sdkModuleName)
+        val nameTwinWithoutPyProject = members.any {
+          PyPackageName.normalizePackageName(it.name) == sdkNormalized && it !in pyProjectMap
+        }
+        if (nameTwinWithoutPyProject) return@run null
+        PyWorkspaceMember(sdkModuleName) to sdkPyProject
+      }
+      val effectiveMembers = if (sdkEntry != null) listOf(sdkEntry.first) + members else members
+      val effectivePyProjectMap = if (sdkEntry != null) pyProjectMap + sdkEntry else pyProjectMap
+      val effectiveGroupsByMember = if (sdkEntry != null && sdkPyProjectGroups.isNotEmpty()) {
+        groupsByMember + (sdkEntry.first to sdkPyProjectGroups)
+      }
+      else groupsByMember
+      val selected = preselectModuleName?.let { name -> effectiveMembers.find { it.name == name } }
+                     ?: effectivePyProjectMap.entries.find { (_, p) -> p == sdkPyProject }?.key
+                     ?: effectiveMembers.find { it.name == sdkModuleName }
+                     ?: effectiveMembers.firstOrNull()
       return PyInstallWorkspaceState(
-        availableModules = members,
-        moduleGroups = groupsByMember,
-        memberToPyProjectMap = pyProjectMap,
+        availableModules = effectiveMembers,
+        moduleGroups = effectiveGroupsByMember,
+        memberToPyProjectMap = effectivePyProjectMap,
         displayModuleName = null,
         selectedModule = selected,
       )

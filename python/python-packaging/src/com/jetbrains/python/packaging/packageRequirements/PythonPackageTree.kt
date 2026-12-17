@@ -44,6 +44,11 @@ class PackageTreeNode(
    * same [name], and only this tells them apart (PY-90174).
    */
   val extras: String? = null,
+  /**
+   * `pip install -e .` or an `editableLocation` from the manager. Paints the row in italic so
+   * the interpreter-settings tree and PPTW mark editable installs the same way.
+   */
+  val isEditable: Boolean = false,
 ) {
   override fun equals(other: Any?): Boolean = this === other
 
@@ -245,7 +250,14 @@ object TreeParser {
         // ever declared through an extra look like a plain dependency, which is then reported as missing whenever
         // that extra is not installed (PY-90174).
         val node = if (group == shown.group) shown
-        else PackageTreeNode(shown.name, shown.children, group, extractVersion(line))
+        else PackageTreeNode(
+          name = shown.name,
+          children = shown.children,
+          group = group,
+          version = extractVersion(line),
+          extras = shown.extras,
+          isEditable = shown.isEditable,
+        )
         return ParseResult(node, index + 1)
       }
     }

@@ -303,6 +303,8 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
       if (query.isNotEmpty()) {
         val allMatches = pruneTreeByQuery(installedPackages, query)
         val comparator = createNameComparator(query, PyPIPackageRanking().downloads.await())
+        val installedNormalized = packageManager.listInstalledPackagesSnapshot()
+          .mapTo(HashSet()) { PyPackageName.normalizePackageName(it.name) }
         var shouldRerun = false
         val packagesFromRepos =
           packageManager
@@ -329,9 +331,10 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
                 return@mapNotNull null
               }
               val sortedAll = allNames.asSequence()
-                .filterOutInstalled(repository)
+                .filterOutInstalled(repository, installedNormalized)
                 .sortedWith(compareBy(comparator) { it.name })
                 .toList()
+              if (sortedAll.isEmpty()) return@mapNotNull null
               val displayable = sortedAll.take(PACKAGES_LIMIT)
               val exactMatch = displayable.indexOfFirst { StringUtil.equalsIgnoreCase(it.name, query) }
               PyPackagesViewData(repository, result, displayable, exactMatch, sortedAll)
@@ -482,12 +485,13 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
       return
     }
 
-    publishInterpreterToPanel(interpreter)
-
+    // Context first so callbacks launched from publishInterpreterToPanel can compare against it.
     interpreterContext = InterpreterContext(
       interpreter = interpreter,
       managerUI = PythonPackageManagerUI.forPythonInterpreter(interpreter)
     )
+
+    publishInterpreterToPanel(interpreter)
 
     withContext(Dispatchers.EDT) {
       toolWindowPanel?.let {
@@ -509,7 +513,8 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
    * An empty list in this state read as "this project has no packages", which is not what a `uv tree` the tool
    * refused to run means (PY-90174).
    */
-  private suspend fun showPackagesUnavailable(state: PackagesUnavailableNode, manager: PythonPackageManager) {
+  private suspend fun showPackagesUnavailable(state: PackagesUnavailableNode, context: InterpreterContext) {
+    val manager = context.manager
     val updateLocked = manager.updateLockedAction()
     val actions = buildList {
       state.failedProcess?.let { failed ->
@@ -530,6 +535,7 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
       }
     }
     withContext(Dispatchers.EDT) {
+      if (interpreterContext?.interpreter != context.interpreter) return@withContext
       installedPackages = emptyList()
       toolWindowPanel?.packageListController?.showPackagesUnavailableMessage(state.description, actions)
     }
@@ -648,8 +654,10 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
 
   private suspend fun refreshInstalledPackagesImpl(context: InterpreterContext) {
     val result = buildDisplayablePackages(ModuleOrProject.ProjectOnly(project), context.manager)
+    // Drop the write if the bound context moved on while we were building.
+    if (interpreterContext?.interpreter != context.interpreter) return
     if (result.unavailable != null) {
-      showPackagesUnavailable(result.unavailable, context.manager)
+      showPackagesUnavailable(result.unavailable, context)
       return
     }
     withContext(Dispatchers.Default) {
@@ -657,10 +665,13 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
       val moduleDeps = result.jpsModuleDependencyNames
         .filter { it.value !in topLevelNames }
         .map { ModuleDependencyDisplayablePackage(it.value) }
+      if (interpreterContext?.interpreter != context.interpreter) return@withContext
       installedPackages = (result.packages + moduleDeps).sortedWith(compareBy({ getBuilderSortPriority(it) }, { it.name.lowercase() }))
       moduleAliasNames = result.moduleAliasNames.mapTo(HashSet()) { it.value }
     }
+    if (interpreterContext?.interpreter != context.interpreter) return
     withContext(Dispatchers.EDT) {
+      if (interpreterContext?.interpreter != context.interpreter) return@withContext
       handleSearch(query = currentQuery)
     }
   }
@@ -705,16 +716,17 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
   }
 
   /**
-   * Wraps every repository hit in [InstallablePackage]. Historically this filter also stripped
-   * items whose names matched the currently installed set (so an "installed" package would never
-   * appear in the "Uninstalled" tree). The filter hid rows that repositories still counted toward
-   * the header total — the group header could show `Conda (1 found)` with no rows underneath.
-   * The user-visible fix is to keep every row the repository returned; the "already installed"
-   * status is now surfaced by the row rendering, not by hiding the row.
+   * Drops repository hits whose PEP 503 normalized name matches an entry in [installedNormalized],
+   * then wraps the rest in [InstallablePackage]. The caller computes the installed set once per
+   * search (see [handleSearch]) so every repository filters against the same bound venv.
    */
-  private fun Sequence<String>.filterOutInstalled(repository: PyPackageRepository): List<DisplayablePackage> {
-    return map { pkg -> InstallablePackage(pkg, repository) }.toList()
-  }
+  private fun Sequence<String>.filterOutInstalled(
+    repository: PyPackageRepository,
+    installedNormalized: Set<String>,
+  ): List<DisplayablePackage> =
+    filterOutInstalledNames(installedNormalized)
+      .map { pkg -> InstallablePackage(pkg, repository) }
+      .toList()
 
 
   companion object {
@@ -727,6 +739,13 @@ internal class PyPackagingToolWindowService(val project: Project, val serviceSco
      * dialog's `"location:"` / `"command:"` keys because a package name can never contain a colon.
      */
     fun packageKey(packageName: String): String = PyActiveInstalls.packageKey(packageName)
+
+    /**
+     * Drops search hits whose PEP 503 normalized name is already installed. Pairs
+     * `Django`/`django` and `typing-extensions`/`typing_extensions` by shared normalized key.
+     */
+    internal fun Sequence<String>.filterOutInstalledNames(installedNormalized: Set<String>): Sequence<String> =
+      filter { PyPackageName.normalizePackageName(it) !in installedNormalized }
 
     /**
      * Query-aware comparator over package names: exact match first, then prefix matches, then the rest.

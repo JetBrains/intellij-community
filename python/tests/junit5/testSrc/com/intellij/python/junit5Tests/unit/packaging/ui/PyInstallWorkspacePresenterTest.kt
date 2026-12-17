@@ -8,10 +8,12 @@ import com.jetbrains.python.packaging.management.PythonWorkspaceSupport
 import com.jetbrains.python.packaging.toolwindow.ui.PyInstallWorkspaceState
 import com.jetbrains.python.project.PyProject
 import kotlinx.coroutines.test.runTest
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
 
 internal class PyInstallWorkspacePresenterTest {
 
@@ -170,6 +172,130 @@ internal class PyInstallWorkspacePresenterTest {
     )
 
     assertEquals(groups, state.moduleGroups)
+  }
+
+  @Test
+  fun `sdkPyProject outside workspace members is prepended so root is selectable`() {
+    // Repo-root project with its own venv while a uv workspace sits in a sub-project.
+    // Workspace returns only the sub-projects, so without this fold the root sub-project is
+    // missing from the dropdown and the user cannot install into it.
+    val rootPy = mock(PyProject::class.java)
+    val subA = member("sub-a")
+    val subB = member("sub-b")
+    val subAPy = mock(PyProject::class.java)
+    val subBPy = mock(PyProject::class.java)
+
+    val state = PyInstallWorkspaceState.compute(
+      members = listOf(subA, subB),
+      groupsByMember = emptyMap(),
+      pyProjectMap = mapOf(subA to subAPy, subB to subBPy),
+      sdkModuleName = "root",
+      sdkPyProject = rootPy,
+      preselectModuleName = null,
+    )
+
+    assertThat(state.availableModules.map { it.name }).containsExactly("root", "sub-a", "sub-b")
+    assertThat(state.selectedModule).isEqualTo(state.availableModules.first())
+    assertThat(state.memberToPyProjectMap[state.availableModules.first()]).isSameAs(rootPy)
+  }
+
+  @Test
+  fun `sdkPyProject already in workspace members is not duplicated by reference`() {
+    val sdkPy = mock(PyProject::class.java)
+    val main = member("main")
+    val state = PyInstallWorkspaceState.compute(
+      members = listOf(main),
+      groupsByMember = emptyMap(),
+      pyProjectMap = mapOf(main to sdkPy),
+      sdkModuleName = "main",
+      sdkPyProject = sdkPy,
+      preselectModuleName = null,
+    )
+
+    assertThat(state.availableModules).containsExactly(main)
+    assertThat(state.selectedModule).isEqualTo(main)
+  }
+
+  @Test
+  fun `prepended sdkPyProject carries its own dependency groups into moduleGroups`() {
+    val rootPy = mock(PyProject::class.java)
+    val subA = member("sub-a")
+    val subAPy = mock(PyProject::class.java)
+    val workspaceGroups = mapOf(subA to listOf(group("dev")))
+
+    val state = PyInstallWorkspaceState.compute(
+      members = listOf(subA),
+      groupsByMember = workspaceGroups,
+      pyProjectMap = mapOf(subA to subAPy),
+      sdkModuleName = "root",
+      sdkPyProject = rootPy,
+      sdkPyProjectGroups = listOf(group("main"), group("docs")),
+      preselectModuleName = null,
+    )
+
+    val root = state.availableModules.first()
+    assertThat(root.name).isEqualTo("root")
+    assertThat(state.moduleGroups[root]).containsExactly(group("main"), group("docs"))
+    assertThat(state.moduleGroups[subA]).containsExactly(group("dev"))
+  }
+
+  @Test
+  fun `sdkPyProject whose normalized name matches the same PyProject is deduped`() {
+    // Workspace returns a member whose normalized name matches the SDK's AND resolves to the same
+    // PyProject instance. Prepending would duplicate the dropdown row, so the match is a dedup signal.
+    val sharedPy = mock(PyProject::class.java)
+    val main = member("pkg-root")
+    val state = PyInstallWorkspaceState.compute(
+      members = listOf(main),
+      groupsByMember = emptyMap(),
+      pyProjectMap = mapOf(main to sharedPy),
+      sdkModuleName = "pkg_root",
+      sdkPyProject = sharedPy,
+      preselectModuleName = null,
+    )
+
+    assertThat(state.availableModules).containsExactly(main)
+    assertThat(state.selectedModule).isEqualTo(main)
+  }
+
+  @Test
+  fun `sdkPyProject whose normalized name collides with a different PyProject is still included`() {
+    // A different project whose name differs only by hyphen vs underscore must not be hidden by
+    // the SDK entry's name-dedup: the collision happens when two sub-projects share normalized
+    // names but are genuinely distinct in the workspace.
+    val workspacePy = mock(PyProject::class.java)
+    val sdkPy = mock(PyProject::class.java)
+    val main = member("pkg-root")
+    val state = PyInstallWorkspaceState.compute(
+      members = listOf(main),
+      groupsByMember = emptyMap(),
+      pyProjectMap = mapOf(main to workspacePy),
+      sdkModuleName = "pkg_root",
+      sdkPyProject = sdkPy,
+      preselectModuleName = null,
+    )
+
+    assertThat(state.availableModules.map { it.name }).containsExactly("pkg_root", "pkg-root")
+    assertThat(state.memberToPyProjectMap[state.availableModules[0]]).isEqualTo(sdkPy)
+    assertThat(state.memberToPyProjectMap[state.availableModules[1]]).isEqualTo(workspacePy)
+  }
+
+  @Test
+  fun `member without PyProject whose name matches SDK is treated as same project`() {
+    val sdkPy = mock(PyProject::class.java)
+    val sibling = member("sibling")
+    val siblingPy = mock(PyProject::class.java)
+    val nameless = member("pkg-root")
+    val state = PyInstallWorkspaceState.compute(
+      members = listOf(sibling, nameless),
+      groupsByMember = emptyMap(),
+      pyProjectMap = mapOf(sibling to siblingPy),
+      sdkModuleName = "pkg_root",
+      sdkPyProject = sdkPy,
+      preselectModuleName = null,
+    )
+
+    assertThat(state.availableModules).containsExactly(sibling, nameless)
   }
 
   @Test
