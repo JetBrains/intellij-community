@@ -127,7 +127,12 @@ private fun findLocalShellPath(): String {
   return "powershell.exe"
 }
 
-private suspend fun findDefaultShellCommandLine(eelDescriptor: EelDescriptor): String {
+/**
+ * The default shell of the terminal in [eelDescriptor], in its spelling: `powershell.exe` in Windows. Elsewhere, the first
+ * regular file of `SHELL` in the minimal environment, `/bin/zsh` in macOS and `/bin/bash`, else `/bin/sh`.
+ */
+@ApiStatus.Internal
+suspend fun findDefaultShellCommandLine(eelDescriptor: EelDescriptor): String {
   if (eelDescriptor.osFamily.isWindows) {
     return "powershell.exe"
   }
