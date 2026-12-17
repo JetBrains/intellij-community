@@ -2301,6 +2301,26 @@ class MarkdownLivePreviewFoldingTest {
   }
 
   @Test
+  fun testTwoLineHtmlImageParagraphConcealsOverTheParagraphFold(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    addPng(120, 60)
+    val imageSource = "<img src=\"image.png\" alt=\"alt\"\nheight=\"30\" />"
+    val content = "$imageSource\n\ntail"
+    configureProjectFile(content)
+    val editor = myFixture.editor
+    waitForImageInlay()
+
+    moveCaretTo(0)
+    EditorTestUtil.buildInitialFoldingsInBackground(editor, null)
+    val paragraphFold = editor.foldingModel.getFoldRegion(0, imageSource.length)!!
+    assertTrue(paragraphFold.isExpanded, "The code folding builder adds an expanded fold of the paragraph")
+
+    moveCaretTo(content.length)
+    assertEquals(listOf(imageSource.dropLast(1) to "alt", ">" to ""), concealedWithPlaceholders(), "No image fold has the paragraph range")
+    assertTrue(paragraphFold.isValid && paragraphFold.isExpanded)
+    myFixture.checkResult(content)
+  }
+
+  @Test
   fun testImagesInListItemBlockQuoteAndHeaderRender(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     addPng(120, 60)
     val content = "- ![a](image.png)\n\n> ![b](image.png)\n\n# ![c](image.png)\n\ntail"

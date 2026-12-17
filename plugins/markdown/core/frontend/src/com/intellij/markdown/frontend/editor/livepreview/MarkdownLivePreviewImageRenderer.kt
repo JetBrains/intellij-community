@@ -14,6 +14,7 @@ import com.intellij.openapi.editor.impl.editorIdOrNull
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.TextRange
 import com.intellij.ui.svg.AdaptiveImageOrigin
 import com.intellij.util.DataUrl
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -54,11 +55,17 @@ internal class MarkdownLivePreviewImageRenderer(
   override fun presentation(spec: MarkdownLivePreviewSpec): List<MarkdownLivePreviewFold> {
     val image = spec as MarkdownLivePreviewSpec.Image
     if (image.isPending()) return emptyList()
-    return listOf(MarkdownLivePreviewTextFold(
-      image.range.toTextRange(),
-      image.placeholderText,
-      placeholderAttributes = EditorColors.FOLDED_TEXT_ATTRIBUTES,
-    ))
+    val range = image.range.toTextRange()
+    val document = editor.document
+    val isMultiLine = document.getLineNumber(range.startOffset) != document.getLineNumber(range.endOffset)
+    // A multi-line image can fill a paragraph, and then its range is equal to the range of the paragraph fold.
+    // The folding model keeps one region for each range, so a separate fold conceals the last character.
+    val sourceEnd = if (isMultiLine) range.endOffset - 1 else range.endOffset
+    return listOfNotNull(
+      MarkdownLivePreviewTextFold(TextRange(range.startOffset, sourceEnd), image.placeholderText,
+                                  placeholderAttributes = EditorColors.FOLDED_TEXT_ATTRIBUTES),
+      if (isMultiLine) MarkdownLivePreviewTextFold(TextRange(sourceEnd, range.endOffset)) else null,
+    )
   }
 
   /** Updates image resources independently of source concealment. */
