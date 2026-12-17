@@ -108,16 +108,13 @@ impl HostLink for BrdHost<'_> {
 /// The arguments of `brd-host run`, after the binary. The defaults of `run` are the ones of a person, so bt names its
 /// options in full ("The report of a run" in `openspec/specs/cli/host/spec.md` of Branch Deck): niceness 0 keeps the
 /// CPU for the tests, and `--no-outputs` keeps the local copies of the outputs of `[host]`. Without `--head`, the run
-/// ships the working tree, so the host tests the files of this checkout as they are.
+/// ships the working tree, so the host tests the files of this checkout as they are. Without `--repo`, the run goes to
+/// the repository that the host file of `brd-host setup` names.
 fn run_args(alias: &str, request: &HostRun<'_>) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec!["run".into(), alias.into(), "--nice".into(), "0".into(), "--no-outputs".into()];
     for dir in request.fetch {
         args.push("--fetch".into());
         args.push(dir.into());
-    }
-    if let Some(repo) = request.repo {
-        args.push("--repo".into());
-        args.push(repo.into());
     }
     args.push("--report-fd".into());
     args.push(REPORT_FD.into());
@@ -179,13 +176,6 @@ struct RunReport {
     exit: i32,
     /// The exit code of the command, `None` when it did not run or its end is unknown.
     command_exit: Option<i32>,
-    /// The commit that the host ran: HEAD, or a commit of the working tree on top of it.
-    commit: Option<String>,
-    /// HEAD of the checkout. An older `brd-host` writes no such field.
-    head: Option<String>,
-    /// Whether the run shipped the working tree. An older `brd-host` writes no such field.
-    #[serde(default)]
-    working_tree: bool,
     refusal: Option<ReportRefusal>,
     #[serde(default)]
     fetched: Vec<String>,
@@ -222,9 +212,6 @@ fn outcome_of(exit: i32, stdout: String, report: &str) -> Result<HostOutcome, Ho
         });
     }
     Ok(HostOutcome {
-        commit: report.commit.unwrap_or_default(),
-        head: report.head.unwrap_or_default(),
-        working_tree: report.working_tree,
         code: report.command_exit.unwrap_or(report.exit),
         stdout,
         fetched: report.fetched,

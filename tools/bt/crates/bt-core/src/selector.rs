@@ -9,16 +9,13 @@ use refusal::Refusal;
 
 use crate::accio::{ModulesAnswer, SymbolAnswer, SymbolHit, accio_failed, parse_modules, parse_symbols};
 use crate::areas::Areas;
-use crate::catalog::read_suite_documents;
 use crate::exit::fail_usage;
 use crate::modules::{Layout, MODULE_WITHOUT_TEST_TARGET, ModuleRoot, check_migrated, class_tags, module_test_target, resolve_module};
 use crate::runtime::{Platform, Runtime, read_dir_or_none};
-use crate::suites::{AffectedSuite, resolve_suite_run};
 use crate::{paths, regex, runtime::repo_file};
 
 /// How a selector was read. The kind decides how much work resolution costs: a label and a pattern already name
-/// their targets, a directory needs one listing, a flow and a suite read the committed suite documents, and only a
-/// class name asks accio.
+/// their targets, a directory needs one listing, and only a class name and a module ask accio.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SelectorKind {
     Label,
@@ -26,23 +23,12 @@ pub enum SelectorKind {
     Dir,
     SimpleName,
     Fqn,
-    /// A flow id, `flow-` and lower-case words joined by hyphens. It selects every generated suite whose scenarios
-    /// tell or walk the flow; see [`crate::named_suites`].
-    Flow,
-    /// A generated or authored suite id, the base name of one committed suite document.
-    Suite,
     /// A JPS module name, from `--module`. [`Selector::classify`] never answers it, because a module name reads as a
     /// package, which it refuses. [`crate::modules::resolve_module`] resolves it.
     Module,
 }
 
 impl SelectorKind {
-    /// Whether the kind selects suites rather than test targets. Such a selector resolves to one lane and a class
-    /// filter per suite, and `--lane` may settle which lane.
-    pub const fn names_suites(self) -> bool {
-        matches!(self, Self::Flow | Self::Suite)
-    }
-
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Label => "label",
@@ -50,8 +36,6 @@ impl SelectorKind {
             Self::Dir => "dir",
             Self::SimpleName => "simpleName",
             Self::Fqn => "fqn",
-            Self::Flow => "flow",
-            Self::Suite => "suite",
             Self::Module => "module",
         }
     }
@@ -67,8 +51,7 @@ impl fmt::Display for SelectorKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Selector {
     pub kind: SelectorKind,
-    /// A class simple name, a class FQN, a directory path, a bazel label, a flow id, a suite id or a module name,
-    /// depending on the kind.
+    /// A class simple name, a class FQN, a directory path, a bazel label or a module name, depending on the kind.
     pub name: String,
     /// The single test method to run. `Foo#` is not a selector this accepts, so there is no empty method.
     pub method: Option<String>,
@@ -117,28 +100,6 @@ impl Selector {
             return Ok(Self::new(SelectorKind::Dir, head));
         }
 
-        // A flow id and a suite id are lower-case words joined by hyphens, and a suite id has at least two words.
-        // The hyphen keeps both apart from every other kind: no class, FQN or package name can hold one, a label
-        // starts with `//`, and a directory holds a separator. A flow id owns the `flow-` prefix, which no
-        // generated suite id carries.
-        //
-        // A suite runs all of its scenarios, so neither kind can select one method. One scenario alone is left out
-        // on purpose: a suite's scenarios share one managed-agent chain
-        // (decision 2026-10-16-a-ui-scenario-runs-a-resolved-program-or-an-authored-body).
-        let kind = if is_flow_id(head) {
-            Some(SelectorKind::Flow)
-        } else if regex!(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$").is_match(head) {
-            Some(SelectorKind::Suite)
-        } else {
-            None
-        };
-        if let Some(kind) = kind {
-            if method.is_some() {
-                return Err(fail_usage(format!("A {kind} selector cannot carry a #method")));
-            }
-            return Ok(Self::new(kind, head));
-        }
-
         // `Foo.bar` and `a.Foo.bar` name the method `bar`, as `Foo#bar` does.
         let (head, method) = match (&method, member_after_class(head)) {
             (None, Some((class, member))) if regex!(r"^[A-Za-z0-9_]+$").is_match(member) => (class, Some(member.to_owned())),
@@ -169,7 +130,7 @@ impl Selector {
         Err(fail_usage(format!(
             "Cannot interpret selector: {raw}\n\
              Expected ClassName, ClassName#method, a.b.c.ClassName, a/directory/path, //pkg:target, \
-             @repo//pkg:target, //pkg/..., flow-id, or suite-id"
+             @repo//pkg:target, or //pkg/..."
         )))
     }
 }
@@ -187,10 +148,6 @@ impl FromStr for Selector {
     fn from_str(raw: &str) -> Result<Self, Refusal> {
         Self::classify(raw)
     }
-}
-
-pub fn is_flow_id(value: &str) -> bool {
-    regex!(r"^flow(?:-[a-z0-9]+)+$").is_match(value)
 }
 
 fn is_package_name(value: &str) -> bool {
@@ -235,15 +192,6 @@ pub struct Resolution {
     /// A package. It goes through `--test_filter` too, and unlike [`Resolution::filter`] it keeps the shards of the
     /// target. The runner reads a value whose last part starts with a lower-case letter as a package.
     pub include_package: Option<String>,
-    /// More `JB_TEST_JUNIT5_FILTERS` entries, one `include-classname=` per suite a flow or a suite selector names.
-    /// [`crate::lanes::build_bazel_args`] joins them into one variable, because a second `--test_env` of
-    /// the same name replaces the first.
-    pub junit5_filters: Vec<String>,
-    /// The suites the filters select, for the dry run and the digest to name.
-    pub suites: Vec<AffectedSuite>,
-    /// The lane a flow or a suite selector settled on. Its lane spec decides the run's flags and its shard count,
-    /// exactly as `--lane` would.
-    pub lane: Option<String>,
     /// The run can hit more than one test target, so no filter may be attached.
     pub multi_target: bool,
     /// What the caller must know about the resolution, such as the outer class that the filter of a nested class
@@ -492,7 +440,7 @@ impl<'r> ResolutionInputs<'r> {
         }
     }
 
-    /// The areas that resolution reads its lanes, its catalog and the module rule from.
+    /// The areas that resolution reads its lanes and the module rule from.
     pub const fn areas(&self) -> &'r Areas {
         self.areas
     }
@@ -600,8 +548,6 @@ pub fn resolve_selector(runtime: &dyn Runtime, selector: &Selector, inputs: &Res
             ..Resolution::default()
         }),
         SelectorKind::Module => resolve_module(runtime, inputs, &selector.name, None),
-        // The committed suite documents answer both kinds.
-        SelectorKind::Flow | SelectorKind::Suite => resolve_suite_run(runtime, inputs.areas().with_catalog()?, selector, None),
         SelectorKind::SimpleName | SelectorKind::Fqn => resolve_class(runtime, selector, inputs),
     }
 }
@@ -616,14 +562,13 @@ struct Candidate {
 
 /// Resolves a class name or an FQN, in the whole repository.
 ///
-/// The classes come from the committed suite documents and from one `accio symbol` call. A class of a suite document
-/// runs in the lane of the document. Any other class runs in the test target of the module whose test source root
+/// The classes come from one `accio symbol` call. A class runs in the test target of the module whose test source root
 /// holds its file ([`module_test_target`]), under the module rule of `--module` ([`check_migrated`]). One
 /// `accio modules` call gives the modules of every file. A class outside every test source root is no candidate. The
-/// file of a class is read for its JUnit tags only when a test target of its module names a tag.
+/// file of a class is read for its JUnit tags only when a test target of its module names a tag. A class that no
+/// source declares is unknown here: a tool that knows such a class resolves it before it calls this function.
 fn resolve_class(runtime: &dyn Runtime, selector: &Selector, inputs: &ResolutionInputs<'_>) -> Result<Resolution, Refusal> {
     let simple_name = wanted_simple_name(selector);
-    let documented = documented_classes(runtime, inputs.areas(), simple_name)?;
     let symbols = inputs.symbols(&selector.name)?;
     // An answer that is not complete but not cut is a lead: its hits are every record, so resolution goes on.
     if let Some(total) = symbols.cut() {
@@ -685,16 +630,6 @@ fn resolve_class(runtime: &dyn Runtime, selector: &Selector, inputs: &Resolution
             });
         }
     }
-    for (fqn, label) in documented {
-        match found.iter_mut().find(|known| known.fqn == fqn) {
-            Some(known) => known.label = Ok(label),
-            None => found.push(Candidate {
-                fqn,
-                top_level: None,
-                label: Ok(label),
-            }),
-        }
-    }
     if selector.kind == SelectorKind::Fqn && found.len() > 1 {
         // An FQN that narrows to nothing keeps the wide list, so the answer is the ambiguity refusal naming every
         // real candidate rather than "no such class" for a class that plainly exists.
@@ -753,31 +688,6 @@ fn resolve_class(runtime: &dyn Runtime, selector: &Selector, inputs: &Resolution
         notes,
         ..Resolution::default()
     })
-}
-
-/// The classes named `simple_name` that a committed suite document names, each as its FQN and the test label of the
-/// lane of its document. The class of a UI lane needs no test target of its module: the lane runs it.
-///
-/// An area set without a suite catalog, or a catalog directory that holds no document yet, names no class. A
-/// document that cannot be read is refused, as every reader of the catalog refuses it.
-fn documented_classes(runtime: &dyn Runtime, areas: &Areas, simple_name: &str) -> Result<Vec<(String, String)>, Refusal> {
-    let Some(catalog) = areas.iter().find_map(|area| area.lanes().catalog()) else {
-        return Ok(Vec::new());
-    };
-    let holds_documents = read_dir_or_none(runtime, catalog.flow_profile_dir)
-        .is_some_and(|entries| entries.iter().any(|entry| !entry.is_dir && entry.name.ends_with(".json")));
-    if !holds_documents {
-        return Ok(Vec::new());
-    }
-    let area = areas.with_catalog()?;
-    Ok(read_suite_documents(runtime, area)?
-        .iter()
-        .filter(|document| document.test_class_name == simple_name)
-        .filter_map(|document| {
-            let label = area.lanes().by_suite_lane(&document.lane)?.test_label.clone()?;
-            Some((document.test_class().to_owned(), label))
-        })
-        .collect())
 }
 
 /// The recursive target pattern of a directory selector. In the ultimate root, the root `.bazelignore` hides
@@ -882,14 +792,14 @@ fn repo_relative_dir(runtime: &dyn Runtime, raw: &str) -> Result<String, Refusal
 fn repo_relative_path(platform: Platform, root: &str, raw: &str) -> Option<String> {
     match platform {
         Platform::Windows => {
-            // Either separator, a drive letter, and a rooted-but-driveless path such as `\plugins\air`, compared
+            // Either separator, a drive letter, and a rooted-but-driveless path such as `\platform\util`, compared
             // without case.
             let clean_root = distpath::clean(&root.replace('\\', "/"));
             let raw = raw.replace('\\', "/");
             let absolute = if paths::has_windows_drive(&raw) {
                 distpath::clean(&raw)
             } else if raw.starts_with('/') {
-                // `\plugins\air` names the current drive, and the repository's is the only drive this wrapper has
+                // `\platform\util` names the current drive, and the repository's is the only drive this wrapper has
                 // an opinion about.
                 let volume = if paths::has_windows_drive(&clean_root) {
                     &clean_root[..2]
@@ -920,7 +830,7 @@ fn repo_relative_path(platform: Platform, root: &str, raw: &str) -> Option<Strin
 /// The root itself has no tail, and neither does a path outside it: both are outside what a target pattern can name.
 ///
 /// `fold_case` is how Windows compares a path, and it applies to the root prefix, which is discarded. Without it
-/// `c:\repo\plugins\air` was refused as outside a repository at `C:\repo`. The tail is answered verbatim, so a
+/// `c:\repo\platform\util` was refused as outside a repository at `C:\repo`. The tail is answered verbatim, so a
 /// caller who mis-cased *that* half gets a target pattern naming no package, as a relative selector would.
 fn repo_tail(clean_root: &str, absolute: &str, fold_case: bool) -> Option<String> {
     let prefix = format!("{clean_root}/");

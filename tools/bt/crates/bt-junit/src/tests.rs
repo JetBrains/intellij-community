@@ -306,12 +306,12 @@ proptest! {
 
 #[test]
 fn a_simple_class_name_pattern_accepts_any_package_and_nothing_longer() {
-    let pattern = regex::Regex::new(&simple_class_name_pattern("AirSmokeTest")).unwrap();
-    assert_eq!(pattern.as_str(), r"(^|.*\.)AirSmokeTest$");
-    for matched in ["AirSmokeTest", "com.example.AirSmokeTest"] {
+    let pattern = regex::Regex::new(&simple_class_name_pattern("SampleSmokeTest")).unwrap();
+    assert_eq!(pattern.as_str(), r"(^|.*\.)SampleSmokeTest$");
+    for matched in ["SampleSmokeTest", "com.example.SampleSmokeTest"] {
         assert!(pattern.is_match(matched), "{matched}");
     }
-    for unmatched in ["com.example.NotAirSmokeTest", "com.example.AirSmokeTestKt"] {
+    for unmatched in ["com.example.NotSampleSmokeTest", "com.example.SampleSmokeTestKt"] {
         assert!(!pattern.is_match(unmatched), "{unmatched}");
     }
 }

@@ -17,8 +17,8 @@ fn changed(value: &str, note: &str) -> FilterForm {
 /// An agent gave `pkg.Class.method`. bt built the target for 1 min 27 s, and then the runner threw on the value.
 #[test]
 fn a_filter_with_a_clear_meaning_takes_the_form_of_the_runner_before_the_build() {
-    let fake = fake_air_tree();
-    let identity = "com.intellij.air.shared.core.AgentThreadIdentityTest#builds";
+    let fake = fake_sample_tree();
+    let identity = "com.intellij.sample.shared.core.AgentThreadIdentityTest#builds";
     for (raw, expected) in [
         (
             "a.b.FooTest.testBar",
@@ -75,10 +75,10 @@ fn a_filter_with_a_clear_meaning_takes_the_form_of_the_runner_before_the_build()
             ),
         ),
         (
-            "com.intellij.air.worktree.*",
+            "com.intellij.sample.worktree.*",
             changed(
-                "com.intellij.air.worktree",
-                "--filter com.intellij.air.worktree.* runs as com.intellij.air.worktree: --filter takes no wildcard, and a \
+                "com.intellij.sample.worktree",
+                "--filter com.intellij.sample.worktree.* runs as com.intellij.sample.worktree: --filter takes no wildcard, and a \
                  package runs every class of it",
             ),
         ),
@@ -98,7 +98,7 @@ fn a_filter_with_a_clear_meaning_takes_the_form_of_the_runner_before_the_build()
 
 #[test]
 fn a_filter_in_the_form_of_the_runner_stays_and_asks_no_accio() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     for raw in [
         "a.b.FooTest",
         "a.b.FooTest#testBar",
@@ -126,9 +126,9 @@ fn a_filter_in_the_form_of_the_runner_stays_and_asks_no_accio() {
 
 #[test]
 fn a_filter_that_no_form_can_express_is_refused_before_the_build() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     for raw in [
-        "com.intellij.air.(ATest|BTest)",
+        "com.intellij.sample.(ATest|BTest)",
         "a.ATest,a.BTest",
         "a.*Test",
         "a.b.FooTest#",
@@ -150,7 +150,7 @@ fn a_filter_that_no_form_can_express_is_refused_before_the_build() {
 
 #[test]
 fn a_simple_name_of_two_classes_is_refused_and_of_no_class_runs_as_given() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     let failure = refusal(filter_of(&fake, "AgentPromptChangesTreeContextContributorTest#test"));
     assert_eq!(failure.exit, exit::USAGE);
     assert!(

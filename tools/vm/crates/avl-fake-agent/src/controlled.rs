@@ -10,7 +10,7 @@
 //! | `closeStdout` | closes standard output, reports `stdout_closed`, then acknowledges the command |
 //! | `exit` | acknowledges the command, reports `process_exit` with the code, and exits with the code. It does not wait for the MCP servers: an `http` server gets no `DELETE`, and a `stdio` process group gets a termination signal |
 //! | `mcpCall`, `mcpListTools` | asks the MCP server of the last `session/new`, and answers `mcpResult` |
-//! | `airIde` | runs `air-ide` of the `PATH` with the arguments, and answers `mcpResult` with its output ([air_ide]) |
+//! | `airIde` | runs `air-ide` of the `PATH` with the arguments in the `cwd` of the last session, and answers `mcpResult` with its output ([air_ide]) |
 //!
 //! A write after the close of standard output, a failed write and a failure of the control connection report one
 //! `control_failure` and exit with 1.
@@ -22,7 +22,7 @@ use std::thread;
 
 use avl_control::proxy::{Command, Commands, Lifecycle};
 
-use crate::air_ide;
+use crate::air_ide::{self, SessionDirectory};
 use crate::environment::Environment;
 use crate::lines::read_line;
 use crate::process::{self, Agent, McpEnd, marker, say};
@@ -54,22 +54,25 @@ pub(crate) fn run(environment: &Environment) -> i32 {
         marker(&process_id)
     ));
     let agent = Arc::new(agent);
+    let directory = Arc::new(SessionDirectory::default());
     let forwarder = Arc::clone(&agent);
+    let observed = Arc::clone(&directory);
     let redacted_for_input = redacted.clone();
     let started = thread::Builder::new()
         .name("acp-fake-agent-input".to_owned())
-        .spawn(move || forward_input(&forwarder, &mut io::stdin().lock(), &redacted_for_input));
+        .spawn(move || forward_input(&forwarder, &observed, &mut io::stdin().lock(), &redacted_for_input));
     if let Err(error) = started {
         fail(&agent, &error, &redacted);
     }
-    apply_commands(&agent, commands, &redacted)
+    apply_commands(&agent, &directory, commands, &redacted)
 }
 
 /// Passes each line of `input` to the control server, then reports `stdin_eof`.
-fn forward_input(agent: &Agent, input: &mut impl BufRead, redacted: &str) {
+fn forward_input(agent: &Agent, directory: &SessionDirectory, input: &mut impl BufRead, redacted: &str) {
     let forwarded = (|| {
         while let Some(line) = read_line(input)? {
             agent.mcp.observe(&line);
+            directory.observe(&line);
             agent.proxy.inbound(&line)?;
         }
         agent.proxy.lifecycle(Lifecycle::StdinEof, Some("stdin closed"), None)
@@ -80,10 +83,12 @@ fn forward_input(agent: &Agent, input: &mut impl BufRead, redacted: &str) {
 }
 
 /// Applies each command of the control server until an exit command or a failure ends the process.
-fn apply_commands(agent: &Agent, mut commands: Commands, redacted: &str) -> ! {
+fn apply_commands(agent: &Agent, directory: &SessionDirectory, mut commands: Commands, redacted: &str) -> ! {
     let mut stdout = AgentStdout::new();
     loop {
-        let applied = commands.next(&agent.proxy).and_then(|command| apply(agent, &mut stdout, command));
+        let applied = commands
+            .next(&agent.proxy)
+            .and_then(|command| apply(agent, directory, &mut stdout, command));
         match applied {
             Ok(None) => {}
             Ok(Some(code)) => agent.exit(code, McpEnd::Abandon),
@@ -93,7 +98,7 @@ fn apply_commands(agent: &Agent, mut commands: Commands, redacted: &str) -> ! {
 }
 
 /// Applies one command, and answers the exit code of an exit command.
-fn apply(agent: &Agent, stdout: &mut AgentStdout, command: Command) -> io::Result<Option<i64>> {
+fn apply(agent: &Agent, directory: &SessionDirectory, stdout: &mut AgentStdout, command: Command) -> io::Result<Option<i64>> {
     let proxy = &agent.proxy;
     match command {
         Command::Write { id, line } => {
@@ -120,7 +125,7 @@ fn apply(agent: &Agent, stdout: &mut AgentStdout, command: Command) -> io::Resul
             proxy.mcp_result(&id, outcome.is_error, &outcome.text)?;
         }
         Command::AirIde { id, args } => {
-            let outcome = air_ide::run(OsStr::new(air_ide::AIR_IDE), &args);
+            let outcome = air_ide::run(OsStr::new(air_ide::AIR_IDE), &args, directory.get().as_deref());
             proxy.mcp_result(&id, outcome.is_error, &outcome.text)?;
         }
     }

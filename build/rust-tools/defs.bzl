@@ -374,6 +374,7 @@ def rust_tool_crate(
         cross_module_crates = {},
         test_data = [],
         compile_data = [],
+        data = [],
         native_deps = [],
         testdata_env = None,
         closure = False,
@@ -393,6 +394,8 @@ def rust_tool_crate(
         test_tags = [],
         integration_test_data = [],
         integration_test_env = {},
+        integration_test_dirs = {},
+        integration_test_tags = {},
         rustfmt = True,
         tags = []):
     """Declares one crate of a Rust tool workspace, its tests, and the clippy test over all of them.
@@ -439,6 +442,8 @@ def rust_tool_crate(
       test_data: more run-time data of the unit test, such as the `<name>_testdata` filegroup of another crate.
       compile_data: the files that the crate reads at compile time (`include_str!`). Its unit test gets them as
         run-time data too.
+      data: the run-time data of the library or the binary, such as a binary that it starts. The data is in the
+        runfiles of the binary and of each target that depends on the crate.
       native_deps: the C libraries that the crate links, which a `build.rs` of the crate builds under cargo. Bazel runs
         no build script of a crate of the workspace.
       testdata_env: the environment variable that gives a test the path of `testdata/`. The test also gets
@@ -468,6 +473,11 @@ def rust_tool_crate(
       integration_test_data: more run-time data of each integration test, such as a library that the binary loads.
       integration_test_env: the run-time environment of each integration test, such as an `$(rootpath ...)` of
         `integration_test_data`.
+      integration_test_dirs: `{stem: folder}` of more integration tests, the `[[test]]` tables of `Cargo.toml` whose
+        root is `<folder>/main.rs` outside `tests/`. Each one is `<name>_<stem>_test` with all the Rust files of
+        `<folder>`, as a test of `tests/` is.
+      integration_test_tags: `{stem: tags}` of the integration tests whose tags are not `test_tags`, such as a tag
+        that keeps a long test out of a default run. The test still gets `tags`.
       rustfmt: declares `<name>-rustfmt`. A workspace turns it off only until its code is rustfmt-clean.
       tags: the tags of every test above: the unit test, each integration test, the closure test, the clippy test and
         the rustfmt test. The unit test and each integration test get `test_tags` too.
@@ -523,6 +533,7 @@ def rust_tool_crate(
         test_deps = test_deps,
         integration_test_deps = integration_test_deps,
         compile_data = compile_data,
+        data = data,
         test_data = test_data,
         testdata_env = testdata_env,
         closure = closure,
@@ -543,20 +554,35 @@ def rust_tool_crate(
         test_tags = test_tags,
         integration_test_data = integration_test_data,
         integration_test_env = integration_test_env,
+        integration_test_dirs = integration_test_dirs,
+        integration_test_tags = integration_test_tags,
         rustfmt = rustfmt,
         tags = tags,
     )
 
-def rust_tool_sources(*dep_data):
-    """The `<crate>_sources` filegroups of every crate of the given crate hubs, by the package keys of their `DEP_DATA`.
+def rust_tool_integration_tests(integration_test_dirs = {}):
+    """The integration tests of the crate of this package, as `{stem: srcs}`. The first file of `srcs` is the root.
 
-    A crate that a hub lists gets into the copy-paste test by itself, and a crate that two hubs list counts once.
+    A test is `tests/<stem>.rs`, or `tests/<stem>/main.rs` with its modules in `tests/<stem>/`, as Cargo finds them.
+    Each entry `{stem: folder}` of `integration_test_dirs` adds the test `<folder>/main.rs` with all the Rust files of
+    `<folder>`. `rust_tool_crate` declares the test `<name>_<stem>_test` for each entry.
 
     Args:
-      *dep_data: the `DEP_DATA` of each crate hub.
+      integration_test_dirs: the integration tests outside `tests/`, see `rust_tool_crate`.
     """
-    packages = {package: None for data in dep_data for package in data}
-    return [Label("//{}:{}_sources".format(package, package.rsplit("/", 1)[-1])) for package in sorted(packages)]
+    package = native.package_name()
+    tests = {test.removeprefix("tests/").removesuffix(".rs"): [test] for test in native.glob(["tests/*.rs"], allow_empty = True)}
+    for root in native.glob(["tests/*/main.rs"], allow_empty = True):
+        stem = root.removeprefix("tests/").removesuffix("/main.rs")
+        if stem in tests:
+            fail("{}: tests/{}.rs and tests/{}/main.rs are the same test.".format(package, stem, stem))
+        tests[stem] = [root] + [src for src in native.glob(["tests/{}/**/*.rs".format(stem)]) if src != root]
+    for stem, folder in integration_test_dirs.items():
+        if stem in tests:
+            fail("{}: the test {} of {}/ has the name of a test of tests/.".format(package, stem, folder))
+        root = folder + "/main.rs"
+        tests[stem] = [root] + [src for src in native.glob(["{}/**/*.rs".format(folder)]) if src != root]
+    return tests
 
 def rust_tool_binary(
         name,
@@ -628,6 +654,7 @@ def _rust_tool_targets(
         clippy_config = None,
         closure_platform = None,
         binaries = {},
+        data = [],
         rustc_env = {},
         target_compatible_with = None,
         library_tags = [],
@@ -642,14 +669,15 @@ def _rust_tool_targets(
         test_tags = [],
         integration_test_data = [],
         integration_test_env = {},
+        integration_test_dirs = {},
+        integration_test_tags = {},
         rustfmt = True,
         tags = []):
     package = native.package_name()
     repo = native.repo_name()
     crate_target = crate_target or name
 
-    # Every Rust file of the package, for the copy-paste test `//build/rust-tools:duplicate-code_test`. A glob stops at
-    # a subpackage, so each crate declares its own, and `rust_tool_sources` names them.
+    # Every Rust file of the package, for the rustfmt test. A glob stops at a subpackage, so each crate declares its own.
     native.filegroup(
         name = name + "_sources",
         srcs = native.glob(["**/*.rs"], exclude = ["testdata/**"]),
@@ -667,6 +695,8 @@ def _rust_tool_targets(
     crate_extra = dict(clippy_attrs)
     if binaries:
         srcs = [src for src in srcs if src not in binaries.values()]
+    if data:
+        crate_extra["data"] = data
     if rustc_env:
         crate_extra["rustc_env"] = rustc_env
     if library_tags and not is_binary:
@@ -755,13 +785,7 @@ def _rust_tool_targets(
 
     integration_test_names = []
     if integration_tests:
-        # A test is `tests/<stem>.rs`, or `tests/<stem>/main.rs` with its modules in `tests/<stem>/`, as Cargo finds them.
-        tests = {test.removeprefix("tests/").removesuffix(".rs"): [test] for test in native.glob(["tests/*.rs"], allow_empty = True)}
-        for root in native.glob(["tests/*/main.rs"], allow_empty = True):
-            stem = root.removeprefix("tests/").removesuffix("/main.rs")
-            if stem in tests:
-                fail("{}: tests/{}.rs and tests/{}/main.rs are the same test.".format(package, stem, stem))
-            tests[stem] = [root] + [src for src in native.glob(["tests/{}/**/*.rs".format(stem)]) if src != root]
+        tests = rust_tool_integration_tests(integration_test_dirs)
 
         # A test of a library links the library, as Cargo does.
         library = [] if is_binary else [":" + crate_target]
@@ -775,6 +799,7 @@ def _rust_tool_targets(
             test_name = name + separator + stem + test_suffix
             integration_test_names.append(test_name)
             root = {"crate_root": test_srcs[0]} if len(test_srcs) > 1 or test_srcs[0].endswith("/main.rs") else {}
+            stem_tags = {"tags": tags + integration_test_tags[stem]} if stem in integration_test_tags else {}
             (test_rule or rust_test)(
                 name = test_name,
                 srcs = test_srcs,
@@ -783,7 +808,7 @@ def _rust_tool_targets(
                 deps = integration_test_deps + library,
                 env = env | integration_test_env | {"CARGO_BIN_EXE_" + binary: "$(rootpath :{})".format(target) for binary, target in under_test.items()},
                 lint_config = lints,
-                **(integration_attrs | test_extra | root)
+                **(integration_attrs | test_extra | root | stem_tags)
             )
 
     # Clippy over this crate only: each crate it depends on has its own `-clippy`. The clippy aspect of rules_rust skips
@@ -818,12 +843,21 @@ def _rust_tool_targets(
 
 _COMPILATION_MODE = "//command_line_option:compilation_mode"
 _EXTRA_RUSTC_FLAGS = str(Label("@rules_rust//rust/settings:extra_rustc_flags"))
+_FEATURES = "//command_line_option:features"
+
+# The features of the cc toolchain that select the static MSVC C runtime for a configuration. The patch of rules_rust
+# `rules_rust-msvc-crt-transition.patch` then gives each crate of it `-Ctarget-feature=+crt-static`.
+_STATIC_MSVC_CRT_FEATURES = ["static_link_msvcrt", "-dynamic_link_msvcrt"]
 
 def _optimized_transition_impl(settings, attr):
+    features = settings[_FEATURES]
+    if attr.static_msvc_crt and attr.platform and attr.platform.name.endswith("-windows-msvc"):
+        features = features + [feature for feature in _STATIC_MSVC_CRT_FEATURES if feature not in features]
     return {
         _COMPILATION_MODE: "opt",
         _PLATFORMS: [str(attr.platform)] if attr.platform else settings[_PLATFORMS],
         _EXTRA_RUSTC_FLAGS: without_optimized_test_rustc_flags(settings[_EXTRA_RUSTC_FLAGS]),
+        _FEATURES: features,
     }
 
 # A shipped binary is always optimized. `bazel run` and a lane's runfiles build in fastbuild, which for Rust is
@@ -832,8 +866,8 @@ def _optimized_transition_impl(settings, attr):
 # flags of that test, so it builds as it does outside the test.
 _optimized_transition = transition(
     implementation = _optimized_transition_impl,
-    inputs = [_PLATFORMS, _EXTRA_RUSTC_FLAGS],
-    outputs = [_COMPILATION_MODE, _PLATFORMS, _EXTRA_RUSTC_FLAGS],
+    inputs = [_PLATFORMS, _EXTRA_RUSTC_FLAGS, _FEATURES],
+    outputs = [_COMPILATION_MODE, _PLATFORMS, _EXTRA_RUSTC_FLAGS, _FEATURES],
 )
 
 def _optimized_binary_impl(ctx):
@@ -866,6 +900,10 @@ optimized_binary = rule(
                   "so that a wrapper runs the binary under its own name. When unset, the file is `<name>`.",
         ),
         "platform": attr.label(doc = "The platform to build for; the host's when unset."),
+        "static_msvc_crt": attr.bool(
+            doc = "Links the MSVC C runtime statically when `platform` is a Windows MSVC platform, so the binary needs " +
+                  "no Visual C++ Redistributable on the machine that runs it.",
+        ),
         "_allowlist_function_transition": attr.label(
             default = "@bazel_tools//tools/allowlists/function_transition_allowlist",
         ),

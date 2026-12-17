@@ -10,7 +10,7 @@ follow it.
 | `community/tools/bt`: BT | `@bt` | `bt_rust_crate` |
 | `community/tools/vm`: the Air UI-lane tooling | `@avl` | `avl_crate` |
 | `docs/ij-void/portal-server`: the server of the docs portal | none | none |
-| `plugins/air/native`: the Air session supervisor, the library `air-ide` of the IDE, `air-core`, `air-acp` and `air-host` | `@air` | `air_session_crate`, `air_library_crate`, `air_ide_crate` |
+| `plugins/air/native`: the Air supervisor `air-mux`, the library `air-ide` of the IDE, `air-core`, `air-acp` and `air-ahp` | `@air` | `air_mux_crate`, `air_library_crate`, `air_ide_crate` |
 
 ## The files here
 
@@ -54,9 +54,9 @@ follow it.
   so a positional filter of the target runs each test in one shard only. The repeatable argument
   `--wrapper-class-for-module=<module>=<class>` gives the tests of a module their own class. One target then runs the
   tests of several JUnit classes in one process, and the report holds one suite for each class.
-- `.jscpd.json`: the jscpd configuration of the copy-paste gate over the community workspaces: BT, the Air UI-lane
-  tooling, the distribution tools, this directory and `community/tools/jscpd-test`. The thresholds are those of
-  the Air gate, 50 tokens and 5 lines, and there is no baseline.
+- `code-gates.json`: the facts of the code gates over the community workspaces. Its `duplicateScopes` name BT, the Air
+  UI-lane tooling, the distribution tools, this directory and `community/tools/code-gates`. The thresholds are those
+  of the Air gate, 50 tokens and 5 lines, and there is no baseline.
 
 Cargo inherits `[lints]` inside one workspace only. There is no include across workspaces, and rules_rs reads the
 tables from the workspace `Cargo.toml`, not from `.cargo/config.toml`. rustfmt and clippy also find `rustfmt.toml` and
@@ -81,17 +81,17 @@ equal to the sources.
    `closure.txt`. `rust_tool_crate` declares it with `closure = True`.
 9. A `README.md` with the crate map and the gates.
 10. An `API.md` for each crate under the subset rule, with a table of the input that the crate refuses.
-11. No copy-paste clone. `//build/rust-tools:duplicate-code_test`, a `jscpd_test` of `community/tools/jscpd-test`,
-    scans every crate of a hub that `rust_tool_sources` names, through the `<crate>_sources` filegroup of the macro
-    core. Remove a clone by an extraction: a shared helper, a table test, a shared fake. A copy that must stay gets
-    the clone markers of jscpd, `// jscpd:ignore-start <reason>` and `// jscpd:ignore-end`, and the reason names the
+11. No copy-paste clone. `//build/rust-tools:duplicate-code_test`, an `accio_duplicates_test` of
+    `community/tools/code-gates`, runs `accio duplicates --match exact` over the Rust files of the `duplicateScopes` of
+    `code-gates.json`. Remove a clone by an extraction: a shared helper, a table test, a shared fake. A copy that must
+    stay gets the clone markers, `// jscpd:ignore-start <reason>` and `// jscpd:ignore-end`, and the reason names the
     kept copy and why it stays, in three words or more. A layout change that only hides a clone below the threshold
     does not remove it.
 12. No dead code, off for now. `//build/rust-tools:rust-tools-unused-code_test`, the `accio_unused_test` that
     `code_gates` declares beside item 11, runs `accio unused` over the same directories of the checkout, without the
     generated libaom headers of `community/tools/vm/aom/config`. It fails on each declaration that nothing uses. Delete
     it, or keep it with `#[expect(dead_code, reason = "<why it stays>")]`, which accio leaves out. The test is
-    incompatible until `--//tools/jscpd-test:unused` turns it on.
+    incompatible until `--//tools/code-gates:unused` turns it on.
 
 ### Where each workspace stands
 
@@ -100,7 +100,7 @@ equal to the sources.
 | distribution tools | None. |
 | BT | None. BT has no Bazel action tool, so it has no closure test. |
 | Air UI-lane tooling | None. |
-| Air session supervisor | None. No crate is a Bazel action tool, so none has a closure test. `air-ide` is a `cdylib`, which `rust_tool_crate` does not declare, so `air_ide_crate` declares its library, test, clippy test and rustfmt test with the functions of the hub. Item 11 scans the community workspaces only, so the copy-paste gate of this workspace is `//plugins/air:air-duplicate-code_test`. |
+| Air native supervisor | None. No crate is a Bazel action tool, so none has a closure test. `air-ide` is a `cdylib`, which `rust_tool_crate` does not declare, so `air_ide_crate` declares its library, test, clippy test and rustfmt test with the functions of the hub. Item 11 scans the community workspaces only, so the copy-paste gate of this workspace is `//plugins/air:air-duplicate-code_test`. |
 | portal server | Items 4 to 8, and item 11, because the gate scans only the community workspaces. The portal Dockerfile builds the server with cargo, and Bazel does not build it. The gates are `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test` in its directory, and `sync.mjs --check`. |
 
 ## The Bazel macro core
@@ -113,9 +113,9 @@ declaration states its arguments.
 - `rust_tool_crate` declares one crate: the library or the binary, a `<bin>-bin` per binary of a library crate, its
   unit test, an integration test per `tests/*.rs`, the `testdata/` filegroup, the closure test, `<crate>-clippy`, and
   `<crate>-rustfmt`. A workspace can give it another test rule, such as a wrapper that writes a JUnit report, which
-  the integration tests use too, the run-time data and environment of the integration tests, and the constraints of a
-  crate that some hosts do not build. With the `dep_data` of its hub, a package without `src/lib.rs` is a binary
-  crate, named after its one `[[bin]]`.
+  the integration tests use too, the run-time data of the crate, the run-time data and environment of the integration
+  tests, and the constraints of a crate that some hosts do not build. With the `dep_data` of its hub, a package
+  without `src/lib.rs` is a binary crate, named after its one `[[bin]]`.
 - `rust_tool_binary` declares one binary of a workspace that Bazel builds without a hub, from explicit dependencies.
 - `rust_crate_closure` writes the crate closure of a binary, for the host or for one platform. `_HOST_CRATES` lists the
   crates that it leaves out. A binary whose dependencies differ by host in more crates names a platform, so that one
@@ -150,7 +150,7 @@ Each workspace keeps a thin binding with its own signature:
 bun community/build/rust-tools/sync.mjs --check            # exit 1 when a copy differs or is missing
 node --test community/build/rust-tools/sync.test.mjs
 cd community && ./bazel.cmd test //build/rust-tools/...     # the equal tables of the hubs, and no copy-paste clone
-./community/tools/jscpd.cmd -c community/build/rust-tools/.jscpd.json --reporters ai --exit-code 1   # the same scan
+./community/tools/code-gates.cmd community/build/rust-tools   # the same scan, with no Bazel
 ./bazel.cmd test //build/dist-tools:lints_equal_test     # the same tables from the ultimate root
 cargo fmt --check && cargo clippy --all-targets             # in each workspace directory of manifestPaths
 cd community && ./bazel.cmd test $(./bazel.cmd query 'kind(rust_fmt_test, //...)')   # every rustfmt test
@@ -203,8 +203,7 @@ same test of that copy.
    `COMMUNITY_WORKSPACE_LINTS` of `defs.bzl`. An ultimate hub goes into `//build/dist-tools:lints_equal_check` of
    the ultimate root.
 7. Run `cargo fmt` once over the workspace, in a commit without other changes.
-8. Add the `DEP_DATA` of the hub to `rust_tool_sources` of `duplicate-code_test` in `BUILD.bazel`, and the workspace
-   directory to `path` of `.jscpd.json`. Remove the clones that the test then finds.
+8. Add the workspace directory to `duplicateScopes` of `code-gates.json`. Remove the clones that the gate then finds.
 
 ## The idioms
 

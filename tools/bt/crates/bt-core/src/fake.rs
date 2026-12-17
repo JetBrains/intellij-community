@@ -17,22 +17,21 @@ use refusal::Refusal;
 
 use crate::areas::{AREAS_FILE, Area, Areas};
 use crate::lanes::Lanes;
-use crate::runtime::{CheckoutTree, DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
+use crate::runtime::{DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
 
 pub const REPO_ROOT: &str = "/repo";
 
 /// The home directory of the fake user.
 pub const HOME_DIR: &str = "/home/user";
 
-/// The directory of the fixture area, the one [`air_tree`] fills.
-pub const AREA_DIR: &str = "plugins/air";
+/// The directory of the fixture area, the one [`sample_tree`] fills.
+pub const AREA_DIR: &str = "plugins/sample";
 
 /// Where [`area_files`] puts the fixture lane table.
-pub const LANES_FILE: &str = "plugins/air/tests/integration/lanes.json";
+pub const LANES_FILE: &str = "plugins/sample/tests/integration/lanes.json";
 
-/// The fixture lane table: a copy of the Air area's, with its suite catalog, so every rule here is tested against a
-/// realistic table. It is a copy because the community module cannot read the file of the ultimate root. The
-/// contract test `//plugins/air/tests/integration/vm-contract:areas-test` keeps the copy equal to the real table.
+/// The fixture lane table: a minimal table of a neutral area. It has each kind of lane and tag that a rule of this crate
+/// reads, and no lane of a product.
 pub const LANES_TEXT: &str = include_str!("../testdata/lanes.json");
 
 static AREAS: LazyLock<Areas> = LazyLock::new(|| {
@@ -110,8 +109,8 @@ pub struct State {
     pub spawned: Vec<Vec<String>>,
     /// The absolute paths whose [`Runtime::write_text_file`] fails.
     pub write_failures: BTreeSet<String>,
-    /// Each spawn as `spawn <command line>` and each [`Runtime::checkout_tree`] as `tree`, in order, so a test can pin
-    /// which comes first.
+    /// Each spawn as `spawn <command line>` and each [`Runtime::changed_paths`] as `changed <commit>`, in order, so a
+    /// test can pin which comes first.
     pub order: Vec<String>,
     pub removed: Vec<String>,
     pub stdout: Vec<String>,
@@ -130,23 +129,14 @@ pub struct State {
     /// missing file, so a failure alone could be absorbed into an empty scan and read as success, while the
     /// recording alone would let a swallowed failure pass for laziness.
     pub forbidden: bool,
-    /// The files of the tree the checkout ignores; see [`FakeRuntime::ignore`].
-    pub ignored: BTreeSet<String>,
     /// The files of each revision the checkout holds, by repo-relative path; see [`FakeRuntime::put_revision`].
     pub revisions: BTreeMap<String, BTreeMap<String, String>>,
-    /// The answer of [`Runtime::upstream_base`]: `None` stands for a checkout without an upstream.
-    pub upstream_base: Option<String>,
     /// The answer of [`Runtime::merge_base`] by its revision. A revision without one is one the checkout does not hold.
     pub merge_bases: BTreeMap<String, String>,
     /// The answer of [`Runtime::changed_paths`] by its commit. A commit without one is one the checkout does not hold.
     pub changed_paths: BTreeMap<String, Vec<String>>,
     /// The answer of [`Runtime::host_slot`].
     pub host_slot: bool,
-    /// The answers of the next [`Runtime::checkout_tree`] calls, in order. A call takes the first one, and answers
-    /// `None`, a checkout that is no linked work tree, when none is left.
-    pub checkout_trees: VecDeque<CheckoutTree>,
-    /// The tree of each commit, for [`Runtime::commit_tree`].
-    pub commit_trees: BTreeMap<String, String>,
     /// The model that [`Runtime::accio`] answers from.
     pub accio: FakeAccio,
     /// Each [`Runtime::accio`] call, as its arguments joined by spaces, in order.
@@ -156,7 +146,7 @@ pub struct State {
 /// The accio of the fake: a model of the class index and of the module roots. A test states the classes and the roots
 /// once, and every call shape answers from them, a batch `symbol` call included.
 ///
-/// The model takes JSON text, not values: the Air UI-lane workspace links this crate with another build of
+/// The model takes JSON text, not values: the UI-lane workspace links this crate with another build of
 /// `serde_json`.
 #[derive(Clone, Debug, Default)]
 pub struct FakeAccio {
@@ -351,13 +341,6 @@ impl FakeRuntime {
         self.state().forbidden = true;
     }
 
-    /// Makes a file of the tree one the checkout ignores: [`Runtime::read_dir`] still lists it, and
-    /// [`Runtime::list_files`] does not.
-    pub fn ignore(&self, relative: &str) {
-        let absolute = self.absolute_key(relative);
-        self.state().ignored.insert(absolute);
-    }
-
     pub fn reads(&self) -> Vec<String> {
         self.state().reads.clone()
     }
@@ -375,12 +358,6 @@ impl FakeRuntime {
     /// Makes the checkout hold `revision`, with no file that [`FakeRuntime::put_revision`] did not put.
     pub fn add_revision(&self, revision: &str) {
         self.state().revisions.entry(revision.to_owned()).or_default();
-    }
-
-    /// Makes `revision` the answer of [`Runtime::upstream_base`], and a revision that the checkout holds.
-    pub fn set_upstream_base(&self, revision: &str) {
-        self.add_revision(revision);
-        self.state().upstream_base = Some(revision.to_owned());
     }
 
     /// Makes `merge_base` the commit where `HEAD` meets `revision`, and `paths` the paths that differ between that commit
@@ -522,21 +499,6 @@ impl Runtime for FakeRuntime {
         Ok(entries)
     }
 
-    /// Every file under the directory, less the ones [`FakeRuntime::ignore`] named, which is how the fake stands in
-    /// for a checkout's ignore rules.
-    fn list_files(&self, dir: &Path) -> io::Result<Vec<PathBuf>> {
-        let dir = key(dir);
-        self.note("listFiles", &dir)?;
-        let prefix = format!("{dir}/");
-        let state = self.state();
-        Ok(state
-            .files
-            .keys()
-            .filter(|held| held.starts_with(&prefix) && !state.ignored.contains(*held))
-            .map(PathBuf::from)
-            .collect())
-    }
-
     /// A revision that [`FakeRuntime::put_revision`] or [`FakeRuntime::add_revision`] did not name is one the checkout
     /// does not hold.
     fn revision_text(&self, revision: &str, path: &str) -> io::Result<Option<String>> {
@@ -544,13 +506,6 @@ impl Runtime for FakeRuntime {
         let state = self.state();
         let files = state.revisions.get(revision).ok_or_else(|| not_found(revision))?;
         Ok(files.get(path).cloned())
-    }
-
-    fn upstream_base(&self) -> io::Result<String> {
-        self.state()
-            .upstream_base
-            .clone()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "the checkout has no upstream"))
     }
 
     fn merge_base(&self, revision: &str) -> io::Result<String> {
@@ -561,19 +516,15 @@ impl Runtime for FakeRuntime {
             .ok_or_else(|| io::Error::other(format!("fatal: Not a valid object name {revision}")))
     }
 
-    /// The paths of [`FakeRuntime::set_changed`], with the `local` paths that the caller names.
-    fn changed_paths(&self, commit: &str, local: Option<&[String]>) -> io::Result<Vec<String>> {
+    /// The paths of [`FakeRuntime::set_changed`].
+    fn changed_paths(&self, commit: &str) -> io::Result<Vec<String>> {
         let mut state = self.state();
-        state.order.push(format!("changed {commit} local={}", local.is_some()));
-        let mut paths = state
+        state.order.push(format!("changed {commit}"));
+        state
             .changed_paths
             .get(commit)
             .cloned()
-            .ok_or_else(|| io::Error::other(format!("fatal: bad revision '{commit}'")))?;
-        paths.extend(local.into_iter().flatten().cloned());
-        paths.sort_unstable();
-        paths.dedup();
-        Ok(paths)
+            .ok_or_else(|| io::Error::other(format!("fatal: bad revision '{commit}'")))
     }
 
     fn host_slot(&self) -> bool {
@@ -587,25 +538,6 @@ impl Runtime for FakeRuntime {
         state.files.contains_key(&path) || state.files.keys().any(|held| held.starts_with(&prefix))
     }
 
-    fn checkout_tree(&self) -> io::Result<Option<CheckoutTree>> {
-        let mut state = self.state();
-        state.order.push("tree".to_owned());
-        Ok(state.checkout_trees.pop_front())
-    }
-
-    fn commit_tree(&self, commit: &str) -> io::Result<String> {
-        self.state()
-            .commit_trees
-            .get(commit)
-            .cloned()
-            .ok_or_else(|| io::Error::other(format!("fatal: Needed a single revision: {commit}^{{tree}}")))
-    }
-
-    /// The spelling of a main checkout: the git directory is `.git` of the root.
-    fn git_path(&self, name: &str) -> io::Result<PathBuf> {
-        Ok(self.root.join(".git").join(name))
-    }
-
     /// Records the argv, beats once as a 30 s run would, and answers the scripted result.
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult {
         let result = self.scripted_spawn(command);
@@ -614,11 +546,6 @@ impl Runtime for FakeRuntime {
             beat(30_000);
         }
         result
-    }
-
-    /// Records the argv and answers the scripted result, whose output stands for the stdout of the child.
-    fn spawn_streaming(&self, command: &[OsString]) -> SpawnResult {
-        self.scripted_spawn(command)
     }
 
     /// Records the call and answers it from [`State::accio`]. A `files` call without a scripted answer lists the files
@@ -709,7 +636,7 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("@rules_jvm//:test.bzl", "jps_test")
 
 jvm_library(
-  name = "air-thing-tests_test_lib",
+  name = "sample-thing-tests_test_lib",
   srcs = glob(["testSrc/**/*.kt"]),
 )
 
@@ -717,59 +644,52 @@ jps_test(
   name = "{target_name}",
   timeout = "moderate",
   sandbox = True,
-  runtime_deps = [":air-thing-tests_test_lib"],
+  runtime_deps = [":sample-thing-tests_test_lib"],
 )
 ### auto-generated section `build` end"#
     )
 }
 
-/// The `BUILD.bazel` of the fixture area whose test target a broad run excludes, and whose library the fast lane
-/// therefore compiles in a spawn of its own.
-pub const EXCLUDED_BUILD_TEXT: &str = r#"jps_test(
-    name = "air-frontend-llm-tests_test",
-    tags = ["air-integration-headless"],
-    runtime_deps = [":air-frontend-llm-tests_test_lib"],
-)
-"#;
-
 /// The files of the fixture area: three modules with a test target, one with a test root and no target, and one
-/// production-only module. [`air_accio`] is what accio knows of them. One more `BUILD.bazel` holds the target of
-/// [`EXCLUDED_BUILD_TEXT`], which accio does not know.
-pub fn air_tree() -> BTreeMap<String, String> {
+/// production-only module. [`sample_accio`] is what accio knows of them.
+pub fn sample_tree() -> BTreeMap<String, String> {
     [
-        ("plugins/air/shared/core/BUILD.bazel", build_bazel_text("ai-agent-core-tests_test")),
         (
-            "plugins/air/shared/core/testSrc/AgentThreadIdentityTest.kt",
-            "package com.intellij.air.shared.core\n\nclass AgentThreadIdentityTest {\n}\n".to_owned(),
+            "plugins/sample/shared/core/BUILD.bazel",
+            build_bazel_text("ai-agent-core-tests_test"),
         ),
         (
-            "plugins/air/shared/core/testSrc/AgentThreadCliTest.kt",
-            "package com.intellij.air.shared.core\n\nclass AgentThreadCliTest {\n}\n".to_owned(),
+            "plugins/sample/shared/core/testSrc/AgentThreadIdentityTest.kt",
+            "package com.intellij.sample.shared.core\n\nclass AgentThreadIdentityTest {\n}\n".to_owned(),
         ),
         (
-            "plugins/air/backend/vcs/BUILD.bazel",
-            build_bazel_text("air-backend-vcs-tests_test"),
+            "plugins/sample/shared/core/testSrc/AgentThreadCliTest.kt",
+            "package com.intellij.sample.shared.core\n\nclass AgentThreadCliTest {\n}\n".to_owned(),
         ),
         (
-            "plugins/air/backend/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
-            "package com.intellij.air.backend.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n".to_owned(),
+            "plugins/sample/backend/vcs/BUILD.bazel",
+            build_bazel_text("sample-backend-vcs-tests_test"),
         ),
         (
-            "plugins/air/frontend/prompt/vcs/BUILD.bazel",
-            build_bazel_text("air-frontend-prompt-vcs-tests_test"),
+            "plugins/sample/backend/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
+            "package com.intellij.sample.backend.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n".to_owned(),
         ),
         (
-            "plugins/air/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
-            "package com.intellij.air.frontend.prompt.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n".to_owned(),
-        ),
-        ("plugins/air/frontend/llm/BUILD.bazel", EXCLUDED_BUILD_TEXT.to_owned()),
-        (
-            "plugins/air/notest/testSrc/OrphanTest.kt",
-            "package com.intellij.air.notest\n\nclass OrphanTest {\n}\n".to_owned(),
+            "plugins/sample/frontend/prompt/vcs/BUILD.bazel",
+            build_bazel_text("sample-frontend-prompt-vcs-tests_test"),
         ),
         (
-            "plugins/air/shared/api/src/Api.kt",
-            "package com.intellij.air.shared.api\n\nclass Api\n".to_owned(),
+            "plugins/sample/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
+            "package com.intellij.sample.frontend.prompt.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n"
+                .to_owned(),
+        ),
+        (
+            "plugins/sample/notest/testSrc/OrphanTest.kt",
+            "package com.intellij.sample.notest\n\nclass OrphanTest {\n}\n".to_owned(),
+        ),
+        (
+            "plugins/sample/shared/api/src/Api.kt",
+            "package com.intellij.sample.shared.api\n\nclass Api\n".to_owned(),
         ),
     ]
     .into_iter()
@@ -777,62 +697,65 @@ pub fn air_tree() -> BTreeMap<String, String> {
     .collect()
 }
 
-/// What accio knows of [`air_tree`]: each class with its FQN, and each module root.
-pub fn air_accio() -> FakeAccio {
+/// What accio knows of [`sample_tree`]: each class with its FQN, and each module root.
+pub fn sample_accio() -> FakeAccio {
     let classes = [
         (
-            "plugins/air/shared/core/testSrc/AgentThreadIdentityTest.kt",
-            "com.intellij.air.shared.core.AgentThreadIdentityTest",
+            "plugins/sample/shared/core/testSrc/AgentThreadIdentityTest.kt",
+            "com.intellij.sample.shared.core.AgentThreadIdentityTest",
         ),
         (
-            "plugins/air/shared/core/testSrc/AgentThreadCliTest.kt",
-            "com.intellij.air.shared.core.AgentThreadCliTest",
+            "plugins/sample/shared/core/testSrc/AgentThreadCliTest.kt",
+            "com.intellij.sample.shared.core.AgentThreadCliTest",
         ),
         (
-            "plugins/air/backend/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
-            "com.intellij.air.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
+            "plugins/sample/backend/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
+            "com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
         ),
         (
-            "plugins/air/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
-            "com.intellij.air.frontend.prompt.vcs.context.AgentPromptChangesTreeContextContributorTest",
+            "plugins/sample/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
+            "com.intellij.sample.frontend.prompt.vcs.context.AgentPromptChangesTreeContextContributorTest",
         ),
-        ("plugins/air/notest/testSrc/OrphanTest.kt", "com.intellij.air.notest.OrphanTest"),
-        ("plugins/air/shared/api/src/Api.kt", "com.intellij.air.shared.api.Api"),
+        (
+            "plugins/sample/notest/testSrc/OrphanTest.kt",
+            "com.intellij.sample.notest.OrphanTest",
+        ),
+        ("plugins/sample/shared/api/src/Api.kt", "com.intellij.sample.shared.api.Api"),
     ];
-    let notest = "plugins/air/notest";
-    let api = "plugins/air/shared/api";
+    let notest = "plugins/sample/notest";
+    let api = "plugins/sample/shared/api";
     FakeAccio {
         classes: classes.iter().map(|(file, fqn)| ((*file).to_owned(), (*fqn).to_owned())).collect(),
         modules: vec![
             tests_module_json(
-                "plugins/air/shared/core",
-                "intellij.air.shared.core",
-                "intellij.air.shared.core.tests",
+                "plugins/sample/shared/core",
+                "intellij.sample.shared.core",
+                "intellij.sample.shared.core.tests",
                 "ai-agent-core-tests_test",
             ),
             tests_module_json(
-                "plugins/air/backend/vcs",
-                "intellij.air.backend.vcs",
-                "intellij.air.backend.vcs.tests",
-                "air-backend-vcs-tests_test",
+                "plugins/sample/backend/vcs",
+                "intellij.sample.backend.vcs",
+                "intellij.sample.backend.vcs.tests",
+                "sample-backend-vcs-tests_test",
             ),
             tests_module_json(
-                "plugins/air/frontend/prompt/vcs",
-                "intellij.air.frontend.prompt.vcs",
-                "intellij.air.frontend.prompt.vcs.tests",
-                "air-frontend-prompt-vcs-tests_test",
+                "plugins/sample/frontend/prompt/vcs",
+                "intellij.sample.frontend.prompt.vcs",
+                "intellij.sample.frontend.prompt.vcs.tests",
+                "sample-frontend-prompt-vcs-tests_test",
             ),
             // A module with a test root and no `BUILD.bazel`.
             module_entry_json(
                 notest,
-                Some(&jps_json("intellij.air.notest.tests", notest, &[("testSrc", true)], None)),
+                Some(&jps_json("intellij.sample.notest.tests", notest, &[("testSrc", true)], None)),
                 &[],
                 None,
             ),
             // A production-only module.
             module_entry_json(
                 api,
-                Some(&jps_json("intellij.air.shared.api", api, &[("src", false)], None)),
+                Some(&jps_json("intellij.sample.shared.api", api, &[("src", false)], None)),
                 &[],
                 Some(&[]),
             ),
@@ -841,10 +764,10 @@ pub fn air_accio() -> FakeAccio {
     }
 }
 
-/// [`air_tree`] with [`air_accio`].
-pub fn fake_air_tree() -> FakeRuntime {
-    let fake = FakeRuntime::with_tree(&air_tree());
-    fake.state().accio = air_accio();
+/// [`sample_tree`] with [`sample_accio`].
+pub fn fake_sample_tree() -> FakeRuntime {
+    let fake = FakeRuntime::with_tree(&sample_tree());
+    fake.state().accio = sample_accio();
     fake
 }
 
@@ -855,18 +778,18 @@ pub const AFFECTED_QUERY_OUTPUT: &str = "/tmp/bt-affected-query.json";
 pub const AFFECTED_QUERY_EXPRESSION: &str = "/tmp/bt-affected-expression.json";
 
 /// The changed leaf file of the `--affected` fixture, and its source file label.
-pub const AFFECTED_LEAF: &str = "plugins/air/frontend/prompt/ui/src/Footer.kt";
-pub const AFFECTED_LEAF_LABEL: &str = "//plugins/air/frontend/prompt/ui:src/Footer.kt";
+pub const AFFECTED_LEAF: &str = "plugins/sample/frontend/prompt/ui/src/Footer.kt";
+pub const AFFECTED_LEAF_LABEL: &str = "//plugins/sample/frontend/prompt/ui:src/Footer.kt";
 
 /// The test target of the `--affected` fixture that depends on [`AFFECTED_LEAF`].
-pub const AFFECTED_TEST: &str = "//plugins/air/frontend/prompt/ui:air-frontend-prompt-ui-tests_test";
+pub const AFFECTED_TEST: &str = "//plugins/sample/frontend/prompt/ui:sample-frontend-prompt-ui-tests_test";
 
-/// The checkout reader of the fixture lane table whose globs hold every path under `plugins/air`.
-pub const AFFECTED_READER: &str = "//plugins/air/tests/architecture-gate:air-source-gates_test";
+/// The checkout reader of the fixture lane table whose globs hold every path under `plugins/sample`.
+pub const AFFECTED_READER: &str = "//plugins/sample/tests/architecture-gate:sample-source-gates_test";
 
 /// A test target of the `--affected` fixture that reads the checkout outside the sandbox and has no row in the lane
 /// table.
-pub const AFFECTED_UNDECLARED_READER: &str = "//plugins/air/tests/scan:air-scan_test";
+pub const AFFECTED_UNDECLARED_READER: &str = "//plugins/sample/tests/scan:sample-scan_test";
 
 /// One rule of a `--output=streamed_jsonproto` answer of `bazel query`.
 pub fn query_rule(name: &str, rule_class: &str, tags: &[&str], inputs: &[&str]) -> String {
@@ -909,7 +832,7 @@ pub fn answer_affected_query(fake: &FakeRuntime, exit_code: i32, stderr: &str, t
 /// test, a manual test, a UI lane test with its library, a test outside the lane, [`AFFECTED_READER`], and
 /// [`AFFECTED_UNDECLARED_READER`].
 pub fn affected_graph() -> Vec<String> {
-    let ui = "//plugins/air/frontend/prompt/ui";
+    let ui = "//plugins/sample/frontend/prompt/ui";
     vec![
         query_source(AFFECTED_LEAF_LABEL),
         query_rule(
@@ -920,51 +843,56 @@ pub fn affected_graph() -> Vec<String> {
         ),
         query_rule(&format!("{ui}:ui-tests_test_lib"), "jvm_library", &[], &[&format!("{ui}:ui")]),
         query_generated(&format!("{ui}:ui-tests_test_lib.jar"), &format!("{ui}:ui-tests_test_lib")),
-        query_rule(AFFECTED_TEST, "java_test", &["air-unit"], &[&format!("{ui}:ui-tests_test_lib.jar")]),
+        query_rule(
+            AFFECTED_TEST,
+            "java_test",
+            &["sample-unit"],
+            &[&format!("{ui}:ui-tests_test_lib.jar")],
+        ),
         query_rule(
             &format!("{ui}:empty-state-budget_test"),
             "java_test",
-            &["air-slow"],
+            &["sample-slow"],
             &[&format!("{ui}:ui-tests_test_lib")],
         ),
         query_rule(
             &format!("{ui}:ui-tests_test_libtest"),
             "java_test",
-            &["air-unit", "manual"],
+            &["sample-unit", "manual"],
             &[&format!("{ui}:ui-tests_test_lib")],
         ),
         query_rule(
-            "//plugins/air/tests/integration/ui:ui_test_lib",
+            "//plugins/sample/tests/integration/ui:ui_test_lib",
             "jvm_library",
             &[],
             &[&format!("{ui}:ui")],
         ),
         query_rule(
-            "//plugins/air/tests/integration/ui:ui_lane_test",
-            "_air_lane_test",
-            &["air-integration-ui", "air-integration-ui-flow", "external", "no-sandbox"],
-            &["//plugins/air/tests/integration/ui:ui_test_lib"],
+            "//plugins/sample/tests/integration/ui:ui_lane_test",
+            "_sample_lane_test",
+            &["sample-integration-ui", "sample-integration-ui-flow", "external", "no-sandbox"],
+            &["//plugins/sample/tests/integration/ui:ui_test_lib"],
         ),
         query_rule("//platform/x:x_test", "java_test", &[], &[&format!("{ui}:ui")]),
         query_rule(
             AFFECTED_READER,
             "_rust_test_junit_test",
-            &["air-unit", "external", "no-sandbox"],
+            &["sample-unit", "external", "no-sandbox"],
             &[],
         ),
         query_rule(
             AFFECTED_UNDECLARED_READER,
             "java_test",
-            &["air-unit", "external", "no-sandbox"],
+            &["sample-unit", "external", "no-sandbox"],
             &[],
         ),
     ]
 }
 
 /// The files of the `--affected` fixture: the root `MODULE.bazel` with the community repository, the `.bazelignore`,
-/// the packages of the fixture graph, and the files of the [`air_tree`].
+/// the packages of the fixture graph, and the files of the [`sample_tree`].
 pub fn affected_tree() -> FakeRuntime {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     for (path, text) in area_files() {
         fake.put(&path, &text);
     }
@@ -977,16 +905,16 @@ pub fn affected_tree() -> FakeRuntime {
         ("community/.bazelignore", "build/download\n"),
         ("community/MODULE.bazel", ""),
         ("BUILD.bazel", ""),
-        ("plugins/air/frontend/prompt/ui/BUILD.bazel", ""),
+        ("plugins/sample/frontend/prompt/ui/BUILD.bazel", ""),
         (AFFECTED_LEAF, "class Footer"),
-        ("plugins/air/frontend/prompt/ui/module-info.md", "# ui"),
+        ("plugins/sample/frontend/prompt/ui/module-info.md", "# ui"),
         ("community/tools/bt/crates/bt-core/BUILD.bazel", ""),
         ("community/tools/bt/crates/bt-core/src/lanes.rs", ""),
         ("testData/sample.txt", ""),
     ] {
         fake.put(path, text);
     }
-    fake.put_revision("base0123456789", "plugins/air/frontend/prompt/ui/BUILD.bazel", "");
+    fake.put_revision("base0123456789", "plugins/sample/frontend/prompt/ui/BUILD.bazel", "");
     fake.put_revision("base0123456789", "BUILD.bazel", "");
     fake
 }
@@ -998,167 +926,6 @@ pub fn refusal<T: std::fmt::Debug>(result: Result<T, Refusal>) -> Refusal {
         Ok(value) => panic!("expected a refusal, got {value:?}"),
         Err(refusal) => refusal,
     }
-}
-
-/// The `lane/class` of each affected suite, joined by commas.
-pub fn classes_of(affected: &crate::suites::Affected) -> String {
-    affected
-        .suites
-        .iter()
-        .map(|suite| format!("{}/{}", suite.lane, suite.class))
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-// --- the suite catalog -----------------------------------------------------------------------------------------
-
-/// A suite document in the shape `generateFlowCatalog.ts` writes, cut down to the fields the join reads: the
-/// suite's identity, the flow of its one profile and step, and what its routes reach.
-#[derive(Clone, Debug, Default)]
-pub struct SuiteFixture {
-    pub suite: &'static str,
-    pub lane: &'static str,
-    pub class_name: &'static str,
-    pub flow: &'static str,
-    pub modules: Vec<&'static str>,
-    pub implementation_flows: Vec<&'static str>,
-}
-
-fn json_strings(values: &[&str]) -> String {
-    values.iter().map(|value| format!("\"{value}\"")).collect::<Vec<_>>().join(", ")
-}
-
-impl SuiteFixture {
-    /// The document. An empty `implementationFlows` is absent rather than `[]`, which is also how the controller
-    /// meets a document an older generator wrote.
-    pub fn text(&self) -> String {
-        let mut reach = format!(r#"  "modules": [{}],"#, json_strings(&self.modules));
-        if !self.implementation_flows.is_empty() {
-            reach.push_str(&format!(
-                "\n  \"implementationFlows\": [{}],",
-                json_strings(&self.implementation_flows)
-            ));
-        }
-        format!(
-            r#"{{
-  "suite": "{suite}",
-  "lane": "{lane}",
-  "testClassName": "{class}",
-{reach}
-  "profiles": [
-    {{ "name": "{suite}-first", "flow": "{flow}",
-      "steps": [ {{ "flow": "{flow}", "step": "one" }} ] }}
-  ]
-}}"#,
-            suite = self.suite,
-            lane = self.lane,
-            class = self.class_name,
-            flow = self.flow,
-        )
-    }
-}
-
-/// One document for a suite the base catalog does not state, so it reaches nothing.
-pub fn suite_document_text(suite: &'static str, lane: &'static str, class_name: &'static str, flow: &'static str) -> String {
-    SuiteFixture {
-        suite,
-        lane,
-        class_name,
-        flow,
-        ..SuiteFixture::default()
-    }
-    .text()
-}
-
-/// The three suites of the base catalog, keyed by suite id so a test can restate what one reaches.
-pub fn base_suite_fixtures() -> BTreeMap<&'static str, SuiteFixture> {
-    [
-        SuiteFixture {
-            suite: "manage-launch-preset-quick-start",
-            lane: "UI",
-            class_name: "AirManageLaunchPresetQuickStartGeneratedFlowUiTest",
-            flow: "flow-manage-launch-preset",
-            modules: vec!["intellij.air.session"],
-            implementation_flows: vec![],
-        },
-        SuiteFixture {
-            suite: "manage-launch-preset",
-            lane: "GUI_CHAT",
-            class_name: "AirManageLaunchPresetGeneratedFlowUiTest",
-            flow: "flow-manage-launch-preset",
-            modules: vec!["intellij.air.session"],
-            implementation_flows: vec![],
-        },
-        SuiteFixture {
-            suite: "new-session-terminal",
-            lane: "UI_REAL",
-            class_name: "AirNewSessionTerminalGeneratedFlowUiTest",
-            flow: "flow-new-session-terminal",
-            modules: vec!["intellij.air.terminal"],
-            implementation_flows: vec![],
-        },
-    ]
-    .into_iter()
-    .map(|fixture| (fixture.suite, fixture))
-    .collect()
-}
-
-/// The path of a suite's document in the tree.
-pub fn document_path(suite: &str) -> String {
-    let catalog = lanes().catalog().expect("the fixture lane table names a catalog");
-    format!("{}/{suite}.json", catalog.flow_profile_dir)
-}
-
-/// Restates what one suite of the base catalog reaches. The generator writes both facts on the suite document, so
-/// a test states them there too.
-pub fn reaching(tree: &mut BTreeMap<String, String>, suite: &str, modules: &[&'static str], implementation_flows: &[&'static str]) {
-    let mut fixture = base_suite_fixtures()
-        .remove(suite)
-        .unwrap_or_else(|| panic!("no base fixture for suite {suite}"));
-    fixture.modules = modules.to_vec();
-    fixture.implementation_flows = implementation_flows.to_vec();
-    tree.insert(document_path(suite), fixture.text());
-}
-
-pub fn kdoc(tags: &[&str]) -> String {
-    let mut lines = vec!["package air".to_owned(), String::new(), "/**".to_owned()];
-    lines.extend(tags.iter().map(|tag| format!(" * {tag}")));
-    lines.push(" */".to_owned());
-    lines.push("class Subject".to_owned());
-    lines.join("\n") + "\n"
-}
-
-/// The join under test has two halves that fail differently, so the fixture states both: a suite reached by its own
-/// `[suite: …]` attribute, and a suite reached only because it walks a flow another file declares.
-pub fn flow_catalog_tree() -> BTreeMap<String, String> {
-    let mut tree = BTreeMap::new();
-    // The declaring file of the launch-preset story: one profile naming its suite, and a second flow with no
-    // scenario of its own.
-    tree.insert(
-        "plugins/air/frontend/src/Surfaces.kt".to_owned(),
-        kdoc(&[
-            "@flow flow-manage-launch-preset",
-            "@flowStep manage-preset-start-last-used-session ext:user -> module:x : click",
-            "@flow flow-new-session-launch New-session launch pipeline [kind: implementation]",
-            "@flowTest manage-preset-quick-start [suite: manage-launch-preset-quick-start] [fixture: quick-start]",
-        ]),
-    );
-    // A file that only walks the flow: no profile, no suite attribute.
-    tree.insert(
-        "plugins/air/frontend/src/Rows.kt".to_owned(),
-        kdoc(&["@flow flow-manage-launch-preset"]),
-    );
-    // Production code the flow model does not name at all. This tree declares no `.iml`, so nothing above it says
-    // which module it belongs to either.
-    tree.insert(
-        "plugins/air/frontend/src/Plain.kt".to_owned(),
-        "package air\n\nclass Plain\n".to_owned(),
-    );
-    // The reach travels on each suite document. It deliberately reaches neither `Plain.kt` nor its directory.
-    for (suite, fixture) in base_suite_fixtures() {
-        tree.insert(document_path(suite), fixture.text());
-    }
-    tree
 }
 
 // --- the module roots of the fake accio ------------------------------------------------------------------------

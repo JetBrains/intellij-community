@@ -130,6 +130,7 @@ impl Fixture {
                 command: vec![command.display().to_string()],
                 identity: format!("{name}-1"),
                 version: version.map(str::to_owned),
+                home_config: None,
             }
         };
         let declared = vec![

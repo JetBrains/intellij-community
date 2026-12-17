@@ -104,9 +104,9 @@ crate of BT. `bt-core` is linked by `avl-affected` and by the
 two crates that resolve a lane or a selector, `avl-vm` and `air-trace`.
 `avl-host-sys`, `avl-trace-tools`, `air-trace` and `avl-vm` link `fscopy` of the distribution tools for the
 real path. `refusal` of BT's workspace holds the refusal type, and `avl-base`, `avl-affected`, `air-trace` and
-`avl-guest` link it. `avl-affected` also links `distpath` of the distribution tools for the slash paths of BT, and `checkout-files` of the
-distribution tools, which `bt-core` links for the file listing of a checkout. rules_rs finds the path of such a crate
-only in a dependency of a member of this workspace, so `avl-affected` names it. `avl-guest`
+`avl-guest` link it. `avl-affected` also links `distpath` of the distribution tools for the slash paths of BT, and
+`checkout-files` of the distribution tools for the file listing of a checkout. `bt-core` links `distpath` too. rules_rs
+finds the path of such a crate only in a dependency of a member of this workspace, so `avl-affected` names it. `avl-guest`
 links `dev-launch` of this workspace, which composes the argument file of the lane IDE. Through it the agent links
 `java-properties`.
 `avl.bzl` maps each of these six crates to its label in the community module
@@ -167,7 +167,7 @@ and copy `<bin>_closure.txt` from `out/bazel-bin` over `closure.txt`.
 | run time | `avl-vm` (`report`) | `report time`: where the time of a run went, from its journal, its iteration reports and the spans of its trace bundles, with no worker; `--baseline` adds the ratio of each test class |
 | bench | `avl-vm` (`bench`) | `vm bench`, the start-up measurement of the IDE on this host: the generation of a dev distribution, the Starter-shaped IDE launch and its supervision, the session, the readers of the files the IDE writes (the start-up report, the trace, the FUS log, the class log, the CPU profile), the memory sample at the gate, the gate, the summary and the digest |
 | | `avl-vm` | the `vm` binary: the clap command tree, which renders the help, the global arguments and the dispatch, the output form and renderer the descriptors allow, the live terminal dashboard of `run`, `shard` and `flake` (`console`), `image validate\|build`, and the viewer a prose run starts (`ensure_viewer`, through `avl_host_sys::viewer`) |
-| suites | `avl-affected` | which suites a changed path reaches (the suite's own files, the lane harness, the flow tags, the specs' `[@test]` links, the JPS modules), the UI lanes a VM worker runs with their test labels (`lanes`, which the controller and the planner share), and the bridge: the Air area that `bt.json` of the checkout names, read at the start of each program (`plugins/air/tests/integration/lanes.json`, with each UI lane's test label, which the architecture gate tests `air-architecture-model_test` and `air-docs-model_test` and the flow generator `docs/scripts/flowCatalog.ts` read too), and a BT refusal as the controller's |
+| suites | `avl-affected` | which suites a changed path reaches (the suite's own files, the lane harness, the flow tags, the specs' `[@test]` links, the JPS modules), the UI lanes a VM worker runs with their test labels (`lanes`, which the controller and the planner share), and the bridge: the Air area that `bt.json` of the checkout names and the suite catalog table beside its lane table, read at the start of each program (`plugins/air/tests/integration/lanes.json` and `suite-catalog.json`, which the architecture gate tests `air-architecture-model_test` and `air-docs-model_test` and the docs harvest `docs/scripts/harvest.ts` read too), and a BT refusal as the controller's |
 | agents | `avl-fake-agent` | the fake ACP agent, the `acp-fake-agent` binary, std-only and blocking: the controlled proxy, which passes each line of the IDE to the control server and applies each command of the test process, the deterministic agent with its fixed answers, whose forms are the golden `testdata/answers.json` that a Kotlin test reads, the terminal sign-in and TUI modes, and the MCP client of a session over streamable HTTP and stdio. It links `avl-control` alone of the siblings |
 | traces | `avl-record` | the recorder that the lane daemon starts, the `air-trace-record` binary: the protocol's state machine, the bundle writer, the Allure result of each bundle when a run asks for it, the snapshots, the `idea.log` slice; where the pixels come from (X11 over MIT-SHM, else the IDE's paint route), the stills, lossless WebP or, when the scenario has a video, lossy AVIF from libaom (`aom/`), the H.264 video the recorder encodes itself, its fragmented MP4 and frame index; ffmpeg only for a Mac's screen |
 | | `air-trace` | the `air-trace` binary: dispatch to `pack`, which is `avl-trace-tools`', and the modules `serve` and `plan`. `air-trace serve`: the bundles discovery finds, by byte range and live, the planner route, the bundles of a TeamCity build (`--teamcity`), and the docs site; `air-trace teamcity-publish`: after a Bazel test on TeamCity, the one archive artifact `air-traces.zip` with the viewer page, `runs.json` in the listing form of `serve` and one zip for each bundle, the messages that publish it and link each test to its trace, which `avl-report` writes, the viewer, which it builds as `serve` builds the site when `--viewer` is absent, and the build from the agent's property files; `air-trace plan`: from a bundle, a flow text, a profile, a `test.xml`, a report, a path or a name to the scenarios, the bundles the input names, the bundles of those scenarios on disk, and the commands |
@@ -301,7 +301,7 @@ so every session searches with an index that is ready.
 ## Verification
 
 ```bash
-(cd community && ./bazel.cmd test //tools/vm/... //tools/bt/... //build/rust-tools:duplicate-code_test)
+(cd community && ./bazel.cmd test //tools/vm/... //tools/bt/...) && ./community/tools/code-gates.cmd community/build/rust-tools
 ./bazel.cmd test @community//tools/vm/... //plugins/air/tests/integration/vm-contract/...
 ./bazel.cmd build @community//tools/vm:vm-guest-agent-linux-arm64 @community//tools/vm:air-trace-record-linux-arm64 @community//tools/vm:acp-fake-agent-linux-arm64
 ./bazel.cmd build @community//tools/vm:vm-guest-agent-linux-x86_64 @community//tools/vm:air-trace-record-linux-x86_64 @community//tools/vm:acp-fake-agent-linux-x86_64
@@ -316,8 +316,8 @@ bun community/build/rust-tools/sync.mjs --check
   clippy aspect skips a target of an external repository, so the clippy tests run only from `community/`.
 - `//plugins/air/tests/integration/vm-contract` holds the tests that read files of the ultimate root: `bt.json` and
   the Air lane table, the `vm.cmd` examples of the docs, the runtime descriptor's writer, and the planner over the
-  committed suite documents. The tests of this workspace read the copy of the Air lane table in `bt_core::fake`, and
-  each one installs it with `avl_affected::bridge::install_fixture`.
+  committed suite documents. The tests of this workspace read the copies of the Air lane table and of the suite
+  catalog table in `crates/avl-affected/testdata`, and each one installs them with `avl_affected::bridge::install_fixture`.
 - The cross-target cargo clippy lints the `cfg(windows)` code and the tests, which the Bazel clippy targets do not.
   `avl-guest` runs only inside a guest, so it is left out.
 - After a change of a spec or a move of a file that a spec names, run `(cd plugins/air/docs && bun scripts/gate.ts)`.

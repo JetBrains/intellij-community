@@ -16,7 +16,7 @@ use avl_wire::report::{RunReport, decode_run_report};
 use bt_junit::Outcome;
 use serde_json::Value;
 
-use bt_core::catalog::parse_suite_document;
+use avl_affected::catalog::parse_suite_document;
 
 use super::catalog::checked_lane;
 use super::names::TestCase;

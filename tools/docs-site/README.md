@@ -4,10 +4,12 @@
 of a site that depend on no plugin and no product. The package has TypeScript sources and no build step. Node 26 and
 Vite 8 run the `.ts` files as they are.
 
-Two sites use the kernel:
+Three sites use the kernel:
 
 - The Air architecture site, [`plugins/air/docs`](../../../plugins/air/docs/README.md), served at `/air/`.
 - The dev distribution site, [`build/docs`](../../../build/docs/README.md), served at `/build/`.
+- The Terminal docs site, [`plugins/terminal/docs`](../../../plugins/terminal/docs/site.config.ts). It has no pages, only
+  the gate `//plugins/terminal/docs:docs-site_test`.
 
 The decisions
 [The docs site is a shared kernel](../../../plugins/air/openspec/changes/archive/2026-10-14-the-docs-site-is-a-shared-kernel/design.md)
@@ -256,7 +258,7 @@ pnpm run typecheck
 script of each site also runs the kernel tests. `src/noSiteImports.test.ts` fails on a kernel import from a site. The
 kernel has no Playwright run of its own. A site runs the kernel e2e suite from its own suite. It calls
 `defineKernelSuite` of `e2e/kernel.test.ts` with its `test` and `expect`. Playwright refuses a second copy of its test
-module. After a kernel change, run the checks and the e2e suite of both sites.
+module. After a kernel change, run the checks and the e2e suite of the Air and the build sites, and the Terminal gate.
 
 ## Add a site
 

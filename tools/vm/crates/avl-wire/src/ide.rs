@@ -198,6 +198,10 @@ pub struct IdeLaunch {
     /// record names the same digest. Empty means no identity, which no `--keep-product` matches.
     #[serde(default)]
     pub product_digest: String,
+    /// When true, the launch omits `project_dir` from the IDE command line so the IDE reopens the projects that were
+    /// open before a restart. `project_dir` still names the prepared project directory of the context.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reopen_last_projects: bool,
 }
 
 /// What a launch answers: the log directory and the argument file of the launch, and the state of its run.

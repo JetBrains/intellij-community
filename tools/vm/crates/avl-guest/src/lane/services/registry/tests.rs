@@ -283,3 +283,23 @@ fn an_unknown_fault_or_an_option_that_the_fault_does_not_take_is_refused() {
         "none"
     );
 }
+
+/// A replaced package is the one that the document names and that the package path serves. The same package again
+/// replaces nothing.
+#[test]
+fn a_replaced_package_is_named_by_the_document_and_served() {
+    let service = start_registry();
+    let address = service.address();
+    let binary = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(binary.path(), "a changed fake agent").unwrap();
+    let changed = || Packages::assemble(binary.path(), testing::FIXTURE_PLATFORM).unwrap();
+    assert!(!service.handler().replace_packages(fixture_packages()));
+    assert!(service.handler().replace_packages(changed()));
+    assert!(!service.handler().replace_packages(changed()));
+
+    let document = testing::get(address, "/registry.json").json();
+    let linux = &document["agents"][0]["distribution"]["binary"]["linux-x86_64"];
+    assert_eq!(linux["sha256"], changed().sha256());
+    let package = testing::get(address, "/packages/acp-fake-agent-linux-x86_64.zip");
+    assert_eq!(package.body(), changed().archive("linux-x86_64").unwrap());
+}

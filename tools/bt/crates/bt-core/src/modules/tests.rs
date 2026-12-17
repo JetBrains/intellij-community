@@ -117,17 +117,20 @@ fn a_prefix_pattern_matches_every_module_that_starts_with_it() {
 #[test]
 fn a_module_inside_an_area_resolves_without_the_migrated_list() {
     let fake = ultimate(
-        &["plugins/air/backend/json/intellij.air.backend.json.tests.iml"],
+        &["plugins/sample/backend/json/intellij.sample.backend.json.tests.iml"],
         &["intellij.other.tests"],
     );
     module_build(
         &fake,
-        "plugins/air/backend/json",
-        "intellij.air.backend.json.tests",
-        "air-backend-json-tests_test",
+        "plugins/sample/backend/json",
+        "intellij.sample.backend.json.tests",
+        "sample-backend-json-tests_test",
     );
-    let resolution = resolve_in(&fake, areas(), "intellij.air.backend.json.tests").unwrap_or_else(|failure| panic!("{failure:?}"));
-    assert_eq!(resolution, one_label("//plugins/air/backend/json:air-backend-json-tests_test"));
+    let resolution = resolve_in(&fake, areas(), "intellij.sample.backend.json.tests").unwrap_or_else(|failure| panic!("{failure:?}"));
+    assert_eq!(
+        resolution,
+        one_label("//plugins/sample/backend/json:sample-backend-json-tests_test")
+    );
     let list_read = format!("read {REPO_ROOT}/{ULTIMATE_LIST}");
     assert!(!fake.reads().contains(&list_read), "{:?}", fake.reads());
 }
@@ -367,8 +370,8 @@ fn chosen_for(targets: &[(&str, Option<&str>)], module: &str, class: Option<&str
 /// The value of a target whose `env` is a constant of the `BUILD.bazel`, not a literal dict.
 const COMPUTED: &str = "computed";
 const BUDGET: (&str, Option<&str>) = ("m-budget_test", Some(r"include-classname=com\\.m\\.BudgetTest"));
-const MAIN: (&str, Option<&str>) = ("m_test", Some("exclude-tag=air-slow"));
-const SLOW: (&str, Option<&str>) = ("m-slow_test", Some("include-tag=air-slow;include-package=com.m"));
+const MAIN: (&str, Option<&str>) = ("m_test", Some("exclude-tag=sample-slow"));
+const SLOW: (&str, Option<&str>) = ("m-slow_test", Some("include-tag=sample-slow;include-package=com.m"));
 
 /// [`chosen`] for a choice that is no refusal.
 fn pick(targets: &[(&str, Option<&str>)], module: &str, tags: &[&str]) -> Option<String> {
@@ -408,11 +411,11 @@ fn a_class_with_a_tag_runs_in_the_target_that_includes_the_tag() {
     assert_eq!(pick(&[MAIN, BUDGET], "intellij.m", &[]).as_deref(), Some("m_test"));
     assert_eq!(pick(&[MAIN, SLOW, BUDGET], "intellij.m", &[]).as_deref(), Some("m_test"));
     assert_eq!(
-        pick(&[MAIN, SLOW, BUDGET], "intellij.m", &["air-slow"]).as_deref(),
+        pick(&[MAIN, SLOW, BUDGET], "intellij.m", &["sample-slow"]).as_deref(),
         Some("m-slow_test")
     );
     assert_eq!(
-        pick(&[("m_test", None), SLOW], "intellij.m", &["other", "air-slow"]).as_deref(),
+        pick(&[("m_test", None), SLOW], "intellij.m", &["other", "sample-slow"]).as_deref(),
         Some("m-slow_test")
     );
     assert_eq!(pick(&[("m_test", None), SLOW], "intellij.m", &["other"]).as_deref(), Some("m_test"));
@@ -421,14 +424,14 @@ fn a_class_with_a_tag_runs_in_the_target_that_includes_the_tag() {
 /// A run of a class in a target that excludes its tag finds no test, so it is refused.
 #[test]
 fn a_class_whose_tag_only_the_main_target_names_is_refused() {
-    let failure = refusal(chosen(&[MAIN, BUDGET], "intellij.m", &["air-slow"]));
+    let failure = refusal(chosen(&[MAIN, BUDGET], "intellij.m", &["sample-slow"]));
     assert_eq!(
         (failure.exit, failure.message.as_str()),
         (
             INFRA,
-            "the class carries the JUnit tag air-slow, and the test target m_test of module intellij.m in \
-             plugins/m/BUILD.bazel excludes it with exclude-tag=air-slow. No test target of the module includes it. Add a \
-             jps_test with include-tag=air-slow in JB_TEST_JUNIT5_FILTERS"
+            "the class carries the JUnit tag sample-slow, and the test target m_test of module intellij.m in \
+             plugins/m/BUILD.bazel excludes it with exclude-tag=sample-slow. No test target of the module includes it. Add a \
+             jps_test with include-tag=sample-slow in JB_TEST_JUNIT5_FILTERS"
         )
     );
 }

@@ -4,7 +4,7 @@
 //! The registry publishes only the agents that the lane names. A request is logged when it is answered, so a held
 //! request is not in the log until its release.
 
-use std::sync::{Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -156,7 +156,8 @@ struct State {
 /// The handler of the registry service.
 pub(crate) struct Registry {
     base_url: String,
-    packages: Packages,
+    /// The package of the fake agent. A new fake agent of a later iteration replaces it, see [`Registry::replace_packages`].
+    packages: RwLock<Arc<Packages>>,
     agents: Vec<RegistryAgent>,
     state: Mutex<State>,
     released: Condvar,
@@ -166,7 +167,7 @@ pub(crate) struct Registry {
 pub(crate) fn start(port: u16, token: &str, packages: Packages, agents: Vec<RegistryAgent>) -> Result<Service<Registry>, AgentRefusal> {
     Service::start(NAME, port, token, |address| Registry {
         base_url: format!("http://{address}/"),
-        packages,
+        packages: RwLock::new(Arc::new(packages)),
         agents,
         state: Mutex::new(State {
             armed: Armed::CLEAR,
@@ -240,7 +241,7 @@ impl Handler for Registry {
 
 impl Registry {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn answer(&self, request: &Request, armed: Armed, hold: Option<u64>) -> Response {
@@ -259,7 +260,8 @@ impl Registry {
         let Some(platform) = request.path.strip_prefix(PACKAGE_PREFIX).and_then(|rest| rest.strip_suffix(".zip")) else {
             return Response::with_body(404, "text/plain", Vec::new());
         };
-        let Some(archive) = self.packages.archive(platform) else {
+        let packages = self.packages();
+        let Some(archive) = packages.archive(platform) else {
             return Response::with_body(404, "text/plain", Vec::new());
         };
         match armed.fault {
@@ -289,11 +291,7 @@ impl Registry {
             if left.is_zero() {
                 return;
             }
-            state = self
-                .released
-                .wait_timeout(state, left)
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .0;
+            state = self.released.wait_timeout(state, left).unwrap_or_else(PoisonError::into_inner).0;
         }
     }
 
@@ -305,7 +303,22 @@ impl Registry {
             Fault::InvalidArchive => Some(invalid_checksum.as_str()),
             _ => None,
         };
-        registry_json(&self.base_url, &self.packages, &self.agents, checksum_override)
+        registry_json(&self.base_url, &self.packages(), &self.agents, checksum_override)
+    }
+
+    fn packages(&self) -> Arc<Packages> {
+        Arc::clone(&self.packages.read().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Serves `packages` from now on, when their archive differs from the served one, and answers whether it did. A
+    /// request that already read the old package answers with it.
+    pub(crate) fn replace_packages(&self, packages: Packages) -> bool {
+        let mut served = self.packages.write().unwrap_or_else(PoisonError::into_inner);
+        if served.sha256() == packages.sha256() {
+            return false;
+        }
+        *served = Arc::new(packages);
+        true
     }
 
     /// The count of the requests that the registry answered so far: the mark that a later count starts after.

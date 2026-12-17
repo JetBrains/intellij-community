@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use avl_control::json::raw_member;
@@ -40,8 +40,33 @@ fn agent_binary() -> PathBuf {
     std::path::absolute(path).unwrap()
 }
 
+/// A started agent. Two threads read its standard output and its standard error from the start, so the agent never
+/// waits on a full pipe. A pipe of a loaded macOS host holds only 512 bytes.
+struct Agent {
+    process: Child,
+    /// The reader of the standard output, until [Agent::stdout_end] takes it.
+    stdout: Option<JoinHandle<Vec<u8>>>,
+    stderr: JoinHandle<Vec<u8>>,
+}
+
+impl Agent {
+    /// Waits for the end of the standard output, and answers its bytes.
+    fn stdout_end(&mut self) -> Vec<u8> {
+        self.stdout.take().expect("the reader of the standard output").join().unwrap()
+    }
+}
+
+/// A thread that reads `stream` to its end.
+fn read_to_end(mut stream: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        stream.read_to_end(&mut bytes).unwrap();
+        bytes
+    })
+}
+
 /// Starts the agent with `args` and the control variables of `control`, or none, plus `env`.
-fn start(args: &[&str], control: Option<&Control>, env: &[(&str, &str)]) -> Child {
+fn start(args: &[&str], control: Option<&Control>, env: &[(&str, &str)]) -> Agent {
     let mut command = Command::new(agent_binary());
     command
         .args(args)
@@ -57,26 +82,32 @@ fn start(args: &[&str], control: Option<&Control>, env: &[(&str, &str)]) -> Chil
             .env("ACP_FAKE_AGENT_CONTROL_URL", control.url())
             .env("ACP_FAKE_AGENT_CONTROL_KEY", AGENT);
     }
-    command.spawn().unwrap()
+    let mut process = command.spawn().unwrap();
+    let stdout = read_to_end(process.stdout.take().unwrap());
+    let stderr = read_to_end(process.stderr.take().unwrap());
+    Agent {
+        process,
+        stdout: Some(stdout),
+        stderr,
+    }
 }
 
-/// Waits for the exit of `child`, and answers its code, its standard output and its standard error.
-fn finish(child: Child) -> (Option<i32>, String, String) {
-    let (exit, stdout, stderr) = wait_output(child);
-    (exit, String::from_utf8_lossy(&stdout).into_owned(), stderr)
-}
-
-fn wait_output(mut child: Child) -> (Option<i32>, Vec<u8>, String) {
+/// Waits for the exit of `agent`, and answers its code, its standard output and its standard error.
+fn finish(mut agent: Agent) -> (Option<i32>, String, String) {
     let deadline = Instant::now() + WAIT;
-    while child.try_wait().unwrap().is_none() {
+    let status = loop {
+        if let Some(status) = agent.process.try_wait().unwrap() {
+            break status;
+        }
         assert!(Instant::now() < deadline, "the agent did not exit within {WAIT:?}");
         thread::sleep(Duration::from_millis(20));
-    }
-    let output = child.wait_with_output().unwrap();
+    };
+    let stdout = agent.stdout.take().map(|reader| reader.join().unwrap()).unwrap_or_default();
+    let stderr = agent.stderr.join().unwrap();
     (
-        output.status.code(),
-        output.stdout,
-        String::from_utf8_lossy(&output.stderr).into_owned(),
+        status.code(),
+        String::from_utf8_lossy(&stdout).into_owned(),
+        String::from_utf8_lossy(&stderr).into_owned(),
     )
 }
 
@@ -297,6 +328,7 @@ fn the_standalone_agent_answers_deterministically_without_a_control_server() {
         ],
     );
     child
+        .process
         .stdin
         .take()
         .unwrap()
@@ -351,7 +383,7 @@ fn an_exit_command_after_the_hello_ends_the_proxy_with_its_code() {
     );
     assert_eq!(session.hello["sequenceOrigin"], 0);
     let process_id = session.hello["processId"].as_str().unwrap().to_owned();
-    assert!(process_id.starts_with(&format!("proc-{}-", child.id())), "{process_id}");
+    assert!(process_id.starts_with(&format!("proc-{}-", child.process.id())), "{process_id}");
     session.exit(7);
     let (exit, stdout, stderr) = finish(child);
     assert_eq!((exit, stdout.as_str()), (Some(7), ""));
@@ -371,7 +403,7 @@ fn the_proxy_forwards_each_line_and_writes_each_command() {
     let control = Control::start();
     let mut child = start(&[], Some(&control), &[]);
     let session = control.session();
-    let mut stdin = child.stdin.take().unwrap();
+    let mut stdin = child.process.stdin.take().unwrap();
     stdin.write_all(b"{\"arbitrary\":\"test-process-owned\"}\r\nsecond\n").unwrap();
     let inbound =
         |frame: u64, line: &str| json!({ "type": "inbound", "frameId": format!("frame-{frame}"), "sequence": frame, "rawLine": line });
@@ -404,16 +436,10 @@ fn a_closed_stdout_ends_the_pipe_and_a_later_write_fails_the_proxy() {
     let control = Control::start();
     let mut child = start(&[], Some(&control), &[]);
     let session = control.session();
-    let mut stdout = child.stdout.take().unwrap();
-    let ended = thread::spawn(move || {
-        let mut bytes = Vec::new();
-        stdout.read_to_end(&mut bytes).unwrap();
-        bytes
-    });
     session.close_stdout();
-    assert_eq!(ended.join().unwrap(), b"");
+    assert_eq!(child.stdout_end(), b"");
     assert!(
-        child.try_wait().unwrap().is_none(),
+        child.process.try_wait().unwrap().is_none(),
         "the process runs on after the close of its output"
     );
     let again = session.command("closeStdout", "{}");
@@ -608,7 +634,7 @@ fn an_mcp_call_reaches_the_http_server_of_the_current_session_and_answers_the_to
     let (is_error, text) = session.mcp("mcpCall", r#"{"server":"stub","tool":"echo","arguments":{}}"#);
     assert!(is_error && text.contains("No MCP server 'stub'"), "{text}");
     let missing = std::env::temp_dir().join("acp-missing-mcp-server").display().to_string();
-    let mut stdin = child.stdin.take().unwrap();
+    let mut stdin = child.process.stdin.take().unwrap();
     let missing_entry = format!(
         r#"{{"type":"stdio","name":"missing","command":{},"args":[],"env":[]}}"#,
         json!(missing)
@@ -672,7 +698,7 @@ fn an_mcp_call_starts_the_stdio_server_of_the_current_session_and_the_exit_stops
         r#"{{"name":"stdio-stub","command":{},"args":["--exact","stdio_stub_server","--nocapture","-q","--test-threads=1"],"env":[{{"name":"{STDIO_STUB_ENV}","value":"{STDIO_STUB_VALUE}"}}]}}"#,
         json!(test_binary)
     );
-    let mut stdin = child.stdin.take().unwrap();
+    let mut stdin = child.process.stdin.take().unwrap();
     offer(&mut stdin, &session, &entry);
     assert_eq!(
         session.mcp("mcpListTools", r#"{"server":"stdio-stub"}"#),
@@ -771,7 +797,7 @@ fn the_tui_calls_the_configured_server_and_reports_each_typed_line() {
         session.mcp("mcpCall", r#"{"server":"stub","tool":"echo","arguments":{"action":"present"}}"#),
         (false, r#"echo:{"action":"present"}"#.to_owned())
     );
-    let mut stdin = child.stdin.take().unwrap();
+    let mut stdin = child.process.stdin.take().unwrap();
     stdin
         .write_all("\u{1b}[200~Click check: lane.confirm\r{\"viewId\":\"v\"}\u{1b}[201~\r\rexit\n".as_bytes())
         .unwrap();
@@ -807,7 +833,7 @@ fn the_tui_without_a_config_offers_no_server_and_ends_with_its_input() {
     );
     let (is_error, text) = session.mcp("mcpCall", r#"{"server":"air-session","tool":"air_ui","arguments":{}}"#);
     assert!(is_error && text.contains("No MCP server 'air-session'"), "{text}");
-    drop(child.stdin.take());
+    drop(child.process.stdin.take());
     assert_eq!(
         session.next(),
         json!({ "type": "lifecycle", "kind": "stdin_eof", "details": "stdin closed" })

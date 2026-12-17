@@ -139,6 +139,10 @@ so an IDE of another platform finds no package, and its install fails.
   [@test] ../crates/avl-guest/src/lane/package/tests.rs
   [@test] ../crates/avl-guest/src/lane/services/registry/tests.rs
 
+- The registry serves a new package of a changed fake agent from the next request on. The document then states the
+  checksum of the new archive. The same package again changes nothing.
+  [@test] ../crates/avl-guest/src/lane/services/registry/tests.rs (`a_replaced_package_is_named_by_the_document_and_served`)
+
 - Every entry is stored without compression at the time 0, with no file attributes, so the same binary gives the same
   bytes.
   [@test] ../crates/avl-guest/src/lane/package/tests.rs

@@ -165,7 +165,7 @@ fn apply(agent: &Agent, command: Command) -> io::Result<Option<i64>> {
         }
         Command::AirIde { id, args } => {
             drop(stdout);
-            let outcome = air_ide::run(OsStr::new(air_ide::AIR_IDE), &args);
+            let outcome = air_ide::run(OsStr::new(air_ide::AIR_IDE), &args, None);
             proxy.mcp_result(&id, outcome.is_error, &outcome.text)?;
         }
     }

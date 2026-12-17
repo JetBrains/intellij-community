@@ -305,6 +305,8 @@ struct IterationInputs<'a> {
     selection: &'a RunSelection,
     policy: WatchdogPolicy,
     fresh_ide: bool,
+    /// Whether the iteration runs with the remote container of its worker (`--remote-project`).
+    remote_project: bool,
 }
 
 /// One iteration on one worker, as a value.
@@ -343,6 +345,7 @@ impl Host {
         selection: &RunSelection,
         policy: WatchdogPolicy,
         fresh_ide: bool,
+        remote_project: bool,
         secrets: &RunSecrets,
     ) -> RunAttempt {
         let mut attempt = RunAttempt {
@@ -355,6 +358,7 @@ impl Host {
             selection,
             policy,
             fresh_ide,
+            remote_project,
         };
         if let Err(refusal) = self.iterate(ctx, &iteration, secrets, &mut attempt).await {
             attempt.error = Some(refusal);
@@ -455,6 +459,7 @@ impl Host {
             selection,
             policy,
             fresh_ide,
+            remote_project,
         } = *iteration;
         let worker = lease.worker.as_str();
         let scope = Scope::worker(worker);
@@ -493,6 +498,20 @@ impl Host {
                 .note(format!("run secrets: {}", secrets.names().join(", ")), Some(&scope));
             let (step, _phase) = ctx.begin("run-secrets");
             stage_run_secrets(&self.guest(&step, channel.as_ref()), secrets).await?;
+        }
+
+        // After the gates, so the worker runs and declares the current image. The address of the remote container is
+        // new at each of its starts, so each iteration with the flag writes it into the worker again. An iteration
+        // without the flag removes it, so no scenario takes the remote container of an earlier run.
+        if remote_project {
+            let (step, _phase) = ctx.begin("remote-container");
+            let remote = self.manager.ensure_remote_container(&step, lease).await?;
+            self.reporter.note(
+                format!("remote project: the container {} at {}", remote.host_name, remote.address),
+                Some(&scope),
+            );
+        } else {
+            self.manager.forget_remote_container(ctx, lease).await?;
         }
 
         let run_started = Instant::now();

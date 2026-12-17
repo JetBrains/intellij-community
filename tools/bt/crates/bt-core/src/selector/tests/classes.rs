@@ -6,12 +6,12 @@ use pretty_assertions::assert_eq;
 /// One class name costs one `symbol` call and one `modules` call for the files of its hits.
 #[test]
 fn a_unique_simple_name_resolves_to_label_plus_fqn() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     assert_eq!(
         resolve_in(&fake, "AgentThreadIdentityTest"),
         Ok(Resolution {
-            labels: vec!["//plugins/air/shared/core:ai-agent-core-tests_test".to_owned()],
-            filter: Some("com.intellij.air.shared.core.AgentThreadIdentityTest".to_owned()),
+            labels: vec!["//plugins/sample/shared/core:ai-agent-core-tests_test".to_owned()],
+            filter: Some("com.intellij.sample.shared.core.AgentThreadIdentityTest".to_owned()),
             ..Resolution::default()
         })
     );
@@ -19,7 +19,7 @@ fn a_unique_simple_name_resolves_to_label_plus_fqn() {
         fake.accio_calls(),
         [
             symbol_call("AgentThreadIdentityTest"),
-            "modules --paths plugins/air/shared/core/testSrc/AgentThreadIdentityTest.kt".to_owned(),
+            "modules --paths plugins/sample/shared/core/testSrc/AgentThreadIdentityTest.kt".to_owned(),
         ]
     );
 }
@@ -29,7 +29,7 @@ fn a_method_is_appended_to_the_resolved_fqn() {
     let resolution = resolve_tree("AgentThreadIdentityTest#buildsAndParsesValidIdentity").expect("resolves");
     assert_eq!(
         resolution.filter.as_deref(),
-        Some("com.intellij.air.shared.core.AgentThreadIdentityTest#buildsAndParsesValidIdentity")
+        Some("com.intellij.sample.shared.core.AgentThreadIdentityTest#buildsAndParsesValidIdentity")
     );
 }
 
@@ -39,10 +39,10 @@ fn an_ambiguous_simple_name_names_every_candidate() {
     assert_eq!(failure.exit, exit::USAGE);
     for expected in [
         "2 classes named",
-        "com.intellij.air.backend.vcs.context",
-        "//plugins/air/backend/vcs:air-backend-vcs-tests_test",
-        "com.intellij.air.frontend.prompt.vcs.context",
-        "//plugins/air/frontend/prompt/vcs:air-frontend-prompt-vcs-tests_test",
+        "com.intellij.sample.backend.vcs.context",
+        "//plugins/sample/backend/vcs:sample-backend-vcs-tests_test",
+        "com.intellij.sample.frontend.prompt.vcs.context",
+        "//plugins/sample/frontend/prompt/vcs:sample-frontend-prompt-vcs-tests_test",
     ] {
         assert!(failure.message.contains(expected), "no {expected:?} in:\n{}", failure.message);
     }
@@ -51,12 +51,12 @@ fn an_ambiguous_simple_name_names_every_candidate() {
 /// The FQN is the query of accio, so it names one class.
 #[test]
 fn the_fully_qualified_form_disambiguates_a_colliding_name() {
-    let fake = fake_air_tree();
-    let fqn = "com.intellij.air.frontend.prompt.vcs.context.AgentPromptChangesTreeContextContributorTest";
+    let fake = fake_sample_tree();
+    let fqn = "com.intellij.sample.frontend.prompt.vcs.context.AgentPromptChangesTreeContextContributorTest";
     let resolution = resolve_in(&fake, fqn).expect("resolves");
     assert_eq!(
         resolution.labels,
-        ["//plugins/air/frontend/prompt/vcs:air-frontend-prompt-vcs-tests_test"]
+        ["//plugins/sample/frontend/prompt/vcs:sample-frontend-prompt-vcs-tests_test"]
     );
     assert_eq!(fake.accio_calls()[0], symbol_call(fqn));
 }
@@ -64,7 +64,7 @@ fn the_fully_qualified_form_disambiguates_a_colliding_name() {
 /// A name without a class passes on the note of accio, which holds its `did you mean` text.
 #[test]
 fn an_unknown_name_passes_on_the_note_of_accio() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.answer_accio(
         &symbol_call("AgentThreadCliTst"),
         Ok(r#"[{"complete": true, "hits": [], "match": "none", "note": "did you mean AgentThreadCliTest"}]"#.to_owned()),
@@ -82,7 +82,7 @@ fn an_unknown_name_passes_on_the_note_of_accio() {
 /// A name with more classes than the limit is refused, never cut to the first ones.
 #[test]
 fn a_name_that_accio_cuts_is_refused_as_too_many_classes() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.state().accio.incomplete.insert("AgentThreadCliTest".to_owned());
     let failure = refusal(resolve_in(&fake, "AgentThreadCliTest"));
     assert_eq!(
@@ -98,11 +98,11 @@ fn a_name_that_accio_cuts_is_refused_as_too_many_classes() {
 /// resolves, and a lead without a class passes on the note of accio.
 #[test]
 fn a_lead_of_accio_resolves_like_a_complete_answer() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.state().accio.leads.insert("AgentThreadIdentityTest".to_owned());
     assert_eq!(
         resolve_in(&fake, "AgentThreadIdentityTest").map(|resolution| resolution.filter),
-        Ok(Some("com.intellij.air.shared.core.AgentThreadIdentityTest".to_owned()))
+        Ok(Some("com.intellij.sample.shared.core.AgentThreadIdentityTest".to_owned()))
     );
 
     fake.state().accio.leads.insert("AgentThreadMissingTest".to_owned());
@@ -122,7 +122,7 @@ fn a_class_outside_every_test_source_root_is_no_test_class() {
     let failure = refusal(resolve_tree("Api"));
     assert_eq!(
         failure.message,
-        "No test class named Api\n  accio finds it only outside a test source root: plugins/air/shared/api/src/Api.kt"
+        "No test class named Api\n  accio finds it only outside a test source root: plugins/sample/shared/api/src/Api.kt"
     );
 }
 
@@ -133,16 +133,16 @@ fn a_class_of_a_module_without_a_test_target_is_refused_with_the_tests_cmd_comma
     assert_eq!((failure.code.as_ref(), failure.exit), (MODULE_WITHOUT_TEST_TARGET, exit::USAGE));
     assert_eq!(
         failure.message,
-        "module intellij.air.notest.tests of com.intellij.air.notest.OrphanTest has no test target in \
-         plugins/air/notest/BUILD.bazel. Run: ./tests.cmd --module intellij.air.notest.tests --test \
-         com.intellij.air.notest.OrphanTest"
+        "module intellij.sample.notest.tests of com.intellij.sample.notest.OrphanTest has no test target in \
+         plugins/sample/notest/BUILD.bazel. Run: ./tests.cmd --module intellij.sample.notest.tests --test \
+         com.intellij.sample.notest.OrphanTest"
     );
 }
 
 /// A class outside every area runs only when the migrated list names its module, as `--module` does.
 #[test]
 fn a_class_of_a_module_outside_the_migrated_list_is_refused_with_the_tests_cmd_command() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put("community/MODULE.bazel", "");
     fake.put("community/build/bazel-migrated-test-modules.txt", "intellij.x.tests\n");
     fake.add_class("goland/tests/testSrc/GoTest.kt", "com.goide.GoTest");
@@ -173,7 +173,7 @@ fn a_class_of_a_module_outside_the_migrated_list_is_refused_with_the_tests_cmd_c
 #[test]
 fn a_class_of_a_root_with_several_iml_files_resolves_to_the_target_of_its_module() {
     let root = "community/platform/util";
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put("community/MODULE.bazel", "");
     fake.put("community/build/bazel-migrated-test-modules.txt", "intellij.platform.util.tests\n");
     fake.add_class(
@@ -214,19 +214,19 @@ fn a_class_of_a_root_with_several_iml_files_resolves_to_the_target_of_its_module
 /// the `_test_lib` of the main module.
 #[test]
 fn a_class_of_a_main_module_with_a_test_root_resolves_to_its_starter_test() {
-    let root = "plugins/air/lambdaTests";
-    let fake = fake_air_tree();
-    fake.add_class("plugins/air/lambdaTests/tests/LambdaTest.kt", "com.intellij.lambda.LambdaTest");
+    let root = "plugins/sample/lambdaTests";
+    let fake = fake_sample_tree();
+    fake.add_class("plugins/sample/lambdaTests/tests/LambdaTest.kt", "com.intellij.lambda.LambdaTest");
     fake.add_module(module_entry_json(
         root,
-        Some(&jps_json("intellij.air.lambdaTests", root, &[("tests", true)], None)),
+        Some(&jps_json("intellij.sample.lambdaTests", root, &[("tests", true)], None)),
         &[],
         Some(&[
             target_json(
                 root,
                 "jvm_library",
                 "lambdaTests_test_lib",
-                Some("intellij.air.lambdaTests"),
+                Some("intellij.sample.lambdaTests"),
                 &[],
                 &[],
             ),
@@ -235,30 +235,30 @@ fn a_class_of_a_main_module_with_a_test_root_resolves_to_its_starter_test() {
     ));
     assert_eq!(
         resolve_in(&fake, "LambdaTest").map(|resolution| resolution.labels),
-        Ok(vec!["//plugins/air/lambdaTests:lambdaTests_test".to_owned()])
+        Ok(vec!["//plugins/sample/lambdaTests:lambdaTests_test".to_owned()])
     );
 }
 
-const PROMPT_UI: &str = "plugins/air/frontend/prompt/ui";
+const PROMPT_UI: &str = "plugins/sample/frontend/prompt/ui";
 
 /// The `BUILD.bazel` of [`PROMPT_UI`] once the slow cases of a module leave its main target: the main target excludes
 /// the tag, a slow target includes it, and the budget target names one class.
 const PROMPT_UI_BUILD: &str = r#"jps_test(
     name = "ui-tests_test",
-    env = {"JB_TEST_JUNIT5_FILTERS": "exclude-tag=air-slow"},
+    env = {"JB_TEST_JUNIT5_FILTERS": "exclude-tag=sample-slow"},
     runtime_deps = [":ui-tests_test_lib"],
 )
 
 jps_test(
     name = "ui-budget_test",
-    env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=com\\.intellij\\.air\\.ui\\.BudgetTest"},
+    env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=com\\.intellij\\.sample\\.ui\\.BudgetTest"},
     runtime_deps = [":ui-tests_test_lib"],
 )
 
 jps_test(
     name = "ui-slow_test",
-    env = {"JB_TEST_JUNIT5_FILTERS": "include-tag=air-slow"},
-    tags = ["air-slow"],
+    env = {"JB_TEST_JUNIT5_FILTERS": "include-tag=sample-slow"},
+    tags = ["sample-slow"],
     runtime_deps = [":ui-tests_test_lib"],
 )
 "#;
@@ -267,8 +267,8 @@ jps_test(
 /// pins `JB_TEST_JUNIT5_FILTERS`, and whose `BUILD.bazel` is `build_text`.
 fn prompt_ui_tree(targets: &[(&str, bool)], build_text: &str) -> FakeRuntime {
     let root = PROMPT_UI;
-    let tests = jps_json("intellij.air.frontend.prompt.ui.tests", root, &[("testSrc", true)], None);
-    let fake = fake_air_tree();
+    let tests = jps_json("intellij.sample.frontend.prompt.ui.tests", root, &[("testSrc", true)], None);
+    let fake = fake_sample_tree();
     let mut rules: Vec<String> = targets
         .iter()
         .map(|(name, filtered)| {
@@ -280,13 +280,18 @@ fn prompt_ui_tree(targets: &[(&str, bool)], build_text: &str) -> FakeRuntime {
         root,
         "jvm_library",
         "ui-tests_test_lib",
-        Some("intellij.air.frontend.prompt.ui.tests"),
+        Some("intellij.sample.frontend.prompt.ui.tests"),
         &[],
         &[],
     ));
     fake.add_module(module_entry_json(
         root,
-        Some(&jps_json("intellij.air.frontend.prompt.ui", root, &[("src", false)], Some(&tests))),
+        Some(&jps_json(
+            "intellij.sample.frontend.prompt.ui",
+            root,
+            &[("src", false)],
+            Some(&tests),
+        )),
         &[],
         Some(&rules),
     ));
@@ -301,16 +306,16 @@ fn the_unfiltered_target_wins_over_a_filtered_one_of_the_same_test_library() {
     let build_text = "jps_test(\n    name = \"ui-budget_test\",\n    env = {\"JB_TEST_JUNIT5_FILTERS\": \"include-classname=x\"},\n)\n";
     let fake = prompt_ui_tree(&[("ui-budget_test", true), ("ui-tests_test", false)], build_text);
     fake.add_class(
-        "plugins/air/frontend/prompt/ui/testSrc/BudgetTest.kt",
-        "com.intellij.air.ui.BudgetTest",
+        "plugins/sample/frontend/prompt/ui/testSrc/BudgetTest.kt",
+        "com.intellij.sample.ui.BudgetTest",
     );
     assert_eq!(
         resolve_in(&fake, "BudgetTest").map(|resolution| resolution.labels),
-        Ok(vec!["//plugins/air/frontend/prompt/ui:ui-tests_test".to_owned()])
+        Ok(vec!["//plugins/sample/frontend/prompt/ui:ui-tests_test".to_owned()])
     );
 }
 
-/// A class with `@Tag("air-slow")` runs in the target that includes the tag, with or without a method. Every other
+/// A class with `@Tag("sample-slow")` runs in the target that includes the tag, with or without a method. Every other
 /// class of the module runs in the main target, which excludes the tag.
 #[test]
 fn a_class_with_the_slow_tag_runs_in_the_slow_target_of_its_module() {
@@ -319,19 +324,19 @@ fn a_class_with_the_slow_tag_runs_in_the_slow_target_of_its_module() {
         PROMPT_UI_BUILD,
     );
     fake.add_class_source(
-        "plugins/air/frontend/prompt/ui/testSrc/SweepTest.kt",
-        "com.intellij.air.ui.SweepTest",
-        "package com.intellij.air.ui\n\nimport org.junit.jupiter.api.Tag\n\n@Tag(\"air-slow\")\nclass SweepTest {\n}\n",
+        "plugins/sample/frontend/prompt/ui/testSrc/SweepTest.kt",
+        "com.intellij.sample.ui.SweepTest",
+        "package com.intellij.sample.ui\n\nimport org.junit.jupiter.api.Tag\n\n@Tag(\"sample-slow\")\nclass SweepTest {\n}\n",
     );
     fake.add_class_source(
-        "plugins/air/frontend/prompt/ui/testSrc/FastTest.kt",
-        "com.intellij.air.ui.FastTest",
-        "package com.intellij.air.ui\n\nclass FastTest {\n}\n",
+        "plugins/sample/frontend/prompt/ui/testSrc/FastTest.kt",
+        "com.intellij.sample.ui.FastTest",
+        "package com.intellij.sample.ui\n\nclass FastTest {\n}\n",
     );
     for (raw, label) in [
         ("SweepTest", "ui-slow_test"),
         ("SweepTest#sweeps", "ui-slow_test"),
-        ("com.intellij.air.ui.SweepTest", "ui-slow_test"),
+        ("com.intellij.sample.ui.SweepTest", "ui-slow_test"),
         ("FastTest", "ui-tests_test"),
     ] {
         assert_eq!(
@@ -353,15 +358,15 @@ fn a_module_with_the_class_of_a_tag_runs_its_slow_target() {
     fake.put("community/MODULE.bazel", "");
     fake.put(
         ".idea/modules.xml",
-        &format!(r#"<module filepath="$PROJECT_DIR$/{PROMPT_UI}/intellij.air.frontend.prompt.ui.tests.iml" />"#),
+        &format!(r#"<module filepath="$PROJECT_DIR$/{PROMPT_UI}/intellij.sample.frontend.prompt.ui.tests.iml" />"#),
     );
     fake.add_class_source(
-        "plugins/air/frontend/prompt/ui/testSrc/SweepTest.kt",
-        "com.intellij.air.ui.SweepTest",
-        "import org.junit.jupiter.api.Tag\n\n@Tag(\"air-slow\")\nclass SweepTest\n",
+        "plugins/sample/frontend/prompt/ui/testSrc/SweepTest.kt",
+        "com.intellij.sample.ui.SweepTest",
+        "import org.junit.jupiter.api.Tag\n\n@Tag(\"sample-slow\")\nclass SweepTest\n",
     );
     let inputs = ResolutionInputs::new(&fake, areas());
-    let module = "intellij.air.frontend.prompt.ui.tests";
+    let module = "intellij.sample.frontend.prompt.ui.tests";
     let label = |class: Option<&str>| resolve_module(&fake, &inputs, module, class).map(|resolution| resolution.labels);
     assert_eq!(label(None), Ok(vec![format!("//{PROMPT_UI}:ui-tests_test")]));
     assert!(
@@ -370,18 +375,18 @@ fn a_module_with_the_class_of_a_tag_runs_its_slow_target() {
         fake.accio_calls()
     );
     assert_eq!(
-        label(Some("com.intellij.air.ui.SweepTest")),
+        label(Some("com.intellij.sample.ui.SweepTest")),
         Ok(vec![format!("//{PROMPT_UI}:ui-slow_test")])
     );
     assert_eq!(
-        label(Some("com.intellij.air.ui.Unknown")),
+        label(Some("com.intellij.sample.ui.Unknown")),
         Ok(vec![format!("//{PROMPT_UI}:ui-tests_test")])
     );
     assert_eq!(
-        filter_class("com.intellij.air.ui.SweepTest#sweeps"),
-        Some("com.intellij.air.ui.SweepTest")
+        filter_class("com.intellij.sample.ui.SweepTest#sweeps"),
+        Some("com.intellij.sample.ui.SweepTest")
     );
-    assert_eq!(filter_class("com.intellij.air.ui"), None);
+    assert_eq!(filter_class("com.intellij.sample.ui"), None);
     assert_eq!(filter_class("SweepTest#sweeps"), None);
 }
 
@@ -389,24 +394,24 @@ fn a_module_with_the_class_of_a_tag_runs_its_slow_target() {
 /// is its outer class, and a note says so. With a method, the filter keeps the `$` form, which the runner selects.
 #[test]
 fn a_nested_class_runs_through_its_outer_class() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.add_class(
-        "plugins/air/shared/core/testSrc/AgentIdTest.kt",
-        "com.intellij.air.shared.core.AgentIdTest$Parsing",
+        "plugins/sample/shared/core/testSrc/AgentIdTest.kt",
+        "com.intellij.sample.shared.core.AgentIdTest$Parsing",
     );
     let resolution = resolve_in(&fake, "Parsing").expect("resolves");
-    assert_eq!(resolution.filter.as_deref(), Some("com.intellij.air.shared.core.AgentIdTest"));
+    assert_eq!(resolution.filter.as_deref(), Some("com.intellij.sample.shared.core.AgentIdTest"));
     assert_eq!(
         resolution.notes,
         [
-            "com.intellij.air.shared.core.AgentIdTest$Parsing is a nested class, so the filter is its outer class \
-          com.intellij.air.shared.core.AgentIdTest: the runner finds an @Nested class only through its outer class"
+            "com.intellij.sample.shared.core.AgentIdTest$Parsing is a nested class, so the filter is its outer class \
+          com.intellij.sample.shared.core.AgentIdTest: the runner finds an @Nested class only through its outer class"
         ]
     );
     let method = resolve_in(&fake, "Parsing#readsTheId").expect("resolves");
     assert_eq!(
         method.filter.as_deref(),
-        Some("com.intellij.air.shared.core.AgentIdTest$Parsing#readsTheId")
+        Some("com.intellij.sample.shared.core.AgentIdTest$Parsing#readsTheId")
     );
     assert_eq!(method.notes, Vec::<String>::new());
 }
@@ -414,19 +419,19 @@ fn a_nested_class_runs_through_its_outer_class() {
 /// A secondary class of a file resolves by its own name: accio indexes declarations, not file names.
 #[test]
 fn a_class_whose_filename_differs_is_still_found() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.add_class(
-        "plugins/air/shared/core/testSrc/Fixtures.kt",
-        "com.intellij.air.shared.core.SecondaryTest",
+        "plugins/sample/shared/core/testSrc/Fixtures.kt",
+        "com.intellij.sample.shared.core.SecondaryTest",
     );
     let resolution = resolve_in(&fake, "SecondaryTest").expect("resolves");
-    assert_eq!(resolution.filter.as_deref(), Some("com.intellij.air.shared.core.SecondaryTest"));
+    assert_eq!(resolution.filter.as_deref(), Some("com.intellij.sample.shared.core.SecondaryTest"));
 }
 
 /// A failed call is exit 6 with the words of accio, and an accio without `fqn` is refused the same way.
 #[test]
 fn a_failed_accio_call_is_infrastructure() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.answer_accio(
         &symbol_call("AgentThreadCliTest"),
         Err(accio_failed("accio exited with 1:\nno index")),
@@ -434,7 +439,7 @@ fn a_failed_accio_call_is_infrastructure() {
     let failure = refusal(resolve_in(&fake, "AgentThreadCliTest"));
     assert_eq!((failure.code.as_ref(), failure.exit), (ACCIO_FAILED, exit::INFRA));
 
-    let old = fake_air_tree();
+    let old = fake_sample_tree();
     old.answer_accio(
         &symbol_call("AgentThreadCliTest"),
         Ok(r#"[{"complete": true, "hits": [{"file": "a/A.kt", "line": 1, "kind": "class", "language": "kotlin", "name": "AgentThreadCliTest"}]}]"#.to_owned()),
@@ -448,19 +453,19 @@ fn a_failed_accio_call_is_infrastructure() {
 /// can be a JUnit class.
 #[test]
 fn a_class_of_another_language_is_no_candidate() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.answer_accio(
         &symbol_call("AgentThreadCliTest"),
         Ok(r#"[{"complete": true, "hits": [
             {"file": "python/testData/agent_thread_cli_test.py", "line": 1, "kind": "class", "language": "python", "name": "AgentThreadCliTest"},
-            {"file": "plugins/air/shared/core/testSrc/AgentThreadCliTest.kt", "line": 3, "kind": "class", "language": "kotlin", "name": "AgentThreadCliTest", "fqn": "com.intellij.air.shared.core.AgentThreadCliTest"}
+            {"file": "plugins/sample/shared/core/testSrc/AgentThreadCliTest.kt", "line": 3, "kind": "class", "language": "kotlin", "name": "AgentThreadCliTest", "fqn": "com.intellij.sample.shared.core.AgentThreadCliTest"}
         ]}]"#
             .to_owned()),
     );
     let resolution = resolve_in(&fake, "AgentThreadCliTest").unwrap_or_else(|failure| panic!("{failure}"));
     assert_eq!(
         resolution.filter.as_deref(),
-        Some("com.intellij.air.shared.core.AgentThreadCliTest")
+        Some("com.intellij.sample.shared.core.AgentThreadCliTest")
     );
 }
 
@@ -468,7 +473,7 @@ fn a_class_of_another_language_is_no_candidate() {
 /// batch is the refusal of each of its names, also without a second call.
 #[test]
 fn a_prefetch_asks_once_for_every_name_and_keeps_a_refusal() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     let inputs = ResolutionInputs::new(&fake, areas());
     inputs.prefetch_symbols(&["AgentThreadCliTest", "AgentThreadIdentityTest", "AgentThreadCliTest"]);
     for name in ["AgentThreadCliTest", "AgentThreadIdentityTest"] {
@@ -483,7 +488,7 @@ fn a_prefetch_asks_once_for_every_name_and_keeps_a_refusal() {
     inputs.prefetch_symbols(&["AgentThreadCliTest"]);
     assert_eq!(fake.accio_calls().iter().filter(|call| call.starts_with("symbol")).count(), 1);
 
-    let failing = fake_air_tree();
+    let failing = fake_sample_tree();
     failing.answer_accio(
         "symbol OneTest TwoTest --kind class --limit 200",
         Err(accio_failed("accio exited with 1")),
@@ -501,18 +506,18 @@ fn a_prefetch_asks_once_for_every_name_and_keeps_a_refusal() {
 /// the migrated list names it.
 #[test]
 fn a_name_resolves_without_an_area() {
-    let fake = fake_air_tree();
-    fake.put("build/bazel-migrated-test-modules.txt", "intellij.air.shared.core.tests\n");
+    let fake = fake_sample_tree();
+    fake.put("build/bazel-migrated-test-modules.txt", "intellij.sample.shared.core.tests\n");
     let empty = Areas::default();
     let resolution = resolve_selector(&fake, &classify("AgentThreadCliTest"), &ResolutionInputs::new(&fake, &empty))
         .unwrap_or_else(|failure| panic!("{failure:?}"));
-    assert_eq!(resolution.labels, ["//plugins/air/shared/core:ai-agent-core-tests_test"]);
+    assert_eq!(resolution.labels, ["//plugins/sample/shared/core:ai-agent-core-tests_test"]);
 }
 
 /// A module selector resolves from the module list and one `accio modules` call, with no area.
 #[test]
 fn a_module_selector_resolves_from_the_module_list_and_accio() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put("community/MODULE.bazel", "");
     fake.put(
         ".idea/modules.xml",

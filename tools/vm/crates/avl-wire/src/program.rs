@@ -267,7 +267,7 @@ pub struct ScenarioProgram {
     /// The registry flags that an authored scenario sets itself, so the reset puts them back.
     #[serde(default)]
     pub flag_keys: Vec<String>,
-    /// The declared CLI runtimes that an authored scenario drives.
+    /// The declared CLI runtimes that the scenario drives.
     #[serde(default)]
     pub required_executables: Vec<String>,
     /// The runner values that the scenario needs. A runner that does not have one of them skips the scenario before

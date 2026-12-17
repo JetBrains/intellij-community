@@ -95,7 +95,7 @@ fn a_dropped_profile_plans_its_own_scenarios() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
     for (name, content) in &documents {
-        let document = bt_core::catalog::parse_suite_document(content).expect("a suite document");
+        let document = avl_affected::catalog::parse_suite_document(content).expect("a suite document");
         let result = plan(&repo.root, vec![dropped(name, content)]);
         assert_eq!(scenario_keys(&result), every_key(&document), "{name}");
         assert_eq!(result.read[0].kind, Kind::Profile, "{name}");

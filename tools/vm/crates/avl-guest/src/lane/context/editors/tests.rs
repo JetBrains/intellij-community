@@ -96,3 +96,20 @@ fn only_a_top_level_component_of_the_names_goes() {
     );
     assert_eq!(without_components("<project />\n", &RESTORED_EDITOR_COMPONENTS), Ok(None));
 }
+
+// The platform keeps the detached editor windows of a workspace in the component `WorkspaceDockManager` of the product
+// workspace file of the host project. The clear removes it, and the old components of a file that a build before the
+// rename wrote go too.
+#[test]
+fn the_clear_removes_the_workspace_components_and_the_old_ones() {
+    let xml = "<project version=\"4\">\n  <component name=\"WorkspaceDockManager\">\n    <window id=\"1\" />\n  </component>\n  <component name=\"WorkspaceFileEditorManager\">\n    <leaf />\n  </component>\n  <component name=\"DockManager\" />\n  <component name=\"ToolWindowManager\" />\n</project>\n";
+    let config = config(&[("host.xml", xml)]);
+    let file = config.path().join(PRODUCT_WORKSPACE_DIR).join("host.xml");
+
+    assert_eq!(clear_restored_editors(config.path()).unwrap(), [Cleared::Components(file.clone())]);
+
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "<project version=\"4\">\n  <component name=\"ToolWindowManager\" />\n</project>\n"
+    );
+}

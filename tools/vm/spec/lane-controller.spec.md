@@ -47,6 +47,7 @@ targets:
   - ../crates/avl-wire/src/pull.rs
   - ../crates/avl-wire/src/digest.rs
   - ../crates/avl-wire/src/daemon.rs
+  - ../crates/avl-wire/src/remote_container.rs
   - ../crates/avl-wire/src/runtime.rs
   - ../crates/avl-wire/src/report.rs
   - ../crates/avl-wire/src/report/aggregate.rs
@@ -88,6 +89,7 @@ targets:
   - ../crates/avl-wire/src/runfiles.rs
   - ../crates/avl-vm/src/worker/tart.rs
   - ../crates/avl-vm/src/worker/docker.rs
+  - ../crates/avl-vm/src/worker/docker/remote.rs
   - ../crates/avl-vm/src/worker/container.rs
   - ../crates/avl-vm/src/worker/container/install.rs
   - ../crates/avl-testkit/src/tartfake.rs
@@ -135,6 +137,7 @@ targets:
   - ../crates/avl-vm/src/worker/worker/lifecycle.rs
   - ../crates/avl-vm/src/worker/worker/tart.rs
   - ../crates/avl-vm/src/worker/worker/docker.rs
+  - ../crates/avl-vm/src/worker/worker/remote.rs
   - ../crates/avl-vm/src/worker/worker/parallels.rs
   - ../crates/avl-vm/src/worker/worker/tests.rs
   - ../crates/avl-vm/src/worker/lease.rs
@@ -280,11 +283,11 @@ The generator publishes the suite facts that the controller reads, as
   An iteration which leaves no report stops the run, and the reply names each later lane as not run.
   [@test] ../crates/avl-vm/src/daemon/command/tests.rs
 
-- `shard`, `flake` and `bt.cmd` run one lane, so they refuse an answer of two lanes as
+- `shard` and `flake` run one lane, so they refuse an answer of two lanes as
   `affected_lanes_ambiguous`. The refusal names the lanes and the number of suites of each lane. It orders
   the lanes as the controller declares them, and it recommends no lane.
   [@test] ../crates/avl-vm/src/lane/affected/tests.rs
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs
+  [@test] ../crates/avl-affected/src/suites/tests.rs
 
 - The answer says when every reached suite came from a `module:` endpoint. Such an answer covers whole
   modules, so a flow tag on the path narrows it.
@@ -297,26 +300,25 @@ The generator publishes the suite facts that the controller reads, as
 
 - A flow id selects every generated suite whose scenarios tell or walk that flow. It also selects every suite
   whose story flows implement that flow. A suite id selects that one suite, generated or authored. `vm.cmd run`
-  and `bt.cmd` accept both.
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs
-  [@test] ../../bt/crates/bt-core/src/selector/tests/kinds.rs
+  accepts both.
+  [@test] ../crates/avl-affected/src/suites/tests.rs
   [@test] ../crates/avl-vm/src/daemon/run/tests.rs
 
 - A flow or a suite selector makes the selection that `run --changed` makes, one lane or several.
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs
+  [@test] ../crates/avl-affected/src/suites/tests.rs
   [@test] ../crates/avl-vm/src/lane/affected/tests.rs
 
-- The lane table names the document lane of each explicit-only lane, `UI_PERF` for `ui-perf`. A changed path, a flow
+- The suite catalog table names the document lane of each explicit-only lane, `UI_PERF` for `ui-perf`. A changed path, a flow
   and a suite id never reach a suite of such a lane. A suite id of one is refused as `explicit_only_lane`, and the
   refusal names `--lane <lane>`. The table refuses a lane that states both a catalog lane and a document lane.
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs (`no_flow_or_suite_id_reaches_a_suite_of_an_explicit_only_lane`)
-  [@test] ../../bt/crates/bt-core/src/lanes/tests.rs (`the_parser_refuses_a_document_lane_that_contradicts_its_lane`)
+  [@test] ../crates/avl-affected/src/suites/tests.rs (`no_flow_or_suite_id_reaches_a_suite_of_an_explicit_only_lane`)
+  [@test] ../crates/avl-affected/src/catalog_table/tests.rs (`the_parser_refuses_a_suite_lane_that_contradicts_its_lane`)
   [@test] ../crates/avl-affected/src/affected/tests.rs (`a_harness_path_reaches_no_suite_of_an_explicit_only_lane`)
 
 - An unknown flow id or suite id is refused as `usage`, and the refusal names the nearest known ids. A story
   flow which no generated suite tests is refused as `no_affected_suite`, with the reason "no e2e suite tests
   this flow". The two refusals come before a build and before a lease.
-  [@test] ../../bt/crates/bt-core/src/suites/tests.rs
+  [@test] ../crates/avl-affected/src/suites/tests.rs
   [@test] ../crates/avl-vm/src/daemon/run/tests.rs
   [@test] ../crates/avl-vm/src/daemon/command/tests.rs
 
@@ -385,10 +387,12 @@ The rest of the scenario matrix is in
   [@test] ../crates/avl-vm/src/daemon/build/tests.rs
 
 - The runtime descriptor names four lane inputs. Two are the fake agent of the guest and the jar of the GenUI fixture
-  app server. The others are the jars of the suite documents and of the lane documents. The controller pushes them by digest with the context plugin files. No identity reads them, so
-  an edit of the fake agent refreshes no share, keeps the IDE and keeps the daemon. The descriptor refuses a lane input
-  that the data or another field of the descriptor also names. Each iteration names the digest of each lane input in
-  the journal.
+  app server. The others are the jars of the suite documents and of the lane documents. The controller pushes them by
+  digest with the context plugin files. No identity reads them, so an edit of the fake agent refreshes no share, keeps
+  the IDE and keeps the daemon. The guest agent still gives the new fake agent to the next agent process, as
+  [the context files](#the-lane-identity-and-the-context-files) state. The descriptor refuses a lane input that the
+  data or another field of the descriptor also names. Each iteration names the digest of each lane input in the
+  journal.
   [@test] ../crates/avl-wire/src/runtime/tests.rs (`every_way_the_descriptor_can_be_wrong_is_its_own_refusal`)
   [@test] ../crates/avl-vm/src/daemon/build/tests.rs (`a_changed_fake_agent_changes_no_identity_and_only_its_pushed_digest`)
   [@test] ../crates/avl-vm/src/daemon/run/tests/push.rs (`push_jars_uploads_only_missing_digests`)
@@ -556,11 +560,15 @@ Before a launch, the lane daemon writes these files into the context:
 | `home/.air-lane/genui-fixture-app.jar` | the copy of the jar of the GenUI fixture app server |
 | `home/.jetbrains/acp.json` | one entry for each local agent |
 | `bin/<runtime>` | one launcher for each CLI runtime |
-| `home/.codex/config.toml` | the Codex mock model and the trusted project |
+| `home/.codex/config.toml` | the Codex mock model, the trusted project and the home configuration of the Codex runtime |
 | `project/<name>/.git`, `project/<name>-origin.git` | the Git remote of the project, for a lane with a Cloud agent |
 
 - The files of the context of the `UI` lane are the golden `testdata/lane-context/ui-context.txt`.
   [@test] ../crates/avl-guest/src/lane/context/tests.rs (`the_context_of_the_ui_lane_is_the_golden`)
+
+- The Codex configuration ends with the home configuration of the Codex runtime: the answers to the one-time screens of
+  the pinned Codex. A Codex runtime without a home configuration is refused, because its TUI could stop at such a screen.
+  [@test] ../crates/avl-guest/src/lane/context/tests.rs (`the_codex_configuration_ends_with_the_home_configuration_of_the_runtime`)
 
 - The option file templates have a pinned digest.
   [@test] ../crates/avl-guest/src/lane/context/tests.rs (`the_option_templates_have_the_pinned_digest`)
@@ -590,6 +598,16 @@ Before a launch, the lane daemon writes these files into the context:
 - The daemon never writes or deletes `control-next-start.json`. An existing `ide.general.xml` stays.
   [@test] ../crates/avl-guest/src/lane/context/tests.rs (`a_second_write_keeps_the_general_settings_and_the_next_start_file_and_drops_a_stale_control_file`)
 
+- Each iteration on a held IDE compares the copies of the fake agent and of the GenUI fixture jar with the pushed
+  inputs. A rename replaces a copy that differs, so a running agent process keeps its old file. The next process runs
+  the new copy, and the IDE keeps running. A fresh launch writes the copies with the other files.
+  [@test] ../crates/avl-guest/src/lane/context/tests.rs (`a_changed_input_replaces_its_copy_and_a_running_process_keeps_the_old_file`)
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh`)
+
+- Before each decision about the IDE, the fake registry of the lane takes the package of the pushed fake agent. A
+  suite installs a registry agent again after its reset, so that install gets the new fake agent.
+  [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh`)
+
 - The daemon refuses with `lane_context_input` other CLI runtimes and other services, and a live lane outside a live
   run. The reader of the lane document refuses a controlled agent without a control owner.
   [@test] ../crates/avl-guest/src/lane/context/tests.rs (`a_document_that_the_daemon_cannot_launch_as_it_states_is_refused`)
@@ -601,7 +619,7 @@ The lane daemon reads the other launch inputs from the runtime descriptor at its
   [@test] ../crates/avl-guest/src/lane/inputs/tests.rs (`the_distribution_home_and_its_jbr_come_from_the_ide_config`)
 
 - A flag `-Dair.test.<name>.runtime` names the manifest of one CLI runtime. Its identity hashes the manifest, the
-  interpreter and the lock.
+  interpreter and the lock. The optional `home_config` of the manifest names the home configuration of the runtime.
   [@test] ../crates/avl-guest/src/lane/inputs/tests.rs (`a_runtime_flag_names_the_manifest_of_one_cli_runtime`)
 
 - A runtime whose entry point is missing, or cannot run, is refused by name.
@@ -2072,6 +2090,46 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   [@test] ../crates/avl-guest/src/lane/program/tests/parts.rs (`a_scenario_that_requires_an_absent_runner_value_is_skipped_before_its_reset`)
   [@test] ../crates/avl-wire/src/program/tests.rs (`a_required_runner_value_is_one_of_the_runner_answers`)
 
+- `run`, `shard` and `flake` take `--remote-project`. An iteration with the flag starts the remote container of its
+  worker before the run request. The remote container has the name of its worker and the suffix `-remote`.
+  [@test] ../crates/avl-vm/src/daemon/run/tests/parse.rs (`parse_run_composes_a_lanes_filters`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_container_is_created_recorded_and_started_once`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`a_remote_container_without_a_current_record_is_made_again`)
+
+- The remote container runs an SSH server and nothing else. Its create names no share, no volume and no port.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_create_argv_declares_the_name_and_the_image_alone`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_dockerfile_reads_the_build_arguments_and_makes_the_account`)
+
+- The image of the remote container has its own tag, a digest of its Dockerfile and the base pin. The controller
+  builds the image and pulls it from no registry.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_tag_is_a_digest_of_its_dockerfile_and_the_base_pin`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_image_is_built_once_and_never_pulled`)
+
+- The worker account logs into the remote container with a key pair of the worker. The SSH server accepts that key
+  and no other. The worker trusts the host key of the remote container at its address.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_key_of_the_worker_is_the_authorized_key_of_the_remote_account`)
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`known_hosts_names_the_host_key_at_the_address`)
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`the_ssh_config_names_the_account_and_the_key_for_the_address_alone`)
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`the_login_is_a_batch_login_at_the_address`)
+
+- The remote container stops with the container of its worker, and a removal of that container removes it too. A
+  worker without a remote container costs no engine call.
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`the_remote_container_stops_and_goes_with_its_record`)
+  [@test] ../crates/avl-vm/src/worker/docker/remote/tests.rs (`a_worker_without_a_remote_container_costs_no_engine_call`)
+
+- Only a Docker worker on the Docker engine of the host has a remote container. Every other worker refuses the flag
+  as `unsupported_backend_operation`.
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`a_worker_without_the_docker_engine_of_the_host_refuses_a_remote_container`)
+
+- An iteration with the flag writes the file `/etc/air-remote-container.json` into the worker, after the worker
+  account logged into the remote container. The file names the SSH address and the host name of the remote container.
+  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_is_one_json_line_with_the_address_and_the_host_name`)
+  [@test] ../crates/avl-wire/src/remote_container/tests.rs (`the_file_is_outside_every_home`)
+
+- An iteration without the flag removes that file from a worker that has a remote container. A worker without a
+  remote container gets no guest command.
+  [@test] ../crates/avl-vm/src/worker/worker/remote/tests.rs (`a_run_without_the_flag_removes_the_file_only_from_a_worker_with_a_remote_container`)
+
 - After each part of an authored program, and before its `restart-ide` or `reload-air`, the verb lists the trace
   attachments that the IDE queued. It fetches each listed id at once. Each still, capture or file goes to the span of the instruction as a
   named attachment. The run log notes a count of dropped stills and each fetch that fails, and neither fails the
@@ -2178,12 +2236,14 @@ The run slot of a worker holds the `lane-daemon` verb of the installed guest age
   recycles the IDE. The decision of a run recycles it too. It does so for an IDE that exited or does not answer, and
   for a change of the context plugins. It also does so for a failed reload, after a bare suite and after the suites of
   a variant. While no IDE runs,
-  the daemon removes the components `FileEditorManager` and `DockManager` from each product workspace file of the
-  context, `config/workspace/*.xml`. The platform reopens the tabs of a project from these two components. Every other
+  the daemon removes the components `FileEditorManager`, `DockManager`, `WorkspaceFileEditorManager` and
+  `WorkspaceDockManager` from each product workspace file of the context, `config/workspace/*.xml`. The platform
+  reopens the tabs of a project from these components. A file of an older build holds the first two names. Every other
   component stays, and a file that does not parse goes as a whole. A `restart-ide` keeps the tabs, because its
   scenario tests what a restart restores. A fresh context and a bare context hold no such file.
   [@test] ../crates/avl-guest/src/lane/context/editors/tests.rs (`the_clear_removes_the_restored_tabs_and_keeps_every_other_component`)
   [@test] ../crates/avl-guest/src/lane/context/editors/tests.rs (`a_file_with_a_component_that_does_not_close_goes_as_a_whole`)
+  [@test] ../crates/avl-guest/src/lane/context/editors/tests.rs (`the_clear_removes_the_workspace_components_and_the_old_ones`)
   [@test] ../crates/avl-guest/src/lane/ide/tests.rs (`a_recycle_removes_the_restored_tabs_and_a_restart_keeps_them`)
 
 - A bare IDE keeps the plugin set of the product, as the IDE of a user does. So it disables no plugin of the lane
