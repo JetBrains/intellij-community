@@ -6,6 +6,7 @@ import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.roots.ui.configuration.projectRoot.ProjectSdksModel
 import com.intellij.openapi.roots.ui.configuration.testSdkFixture
 import com.intellij.platform.eel.EelPlatform
+import com.intellij.platform.eel.provider.getEelMachine
 import com.intellij.platform.eel.provider.utils.EelProjectUtils
 import com.intellij.platform.testFramework.junit5.eel.fixture.eelFixture
 import com.intellij.platform.testFramework.junit5.eel.fixture.tempDirFixture
@@ -14,11 +15,14 @@ import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.roots.ui.configuration.TestSdkGenerator.SdkInfo
+import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
+import com.intellij.workspaceModel.ide.impl.legacyBridge.sdk.SdkBridgeImpl.Companion.findSdkEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions
+import org.jetbrains.jps.util.JpsPathUtil
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 
@@ -189,6 +193,99 @@ class ProjectJdkEelTest {
     }
   }
 
+  @Test
+  @RegistryKey("ide.workspace.model.per.environment.model.separation", "true")
+  fun `updateJdk fails when the home moves to another machine`() = timeoutRunBlocking {
+    val jdkTable = ProjectJdkTable.getInstance()
+    val name = "local sdk"
+
+    withAddedSdk(jdkTable, name, EnvKind.Local) {
+      val localSdk = ProjectJdkTable.getInstance(localProject.get()).findJdk(name)!!
+      val localHome = localSdk.homePath
+      val clone = cloneWithHome(localSdk, EelProjectUtils.createTemporaryDirectory(eelProject.get()).toString())
+
+      edtWriteAction {
+        Assertions.assertThatThrownBy { jdkTable.updateJdk(localSdk, clone) }
+          .isInstanceOf(IllegalStateException::class.java)
+          .hasMessageContaining("cannot move to another machine")
+      }
+
+      Assertions.assertThat(localSdk.homePath).isEqualTo(localHome)
+    }
+  }
+
+  @Test
+  @RegistryKey("ide.workspace.model.per.environment.model.separation", "true")
+  fun `updateJdk does not change the SDK of the same name on another machine`() = timeoutRunBlocking {
+    val jdkTable = ProjectJdkTable.getInstance()
+    val sharedName = "shared sdk name"
+
+    withAddedSdk(jdkTable, sharedName, EnvKind.Local) {
+      withAddedSdk(jdkTable, sharedName, EnvKind.Eel) {
+        val localSdk = ProjectJdkTable.getInstance(localProject.get()).findJdk(sharedName)!!
+        val eelSdk = ProjectJdkTable.getInstance(eelProject.get()).findJdk(sharedName)!!
+        val localHome = localSdk.homePath
+        val eelHome = eelSdk.homePath
+        val clone = cloneWithHome(localSdk, EelProjectUtils.createTemporaryDirectory(eelProject.get()).toString())
+
+        edtWriteAction {
+          Assertions.assertThatThrownBy { jdkTable.updateJdk(localSdk, clone) }
+            .isInstanceOf(IllegalStateException::class.java)
+        }
+
+        Assertions.assertThat(getEelEntityHomePath(eelSdk)).isEqualTo(eelHome)
+        Assertions.assertThat(eelSdk.homePath).isEqualTo(eelHome)
+        Assertions.assertThat(localSdk.homePath).isEqualTo(localHome)
+      }
+    }
+  }
+
+  @Test
+  @RegistryKey("ide.workspace.model.per.environment.model.separation", "true")
+  fun `updateJdk fails when only the bridge has a home on another machine`() = timeoutRunBlocking {
+    val jdkTable = ProjectJdkTable.getInstance()
+    val name = "eel sdk"
+
+    withAddedSdk(jdkTable, name, EnvKind.Eel) {
+      val eelSdk = ProjectJdkTable.getInstance(eelProject.get()).findJdk(name)!!
+      val eelHome = eelSdk.homePath!!
+      setHome(eelSdk, Files.createTempDirectory(name).toString())
+      try {
+        Assertions.assertThat(getEelEntityHomePath(eelSdk)).isEqualTo(eelHome)
+
+        edtWriteAction {
+          Assertions.assertThatThrownBy { jdkTable.updateJdk(eelSdk, eelSdk.clone()) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("cannot move to another machine")
+        }
+
+        Assertions.assertThat(getEelEntityHomePath(eelSdk)).isEqualTo(eelHome)
+      }
+      finally {
+        setHome(eelSdk, eelHome)
+      }
+    }
+  }
+
+  @Test
+  @RegistryKey("ide.workspace.model.per.environment.model.separation", "true")
+  fun `updateJdk changes the home to another directory on the same machine`() = timeoutRunBlocking {
+    val jdkTable = ProjectJdkTable.getInstance()
+    val name = "eel sdk"
+
+    withAddedSdk(jdkTable, name, EnvKind.Eel) {
+      val eelSdk = ProjectJdkTable.getInstance(eelProject.get()).findJdk(name)!!
+      val clone = cloneWithHome(eelSdk, EelProjectUtils.createTemporaryDirectory(eelProject.get()).toString())
+
+      edtWriteAction {
+        jdkTable.updateJdk(eelSdk, clone)
+      }
+
+      Assertions.assertThat(getEelEntityHomePath(eelSdk)).isEqualTo(clone.homePath)
+      Assertions.assertThat(eelSdk.homePath).isEqualTo(clone.homePath)
+    }
+  }
+
   enum class EnvKind {
     Eel,
     Local
@@ -213,6 +310,23 @@ class ProjectJdkEelTest {
         }
       }
     }
+  }
+
+  private suspend fun cloneWithHome(sdk: Sdk, homePath: String): Sdk {
+    val clone = sdk.clone()
+    setHome(clone, homePath)
+    return clone
+  }
+
+  private suspend fun setHome(sdk: Sdk, homePath: String) {
+    val modificator = sdk.sdkModificator
+    modificator.homePath = homePath
+    edtWriteAction { modificator.commitChanges() }
+  }
+
+  private fun getEelEntityHomePath(sdk: Sdk): String? {
+    val sdkEntity = GlobalWorkspaceModel.getInstance(eelProject.get().getEelMachine()).currentSnapshot.findSdkEntity(sdk)!!
+    return JpsPathUtil.urlToPath(sdkEntity.homePath?.url)
   }
 
   private suspend fun getLocalSdkModel(): ProjectSdksModel {

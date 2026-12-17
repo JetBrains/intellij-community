@@ -10,6 +10,7 @@ import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.projectRoots.SdkTypeId
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.EelMachine
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.LocalEelMachine
 import com.intellij.platform.eel.provider.getEelDescriptor
@@ -67,6 +68,22 @@ fun getEffectiveWorkspaceEelDescriptorOfHomePath(homePath: String): EelDescripto
   catch (_: InvalidPathException) {
     LocalEelDescriptor
   }
+}
+
+/**
+ * Returns `true` when [originalHomePath] and [modifiedHomePath] belong to different machines for the Workspace Model.
+ *
+ * The machine of a home path comes from [getEffectiveWorkspaceEelDescriptorOfHomePath].
+ * A `null` home path belongs to the local machine.
+ * A machine that is not resolved counts as the local machine.
+ */
+fun isSdkHomeOnOtherMachine(originalHomePath: String?, modifiedHomePath: String?): Boolean {
+  return getWorkspaceMachineOfHomePath(originalHomePath) != getWorkspaceMachineOfHomePath(modifiedHomePath)
+}
+
+private fun getWorkspaceMachineOfHomePath(homePath: String?): EelMachine {
+  homePath ?: return LocalEelMachine
+  return getEffectiveWorkspaceEelDescriptorOfHomePath(homePath).getResolvedEelMachine() ?: LocalEelMachine
 }
 
 /**

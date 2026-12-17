@@ -5,6 +5,7 @@ import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.projectRoots.SdkTypeId
 import com.intellij.openapi.projectRoots.impl.ProjectJdkImpl
+import com.intellij.openapi.projectRoots.impl.isSdkHomeOnOtherMachine
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.util.Comparing
 import com.intellij.openapi.util.io.toNioPathOrNull
@@ -27,6 +28,7 @@ import com.intellij.workspaceModel.ide.JpsGlobalModelSynchronizer
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
 import com.intellij.workspaceModel.ide.impl.getInternalEnvironmentName
 import com.intellij.workspaceModel.ide.impl.jps.serialization.JpsGlobalModelSynchronizerImpl
+import com.intellij.workspaceModel.ide.impl.legacyBridge.sdk.SdkBridgeImpl.Companion.findSdkEntity
 import com.intellij.workspaceModel.ide.impl.legacyBridge.sdk.SdkBridgeImpl.Companion.mutableSdkMap
 import com.intellij.workspaceModel.ide.impl.legacyBridge.sdk.SdkBridgeImpl.Companion.sdkMap
 import com.intellij.workspaceModel.ide.legacyBridge.sdk.SdkTableImplementationDelegate
@@ -34,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.jps.util.JpsPathUtil
 import java.nio.file.InvalidPathException
 import kotlin.io.path.Path
 
@@ -142,12 +145,15 @@ class SdkTableBridgeImpl : SdkTableImplementationDelegate {
   override fun updateSdk(originalSdk: Sdk, modifiedSdk: Sdk) {
     modifiedSdk as ProjectJdkImpl
     originalSdk as ProjectJdkImpl
-    val descriptor = modifiedSdk.getEelDescriptor() ?: LocalEelDescriptor
-    val globalWorkspaceModel = GlobalWorkspaceModel.getInstance(descriptor.getResolvedEelMachine() ?: LocalEelMachine)
-    val currentSnapshot = globalWorkspaceModel.currentSnapshot
-    val sdkEntity = (currentSnapshot.entities(SdkEntity::class.java)
-                       .firstOrNull { it.name == originalSdk.name && it.type == originalSdk.sdkType.name }
-                     ?: error("SDK entity for bridge `${originalSdk.name}` `${originalSdk.sdkType.name}` doesn't exist"))
+    val (globalWorkspaceModel, currentSnapshot, sdkEntity) = GlobalWorkspaceModel.getInstancesBlocking().firstNotNullOfOrNull { model ->
+      val snapshot = model.currentSnapshot
+      snapshot.findSdkEntity(originalSdk)?.let { Triple(model, snapshot, it) }
+    } ?: error("SDK entity for bridge `${originalSdk.name}` `${originalSdk.sdkType.name}` doesn't exist")
+    val entityHomePath = JpsPathUtil.urlToPath(sdkEntity.homePath?.url)
+    check(!isSdkHomeOnOtherMachine(entityHomePath, modifiedSdk.homePath)) {
+      "SDK `${originalSdk.name}` `${originalSdk.sdkType.name}` cannot move to another machine: " +
+      "the home path changes from `$entityHomePath` to `${modifiedSdk.homePath}`"
+    }
 
     val modifiedSdkBridge = modifiedSdk.delegate as SdkBridgeImpl
     val originalSdkBridge = originalSdk.delegate as SdkBridgeImpl
