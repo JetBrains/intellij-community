@@ -152,7 +152,11 @@ internal class NioWriteToEelAdapter(
 
   override fun toString(): String = "NioWriteToEelAdapter[$writableByteChannel]"
 
-  override val isClosed: Boolean get() = !writableByteChannel.isOpen
+  // Hello Java!
+  @Volatile
+  private var socketOutputShutdown = false
+
+  override val isClosed: Boolean get() = socketOutputShutdown || !writableByteChannel.isOpen
 
   @EelSendApi
   override suspend fun send(src: ByteBuffer) {
@@ -209,6 +213,7 @@ internal class NioWriteToEelAdapter(
 
       // Hello Java!
       if (writableByteChannel is SocketChannel) {
+        socketOutputShutdown = true
         try {
           writableByteChannel.shutdownOutput()
         }

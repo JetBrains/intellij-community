@@ -38,6 +38,8 @@ interface EelSendChannel {
    *
    * If [err] is not null, the corresponding [EelReceiveChannel.receive] will throw
    * the error wrapped as the cause into [EelReceiveChannelException].
+   *
+   * After calling [close], [isClosed] must be `true`, even if [close] throws an error.
    */
   @ApiStatus.Experimental
   suspend fun close(err: Throwable?)
