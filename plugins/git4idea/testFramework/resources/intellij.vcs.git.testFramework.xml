@@ -5,7 +5,6 @@
     <module name="intellij.libraries.fastutil"/>
     <module name="intellij.libraries.guava"/>
     <module name="intellij.libraries.ini4j"/>
-    <module name="intellij.libraries.junit4"/>
     <module name="intellij.libraries.junit6"/>
     <module name="intellij.libraries.junit6.params"/>
     <module name="intellij.libraries.kotlinTest"/>

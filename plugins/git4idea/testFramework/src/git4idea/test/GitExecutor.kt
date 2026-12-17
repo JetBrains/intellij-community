@@ -23,8 +23,8 @@ import git4idea.commands.GitLineHandler
 import git4idea.commands.getGitCommandInstance
 import git4idea.config.GitExecutableDetector
 import git4idea.repo.GitRepository
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -51,8 +51,6 @@ fun gitExecutable(eelApi: EelApi?): String {
 
 @JvmOverloads
 fun GitRepository.git(command: String, ignoreNonZeroExitCode: Boolean = false) = cd { git(project, command, ignoreNonZeroExitCode) }
-
-fun GitPlatformTest.git(command: String, ignoreNonZeroExitCode: Boolean = false) = git(project, command, ignoreNonZeroExitCode)
 
 @JvmOverloads
 fun git(project: Project?, command: String, ignoreNonZeroExitCode: Boolean = false): String {
@@ -85,14 +83,11 @@ fun cd(repository: GitRepository) = cd(repository.root.toNioPath())
 @JvmOverloads
 fun GitRepository.add(path: String = ".") = cd { add(project, path) }
 
-fun GitPlatformTest.add(path: String = ".") = add(project, path)
-
 fun GitPlatformTestContext.add(path: String = ".") = add(project, path)
 
 private fun add(project: Project, path: String = ".") = git(project, "add --verbose $path")
 
 fun GitRepository.addCommit(message: String) = cd { addCommit(project, message) }
-fun GitPlatformTest.addCommit(message: String) = addCommit(project, message)
 fun GitPlatformTestContext.addCommit(message: String) = addCommit(project, message)
 private fun addCommit(project: Project, message: String): String {
   add(project)
@@ -103,11 +98,9 @@ fun GitRepository.deleteBranch(name: String) = cd { deleteBranch(project, name) 
 private fun deleteBranch(project: Project, name: String) = git(project, "branch -D $name")
 
 fun GitRepository.branch(name: String) = cd { branch(project, name) }
-fun GitPlatformTest.branch(name: String) = branch(project, name)
 private fun branch(project: Project, name: String) = git(project, "branch $name")
 
 fun GitRepository.checkout(vararg params: String) = cd { checkout(project, *params) }
-fun GitPlatformTest.checkout(vararg params: String) = checkout(project, *params)
 fun GitPlatformTestContext.checkout(vararg params: String) = checkout(project, *params)
 private fun checkout(project: Project, vararg params: String) = git(project, "checkout ${params.joinToString(" ")}")
 
@@ -118,7 +111,6 @@ private fun checkoutNew(project: Project, branchName: String, startPoint: String
 }
 
 fun GitRepository.commit(message: String) = cd { commit(project, message) }
-fun GitPlatformTest.commit(message: String) = commit(project, message)
 fun GitPlatformTestContext.commit(message: String) = commit(project, message)
 private fun commit(project: Project, message: String): String {
   git(project, "commit -m '$message'")
@@ -128,7 +120,6 @@ private fun commit(project: Project, message: String): String {
 @JvmOverloads
 fun GitRepository.tac(file: String, content: String = "content" + Math.random()) = cd { tac(project, file, content) }
 
-fun GitPlatformTest.tac(file: String, content: String = "content" + Math.random()) = tac(project, file, content)
 fun GitPlatformTestContext.tac(file: String, content: String = "content" + Math.random()): String {
   touch(file, content)
   return addCommit(project, "Touched $file")
@@ -139,7 +130,6 @@ fun tac(project: Project, file: String, content: String): String {
 }
 
 fun GitRepository.tacp(file: String) = cd { tacp(project, file) }
-fun GitPlatformTest.tacp(file: String) = tacp(project, file)
 fun GitPlatformTestContext.tacp(file: String) = tacp(project, file)
 private fun tacp(project: Project, file: String): String {
   touch(file)
@@ -155,7 +145,6 @@ private fun appendAndCommit(project: Project, file: String, additionalContent: S
 }
 
 fun GitRepository.modify(file: String): String = cd { modify(project, file) }
-fun GitPlatformTest.modify(file: String): String = modify(project, file)
 fun GitPlatformTestContext.modify(file: String): String = modify(project, file)
 fun modify(project: Project, file: String): String {
   overwrite(file, "content" + Math.random())
@@ -163,22 +152,18 @@ fun modify(project: Project, file: String): String {
 }
 
 fun GitRepository.last() = cd { last(project) }
-fun GitPlatformTest.last() = last(project)
 fun GitPlatformTestContext.last() = last(project)
 fun last(project: Project) = git(project, "log -1 --pretty=%H")
 
 fun GitRepository.getHash(depth: Int) = cd { getHash(project, depth) }
-fun GitPlatformTest.getHash(depth: Int) = getHash(project, depth)
 fun GitPlatformTestContext.getHash(depth: Int) = getHash(project, depth)
 private fun getHash(project: Project, depth: Int) = git(project, "log -1 --skip=$depth --pretty=%H")
 
 fun GitRepository.lastMessage() = cd { lastMessage(project) }
-fun GitPlatformTest.lastMessage() = lastMessage(project)
 fun GitPlatformTestContext.lastMessage() = lastMessage(project)
 private fun lastMessage(project: Project) = message(project, "HEAD")
 
 fun GitRepository.lastAuthorTime() = cd { lastAuthorTime(project) }
-fun GitPlatformTest.lastAuthorTime() = lastAuthorTime(project)
 private fun lastAuthorTime(project: Project) = git(project, "log -1 --pretty=%at")
 
 fun GitRepository.message(revision: String) = cd { message(project, revision)}
@@ -186,11 +171,9 @@ private fun message(project: Project, revision: String) =
   git(project, "log $revision --no-walk --pretty=${getPrettyFormatTagForFullCommitMessage(project)}")
 
 fun GitRepository.log(vararg params: String) = cd { log(project, *params) }
-fun GitPlatformTest.log(vararg params: String) = log(project, *params)
 private fun log(project: Project, vararg params: String) = git(project, "log " + StringUtil.join(params, " "))
 
 fun GitRepository.mv(fromPath: String, toPath: String) = cd { mv(project, fromPath, toPath) }
-fun GitPlatformTest.mv(fromPath: String, toPath: String) = mv(project, fromPath, toPath)
 fun GitPlatformTestContext.mv(fromPath: String, toPath: String) = mv(project, fromPath, toPath)
 private fun mv(project: Project, fromPath: String, toPath: String) = git(project, "mv $fromPath $toPath")
 
@@ -204,8 +187,6 @@ fun GitRepository.mv(from: File, to: File) {
 }
 
 private const val DefaultInitBranch = "master"
-fun GitPlatformTest.gitInit(vararg params: String, initialBranch: String = DefaultInitBranch) =
-  gitInit(project, *params, initialBranch =  initialBranch)
 fun gitInit(project: Project?, vararg params: String, initialBranch: String = DefaultInitBranch) =
   git(project, "init --initial-branch=$initialBranch ${params.joinToString(" ")}")
 

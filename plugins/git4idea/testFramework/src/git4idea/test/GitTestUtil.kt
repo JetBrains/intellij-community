@@ -42,9 +42,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assume.assumeTrue
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -120,10 +120,6 @@ fun setupLocalIgnore(repoRoot: Path) {
   repoRoot.resolve(".git/info/exclude").write(".shelf")
 }
 
-fun GitPlatformTest.cloneRepo(source: String, destination: String, bare: Boolean) {
-  cloneRepo(project, source, destination, bare)
-}
-
 fun cloneRepo(project: Project?, source: String, destination: String, bare: Boolean) {
   cd(source)
   // `clone -c` writes the user into the configuration of the clone, so no Git command runs in a bare clone.
@@ -150,17 +146,13 @@ fun setupDefaultUsername(project: Project?) {
   setupUsername(project, USER_NAME, USER_EMAIL)
 }
 
-fun GitPlatformTest.setupDefaultUsername() {
-  setupDefaultUsername(project)
-}
-
 fun VcsPlatformTestContext.setupDefaultUsername() {
   setupDefaultUsername(project)
 }
 
 fun setupUsername(project: Project?, name: String, email: String) {
-  assertFalse("Can not set empty user name ", name.isEmpty())
-  assertFalse("Can not set empty user email ", email.isEmpty())
+  assertFalse(name.isEmpty(), "Can not set empty user name ")
+  assertFalse(email.isEmpty(), "Can not set empty user email ")
   git(project, "config user.name '$name'")
   git(project, "config user.email '$email'")
 }
@@ -233,7 +225,7 @@ fun registerRepo(project: Project, root: Path): GitRepository {
   VirtualFileManager.getInstance().refreshAndFindFileByNioPath(root.resolve(GitUtil.DOT_GIT))
   val vcsManager = ProjectLevelVcsManager.getInstance(project) as ProjectLevelVcsManagerImpl
   vcsManager.setDirectoryMapping(file.path, GitVcs.NAME)
-  assertFalse("There are no VCS roots. Active VCSs: ${vcsManager.allActiveVcss}", vcsManager.allVcsRoots.isEmpty())
+  assertFalse(vcsManager.allVcsRoots.isEmpty(), "There are no VCS roots. Active VCSs: ${vcsManager.allActiveVcss}")
   val repository = GitUtil.getRepositoryManager(project).getRepositoryForRoot(file)
   assertThat(repository).describedAs("Couldn't find repository for root $root").isNotNull()
   cd(root)
@@ -243,11 +235,8 @@ fun registerRepo(project: Project, root: Path): GitRepository {
 
 fun assumeSupportedGitVersion(vcs: GitVcs) {
   val version = vcs.version
-  assumeTrue("Unsupported Git version: $version", version.isSupported)
+  assumeTrue(version.isSupported, "Unsupported Git version: $version")
 }
-
-fun GitPlatformTest.readAllRefs(root: VirtualFile, objectsFactory: VcsLogObjectsFactory): Set<VcsRef> =
-  readAllRefs(root, objectsFactory) { git(it) }
 
 fun VcsPlatformTestContext.readAllRefs(root: VirtualFile, objectsFactory: VcsLogObjectsFactory): Set<VcsRef> =
   readAllRefs(root, objectsFactory) { git(it) }
@@ -261,23 +250,10 @@ private fun readAllRefs(root: VirtualFile, objectsFactory: VcsLogObjectsFactory,
   return result
 }
 
-fun GitPlatformTest.makeCommit(file: String): String {
-  append(file, "some content")
-  addCommit("some message")
-  return last()
-}
-
 fun GitPlatformTestContext.makeCommit(file: String): String {
   append(file, "some content")
   addCommit("some message")
   return last()
-}
-
-fun GitPlatformTest.makeCommit(author: VcsUser, file: String): String {
-  setupUsername(project, author.name, author.email)
-  val commit = modify(file)
-  setupDefaultUsername(project)
-  return commit
 }
 
 fun GitPlatformTestContext.makeCommit(author: VcsUser, file: String): String {
@@ -290,7 +266,7 @@ fun GitPlatformTestContext.makeCommit(author: VcsUser, file: String): String {
 fun findGitLogProvider(project: Project): GitLogProvider {
   val providers = VcsLogProvider.LOG_PROVIDER_EP.getExtensionList(project)
     .filter { provider -> provider.supportedVcs == GitVcs.getKey() }
-  assertEquals("Incorrect number of GitLogProviders", 1, providers.size)
+  assertEquals(1, providers.size, "Incorrect number of GitLogProviders")
   return providers[0] as GitLogProvider
 }
 
