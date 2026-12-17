@@ -23,43 +23,6 @@ fn write_sample_jar(path: &Path, entries: &[(&str, &[u8])]) {
 }
 
 #[test]
-fn help_plugin_xml_matches_kotlin_template() {
-    let version = "263.7307.150.1";
-    let build_number = "263.7307.150";
-    let product_name = "IntelliJ IDEA";
-    let xml = help_plugin_xml(version, build_number, product_name);
-
-    let kt_path = std::env::var_os("BUILT_IN_HELP_PLUGIN_KT").map_or_else(
-        || {
-            let manifest_dir = std::env::var_os("CARGO_MANIFEST_DIR").expect("BUILT_IN_HELP_PLUGIN_KT or CARGO_MANIFEST_DIR must be set");
-            Path::new(&manifest_dir).join("../../../../platform/build-scripts/src/org/jetbrains/intellij/build/impl/BuiltInHelpPlugin.kt")
-        },
-        std::path::PathBuf::from,
-    );
-    let kt_source = fs::read_to_string(&kt_path).unwrap_or_else(|err| panic!("cannot read {}: {err}", kt_path.display()));
-    let fn_start = kt_source
-        .find("internal fun helpPluginXml(")
-        .expect("BuiltInHelpPlugin.kt must define helpPluginXml");
-    let template_start = kt_source[fn_start..]
-        .find("return \"\"\"")
-        .map(|offset| fn_start + offset + "return \"\"\"".len())
-        .expect("helpPluginXml must return a triple-quoted template");
-    let template_end = kt_source[template_start..]
-        .find("\"\"\"")
-        .map(|offset| template_start + offset)
-        .expect("helpPluginXml template must be closed");
-    let kt_rendered = kt_source[template_start..template_end]
-        .replace("$pluginName", "IntelliJ IDEA Help")
-        .replace("$pluginId", "bundled-intellij-idea-help")
-        .replace("$version", version)
-        .replace("$buildNumber", build_number)
-        .replace("$productName", product_name)
-        .replace("$productModuleDep", "com.intellij.modules.idea");
-
-    assert_eq!(xml, kt_rendered);
-}
-
-#[test]
 fn write_help_plugin_excludes_indexer_and_packs_assets_and_libs() {
     let temp = TempDir::new();
     let app_info = temp.path().join("GoLandApplicationInfo.xml");

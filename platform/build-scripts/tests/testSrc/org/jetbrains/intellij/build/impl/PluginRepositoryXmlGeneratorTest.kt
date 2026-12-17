@@ -104,7 +104,6 @@ class PluginRepositoryXmlGeneratorTest {
         <idea-plugin size="5">
           <name>Empty plugin</name>
           <id>com.example.empty-plugin</id>
-          <version>null</version>
           <idea-version since-build="251.239" until-build="251.239"/>
           <vendor>Me</vendor>
           <download-url>$expectedDownloadUrl</download-url>

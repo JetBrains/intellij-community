@@ -6,8 +6,6 @@ package org.jetbrains.intellij.build.impl.plugins
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildScripts.concurrency.TaskScope
 import com.intellij.util.xml.dom.readXmlAsModel
-import com.jetbrains.plugin.blockmap.core.BlockMap
-import com.jetbrains.plugin.blockmap.core.FileHash
 import com.jetbrains.plugin.structure.base.plugin.PluginCreationFail
 import com.jetbrains.plugin.structure.base.plugin.PluginCreationSuccess
 import com.jetbrains.plugin.structure.intellij.plugin.IdePluginManager
@@ -18,6 +16,7 @@ import org.apache.commons.compress.archivers.zip.Zip64Mode
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.JvmArchitecture
+import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
 import org.jetbrains.intellij.build.PluginBundlingRestrictions
@@ -43,18 +42,16 @@ import org.jetbrains.intellij.build.impl.handleCustomPlatformSpecificAssets
 import org.jetbrains.intellij.build.impl.nonBundledPluginsStageDir
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
 import org.jetbrains.intellij.build.impl.regularFileUnixMode
+import org.jetbrains.intellij.build.impl.runDistInstallerPrimitive
 import org.jetbrains.intellij.build.impl.validateCoScramblePluginsAreNotPublished
-import org.jetbrains.intellij.build.io.W_CREATE_NEW
+import org.jetbrains.intellij.build.impl.withDistInstallerTempDirectory
 import org.jetbrains.intellij.build.io.ZipArchiver
 import org.jetbrains.intellij.build.io.archiveDir
 import org.jetbrains.intellij.build.io.writeNewFile
 import org.jetbrains.intellij.build.io.writeNewZipWithoutIndex
-import org.jetbrains.intellij.build.io.zipWithCompression
 import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
-import tools.jackson.jr.ob.JSON
-import java.nio.ByteBuffer
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
@@ -122,7 +119,7 @@ private fun buildNonBundledPlugins(
   val isPluginArchiveEnabled = !context.isStepSkipped(BuildOptions.ARCHIVE_PLUGINS)
   val prepareCustomPluginRepository = context.productProperties.productLayout.prepareCustomPluginRepositoryForPublishedPlugins && isPluginArchiveEnabled
   val isPluginValidationEnabled = !isUpdateFromSources && !context.isStepSkipped(BuildOptions.VALIDATE_PLUGINS_TO_BE_PUBLISHED)
-  val json: Lazy<JSON> = lazy { JSON.std.without(JSON.Feature.USE_FIELDS) }
+  val distInstallerTool = lazy { NativeBinaryDownloader.getDistTool(context, "dist-installer") }
   val pluginDirs = getOsSpecificNonBundledPluginsDirs(context)
   val mappings = pluginDirs.mapNotNull { (os, arch, targetDir) ->
     if (os != null && arch != null && !context.shouldBuildDistributionForOS(os, arch)) {
@@ -220,7 +217,7 @@ private fun buildNonBundledPlugins(
           compress = compressPluginArchive,
           withBlockMap = compressPluginArchive,
           context = context,
-          json = json,
+          distInstallerTool = distInstallerTool,
         )
 
         if (isPluginValidationEnabled) {
@@ -232,22 +229,16 @@ private fun buildNonBundledPlugins(
     }
   }.flatten()
 
-  val helpPlugin = buildHelpPlugin(context.pluginBuildNumber, context)
-  if (helpPlugin != null) {
-    val helpPluginLayout = helpPlugin.first
-    val targetDir = context.nonBundledPluginsToBePublished
-    descriptorCacheContainer.forPlugin(targetDir.resolve(helpPluginLayout.directoryName)).put(PLUGIN_XML_RELATIVE_PATH, helpPlugin.second.encodeToByteArray())
-    val spec = buildHelpPlugin(
-      helpPluginLayout = helpPluginLayout,
-      pluginXml = helpPlugin.second,
-      pluginsToPublishDir = stageDir,
-      targetDir = targetDir,
-      state = state,
-      searchableOptionSetDescriptor = searchableOptionSet,
-      descriptorCacheContainer = descriptorCacheContainer,
-      context = context,
-    )
-    pluginSpecs.add(spec)
+  val helpPluginSpec = buildHelpPlugin(
+    pluginVersion = context.pluginBuildNumber,
+    targetDir = context.nonBundledPluginsToBePublished,
+    context = context,
+  )
+  if (helpPluginSpec != null) {
+    val helpDirectoryName = helpPluginSpec.pluginZip.fileName.toString().removeSuffix(".zip")
+    descriptorCacheContainer.forPlugin(context.nonBundledPluginsToBePublished.resolve(helpDirectoryName))
+      .put(PLUGIN_XML_RELATIVE_PATH, helpPluginSpec.pluginXml)
+    pluginSpecs.add(helpPluginSpec)
   }
 
   buildKeymapPluginsTask?.let {
@@ -273,18 +264,25 @@ private fun buildNonBundledPlugins(
 internal fun writeCustomPluginRepositories(pluginSpecs: Collection<PluginRepositorySpec>, context: BuildContext) {
   val list = pluginSpecs.sortedBy { it.pluginZip }
   val bundles = context.productProperties.productLayout.pluginBundlesToPublish.value
+  val tool = if (list.isNotEmpty() || bundles.isNotEmpty()) NativeBinaryDownloader.getDistTool(context, "dist-installer") else null
   if (list.isNotEmpty() || bundles.isNotEmpty()) {
     generatePluginRepositoryMetaFile(
       pluginSpecs = list,
       targetDir = context.nonBundledPlugins,
       buildNumber = context.buildNumber,
       bundleSpecs = bundles,
+      tool = tool!!,
     )
   }
 
   val pluginsToBePublished = list.filter { it.pluginZip.startsWith(context.nonBundledPluginsToBePublished) }
   if (pluginsToBePublished.isNotEmpty()) {
-    generatePluginRepositoryMetaFile(pluginSpecs = pluginsToBePublished, targetDir = context.nonBundledPluginsToBePublished, buildNumber = context.buildNumber)
+    generatePluginRepositoryMetaFile(
+      pluginSpecs = pluginsToBePublished,
+      targetDir = context.nonBundledPluginsToBePublished,
+      buildNumber = context.buildNumber,
+      tool = tool!!,
+    )
   }
 }
 
@@ -339,7 +337,7 @@ private fun archivePlugin(
   executables: List<String>,
   fileModes: Map<String, Int>,
   withBlockMap: Boolean,
-  json: Lazy<JSON>,
+  distInstallerTool: Lazy<Path>,
   context: BuildContext,
 ) {
   spanBuilder("archive plugin")
@@ -359,7 +357,7 @@ private fun archivePlugin(
     }
   if (withBlockMap) {
     spanBuilder("build plugin blockmap").setAttribute("file", target.toString()).use {
-      buildBlockMap(target, json.value)
+      buildBlockMap(target, distInstallerTool.value)
     }
   }
 }
@@ -428,25 +426,16 @@ internal fun buildKeymapPlugins(targetDir: Path, context: BuildContext): List<Pa
 }
 
 /**
- * Builds a blockmap and hash files for a plugin.
+ * Builds a blockmap and hash files for a plugin using `dist-installer blockmap`.
  */
-internal fun buildBlockMap(file: Path, json: JSON) {
-  val algorithm = "SHA-256"
-  val bytes = Files.newInputStream(file).use { input ->
-    json.asBytes(BlockMap(input, algorithm))
-  }
-
-  val fileParent = file.parent
-  val fileName = file.fileName.toString()
-  writeNewZipWithoutIndex(fileParent.resolve("$fileName.blockmap.zip"), compress = true) {
-    it.compressedData("blockmap.json", ByteBuffer.wrap(bytes))
-  }
-
-  val hashFile = fileParent.resolve("$fileName.hash.json")
-  Files.newInputStream(file).use { input ->
-    Files.newOutputStream(hashFile, *W_CREATE_NEW.toTypedArray()).use { output ->
-      json.write(FileHash(input, algorithm), output)
-    }
+internal fun buildBlockMap(file: Path, tool: Path) {
+  withDistInstallerTempDirectory { directory ->
+    runDistInstallerPrimitive(
+      tool = tool,
+      command = "blockmap",
+      arguments = listOf("--file=$file"),
+      directory = directory,
+    )
   }
 }
 
@@ -491,38 +480,4 @@ private fun validatePlugin(file: Path, span: Span, context: BuildContext) {
       identity = "${id ?: file}$problemType"
     )
   }
-}
-
-internal fun buildHelpPlugin(
-  helpPluginLayout: PluginLayout,
-  pluginXml: String,
-  pluginsToPublishDir: Path,
-  targetDir: Path,
-  state: DistributionBuilderState,
-  descriptorCacheContainer: DescriptorCacheContainer,
-  searchableOptionSetDescriptor: SearchableOptionSetDescriptor?,
-  context: BuildContext,
-): PluginRepositorySpec {
-  val directory = helpPluginLayout.directoryName
-  val destFile = targetDir.resolve("$directory.zip")
-  spanBuilder("build help plugin").setAttribute("dir", directory).use {
-    val targetDir = pluginsToPublishDir.resolve(directory)
-    buildPlugins(
-      plugins = listOf(helpPluginLayout),
-      os = null,
-      arch = null,
-      targetDir = targetDir,
-      state = state,
-      platformEntriesProvider = null,
-      searchableOptionSet = searchableOptionSetDescriptor,
-      descriptorCacheContainer = descriptorCacheContainer,
-      context = context
-    )
-    // a planned pack writes no jar into the directory, so it has nothing to archive
-    if (!context.options.planOnlyPackaging) {
-      zipWithCompression(targetFile = destFile, dirs = mapOf(targetDir to ""))
-    }
-    null
-  }
-  return PluginRepositorySpec(pluginZip = destFile, pluginXml = pluginXml.encodeToByteArray())
 }

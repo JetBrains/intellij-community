@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -56,7 +57,7 @@ fun checkClassFiles(tool: Path, ruleFiles: List<Path>, root: Path) {
       throw ClassFileCheckError("the rule file $file is not an absolute path")
     }
   }
-  withTempDirectory { directory ->
+  withDistInstallerTempDirectory { directory ->
     runCheck(tool = tool, ruleFiles = ruleFiles, root = root, directory = directory)
   }
 }
@@ -67,7 +68,7 @@ fun checkClassFiles(tool: Path, ruleFiles: List<Path>, root: Path) {
  */
 @ApiStatus.Internal
 fun checkClassFiles(tool: Path, rules: ClassFileRules, root: Path) {
-  withTempDirectory { directory ->
+  withDistInstallerTempDirectory { directory ->
     val ruleFile = directory.resolve("rules.json")
     ruleFile.writeText(Json.encodeToString(ClassFileRules.serializer(), rules))
     val checkRoot = if (root.isDirectory()) {
@@ -92,7 +93,7 @@ private fun runCheck(tool: Path, ruleFiles: List<Path>, root: Path, directory: P
  */
 @ApiStatus.Internal
 fun checkJunkFiles(tool: Path, root: Path) {
-  withTempDirectory { directory ->
+  withDistInstallerTempDirectory { directory ->
     val failure = runDistInstaller(tool = tool, command = "junk-files", arguments = listOf("--dir=$root"), directory = directory)
     if (failure != null) {
       throw IllegalStateException(failure.message)
@@ -120,14 +121,52 @@ internal class DistInstallerFailure(
 internal sealed interface DistInstallerOutcome {
   data object Passed : DistInstallerOutcome
   class Failed(val failure: DistInstallerFailure) : DistInstallerOutcome
-  data object UnsupportedJsonFormat : DistInstallerOutcome
 }
 
-/**
- * Runs one command of `dist-installer` with `--format=json` and returns its failure, or `null` when it passes.
- * Falls back to the legacy `--out` invocation while the published `distToolsBuild` lacks `--format=json`.
- */
-private fun runDistInstaller(tool: Path, command: String, arguments: List<String>, directory: Path): DistInstallerFailure? {
+internal fun runDistInstallerPrimitive(
+  tool: Path,
+  command: String,
+  arguments: List<String>,
+  directory: Path,
+) {
+  val failure = runDistInstaller(tool = tool, command = command, arguments = arguments, directory = directory)
+  if (failure != null) {
+    throw IllegalStateException(failure.message)
+  }
+}
+
+internal fun <T> runDistInstallerJson(
+  tool: Path,
+  command: String,
+  arguments: List<String>,
+  directory: Path,
+  serializer: KSerializer<T>,
+): T {
+  val result = executeDistInstaller(tool = tool, command = command, arguments = arguments, directory = directory)
+  val outcome = parseDistInstallerOutcome(
+    command = command,
+    exitCode = result.exitCode,
+    stdout = result.stdout,
+    stderr = result.stderr,
+  )
+  when (outcome) {
+    DistInstallerOutcome.Passed -> return reportJson.decodeFromString(serializer, result.stdout.trim())
+    is DistInstallerOutcome.Failed -> throw IllegalStateException(outcome.failure.message)
+  }
+}
+
+private class DistInstallerProcessResult(
+  val exitCode: Int,
+  val stdout: String,
+  val stderr: String,
+)
+
+private fun executeDistInstaller(
+  tool: Path,
+  command: String,
+  arguments: List<String>,
+  directory: Path,
+): DistInstallerProcessResult {
   val stdoutFile = directory.resolve("stdout.txt")
   val stderrFile = directory.resolve("stderr.txt")
   val commandLine = listOf(tool.toString(), command) + arguments + "--format=json"
@@ -137,18 +176,34 @@ private fun runDistInstaller(tool: Path, command: String, arguments: List<String
     .start()
   if (!process.waitFor(30, TimeUnit.MINUTES)) {
     process.destroyForcibly()
-    return DistInstallerFailure("dist-installer $command did not finish in 30 minutes: $commandLine")
+    throw IllegalStateException("dist-installer $command did not finish in 30 minutes: $commandLine")
   }
-  val outcome = parseDistInstallerOutcome(
-    command = command,
+  return DistInstallerProcessResult(
     exitCode = process.exitValue(),
     stdout = stdoutFile.readText(),
     stderr = stderrFile.readText(),
   )
+}
+
+/**
+ * Runs one command of `dist-installer` with `--format=json` and returns its failure, or `null` when it passes.
+ */
+private fun runDistInstaller(tool: Path, command: String, arguments: List<String>, directory: Path): DistInstallerFailure? {
+  val result = try {
+    executeDistInstaller(tool = tool, command = command, arguments = arguments, directory = directory)
+  }
+  catch (e: IllegalStateException) {
+    return DistInstallerFailure(e.message ?: "dist-installer $command failed")
+  }
+  val outcome = parseDistInstallerOutcome(
+    command = command,
+    exitCode = result.exitCode,
+    stdout = result.stdout,
+    stderr = result.stderr,
+  )
   return when (outcome) {
     DistInstallerOutcome.Passed -> null
     is DistInstallerOutcome.Failed -> outcome.failure
-    DistInstallerOutcome.UnsupportedJsonFormat -> runLegacyDistInstaller(tool = tool, command = command, arguments = arguments, directory = directory)
   }
 }
 
@@ -177,9 +232,6 @@ internal fun parseDistInstallerOutcome(
       val message = report.error ?: trimmedStderr.ifEmpty { "dist-installer $command exited with code $exitCode" }
       DistInstallerOutcome.Failed(DistInstallerFailure(message = message, problems = report.problems))
     }
-  }
-  if (exitCode != 0 && isLegacyDistInstallerError(trimmedStderr)) {
-    return DistInstallerOutcome.UnsupportedJsonFormat
   }
   return if (exitCode == 0) {
     DistInstallerOutcome.Passed
@@ -212,38 +264,11 @@ private fun formatMalformedJsonFailure(
   return DistInstallerFailure(message = message)
 }
 
-private fun isLegacyDistInstallerError(stderr: String): Boolean {
-  return stderr.contains("--out is required") || stderr.contains("unknown option: --format")
-}
-
-private fun runLegacyDistInstaller(tool: Path, command: String, arguments: List<String>, directory: Path): DistInstallerFailure? {
-  val output = directory.resolve("legacy-output.txt")
-  val commandLine = listOf(tool.toString(), command) + arguments + "--out=${directory.resolve("passed")}"
-  val process = ProcessBuilder(commandLine)
-    .redirectErrorStream(true)
-    .redirectOutput(output.toFile())
-    .start()
-  if (!process.waitFor(30, TimeUnit.MINUTES)) {
-    process.destroyForcibly()
-    return DistInstallerFailure("dist-installer $command did not finish in 30 minutes: $commandLine")
-  }
-  return if (process.exitValue() == 0) null else parseLegacyDistInstallerFailure(output.readText())
-}
-
-/** Temporary parser for text output of a legacy `dist-installer` binary that lacks `--format=json`. */
-internal fun parseLegacyDistInstallerFailure(output: String): DistInstallerFailure {
-  val message = output.trim()
-  val lines = message.lines()
-  val header = lines.indexOfFirst { it.contains(" problems in the class files under ") }
-  val problems = if (header < 0) emptyList() else lines.drop(header + 1).filter { it.isNotBlank() }
-  return DistInstallerFailure(message = message, problems = problems)
-}
-
 @OptIn(ExperimentalPathApi::class)
-private inline fun withTempDirectory(task: (Path) -> Unit) {
+internal inline fun <T> withDistInstallerTempDirectory(task: (Path) -> T): T {
   val directory = Files.createTempDirectory("dist-installer")
   try {
-    task(directory)
+    return task(directory)
   }
   finally {
     directory.deleteRecursively()

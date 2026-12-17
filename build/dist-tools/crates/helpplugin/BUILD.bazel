@@ -2,10 +2,4 @@ load("//build/dist-tools:defs.bzl", "dist_rust_crate")
 
 dist_rust_crate(
     name = "helpplugin",
-    test_data = [
-        "//platform/build-scripts:src/org/jetbrains/intellij/build/impl/BuiltInHelpPlugin.kt",
-    ],
-    test_env = {
-        "BUILT_IN_HELP_PLUGIN_KT": "$(rootpath //platform/build-scripts:src/org/jetbrains/intellij/build/impl/BuiltInHelpPlugin.kt)",
-    },
 )

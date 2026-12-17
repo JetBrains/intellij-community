@@ -3,15 +3,19 @@ package org.jetbrains.intellij.build
 
 import com.intellij.openapi.util.JDOMUtil
 import org.jetbrains.intellij.build.impl.PLATFORM_FIXED_JAR_MODULES
-import org.jetbrains.intellij.build.impl.helpPluginXml
+import org.jetbrains.intellij.build.impl.runHelpPluginTool
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.writeText
 
 class BuiltInHelpPluginTest {
   @Test
-  fun `help plugin requires the platform build that supplies its extension`() {
-    val descriptor = JDOMUtil.load(helpPluginXml("263.7307.150.1", "263.7307.150", "IntelliJ IDEA"))
+  fun `help plugin requires the platform build that supplies its extension`(@TempDir tmpDir: Path) {
+    val descriptor = JDOMUtil.load(renderHelpPluginXml(tmpDir, "263.7307.150.1", "263.7307.150", "IntelliJ IDEA"))
     assertEquals("263.7307.150", descriptor.getChild("idea-version").getAttributeValue("since-build"))
     val extensions = descriptor.getChild("extensions")
     assertNull(extensions.getChild("applicationService"))
@@ -21,14 +25,33 @@ class BuiltInHelpPluginTest {
   }
 
   @Test
-  fun `help descriptor declares dependencies outside the bootstrap jars`() {
+  fun `help descriptor declares dependencies outside the bootstrap jars`(@TempDir tmpDir: Path) {
     val module = JDOMUtil.load(BuildPaths.COMMUNITY_ROOT.communityRoot.resolve("plugins/built-in-help/intellij.builtInHelp.iml"))
     val bootstrapModules = PLATFORM_FIXED_JAR_MODULES.values.flatten().toSet()
     val dependencies = module.getChildren("component").flatMap { it.getChildren("orderEntry") }
       .filter { it.getAttributeValue("type") == "module" && it.getAttributeValue("scope") !in setOf("TEST", "PROVIDED") }
       .map { it.getAttributeValue("module-name") }.toSet() - bootstrapModules
-    val descriptor = JDOMUtil.load(helpPluginXml("263.7307.150.1", "263.7307.150", "IntelliJ IDEA"))
+    val descriptor = JDOMUtil.load(renderHelpPluginXml(tmpDir, "263.7307.150.1", "263.7307.150", "IntelliJ IDEA"))
     val declared = descriptor.getChild("dependencies").getChildren("module").map { it.getAttributeValue("name") }.toSet()
     assertEquals(dependencies, declared)
+  }
+
+  private fun renderHelpPluginXml(tmpDir: Path, version: String, buildNumber: String, productName: String): String {
+    val mainClasses = Files.createDirectories(tmpDir.resolve("main"))
+    mainClasses.resolve("Marker.class").writeText("x")
+    val topicsDir = Files.createDirectories(tmpDir.resolve("topics"))
+    topicsDir.resolve("app.js").writeText("console.log('help');")
+    val searchDir = Files.createDirectories(tmpDir.resolve("search"))
+    searchDir.resolve("rlist").writeText("_0.cfe\n")
+    return runHelpPluginTool(
+      tool = NativeBinaryDownloader.getDistTool("dist-installer"),
+      productName = productName,
+      buildNumber = buildNumber,
+      pluginVersion = version,
+      mainJar = mainClasses,
+      topicsDir = topicsDir,
+      searchDir = searchDir,
+      out = tmpDir.resolve("IntelliJIDEAHelp.zip"),
+    ).pluginXml
   }
 }
