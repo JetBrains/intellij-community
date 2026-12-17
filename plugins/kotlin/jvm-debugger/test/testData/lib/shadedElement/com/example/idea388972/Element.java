@@ -9,6 +9,8 @@ import com.example.idea388972.shaded.Reference;
  * descriptor ()Lcom/example/idea388972/shaded/Reference; that does not exist on the unshaded runtime object.
  */
 public class Element {
+    public Reference ref = new Reference();
+
     public Reference getReference() {
         return new Reference();
     }

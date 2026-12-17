@@ -21,6 +21,10 @@ fun main() {
     // EXPRESSION: callWith { el.reference }
     // RESULT: instance of com.example.idea388972.real.Reference(id=ID): Lcom/example/idea388972/real/Reference;
 
+    // a field read on the compiled path: the mapping comes from the live field, not from a method:
+    // EXPRESSION: callWith { el.ref }
+    // RESULT: instance of com.example.idea388972.real.Reference(id=ID): Lcom/example/idea388972/real/Reference;
+
     //Breakpoint!
     println(el)
 }
