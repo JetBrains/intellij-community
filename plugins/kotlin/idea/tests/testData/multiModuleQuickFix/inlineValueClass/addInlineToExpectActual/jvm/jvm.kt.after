@@ -1,0 +1,3 @@
+// "Add 'inline' modifier" "true"
+// LANGUAGE_VERSION: 2.5
+actual inline value class Color(val rgb: Int)

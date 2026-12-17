@@ -1380,6 +1380,12 @@ abstract class HighLevelQuickFixMultiModuleTestGenerated {
     @TestMetadata("../../../idea/tests/testData/multiModuleQuickFix/inlineValueClass")
     class InlineValueClass : AbstractHighLevelQuickFixMultiModuleTest() {
         @Test
+        @TestMetadata("addInlineToExpectActual")
+        fun testAddInlineToExpectActual() {
+            runTest("../../../idea/tests/testData/multiModuleQuickFix/inlineValueClass/addInlineToExpectActual/")
+        }
+
+        @Test
         @TestMetadata("jvmInlineToInlineCommonWithJvm")
         fun testJvmInlineToInlineCommonWithJvm() {
             runTest("../../../idea/tests/testData/multiModuleQuickFix/inlineValueClass/jvmInlineToInlineCommonWithJvm/")

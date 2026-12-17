@@ -96,6 +96,6 @@ class ImplicitInlineValueClassMigrationInspection :
         KotlinBundle.message("inspection.implicit.inline.value.class.migration.problem.description"),
         if (onTheFly) ProblemHighlightType.INFORMATION else ProblemHighlightType.GENERIC_ERROR_OR_WARNING,
         onTheFly,
-        LocalQuickFix.from(AddInlineModifierToValueClassFix(element, replaceJvmInline))!!,
+        LocalQuickFix.from(AddInlineModifierToValueClassFix.create(element, replaceJvmInline))!!,
     )
 }

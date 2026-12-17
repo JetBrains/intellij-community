@@ -25,6 +25,6 @@ internal object AddInlineModifierToValueClassFixFactories {
 
     private fun createFixes(element: KtElement): List<AddInlineModifierToValueClassFix> {
         val klass = element as? KtClass ?: return emptyList()
-        return listOf(AddInlineModifierToValueClassFix(klass, replaceJvmInline = false))
+        return listOf(AddInlineModifierToValueClassFix.create(klass, replaceJvmInline = false))
     }
 }
