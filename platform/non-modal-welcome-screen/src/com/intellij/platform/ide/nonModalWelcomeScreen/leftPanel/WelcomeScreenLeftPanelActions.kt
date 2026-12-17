@@ -23,6 +23,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.wm.impl.welcomeScreen.WelcomeScreenActionsUtil
 import com.intellij.openapi.wm.impl.welcomeScreen.createToolWindowWelcomeScreenVerticalToolbar
+import com.intellij.platform.ide.diagnostic.startUpPerformanceReporter.FUSProjectHotStartUpMeasurer
 import com.intellij.platform.ide.diagnostic.startUpPerformanceReporter.recordStartupSpan
 import com.intellij.platform.ide.nonModalWelcomeScreen.WelcomeScreenPaintTracker
 import com.intellij.psi.PsiDirectory
@@ -49,9 +50,9 @@ class WelcomeScreenLeftPanelActions(val project: Project) {
    * Then the first toolbar update on show uses the synchronous fast track, and the first paint shows the actions.
    * Otherwise, a coroutine in [scope] awaits [ActionManager], fills the group, and updates the toolbar.
    *
-   * The panel calls [onActionsPainted] once, on the first paint that shows the actions.
+   * The first paint that shows the actions reports the non-modal welcome screen as shown to the startup statistics.
    */
-  fun createButtonsComponent(scope: CoroutineScope, onActionsPainted: () -> Unit = {}): JComponent {
+  fun createButtonsComponent(scope: CoroutineScope): JComponent {
     val group = DefaultActionGroup()
     val actionManager = ApplicationManager.getApplication().serviceIfCreated<ActionManager>()
     if (actionManager != null) {
@@ -87,7 +88,7 @@ class WelcomeScreenLeftPanelActions(val project: Project) {
       }
     }
 
-    return WelcomeScreenLeftToolbarPanel(toolbar, WelcomeScreenPaintTracker.getInstance(project), onActionsPainted) { sink ->
+    return WelcomeScreenLeftToolbarPanel(toolbar, WelcomeScreenPaintTracker.getInstance(project), project) { sink ->
       if (project.isDisposed) return@WelcomeScreenLeftToolbarPanel
       sink[WelcomeScreenActionsUtil.NON_MODAL_WELCOME_SCREEN] = true
       sink[CommonDataKeys.PROJECT] = project
@@ -157,12 +158,13 @@ private class WelcomeScreenOpenAction(openFile: AnAction, private val welcomeOpe
 
 /**
  * Holds the toolbar of the left panel and gives its data.
- * The first paint that shows the actions calls [WelcomeScreenPaintTracker.leftPainted] and then [onActionsPainted].
+ * The first paint that shows the actions calls [WelcomeScreenPaintTracker.leftPainted]
+ * and then [FUSProjectHotStartUpMeasurer.reportNonModalWelcomeScreenShown].
  */
 private class WelcomeScreenLeftToolbarPanel(
   private val toolbar: ActionToolbar,
   private val paintTracker: WelcomeScreenPaintTracker,
-  private val onActionsPainted: () -> Unit,
+  private val project: Project,
   private val dataProvider: UiDataProvider,
 ) : JPanel(BorderLayout()), UiDataProvider {
   private var isActionsPainted = false
@@ -181,7 +183,7 @@ private class WelcomeScreenLeftToolbarPanel(
     if (!isActionsPainted && toolbar.hasVisibleActions()) {
       isActionsPainted = true
       paintTracker.leftPainted()
-      onActionsPainted()
+      FUSProjectHotStartUpMeasurer.reportNonModalWelcomeScreenShown(project)
     }
   }
 }

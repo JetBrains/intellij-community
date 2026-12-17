@@ -16,7 +16,6 @@ import com.intellij.openapi.wm.impl.welcomeScreen.recentProjects.RecentProjectFi
 import com.intellij.openapi.wm.impl.welcomeScreen.recentProjects.RecentProjectPanelComponentFactory
 import com.intellij.openapi.wm.impl.welcomeScreen.recentProjects.createPreloadedRecentProjectsWithoutCurrentCollector
 import com.intellij.platform.diagnostic.telemetry.helpers.use
-import com.intellij.platform.ide.diagnostic.startUpPerformanceReporter.FUSProjectHotStartUpMeasurer
 import com.intellij.platform.ide.nonModalWelcomeScreen.DefaultFileDragAndDropHandler
 import com.intellij.platform.ide.nonModalWelcomeScreen.NonModalWelcomeScreenBundle
 import com.intellij.platform.ide.nonModalWelcomeScreen.isNonModalWelcomeScreenEnabled
@@ -38,8 +37,6 @@ import com.intellij.ui.dsl.gridLayout.UnscaledGapsY
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import java.awt.BorderLayout
 import javax.swing.BoxLayout
@@ -113,8 +110,7 @@ class WelcomeScreenLeftPanel(private val project: Project, private val scope: Co
       layout = BoxLayout(this, BoxLayout.Y_AXIS)
       border = JBUI.Borders.empty()
     }
-    val actionsComponent = WelcomeScreenLeftPanelActions(project).createButtonsComponent(scope, createShownReporter())
-    topPanel.add(actionsComponent)
+    topPanel.add(WelcomeScreenLeftPanelActions(project).createButtonsComponent(scope))
     topPanel.add(separator { customize(UnscaledGapsY(top = 17)) })
     topPanel.add(searchPanel(projectFilteringTree))
     topPanel.add(separator())
@@ -126,20 +122,6 @@ class WelcomeScreenLeftPanel(private val project: Project, private val scope: Co
     updatePanelColors(mainPanel)
 
     return mainPanel
-  }
-
-  /**
-   * Returns the callback for the first paint of the left toolbar with its actions.
-   * The callback reports the non-modal welcome screen as shown in the captured start-up context.
-   * Without a start-up context, the callback does nothing.
-   */
-  private fun createShownReporter(): () -> Unit {
-    val startUpContextElementToPass = FUSProjectHotStartUpMeasurer.getStartUpContextElementToPass() ?: return {}
-    return {
-      scope.launch(Dispatchers.IO + startUpContextElementToPass) {
-        FUSProjectHotStartUpMeasurer.reportNonModalWelcomeScreenShown()
-      }
-    }
   }
 
   override fun getComponentToFocus(): JComponent? {

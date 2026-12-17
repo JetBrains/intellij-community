@@ -265,8 +265,13 @@ object FUSProjectHotStartUpMeasurer {
     WelcomeScreenCollector.modalWelcomeScreenBecameVisible()
   }
 
-  fun reportNonModalWelcomeScreenShown() {
-    withRequiredProjectMarker { projectId ->
+  /**
+   * Reports the non-modal welcome screen of [project] as shown, see [bindProjectMarker].
+   * The left panel of the split project view is built outside the startup coroutine, so the marker comes from the project.
+   * A [project] without a bound marker is not the project of the measured startup, and the call does nothing.
+   */
+  fun reportNonModalWelcomeScreenShown(project: Project) {
+    withBoundProjectMarker(project) { projectId ->
       WelcomeScreenCollector.nonModalWelcomeScreenBecameVisible(projectId)
     }
   }
