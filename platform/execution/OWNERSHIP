@@ -1,0 +1,4 @@
+owner 'IJPL DevEnv'
+
+/src/com/intellij/execution/runToolbar/**
+owner 'Rider'

@@ -1,0 +1,9 @@
+owner 'IJPL DevEnv'
+
+# review-class: ijpl-tests
+/test/**
+owner 'IJPL DevEnv'
+
+# Backported from 'master' branch, community/platform/testFramework/junit5/eel/src/params/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
+/test/params/impl/providers/providers.kt
+owner 'IJPL Unit Tests'
