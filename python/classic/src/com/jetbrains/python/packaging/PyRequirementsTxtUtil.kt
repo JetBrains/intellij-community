@@ -149,7 +149,7 @@ internal suspend fun syncWithImports(pyProject: PyProject) {
     if (!proceed) return
   }
 
-  val requirementsFile = PyPackageUtil.findRequirementsTxt(pyProject) ?: edtWriteAction {
+  val requirementsFile = readAction { PyPackageUtil.findRequirementsTxt(pyProject) } ?: edtWriteAction {
     PythonRequirementTxtSdkUtils.createRequirementsTxtPath(pyProject, interpreter)
   }
 
@@ -168,15 +168,27 @@ internal suspend fun syncWithImports(pyProject: PyProject) {
     prepareRequirementsText(module, interpreter, settings)
   }
 
-  writeCommandAction(project, PyBundle.message("python.requirements.action.name")) {
+  val written = writeCommandAction(project, PyBundle.message("python.requirements.action.name")) {
     val documentManager = FileDocumentManager.getInstance()
-    documentManager.getDocument(requirementsFile)!!.setText(matchResult.currentFileOutput.joinToString("\n"))
+    val document = requirementsFile.takeIf { it.isValid }?.let(documentManager::getDocument) ?: return@writeCommandAction false
+    document.setText(matchResult.currentFileOutput.joinToString("\n"))
     matchResult.baseFilesOutput.forEach { (file, content) ->
-      documentManager.getDocument(file)!!.setText(content.joinToString("\n"))
+      file.takeIf { it.isValid }?.let(documentManager::getDocument)?.setText(content.joinToString("\n"))
     }
+    true
+  }
+  if (!written) {
+    showNotification(
+      notificationGroup = notificationGroup,
+      type = NotificationType.WARNING,
+      text = PyBundle.message("python.requirements.error.create.requirements.file"),
+      project = project,
+      displayId = CREATE_REQUIREMENTS_FILE_FAILED
+    )
+    return
   }
   withContext(Dispatchers.EDT) {
-    PsiManager.getInstance(project).findFile(requirementsFile)?.navigate(true)
+    requirementsFile.takeIf { it.isValid }?.let { PsiManager.getInstance(project).findFile(it) }?.navigate(true)
   }
 
   if (matchResult.unhandledLines.isNotEmpty()) {

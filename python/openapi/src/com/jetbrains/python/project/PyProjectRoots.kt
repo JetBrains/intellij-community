@@ -18,27 +18,31 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * The content roots of this project that exist. [PyProject.baseDir] is the path of one of them when the project is read,
  * and it does not follow a later change. Empty for a project whose module is gone.
+ *
+ * Each root is valid during the read action of the caller. The module can still name a root whose directory is gone,
+ * and a call on such a file throws, so this list leaves it out. The other roots of this file do the same.
  */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)
-val PyProject.contentRoots: List<VirtualFile> get() = rootManager()?.contentRoots?.toList().orEmpty()
+val PyProject.contentRoots: List<VirtualFile> get() = rootManager()?.contentRoots.validOnly()
 
-/** The source roots of this project, the test source roots too when [includingTests] is set. */
+/** The source roots of this project that exist, the test source roots too when [includingTests] is set. */
 @ApiStatus.Internal
 @RequiresReadLock(generateAssertion = false)
 fun PyProject.sourceRoots(includingTests: Boolean = true): List<VirtualFile> =
-  rootManager()?.getSourceRoots(includingTests)?.toList().orEmpty()
+  rootManager()?.getSourceRoots(includingTests).validOnly()
 
-/** The test source roots and the test resource roots of this project. */
+/** The test source roots and the test resource roots of this project that exist. */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)
 val PyProject.testSourceRoots: List<VirtualFile>
-  get() = rootManager()?.contentEntries.orEmpty().flatMap { it.sourceFolders.asList() }.filter { it.isTestSource }.mapNotNull { it.file }
+  get() = rootManager()?.contentEntries.orEmpty().flatMap { it.sourceFolders.asList() }.filter { it.isTestSource }
+    .mapNotNull { folder -> folder.file?.takeIf { it.isValid } }
 
-/** The excluded roots of this project. */
+/** The excluded roots of this project that exist. */
 @get:ApiStatus.Internal
 @get:RequiresReadLock(generateAssertion = false)
-val PyProject.excludeRoots: List<VirtualFile> get() = rootManager()?.excludeRoots?.toList().orEmpty()
+val PyProject.excludeRoots: List<VirtualFile> get() = rootManager()?.excludeRoots.validOnly()
 
 /** The source roots and then the content roots of this project, each root once. */
 @get:ApiStatus.Internal
@@ -76,6 +80,9 @@ val PyProject.allDependencies: List<PyProject>
     }
     return found.values.toList()
   }
+
+/** The valid files of these roots, see [contentRoots]. */
+private fun Array<VirtualFile>?.validOnly(): List<VirtualFile> = this?.filter { it.isValid }.orEmpty()
 
 /** The root manager of the module of this project, or `null` when the module is gone. */
 private fun PyProject.rootManager(): ModuleRootManager? = residesOnModule.takeUnless { it.isDisposed }?.let(ModuleRootManager::getInstance)
