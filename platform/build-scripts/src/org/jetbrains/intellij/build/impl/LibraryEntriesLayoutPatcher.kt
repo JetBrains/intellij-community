@@ -2,6 +2,7 @@ package org.jetbrains.intellij.build.impl
 
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
+import org.jetbrains.intellij.build.isMacNativeCandidate
 import java.nio.ByteBuffer
 import java.nio.file.Files
 
@@ -9,7 +10,7 @@ import java.nio.file.Files
  * Copies the entries under [prefix] of the module library [libraryName] into the output of [targetModuleName].
  *
  * The copied entries skip the native handling of a library jar, so the patcher signs a macOS native itself,
- * as [NativeFileHandlerImpl.sign] does for a library jar.
+ * as [NativeFileHandlerImpl] does for a library jar.
  */
 @ApiStatus.Internal
 class LibraryEntriesLayoutPatcher(
@@ -25,17 +26,34 @@ class LibraryEntriesLayoutPatcher(
     }
 
     val nativeFileHandler = NativeFileHandlerImpl(context)
+    var overlayLoaded = false
+    var signedOverlay: Map<String, ByteArray>? = null
     consumeDataByPrefix(jars[0], prefix) { name, data ->
-      val signed = if (nativeFileHandler.isNative(name)) nativeFileHandler.sign(name) { ByteBuffer.wrap(data) } else null
-      val content = if (signed == null) {
+      val content = if (!nativeFileHandler.isNative(name)) {
         data
       }
       else {
-        try {
-          Files.readAllBytes(signed)
+        if (!overlayLoaded && isMacNativeCandidate(name)) {
+          overlayLoaded = true
+          signedOverlay = nativeFileHandler.signLibraryEntries(jars[0])
         }
-        finally {
-          Files.delete(signed)
+        val overlay = signedOverlay
+        if (overlay != null) {
+          overlay[name] ?: data
+        }
+        else {
+          val signed = nativeFileHandler.sign(name) { ByteBuffer.wrap(data) }
+          if (signed == null) {
+            data
+          }
+          else {
+            try {
+              Files.readAllBytes(signed)
+            }
+            finally {
+              Files.delete(signed)
+            }
+          }
         }
       }
       patcher.patchModuleOutput(moduleName = targetModuleName, path = name, content = content)

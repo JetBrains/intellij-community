@@ -168,6 +168,63 @@ class DistInstallerChecksTest {
     )
   }
 
+  @Test
+  fun `sign native jar wrappers pass expected arguments to dist-installer`(@TempDir tempDir: Path) {
+    assumeTrue(File.separatorChar == '/')
+    val argsLog = tempDir.resolve("args.txt")
+    val tool = writeFakeDistInstaller(
+      file = tempDir.resolve("fake-sign.sh"),
+      argsLog = argsLog,
+      stdout = """{"ok":true,"command":"sign-native-jar","output":"out.jar","signedFiles":[]}""",
+      exitCode = 0,
+    )
+    val archive = tempDir.resolve("lib.jar")
+    val overlay = tempDir.resolve("overlay.zip")
+    val client = tempDir.resolve("codesign-client")
+    val options = tempDir.resolve("sign-options")
+    val credentials = tempDir.resolve("credentials")
+
+    signNativeArchiveWithDistInstaller(
+      tool = tool,
+      archive = archive,
+      signClient = client,
+      signOptions = options,
+      signCredentials = credentials,
+      allowUnsigned = true,
+    )
+    assertThat(argsLog.readLines()).containsExactly(
+      "sign-native-jar",
+      "--library=$archive",
+      "--out=$archive",
+      "--sign-client=$client",
+      "--sign-options=$options",
+      "--sign-credentials=$credentials",
+      "--kinds=mac",
+      "--allow-unsigned",
+      "--format=json",
+    )
+
+    signNativeLibraryOverlayWithDistInstaller(
+      tool = tool,
+      library = archive,
+      overlay = overlay,
+      signClient = client,
+      signOptions = options,
+      signCredentials = credentials,
+      allowUnsigned = false,
+    )
+    assertThat(argsLog.readLines()).containsExactly(
+      "sign-native-jar",
+      "--library=$archive",
+      "--overlay=$overlay",
+      "--sign-client=$client",
+      "--sign-options=$options",
+      "--sign-credentials=$credentials",
+      "--kinds=mac",
+      "--format=json",
+    )
+  }
+
   private fun writeFakeDistInstaller(file: Path, argsLog: Path, stdout: String, exitCode: Int): Path {
     file.writeText(
       """

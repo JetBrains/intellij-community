@@ -115,6 +115,64 @@ fun checkNativeSignatures(tool: Path, root: Path) {
   }
 }
 
+/**
+ * Signs unsigned macOS binaries inside [archive] in place with `dist-installer sign-native-jar --kinds=mac`.
+ */
+@ApiStatus.Internal
+fun signNativeArchiveWithDistInstaller(
+  tool: Path,
+  archive: Path,
+  signClient: Path,
+  signOptions: Path,
+  signCredentials: Path,
+  allowUnsigned: Boolean,
+) {
+  withDistInstallerTempDirectory { directory ->
+    val arguments = buildList {
+      add("--library=$archive")
+      add("--out=$archive")
+      add("--sign-client=$signClient")
+      add("--sign-options=$signOptions")
+      add("--sign-credentials=$signCredentials")
+      add("--kinds=mac")
+      if (allowUnsigned) {
+        add("--allow-unsigned")
+      }
+    }
+    runDistInstallerPrimitive(tool = tool, command = "sign-native-jar", arguments = arguments, directory = directory)
+  }
+}
+
+/**
+ * Signs unsigned macOS binaries inside [library] and writes the signed entries to [overlay]
+ * with `dist-installer sign-native-jar --kinds=mac`.
+ */
+@ApiStatus.Internal
+fun signNativeLibraryOverlayWithDistInstaller(
+  tool: Path,
+  library: Path,
+  overlay: Path,
+  signClient: Path,
+  signOptions: Path,
+  signCredentials: Path,
+  allowUnsigned: Boolean,
+) {
+  withDistInstallerTempDirectory { directory ->
+    val arguments = buildList {
+      add("--library=$library")
+      add("--overlay=$overlay")
+      add("--sign-client=$signClient")
+      add("--sign-options=$signOptions")
+      add("--sign-credentials=$signCredentials")
+      add("--kinds=mac")
+      if (allowUnsigned) {
+        add("--allow-unsigned")
+      }
+    }
+    runDistInstallerPrimitive(tool = tool, command = "sign-native-jar", arguments = arguments, directory = directory)
+  }
+}
+
 private val reportJson = Json {
   ignoreUnknownKeys = true
 }

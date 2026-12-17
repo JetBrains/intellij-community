@@ -38,6 +38,12 @@ internal interface NativeFileHandler {
 
   fun isNative(name: String): Boolean
 
+  /**
+   * Signs all unsigned macOS native entries of [sourceFile] in one batch and returns a map of entry name to signed bytes,
+   * or `null` when this handler falls back to per-entry [sign].
+   */
+  fun signLibraryEntries(sourceFile: Path): Map<String, ByteArray>? = null
+
   fun sign(name: String, dataSupplier: () -> ByteBuffer): Path?
 }
 
@@ -231,6 +237,9 @@ private fun handleZipSource(
     }
   }
 
+  var overlayLoaded = false
+  var signedOverlay: Map<String, ByteArray>? = null
+
   readZipFile(sourceFile) { name, dataSupplier ->
     if (name == listOfEntitiesFileName) {
       filesToMerge.add(Charsets.UTF_8.decode(dataSupplier()))
@@ -264,15 +273,26 @@ private fun handleZipSource(
       else {
         packageIndexBuilder?.addFile(name)
 
-        // sign it
-        val file = nativeFileHandler.sign(name, dataSupplier)
-        if (file == null) {
-          val data = dataSupplier()
-          writeZipData(data)
+        if (!overlayLoaded && isMacNativeCandidate(name)) {
+          overlayLoaded = true
+          signedOverlay = nativeFileHandler.signLibraryEntries(sourceFile)
+        }
+        val overlay = signedOverlay
+        if (overlay != null) {
+          val signedBytes = overlay[name]
+          writeZipData(if (signedBytes != null) ByteBuffer.wrap(signedBytes) else dataSupplier())
         }
         else {
-          zipCreator.file(name, file)
-          Files.delete(file)
+          // sign it
+          val file = nativeFileHandler.sign(name, dataSupplier)
+          if (file == null) {
+            val data = dataSupplier()
+            writeZipData(data)
+          }
+          else {
+            zipCreator.file(name, file)
+            Files.delete(file)
+          }
         }
       }
     }
@@ -282,6 +302,14 @@ private fun handleZipSource(
     }
     ZipEntryProcessorResult.CONTINUE
   }
+}
+
+internal fun isMacNativeCandidate(name: String): Boolean {
+  return !name.endsWith(".dll") &&
+         !name.endsWith(".exe") &&
+         !name.contains("/linux/") &&
+         !name.contains("/linux-") &&
+         !name.contains("icudtl.dat")
 }
 
 /**

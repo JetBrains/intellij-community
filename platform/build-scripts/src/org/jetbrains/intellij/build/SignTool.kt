@@ -30,6 +30,18 @@ interface SignTool {
   fun getPresignedLibraryFile(path: String, libName: String, libVersion: String, context: BuildContext): Path?
 
   fun commandLineClient(context: BuildContext, os: OsFamily, arch: JvmArchitecture): Path?
+
+  /**
+   * Signs unsigned macOS native binaries inside [archive] in place.
+   * Returns `true` when this tool handled the archive, or `false` to fall back to [signFiles].
+   */
+  fun signNativeArchive(archive: Path, context: BuildContext): Boolean = false
+
+  /**
+   * Signs unsigned macOS native binaries inside [library] and writes signed entries to [overlay].
+   * Returns `true` when this tool handled the library, or `false` to fall back to [signFiles].
+   */
+  fun signNativeLibraryOverlay(library: Path, overlay: Path, context: BuildContext): Boolean = false
 }
 
 enum class SignNativeFileMode {

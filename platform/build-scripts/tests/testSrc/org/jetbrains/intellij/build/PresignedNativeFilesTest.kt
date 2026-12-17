@@ -129,6 +129,42 @@ class PresignedNativeFilesTest {
     buildJar(tempDir.resolve("filtered/agent.jar"), filtered)
     checkModuleManifests(sources = filtered, targetFile = tempDir.resolve("filtered-plan/agent.jar"), jarName = "agent.jar")
   }
+
+  @Test
+  fun `batch overlay signs library native entries once without per-entry sign calls`(@TempDir tempDir: Path) {
+    val library = writeZip(
+      tempDir.resolve("native-lib-1.0.jar"),
+      "native/mac/liba.dylib",
+      "native/mac/libb.dylib",
+      "native/win/a.dll",
+    )
+    var overlayCalls = 0
+    var perEntrySignCalls = 0
+    val handler = object : NativeFileHandler {
+      override val sourceToNativeFiles = HashMap<ZipSource, List<String>>()
+
+      override fun isNative(name: String): Boolean = isNativeDistributionEntry(name)
+
+      override fun signLibraryEntries(sourceFile: Path): Map<String, ByteArray> {
+        overlayCalls++
+        return mapOf("native/mac/liba.dylib" to "signed-a".toByteArray())
+      }
+
+      override fun sign(name: String, dataSupplier: () -> ByteBuffer): Path? {
+        perEntrySignCalls++
+        return null
+      }
+    }
+    val outJar = tempDir.resolve("out.jar")
+    buildJar(targetFile = outJar, sources = listOf(zip(library)), nativeFileHandler = handler)
+
+    assertThat(overlayCalls).isEqualTo(1)
+    assertThat(perEntrySignCalls).isEqualTo(0)
+    java.util.zip.ZipFile(outJar.toFile()).use { zf ->
+      assertThat(zf.getInputStream(zf.getEntry("native/mac/liba.dylib")).readAllBytes()).isEqualTo("signed-a".toByteArray())
+      assertThat(zf.getInputStream(zf.getEntry("native/mac/libb.dylib")).readAllBytes()).isEqualTo("data".toByteArray())
+    }
+  }
 }
 
 private fun candidate(file: Path): ZipSource {

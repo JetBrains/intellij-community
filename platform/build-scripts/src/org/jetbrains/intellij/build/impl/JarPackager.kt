@@ -41,7 +41,9 @@ import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEnt
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryEntry
 import org.jetbrains.intellij.build.inferModuleSources
 import org.jetbrains.intellij.build.io.WRITE_OPEN_OPTION
+import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
 import org.jetbrains.intellij.build.io.defaultLibrarySourcesNamesFilter
+import org.jetbrains.intellij.build.io.readZipFile
 import org.jetbrains.intellij.build.io.writeToFileChannelFully
 import org.jetbrains.intellij.build.jarCache.JarCacheManager
 import org.jetbrains.intellij.build.jarCache.NonCachingJarCacheManager
@@ -982,6 +984,35 @@ internal class NativeFileHandlerImpl(private val context: BuildContext) : Native
   @Suppress("SpellCheckingInspection", "RedundantSuppression")
   override fun isNative(name: String): Boolean {
     return isNativeDistributionEntry(name)
+  }
+
+  override fun signLibraryEntries(sourceFile: Path): Map<String, ByteArray>? {
+    if (!context.isMacCodeSignEnabled || context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.ENABLED) {
+      return emptyMap()
+    }
+
+    val overlay = Files.createTempFile(context.paths.tempDir, "native-overlay-", ".zip")
+    try {
+      Files.deleteIfExists(overlay)
+      if (!context.proprietaryBuildTools.signTool.signNativeLibraryOverlay(library = sourceFile, overlay = overlay, context = context)) {
+        return null
+      }
+      if (!Files.exists(overlay)) {
+        return emptyMap()
+      }
+      val signedEntries = HashMap<String, ByteArray>()
+      readZipFile(overlay) { name, dataSupplier ->
+        val buffer = dataSupplier()
+        val bytes = ByteArray(buffer.remaining())
+        buffer.get(bytes)
+        signedEntries[name] = bytes
+        ZipEntryProcessorResult.CONTINUE
+      }
+      return signedEntries
+    }
+    finally {
+      Files.deleteIfExists(overlay)
+    }
   }
 
   override fun sign(name: String, dataSupplier: () -> ByteBuffer): Path? {

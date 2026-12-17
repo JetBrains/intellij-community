@@ -95,6 +95,23 @@ internal fun collectMacSigningInputs(root: Path): MacSigningInputs {
 private const val MACH_O_MAGIC_SIZE = 4
 
 private fun signAndRepackZipIfMacSignaturesAreMissing(zip: Path, context: BuildContext) {
+  if (!context.isMacCodeSignEnabled) {
+    return
+  }
+
+  var hasUnsignedMacEntry = false
+  forEachUnsignedMacEntry(zip) { _, _ ->
+    hasUnsignedMacEntry = true
+  }
+  if (!hasUnsignedMacEntry) {
+    return
+  }
+
+  if (context.proprietaryBuildTools.signTool.signNativeArchive(zip, context)) {
+    Files.setLastModifiedTime(zip, FileTime.from(context.options.buildDateInSeconds, TimeUnit.SECONDS))
+    return
+  }
+
   val filesToBeSigned = LinkedHashMap<String, Path>()
   forEachUnsignedMacEntry(zip) { name, data ->
     val fileToBeSigned = Files.createTempFile(context.paths.tempDir, name.replace('/', '-').takeLast(128), "")
