@@ -4,13 +4,11 @@ package org.jetbrains.jps.ant
 import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.platform.bazel.runfiles.BazelLabel
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.UsefulTestCase.assertContainsElements
-import com.intellij.testFramework.UsefulTestCase.assertOneElement
 import com.intellij.testFramework.common.BazelTestUtil
 import com.intellij.util.SystemProperties
 import com.intellij.util.containers.FileCollectionFactory
 import com.intellij.util.io.directoryContent
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.ant.model.JpsAntExtensionService
 import org.jetbrains.jps.ant.model.impl.artifacts.JpsAntArtifactExtensionImpl
 import org.jetbrains.jps.model.artifact.JpsArtifactService
@@ -40,7 +38,7 @@ class JpsAntSerializationTest {
     assertEquals(projectData.getUrl("build.xml"), preprocessing.fileUrl)
     assertEquals("show-message", preprocessing.targetName)
     assertEquals(JpsAntArtifactExtensionImpl.ARTIFACT_OUTPUT_PATH_PROPERTY,
-                 assertOneElement(preprocessing.antProperties).getPropertyName())
+                 assertThat(preprocessing.antProperties).singleElement().actual().getPropertyName())
 
     val postprocessing = JpsAntExtensionService.getPostprocessingExtension(dir)!!
     assertEquals(projectData.getUrl("build.xml"), postprocessing.fileUrl)
@@ -78,9 +76,9 @@ class JpsAntSerializationTest {
 
     val installation2 = JpsAntExtensionService.findAntInstallation(model, "Patched Ant")
     assertNotNull(installation2)
-    UsefulTestCase.assertSameElements(toFiles(installation2!!.classpath),
-                                      File(antHome.toFile(), "foo.jar"),
-                                      File(antHome.toFile(), "lib/bar.jar"))
+    assertThat(toFiles(installation2!!.classpath)).containsExactlyInAnyOrder(
+      File(antHome.toFile(), "foo.jar"),
+      File(antHome.toFile(), "lib/bar.jar"))
   }
 
   @Test
@@ -93,10 +91,10 @@ class JpsAntSerializationTest {
     val options = JpsAntExtensionService.getOptions(projectData.project, buildXmlUrl)
     assertEquals(128, options.maxHeapSize)
     assertEquals("-J-Dmy.ant.prop=123", options.antCommandLineParameters)
-    assertContainsElements(toFiles(options.additionalClasspath),
-                           projectData.baseProjectDir.resolve("lib/jdom.jar").toFile(),
-                           projectData.baseProjectDir.resolve("ant-lib/a.jar").toFile())
-    val property = assertOneElement(options.properties)
+    assertThat(toFiles(options.additionalClasspath)).contains(
+      projectData.baseProjectDir.resolve("lib/jdom.jar").toFile(),
+      projectData.baseProjectDir.resolve("ant-lib/a.jar").toFile())
+    val property = assertThat(options.properties).singleElement().actual()
     assertEquals("my.property", property.getPropertyName())
     assertEquals("its value", property.getPropertyValue())
 

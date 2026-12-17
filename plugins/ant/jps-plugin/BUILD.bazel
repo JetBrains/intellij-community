@@ -95,7 +95,7 @@ jvm_library(
         "//platform/bazel-runfiles",
         "//platform/util/base",
         "@lib//:kotlin-stdlib",
-        "//libraries/junit4",
+        "//libraries/assertj-core",
         "//jps/jps-builders/testFramework",
         "//jps/model-test-framework:model-testFramework",
         "//libraries/junit6",
