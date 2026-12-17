@@ -36,6 +36,24 @@ def foo():
   }
 
   @Test
+  fun testCopyrightClassInExcept() {
+    doTest("""try:
+  from functools import cached_property
+except ImportError:
+  class cached_property:
+    pass
+""", """#  Copyright ${year()}
+#  All rights reserved
+
+try:
+  from functools import cached_property
+except ImportError:
+  class cached_property:
+    pass
+""")
+  }
+
+  @Test
   fun testCopyrightShebang() {
     doTest("""#!/usr/bin/env python
 

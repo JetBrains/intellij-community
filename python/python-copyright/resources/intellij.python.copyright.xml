@@ -4,8 +4,8 @@
     <plugin id="com.intellij.copyright"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.projectModel"/>
+    <module name="intellij.python.ast"/>
     <module name="intellij.python.community.impl"/>
-    <module name="intellij.python.psi"/>
   </dependencies>
   <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij.copyright">

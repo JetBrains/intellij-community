@@ -8,7 +8,12 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
-import com.jetbrains.python.psi.PyFile
+import com.jetbrains.python.ast.PyAstAssignmentStatement
+import com.jetbrains.python.ast.PyAstClass
+import com.jetbrains.python.ast.PyAstFile
+import com.jetbrains.python.ast.PyAstFunction
+import com.jetbrains.python.ast.PyAstImportStatementBase
+import com.jetbrains.python.ast.PyAstTypeDeclarationStatement
 import com.maddyhome.idea.copyright.CopyrightProfile
 import com.maddyhome.idea.copyright.options.LanguageOptions
 import com.maddyhome.idea.copyright.psi.UpdateCopyright
@@ -35,25 +40,23 @@ internal class PyUpdateCopyrightsProvider : UpdateCopyrightsProvider() {
 private class PyUpdateFileCopyright(project: Project, module: Module?, root: VirtualFile, options: CopyrightProfile?) : UpdatePsiFileCopyright(
   project, module, root, options) {
 
-  override fun accept() = file is PyFile
+  override fun accept() = file is PyAstFile
 
   override fun scanFile() {
-    val f = file as PyFile
+    val f = file as PyAstFile
 
     val first = if (f.firstChild != null) first(f) else f
 
-    for (block in arrayOf(f.importBlock, f.topLevelClasses, f.topLevelAttributes, f.topLevelFunctions)) {
-      if (block.size > 0) {
-        checkComments(first, block.first(), true)
-        return
-      }
-    }
-
-    checkComments(first, f, true)
+    val anchor = PsiTreeUtil.getChildOfType(f, PyAstImportStatementBase::class.java)
+                 ?: PsiTreeUtil.getChildOfType(f, PyAstClass::class.java)
+                 ?: PsiTreeUtil.getChildOfAnyType(f, PyAstAssignmentStatement::class.java, PyAstTypeDeclarationStatement::class.java)
+                 ?: PsiTreeUtil.getChildOfType(f, PyAstFunction::class.java)
+                 ?: f
+    checkComments(first, anchor, true)
   }
 }
 
-private fun first(file: PyFile): PsiElement = coding(shebang(file.firstChild))
+private fun first(file: PyAstFile): PsiElement = coding(shebang(file.firstChild))
 
 private fun isShebangComment(element: PsiElement) = element is PsiComment && element.text.startsWith("#!")
 
