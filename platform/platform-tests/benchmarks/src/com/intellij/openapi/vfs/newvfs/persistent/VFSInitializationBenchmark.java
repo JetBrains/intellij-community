@@ -170,9 +170,7 @@ public class VFSInitializationBenchmark {
                "-Dreal-vfs-folder-to-benchmark-against=" + args[0],
 
                "-Dvfs.parallelize-initialization=true",
-               "-Dvfs.use-coroutines-dispatcher=false",
-
-               "-Dvfs.use-fast-names-enumerator=false"
+               "-Dvfs.use-coroutines-dispatcher=false"
       )
       .include(VFSInitializationBenchmark.class.getSimpleName() + ".*")
       .build();
