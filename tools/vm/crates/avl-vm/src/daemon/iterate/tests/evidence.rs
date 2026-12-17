@@ -329,6 +329,7 @@ async fn a_rebuilt_pushed_file_is_a_note_and_never_the_verdict() {
             &lane_ui(),
             POLICY,
             false,
+            false,
             &RunSecrets::default(),
         )
         .await;

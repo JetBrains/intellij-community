@@ -7,14 +7,14 @@ use pretty_assertions::assert_eq;
 /// differ exactly where the renderer writes a display name instead of a method name.
 #[test]
 fn rerun_filter_keeps_a_method_only_when_the_method_is_selectable() {
-    const CLASS: &str = "com.intellij.air.x.FooTest";
+    const CLASS: &str = "com.intellij.sample.x.FooTest";
     for (class_name, name, want) in [
         // An ordinary method, and a Kotlin backticked one, both round-trip whole.
-        (CLASS, "resolvesCwd", "com.intellij.air.x.FooTest#resolvesCwd"),
+        (CLASS, "resolvesCwd", "com.intellij.sample.x.FooTest#resolvesCwd"),
         (
             CLASS,
             "the client's token is not logged",
-            "com.intellij.air.x.FooTest#the client's token is not logged",
+            "com.intellij.sample.x.FooTest#the client's token is not logged",
         ),
         // A dynamic test's display name, and a test-template child's parent-prefixed one.
         (CLASS, "[1] value=x", CLASS),
@@ -26,14 +26,14 @@ fn rerun_filter_keeps_a_method_only_when_the_method_is_selectable() {
         (CLASS, "<init>", CLASS),
         // A `@Nested` class reaches test.xml as `Outer$Nested`. The outer class alone runs the nested one, and
         // `Outer#method` would look for the method in the outer class.
-        ("com.intellij.air.x.FooTest$Inner", "resolvesCwd", CLASS),
-        ("com.intellij.air.x.FooTest$Inner", "resolvesCwd()[MONOLITH]", CLASS),
+        ("com.intellij.sample.x.FooTest$Inner", "resolvesCwd", CLASS),
+        ("com.intellij.sample.x.FooTest$Inner", "resolvesCwd()[MONOLITH]", CLASS),
         // The name of a test as TeamCity shows it: the method ends at the first `[`.
-        (CLASS, "resolvesCwd()", "com.intellij.air.x.FooTest#resolvesCwd()"),
-        (CLASS, "resolvesCwd(Path)", "com.intellij.air.x.FooTest#resolvesCwd(Path)"),
-        (CLASS, "renders()[MONOLITH]", "com.intellij.air.x.FooTest#renders()"),
-        (CLASS, "renders[custom name]", "com.intellij.air.x.FooTest#renders"),
-        (CLASS, "parameterized[FIRST]", "com.intellij.air.x.FooTest#parameterized"),
+        (CLASS, "resolvesCwd()", "com.intellij.sample.x.FooTest#resolvesCwd()"),
+        (CLASS, "resolvesCwd(Path)", "com.intellij.sample.x.FooTest#resolvesCwd(Path)"),
+        (CLASS, "renders()[MONOLITH]", "com.intellij.sample.x.FooTest#renders()"),
+        (CLASS, "renders[custom name]", "com.intellij.sample.x.FooTest#renders"),
+        (CLASS, "parameterized[FIRST]", "com.intellij.sample.x.FooTest#parameterized"),
         // An array parameter type keeps its brackets.
         (CLASS, "main(String[])", CLASS),
         (CLASS, "main(String[])[MONOLITH]", CLASS),
@@ -69,7 +69,7 @@ fn a_class_configuration_id_names_the_class_of_its_suite() {
     let failure = digest_failure(|failure| {
         failure.class_name = String::new();
         failure.name = "Class Configuration".to_owned();
-        failure.suite_name = "com.intellij.air.x.FooTest".to_owned();
+        failure.suite_name = "com.intellij.sample.x.FooTest".to_owned();
     });
     assert_eq!(test_case_id(&failure), "FooTest#Class Configuration");
 }
@@ -102,16 +102,16 @@ fn a_libtest_id_is_the_path_of_the_test() {
 #[test]
 fn rerun_filter_takes_the_class_of_a_class_configuration_from_its_suite() {
     for (suite_name, want) in [
-        ("com.intellij.air.x.FooTest", Some("com.intellij.air.x.FooTest")),
-        ("com.intellij.air.x.FooTest$Inner.Inner", Some("com.intellij.air.x.FooTest")),
+        ("com.intellij.sample.x.FooTest", Some("com.intellij.sample.x.FooTest")),
+        ("com.intellij.sample.x.FooTest$Inner.Inner", Some("com.intellij.sample.x.FooTest")),
         (
-            "com.intellij.air.x.FooTest$Inner[MONOLITH].SPLIT",
-            Some("com.intellij.air.x.FooTest"),
+            "com.intellij.sample.x.FooTest$Inner[MONOLITH].SPLIT",
+            Some("com.intellij.sample.x.FooTest"),
         ),
-        ("com.intellij.air.x.FooTest.factory()", Some("com.intellij.air.x.FooTest")),
+        ("com.intellij.sample.x.FooTest.factory()", Some("com.intellij.sample.x.FooTest")),
         (
-            "com.intellij.air.x.AllTests: com.intellij.air.x.FooTest",
-            Some("com.intellij.air.x.FooTest"),
+            "com.intellij.sample.x.AllTests: com.intellij.sample.x.FooTest",
+            Some("com.intellij.sample.x.FooTest"),
         ),
         ("", None),
     ] {

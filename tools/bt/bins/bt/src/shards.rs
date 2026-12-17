@@ -79,7 +79,7 @@ pub(crate) fn execute_shards(args: &ShardsArgs, runtime: &dyn Runtime, areas: &A
     }
     let has_pattern = labels.iter().any(|label| is_pattern(label));
     let multi_target = labels.len() > 1 || has_pattern;
-    let bep_path = runtime.temp_file("air-bazel-test-bep").to_string_lossy().into_owned();
+    let bep_path = runtime.temp_file("bt-test-bep").to_string_lossy().into_owned();
     let _bep_file = TempFile {
         runtime,
         path: PathBuf::from(&bep_path),

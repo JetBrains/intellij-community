@@ -55,13 +55,6 @@ impl<'t> RuleCall<'t> {
         list_strings(self.block, attribute)
     }
 
-    /// The Bazel tags that the call states. A macro adds its own, such as `external`, which the call does not show.
-    ///
-    /// The pattern is compiled once, because a scan of every `BUILD.bazel` of an area asks each call for its tags.
-    pub fn tags(&self) -> Vec<String> {
-        quoted_strings(regex!(r"(?:^|[(,\n])\s*tags\s*=\s*\[([^\]]*)\]"), self.block)
-    }
-
     /// The value of a key of the `env` dict, with the escapes of Starlark read, or `None` when the call states no
     /// literal string for the key.
     pub fn env_value(&self, key: &str) -> Option<String> {

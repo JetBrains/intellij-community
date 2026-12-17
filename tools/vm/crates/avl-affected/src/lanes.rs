@@ -1,11 +1,11 @@
-//! The UI lanes a VM worker may run: the integration lanes of the Air lane table, each with its test label. The
+//! The UI lanes a VM worker may run: the integration lanes of the Air lane table, each with its one test target. The
 //! controller and the trace planner both read them here.
 
 use std::sync::LazyLock;
 
 use avl_base::Refusal;
 
-use crate::bridge::air_area;
+use crate::bridge::{air_area, air_catalog};
 use avl_base::RefusalExt;
 
 /// One IDE-launching lane: the only kind of thing a VM worker may run.
@@ -19,7 +19,7 @@ pub struct UiLane {
     /// The IDE target the lane selects. Every one is in the daemon's classpath, so the label identifies the lane's
     /// *content* rather than a target to launch.
     pub label: &'static str,
-    /// Whether the lane runs only when a caller names it: a lane with no `catalogLane`.
+    /// Whether the lane runs only when a caller names it: a lane with no `catalogLane` in the suite catalog table.
     ///
     /// No flow, suite or changed path reaches such a lane, because the suite join maps lanes through the catalog.
     /// `shard` and `flake` refuse it, because each repeats a selection and every scenario of `ui-live` spends a
@@ -27,19 +27,23 @@ pub struct UiLane {
     pub explicit_only: bool,
 }
 
-/// The UI lanes are `bt`'s integration lanes, in `bt`'s declared order, each with its test label from the same lane
-/// table: nothing about a lane is spelled here. An integration lane without a test label is not runnable, and a test
-/// in `bt` pins that there is none. An integration lane without a catalog lane is explicit-only.
+/// The UI lanes are `bt`'s integration lanes, in `bt`'s declared order, each with the one target of its row: nothing
+/// about a lane is spelled here. An integration lane with several targets is not runnable, and a test pins that
+/// there is none. An integration lane without a catalog lane in the suite catalog table is explicit-only.
 static UI_LANES: LazyLock<Vec<UiLane>> = LazyLock::new(|| {
+    let catalog = air_catalog();
     air_area()
         .lanes()
         .iter()
         .filter(|lane| lane.integration_tag.is_some())
         .filter_map(|lane| {
+            let [label] = lane.targets.as_slice() else {
+                return None;
+            };
             Some(UiLane {
                 name: lane.name.as_str(),
-                label: lane.test_label.as_deref()?,
-                explicit_only: lane.catalog_lane.is_none(),
+                label: label.as_str(),
+                explicit_only: catalog.catalog_lane(&lane.name).is_none(),
             })
         })
         .collect()

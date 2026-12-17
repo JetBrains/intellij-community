@@ -19,34 +19,27 @@ Usage:
   bt build <pattern>... [options] [-- <raw bazel args>...]   (see bt build --help)
   bt shards --write <pattern>... [--fresh] [--dry-run]       (see bt shards --help)
 
-A green run in a linked work tree, such as a lease, records the tree that it saw, for
-`brd lease pick`: one line in bd-checks.jsonl of the git directory. A run during which the files
-changed records nothing. A raw ./bazel.cmd run records nothing either.
-
 Selectors (at most one):
   ClassName                  bare simple name, in the whole repository; the pinned accio
                              (community/tools/accio.cmd) gives the label and the FQN
   ClassName#method           bare simple name plus a single test method
   a.b.c.ClassName[#method]   fully-qualified name, for a simple name of several classes
-  plugins/air/backend/vcs    directory; every test target under it, as //<dir>/..., or as
+  community/platform/util    directory; every test target under it, as //<dir>/..., or as
                              @community//<rest>/... for community/<rest> in the ultimate root
   //pkg:target               explicit label, no resolution (works outside every area); in the
                              ultimate root, //community/<rest> runs as @community//<rest>
   @repo//pkg:target          explicit label of another repository, such as @community, the same way
   //pkg/...                  wildcard pattern; a filter may not be combined with it
-  flow-rename-session        flow id; every generated suite that tells or walks the flow, as its lane
-                             narrowed to those classes (launches a real IDE on this machine)
-  rename-session             generated suite id; that one suite, the same way
   --module <jps module>      the module's jps_test target, from .idea/modules.xml and accio;
                              refused when the module is neither in
                              community/build/bazel-migrated-test-modules.txt nor inside an area;
                              a class runs under the same rule
   A package is no selector: pass --module <jps module> --filter <package>.
 
-To validate a change, run --lane fast --affected rather than a directory: a subtree misses the
-modules that depend on the one you changed. --affected runs every target of the lane that depends
-on a changed path, and Bazel reports a selected target whose inputs did not change as cached. The
-full --lane fast is for an explicit request, the Studio and CI.
+To validate a change, run --lane <name> --affected with a lane of the list below rather than a
+directory: a subtree misses the modules that depend on the one you changed. --affected runs every
+target of the lane that depends on a changed path, and Bazel reports a selected target whose inputs
+did not change as cached. A full lane run is for an explicit request, another machine and CI.
 
 --affected takes the changed paths since the merge base of HEAD and master (or --base <rev>): the
 commits, the index, the work tree and the untracked files. One `bazel query` gives the test targets
@@ -54,8 +47,7 @@ of the lane that depend on them. A file of the Bazel configuration (MODULE.bazel
 Cargo.toml, a lock file), the lane table, a toolchain path of the lane table, a package that came or
 went, and a path in no package select the whole lane. A test target that reads the checkout outside
 the sandbox runs when its row in the lane table names a changed path. No reached target is exit 0
-and runs nothing. --dry-run runs the query and prints each target with its reason. A green run
-records the tree like any other run; a run that selects nothing records nothing.
+and runs nothing. --dry-run runs the query and prints each target with its reason.
 
 A run covering several targets (a directory or a //pkg/... pattern) gets
 --build_tests_only and the integration tag exclusions of the areas, so it cannot accidentally launch a real IDE;
@@ -66,9 +58,6 @@ After a run of all classes, a `shards` line names each target whose class times 
 and the shard_count to set.
 
 {lanes}
-A flow or a suite selector runs one lane. When the flow's suites span two lanes it refuses and
-asks for --lane, which is then accepted beside the selector.
-
 Options:
   --filter <FQN[#method]|pkg>
                            filter for an explicit label or --module (not valid with a wildcard pattern);
@@ -91,22 +80,17 @@ Options:
                            stream its output, copy back the kept logs of out/bt-runs; Ctrl+C cancels
                            the run there; `brd install` puts brd-host into ~/.local/bin, and
                            `brd-host setup <alias>` readies the machine
-  --host-repo <path>       the main repository on the --host machine (env BT_HOST_REPO, default
-                           the one of the host file that `brd-host setup` writes)
   --help
 
 Examples:
-  bt AgentThreadCliTest
-  bt 'AgentThreadIdentityTest#buildsAndParsesValidIdentity'
   bt FileUtilLightTest
-  bt plugins/air/shared/core
-  bt flow-new-session --lane ui
-  bt --lane fast --affected
-  bt --lane fast --affected --dry-run
-  bt --lane fast
-  bt --host studio --lane fast
-  bt //tests/ideaProjectStructure:projectStructureTests_test \
-      --filter com.intellij.ideaProjectStructure.fast.KotlinFacetsConfigurationTest
+  bt 'FileUtilLightTest#isAncestor'
+  bt community/platform/util
+  bt --lane <name> --affected
+  bt --lane <name> --affected --dry-run
+  bt --lane <name>
+  bt --host <ssh alias> --lane <name>
+  bt //community/platform/util:util-tests_test --filter com.intellij.openapi.util.io.FileUtilLightTest
   bt --module intellij.platform.util.tests --filter com.intellij.openapi.util.io.FileUtilLightTest
 
 Exit codes: 0 green, 2 usage, 3 tests failed, 4 zero tests executed,
@@ -119,10 +103,7 @@ Usage:
   bt build <pattern>... [options] [-- <raw bazel args>...]
 
 Builds the target patterns with -k and the UI of bazel silenced, and answers one digest: BUILD OK,
-or BUILD FAILED with the build errors. A green build in a linked work tree, such as a lease,
-records the tree that it saw, for `brd lease pick`: one line in bd-checks.jsonl of the git
-directory. A build during which the files changed records nothing. A raw ./bazel.cmd build
-records nothing either.
+or BUILD FAILED with the build errors.
 
 Patterns:
   //pkg:target   //pkg/...   @repo//pkg/...
@@ -137,12 +118,11 @@ Options:
   --dry-run                print the argv; run nothing
   --verbose                also echo bazel's own captured output
   --host <ssh alias>       build the working tree on that machine, as bt --host does
-  --host-repo <path>       the main repository on the --host machine (env BT_HOST_REPO)
   --help
 
 Examples:
-  bt build //plugins/air/...
-  bt build //plugins/air/frontend/llm:air-frontend-llm //plugins/air/shared/core/...
+  bt build //community/platform/util/...
+  bt build //community/platform/util:util //community/platform/core-api/...
 
 Exit codes: 0 green, 2 usage, 4 no target built, 5 build failure, 6 infrastructure.";
 
@@ -297,10 +277,6 @@ pub(crate) struct SharedFlags {
     /// An ssh alias: the command goes to that machine.
     #[arg(long, allow_hyphen_values = true, value_parser = flag_value)]
     pub(crate) host: Option<String>,
-    /// The main repository on the `--host` machine. A command without `--host` ignores it, so an exported variable
-    /// changes no local command.
-    #[arg(long, env = "BT_HOST_REPO", allow_hyphen_values = true, value_parser = flag_value)]
-    pub(crate) host_repo: Option<String>,
 }
 
 /// One parsed invocation of `bt build`.

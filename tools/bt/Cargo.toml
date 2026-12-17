@@ -121,24 +121,20 @@ verbose_file_reads = "warn"
 # END rust-tools
 
 # Features are additive, and rules_rs resolves one feature set per crate for the whole workspace, so every feature is
-# named here. A crate lists a dependency with `.workspace = true`, with one exception. The Air UI-lane workspace,
+# named here. A crate lists a dependency with `.workspace = true`, with one exception. The UI-lane workspace,
 # `community/tools/vm`, links `bt-junit` and `bt-core` through path dependencies, and rules_rs reads
 # their `[dependencies]` without this workspace. Those two crates spell each normal dependency inline, with the version
-# and the features of this table. `bt-core` links `checkout-files` and `distpath` of the distribution tools through path
-# dependencies, and `defs.bzl` maps them to their community targets.
+# and the features of this table. `bt-core` links `distpath` of the distribution tools through a path dependency, and
+# `defs.bzl` maps it to its community target.
 [workspace.dependencies]
 # Workspace crates.
 bt-core = { path = "crates/bt-core" }
 bt-junit = { path = "crates/bt-junit" }
 
 # Documents and text.
-jiff = "0.2.37"
-percent-encoding = "2.3.2"
-quick-xml = "0.42.0"
 regex = "1.13.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
-strsim = "0.11.1"
 
 # Command line.
 clap = { version = "4.6.7", features = ["derive", "env", "wrap_help"] }

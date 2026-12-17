@@ -91,12 +91,7 @@ impl FakeBrdHost {
 }
 
 fn run_request<'a>(checkout: &'a Path, command: &'a [String], fetch: &'a [String]) -> HostRun<'a> {
-    HostRun {
-        checkout,
-        repo: Some("/w/idea"),
-        command,
-        fetch,
-    }
+    HostRun { checkout, command, fetch }
 }
 
 /// The body of a script that writes `report` to the descriptor 3, `stdout` to the stdout, a line of its own to the
@@ -132,9 +127,6 @@ fn a_run_passes_the_contract_arguments_and_answers_the_stdout_and_the_report() {
     assert_eq!(
         ran,
         HostOutcome {
-            commit: COMMIT.to_owned(),
-            head: String::new(),
-            working_tree: false,
             code: 3,
             stdout: "FAIL  1 of 3 tests failed\n".to_owned(),
             fetched: vec!["out/bt-runs/1/shard-1/idea.log".to_owned()],
@@ -151,8 +143,6 @@ fn a_run_passes_the_contract_arguments_and_answers_the_stdout_and_the_report() {
             "--no-outputs",
             "--fetch",
             "out/bt-runs",
-            "--repo",
-            "/w/idea",
             "--report-fd",
             "3",
             "--",
@@ -192,8 +182,7 @@ fn the_exit_code_of_the_command_passes_through_bt() {
             "--",
             "./community/tools/bt.cmd",
             "FooTest"
-        ],
-        "without --host-repo, brd-host takes the repository of the host file"
+        ]
     );
 }
 
@@ -207,26 +196,6 @@ fn a_refusal_of_the_report_is_a_host_refusal_with_the_exit_of_brd_host() {
     assert_eq!(
         fake.refused_run(),
         HostRefusal::new("superseded", 75, "run 1-2 was superseded by run 1-3")
-    );
-}
-
-/// A run of the working tree names the commit that the host ran and HEAD of the checkout apart.
-#[test]
-fn a_report_of_the_working_tree_names_the_commit_and_head() {
-    let text = serde_json::json!({
-        "schema": 1,
-        "commit": COMMIT,
-        "head": "89abcdef0123456789abcdef0123456789abcdef",
-        "working_tree": true,
-        "exit": 0,
-        "command_exit": 0,
-        "refusal": null,
-    })
-    .to_string();
-    let ran = outcome_of(0, "PASS\n".to_owned(), &text).expect("a run to its end");
-    assert_eq!(
-        (ran.commit.as_str(), ran.head.as_str(), ran.working_tree),
-        (COMMIT, "89abcdef0123456789abcdef0123456789abcdef", true)
     );
 }
 
@@ -285,9 +254,6 @@ fn the_golden_report_of_the_spec_parses() {
     assert_eq!(
         ran,
         HostOutcome {
-            commit: "8d4b3790b5c0e7f1a2d3c4b5a6978877665544aa".to_owned(),
-            head: "8d4b3790b5c0e7f1a2d3c4b5a6978877665544aa".to_owned(),
-            working_tree: false,
             code: 0,
             stdout: "PASS\n".to_owned(),
             fetched: vec!["out/bt-runs/20261028-100000-0001/summary.json".to_owned()],

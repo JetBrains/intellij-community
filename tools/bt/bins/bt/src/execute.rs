@@ -8,7 +8,6 @@ use bt_core::{Refusal, ResolutionInputs, exit, fail_usage};
 use serde::{Deserialize, Serialize};
 
 use crate::build::execute_build;
-use crate::check::{Check, CheckCommand, record_green_run, tree_before_run};
 use crate::digest::{
     DEFAULT_MAX_FRAMES, RenderOptions, RunTime, failure_detail, failure_message, failure_type, format_duration, render_digest,
     rerun_filter, tail_lines, trim_frames,
@@ -20,7 +19,7 @@ use crate::shards::execute_shards;
 use bt_core::affected_targets::{DEFAULT_BASE, Reach, Scope, Selection, read_change, select};
 use bt_core::bep::{BepSummary, parse_bep};
 use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
-use bt_core::lanes::{BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_args, build_bazel_args, wildcard_guards};
+use bt_core::lanes::{BEP_FLAG, LaneSpec, RunPlan, bazel_command, bep_override, build_bazel_args, wildcard_guards};
 use bt_core::modules::{bt_wrapper, resolve_module};
 use bt_core::os_runtime::command_line;
 use bt_core::result::{Failure, FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, collect_results};
@@ -30,11 +29,6 @@ use bt_core::selector::{
     resolve_selector,
 };
 use bt_core::shard_advice::{ShardAdvice, shard_advice};
-use bt_core::suites::resolve_suite_run;
-
-/// The Bazel profile of the last run over many targets, relative to the checkout root. It shows the compile and the
-/// tests apart: `bazel analyze-profile out/bt/profile.json.gz`.
-const PROFILE_FILE: &str = "out/bt/profile.json.gz";
 
 /// The labels of the last `--affected` run, one a line, relative to the checkout root. The test command reads them
 /// through `--target_pattern_file`.
@@ -231,26 +225,20 @@ where
         }),
         Invocation::Build(args) => match &args.shared.host {
             Some(alias) => {
-                let host = Host {
-                    alias,
-                    repo: args.shared.host_repo.as_deref(),
-                };
-                run_on_host(&host, CheckCommand::Build, args.shared.json, &argv, runtime, link)
+                let host = Host { alias };
+                run_on_host(&host, args.shared.json, &argv, runtime, link)
             }
             None => execute_build(&args, runtime),
         },
         Invocation::Shards(args) => execute_shards(&args, runtime, &areas),
         Invocation::Run(args) => match &args.shared.host {
             Some(alias) => {
-                let host = Host {
-                    alias,
-                    repo: args.shared.host_repo.as_deref(),
-                };
+                let host = Host { alias };
                 if args.selector.is_none() && args.module.is_none() && args.lane.is_none() {
                     return Err(fail_usage("Pass a selector, --module or --lane; see --help"));
                 }
                 let argv = with_affected_base(&args, argv, runtime)?;
-                run_on_host(&host, CheckCommand::Test, args.shared.json, &argv, runtime, link)
+                run_on_host(&host, args.shared.json, &argv, runtime, link)
             }
             None => execute_args(&args, runtime, &areas),
         },
@@ -293,11 +281,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     };
     let lane_name = args.lane.as_deref();
     match (&selector, lane_name) {
-        // A flow or a suite selector takes `--lane` as the answer to the two-lane refusal, which narrows the
-        // selector rather than naming a second run.
-        (Some(selector), Some(_)) if !selector.kind.names_suites() => {
-            return Err(fail_usage("A selector and --lane are mutually exclusive"));
-        }
+        (Some(_), Some(_)) => return Err(fail_usage("A selector and --lane are mutually exclusive")),
         (None, None) => return Err(fail_usage("Pass a selector, --module or --lane; see --help")),
         _ => {}
     }
@@ -347,9 +331,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
                     "--filter is only valid with an explicit label (//pkg:target or @repo//pkg:target) or --module; a name selector already implies a filter",
                 ));
             }
-            let mut resolution = if selector.kind.names_suites() {
-                resolve_suite_run(runtime, areas.with_catalog()?, selector, lane_name)?
-            } else if selector.kind == SelectorKind::Module {
+            let mut resolution = if selector.kind == SelectorKind::Module {
                 // The class of the filter can pick another target of the module: one that includes a tag of the class.
                 resolve_module(runtime, &inputs, &selector.name, explicit_filter.and_then(filter_class))?
             } else {
@@ -367,19 +349,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
                     (None, None) => {}
                 }
             }
-            let suite_lane = match resolution.lane.as_deref() {
-                Some(name) => {
-                    let area = areas.with_catalog()?;
-                    area.lanes().get(name).map(|spec| (area, spec))
-                }
-                None => None,
-            };
-            if let Some((area, spec)) = suite_lane {
-                // The lane the suites belong to owns the flags and the shard count, as `--lane` would: a UI lane
-                // launches one IDE, so it pins one shard.
-                lane = Some((area, spec));
-                extra = spec.extra.clone();
-            } else if resolution.multi_target {
+            if resolution.multi_target {
                 extra = wildcard_guards(areas, &resolution.labels);
             }
             resolution
@@ -387,17 +357,9 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     };
     resolution.notes.extend(filter_form.as_ref().and_then(|form| form.note.clone()));
 
-    // A green run records this tree only when the files are the same after it. bt reads it before the first bazel
-    // command of the run, and before the changed paths of `--affected`. A dry run records nothing.
-    let record_started = runtime.now_ms();
-    let tree_before = if args.shared.dry_run { None } else { tree_before_run(runtime) };
-    let mut check_record_ms = runtime.now_ms().saturating_sub(record_started);
-
     let affected = match lane {
         Some((area, spec)) if args.affected => {
-            // The tree of the check record names the local changes already, so the change reads only the commits.
-            let local = tree_before.as_ref().map(|tree| tree.changed.as_slice());
-            let change = read_change(runtime, args.base.as_deref(), local)?;
+            let change = read_change(runtime, args.base.as_deref())?;
             let heartbeat = |elapsed: u64| {
                 runtime.write_error(&format!(
                     "  … the query of --affected still runs, {} elapsed",
@@ -419,19 +381,15 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     let overridden_bep = bep_override(&args.passthrough);
     let lane_spec = lane.map(|(_, spec)| spec);
     let unsharded = args.shards.is_some() || lane_spec.is_some_and(|spec| spec.unsharded);
-    let profile = resolution
-        .multi_target
-        .then(|| repo_file(runtime, PROFILE_FILE).to_string_lossy().into_owned());
     let class_time_budget_config = if resolution.multi_target {
         lane_spec.and_then(|spec| spec.class_time_budget.as_ref())
     } else {
         None
     };
     let owns_bep_file = overridden_bep.is_none();
-    let bep_path = overridden_bep.unwrap_or_else(|| runtime.temp_file("air-bazel-test-bep").to_string_lossy().into_owned());
+    let bep_path = overridden_bep.unwrap_or_else(|| runtime.temp_file("bt-test-bep").to_string_lossy().into_owned());
     // The file is ours from the moment it is named, because the OS runtime creates it to reserve the name: it goes
-    // away on every way out, a dry run, a failed excluded build and a panic included. A leaked BEP file is tens of
-    // MB for a lane run.
+    // away on every way out, a dry run and a panic included. A leaked BEP file is tens of MB for a lane run.
     let _bep_file = owns_bep_file.then(|| TempFile {
         runtime,
         path: PathBuf::from(&bep_path),
@@ -452,24 +410,12 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         no_cache: args.no_cache,
         test_env: args.test_env.clone(),
         passthrough: args.passthrough.clone(),
-        profile,
         target_pattern_file,
     };
     let all_classes = runs_all_classes(&plan);
     let class_time_budget = class_time_budget_config.filter(|_| all_classes);
     let bazel_args = build_bazel_args(&plan);
     let command = bazel_command(runtime.repo_root(), runtime.platform(), &bazel_args);
-    let build_only = match lane {
-        Some((area, spec)) => {
-            let labels = spec.build_only(runtime, area)?;
-            build_args(match &affected {
-                Some(selection) => selection.reached_build_only(labels),
-                None => labels,
-            })
-        }
-        None => None,
-    };
-
     if let Some(file) = &plan.target_pattern_file {
         let mut text = plan.resolution.labels.join("\n");
         text.push('\n');
@@ -484,15 +430,8 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             .as_ref()
             .and_then(Selection::labels)
             .is_some_and(|labels| labels.is_empty());
-        if nothing {
-            text.push_str(&build_only.as_ref().map_or_else(String::new, |args| {
-                format!(
-                    "build   {}",
-                    command_line(&bazel_command(runtime.repo_root(), runtime.platform(), args))
-                )
-            }));
-        } else {
-            text.push_str(&dry_run_text(runtime, &plan.resolution, &command, build_only.as_deref()));
+        if !nothing {
+            text.push_str(&dry_run_text(&plan.resolution, &command));
         }
         return Ok(Outcome {
             exit_code: exit::GREEN,
@@ -507,26 +446,11 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     if let Some(selection) = &affected {
         runtime.write_error(&format!("note: {}", affected_summary(selection)));
         if selection.labels().is_some_and(|labels| labels.is_empty()) {
-            return Ok(nothing_affected(runtime, args, selection, build_only.as_deref()));
+            return Ok(nothing_affected(args, selection));
         }
     }
 
-    // Compile what the lane excludes from its run, before the run, so a compile break is the answer rather than a
-    // long green lane that proved nothing about those targets.
-    if let Some(build_only) = &build_only
-        && let Some(failed) = build_excluded_targets(runtime, build_only)
-    {
-        return Ok(failed);
-    }
-
     let class_time_budget_baseline = class_time_budget.map(|budget| budget.load_baseline(runtime)).transpose()?;
-
-    // Bazel writes the profile into `out/bt/`.
-    if let Some(dir) = plan.profile.as_deref().and_then(|profile| Path::new(profile).parent())
-        && let Err(error) = runtime.create_dir_all(dir)
-    {
-        runtime.write_error(&format!("cannot create the directory of the profile {}: {error}", dir.display()));
-    }
 
     let BazelRun { spawned, bep, mut result } = run_bazel(runtime, &command, &bazel_args, &plan.bep_path);
 
@@ -564,27 +488,8 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     } else if result.status == RunStatus::Infra || (result.status == RunStatus::BuildFailed && result.build_errors.is_empty()) {
         runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));
     }
-    if result.exit_code == exit::GREEN {
-        let patterns = match (&affected, lane) {
-            (Some(selection), Some((_, spec))) if selection.labels().is_some() => {
-                let mut patterns = spec.targets.clone();
-                patterns.extend(["--affected".to_owned(), selection.change.merge_base.clone()]);
-                patterns
-            }
-            _ => checked_patterns(&plan.resolution),
-        };
-        let check = Check {
-            command: CheckCommand::Test,
-            patterns: &patterns,
-            host: None,
-        };
-        let record_started = runtime.now_ms();
-        record_green_run(runtime, tree_before.as_ref(), &check);
-        check_record_ms += runtime.now_ms().saturating_sub(record_started);
-    }
     let time = RunTime {
         self_build_ms: runtime.self_build_ms(),
-        check_record_ms,
         bazel_ms: result.duration_ms,
         analysis_ms: bep.analysis_ms,
     };
@@ -621,24 +526,9 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     })
 }
 
-/// What the check record of a test run names: the labels, then `--filter <value>` when the run took only some
-/// classes, so a reader sees that `bt FooTest#one` ran one method and not the target.
-fn checked_patterns(resolution: &Resolution) -> Vec<String> {
-    let mut patterns = resolution.labels.clone();
-    if let Some(filter) = filter_text(resolution) {
-        patterns.extend(["--filter".to_owned(), filter]);
-    }
-    patterns
-}
-
-/// The test filter of a run as one value: a class or a method, a package, or the JUnit 5 filters of the suites.
+/// The test filter of a run as one value: a class or a method, or a package.
 fn filter_text(resolution: &Resolution) -> Option<String> {
-    match (&resolution.filter, &resolution.include_package) {
-        (Some(filter), _) => Some(filter.clone()),
-        (None, Some(package)) => Some(package.clone()),
-        (None, None) if !resolution.junit5_filters.is_empty() => Some(resolution.junit5_filters.join(";")),
-        (None, None) => None,
-    }
+    resolution.filter.clone().or_else(|| resolution.include_package.clone())
 }
 
 /// One bazel spawn, and what it produced.
@@ -686,12 +576,11 @@ fn names_a_sharding_strategy(passthrough: &[String]) -> bool {
     passthrough.iter().any(|argument| argument.starts_with("--test_sharding_strategy"))
 }
 
-/// Whether the run gives each target all its classes: no test filter of bt, of a suite or of the passthrough.
+/// Whether the run gives each target all its classes: no test filter of bt or of the passthrough.
 fn runs_all_classes(plan: &RunPlan) -> bool {
     let resolution = &plan.resolution;
     resolution.filter.is_none()
         && resolution.include_package.is_none()
-        && resolution.junit5_filters.is_empty()
         && !plan.test_env.iter().any(|name| name.starts_with("JB_TEST_JUNIT5_FILTERS"))
         && !plan
             .passthrough
@@ -732,29 +621,16 @@ impl Drop for TempFile<'_> {
 }
 
 /// The text of a dry run: the resolution, and the bazel commands that a real run would start.
-fn dry_run_text(runtime: &dyn Runtime, resolution: &Resolution, command: &[OsString], build_only: Option<&[String]>) -> String {
+fn dry_run_text(resolution: &Resolution, command: &[OsString]) -> String {
     let first = resolution.labels.first().map_or("", String::as_str);
     let suffix = match resolution.labels.len() {
         0 | 1 => String::new(),
         count => format!(" (+{} more)", count - 1),
     };
     let filter = filter_text(resolution).unwrap_or_else(|| "(none)".to_owned());
-    let mut lines = vec![format!("label   {first}{suffix}")];
-    lines.extend(
-        resolution
-            .suites
-            .iter()
-            .map(|suite| format!("suite   {} ({}, lane {})", suite.class, suite.suite, suite.lane)),
-    );
-    lines.push(format!("filter  {filter}"));
+    let mut lines = vec![format!("label   {first}{suffix}"), format!("filter  {filter}")];
     lines.extend(resolution.notes.iter().map(|note| format!("note    {note}")));
     lines.push(format!("argv    {}", command_line(command)));
-    if let Some(build_only) = build_only {
-        lines.push(format!(
-            "build   {}",
-            command_line(&bazel_command(runtime.repo_root(), runtime.platform(), build_only))
-        ));
-    }
     lines.join("\n")
 }
 
@@ -806,22 +682,10 @@ fn affected_text(selection: &Selection) -> String {
     text
 }
 
-/// The answer of an `--affected` run that selects no test target. The libraries that the lane builds apart still
-/// build when the change reaches one. Nothing ran a test, so the run records no tree.
-fn nothing_affected(runtime: &dyn Runtime, args: &Args, selection: &Selection, build_only: Option<&[String]>) -> Outcome {
-    if let Some(build_only) = build_only
-        && let Some(failed) = build_excluded_targets(runtime, build_only)
-    {
-        return failed;
-    }
-    let built = build_only.map_or(String::new(), |args| {
-        format!(
-            " The {} test librar(ies) that the change reaches and that the lane builds apart build.",
-            args.len() - 1
-        )
-    });
+/// The answer of an `--affected` run that selects no test target. Nothing ran a test, so the run records no tree.
+fn nothing_affected(args: &Args, selection: &Selection) -> Outcome {
     let text = format!(
-        "NOTHING AFFECTED  no test target of the lane reads the {} changed path(s) since {} ({}), so no test ran.{built}\n{}",
+        "NOTHING AFFECTED  no test target of the lane reads the {} changed path(s) since {} ({}), so no test ran.\n{}",
         selection.change.paths.len(),
         selection.change.short_merge_base(),
         selection.change.base,
@@ -840,30 +704,6 @@ fn nothing_affected(runtime: &dyn Runtime, args: &Args, selection: &Selection, b
         text,
         json,
     }
-}
-
-/// Runs a lane's extra `bazel build`, and answers the outcome when it failed.
-///
-/// A build failure here is [`exit::BUILD_FAILED`] like any other: nothing ran, and the reason is a compile or an
-/// analysis error. Bazel's own words are the only evidence a build spawn produces, so the tail is printed.
-fn build_excluded_targets(runtime: &dyn Runtime, args: &[String]) -> Option<Outcome> {
-    runtime.write_error(&format!("> bazel {}", args.join(" ")));
-    let heartbeat = |elapsed: u64| {
-        runtime.write_error(&format!("  … still building, {} elapsed", format_duration(elapsed)));
-    };
-    let spawned = runtime.spawn(&bazel_command(runtime.repo_root(), runtime.platform(), args), Some(&heartbeat));
-    if spawned.exit_code == 0 {
-        return None;
-    }
-    runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));
-    Some(Outcome {
-        exit_code: exit::BUILD_FAILED,
-        text: format!(
-            "BUILD FAILED  the targets this lane excludes from its run do not compile. They were built by `bazel {}`",
-            args.join(" ")
-        ),
-        json: None,
-    })
 }
 
 #[cfg(test)]

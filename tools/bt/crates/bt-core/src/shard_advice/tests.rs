@@ -42,6 +42,11 @@ fn run(shards: &[(&str, u32)], timings: Vec<TargetTiming>, lower_bounds: Vec<Tar
     }
 }
 
+/// The shard count that the class times of a target want.
+fn wanted_shards(timing: &TargetTiming) -> u32 {
+    ClassLoad::of(timing).wanted_shards()
+}
+
 /// The counts that the advice of a run names, by label: the shards of the run, the count, and whether a shard timed out.
 fn counts(result: &RunResult) -> Vec<(String, u32, Option<u32>, bool)> {
     shard_advice(result)

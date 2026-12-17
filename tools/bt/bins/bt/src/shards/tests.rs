@@ -7,17 +7,17 @@ use bt_core::fake::{AttemptSpec, FakeRuntime, REPO_ROOT, attempt, bep_lines, ref
 use bt_core::result::INTERRUPTED_DETAIL;
 use bt_core::runtime::SpawnResult;
 
-const LABEL: &str = "//plugins/air/x:x-tests_test";
-const FILE: &str = "plugins/air/x/x-tests_test.class-weights.tsv";
-const BEP_PATH: &str = "/tmp/air-bazel-test-bep.json";
-const HEADER: &str = "# Share of the class time of //plugins/air/x:x-tests_test, in percent, for its heavy test classes. Written by: bt shards --write //plugins/air/x:x-tests_test\n";
+const LABEL: &str = "//plugins/sample/x:x-tests_test";
+const FILE: &str = "plugins/sample/x/x-tests_test.class-weights.tsv";
+const BEP_PATH: &str = "/tmp/bt-test-bep.json";
+const HEADER: &str = "# Share of the class time of //plugins/sample/x:x-tests_test, in percent, for its heavy test classes. Written by: bt shards --write //plugins/sample/x:x-tests_test\n";
 
 /// A checkout with the packages of the tests, whose `bazel test` writes no file of its own.
 fn checkout() -> FakeRuntime {
     let fake = FakeRuntime::new([
         ("community/MODULE.bazel", ""),
-        ("plugins/air/x/BUILD.bazel", ""),
-        ("plugins/air/y/BUILD.bazel", ""),
+        ("plugins/sample/x/BUILD.bazel", ""),
+        ("plugins/sample/y/BUILD.bazel", ""),
     ]);
     fake.state().spawn_result = SpawnResult::default();
     fake
@@ -134,7 +134,7 @@ fn a_run_writes_the_heavy_top_level_classes_of_each_sharded_target() {
         target_lines(&outcome),
         [
             &*format!("wrote  {FILE}  (3 classes of 2 shards: 0 changed, 3 entered, 0 left)"),
-            "add    class_weights = \"x-tests_test.class-weights.tsv\" to the jps_test call of x-tests_test in plugins/air/x/BUILD.bazel",
+            "add    class_weights = \"x-tests_test.class-weights.tsv\" to the jps_test call of x-tests_test in plugins/sample/x/BUILD.bazel",
         ]
     );
 
@@ -160,51 +160,51 @@ fn each_target_gets_a_line_and_a_refusal_fails_the_command_at_the_end() {
     run_with(
         &fake,
         &[
-            shard("//plugins/air/x:a_test", 1, timed_report(&[("com.A", 40.0)])),
+            shard("//plugins/sample/x:a_test", 1, timed_report(&[("com.A", 40.0)])),
             Shard {
                 status: "FAILED",
-                ..shard("//plugins/air/x:a_test", 2, failed.to_owned())
+                ..shard("//plugins/sample/x:a_test", 2, failed.to_owned())
             },
-            shard("//plugins/air/x:b_test", 1, timed_report(&[("com.B", 40.0)])),
+            shard("//plugins/sample/x:b_test", 1, timed_report(&[("com.B", 40.0)])),
             Shard {
                 status: "TIMEOUT",
-                ..shard("//plugins/air/x:b_test", 2, timed_out)
+                ..shard("//plugins/sample/x:b_test", 2, timed_out)
             },
-            shard("//plugins/air/x:c_test", 1, timed_report(&[("com.C", 40.0)])),
+            shard("//plugins/sample/x:c_test", 1, timed_report(&[("com.C", 40.0)])),
             Shard {
                 xml: None,
-                ..shard("//plugins/air/x:c_test", 2, String::new())
+                ..shard("//plugins/sample/x:c_test", 2, String::new())
             },
-            shard("//plugins/air/x:d_test", 1, timed_report(&[("com.D", 40.0)])),
-            shard("//plugins/air/x:d_test", 2, timed_report(&[("com.D", 40.0)])),
-            shard("//plugins/air/x:e_test", 1, timed_report(&[("com.E", 300.0)])),
-            shard("//plugins/air/x:e2_test", 1, timed_report(&[("com.E2", 300.0)])),
+            shard("//plugins/sample/x:d_test", 1, timed_report(&[("com.D", 40.0)])),
+            shard("//plugins/sample/x:d_test", 2, timed_report(&[("com.D", 40.0)])),
+            shard("//plugins/sample/x:e_test", 1, timed_report(&[("com.E", 300.0)])),
+            shard("//plugins/sample/x:e2_test", 1, timed_report(&[("com.E2", 300.0)])),
             Shard {
                 cached: true,
-                ..shard("//plugins/air/x:g_test", 1, timed_report(&[("com.G1", 40.0)]))
+                ..shard("//plugins/sample/x:g_test", 1, timed_report(&[("com.G1", 40.0)]))
             },
-            shard("//plugins/air/x:g_test", 2, timed_report(&[("com.G2", 40.0)])),
-            shard("//plugins/air/x:f_test", 1, timed_report(&[("com.F1", 0.0)])),
-            shard("//plugins/air/x:f_test", 2, timed_report(&[("com.F2", 0.0)])),
+            shard("//plugins/sample/x:g_test", 2, timed_report(&[("com.G2", 40.0)])),
+            shard("//plugins/sample/x:f_test", 1, timed_report(&[("com.F1", 0.0)])),
+            shard("//plugins/sample/x:f_test", 2, timed_report(&[("com.F2", 0.0)])),
         ],
     );
-    let outcome = shards(&["--write", "//plugins/air/x:all"], &fake);
+    let outcome = shards(&["--write", "//plugins/sample/x:all"], &fake);
 
     assert_eq!(outcome.exit_code, exit::TEST_FAILED, "{}", outcome.text);
     assert_eq!(
         target_lines(&outcome),
         [
-            "wrote  plugins/air/x/a_test.class-weights.tsv  (2 classes of 2 shards: 0 changed, 2 entered, 0 left; 1 failed tests, whose shards wrote their reports, so their shares count)",
-            "add    class_weights = \"a_test.class-weights.tsv\" to the jps_test call of a_test in plugins/air/x/BUILD.bazel",
-            "refuse //plugins/air/x:b_test: a shard timed out, so its report misses the classes after the timeout",
-            "refuse //plugins/air/x:c_test: 1 of its 2 shards wrote no report of the runner, so the shares miss classes",
-            "refuse //plugins/air/x:d_test: the reports of two shards name com.D, so the split ran a class twice",
-            "skip   //plugins/air/x:f_test: its classes took no time in the run, so it needs no file",
-            "refuse //plugins/air/x:g_test: 1 of its 2 shards came from the test cache, which holds the times of another load",
+            "wrote  plugins/sample/x/a_test.class-weights.tsv  (2 classes of 2 shards: 0 changed, 2 entered, 0 left; 1 failed tests, whose shards wrote their reports, so their shares count)",
+            "add    class_weights = \"a_test.class-weights.tsv\" to the jps_test call of a_test in plugins/sample/x/BUILD.bazel",
+            "refuse //plugins/sample/x:b_test: a shard timed out, so its report misses the classes after the timeout",
+            "refuse //plugins/sample/x:c_test: 1 of its 2 shards wrote no report of the runner, so the shares miss classes",
+            "refuse //plugins/sample/x:d_test: the reports of two shards name com.D, so the split ran a class twice",
+            "skip   //plugins/sample/x:f_test: its classes took no time in the run, so it needs no file",
+            "refuse //plugins/sample/x:g_test: 1 of its 2 shards came from the test cache, which holds the times of another load",
             "skip   2 targets of one shard, which need no file",
         ]
     );
-    assert!(file(&fake, "plugins/air/x/b_test.class-weights.tsv").is_none());
+    assert!(file(&fake, "plugins/sample/x/b_test.class-weights.tsv").is_none());
 }
 
 /// A label of `@community` writes into `community/` of an ultimate root. A target that did not build is refused.
@@ -228,10 +228,10 @@ fn a_community_target_writes_into_community_and_an_unbuilt_target_is_refused() {
         &bep_lines(&[
             event(1, xml_one),
             event(2, xml_two),
-            json!({"id": {"targetCompleted": {"label": "//plugins/air/y:broken_test"}}, "completed": {}}),
+            json!({"id": {"targetCompleted": {"label": "//plugins/sample/y:broken_test"}}, "completed": {}}),
         ]),
     );
-    let outcome = shards(&["--write", "//community/tools/t:t_test", "//plugins/air/y:broken_test"], &fake);
+    let outcome = shards(&["--write", "//community/tools/t:t_test", "//plugins/sample/y:broken_test"], &fake);
 
     assert!(
         file(&fake, "community/tools/t/t_test.class-weights.tsv")
@@ -241,7 +241,7 @@ fn a_community_target_writes_into_community_and_an_unbuilt_target_is_refused() {
         outcome.text
     );
     assert!(
-        target_lines(&outcome).contains(&"refuse //plugins/air/y:broken_test: it did not build"),
+        target_lines(&outcome).contains(&"refuse //plugins/sample/y:broken_test: it did not build"),
         "{}",
         outcome.text
     );
@@ -274,7 +274,7 @@ fn the_command_refuses_what_changes_the_run() {
         ),
         (&[LABEL][..], "--write"),
         (&["--write"][..], ""),
-        (&["--write", "plugins/air/x"][..], "a target pattern starts with // or @"),
+        (&["--write", "plugins/sample/x"][..], "a target pattern starts with // or @"),
     ] {
         let mut full = vec!["shards"];
         full.extend_from_slice(argv);

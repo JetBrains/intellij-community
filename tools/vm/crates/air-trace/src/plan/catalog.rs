@@ -1,17 +1,17 @@
 //! The committed suite documents, read as the scenarios they declare.
 //!
-//! The reading is `bt`'s, [bt_core::catalog], the one [avl_affected::affected_suites] joins through: this holds the
-//! generated suites and answers the planner's questions one level below the suite, because a trace is per
-//! scenario, and a flow id, a scenario name or a step of a program is only answerable from the profiles. Routes,
-//! variants and the rest of the flow model stay `docs/scripts/flowCatalog.ts`'s, which wrote these files.
+//! The reading is [avl_affected::catalog], the one [avl_affected::affected_suites] joins through: this holds the
+//! suites and answers the planner's questions one level below the suite, because a trace is per scenario, and a flow
+//! id, a scenario name or a step of a program is only answerable from the profiles. Routes, variants and the rest of
+//! the flow model stay `docs/scripts/flowCatalog.ts`'s, which wrote these files.
 
+use avl_affected::catalog::{SuiteDocument, SuiteProfile, read_generated_suites};
 use bt_core::Runtime;
-use bt_core::catalog::{SuiteDocument, SuiteProfile, read_generated_suites};
 
 use crate::{Exit, Refusal, from_bt};
 
-/// Every generated suite, in file-name order, the order `bt` reads them in too. An authored suite is not here: it
-/// has no profile, so a name that reaches one goes on to the selector, which plans it as a class.
+/// Every suite document, in file-name order, the order the suite join reads them in too. An authored suite has no
+/// profile, so a name that reaches one plans it as a class ([`Catalog::by_class`]).
 #[derive(Debug)]
 pub(crate) struct Catalog {
     pub suites: Vec<SuiteDocument>,
@@ -22,8 +22,7 @@ pub(crate) struct Catalog {
 /// A document that cannot be read is an error rather than a skipped suite, for the reason `bt` refuses one: a
 /// planner that silently drops a suite answers "no scenario covers this" for a scenario that exists.
 pub(crate) fn read_catalog(runtime: &dyn Runtime) -> Result<Catalog, Refusal> {
-    let catalog = avl_affected::air_area().catalog().map_err(from_bt)?;
-    let suites = read_generated_suites(runtime, &catalog).map_err(from_bt)?;
+    let suites = read_generated_suites(runtime, avl_affected::air_catalog().flow_profile_dir()).map_err(from_bt)?;
     for suite in &suites {
         checked_lane(suite).map_err(|mut refused| {
             refused.message = format!("suite {}: {}", suite.suite, refused.message);
@@ -35,7 +34,7 @@ pub(crate) fn read_catalog(runtime: &dyn Runtime) -> Result<Catalog, Refusal> {
 
 /// A suite's lane in the words `vm.cmd --lane` takes, or why a suite document declares none of them.
 pub(crate) fn checked_lane(suite: &SuiteDocument) -> Result<&'static str, Refusal> {
-    suite.lane_name(avl_affected::air_area().lanes()).ok_or_else(|| {
+    suite.lane_name(avl_affected::air_catalog()).ok_or_else(|| {
         Refusal::new(
             "suite_lane_unknown",
             Exit::Broken,
@@ -51,7 +50,7 @@ pub(crate) fn checked_lane(suite: &SuiteDocument) -> Result<&'static str, Refusa
 /// A suite's lane in the words `vm.cmd --lane` takes. Every suite the planner holds has one: [read_catalog] and
 /// the dropped-document reader refuse a document without it.
 pub(crate) fn lane_of(suite: &SuiteDocument) -> &'static str {
-    suite.lane_name(avl_affected::air_area().lanes()).unwrap_or_default()
+    suite.lane_name(avl_affected::air_catalog()).unwrap_or_default()
 }
 
 impl Catalog {

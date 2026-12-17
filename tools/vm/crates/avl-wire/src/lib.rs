@@ -17,6 +17,7 @@ pub mod path_map;
 pub mod program;
 pub mod progress;
 pub mod pull;
+pub mod remote_container;
 pub mod report;
 pub mod runfiles;
 pub mod runtime;

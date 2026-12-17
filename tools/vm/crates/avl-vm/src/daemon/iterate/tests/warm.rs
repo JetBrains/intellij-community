@@ -43,9 +43,9 @@ fn remounts(fixture: &Fixture) -> usize {
     fixture.channel().calls_containing("/bin/sh /vm/data/state/remount-shares.sh").len()
 }
 
-/// A warm iteration over `fixture` whose record names another mount digest. It stops the lane IDEs and reports
-/// `ide remount`.
-async fn moved_mount_iteration(fixture: Fixture, iteration_id: &str) -> (Fixture, PreparedBuild) {
+/// A warm iteration over `fixture` whose record names another mount digest. It stops the lane IDEs, reports
+/// `ide remount`, starts no daemon, and records the mount digest of the run.
+async fn moved_mount_iteration(fixture: Fixture, iteration_id: &str) -> Fixture {
     let (fixture, prep, mut state) = iteration_fixture_over(fixture, iteration_id).await;
     state.last_mount_digest = "something-else".to_owned();
     state.write(&fixture.settings, &fixture.worker).unwrap();
@@ -54,13 +54,20 @@ async fn moved_mount_iteration(fixture: Fixture, iteration_id: &str) -> (Fixture
     assert_eq!(attempt.ide_action, IdeAction::Remount);
     assert!(attempt.timing.contains("  ide remount  "), "{:?}", attempt.timing);
     assert!(fixture.daemon.saw_request("POST /ide/stop"));
-    (fixture, prep)
+    assert!(
+        fixture.channel().calls_containing("vm-guest-agent start").is_empty(),
+        "a share-backed change never restarts the daemon"
+    );
+    // The persisted state carries the run's mount digest forward, so the next iteration skips the remount.
+    let recorded = HostState::read(&fixture.settings, &fixture.worker).unwrap();
+    assert_eq!(recorded.last_mount_digest, prep.mount_digest);
+    fixture
 }
 
 // On Tart a moved mount digest stops the lane IDEs around the remount, without a restart of the daemon.
 #[tokio::test]
 async fn a_mount_digest_mismatch_stops_the_ides_and_remounts() {
-    let (fixture, prep) = moved_mount_iteration(Fixture::tart_macos().await, "it-11").await;
+    let fixture = moved_mount_iteration(Fixture::tart_macos().await, "it-11").await;
     assert!(
         !fixture.channel().calls_containing("vm-guest-agent ide-gc").is_empty(),
         "every IDE run of the worker is stopped"
@@ -73,13 +80,6 @@ async fn a_mount_digest_mismatch_stops_the_ides_and_remounts() {
         "the remount script is written"
     );
     assert_eq!(remounts(&fixture), 1, "the shares are actually remounted");
-    assert!(
-        fixture.channel().calls_containing("vm-guest-agent start").is_empty(),
-        "a share-backed change never restarts the daemon"
-    );
-    // The persisted state carries the run's mount digest forward, so the next iteration skips the remount.
-    let recorded = HostState::read(&fixture.settings, &fixture.worker).unwrap();
-    assert_eq!(recorded.last_mount_digest, prep.mount_digest);
 }
 
 // On Docker a moved mount digest still stops the lane IDEs and still reports `ide remount`, but the guest
@@ -87,7 +87,7 @@ async fn a_mount_digest_mismatch_stops_the_ides_and_remounts() {
 // guest command lands, and the fake `docker` log shows the backend was Docker and ran no guest command of its own.
 #[tokio::test]
 async fn a_mount_digest_mismatch_on_docker_settles_without_a_remount_script() {
-    let (fixture, prep) = moved_mount_iteration(Fixture::docker().await, "it-11d").await;
+    let fixture = moved_mount_iteration(Fixture::docker().await, "it-11d").await;
     let scripted = fixture.channel().calls_containing("remount-shares.sh");
     assert!(scripted.is_empty(), "{scripted:#?}");
     let said = fixture.stdout.text() + &fixture.stderr.text();
@@ -95,12 +95,6 @@ async fn a_mount_digest_mismatch_on_docker_settles_without_a_remount_script() {
     let calls = fixture.tart.calls();
     assert!(calls.iter().any(|call| call.starts_with("version ")), "{calls:#?}");
     assert!(!calls.iter().any(|call| call.contains("remount-shares.sh")), "{calls:#?}");
-    assert!(
-        fixture.channel().calls_containing("vm-guest-agent start").is_empty(),
-        "a share-backed change never restarts the daemon"
-    );
-    let recorded = HostState::read(&fixture.settings, &fixture.worker).unwrap();
-    assert_eq!(recorded.last_mount_digest, prep.mount_digest);
 }
 
 // A warm iteration on Docker asks whether the container is current, because a new image tag (a new guest package),

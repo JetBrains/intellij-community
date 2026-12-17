@@ -37,7 +37,7 @@ fn a_source_path_is_joined_as_vm_suites_joins_it() {
     let runtime = bt_runtime(&repo.root, BtNotes::default());
     let affected = avl_affected::affected_suites(
         &runtime,
-        air_area(),
+        avl_affected::air_catalog(),
         &[tagged.to_owned(), plain.to_owned()],
         avl_affected::Baseline::Upstream,
     )

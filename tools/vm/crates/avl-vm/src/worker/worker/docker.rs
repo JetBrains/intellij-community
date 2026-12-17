@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use avl_base::SystemClock;
 use avl_base::{Exit, Outcome, Refusal};
 use avl_host_sys::guest::ensure_host_paths;
+use avl_host_sys::lock::LockGuard;
 use avl_host_sys::{Backoff, Ctx, Poll};
 use serde_json::json;
 
@@ -154,8 +155,19 @@ impl Manager {
     /// slots that start at once would each delete the other's context and logs. The lock makes the second start
     /// wait. It then finds the image the first one pulled or built, and does neither.
     pub(super) async fn ensure_docker_image(&self, ctx: &Ctx, docker: &Docker) -> Result<String, Refusal> {
-        let _held = self
-            .locks
+        let logs = format!(
+            "its pull log is {} and its build log is {}",
+            self.settings.docker_pull_log_path().display(),
+            self.settings.docker_build_log_path().display()
+        );
+        let _held = self.hold_docker_image_lock(ctx, &logs).await?;
+        docker.ensure_image(ctx).await
+    }
+
+    /// Takes the pool-wide image lock, and waits in the queue of the lock for it. `logs` names the logs of the
+    /// operation that the lock guards, for the refusal `docker_image_busy` of a wait that ran out.
+    pub(super) async fn hold_docker_image_lock(&self, ctx: &Ctx, logs: &str) -> Result<LockGuard, Refusal> {
+        self.locks
             .acquire_queued(
                 ctx,
                 &self.settings.docker_image_lock_path(),
@@ -163,16 +175,12 @@ impl Manager {
                 self.timings.docker_image_wait,
                 "docker_image_busy",
                 &format!(
-                    "another start held the Docker image lock {} for longer than {} s; its pull log is {} and \
-                     its build log is {}",
+                    "another start held the Docker image lock {} for longer than {} s; {logs}",
                     self.settings.docker_image_lock_path().display(),
                     self.timings.docker_image_wait.as_secs(),
-                    self.settings.docker_pull_log_path().display(),
-                    self.settings.docker_build_log_path().display()
                 ),
             )
-            .await?;
-        docker.ensure_image(ctx).await
+            .await
     }
 
     /// Makes the worker's container match the create argv of this checkout: made when absent, made again when it is
@@ -260,22 +268,8 @@ impl Manager {
     /// recycle of each slot, and the server stays: a `system stop` would stop every container of the login session.
     pub(super) async fn delete_docker_builder(&self, ctx: &Ctx, docker: &Docker) -> Result<(), Refusal> {
         self.prepare_runtime_dirs()?;
-        let _held = self
-            .locks
-            .acquire_queued(
-                ctx,
-                &self.settings.docker_image_lock_path(),
-                "docker-image",
-                self.timings.docker_image_wait,
-                "docker_image_busy",
-                &format!(
-                    "another start held the Docker image lock {} for longer than {} s; its build log is {}",
-                    self.settings.docker_image_lock_path().display(),
-                    self.timings.docker_image_wait.as_secs(),
-                    self.settings.docker_build_log_path().display()
-                ),
-            )
-            .await?;
+        let logs = format!("its build log is {}", self.settings.docker_build_log_path().display());
+        let _held = self.hold_docker_image_lock(ctx, &logs).await?;
         docker.delete_builder(ctx).await
     }
 

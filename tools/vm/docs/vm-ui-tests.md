@@ -246,6 +246,44 @@ removes the container and its volume. `pool gc` removes stopped, unleased contai
 volumes. `vnc`, `peekaboo` and `image validate|build` have no meaning here, and they refuse with
 `unsupported_backend_operation` (exit 2).
 
+### The remote container
+
+`run --remote-project` starts a second container beside the container of the worker: the remote container,
+`<worker>-remote`
+([A run with a remote project starts a second container that the lane IDE reaches only through Eel over SSH](../openspec/changes/archive/2026-12-14-a-remote-project-run-starts-a-second-container-reached-over-ssh/design.md)).
+It is the machine of the project and of the agent. It has no share, no volume and no published port. So it holds no
+file of the worker, and a process in it reaches no loopback port of the IDE. The lane IDE reaches it through Eel over
+SSH. `shard` and `flake` take the flag too.
+
+```bash
+./community/tools/vm.cmd run remote-container-smoke --remote-project
+```
+
+The image is `community/tools/vm/docker/remote.Dockerfile`: the base of the worker image, an SSH server, `git` and the
+account `agent`. Its tag is `<AIR_VM_DOCKER_IMAGE>-remote:<12 hex digits>`, a digest over that file and the base image.
+The controller builds the image at the first run with the flag, and no registry holds it. The build log is
+`<runtime root>/docker-remote-build.log`.
+
+Each iteration with the flag makes the access again, because the engine gives the remote container a new address at
+each start. The worker account gets a key pair in `/home/admin/.ssh` once, and the SSH server accepts that key alone.
+The files `known_hosts` and `config` of that directory name the host key and the account for the address of the remote
+container. The `ssh` program reads them from the home of the account. So the lane IDE finds them, although its `HOME`
+is the home of its context. The iteration then waits until the worker account logs in. A login that does not come is
+refused `remote_container_unreachable`, and the refusal names the `ssh` command to run in the worker.
+
+The iteration then writes the file `/etc/air-remote-container.json` into the worker: the SSH address and the host name
+of the remote container, as one JSON document. A reader in the worker takes the remote container from that file. An
+iteration without the flag removes the file, so no scenario takes the remote container of an earlier run. The suite
+`remote-container-smoke` of the lane `ui` reads the file, and then reads `/etc/hostname` of the remote container
+through the path `/$ssh.ij-u$<address>/etc/hostname`, which the SSH Eel of the platform routes. Without the file the
+suite aborts its scenario, and the run counts the scenario as skipped.
+
+The remote container lives with the container of its worker. A stop of the worker stops it. A removal of the container
+of the worker removes it too: a recreate, `pool gc` and `pool recycle`. A run without the flag leaves it as it is.
+Only the Docker engine of the host has a remote container. Apple `container` and every other backend refuse the flag
+with `unsupported_backend_operation`. A lane on TeamCity runs `lane-run` without a controller, so it has no remote
+container.
+
 One rule decides the engine, and no flag selects it
 ([the Lima engine is retired](../openspec/changes/archive/2026-11-18-the-docker-backend-runs-on-the-host-engine-or-apple-container/design.md)). When `DOCKER_BIN` or `DOCKER_HOST`
 names an engine, the controller runs that CLI against that engine, on every host. When neither variable is set, a
@@ -755,8 +793,9 @@ first, to the runner with the least expected total. A suite that the file does n
 selected suites that it names. Without the file, or when it names no selected suite, a runner takes each suite whose
 position in the lane order is its index modulo the count. Each runner computes the same split, so the job runs each
 suite once. A note at the start of the run names the split and the expected total of each runner. The season files
-`AirPluginUiTests.csv` and `AirPluginGuiChatTests.csv` hold the 75th percentile of the duration of each test class
-over the last green master builds of the two runners.
+`AirPluginUiTests.csv`, `AirPluginGuiChatTests.csv` and `AirPluginUiLightTests.csv` hold the median of the duration
+of each test class over the last green master builds of the runners of each job. A rerun of a scenario counts.
+`plugins/air/scripts/air-season-durations.mjs` writes them.
 
 **The versioned JSON report is the contract, and the run stream is its one source.** The report, the
 JUnit XML and the TeamCity service messages are three readers of that stream. The controller writes

@@ -1,6 +1,6 @@
 use pretty_assertions::assert_eq;
 
-use super::{Args, Invocation, parse_args, usage};
+use super::{Args, BUILD_USAGE, Invocation, SHARDS_USAGE, USAGE, parse_args, usage};
 use bt_core::exit;
 use bt_core::fake::{areas, refusal};
 
@@ -28,8 +28,8 @@ fn parse_options_separates_positionals_flags_values_and_passthrough() {
 
 #[test]
 fn a_repeated_test_env_is_collected() {
-    let args = run(&["--lane", "acp", "--test-env", "CLAUDE_BIN", "--test-env", "NODE_BIN"]);
-    assert_eq!(args.test_env, ["CLAUDE_BIN", "NODE_BIN"]);
+    let args = run(&["--lane", "headless", "--test-env", "AGENT_BIN", "--test-env", "NODE_BIN"]);
+    assert_eq!(args.test_env, ["AGENT_BIN", "NODE_BIN"]);
 }
 
 /// clap words the message; the contract is the code, the exit and the flag named in it.
@@ -156,7 +156,7 @@ fn a_selector_beside_module_names_the_filter() {
         ["--module", "intellij.x.tests", "FooTest"],
         ["FooTest", "--module", "intellij.x.tests"],
         ["--module", "intellij.x.tests", "//a:a_test"],
-        ["--module", "intellij.x.tests", "plugins/air/backend"],
+        ["--module", "intellij.x.tests", "plugins/sample/backend"],
     ] {
         let failure = refusal(parse_args(argv, areas()));
         assert_eq!(failure.exit, exit::USAGE, "{argv:?}");
@@ -232,10 +232,20 @@ fn usage_text_names_the_selectors_and_the_exit_codes() {
     for expected in [
         "Agent-friendly wrapper",
         "ClassName#method",
-        "--lane fast",
+        "--lane <name> --affected",
         "Exit codes: 0 green, 2 usage, 3 tests failed, 4 zero tests executed",
     ] {
         assert!(usage(areas()).contains(expected), "the usage text does not mention {expected:?}");
+    }
+}
+
+/// The curated text names no area, no lane and no path of an area. The lanes come from the lane tables alone.
+#[test]
+fn the_curated_text_names_no_area() {
+    for text in [USAGE, BUILD_USAGE, SHARDS_USAGE] {
+        for word in ["plugins/", "fast", "air"] {
+            assert!(!text.contains(word), "the curated text names {word:?}");
+        }
     }
 }
 
@@ -265,8 +275,8 @@ fn help_is_the_curated_text_and_no_arguments_is_a_usage_failure() {
 #[test]
 fn the_help_lists_the_lanes_of_the_areas() {
     let text = usage(areas());
-    assert!(text.contains("Lanes of plugins/air:\n  fast       "), "{text}");
-    assert!(text.contains("\n  acp        "), "{text}");
+    assert!(text.contains("Lanes of plugins/sample:\n  fast       "), "{text}");
+    assert!(text.contains("\n  headless   "), "{text}");
     assert!(!text.contains("{lanes}"), "{text}");
     let none = usage(&bt_core::Areas::default());
     assert!(none.contains("Lanes: none, because bt.json names no area."), "{none}");

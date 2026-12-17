@@ -370,6 +370,7 @@ impl Host {
                     &iteration.selection,
                     plan.policy,
                     plan.fresh_ide && index == 0,
+                    plan.remote_project,
                     secrets,
                 )
                 .await;

@@ -132,12 +132,14 @@ impl RefusalExt for Refusal {
         Self::new("internal_error", Exit::FAILURE, message)
     }
 
+    // jscpd:ignore-start bt-core has the same conversion: the refusal crate has no serde, and avl-base links no bt-core
     fn with_details(self, details: impl Serialize) -> Self {
         // Through a value, so the keys of an object are sorted, as the envelope has always written them.
         let value = serde_json::to_value(details)
             .unwrap_or_else(|error| serde_json::Value::String(format!("the details did not serialize: {error}")));
         self.with_details_json_text(value.to_string())
     }
+    // jscpd:ignore-end
 
     fn details(&self) -> Option<serde_json::Value> {
         self.details_json_text().map(|text| {

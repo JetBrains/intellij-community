@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use avl_trace::bundle::{MANIFEST_FILE, PARTIAL_SUFFIX, attach_path, bundle_file};
 use avl_trace::otlp::{LogRecord, attr, event, lookup_str, span_id};
@@ -95,6 +95,14 @@ fn options_with_video(h: &Harness) -> Options {
     options
 }
 
+/// Feeds one PNG attachment named `name` in a scenario with a video, and answers the bundle of the scenario.
+fn feed_png_with_video(h: &Harness, name: &str, png: &Path) -> PathBuf {
+    let mut session = h.session(options_with_video(h));
+    let line = attach_line(name, "image/png", png, 1);
+    h.feed(&mut session, &[&h.hello(false), SCENARIO, SPAN, &line, END, DONE]);
+    h.example_bundle()
+}
+
 /// The lane's file leaves the run's directory and becomes the bundle's, numbered in the order it arrived, and its
 /// record sits on the span the lane named. In a scenario without a video, a PNG keeps its bytes and its media type.
 #[test]
@@ -142,11 +150,7 @@ fn a_png_attachment_becomes_a_lossy_avif_picture_in_a_scenario_with_a_video() {
     let picture = lane_dir.join("1.png");
     let paint = fs::read(record_testdata("ide/editor.png")).unwrap();
     fs::write(&picture, &paint).unwrap();
-    let mut session = h.session(options_with_video(&h));
-    let line = attach_line("after open", "image/png", &picture, 1);
-    h.feed(&mut session, &[&h.hello(false), SCENARIO, SPAN, &line, END, DONE]);
-
-    let bundle = h.example_bundle();
+    let bundle = feed_png_with_video(&h, "after open", &picture);
     let mut frame = Frame::default();
     frame.set_png(&paint, SystemTime::UNIX_EPOCH).unwrap();
     let size = avif_size(&fs::read(bundle.join(ATTACH_DIR).join("0001.avif")).unwrap());
@@ -206,11 +210,7 @@ fn a_png_that_does_not_decode_is_kept_as_it_is_and_recorded() {
     fs::create_dir_all(&lane_dir).unwrap();
     let broken = lane_dir.join("1.png");
     fs::write(&broken, [0x89, b'P', b'N', b'G']).unwrap();
-    let mut session = h.session(options_with_video(&h));
-    let line = attach_line("The chat", "image/png", &broken, 1);
-    h.feed(&mut session, &[&h.hello(false), SCENARIO, SPAN, &line, END, DONE]);
-
-    let bundle = h.example_bundle();
+    let bundle = feed_png_with_video(&h, "The chat", &broken);
     assert_eq!(
         fs::read(bundle_file(&bundle, &attach_path(1, "png"))).unwrap(),
         [0x89, b'P', b'N', b'G']
@@ -239,11 +239,7 @@ fn a_png_that_breaks_after_its_header_names_a_picture_that_the_writer_reports() 
     let broken = lane_dir.join("1.png");
     let document = png_of([0x10, 0x20, 0x30]);
     fs::write(&broken, &document[..document.len() - 20]).unwrap();
-    let mut session = h.session(options_with_video(&h));
-    let line = attach_line("The chat", "image/png", &broken, 1);
-    h.feed(&mut session, &[&h.hello(false), SCENARIO, SPAN, &line, END, DONE]);
-
-    let bundle = h.example_bundle();
+    let bundle = feed_png_with_video(&h, "The chat", &broken);
     assert!(!broken.exists(), "the lane's file stays in the run's directory");
     assert_eq!(attachments(&bundle), want(&[(1, "The chat", "image/avif", "attach/0001.avif")]));
     assert!(!bundle.join(ATTACH_DIR).join("0001.avif").exists(), "a picture of a broken PNG");

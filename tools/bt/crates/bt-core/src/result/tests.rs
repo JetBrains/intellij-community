@@ -307,11 +307,11 @@ fn failures_are_collected_and_the_log_path_is_relativized() {
             system_out: "x".repeat(50_000),
             ..suite(
                 "FooTest",
-                vec![case("a"), failing("b", "E", "boom", "at com.intellij.air.F.m(F.kt:1)")],
+                vec![case("a"), failing("b", "E", "boom", "at com.intellij.sample.F.m(F.kt:1)")],
             )
         }),
         &AttemptSpec {
-            log: "/cache/execroot/_main/bazel-out/darwin_arm64-fastbuild/testlogs/plugins/air/x/t/test.log",
+            log: "/cache/execroot/_main/bazel-out/darwin_arm64-fastbuild/testlogs/plugins/sample/x/t/test.log",
             ..failed_attempt()
         },
     );
@@ -324,7 +324,7 @@ fn failures_are_collected_and_the_log_path_is_relativized() {
     assert_eq!(result.failures[0].label, "//p:t");
     assert_eq!(
         result.targets[0].log_path.as_deref(),
-        Some("out/bazel-testlogs/plugins/air/x/t/test.log")
+        Some("out/bazel-testlogs/plugins/sample/x/t/test.log")
     );
 }
 
@@ -409,7 +409,7 @@ fn only_the_final_attempt_counts_and_the_retry_is_reported_as_flaky() {
     );
 }
 
-// The Air lane-run reruns a failed scenario once and writes both attempts as cases of the same name. A failure that a
+// A lane run reruns a failed scenario once and writes both attempts as cases of the same name. A failure that a
 // later pass follows is flaky: the run is green, and the case is no failure. A case that fails both attempts stays a
 // failure of the run.
 #[test]
@@ -469,7 +469,7 @@ fn a_cached_replay_still_reports_the_real_test_count() {
 fn the_synthesized_wrapper_suite_becomes_no_tests() {
     let result = collect_failed(
         &wrapper_xml(
-            "plugins/air/shared/core/ai-agent-core-tests_test",
+            "plugins/sample/shared/core/ai-agent-core-tests_test",
             42,
             &format!("No tests found\n{}", "noise ".repeat(5000)),
         ),
@@ -489,7 +489,7 @@ fn a_discovery_failure_is_no_tests_rather_than_green() {
         // The bazel exit 3 of a failed test is how the runner's own code reaches the result.
         let result = collect_failed(
             &wrapper_xml(
-                "plugins/air/shared/session/air-shared-session-tests_test",
+                "plugins/sample/shared/session/sample-shared-session-tests_test",
                 wrapper_code,
                 "Could not find method with name [no such method]",
             ),
@@ -509,12 +509,12 @@ fn compiler_diagnostics_are_read_out_of_the_captured_output() {
     let fake = FakeRuntime::new([]);
     let bep = bep_of(&fake, &[target_completed_failure("//p:t")]);
     let output = "Kotlinc Runner: Error: Unresolved reference 'nope'.\n\
-                  \t/c/execroot/_main/plugins/air/x/testSrc/FooTest.kt:41:15\n";
+                  \t/c/execroot/_main/plugins/sample/x/testSrc/FooTest.kt:41:15\n";
     let result = collect_results(&fake, &bep, 5000, 1, output);
     assert_eq!((result.status, result.exit_code), (RunStatus::BuildFailed, exit::BUILD_FAILED));
     assert_eq!(
         result.build_errors,
-        ["plugins/air/x/testSrc/FooTest.kt:41:15: error: Unresolved reference 'nope'."]
+        ["plugins/sample/x/testSrc/FooTest.kt:41:15: error: Unresolved reference 'nope'."]
     );
 }
 
@@ -525,7 +525,7 @@ fn the_action_stderr_file_is_the_fallback() {
     let fake = FakeRuntime::new([]);
     fake.put_absolute(
         "/exec/err.txt",
-        "plugins/air/x/testSrc/FooTest.kt:41:15: error: unresolved reference: nope\n",
+        "plugins/sample/x/testSrc/FooTest.kt:41:15: error: unresolved reference: nope\n",
     );
     let bep = bep_of(
         &fake,
@@ -540,7 +540,7 @@ fn the_action_stderr_file_is_the_fallback() {
     let result = collect_results(&fake, &bep, 5000, 1, "");
     assert_eq!(
         result.build_errors,
-        ["plugins/air/x/testSrc/FooTest.kt:41:15: error: unresolved reference: nope"]
+        ["plugins/sample/x/testSrc/FooTest.kt:41:15: error: unresolved reference: nope"]
     );
 }
 
@@ -555,11 +555,11 @@ fn a_loading_failure_is_a_build_error_after_the_compile_errors() {
     assert_eq!((result.status, result.exit_code), (RunStatus::BuildFailed, exit::BUILD_FAILED));
     assert_eq!(result.build_errors, [no_such_package]);
 
-    let output = "plugins/air/x/testSrc/FooTest.kt:41:15: error: unresolved reference: nope\n";
+    let output = "plugins/sample/x/testSrc/FooTest.kt:41:15: error: unresolved reference: nope\n";
     assert_eq!(
         collect_results(&fake, &bep, 5000, 1, output).build_errors,
         [
-            "plugins/air/x/testSrc/FooTest.kt:41:15: error: unresolved reference: nope",
+            "plugins/sample/x/testSrc/FooTest.kt:41:15: error: unresolved reference: nope",
             no_such_package
         ]
     );
@@ -610,33 +610,33 @@ fn the_suite_header_is_trusted_when_there_are_no_per_case_failures() {
 fn parse_compile_errors_reads_the_worker_and_the_inline_forms() {
     // Verbatim shape from a real failing build, sandbox path and all.
     let worker = [
-        "ERROR: /repo/plugins/air/shared/core/BUILD.bazel:84:12: compile //plugins/air/shared/core:air-shared-core-tests_test_lib (kt: 7, java: 0) failed: (Exit -1): java failed",
-        "Kotlinc Runner: Error: Unresolved reference 'normalizeAirPathhh'.",
-        "\t/Users/x/Library/Caches/JetBrains/MonorepoBazel/4c6/execroot/_main/plugins/air/shared/core/testSrc/AirPathUtilTest.kt:17:16",
+        "ERROR: /repo/plugins/sample/shared/core/BUILD.bazel:84:12: compile //plugins/sample/shared/core:sample-shared-core-tests_test_lib (kt: 7, java: 0) failed: (Exit -1): java failed",
+        "Kotlinc Runner: Error: Unresolved reference 'normalizeSamplePathhh'.",
+        "\t/Users/x/Library/Caches/JetBrains/MonorepoBazel/4c6/execroot/_main/plugins/sample/shared/core/testSrc/SamplePathUtilTest.kt:17:16",
         "Kotlinc Runner: Error: Unresolved reference 'isEqualTo'.",
-        "\t/Users/x/Library/Caches/JetBrains/MonorepoBazel/4c6/execroot/_main/plugins/air/shared/core/testSrc/AirPathUtilTest.kt:17:48",
+        "\t/Users/x/Library/Caches/JetBrains/MonorepoBazel/4c6/execroot/_main/plugins/sample/shared/core/testSrc/SamplePathUtilTest.kt:17:48",
         "Use --verbose_failures to see the command lines of failed build steps.",
     ]
     .join("\n");
     assert_eq!(
         parse_compile_errors(&worker),
         [
-            "plugins/air/shared/core/testSrc/AirPathUtilTest.kt:17:16: error: Unresolved reference 'normalizeAirPathhh'.",
-            "plugins/air/shared/core/testSrc/AirPathUtilTest.kt:17:48: error: Unresolved reference 'isEqualTo'.",
+            "plugins/sample/shared/core/testSrc/SamplePathUtilTest.kt:17:16: error: Unresolved reference 'normalizeSamplePathhh'.",
+            "plugins/sample/shared/core/testSrc/SamplePathUtilTest.kt:17:48: error: Unresolved reference 'isEqualTo'.",
         ]
     );
 
     let inline = [
-        "plugins/air/x/testSrc/FooTest.kt:41:15: error: unresolved reference: resolveCwdd",
-        "plugins/air/x/testSrc/FooTest.kt:52:3: warning: unused variable",
-        "plugins/air/x/src/Bar.java:7: error: cannot find symbol",
+        "plugins/sample/x/testSrc/FooTest.kt:41:15: error: unresolved reference: resolveCwdd",
+        "plugins/sample/x/testSrc/FooTest.kt:52:3: warning: unused variable",
+        "plugins/sample/x/src/Bar.java:7: error: cannot find symbol",
     ]
     .join("\n");
     assert_eq!(
         parse_compile_errors(&inline),
         [
-            "plugins/air/x/testSrc/FooTest.kt:41:15: error: unresolved reference: resolveCwdd",
-            "plugins/air/x/src/Bar.java:7: error: cannot find symbol",
+            "plugins/sample/x/testSrc/FooTest.kt:41:15: error: unresolved reference: resolveCwdd",
+            "plugins/sample/x/src/Bar.java:7: error: cannot find symbol",
         ]
     );
 
@@ -662,10 +662,10 @@ fn a_compiler_crash_is_named_by_its_failed_action_and_its_message() {
     let failure = &failures[0];
     assert!(
         failure.starts_with(
-            "plugins/air/tests/integration/bridge/BUILD.bazel:74:12: compile //plugins/air/tests/integration/bridge:bridge_test_lib \
+            "plugins/sample/tests/integration/bridge/BUILD.bazel:74:12: compile //plugins/sample/tests/integration/bridge:bridge_test_lib \
              (kt: 463, java: 0) failed: (Exit -1): [Internal Error] java.lang.RuntimeException: Error generating class file \
-             com/intellij/air/integration/bridge/authored/AirAuthoredBodies.class (compiled from \
-             [plugins/air/tests/integration/bridge/testGen/AirAuthoredBodies.generated.kt]): Method too large: "
+             com/intellij/sample/integration/bridge/authored/SampleAuthoredBodies.class (compiled from \
+             [plugins/sample/tests/integration/bridge/testGen/SampleAuthoredBodies.generated.kt]): Method too large: "
         ),
         "{failure}"
     );
@@ -674,7 +674,7 @@ fn a_compiler_crash_is_named_by_its_failed_action_and_its_message() {
     // A build that failed with that output is BUILD FAILED, with the action as its error.
     let fake = FakeRuntime::new([]);
     let bep = BepSummary {
-        failed_to_build: vec!["//plugins/air/tests/integration/contract:contract_test".to_owned()],
+        failed_to_build: vec!["//plugins/sample/tests/integration/contract:contract_test".to_owned()],
         saw_any_event: true,
         ..BepSummary::default()
     };
@@ -688,7 +688,7 @@ fn a_compiler_crash_is_named_by_its_failed_action_and_its_message() {
     assert_eq!(result.status, RunStatus::BuildFailed);
     assert_eq!(result.build_errors.len(), 1, "{:?}", result.build_errors);
     assert!(
-        result.build_errors[0].starts_with("plugins/air/tests/integration/bridge/BUILD.bazel:74:12: compile "),
+        result.build_errors[0].starts_with("plugins/sample/tests/integration/bridge/BUILD.bazel:74:12: compile "),
         "{:?}",
         result.build_errors
     );

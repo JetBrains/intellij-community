@@ -3,8 +3,8 @@ use serde_json::json;
 
 use super::*;
 use bt_core::fake::{
-    AttemptSpec, CaseSpec, FakeRuntime, LANES_FILE, REPO_ROOT, area_files, attempt, bep_lines, build_bazel_text, case, failing,
-    flow_catalog_tree, lanes, loading_failure_events, refusal, suite, suite_xml, test_result_event,
+    AttemptSpec, CaseSpec, FakeRuntime, LANES_FILE, REPO_ROOT, area_files, attempt, bep_lines, build_bazel_text, case, failing, lanes,
+    loading_failure_events, refusal, suite, suite_xml, test_result_event,
 };
 use bt_core::runtime::SpawnResult;
 
@@ -24,15 +24,15 @@ fn with_areas(fake: FakeRuntime) -> FakeRuntime {
     fake
 }
 
-/// The Air tree with `bt.json` and the fixture lane table.
-fn fake_air_tree() -> FakeRuntime {
-    with_areas(bt_core::fake::fake_air_tree())
+/// The fixture tree with `bt.json` and the fixture lane table.
+fn fake_sample_tree() -> FakeRuntime {
+    with_areas(bt_core::fake::fake_sample_tree())
 }
 
-const CLASS_TIME_BUDGET_FILE: &str = "plugins/air/tests/integration/class-time-budget.tsv";
+const CLASS_TIME_BUDGET_FILE: &str = "plugins/sample/tests/integration/class-time-budget.tsv";
 
 fn class_time_budget_tree(baseline: &str) -> FakeRuntime {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     let lanes = bt_core::fake::lanes_text_with_fast_lane(|fast| {
         fast.insert(
             "classTimeBudget".to_owned(),
@@ -47,8 +47,8 @@ fn class_time_budget_tree(baseline: &str) -> FakeRuntime {
     fake
 }
 
-const CORE_LABEL: &str = "//plugins/air/shared/core:ai-agent-core-tests_test";
-const BEP_PATH: &str = "/tmp/air-bazel-test-bep.json";
+const CORE_LABEL: &str = "//plugins/sample/shared/core:ai-agent-core-tests_test";
+const BEP_PATH: &str = "/tmp/bt-test-bep.json";
 const XML_PATH: &str = "/exec/testlogs/p/t/test.xml";
 
 fn run(argv: &[&str], fake: &FakeRuntime) -> Outcome {
@@ -56,7 +56,7 @@ fn run(argv: &[&str], fake: &FakeRuntime) -> Outcome {
 }
 
 fn dry_run(argv: &[&str]) -> String {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     let mut argv = argv.to_vec();
     argv.push("--dry-run");
     let outcome = run(&argv, &fake);
@@ -76,15 +76,6 @@ fn spawn_answers(fake: &FakeRuntime, exit_code: i32, output: &str) {
         exit_code,
         output: output.to_owned(),
     };
-}
-
-/// Runs the fast lane over a tree whose excluded build fails, and checks that the run answers `BUILD_FAILED`.
-fn run_with_a_failed_excluded_build() -> FakeRuntime {
-    let fake = fake_air_tree();
-    spawn_answers(&fake, 1, "ERROR: ui_test does not compile");
-    let outcome = run(&["--lane", "fast"], &fake);
-    assert_eq!(outcome.exit_code, exit::BUILD_FAILED, "{}", outcome.text);
-    fake
 }
 
 /// A run of the core target whose BEP names one attempt with this status, reading the given test.xml.
@@ -118,7 +109,7 @@ fn single_test_command(fake: &FakeRuntime) -> String {
 }
 
 /// The FQN of the class of the cases of [`failed_run`].
-const FAILED_CLASS: &str = "com.intellij.air.shared.core.AgentThreadIdentityTest";
+const FAILED_CLASS: &str = "com.intellij.sample.shared.core.AgentThreadIdentityTest";
 
 /// The digest of a run in `fake` whose one test failed under the given class and name. A class without a dot is a
 /// module path of libtest, whose wrapper names the suite by the label of the target.
@@ -130,7 +121,7 @@ fn failed_run_in(fake: &FakeRuntime, class_name: &str, name: &str) -> String {
             if class_name.contains('.') { FAILED_CLASS } else { CORE_LABEL },
             vec![CaseSpec {
                 class_name: class_name.to_owned(),
-                ..failing(name, "E", "boom", "\tat com.intellij.air.X.y(X.kt:1)")
+                ..failing(name, "E", "boom", "\tat com.intellij.sample.X.y(X.kt:1)")
             }],
         )),
     );
@@ -140,7 +131,7 @@ fn failed_run_in(fake: &FakeRuntime, class_name: &str, name: &str) -> String {
 
 /// The digest of a run in an ultimate checkout whose one test of [`FAILED_CLASS`] failed under the given name.
 fn failed_run(name: &str) -> String {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.put("community/MODULE.bazel", "");
     failed_run_in(&fake, FAILED_CLASS, name)
 }

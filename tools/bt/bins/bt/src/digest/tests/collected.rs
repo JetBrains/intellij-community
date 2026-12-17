@@ -32,7 +32,7 @@ fn a_cached_replay_is_named_cached() {
 fn the_synthesized_wrapper_suite_leaks_no_log_into_the_digest() {
     let result = collected(
         &wrapper_xml(
-            "plugins/air/shared/core/ai-agent-core-tests_test",
+            "plugins/sample/shared/core/ai-agent-core-tests_test",
             42,
             &format!("No tests found\n{}", "noise ".repeat(5000)),
         ),
@@ -51,7 +51,7 @@ fn a_discovery_failure_names_the_method_filter() {
     for wrapper_code in [2, 1, 255] {
         let result = collected(
             &wrapper_xml(
-                "plugins/air/shared/session/air-shared-session-tests_test",
+                "plugins/sample/shared/session/sample-shared-session-tests_test",
                 wrapper_code,
                 "Could not find method with name [no such method]",
             ),
@@ -150,14 +150,10 @@ fn a_no_tests_run_where_a_target_ran_tests_gives_no_filter_hint() {
 fn the_time_line_names_the_parts_of_the_run_and_a_note_for_each_slow_one() {
     let quick = RunTime {
         self_build_ms: Some(2_100),
-        check_record_ms: 1_500,
         bazel_ms: 4_000,
         analysis_ms: 1_100,
     };
-    assert_eq!(
-        render_time(&quick),
-        ["time   bt build 2.1s · check record 1.5s · bazel 4.0s (analysis 1.1s)"]
-    );
+    assert_eq!(render_time(&quick), ["time   bt build 2.1s · bazel 4.0s (analysis 1.1s)"]);
     let bare = RunTime {
         bazel_ms: 4_000,
         ..RunTime::default()
@@ -166,19 +162,13 @@ fn the_time_line_names_the_parts_of_the_run_and_a_note_for_each_slow_one() {
 
     let slow = render_time(&RunTime {
         self_build_ms: Some(34_800),
-        check_record_ms: 48_300,
         bazel_ms: 30_000,
         analysis_ms: 20_000,
     });
-    assert_eq!(slow[0], "time   bt build 34.8s · check record 48.3s · bazel 30.0s (analysis 20.0s)");
+    assert_eq!(slow[0], "time   bt build 34.8s · bazel 30.0s (analysis 20.0s)");
     assert!(slow[1].starts_with("note   bt built itself for 34.8s: "), "{slow:?}");
-    assert!(
-        slow[2].starts_with("note   the check record read the status of the checkout for 48.3s. ")
-            && slow[2].contains("With `core.untrackedCache=true`, one `git status` in the checkout writes that cache"),
-        "{slow:?}"
-    );
-    assert!(slow[3].starts_with("note   bazel spent 20.0s of 30.0s in analysis: "), "{slow:?}");
-    assert_eq!(slow.len(), 4);
+    assert!(slow[2].starts_with("note   bazel spent 20.0s of 30.0s in analysis: "), "{slow:?}");
+    assert_eq!(slow.len(), 3);
 }
 
 /// The digest of a run ends with its `time` line when the run measured one.
@@ -201,7 +191,7 @@ fn the_digest_ends_with_the_time_line() {
 /// target that did not build, the build error, and the file that keeps the output of bazel.
 #[test]
 fn a_build_failure_of_a_lane_names_the_targets_that_did_not_build_and_the_bazel_log() {
-    let error = "plugins/air/tests/integration/bridge/BUILD.bazel:74:12: compile //plugins/air/tests/integration/bridge:bridge_test_lib \
+    let error = "plugins/sample/tests/integration/bridge/BUILD.bazel:74:12: compile //plugins/sample/tests/integration/bridge:bridge_test_lib \
                  (kt: 463, java: 0) failed: (Exit -1): [Internal Error] java.lang.RuntimeException: Method too large";
     let result = digest_result(|result| {
         result.status = RunStatus::BuildFailed;
@@ -213,11 +203,11 @@ fn a_build_failure_of_a_lane_names_the_targets_that_did_not_build_and_the_bazel_
                 target.tests = 313;
             }),
             TargetResult {
-                label: "//plugins/air/tests/integration/bridge:bridge_test".to_owned(),
+                label: "//plugins/sample/tests/integration/bridge:bridge_test".to_owned(),
                 ..TargetResult::default()
             },
             TargetResult {
-                label: "//plugins/air/tests/integration/contract:contract_test".to_owned(),
+                label: "//plugins/sample/tests/integration/contract:contract_test".to_owned(),
                 ..TargetResult::default()
             },
         ];
@@ -233,11 +223,11 @@ fn a_build_failure_of_a_lane_names_the_targets_that_did_not_build_and_the_bazel_
     assert_eq!(lines[0], "BUILD FAILED  313 tests ran, 2 targets did not build", "{text}");
     assert_eq!(lines[2], error, "{text}");
     assert_eq!(
-        lines[3], "did not build  //plugins/air/tests/integration/bridge:bridge_test",
+        lines[3], "did not build  //plugins/sample/tests/integration/bridge:bridge_test",
         "{text}"
     );
     assert_eq!(
-        lines[4], "did not build  //plugins/air/tests/integration/contract:contract_test",
+        lines[4], "did not build  //plugins/sample/tests/integration/contract:contract_test",
         "{text}"
     );
     assert!(

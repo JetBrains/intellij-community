@@ -51,17 +51,6 @@ pub struct SpawnResult {
     pub output: String,
 }
 
-/// The content of a checkout as git names it: the commit of HEAD, and the tree of the files with the local changes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CheckoutTree {
-    pub head: String,
-    /// `HEAD^{tree}` for a clean checkout. With local changes, the tree that `git add -A` and `git write-tree` would
-    /// give, untracked files included and ignored files left out.
-    pub tree: String,
-    /// The paths with local changes, repo-relative with `/`, as `git status` names them. Empty for a clean checkout.
-    pub changed: Vec<String>,
-}
-
 /// Called with the elapsed milliseconds every 30 s while a child runs, so a long bazel run does not look hung.
 pub type Heartbeat<'a> = &'a (dyn Fn(u64) + Sync);
 
@@ -89,22 +78,9 @@ pub trait Runtime: Sync {
 
     fn read_dir(&self, path: &Path) -> io::Result<Vec<DirEntry>>;
 
-    /// Every file under a directory that the checkout tracks, and every untracked file under it that the checkout
-    /// does not ignore, as absolute paths in name order. A tracked file that is gone from the disk is not listed.
-    /// An error is a directory the checkout cannot list.
-    ///
-    /// Separate from [`Runtime::read_dir`] because only the version control knows what a checkout ignores: a walk
-    /// would answer every build output and every `node_modules` file under a module as a changed path.
-    fn list_files(&self, dir: &Path) -> io::Result<Vec<PathBuf>>;
-
     /// The text of a repo-relative file at a revision of the checkout, or `None` when the revision holds no such file.
     /// An error is a revision that the checkout does not hold, or a checkout that the version control cannot read.
     fn revision_text(&self, revision: &str, path: &str) -> io::Result<Option<String>>;
-
-    /// The commit where `HEAD` meets its upstream: the upstream of the current branch, or the default branch of
-    /// `origin` for a detached `HEAD`. The commits after it are the changes that are not pushed yet. An error is a
-    /// checkout without an upstream.
-    fn upstream_base(&self) -> io::Result<String>;
 
     /// The commit where `HEAD` meets `revision`, as `git merge-base HEAD <revision>` gives it. An error is a revision
     /// that the checkout does not hold, or two histories without a common commit.
@@ -113,10 +89,7 @@ pub trait Runtime: Sync {
     /// Every repo-relative path, with `/`, whose file differs between `commit` and the work tree: the commits after
     /// `commit`, the index, the work tree, and each untracked file that the checkout does not ignore. A deleted file is
     /// listed too. The paths are sorted and unique.
-    ///
-    /// `local` holds the paths with local changes when the caller read them already, as [`CheckoutTree::changed`] of
-    /// `HEAD`. Otherwise the runtime reads them.
-    fn changed_paths(&self, commit: &str, local: Option<&[String]>) -> io::Result<Vec<String>>;
+    fn changed_paths(&self, commit: &str) -> io::Result<Vec<String>>;
 
     /// Whether the checkout is a host slot of `brd-host`. The `master` of a host slot is not the `master` of the
     /// client, so a selection by changed paths there needs the base that the client names.
@@ -127,32 +100,9 @@ pub trait Runtime: Sync {
     /// Answers for a directory as well as a file: every test source root this crate probes is a directory.
     fn exists(&self, path: &Path) -> bool;
 
-    /// The content of the checkout now, or `None` when the checkout root is not a linked work tree of git or is a host
-    /// slot of `brd-host`. Only a linked work tree, such as a lease of Branch Deck, is landed by `brd lease pick`, so only
-    /// it needs the tree. No pick lands a host slot.
-    ///
-    /// It changes neither the index nor the work tree of the checkout. It writes the blobs and the trees of the local
-    /// changes into the object database, so a later reader can compare two trees.
-    fn checkout_tree(&self) -> io::Result<Option<CheckoutTree>>;
-
-    /// The tree of a commit of the checkout.
-    fn commit_tree(&self, commit: &str) -> io::Result<String>;
-
-    /// The path of a file in the git directory of the checkout, as `git rev-parse --git-path` gives it. A linked work
-    /// tree gives its own directory under `.git/worktrees/`.
-    fn git_path(&self, name: &str) -> io::Result<PathBuf>;
-
     /// Runs a child to completion and never fails: a command that could not start is a [`SpawnResult`] with exit
     /// code 127, a run outcome the classifier can reason about rather than an error to re-classify.
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult;
-
-    /// Runs a child to completion, passes each line of its stderr to [`Runtime::write_error`] as it comes, and answers
-    /// its whole stdout as the [`SpawnResult`] output. Never fails, as [`Runtime::spawn`].
-    ///
-    /// The stdin of the child is a pipe that the runtime keeps open and never writes, until the child exits. So the
-    /// child sees the end of its stdin only when this process is gone. `bt --host` relies on it: ssh passes the end
-    /// to the host, and the host stops the run.
-    fn spawn_streaming(&self, command: &[OsString]) -> SpawnResult;
 
     /// The stdout of one call of the pinned accio of the checkout, as `--format json` prints it. `args` are the
     /// command and its arguments, such as `["symbol", "FooTest", "--kind", "class"]`. The runtime adds the project
@@ -269,24 +219,6 @@ pub fn read_text(runtime: &dyn Runtime, file: &str) -> Result<String, Refusal> {
     runtime
         .read_text_file(&repo_file(runtime, file))
         .map_err(|error| crate::exit::fail_infra(format!("{file} is unreadable: {error}")))
-}
-
-/// Walks the repo-relative directories breadth first, with one concurrent listing pass per level.
-///
-/// `visit` gets each readable directory with its entries, and pushes the subdirectories to walk into `next`. A
-/// directory that cannot be read is skipped.
-pub fn walk_dirs(runtime: &dyn Runtime, roots: Vec<String>, mut visit: impl FnMut(&str, Vec<DirEntry>, &mut Vec<String>)) {
-    let mut frontier = roots;
-    while !frontier.is_empty() {
-        let listings = par_map(&frontier, |dir| read_dir_or_none(runtime, dir));
-        let mut next = Vec::new();
-        for (dir, entries) in frontier.iter().zip(listings) {
-            if let Some(entries) = entries {
-                visit(dir, entries, &mut next);
-            }
-        }
-        frontier = next;
-    }
 }
 
 #[cfg(test)]

@@ -20,9 +20,9 @@
 //!   flow of every profile and step, and what its routes reach: the `module:` endpoints of every step they walk,
 //!   and the implementation flows the story flows of those routes declare. The generator publishes both facts.
 //! - The `targets` and the `[@test]` links of the specs.
-//! - The `.iml` files above a path, for its JPS module, and the lane-wide modules and lane-wide paths of the Air
-//!   lane table, for the harness.
-//! - For a harness module that the lane table joins by declaration, its Kotlin sources and the text of a named file at
+//! - The `.iml` files above a path, for its JPS module, and the lane-wide modules and lane-wide paths of the suite
+//!   catalog table, for the harness.
+//! - For a harness module that the suite catalog table joins by declaration, its Kotlin sources and the text of a named file at
 //!   the [`Baseline`], which the declaration relation of `declarations.rs` reads.
 //!
 //! # The order the relations answer in
@@ -31,7 +31,7 @@
 //!
 //! 1. The suite's own files: its document or its test class source, as `suite:<id>`.
 //! 2. The harness: a path in a lane-wide module, or at or under a lane-wide path, reaches every suite of its lanes,
-//!    as `lane-wide:<module>` or `lane-wide:<path>`. A Kotlin source of a module that the lane table joins by
+//!    as `lane-wide:<module>` or `lane-wide:<path>`. A Kotlin source of a module that the suite catalog table joins by
 //!    declaration reaches only the suites whose requests reach a changed declaration, as `declaration:<declaration>`,
 //!    unless every suite reaches one.
 //! 3. The tags: a `[suite: <id>]` attribute as `suite:<id>`, and a `@flow` tag as `flow:<id>`.
@@ -56,14 +56,14 @@
 //! decision about what the module holds:
 //!
 //! - `…bridge` and `…bridge.plugin` are the test bridge every lane installs into the IDE under test. The bridge also
-//!   holds the state reset and the authored bodies of the suites. The lane table joins the Kotlin sources of `…bridge`
+//!   holds the state reset and the authored bodies of the suites. The suite catalog table joins the Kotlin sources of `…bridge`
 //!   by declaration, so only a declaration that every suite reaches keeps the lane-wide answer there.
 //! - `…testSupport` is the fake agents and the fake registry the flow harness links for every lane.
 //!
 //! Left out on purpose: `…contract` runs in the fast lane and in no UI lane, `…flowProfiles` holds suite documents
 //! that each reach their own suite, and the `…headless.*` modules run in no UI lane.
 //!
-//! A harness file or directory that no module of the area holds is a lane-wide path of the lane table, by its
+//! A harness file or directory that no module of the area holds is a lane-wide path of the suite catalog table, by its
 //! repo-relative path. A path under a lane-wide directory is the harness too, for the lanes the directory serves. The
 //! Air table names this controller, `community/tools/vm`, which a change can break for every lane. It also names the
 //! lane rules, the lane table, the plain project and the lane folders under `plugins/air/tests/integration` that have
@@ -91,23 +91,24 @@
 //! # A directory is the files under it
 //!
 //! The join reads files, so a named directory is replaced with the files the checkout tracks or would track under
-//! it ([`Runtime::list_files`]), and each file is joined as if the caller had named it.
+//! it ([`Checkout::list_files`]), and each file is joined as if the caller had named it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use bt_core::areas::Area;
-use bt_core::catalog::{SuiteDocument, read_suite_documents};
 use bt_core::runtime::source_simple_name;
 use bt_core::runtime::{Platform, Runtime, par_map, repo_file};
-use bt_core::suites::{Affected, UnmappedPath, VIA_MODULE, Via, affected_answer, note_via, suites_by_flow, suites_by_id};
 use bt_core::{Refusal, fail_usage, paths};
 
+use crate::catalog::{SuiteDocument, read_suite_documents};
+use crate::catalog_table::CatalogTable;
+use crate::checkout::{Checkout, DiskCheckout};
 use crate::declarations::{Baseline, BaselineText, DeclarationIndex, Reach, SuiteRequests};
 use crate::regex;
 use crate::specs::{SpecLink, VIA_SPEC, read_spec_links};
+use crate::suites::{Affected, UnmappedPath, VIA_MODULE, Via, affected_answer, note_via, suites_by_flow, suites_by_id};
 
-/// The prefix an [`bt_core::AffectedSuite::via`] entry of the lane-wide relation carries.
+/// The prefix an [`crate::AffectedSuite::via`] entry of the lane-wide relation carries.
 pub const VIA_LANE_WIDE: &str = "lane-wide:";
 
 /// The reasons a named path reaches no suite. Each is a different next action for the caller, which is why they
@@ -127,7 +128,7 @@ pub mod reason {
     pub const PATH_UNREADABLE: &str = "path_unreadable";
     /// A named directory that holds no file the checkout tracks or would track, so it has nothing to join.
     pub const EMPTY_DIRECTORY: &str = "empty_directory";
-    /// A file of a harness module that the lane table joins by declaration, whose changed declarations no suite
+    /// A file of a harness module that the suite catalog table joins by declaration, whose changed declarations no suite
     /// reaches: a unit test of the module, or a new function that no suite calls yet. The module is reported.
     pub const DECLARATION_NOT_REACHED: &str = "declaration_not_reached";
 }
@@ -136,15 +137,26 @@ pub mod reason {
 ///
 /// A refusal is answered only for a repository this join cannot be performed against at all: an unreadable suite
 /// directory, a malformed document, a lane the controller does not know. A path the caller got wrong is data, in
-/// [`Affected::unmapped`]. The `baseline` is what a file of a harness module that the lane table joins by
-/// declaration is compared with.
-pub fn affected_suites(runtime: &dyn Runtime, area: &Area, paths: &[String], baseline: Baseline<'_>) -> Result<Affected, Refusal> {
+/// [`Affected::unmapped`]. The `baseline` is what a file of a harness module that the suite catalog table joins by
+/// declaration is compared with. The version control questions go to the checkout at the root of `runtime`.
+pub fn affected_suites(runtime: &dyn Runtime, table: &CatalogTable, paths: &[String], baseline: Baseline<'_>) -> Result<Affected, Refusal> {
+    affected_suites_in(runtime, &DiskCheckout::new(runtime.repo_root()), table, paths, baseline)
+}
+
+/// [`affected_suites`] with the version control questions going to `checkout`.
+pub(crate) fn affected_suites_in(
+    runtime: &dyn Runtime,
+    checkout: &dyn Checkout,
+    table: &CatalogTable,
+    paths: &[String],
+    baseline: Baseline<'_>,
+) -> Result<Affected, Refusal> {
     if paths.is_empty() {
         return Err(fail_usage("Name at least one changed path"));
     }
-    let documents = read_suite_documents(runtime, area)?;
-    let join = SuiteJoin::new(runtime, area, &documents, baseline);
-    let (files, mut unmapped) = expand_directories(runtime, &normalize_paths(runtime, paths));
+    let documents = read_suite_documents(runtime, table)?;
+    let join = SuiteJoin::new(runtime, checkout, table, &documents, baseline);
+    let (files, mut unmapped) = expand_directories(runtime, checkout, &normalize_paths(runtime, paths));
     // `via` accumulates every reason a suite is in the answer, so two paths reaching one suite produce one entry
     // carrying both. The paths are joined concurrently and merged in the order they were named.
     let mut via = Via::new();
@@ -154,14 +166,15 @@ pub fn affected_suites(runtime: &dyn Runtime, area: &Area, paths: &[String], bas
         }
         unmapped.extend(joined.unmapped);
     }
-    affected_answer(area, &documents, &via, unmapped)
+    affected_answer(table, &documents, &via, unmapped)
 }
 
 /// The indexes [`affected_suites`] joins one path against. Read-only once built, so the paths can be joined
 /// concurrently; the one cache it fills is locked.
 struct SuiteJoin<'a> {
     runtime: &'a dyn Runtime,
-    area: &'a Area,
+    checkout: &'a dyn Checkout,
+    table: &'a CatalogTable,
     documents: &'a [SuiteDocument],
     by_suite: HashMap<&'a str, usize>,
     /// The two files that are a suite: its document, and the source of its test class.
@@ -197,10 +210,17 @@ impl PathJoin {
 }
 
 impl<'a> SuiteJoin<'a> {
-    fn new(runtime: &'a dyn Runtime, area: &'a Area, documents: &'a [SuiteDocument], baseline: Baseline<'a>) -> Self {
+    fn new(
+        runtime: &'a dyn Runtime,
+        checkout: &'a dyn Checkout,
+        table: &'a CatalogTable,
+        documents: &'a [SuiteDocument],
+        baseline: Baseline<'a>,
+    ) -> Self {
         let mut join = SuiteJoin {
             runtime,
-            area,
+            checkout,
+            table,
             documents,
             by_suite: suites_by_id(documents),
             by_path: HashMap::new(),
@@ -226,7 +246,7 @@ impl<'a> SuiteJoin<'a> {
                 join.by_module.entry(module).or_default().push(index);
             }
         }
-        join.specs = read_spec_links(runtime, area, &|path| join.own_suites(path));
+        join.specs = read_spec_links(runtime, table.spec_dir(), &|path| join.own_suites(path));
         join
     }
 
@@ -255,14 +275,13 @@ impl<'a> SuiteJoin<'a> {
         }
         let text = self.runtime.read_text_file(&resolve_against_repo(self.runtime, path)).ok();
         let modules = self.modules.owning(self.runtime.platform(), path);
-        let lanes = self.area.lanes();
         if let Some((harness, served)) = modules
             .iter()
-            .find_map(|module| Some((module.as_str(), lanes.lane_wide_lanes(module)?)))
-            .or_else(|| lanes.lane_wide_path_lanes(path))
+            .find_map(|module| Some((module.as_str(), self.table.lane_wide_lanes(module)?)))
+            .or_else(|| self.table.lane_wide_path_lanes(path))
         {
             let serves = |index: usize| {
-                let lane = self.documents[index].lane_name(lanes);
+                let lane = self.documents[index].lane_name(self.table);
                 served.is_empty() || lane.is_some_and(|lane| served.iter().any(|served| served == lane))
             };
             // A deleted harness file reaches the whole lane set: nothing tells which suites used it.
@@ -350,11 +369,11 @@ impl<'a> SuiteJoin<'a> {
         }
     }
 
-    /// What a path of the harness module `module` reaches by declaration, or `None` when the lane table joins no path
+    /// What a path of the harness module `module` reaches by declaration, or `None` when the suite catalog table joins no path
     /// of the module so, the path is no Kotlin source and no vocabulary file of it, or the sources cannot be read. The
     /// caller answers lane-wide for `None`.
     fn declaration_reach(&self, module: &str, path: &str, text: &str) -> Option<Reach> {
-        let reach = self.area.lanes().declaration_reach(module)?;
+        let reach = self.table.declaration_reach(module)?;
         let is_vocabulary = reach.vocabulary.as_deref() == Some(path);
         let in_sources = path.ends_with(".kt")
             && reach
@@ -381,7 +400,7 @@ impl<'a> SuiteJoin<'a> {
 
     /// The declaration index of `module`, built on its first use.
     fn declaration_index(&self, module: &str) -> Option<Arc<Option<DeclarationIndex>>> {
-        let reach = self.area.lanes().declaration_reach(module)?;
+        let reach = self.table.declaration_reach(module)?;
         let mut indexes = avl_base::sync::lock(&self.indexes);
         if let Some(index) = indexes.get(module) {
             return Some(Arc::clone(index));
@@ -400,7 +419,7 @@ impl<'a> SuiteJoin<'a> {
         let revision = match self.baseline {
             Baseline::Upstream => self
                 .upstream
-                .get_or_init(|| self.runtime.upstream_base().ok())
+                .get_or_init(|| self.checkout.upstream_base().ok())
                 .as_deref()
                 .ok_or_else(|| std::io::Error::other("the checkout has no upstream"))?,
             Baseline::Revision(revision) => revision,
@@ -549,11 +568,11 @@ fn normalize_path(platform: Platform, root: &str, raw: &str) -> String {
 /// Every named directory replaced with the files under it, every other path kept.
 ///
 /// A directory is what a caller has in hand after a change that spans a module, and a join reads files, so a
-/// directory used to answer [`reason::PATH_UNREADABLE`]. The files are the ones [`Runtime::list_files`] answers:
+/// directory used to answer [`reason::PATH_UNREADABLE`]. The files are the ones [`Checkout::list_files`] answers:
 /// what the checkout tracks, and what it would track, but never what it ignores. A directory that holds no such
 /// file is reported as [`reason::EMPTY_DIRECTORY`], because an answer that silently dropped the only path named
 /// would read as "reaches nothing" for the wrong reason.
-fn expand_directories(runtime: &dyn Runtime, paths: &[String]) -> (Vec<String>, Vec<UnmappedPath>) {
+fn expand_directories(runtime: &dyn Runtime, checkout: &dyn Checkout, paths: &[String]) -> (Vec<String>, Vec<UnmappedPath>) {
     let root = slashed_root(runtime);
     let mut files: Vec<String> = Vec::with_capacity(paths.len());
     let mut unmapped = Vec::new();
@@ -569,7 +588,7 @@ fn expand_directories(runtime: &dyn Runtime, paths: &[String]) -> (Vec<String>, 
             keep(path.clone());
             continue;
         }
-        match runtime.list_files(&directory) {
+        match checkout.list_files(&directory) {
             Err(_) => unmapped.push(UnmappedPath::new(path, reason::PATH_UNREADABLE)),
             Ok(listed) if listed.is_empty() => {
                 unmapped.push(UnmappedPath::new(path, reason::EMPTY_DIRECTORY));

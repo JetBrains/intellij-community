@@ -170,12 +170,15 @@ dependencies = [
  "avl-base",
  "avl-testkit",
  "bt-core",
+ "bt-junit",
  "checkout-files",
  "distpath",
  "pretty_assertions",
  "refusal",
  "regex",
+ "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -582,7 +585,6 @@ name = "bt-core"
 version = "0.1.0"
 dependencies = [
  "bt-junit",
- "checkout-files",
  "distpath",
  "percent-encoding",
  "refusal",

@@ -3,14 +3,17 @@ use std::collections::BTreeMap;
 use pretty_assertions::assert_eq;
 
 use bt_core::exit;
-use bt_core::fake::{
-    FakeRuntime, REPO_ROOT, area, classes_of, document_path, flow_catalog_tree, kdoc, reaching, refusal, suite_document_text,
+use bt_core::fake::{FakeRuntime, REPO_ROOT, refusal};
+
+use crate::fixture::{catalog_table, classes_of, document_path, flow_catalog_tree, kdoc, reaching, suite_document_text};
+use crate::suites::{
+    AffectedSuite, NamedKind, NamedSelector, UNMAPPED_LINES_PER_REASON, affected_text, classes_of_lane, named_suites,
+    reached_by_module_only,
 };
-use bt_core::selector::{Selector, SelectorKind};
-use bt_core::suites::{AffectedSuite, UNMAPPED_LINES_PER_REASON, affected_text, classes_of_lane, named_suites, reached_by_module_only};
 
 use super::*;
 use crate::bridge::air_area;
+use crate::checkout::fake::FakeCheckout;
 use crate::specs::glob_pattern;
 
 type Tree = BTreeMap<String, String>;
@@ -20,8 +23,13 @@ fn put(tree: &mut Tree, path: &str, text: impl Into<String>) {
 }
 
 fn affected_of(fake: &FakeRuntime, paths: &[&str]) -> Affected {
+    affected_in(&FakeCheckout::new(fake), fake, paths)
+}
+
+fn affected_in(checkout: &FakeCheckout<'_>, fake: &FakeRuntime, paths: &[&str]) -> Affected {
     let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
-    affected_suites(fake, area(), &paths, Baseline::Upstream).unwrap_or_else(|failure| panic!("the resolution refused: {failure}"))
+    affected_suites_in(fake, checkout, catalog_table(), &paths, Baseline::Upstream)
+        .unwrap_or_else(|failure| panic!("the resolution refused: {failure}"))
 }
 
 fn reasons_of(affected: &Affected) -> String {
@@ -149,7 +157,7 @@ fn an_absolute_path_is_accepted_beside_a_repo_relative_one() {
 
 #[test]
 fn naming_no_path_is_a_usage_refusal() {
-    let failure = refusal(affected_suites(&catalog(), area(), &[], Baseline::Upstream));
+    let failure = refusal(affected_suites(&catalog(), catalog_table(), &[], Baseline::Upstream));
     assert_eq!(failure.exit, exit::USAGE);
 }
 
@@ -159,7 +167,7 @@ fn an_unreadable_catalog_refuses_rather_than_answering_nothing() {
     // An empty answer and a missing catalog look identical to a caller, and one of them means "run nothing".
     let failure = refusal(affected_suites(
         &fake,
-        area(),
+        catalog_table(),
         &["plugins/air/frontend/src/Rows.kt".to_owned()],
         Baseline::Upstream,
     ));
@@ -175,7 +183,7 @@ fn a_lane_the_controller_does_not_run_is_refused_by_name() {
     );
     let failure = refusal(affected_suites(
         &fake,
-        area(),
+        catalog_table(),
         &["plugins/air/frontend/src/Rows.kt".to_owned()],
         Baseline::Upstream,
     ));
@@ -189,7 +197,7 @@ fn a_malformed_suite_document_is_refused_by_name() {
     fake.put(&document_path("broken"), "{\"suite\": \"broken\", ");
     let failure = refusal(affected_suites(
         &fake,
-        area(),
+        catalog_table(),
         &["plugins/air/frontend/src/Rows.kt".to_owned()],
         Baseline::Upstream,
     ));
@@ -388,8 +396,8 @@ fn a_suite_that_states_no_module_narrows_rather_than_refuses() {
 fn a_directory_reaches_what_its_files_reach() {
     let fake = reach();
     fake.put("plugins/air/frontend/src/out/Built.kt", &kdoc(&["@flow flow-new-session-terminal"]));
-    fake.ignore("plugins/air/frontend/src/out/Built.kt");
-    let affected = affected_of(&fake, &["plugins/air/frontend/src/", "plugins/air/frontend/src/Rows.kt"]);
+    let checkout = FakeCheckout::new(&fake).ignoring("plugins/air/frontend/src/out/Built.kt");
+    let affected = affected_in(&checkout, &fake, &["plugins/air/frontend/src/", "plugins/air/frontend/src/Rows.kt"]);
     // The ignored file must not reach the terminal suite.
     assert_eq!(classes_of(&affected), LAUNCH_PRESET_BOTH);
     // `Plain.kt` is under the directory too, and it keeps its own reason under its own path.
@@ -419,8 +427,8 @@ fn an_absolute_directory_is_listed_as_its_relative_spelling_is() {
 fn a_directory_with_no_listed_file_is_reported_by_name() {
     let fake = reach();
     fake.put("plugins/air/frontend/out/Built.kt", &kdoc(&["@flow flow-manage-launch-preset"]));
-    fake.ignore("plugins/air/frontend/out/Built.kt");
-    let affected = affected_of(&fake, &["plugins/air/frontend/out"]);
+    let checkout = FakeCheckout::new(&fake).ignoring("plugins/air/frontend/out/Built.kt");
+    let affected = affected_in(&checkout, &fake, &["plugins/air/frontend/out"]);
     assert_eq!(affected.suites, []);
     assert_eq!(
         affected.unmapped,
@@ -547,7 +555,7 @@ fn a_harness_path_reaches_no_suite_of_an_explicit_only_lane() {
     assert_eq!(affected.lanes, ["gui-chat", "ui", "ui-real"]);
 }
 
-/// A lane `.bzl` rule has no module above it. The lane table names the file as a lane-wide path, which serves every
+/// A lane `.bzl` rule has no module above it. The suite catalog table names the file as a lane-wide path, which serves every
 /// lane, and the entry names the file.
 #[test]
 fn a_lane_rule_is_the_harness_of_every_lane() {
@@ -559,7 +567,7 @@ fn a_lane_rule_is_the_harness_of_every_lane() {
     }
 }
 
-/// A lane folder has no module either. The lane table names the folder, so a file in it is the harness of every lane,
+/// A lane folder has no module either. The suite catalog table names the folder, so a file in it is the harness of every lane,
 /// and the entry names the folder.
 #[test]
 fn a_file_of_a_lane_folder_is_the_harness_of_every_lane() {
@@ -571,7 +579,7 @@ fn a_file_of_a_lane_folder_is_the_harness_of_every_lane() {
     }
 }
 
-/// The lane table names each harness path of the integration directory, not the directory. So a file there that the
+/// The suite catalog table names each harness path of the integration directory, not the directory. So a file there that the
 /// table does not name is not the harness.
 #[test]
 fn a_file_of_the_integration_directory_that_the_table_does_not_name_is_not_the_harness() {
@@ -580,7 +588,7 @@ fn a_file_of_the_integration_directory_that_the_table_does_not_name_is_not_the_h
     assert_eq!(reasons_of(&affected), reason::NO_FLOW_TAG);
 }
 
-/// The controller has no module of the area. The lane table names its directory as a lane-wide path, which serves
+/// The controller has no module of the area. The suite catalog table names its directory as a lane-wide path, which serves
 /// every lane, and the entry names the directory.
 #[test]
 fn the_controller_is_the_harness_of_every_lane() {
@@ -617,9 +625,9 @@ fn a_headless_module_under_the_harness_is_not_the_harness() {
 #[test]
 fn every_lane_the_harness_list_names_is_a_lane_the_controller_runs() {
     crate::bridge::install_fixture();
-    let lanes = air_area().lanes();
-    let integration = lanes.integration_lane_names();
-    for (entry, served) in lanes.lane_wide_modules().chain(lanes.lane_wide_paths()) {
+    let integration = air_area().lanes().integration_lane_names();
+    let harness = catalog_table();
+    for (entry, served) in harness.lane_wide_modules().chain(harness.lane_wide_paths()) {
         for lane in served {
             assert!(
                 integration.contains(&lane.as_str()),
@@ -690,8 +698,8 @@ fn an_authored_body_reaches_every_suite_of_every_lane() {
 fn a_suite_selector_names_an_authored_suite() {
     let affected = named_suites(
         &FakeRuntime::with_tree(&authored_tree()),
-        area(),
-        &Selector::new(SelectorKind::Suite, "session-tool-window-composer"),
+        catalog_table(),
+        &NamedSelector::new(NamedKind::Suite, "session-tool-window-composer"),
     )
     .expect("named");
     assert_eq!(classes_of(&affected), "ui/AgentSessionToolWindowComposerUiTest");
@@ -828,15 +836,14 @@ fn a_spec_glob_matches_as_the_spec_gate_matches() {
 }
 
 /// The `unmapped` and `lanes` arrays are always present, `flows` and `module` only when they say
-/// something: the JSON the lane controller and the trace planner pass on verbatim. It crosses as text, because BT's
-/// crates link another build of `serde`.
+/// something: the JSON the lane controller and the trace planner pass on verbatim.
 #[test]
 fn the_answer_serializes_with_the_agent_facing_names() {
     let affected = affected_of(
         &FakeRuntime::with_tree(&authored_tree()),
         &[AUTHORED_SOURCE, "plugins/air/notes/src/Notes.kt"],
     );
-    let json: serde_json::Value = serde_json::from_str(&affected.to_json_text()).expect("the text is JSON");
+    let json = serde_json::to_value(&affected).expect("an answer serializes");
     assert_eq!(
         json,
         serde_json::json!({
@@ -847,5 +854,8 @@ fn the_answer_serializes_with_the_agent_facing_names() {
             "lanes": ["gui-chat"],
         })
     );
-    assert_eq!(Affected::default().to_json_text(), r#"{"suites":[],"unmapped":[],"lanes":[]}"#);
+    assert_eq!(
+        serde_json::to_string(&Affected::default()).expect("an answer serializes"),
+        r#"{"suites":[],"unmapped":[],"lanes":[]}"#
+    );
 }

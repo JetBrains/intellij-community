@@ -51,19 +51,6 @@ fn a_malformed_bt_json_or_a_missing_lane_table_is_refused() {
     }
 }
 
-/// A path belongs to the area whose directory holds it, and a nested area wins over the one around it.
-#[test]
-fn by_dir_answers_the_innermost_owning_area() {
-    let areas = Areas::new(vec![
-        Area::new("plugins", "plugins/lanes.json", table("")),
-        Area::new("plugins/air", "plugins/air/lanes.json", table("")),
-    ]);
-    assert_eq!(areas.by_dir("plugins/air/shared").map(Area::dir), Some("plugins/air"));
-    assert_eq!(areas.by_dir("plugins/air").map(Area::dir), Some("plugins/air"));
-    assert_eq!(areas.by_dir("plugins/airx").map(Area::dir), Some("plugins"));
-    assert_eq!(areas.by_dir("community/x").map(Area::dir), None);
-}
-
 /// Two areas that declare one lane name are refused: which one runs would depend on the order of `bt.json`.
 #[test]
 fn a_lane_two_areas_declare_is_refused() {
@@ -81,27 +68,6 @@ fn a_lane_two_areas_declare_is_refused() {
     let (area, spec) = single.lane("fast").expect("one area").expect("the lane");
     assert_eq!((area.dir(), spec.name.as_str()), ("a", "fast"));
     assert!(single.lane("slow").expect("no refusal").is_none());
-}
-
-/// A flow or a suite selector needs the one area with a suite catalog; with none it names nothing.
-#[test]
-fn a_flow_selector_without_a_catalog_is_refused() {
-    let areas = Areas::new(vec![Area::new("a", "a/lanes.json", table(""))]);
-    let failure = refusal(areas.with_catalog());
-    assert_eq!(failure.exit, exit::USAGE);
-    assert!(failure.message.contains("names a suite catalog"), "{}", failure.message);
-    let area = areas.iter().next().expect("one area");
-    assert!(
-        refusal(area.catalog()).message.contains("names no suite catalog"),
-        "an area without a catalog refuses the catalog readers"
-    );
-}
-
-/// A catalog is all three paths or none: a table with one of them would answer from a directory nobody writes.
-#[test]
-fn a_partial_catalog_is_malformed() {
-    let reason = Lanes::parse(r#"{ "flowProfileDir": "p", "lanes": [] }"#).expect_err("refused");
-    assert!(reason.contains("together"), "{reason}");
 }
 
 /// `target` holds one target or several; a lane of several runs as a multi-target run.

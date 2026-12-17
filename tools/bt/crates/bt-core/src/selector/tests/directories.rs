@@ -12,16 +12,16 @@ fn a_label_and_a_pattern_bypass_resolution() {
             ..Resolution::default()
         })
     );
-    assert!(resolve_tree("//plugins/air/...").expect("resolves").multi_target);
+    assert!(resolve_tree("//plugins/sample/...").expect("resolves").multi_target);
 }
 
 /// A label names its target already, so it costs no read and no accio call. A runtime that refuses all I/O is the
 /// only durable guard.
 #[test]
 fn a_label_and_a_pattern_touch_no_filesystem() {
-    let fake = fake_air_tree();
+    let fake = fake_sample_tree();
     fake.forbid_file_system();
-    for raw in ["//other/pkg:some_test", "//plugins/air/..."] {
+    for raw in ["//other/pkg:some_test", "//plugins/sample/..."] {
         resolve_in(&fake, raw).unwrap_or_else(|failure| panic!("{raw}: {failure}"));
     }
     assert_eq!(fake.reads(), Vec::<String>::new());
@@ -30,16 +30,16 @@ fn a_label_and_a_pattern_touch_no_filesystem() {
 
 #[test]
 fn a_directory_becomes_a_recursive_pattern() {
-    let absolute = format!("{REPO_ROOT}/plugins/air/shared/core");
+    let absolute = format!("{REPO_ROOT}/plugins/sample/shared/core");
     for raw in [
-        "plugins/air/shared/core",
-        "plugins/air/shared/core/",
-        "plugins/air/shared/core/...",
-        "./plugins/air/shared/core",
+        "plugins/sample/shared/core",
+        "plugins/sample/shared/core/",
+        "plugins/sample/shared/core/...",
+        "./plugins/sample/shared/core",
         absolute.as_str(),
     ] {
         let resolution = resolve_tree(raw).unwrap_or_else(|failure| panic!("{raw}: {failure}"));
-        assert_eq!(resolution.labels, ["//plugins/air/shared/core/..."], "{raw}");
+        assert_eq!(resolution.labels, ["//plugins/sample/shared/core/..."], "{raw}");
         assert!(resolution.multi_target, "{raw}");
     }
 }
@@ -49,7 +49,7 @@ fn a_directory_becomes_a_recursive_pattern() {
 #[test]
 fn a_directory_under_community_of_the_ultimate_root_is_a_pattern_of_the_community_repository() {
     let ultimate = || {
-        let fake = fake_air_tree();
+        let fake = fake_sample_tree();
         fake.put("community/MODULE.bazel", "");
         fake.put("community/tools/vm/BUILD.bazel", "");
         fake
@@ -59,7 +59,7 @@ fn a_directory_under_community_of_the_ultimate_root_is_a_pattern_of_the_communit
         ("community/tools/vm/...", "@community//tools/vm/..."),
         // Without the slash, the name reads as a package.
         ("community/", "@community//..."),
-        ("plugins/air/shared/core", "//plugins/air/shared/core/..."),
+        ("plugins/sample/shared/core", "//plugins/sample/shared/core/..."),
     ] {
         let resolution = resolve_in(&ultimate(), raw).unwrap_or_else(|failure| panic!("{raw}: {failure}"));
         assert_eq!(resolution.labels, [pattern], "{raw}");
@@ -67,7 +67,7 @@ fn a_directory_under_community_of_the_ultimate_root_is_a_pattern_of_the_communit
     }
 
     // A community checkout is its own root, so a directory named community there is a package of it.
-    let community = fake_air_tree();
+    let community = fake_sample_tree();
     community.put("community/tools/vm/BUILD.bazel", "");
     let resolution = resolve_in(&community, "community/tools/vm").unwrap_or_else(|failure| panic!("{failure}"));
     assert_eq!(resolution.labels, ["//community/tools/vm/..."]);
@@ -77,7 +77,7 @@ fn a_directory_under_community_of_the_ultimate_root_is_a_pattern_of_the_communit
 /// pattern under `community/` runs in the `@community` repository, as a directory selector does.
 #[test]
 fn a_label_under_community_of_the_ultimate_root_is_a_label_of_the_community_repository() {
-    let ultimate = fake_air_tree();
+    let ultimate = fake_sample_tree();
     ultimate.put("community/MODULE.bazel", "");
     for (raw, label) in [
         ("//community/tools/vm/...", "@community//tools/vm/..."),
@@ -88,7 +88,7 @@ fn a_label_under_community_of_the_ultimate_root_is_a_label_of_the_community_repo
         ("//community", "@community//:community"),
         // Not the community directory.
         ("//communityx/...", "//communityx/..."),
-        ("//plugins/air/...", "//plugins/air/..."),
+        ("//plugins/sample/...", "//plugins/sample/..."),
         ("@community//tools/vm/...", "@community//tools/vm/..."),
     ] {
         let resolution = resolve_in(&ultimate, raw).unwrap_or_else(|failure| panic!("{raw}: {failure}"));
@@ -97,7 +97,7 @@ fn a_label_under_community_of_the_ultimate_root_is_a_label_of_the_community_repo
     }
 
     // A community checkout is its own root.
-    let community = fake_air_tree();
+    let community = fake_sample_tree();
     assert_eq!(checkout_label(&community, "//community/tools/vm/..."), "//community/tools/vm/...");
 }
 
@@ -105,12 +105,12 @@ fn a_label_under_community_of_the_ultimate_root_is_a_label_of_the_community_repo
 /// and for a directory of the community repository the refusal names its `@community` spelling.
 #[test]
 fn a_pattern_of_a_missing_directory_is_a_usage_refusal() {
-    let ultimate = fake_air_tree();
+    let ultimate = fake_sample_tree();
     ultimate.put("community/MODULE.bazel", "");
     ultimate.put("community/tools/vm/BUILD.bazel", "");
     for present in [
-        "//plugins/air/...",
-        "//plugins/air:x",
+        "//plugins/sample/...",
+        "//plugins/sample:x",
         "//...",
         "//:x",
         "//plugins/*:all",
@@ -131,14 +131,14 @@ fn a_pattern_of_a_missing_directory_is_a_usage_refusal() {
     assert!(label.message.ends_with("pass @community//tools/vm:vm)"), "{}", label.message);
 
     // Without the community directory, the refusal names no other spelling.
-    let community = fake_air_tree();
+    let community = fake_sample_tree();
     let failure = check_package_dir(&community, "//tools/vm/...").expect_err("a missing directory");
     assert!(failure.message.ends_with("whatever the working directory)"), "{}", failure.message);
 }
 
 #[test]
 fn a_path_outside_the_repository_is_a_usage_refusal() {
-    for raw in ["/elsewhere/plugins/air", "../other-repo/plugins"] {
+    for raw in ["/elsewhere/plugins/sample", "../other-repo/plugins"] {
         let failure = refusal(resolve_tree(raw));
         assert!(failure.message.contains("outside the repository"), "{raw}: {}", failure.message);
     }
@@ -149,7 +149,7 @@ fn a_path_outside_the_repository_is_a_usage_refusal() {
 #[test]
 fn a_windows_directory_selector_is_resolved_against_the_repository_root() {
     let windows = || {
-        let tree = air_tree();
+        let tree = sample_tree();
         FakeRuntime::on(
             Platform::Windows,
             r"C:\repo",
@@ -157,19 +157,19 @@ fn a_windows_directory_selector_is_resolved_against_the_repository_root() {
         )
     };
     for raw in [
-        r"plugins\air\shared\core",
-        r"C:\repo\plugins\air\shared\core",
+        r"plugins\sample\shared\core",
+        r"C:\repo\plugins\sample\shared\core",
         // Windows compares a path without case, so refusing this one states something false about it.
-        r"c:\REPO\plugins\air\shared\core",
+        r"c:\REPO\plugins\sample\shared\core",
         // Rooted but driveless: the repository's drive is the only one this wrapper has an opinion about.
-        r"\repo\plugins\air\shared\core",
+        r"\repo\plugins\sample\shared\core",
     ] {
         let resolution = resolve_in(&windows(), raw).unwrap_or_else(|failure| panic!("{raw}: {failure}"));
-        assert_eq!(resolution.labels, ["//plugins/air/shared/core/..."], "{raw}");
+        assert_eq!(resolution.labels, ["//plugins/sample/shared/core/..."], "{raw}");
     }
     for raw in [
-        r"D:\repo\plugins\air",
-        r"C:\other\plugins\air",
+        r"D:\repo\plugins\sample",
+        r"C:\other\plugins\sample",
         r"C:\repo",
         r"..\other-repo\plugins",
     ] {
@@ -181,10 +181,10 @@ fn a_windows_directory_selector_is_resolved_against_the_repository_root() {
 /// A typo must not become a silently empty target pattern that reports zero tests.
 #[test]
 fn a_directory_that_does_not_exist_is_a_usage_refusal() {
-    let failure = refusal(resolve_tree("plugins/air/does/not/exist"));
+    let failure = refusal(resolve_tree("plugins/sample/does/not/exist"));
     assert_eq!(failure.exit, exit::USAGE);
     assert!(
-        failure.message.contains("No such directory: plugins/air/does/not/exist"),
+        failure.message.contains("No such directory: plugins/sample/does/not/exist"),
         "{}",
         failure.message
     );
@@ -192,15 +192,15 @@ fn a_directory_that_does_not_exist_is_a_usage_refusal() {
 
 #[test]
 fn a_file_path_says_so_rather_than_claiming_the_directory_is_missing() {
-    let failure = refusal(resolve_tree("plugins/air/shared/core/testSrc/AgentThreadCliTest.kt"));
+    let failure = refusal(resolve_tree("plugins/sample/shared/core/testSrc/AgentThreadCliTest.kt"));
     assert!(failure.message.contains("Not a directory"), "{}", failure.message);
 }
 
 #[test]
 fn resolving_a_directory_asks_no_accio() {
-    let fake = fake_air_tree();
-    resolve_in(&fake, "plugins/air/shared/core").expect("resolves");
+    let fake = fake_sample_tree();
+    resolve_in(&fake, "plugins/sample/shared/core").expect("resolves");
     // One listing to prove the directory exists.
-    assert_eq!(fake.reads(), [format!("readDir {REPO_ROOT}/plugins/air/shared/core")]);
+    assert_eq!(fake.reads(), [format!("readDir {REPO_ROOT}/plugins/sample/shared/core")]);
     assert_eq!(fake.accio_calls(), Vec::<String>::new());
 }

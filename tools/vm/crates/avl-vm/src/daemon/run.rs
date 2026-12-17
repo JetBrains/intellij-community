@@ -120,6 +120,9 @@ pub(crate) struct RunArgs {
     /// Relaunches the IDE before the first iteration.
     #[arg(long = "fresh-ide")]
     pub fresh_ide: bool,
+    /// Starts the remote container of the worker, the machine of the project and of the agent. Docker backend only.
+    #[arg(long = "remote-project")]
+    pub remote_project: bool,
 }
 
 impl RunArgs {
@@ -148,6 +151,9 @@ impl RunArgs {
         }
         if self.fresh_ide {
             argv.push("--fresh-ide".to_owned());
+        }
+        if self.remote_project {
+            argv.push("--remote-project".to_owned());
         }
         argv
     }
@@ -240,6 +246,7 @@ pub(crate) struct ParsedRun {
     pub selection: RunSelection,
     pub policy: WatchdogPolicy,
     pub fresh_ide: bool,
+    pub remote_project: bool,
 }
 
 /// Everything `run` learned from its arguments: one iteration per lane it runs.
@@ -249,6 +256,8 @@ pub(crate) struct RunPlan {
     pub iterations: Vec<LaneIteration>,
     pub policy: WatchdogPolicy,
     pub fresh_ide: bool,
+    /// Whether each iteration runs with the remote container of its worker (`--remote-project`).
+    pub remote_project: bool,
 }
 
 /// One iteration of a [`RunPlan`].
@@ -292,6 +301,7 @@ impl Host {
             selection: iteration.selection,
             policy: plan.policy,
             fresh_ide: plan.fresh_ide,
+            remote_project: plan.remote_project,
         })
     }
 
@@ -342,6 +352,7 @@ impl Host {
             }],
             policy,
             fresh_ide: args.fresh_ide,
+            remote_project: args.remote_project,
         };
 
         if !changed.is_empty() || names_suites {
@@ -386,6 +397,7 @@ impl Host {
                 iterations,
                 policy,
                 fresh_ide: args.fresh_ide,
+                remote_project: args.remote_project,
             });
         }
 

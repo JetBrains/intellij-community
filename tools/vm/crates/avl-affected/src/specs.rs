@@ -10,15 +10,13 @@
 //! of its test class. A link to a lane's generated file names no suite, because that file holds every suite of its
 //! lane.
 
-use bt_core::areas::Area;
-
+use bt_core::runtime::read_text_or_none;
 use bt_core::runtime::{Runtime, par_map};
-use bt_core::runtime::{read_text_or_none, walk_dirs};
 use regex::Regex;
 
-use crate::regex;
+use crate::{regex, walk_dirs};
 
-/// The prefix an [`bt_core::AffectedSuite`] `via` entry of the spec relation carries.
+/// The prefix an [`crate::AffectedSuite`] `via` entry of the spec relation carries.
 pub(crate) const VIA_SPEC: &str = "spec:";
 
 /// One spec that links at least one suite: what it owns, and the suites it links (indices into the documents).
@@ -54,12 +52,12 @@ impl SpecLink {
 
 /// Every spec that links a suite, in walk order.
 ///
-/// A lane table without `specDir` and a checkout without the directory answer no spec, and so does a spec that
+/// A checkout without the spec directory answers no spec, and so does a spec that
 /// cannot be read: the relation adds suites and never refuses, and the kernel spec check owns that every spec
 /// parses and resolves.
-pub(crate) fn read_spec_links(runtime: &dyn Runtime, area: &Area, own_suites: &(dyn Fn(&str) -> Vec<usize> + Sync)) -> Vec<SpecLink> {
+pub(crate) fn read_spec_links(runtime: &dyn Runtime, spec_dir: &str, own_suites: &(dyn Fn(&str) -> Vec<usize> + Sync)) -> Vec<SpecLink> {
     let mut specs = Vec::new();
-    let roots = area.lanes().spec_dir().map(str::to_owned).into_iter().collect();
+    let roots = vec![spec_dir.to_owned()];
     walk_dirs(runtime, roots, |dir, entries, next| {
         for entry in entries {
             let child = format!("{dir}/{}", entry.name);

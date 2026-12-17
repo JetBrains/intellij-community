@@ -61,7 +61,7 @@ export function testLinkNames(text: string, afterPath: number): string[] {
  *   `.fixme` or `.fail`. The title of a `test.describe` is no test.
  * - Python and Starlark: `def name(`, as a `unittest` method or a test macro of a `.bzl` file.
  * - JSON and NDJSON: `"name": "name"`, as a flow profile or a case of a corpus.
- * - TOML: `id = "name"` on a line of its own, as a rule of the accio rules file `.accio/rules.toml`.
+ * - TOML: `id = "name"` on a line of its own, as a rule of an accio rules file such as `plugins/air/code-rules.toml`.
  * - Any other file, such as Kotlin: a backticked sentence name or a bare name after `fun`.
  */
 export function declaresTest(path: string, source: string, name: string): boolean {
