@@ -589,4 +589,3 @@ f:com.intellij.platform.lsp.util.LspNavigationUtilsKt
 - sf:navigateOrShowPopup(com.intellij.platform.lsp.api.LspClient,java.util.List,java.lang.String,java.awt.event.MouseEvent):V
 - sf:navigateToLocation(com.intellij.platform.lsp.api.LspClient,org.eclipse.lsp4j.Location):V
 - sf:showLspNavigationPopup(com.intellij.platform.lsp.api.LspClient,java.util.List,java.lang.String,java.awt.event.MouseEvent):V
-f:com.intellij.platform.lsp.util.LspRenameUtilKt
