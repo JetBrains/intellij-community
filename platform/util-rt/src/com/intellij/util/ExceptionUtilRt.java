@@ -114,11 +114,15 @@ public final class ExceptionUtilRt {
     };
   }
 
+  /**
+   * Adds the current stack trace to {@code throwable} as a suppressed exception, unless an earlier call already added one.
+   */
   @NotNull
   public static <T extends Throwable> T addRethrownStackAsSuppressed(@NotNull T throwable) {
-    if (!(throwable instanceof RethrownStack)) {
-      throwable.addSuppressed(new RethrownStack());
+    for (Throwable suppressed : throwable.getSuppressed()) {
+      if (suppressed instanceof RethrownStack) return throwable;
     }
+    throwable.addSuppressed(new RethrownStack());
     return throwable;
   }
 

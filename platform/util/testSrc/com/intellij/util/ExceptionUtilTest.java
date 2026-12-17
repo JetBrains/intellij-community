@@ -33,6 +33,20 @@ public class ExceptionUtilTest {
   }
 
   @Test
+  public void addRethrownStackAsSuppressedAddsOnlyOneStack() {
+    RuntimeException exc = new RuntimeException("exc");
+    exc.addSuppressed(new RuntimeException("exc-suppressed"));
+
+    for (int i = 0; i < 3; i++) {
+      ExceptionUtilRt.addRethrownStackAsSuppressed(exc);
+    }
+
+    Assertions
+      .assertThat(ContainerUtil.map(exc.getSuppressed(), Throwable::getMessage))
+      .containsExactly("exc-suppressed", "Rethrown at");
+  }
+
+  @Test
   public void findCauseAndSuppressedCircularReferences() {
     RuntimeException cause = new RuntimeException("exc-cause", new IllegalStateException("exc-cause-cause"));
     Throwable exc = new RuntimeException("exc", cause);
