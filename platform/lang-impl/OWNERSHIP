@@ -1,0 +1,89 @@
+owner 'IJPL'
+
+# Backported from 'master' branch, community/platform/structure-view-impl/OWNERSHIP, rule "owner 'IJPL Remote Development Technology'"
+/src/com/intellij/ide/structureView/**
+owner 'IJPL Remote Development Technology'
+
+# review-class: ijpl-tests
+/testSources/**
+owner 'IJPL'
+
+/src/com/intellij/util/indexing/**
+/testSources/com/intellij/util/indexing/**
+owner 'IJPL Code Platform'
+
+# Backported from 'master' branch, community/platform/execution/testFramework/src/com/intellij/execution/impl/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
+/testSources/com/intellij/execution/impl/FakeConfigurationFactory.java
+/testSources/com/intellij/execution/impl/FakeProcessHandler.java
+/testSources/com/intellij/execution/impl/FakeRunConfiguration.java
+owner 'IJPL Unit Tests'
+
+# Backported from 'master' branch, community/platform/lang-impl/src/com/intellij/codeInsight/actions/OWNERSHIP, rule '/FileRecursiveIterator.kt'
+/src/com/intellij/formatting/**
+/testSources/com/intellij/codeInspection/IncorrectFormatting*
+/testSources/com/intellij/codeInspection/LongLine*
+/src/com/intellij/application/options/*CodeStyle*
+/src/com/intellij/application/options/ChangesDiffCalculator.java
+/src/com/intellij/application/options/ImportSchemeChooser*
+/src/com/intellij/codeInspection/incorrectFormatting/**
+/src/com/intellij/codeInspection/longLine/**
+/src/com/intellij/psi/codeStyle/**
+/testSources/com/intellij/application/options/ChangesDiffCalculatorTest.java
+/testSources/com/intellij/psi/codeStyle/**
+/src/com/intellij/application/options/codeStyle/**
+/src/com/intellij/codeInsight/actions/onSave/CodeCleanup*
+/src/com/intellij/codeInsight/actions/onSave/Format*
+/src/com/intellij/codeInsight/actions/onSave/OptimizeImports*
+/src/com/intellij/codeInsight/actions/onSave/RearrangeCode*
+/testSources/com/intellij/application/options/codeStyle/**
+/src/com/intellij/codeInsight/actions/*Layout*
+/src/com/intellij/codeInsight/actions/*Reformat*
+/src/com/intellij/codeInsight/actions/*Formatting*
+/src/com/intellij/codeInsight/actions/CodeCleanup*
+/src/com/intellij/codeInsight/actions/FileInEditorProcessor.java
+/src/com/intellij/codeInsight/actions/FileRecursiveIterator.java
+/src/com/intellij/codeInsight/actions/FormatChangedTextUtil.java
+/src/com/intellij/codeInsight/actions/OptimizeImports*
+/src/com/intellij/codeInsight/actions/RearrangeCode*
+/src/com/intellij/codeInsight/actions/TextRangeType.java
+owner 'IJPL Code Style'
+
+/testSources/com/intellij/toolWindow/**
+/src/com/intellij/ide/actions/**
+/src/com/intellij/ide/projectView/**
+/src/com/intellij/ide/scopeView/**
+/src/com/intellij/packageDependencies/ui/**
+/src/com/intellij/ui/tabs/**
+/src/com/intellij/usageView/impl/**
+/src/com/intellij/util/ui/**
+/testSources/com/intellij/ide/actions/**
+/testSources/com/intellij/ide/projectView/**
+/src/com/intellij/ide/navigationToolbar/rider/**
+/src/com/intellij/ide/util/gotoByName/**
+/src/com/intellij/openapi/wm/impl/**
+/src/com/intellij/psi/codeStyle/statusbar/**
+owner 'IJPL UI'
+
+/src/com/intellij/codeInsight/actions/ReaderMode*
+/src/com/intellij/codeInsight/codeVision/**
+/src/com/intellij/codeInsight/hints/**
+/src/com/intellij/codeInsight/stickyLines/**
+/testSources/com/intellij/codeInsight/hints/**
+owner 'IJPL Editor'
+
+# Backported from 'master' branch, community/platform/execution-impl/OWNERSHIP, rule "owner 'IJPL DevEnv'"
+/src/com/intellij/ide/actions/runAnything/**
+owner 'IJPL DevEnv'
+
+/testSources/com/intellij/ide/actions/runAnything/**
+# Backported from 'master' branch, community/platform/execution-impl/testSources/OWNERSHIP, rule "owner 'IJPL DevEnv'"
+# review-class: ijpl-tests
+owner 'IJPL DevEnv'
+
+/src/com/intellij/profile/codeInspection/ui/**
+owner 'Inspection Configuration UI'
+
+# Backported from 'master' branch, community/platform/lang-impl/gen/OWNERSHIP, review class 'generated'
+/gen/**/impl/*Impl.kt
+# review-class: generated
+owner 'IJPL'

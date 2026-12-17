@@ -1,0 +1,6 @@
+owner 'IJPL DevEnv'
+
+# review-class: ijpl-tests
+/codegen/**
+/tests/**
+owner 'IJPL DevEnv'

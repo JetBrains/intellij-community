@@ -1,0 +1,21 @@
+/src/com/intellij/codeInspection/**
+/src/com/siyeh/ig/**
+owner 'Java. Inspections'
+
+/src/com/intellij/javadoc/**
+/src/com/intellij/codeInsight/javadoc/**
+owner 'Java. Javadoc'
+
+/src/com/intellij/refactoring/**
+owner 'Java. Refactorings'
+
+/src/com/intellij/codeInsight/completion/**
+owner 'Java. Code Completion'
+
+/src/com/intellij/ide/util/gotoByName/**
+owner 'IJPL UI'
+
+# Backported from 'master' branch, community/java/java-impl/gen/OWNERSHIP, review class 'generated'
+/gen/**/impl/*Impl.kt
+# review-class: generated
+owner 'Java'

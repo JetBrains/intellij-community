@@ -1,0 +1,12 @@
+# Backported from 'master' branch, community/platform/testFramework/junit5/resources/OWNERSHIP, rule "owner 'Functional Automation'"
+/resources/**
+
+# Backported from 'master' branch, community/platform/testFramework/junit5/src/OWNERSHIP, rule "owner 'Functional Automation'"
+/src/**
+
+# Backported from 'master' branch, community/platform/testFramework/junit5/test/fixture/OWNERSHIP, rule "owner 'Functional Automation'"
+/test/fixture/**
+
+# Backported from 'master' branch, community/platform/testFramework/junit5/test/showcase/OWNERSHIP, rule "owner 'Functional Automation'"
+/test/showcase/**
+owner 'Functional Automation'

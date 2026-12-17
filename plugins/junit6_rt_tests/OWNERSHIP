@@ -1,0 +1,2 @@
+# Backported from 'master' branch, community/plugins/junit5_rt_tests/OWNERSHIP, rule "owner 'JVM Test'"
+owner 'JVM Test'
