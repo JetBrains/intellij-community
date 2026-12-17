@@ -164,6 +164,16 @@ internal class IdeaFreezeReporter : FreezeListener {
     }
   }
 
+  override suspend fun uiFreezeAbandoned(freeze: FreezeSession) {
+    val state = freezes.remove(freeze) ?: return
+    state.sampler.stop()
+    synchronized(state) {
+      state.finished = true
+      cleanup(freeze.reportDir)
+    }
+    state.telemetry.finishNotSent(FreezeNotSentReason.ABANDONED)
+  }
+
   override suspend fun uiFreezeRecorded(freeze: FreezeSession, durationMs: Long, reportDir: Path?) {
     val state = freezes.remove(freeze) ?: return
     val telemetry = state.telemetry

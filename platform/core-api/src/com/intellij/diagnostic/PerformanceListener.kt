@@ -52,6 +52,12 @@ interface FreezeListener {
   suspend fun uiFreezeRecorded(freeze: FreezeSession, durationMs: Long, reportDir: Path?) {}
 
   /**
+   * Invoked instead of [uiFreezeFinished] and [uiFreezeRecorded] when the platform drops [freeze] without a report,
+   * for example, because a plugin is unloaded during the freeze. A listener must release the data of the freeze.
+   */
+  suspend fun uiFreezeAbandoned(freeze: FreezeSession) {}
+
+  /**
    * Invoked on each UI response sampled every `performance.watcher.sampling.interval.ms` set in the Registry.
    * Executed not in EDT.
    */

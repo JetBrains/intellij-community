@@ -21,6 +21,7 @@ internal enum class FreezeNotSentReason(val attributeValue: String) {
   AUTO_REPORT_DISABLED("auto_report_disabled"),
   NOT_AUTO_REPORTABLE("not_auto_reportable"),
   PROCESSING_FAILED("processing_failed"),
+  ABANDONED("abandoned"),
 }
 
 @ApiStatus.Internal

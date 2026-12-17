@@ -521,7 +521,14 @@ internal class PerformanceWatcherImpl(providedScope: CoroutineScope) : Performan
     suspend fun stopDumpingAsync() {
       val oldState = state.getAndSet(CheckerState.FINISHED)
       if (oldState is CheckerState.FREEZE_LOGGING) {
-        oldState.dumpDask.stopAndWait()
+        val task = oldState.dumpDask
+        task.stopAndWait()
+        task.waitDumpProcessing()
+        // the freeze gets no report; without the marker, the next start does not report it as an unfinished freeze
+        cleanup(logDir.resolve(task.freezeFolder))
+        EP_NAME.forEachExtensionSafeAsync {
+          it.uiFreezeAbandoned(task.freeze)
+        }
       }
     }
 
