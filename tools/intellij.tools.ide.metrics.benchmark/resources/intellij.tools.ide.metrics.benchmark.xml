@@ -5,7 +5,6 @@
     <module name="intellij.libraries.jackson3"/>
     <module name="intellij.libraries.jackson3.databind"/>
     <module name="intellij.libraries.jackson3.module.kotlin"/>
-    <module name="intellij.libraries.junit4"/>
     <module name="intellij.libraries.opentelemetry"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
