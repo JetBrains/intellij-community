@@ -59,19 +59,23 @@ fun startStandardTerminalSession(
     originalSession.cancel()
     throw e
   }
-  val startupOptions = TerminalStartupOptionsImpl(
-    shellCommand = configuredOptions.shellCommand!!,
-    workingDirectory = configuredOptions.workingDirectory!!,
-    envVariables = configuredOptions.envVariables,
-    processType = configuredOptions.processType,
-    pid = getLocalPid(processConnector.ttyConnector),
-  )
+  val startupOptions = configuredOptions.toTerminalStartupOptions(getLocalPid(processConnector.ttyConnector))
   return StandardTerminalSessionStartResult(
     configuredOptions = configuredOptions,
     session = createStandardStateAwareTerminalSession(delegate, startupOptions, scope),
     processConnector = connector,
   )
 }
+
+internal fun ShellStartupOptions.toTerminalStartupOptions(pid: Long?): TerminalStartupOptions =
+  TerminalStartupOptionsImpl(
+    shellCommand = shellCommand!!,
+    workingDirectory = workingDirectory!!,
+    envVariables = envVariables,
+    processType = processType,
+    pid = pid,
+    processWorkingDirectory = workingDirectoryEelPathNotNull.toString(),
+  )
 
 /**
  * Wraps the connector of a new terminal session, so that its creator follows the process too. The session reads the

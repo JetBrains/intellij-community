@@ -15,6 +15,7 @@ data class TerminalStartupOptionsDto(
   val envVariables: Map<String, String>,
   val processType: TerminalProcessType,
   val pid: Long?,
+  val processWorkingDirectory: String = workingDirectory,
 )
 
 @ApiStatus.Internal
@@ -25,6 +26,7 @@ fun TerminalStartupOptions.toDto(): TerminalStartupOptionsDto {
     envVariables = envVariables,
     processType = processType,
     pid = pid,
+    processWorkingDirectory = processWorkingDirectory,
   )
 }
 
@@ -36,5 +38,6 @@ fun TerminalStartupOptionsDto.toOptions(): TerminalStartupOptions {
     envVariables = envVariables,
     processType = processType,
     pid = pid,
+    processWorkingDirectory = processWorkingDirectory,
   )
 }

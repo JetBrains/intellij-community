@@ -19,9 +19,14 @@ interface TerminalStartupOptions {
   val shellCommand: List<String>
 
   /**
-   * The absolute OS-dependent path where the shell process was started.
+   * The absolute NIO path of the start directory in the IDE process.
    */
   val workingDirectory: String
+
+  /** The absolute start directory in the path format of the shell process. */
+  @get:ApiStatus.Internal
+  val processWorkingDirectory: String
+    get() = workingDirectory
 
   /**
    * Map of initial environment variables used to start the shell process.

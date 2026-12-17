@@ -12,4 +12,5 @@ data class TerminalStartupOptionsImpl(
   override val envVariables: Map<String, String>,
   override val processType: TerminalProcessType,
   override val pid: Long?,
+  override val processWorkingDirectory: String = workingDirectory,
 ) : TerminalStartupOptions

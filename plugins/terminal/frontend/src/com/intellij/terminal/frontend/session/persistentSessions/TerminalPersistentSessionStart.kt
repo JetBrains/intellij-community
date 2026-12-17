@@ -17,6 +17,7 @@ import com.intellij.terminal.frontend.session.createStandardStateAwareTerminalSe
 import com.intellij.terminal.frontend.session.createTerminalSession
 import com.intellij.terminal.frontend.session.ghostty.getGhosttyMaxScrollbackBytes
 import com.intellij.terminal.frontend.session.toDto
+import com.intellij.terminal.frontend.session.toTerminalStartupOptions
 import com.intellij.terminal.frontend.session.withDefaultInitialTermSize
 import com.intellij.util.execution.ParametersListUtil
 import fleet.rpc.client.durable
@@ -31,7 +32,6 @@ import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessi
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionStartOptions
 import org.jetbrains.plugins.terminal.persistentSessions.TerminalPersistentSessionsManagerApi
 import org.jetbrains.plugins.terminal.session.TerminalGridSize
-import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
 import org.jetbrains.plugins.terminal.session.impl.dto.TerminalGridGeometryDto
 
 /**
@@ -103,13 +103,7 @@ internal suspend fun startPersistentTerminalSession(
     originalSessionScope.cancel()
     throw e
   }
-  val terminalStartupOptions = TerminalStartupOptionsImpl(
-    shellCommand = startupOptions.shellCommand!!,
-    workingDirectory = startupOptions.workingDirectory!!,
-    envVariables = startupOptions.envVariables,
-    processType = startupOptions.processType,
-    pid = info.processId,
-  )
+  val terminalStartupOptions = startupOptions.toTerminalStartupOptions(info.processId)
   return StandardTerminalSessionStartResult(
     configuredOptions = startupOptions,
     session = createStandardStateAwareTerminalSession(delegate, terminalStartupOptions, scope),
