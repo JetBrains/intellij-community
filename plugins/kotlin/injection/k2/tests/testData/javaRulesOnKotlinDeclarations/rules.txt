@@ -1,0 +1,5 @@
+java XML psiParameter().ofMethod(0, psiMethod().withName("InjectClass").withParameters("java.lang.String").definedInClass("library.InjectClass"))
+java XML psiParameter().ofMethod(0, psiMethod().withName("regularHost").withParameters("java.lang.String").definedInClass("library.InjectClass"))
+java XML psiMethod().withName("host").withParameters().definedInClass("library.InjectAnn")
+java XML psiMethod().withName("value").withParameters().definedInClass("library.DefaultAnn")
+java XML psiMethod().withName("host").withParameters().definedInClass("library.ArrayAnn")

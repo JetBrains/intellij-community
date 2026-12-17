@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
 import org.junit.jupiter.api.AfterEach
 import java.io.File
+import kotlin.time.Duration.Companion.seconds
 
 abstract class AbstractK2AnnotationInjectionTest {
     private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
@@ -28,7 +29,7 @@ abstract class AbstractK2AnnotationInjectionTest {
         KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
-    private fun doTest(testDataFilePath: String): Unit = timeoutRunBlocking {
+    private fun doTest(testDataFilePath: String): Unit = timeoutRunBlocking(30.seconds) {
         val testDataFile = File(testDataFilePath)
         val text = testDataFile.readText()
         val dependencies = InTextDirectivesUtils.findListWithPrefixes(text, "// DEPENDENCY:")

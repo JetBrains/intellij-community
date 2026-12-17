@@ -66,6 +66,12 @@ internal fun MutableTWorkspace.generateK2InjectionTests() {
             ) {
                 model("javaRulesOnKotlinMethods", pattern = Patterns.KT.withPrecondition { it != "Declarations.kt" })
             }
+            testClass<AbstractK2AnnotationInjectionTest>(
+                generatedClassName = "$testPackage.K2KotlinDeclarationInjectionWithJavaRules${suffix}TestGenerated",
+                junit5 = suite
+            ) {
+                model("javaRulesOnKotlinDeclarations", pattern = Patterns.KT.withPrecondition { it != "Declarations.kt" })
+            }
         }
 
         testClass<AbstractK2KotlinInMarkdownAnalysisTest>(junit5 = Junit5Suite()) {

@@ -48,6 +48,7 @@ import org.jetbrains.kotlin.analysis.api.resolution.single
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.resolution.tryResolveCall
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.asJava.LightClassUtil
 import org.jetbrains.kotlin.asJava.toPsiParameters
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.idea.base.projectStructure.RootKindFilter
@@ -80,6 +81,7 @@ import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtOperationReferenceExpression
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtParenthesizedExpression
+import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtReturnExpression
@@ -565,7 +567,13 @@ abstract class KotlinLanguageInjectionContributorBase : LanguageInjectionContrib
         ktParameter.findInjection(configuration)?.let { return it }
         val javaInjections = configuration.getInjections(JavaLanguageInjectionSupport.JAVA_SUPPORT_ID)
         if (javaInjections.isNotEmpty()) {
-            ktParameter.toPsiParameters().firstNotNullOfOrNull { findInjection(it, javaInjections) }?.let { return it }
+            val annotationMethod = LightClassUtil.getLightClassMethod(ktParameter)
+            val javaElements = if ((ktParameter.ownerDeclaration as? KtPrimaryConstructor)?.getContainingClassOrObject()?.isAnnotation() == true) {
+                listOfNotNull(annotationMethod)
+            } else {
+                ktParameter.toPsiParameters()
+            }
+            javaElements.firstNotNullOfOrNull { findInjection(it, javaInjections) }?.let { return it }
         }
 
         // Found psi element after resolve can be obtained from compiled declaration but annotations parameters are lost there.
