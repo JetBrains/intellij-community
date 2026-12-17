@@ -64,7 +64,8 @@ local file system, such as a file in memory or in a JAR file. Such a file gets t
 project base directory. If a name of a directory must not apply to such a file, forbid it in `isForbidden`.
 
 Real examples in this repo: `StimulusContextProvider` (checks for a JS import, caches the result),
-`PyTemplatesWebContextBlocker` (forbids `framework` in the Python template folders).
+`PyTemplateLanguageContextProvider` (gives `html-template-language` each Python template language: by
+the file type, by the module settings for a folder, and forbids it for a file that is not a template).
 For a full custom-detector example, see `VueFileContextProvider`
 (`contrib/vuejs/vuejs-backend/src/org/jetbrains/vuejs/context/VueFileContextProvider.kt`) — gives
 `vue` for `.vue` files, and for any HTML-compatible file whose `<script src="...">` matches a known
