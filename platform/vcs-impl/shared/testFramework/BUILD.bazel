@@ -29,7 +29,6 @@ jvm_library(
         "//platform/testFramework",
         "//platform/core-impl",
         "//platform/vcs-impl/shared",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//libraries/kotlinx/coroutines/core",

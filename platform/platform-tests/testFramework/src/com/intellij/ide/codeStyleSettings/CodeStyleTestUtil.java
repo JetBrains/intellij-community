@@ -24,10 +24,10 @@ import java.io.File;
 import java.io.IOException;
 
 /**
- * The helpers of {@link CodeStyleTestCase} for a JUnit 6 test. The test gives the project and the file paths.
+ * The code style helpers for a JUnit 6 test. The test gives the project and the file paths.
  * <p>
- * {@link CodeStyleTestCase} gave each test a new light project. A test that changes the code style settings of the project
- * declares {@code projectFixture()} as an instance field. A test that only reads them can share one project.
+ * A test that changes the code style settings of the project declares {@code projectFixture()} as an instance field.
+ * A test that only reads them can share one project.
  */
 @TestOnly
 public final class CodeStyleTestUtil {

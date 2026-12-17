@@ -39,7 +39,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.XParentEnti
 import com.intellij.platform.workspace.storage.tests.builderFrom
 import org.jetbrains.jetCheck.Generator
 import org.jetbrains.jetCheck.ImperativeCommand
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
 import kotlin.reflect.KClass
 import kotlin.reflect.KMutableProperty1
 
@@ -144,7 +144,7 @@ private class RemoveSomeEntity(private val storage: MutableEntityStorageImpl) : 
       return
     }
     storage.removeEntity(storage.entityDataByIdOrDie(id).createEntity(storage))
-    Assert.assertNull(storage.entityDataById(id))
+    Assertions.assertNull(storage.entityDataById(id))
     env.logMessage("Entity removed. Id: ${id.asString()}")
   }
 
@@ -189,7 +189,7 @@ internal abstract class AddEntity(
     val (createdEntity, description) = makeEntity(source, property, env)
     if (createdEntity != null) {
       createdEntity as WorkspaceEntityBase
-      Assert.assertNotNull(storage.entityDataById(createdEntity.id))
+      Assertions.assertNotNull(storage.entityDataById(createdEntity.id))
       env.logMessage("New entity added: $createdEntity. Source: ${createdEntity.entitySource}. $description")
     }
     else {

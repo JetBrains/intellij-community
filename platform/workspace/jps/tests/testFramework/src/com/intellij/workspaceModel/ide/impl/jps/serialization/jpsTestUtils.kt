@@ -55,7 +55,6 @@ import com.intellij.platform.workspace.storage.instrumentation.MutableEntityStor
 import com.intellij.platform.workspace.storage.toBuilder
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.replaceService
 import com.intellij.util.LineSeparator
 import com.intellij.util.io.assertMatches
@@ -63,15 +62,15 @@ import com.intellij.util.io.directoryContentOf
 import com.intellij.workspaceModel.ide.JpsGlobalModelSynchronizer
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModelRegistry
-import junit.framework.AssertionFailedError
+import org.opentest4j.AssertionFailedError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import org.jdom.Element
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.jps.model.serialization.JDomSerializationUtil
 import org.jetbrains.jps.util.JpsPathUtil
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Paths
@@ -193,15 +192,15 @@ fun assertDirectoryMatches(actualDir: File, expectedDir: File, filesToIgnore: Se
           }
         }
         val actualTag = JDOMUtil.load(actualFile)
-        assertEquals("Different content in $actualPath", JDOMUtil.write(expectedTag), JDOMUtil.write(actualTag))
+        assertEquals(JDOMUtil.write(expectedTag), JDOMUtil.write(actualTag), "Different content in $actualPath")
       }
       else {
-        assertEquals("Different content in $actualPath", expectedFile.readText(), actualFile.readText())
+        assertEquals(expectedFile.readText(), actualFile.readText(), "Different content in $actualPath")
       }
     }
   }
-  UsefulTestCase.assertEmpty(actualFiles.keys - expectedFiles.keys)
-  UsefulTestCase.assertEmpty(expectedFiles.keys - actualFiles.keys)
+  assertEquals(emptySet<String>(), actualFiles.keys - expectedFiles.keys)
+  assertEquals(emptySet<String>(), expectedFiles.keys - actualFiles.keys)
 }
 
 fun createProjectSerializers(
@@ -290,11 +289,11 @@ fun JpsProjectSerializersImpl.checkConsistency(configLocation: JpsProjectConfigL
   val fileIdFromEntities = allSources.filterIsInstance<JpsProjectFileEntitySource.FileInDirectory>().mapTo(
     HashSet()) { it.fileNameId }
   val unregisteredIds = fileIdFromEntities - fileIdToFileName.keys.toSet()
-  assertTrue("Some fileNameId aren't registered: ${unregisteredIds}", unregisteredIds.isEmpty())
+  assertTrue(unregisteredIds.isEmpty(), "Some fileNameId aren't registered: ${unregisteredIds}")
   val staleIds = (fileIdToFileName.keys.toSet() - fileIdFromEntities).toMutableSet()
   staleIds.removeIf { moduleFileNamesWithoutFiles.contains(fileIdToFileName[it]) } // module without iml file not producing a stale file id
-  assertTrue("There are stale mapping for some fileNameId: ${staleIds.joinToString { "$it -> ${fileIdToFileName.get(it)}" }}",
-             staleIds.isEmpty())
+  assertTrue(staleIds.isEmpty(),
+             "There are stale mapping for some fileNameId: ${staleIds.joinToString { "$it -> ${fileIdToFileName.get(it)}" }}")
 }
 
 fun File.asConfigLocation(virtualFileManager: VirtualFileUrlManager): JpsProjectConfigLocation = toConfigLocation(toPath(),

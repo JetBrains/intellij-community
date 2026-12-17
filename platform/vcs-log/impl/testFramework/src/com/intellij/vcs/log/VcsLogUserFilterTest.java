@@ -12,7 +12,6 @@ import com.intellij.vcs.log.graph.PermanentGraph;
 import com.intellij.vcs.log.impl.HashImpl;
 import com.intellij.vcs.log.util.UserNameRegex;
 import com.intellij.vcs.log.visible.filters.VcsLogFilterObject;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -29,6 +28,7 @@ import static java.util.Collections.emptyMap;
 import static java.util.Collections.emptySet;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonMap;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class VcsLogUserFilterTest {
   protected final @NotNull Project myProject;
@@ -231,14 +231,18 @@ public abstract class VcsLogUserFilterTest {
     List<String> actualHashes = getFilteredHashes(userFilter);
 
     if (!hasSameElements(expectedHashes, actualHashes)) {
-      errorMessageBuilder.append(TestCase.format("VCS filter for: " + filterDescription, expectedHashes, actualHashes)).append("\n");
+      errorMessageBuilder.append(formatMismatch("VCS filter for: " + filterDescription, expectedHashes, actualHashes)).append("\n");
     }
 
     // filter in memory
     actualHashes = getFilteredHashes(userFilter, metadata);
     if (!hasSameElements(expectedHashes, actualHashes)) {
-      errorMessageBuilder.append(TestCase.format("Memory filter for: " + filterDescription, expectedHashes, actualHashes)).append("\n");
+      errorMessageBuilder.append(formatMismatch("Memory filter for: " + filterDescription, expectedHashes, actualHashes)).append("\n");
     }
+  }
+
+  private static @NotNull String formatMismatch(@NotNull String message, @NotNull Object expected, @NotNull Object actual) {
+    return message + " expected:<" + expected + "> but was:<" + actual + ">";
   }
 
   private static <T> boolean hasSameElements(@NotNull Collection<? extends T> collection, @NotNull Collection<T> expected) {
@@ -274,7 +278,7 @@ public abstract class VcsLogUserFilterTest {
   }
 
   private @NotNull MultiMap<VcsUser, String> generateHistory(String... names) throws IOException {
-    TestCase.assertTrue("Incorrect user names (should be pairs of users and emails) " + Arrays.toString(names), names.length % 2 == 0);
+    assertTrue(names.length % 2 == 0, "Incorrect user names (should be pairs of users and emails) " + Arrays.toString(names));
 
     List<VcsUser> users = new ArrayList<>();
     for (int i = 0; i < names.length / 2; i++) {
@@ -296,7 +300,7 @@ public abstract class VcsLogUserFilterTest {
   }
 
   private static void assertFilteredCorrectly(@NotNull StringBuilder builder) {
-    TestCase.assertTrue("Incorrectly filtered log for\n" + builder, builder.toString().isEmpty());
+    assertTrue(builder.toString().isEmpty(), "Incorrectly filtered log for\n" + builder);
   }
 
   private void recordCommit(@NotNull MultiMap<VcsUser, String> commits, @NotNull VcsUser user) throws IOException {

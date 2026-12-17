@@ -12,17 +12,17 @@ import java.lang.reflect.Proxy;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
- * The JUnit 6 replacement of {@link AbstractLineWrapPositionStrategyTest}.
+ * The JUnit 6 helpers that check a {@link LineWrapPositionStrategy}.
  * <p>
  * A test calls the static helpers with its strategy, for example {@code doTest(new DefaultLineWrapPositionStrategy(), "a <WRAP>b<EDGE>c")}.
  * The document text marks the expected wrap offset with {@code <WRAP>} and the maximum preferred offset with {@code <EDGE>}.
  * The text must hold one line.
  * <p>
- * The helpers give the strategy a {@link Project} stub and a {@link Document} stub, as the jmock mocks of the old base did.
+ * The helpers give the strategy a {@link Project} stub and a {@link Document} stub.
  * The project stub fails on each call.
  * The document stub answers only {@code getCharsSequence}, {@code getLineNumber}, and {@code getLineStartOffset(0)} and {@code getLineEndOffset(0)}.
  * It fails on each other call.
- * The helpers compare the offsets with {@code assertSame}, as the old base did.
+ * The helpers compare the offsets with {@code assertSame}.
  */
 @TestOnly
 public final class LineWrapPositionStrategyTester {

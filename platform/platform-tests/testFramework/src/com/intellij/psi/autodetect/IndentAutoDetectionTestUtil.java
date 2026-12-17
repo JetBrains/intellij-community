@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>
  * The methods with a {@link CodeInsightTestFixture} configure the file themselves.
  * {@code fileName} is the name of the test data file to configure, or the name of the file to create from a text.
- * The {@code check} methods take a file that the test already configured, so {@link AbstractIndentAutoDetectionTest} also calls them.
+ * The {@code check} methods take a file that the test already configured.
  * The methods read the PSI and the document in read actions, so a test can call them off the EDT.
  */
 @TestOnly

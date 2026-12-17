@@ -34,7 +34,6 @@ jvm_library(
         "//platform/editor-ui-ex:editor-ex",
         "//platform/core-impl",
         "//platform/core-ui",
-        "//libraries/junit4",
         "//platform/testFramework/common",
         "//platform/util",
         "//platform/util/base/multiplatform",

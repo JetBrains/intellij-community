@@ -23,7 +23,6 @@ import javax.swing.tree.DefaultTreeModel
 
 /**
  * Creates a [ChangesViewFixture] with a new [LocalChangesListView] of the project of [projectFixture].
- * It is the JUnit 6 replacement of the JUnit 3 base [ChangesViewTestBase].
  *
  * Declare the result as an instance property, so that each test gets a new view.
  */

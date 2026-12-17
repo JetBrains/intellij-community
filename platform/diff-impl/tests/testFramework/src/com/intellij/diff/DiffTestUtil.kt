@@ -26,7 +26,7 @@ import java.util.BitSet
 /**
  * The static helpers of the diff tests: the assertions, the parsers of the test text, and the shared comparison objects.
  *
- * The assertions take the message as the last parameter, as the companion of [DiffTestCase] did.
+ * The assertions take the message as the last parameter.
  * A test imports each helper by name, for example `import com.intellij.diff.DiffTestUtil.assertEquals`.
  * [diffTestFixture] holds the random generator of the auto tests.
  */

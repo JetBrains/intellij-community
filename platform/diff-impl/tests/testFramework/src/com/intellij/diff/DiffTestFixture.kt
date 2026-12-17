@@ -9,15 +9,14 @@ import java.util.Random
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * The JUnit 6 replacement of [DiffTestCase].
+ * The fixture of the diff tests.
  *
- * The fixture turns on the verification of [DiffIterableUtil] for the test, as `DiffTestCase.setUp` did.
+ * The fixture turns on the verification of [DiffIterableUtil] for the test.
  * Declare it in each test class, also when the class uses no member of it:
  * `private val diff by diffTestFixture()`.
  *
- * The static helpers of [DiffTestCase] are in [DiffTestUtil].
- * A class that replaces [HeavyDiffTestCase] also declares `projectFixture(openAfterCreation = true)` as an instance property.
- * [HeavyDiffTestCase] gave each test a new opened project and ran the test on the EDT.
+ * The static helpers are in [DiffTestUtil].
+ * A test that needs a project also declares `projectFixture(openAfterCreation = true)` as an instance property.
  * Run the creation, the use and the disposal of a diff viewer in one `withContext(Dispatchers.EDT)` block.
  * `DocumentFragmentContent.onAssigned` also needs the EDT. Off the EDT, it only logs an error, and the test fails later.
  */

@@ -13,9 +13,7 @@ import com.intellij.ui.scale.JBUIScale.setUserScaleFactor
 import com.intellij.ui.scale.JBUIScale.sysScale
 import com.intellij.ui.svg.renderSvg
 import com.intellij.util.SystemProperties
-import org.junit.AfterClass
-import org.junit.Assume
-import org.junit.BeforeClass
+import org.junit.jupiter.api.Assumptions
 import java.awt.Graphics2D
 import java.awt.GraphicsConfiguration
 import java.awt.GraphicsDevice
@@ -40,7 +38,6 @@ object TestScaleHelper {
   private var originalSysScale = 0f
   private var originalJreHiDPIEnabled = false
 
-  @BeforeClass
   @JvmStatic
   fun setState() {
     originalUserScale = scale(1f)
@@ -48,7 +45,6 @@ object TestScaleHelper {
     originalJreHiDPIEnabled = JreHiDpiUtil.isJreHiDPIEnabled()
   }
 
-  @AfterClass
   @JvmStatic
   fun restoreState() {
     setUserScaleFactor(originalUserScale)
@@ -98,13 +94,13 @@ object TestScaleHelper {
 
   @JvmStatic
   fun assumeStandalone() {
-    Assume.assumeTrue("not in $STANDALONE_PROP mode", java.lang.Boolean.getBoolean(STANDALONE_PROP))
+    Assumptions.assumeTrue(java.lang.Boolean.getBoolean(STANDALONE_PROP), "not in $STANDALONE_PROP mode")
   }
 
   @Suppress("SpellCheckingInspection")
   @JvmStatic
   fun assumeHeadful() {
-    Assume.assumeFalse("should not be headless", GraphicsEnvironment.isHeadless())
+    Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "should not be headless")
   }
 
   @JvmStatic

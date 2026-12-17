@@ -26,7 +26,6 @@ import kotlin.io.path.writeText
 
 /**
  * Creates a [ConfigImportTestFixture].
- * It is the JUnit 5 replacement of the JUnit 4 base [ConfigImportHelperBaseTest].
  *
  * Declare the result as an instance property, so that each test gets its own fixture.
  * The test class needs `@TestApplication`.

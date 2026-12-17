@@ -29,7 +29,7 @@ jvm_library(
         "//platform/vcs-log/impl",
         "//platform/testFramework",
         "//platform/util",
-        "//libraries/junit4",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.log.impl.testFramework` end

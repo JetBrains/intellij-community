@@ -17,7 +17,6 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "//libraries/junit4",
         "//platform/core-api:core",
         "//platform/platform-impl/initial-config-import",
         "//platform/projectModel-api:projectModel",

@@ -40,7 +40,6 @@ import com.intellij.util.concurrency.DumbServicePropagationTest
 import com.intellij.util.concurrency.ImplicitBlockingContextTest
 import com.intellij.util.concurrency.MergingUpdateQueuePropagationTest
 import com.intellij.util.concurrency.ThreadContextPropagationTest
-import org.junit.Ignore
 import org.junit.jupiter.api.Disabled
 import org.junit.platform.suite.api.SelectClasses
 import org.junit.platform.suite.api.Suite
