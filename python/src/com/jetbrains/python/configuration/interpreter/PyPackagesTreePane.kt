@@ -354,10 +354,21 @@ class PyPackagesTreePane(
     }
   }
 
-  /** Waits until the pane shows the packages of the last load. */
+  /**
+   * Waits until the pane shows the packages of the last load. A refresh cancels the running load and starts a new one in
+   * the same EDT call, so a cancelled load is followed by the newer one until a load completes.
+   */
   @TestOnly
   internal suspend fun awaitPackagesShown() {
-    withContext(Dispatchers.EDT) { loadJob }?.join()
+    var joined: Job? = null
+    while (true) {
+      val job = withContext(Dispatchers.EDT) { loadJob }
+      // No load, or no newer load after a cancelled one, as when the pane is disposed.
+      if (job == null || job === joined) return
+      job.join()
+      if (!job.isCancelled) return
+      joined = job
+    }
   }
 
   /**
