@@ -28,6 +28,7 @@ if sys.version_info < (3, 6):  # noqa: UP036
     sys.exit(1)
 
 import argparse
+import base64
 import os
 import shutil
 import subprocess
@@ -140,6 +141,80 @@ You can test that everything is set up by executing:
 """
 
 POST_MESSAGE_CONFIGURE_FISH = """set -U fish_user_paths {package_home_bin} $fish_user_paths"""
+
+# Prefixes the one line of POST_MESSAGE_NOT_IN_PATH that carries the reason, so that the IDE can
+# pick it out of a run it does not otherwise read: it keeps only the last line of this output, the
+# path of the installed executable. Everything else is for whoever runs this script by hand.
+PATH_NOT_UPDATED_MARKER = "PYCHARM-PATH-NOT-UPDATED: "
+
+POST_MESSAGE_NOT_IN_PATH = """{package} ({version}) is installed now, but its bin directory could not be added to your PATH:
+
+{package_home_bin}
+
+{marker}{reason}
+
+Add that directory to your PATH yourself to invoke {package} by name. Until then, call it by full path:
+
+`{package_executable}`
+"""
+
+# Appends the bin directory to the user PATH through the documented Windows API instead of writing
+# HKCU\\Environment ourselves: SetEnvironmentVariable picks the key and broadcasts WM_SETTINGCHANGE,
+# so shells started afterwards see the new PATH without a re-login.
+ADD_TO_WINDOWS_PATH = r"""
+$ErrorActionPreference = 'Stop'
+try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+    # The variable name is read from the environment so that this can be exercised against a scratch
+    # variable instead of the real PATH; nothing sets it in production.
+    $name = $env:PYCHARM_TOOL_PATH_VAR
+    if (-not $name) { $name = 'Path' }
+    $dir = $env:PYCHARM_TOOL_BIN_DIR
+    if (-not $dir) { throw 'PYCHARM_TOOL_BIN_DIR is not set' }
+    # A plain pattern rather than [System.IO.Path]::IsPathRooted, which throws on a path holding a
+    # character Win32 forbids - a `"` among them - instead of answering the question it was asked.
+    if ($dir -notmatch '^([a-zA-Z]:[\\/]|[\\/][\\/])') { throw "PYCHARM_TOOL_BIN_DIR is not an absolute path: $dir" }
+
+    $key = 'HKCU:\Environment'
+    $item = Get-Item $key
+    # A PATH that does not exist yet is created as REG_EXPAND_SZ, the type the registry itself gives
+    # it, so that a %VAR% entry a user adds by hand later still expands.
+    $kind = 'ExpandString'
+    if ($item.GetValue($name, $null) -ne $null) { $kind = $item.GetValueKind($name) }
+    $raw = [string]$item.GetValue($name, '', 'DoNotExpandEnvironmentNames')
+
+    $entries = @()
+    if ($raw) { $entries = @($raw -split ';' | Where-Object { $_ }) }
+
+    $listed = $false
+    foreach ($entry in $entries) {
+        if ([System.Environment]::ExpandEnvironmentVariables($entry).TrimEnd('\', '/') -ieq $dir.TrimEnd('\', '/')) {
+            $listed = $true
+        }
+    }
+
+    if (-not $listed) {
+        $new = ($entries + $dir) -join ';'
+        $value = $new
+        if ($kind -eq 'ExpandString') { $value = [System.Environment]::ExpandEnvironmentVariables($new) }
+        # SetEnvironmentVariable always stores REG_SZ, so a PATH that was REG_EXPAND_SZ gets its type
+        # put back right after. The order matters: every intermediate state resolves, while restoring
+        # the type first would leave a literal %VAR% inside a REG_SZ value - a broken PATH entry - if
+        # the run died in between.
+        [System.Environment]::SetEnvironmentVariable($name, $value, 'User')
+        if ($kind -eq 'ExpandString') { Set-ItemProperty -Path $key -Name $name -Value $new -Type ExpandString }
+    }
+}
+catch {
+    # Only a failure reason is printed, and on stdout, because PowerShell wraps its other streams in
+    # CLIXML once they are redirected.
+    [Console]::Out.WriteLine($_.Exception.Message)
+    exit 1
+}
+
+exit 0
+"""
 
 class PackageInstallationError(RuntimeError):
     def __init__(self, return_code: int = 0, log: Optional[str] = None):
@@ -274,6 +349,11 @@ class Installer:
             self._data_dir = data_dir(self._name)
         return self._data_dir
 
+    @property
+    def executable(self) -> Path:
+        name = "{package}.exe".format(package=self._name) if WINDOWS else self._name
+        return self.bin_dir.joinpath(name)
+
     def run(self):
         install_version = self._version
 
@@ -290,8 +370,7 @@ class Installer:
         self._write("")
         self.display_post_message_and_add_to_path(install_version)
 
-        execFile = "{package}.exe".format(package=self._name) if WINDOWS else "{package}".format(package=self._name)
-        self._write(str(self.bin_dir.joinpath(execFile)))
+        self._write(str(self.executable))
 
         return 0
 
@@ -398,10 +477,18 @@ class Installer:
                 return self.display_post_message_fish_and_add_to_path(version)
 
             return self.display_post_message_unix(version)
-        except Exception:
-            pass
+        except Exception as error:
+            # The package is installed by the time we get here, so failing to advertise it must not
+            # fail the run. It must not go unnoticed either, which is what the bare `pass` made it:
+            # a PATH that was never updated looked exactly like one that was.
+            self._write_not_in_path(version, "{kind}: {error}".format(kind=type(error).__name__, error=error))
 
     def display_post_message_windows_and_add_to_path(self, version: str) -> None:
+        reason = self._add_to_windows_path()
+
+        if reason is not None:
+            return self._write_not_in_path(version, reason)
+
         self._write(
             POST_MESSAGE.format(
                 package=self._name,
@@ -409,35 +496,52 @@ class Installer:
                 test_command="{package} --version".format(package=self._name),
             )
         )
-        self._add_to_windows_path()
 
-    def _add_to_windows_path(self) -> None:
+    def _write_not_in_path(self, version: str, reason: str) -> None:
+        self._write(
+            POST_MESSAGE_NOT_IN_PATH.format(
+                package=self._name,
+                version=version,
+                package_home_bin=self.bin_dir,
+                package_executable=self.executable,
+                marker=PATH_NOT_UPDATED_MARKER,
+                # PowerShell reports a failure over several lines when it feels like it, and the
+                # marker is only useful while it stays one line long.
+                reason=" ".join(reason.split()),
+            )
+        )
+
+    def _add_to_windows_path(self) -> Optional[str]:
+        """Puts the bin directory on the user PATH, and answers with why it could not, if it could not."""
         if self._path is not None:
-            return
-
-        import ctypes
-        import winreg
-
-        def normalize(value):
-            return os.path.normcase(os.path.normpath(os.path.expandvars(value)))
+            return None
 
         bin_dir = str(self.bin_dir)
-        with winreg.ConnectRegistry(
-                None, winreg.HKEY_CURRENT_USER
-        ) as root, winreg.OpenKey(root, "Environment", 0, winreg.KEY_READ | winreg.KEY_WRITE) as key:
-            try:
-                path, kind = winreg.QueryValueEx(key, "PATH")
-            except OSError:
-                path, kind = "", winreg.REG_EXPAND_SZ
+        env = dict(os.environ)
+        env["PYCHARM_TOOL_BIN_DIR"] = bin_dir
+        # UTF-16 so that the script survives a console code page that cannot spell it, which is also
+        # why the bin directory is handed over in the environment rather than inlined into it.
+        command = base64.b64encode(ADD_TO_WINDOWS_PATH.encode("utf-16-le")).decode("ascii")
 
-            entries = [entry for entry in path.split(os.pathsep) if entry]
-            if any(normalize(entry) == normalize(bin_dir) for entry in entries):
-                return
+        try:
+            completed = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", command],
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+        except OSError as error:
+            # powershell.exe is absent from Nano Server and from minimal Windows container images.
+            return "PowerShell could not be started: {error}".format(error=error)
 
-            winreg.SetValueEx(key, "PATH", 0, kind, os.pathsep.join(entries + [bin_dir]))
+        if completed.returncode != 0:
+            # Constrained Language Mode, which WDAC and Device Guard turn on, forbids the .NET calls
+            # above and lands here rather than in the branch above.
+            reported = completed.stdout.decode("utf-8", "replace").strip()
+            return reported or "PowerShell exited with code {code}".format(code=completed.returncode)
 
-        os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", ""), bin_dir])
-        ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 0x0002, 5000, None)
+        os.environ["PATH"] = os.pathsep.join([entry for entry in (os.environ.get("PATH", ""), bin_dir) if entry])
+        return None
 
     def display_post_message_fish_and_add_to_path(self, version: str) -> None:
         fish_user_paths = subprocess.check_output(
