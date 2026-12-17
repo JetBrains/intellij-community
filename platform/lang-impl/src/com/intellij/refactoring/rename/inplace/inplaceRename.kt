@@ -31,6 +31,7 @@ import com.intellij.openapi.editor.event.CaretEvent
 import com.intellij.openapi.editor.event.CaretListener
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
+import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -157,6 +158,7 @@ internal fun inplaceRename(project: Project, editor: Editor, target: RenameTarge
     onTemplateStarted = { templateState -> registerTemplateValidation(templateState, editor, validateName) },
     createContinuation = { InplaceRenameContinuation(targetPointer) },
     performRename = ::performRename,
+    freezeEditorOnFinish = false,
   )
   return true
 }
@@ -175,6 +177,7 @@ private fun startRenameTemplate(
   onTemplateStarted: (TemplateState) -> Unit,
   createContinuation: (TemplateState) -> InplaceRefactoringContinuation,
   performRename: (String) -> Unit,
+  freezeEditorOnFinish: Boolean,
 ) {
   val startMarkAction: StartMarkAction = try {
     InplaceRefactoring.startMarkAction(project, hostEditor, commandName)
@@ -191,7 +194,7 @@ private fun startRenameTemplate(
 
   WriteCommandAction.writeCommandAction(project).withName(commandName).run<Throwable> {
     try {
-      val templateState = runLiveTemplate(project, hostEditor, data, performRename)
+      val templateState = runLiveTemplate(project, hostEditor, data, performRename, freezeEditorOnFinish)
       val templateHighlighting = highlightTemplateVariables(project, hostEditor, data.template, templateState, textOptions)
       templateHighlighting.updateHighlighters(textOptions)
       createRenameSettingsInlay(templateState, templateState.getOriginSegmentEndOffset(), textOptions) { newOptions ->
@@ -222,7 +225,8 @@ private fun startRenameTemplate(
  * @param onTextOptionsChanged gets the values that the user chose in the settings inlay
  * @param onMoreOptions runs after the template ends and puts the old text back, if the user asks for the rename dialog: "More options" in
  * the settings inlay, or the Rename action on a range of the template
- * @param onFinished gets the new name on Enter, after the old text is put back
+ * @param onFinished gets the new name on Enter, after the old text is put back.
+ * The editor shows the picture of the template until [onFinished] returns, so the user does not see the old text.
  */
 @ApiStatus.Internal
 fun startInplaceRenameOfRanges(
@@ -263,6 +267,7 @@ fun startInplaceRenameOfRanges(
       }
     },
     performRename = onFinished,
+    freezeEditorOnFinish = true,
   )
 }
 
@@ -392,6 +397,7 @@ private fun runLiveTemplate(
   hostEditor: Editor,
   data: TemplateData,
   newNameConsumer: (String) -> Unit,
+  freezeEditorOnFinish: Boolean,
 ): TemplateState {
 
   val template = data.template
@@ -412,8 +418,14 @@ private fun runLiveTemplate(
       }
       TemplateResult.Finished -> {
         val newName: String = state.getNewName()
-        restoreDocument.run()
-        newNameConsumer(newName)
+        val frozenEditor = if (freezeEditorOnFinish) { (hostEditor as? EditorImpl)?.also { it.startDumb() } } else { null }
+        try {
+          restoreDocument.run()
+          newNameConsumer(newName)
+        }
+        finally {
+          frozenEditor?.stopDumbLater()
+        }
       }
     }
   }
