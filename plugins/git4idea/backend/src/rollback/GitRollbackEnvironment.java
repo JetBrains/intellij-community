@@ -150,7 +150,10 @@ public final class GitRollbackEnvironment implements RollbackEnvironment {
     GitIndexFileSystemRefresher.refreshFilePaths(myProject, toUnindex);
 
     for (GitRepository repo : GitUtil.getRepositoryManager(myProject).getRepositories()) {
-      repo.update();
+      VirtualFile root = repo.getRoot();
+      if (toRevert.containsKey(root) || toUnindex.containsKey(root) || toUnversion.containsKey(root)) {
+        repo.update();
+      }
     }
   }
 
