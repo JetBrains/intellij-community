@@ -14,18 +14,19 @@ import com.intellij.packaging.impl.elements.ArtifactRootElementImpl
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.impl.VersionedEntityStorageOnBuilder
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.fail
 
 fun artifact(project: Project, name: String): Artifact {
   val bridgeArtifact = runReadAction { ArtifactManager.getInstance(project).findArtifact(name) }
-  Assert.assertNotNull(bridgeArtifact)
+  assertNotNull(bridgeArtifact)
   return bridgeArtifact!!
 }
 
 fun artifactEntity(project: Project, name: String): ArtifactEntity {
   val artifactEntities = WorkspaceModel.getInstance(project).currentSnapshot.entities(ArtifactEntity::class.java)
   val artifactEntity = artifactEntities.find { it.name == name }
-  Assert.assertNotNull(artifactEntity)
+  assertNotNull(artifactEntity)
   return artifactEntity!!
 }
 
@@ -38,7 +39,7 @@ fun assertTreesEquals(project: Project, left: PackagingElement<*>, right: Packag
 fun assertElementsEquals(left: PackagingElement<*>, right: PackagingElement<*>) {
   if (left !is ArtifactRootElementImpl || right !is ArtifactRootElementImpl) {
     if (!left.isEqualTo(right)) {
-      Assert.fail("Elements are not equals. $left <-> $right")
+      fail("Elements are not equals. $left <-> $right")
     }
   }
 
@@ -46,15 +47,15 @@ fun assertElementsEquals(left: PackagingElement<*>, right: PackagingElement<*>) 
     val leftChildren = left.children
     val rightChildren = right.children
     if (leftChildren.size != rightChildren.size) {
-      Assert.fail("Elements have different amount of children. Left: ${leftChildren} != right: ${rightChildren}")
+      fail("Elements have different amount of children. Left: ${leftChildren} != right: ${rightChildren}")
     }
 
     if (leftChildren.size != left.nonWorkspaceModelChildren.size) {
-      Assert.fail("Element has different amount of children in store and internally.")
+      fail("Element has different amount of children in store and internally.")
     }
 
     if (rightChildren.size != right.nonWorkspaceModelChildren.size) {
-      Assert.fail("Element has different amount of children in store and internally.")
+      fail("Element has different amount of children in store and internally.")
     }
 
     for (i in leftChildren.indices) {

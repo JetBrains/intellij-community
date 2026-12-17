@@ -24,7 +24,7 @@ import org.jetbrains.annotations.TestOnly
 import org.junit.jupiter.api.fail
 
 /**
- * Creates the project that the tests of one class share, as the light project of [SSBasedInspectionTestCase] does.
+ * Creates the light project that the tests of one class share.
  * The module has the [JavaLightProjectDescriptors.JAVA_1_7] descriptor. Declare the result in a static field.
  */
 @TestOnly
@@ -34,7 +34,7 @@ fun ssBasedInspectionProjectFixture(): TestFixture<LightJavaProject> = lightJava
  * Creates an [SSBasedInspectionFixture] for one test in the project of [projectFixture]. Declare the result as an instance field.
  *
  * [testDataPath] is the absolute test data path. [extension] is the extension of the test data files, for example `.java`.
- * The fixture enables a new [SSBasedInspection] for each test, as [SSBasedInspectionTestCase] does.
+ * The fixture enables a new [SSBasedInspection] for each test.
  */
 @TestOnly
 fun ssBasedInspectionFixture(
@@ -50,7 +50,7 @@ fun ssBasedInspectionFixture(
 }
 
 /**
- * Checks a structural search inspection on the test data file `<test name><extension>`, as [SSBasedInspectionTestCase] does.
+ * Checks a structural search inspection on the test data file `<test name><extension>`.
  * The test name is the name of the test method without the `test` prefix.
  * The members run on the test thread. Only the launch of an intention runs on the EDT.
  */

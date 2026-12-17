@@ -46,11 +46,10 @@ import java.io.IOException
 
 /**
  * Creates an [ArtifactsTestFixture] over the project of [projectFixture].
- * The JUnit 6 replacement of [ArtifactsTestCase], [PackagingElementsTestCase] and [PackagingValidationTestCase].
  *
  * Give the opened project fixture as a static field, so that the tests of a class share the project:
  * `projectFixture(tempPathFixture(), OpenProjectTask.build(), true)`.
- * With [setupModule], each test gets a new main module, as [PackagingValidationTestCase] does.
+ * With [setupModule], each test gets a new main module.
  */
 @TestOnly
 @JvmOverloads
@@ -65,7 +64,7 @@ fun artifactsTestFixture(projectFixture: TestFixture<Project>, setupModule: Bool
   }
 
 /**
- * The artifacts of a heavy project, as [ArtifactsTestCase] and [PackagingElementsTestCase] give them.
+ * The artifacts of a heavy project.
  *
  * The project has the language level 1.6, and the mock JDK 1.7 for each module that [addModule] creates.
  * A test can share the project with the other tests of its class. After each test, the fixture removes the artifacts,

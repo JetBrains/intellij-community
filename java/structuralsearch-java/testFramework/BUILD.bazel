@@ -33,7 +33,6 @@ jvm_library(
         "//platform/code-style-api:codeStyle",
         "//java/java-psi-api:psi",
         "//platform/lang-api:lang",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",

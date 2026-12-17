@@ -73,9 +73,8 @@ import java.util.function.Consumer
 
 /**
  * Creates a [CompilerTestFixture] with a new project for each test. Declare it as an instance field.
- * The JUnit 6 replacement of [BaseCompilerTestCase] and [com.intellij.compiler.artifacts.ArtifactCompilerTestCase].
  *
- * [projectLanguageLevel] is the language level of the project, as `getProjectLanguageLevel()` of [BaseCompilerTestCase] gives it.
+ * [projectLanguageLevel] is the language level of the project.
  */
 @TestOnly
 @JvmOverloads
@@ -104,7 +103,7 @@ fun compilerTestFixture(projectLanguageLevel: LanguageLevel = LanguageLevel.JDK_
   }
 
 /**
- * A heavy project for a real JPS build, as [BaseCompilerTestCase] gives it.
+ * A heavy project for a real JPS build.
  *
  * The project is an `.ipr` project with the name of the test method, and it has no main module.
  * The internal JDK is the JDK of each module that [addModule] creates. The project output is `<project dir>/out`.
