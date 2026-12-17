@@ -4,6 +4,7 @@ package com.intellij.openapi.vcs
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.vcs.ChangeListsTestFixture.Companion.DEFAULT
 import com.intellij.openapi.vcs.changes.Change
+import com.intellij.openapi.vcs.changes.InvokeAfterUpdateMode
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ThreeState
@@ -23,6 +24,17 @@ class ChangeListManagerTest {
 
   private val FILE_1 = "file1.txt"
   private val FILE_2 = "file2.txt"
+
+  @Test
+  fun `rollback waits for the pending refresh and runs its callback once`(): Unit = fixture.runTest {
+    setBaseVersion(FILE_1, "oldText")
+    dirtyScopeManager.markEverythingDirty()
+    val counts = mutableListOf<Int>()
+    clm.invokeAfterRollback({ counts.add(clm.allChanges.size) }, InvokeAfterUpdateMode.SILENT, null)
+    refreshCLM()
+    refreshCLM()
+    assertEquals(listOf(1), counts)
+  }
 
   @Test
   fun `test mock changes`(): Unit = fixture.runTest {

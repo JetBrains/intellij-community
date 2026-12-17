@@ -41,6 +41,7 @@ public final class UpdateRequestsQueue {
   private volatile boolean myIgnoreBackgroundOperation;
 
   private boolean myRequestSubmitted;
+  private @Nullable Runnable myEndDelay;
   private boolean myRequestRunning;
   private final List<Runnable> myWaitingUpdateCompletionQueue = new ArrayList<>();
   private final List<Semaphore> myWaitingUpdateCompletionSemaphores = new ArrayList<>();
@@ -89,7 +90,7 @@ public final class UpdateRequestsQueue {
       }
 
       RefreshRunnable runnable = new RefreshRunnable();
-      myScheduler.schedule(runnable, 300, TimeUnit.MILLISECONDS);
+      myEndDelay = myScheduler.schedule(runnable, 300, TimeUnit.MILLISECONDS);
       debug("Scheduled", runnable);
     }
   }
@@ -176,6 +177,13 @@ public final class UpdateRequestsQueue {
   public void invokeAfterUpdate(@NotNull Runnable afterUpdate,
                                 @NotNull InvokeAfterUpdateMode mode,
                                 @Nullable @Nls String title) {
+    invokeAfterUpdate(afterUpdate, mode, title, false);
+  }
+
+  void invokeAfterUpdate(@NotNull Runnable afterUpdate,
+                         @NotNull InvokeAfterUpdateMode mode,
+                         @Nullable @Nls String title,
+                         boolean expedite) {
     debug("invokeAfterUpdate called");
     InvokeAfterUpdateCallback.Callback callback = InvokeAfterUpdateCallback.create(myProject, mode, afterUpdate, title);
 
@@ -185,6 +193,8 @@ public final class UpdateRequestsQueue {
       if (!stopped) {
         myWaitingUpdateCompletionQueue.add(callback::endProgress);
         schedule(true);
+        // Register the rollback callback before waking the existing request.
+        if (expedite && myEndDelay != null) myEndDelay.run();
       }
     }
     if (stopped) {

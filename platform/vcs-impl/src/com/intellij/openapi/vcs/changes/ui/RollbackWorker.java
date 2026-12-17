@@ -100,6 +100,7 @@ public class RollbackWorker {
 
       LocalHistoryAction action = activityId != null ? LocalHistory.getInstance().startAction(localHistoryActionName, activityId) : null;
 
+      List<Change> otherChanges = revertPartialChanges(changes, honorExcludedFromCommit);
       final Runnable afterRefresh = () -> {
         if (action != null) action.finish();
         LocalHistory.getInstance().putSystemLabel(myProject, localHistoryActionName, -1);
@@ -107,7 +108,7 @@ public class RollbackWorker {
         InvokeAfterUpdateMode updateMode = myInvokedFromModalContext ?
                                            InvokeAfterUpdateMode.SYNCHRONOUS_CANCELLABLE :
                                            InvokeAfterUpdateMode.SILENT;
-        changeListManager.invokeAfterUpdate(() -> {
+        Runnable callback = () -> {
           for (LocalChangeList list : affectedChangelists) {
             changeListManager.scheduleAutomaticEmptyChangeListDeletion(list);
           }
@@ -115,10 +116,16 @@ public class RollbackWorker {
           if (afterVcsRefreshInAwt != null) {
             afterVcsRefreshInAwt.run();
           }
-        }, updateMode, VcsBundle.message("changes.refresh.changelists.after.update"), ModalityState.current());
+        };
+        @Nls String title = VcsBundle.message("changes.refresh.changelists.after.update");
+        if (otherChanges.isEmpty()) {
+          changeListManager.invokeAfterUpdate(callback, updateMode, title, ModalityState.current());
+        }
+        else {
+          changeListManager.invokeAfterRollback(callback, updateMode, title);
+        }
       };
 
-      List<Change> otherChanges = revertPartialChanges(changes, honorExcludedFromCommit);
       if (otherChanges.isEmpty()) {
         WaitForProgressToShow.runOrInvokeLaterAboveProgress(afterRefresh, null, myProject);
         return;
