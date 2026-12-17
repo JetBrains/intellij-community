@@ -305,6 +305,8 @@ Untested: Reuse of a downloaded plugin icon when the user opens bundle details.
 - Send the selected plugins and their confirmed dependencies through the Plugin Manager installer.
 - Register the bundle when an enabled included plugin is already installed, or when a selected plugin installs or is staged for restart.
 - Report selected plugins that fail to install. Keep the bundle when another plugin qualifies it for registration.
+- When the user confirms Restart IDE, apply pending bundle changes before restarting.
+  [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (`Restart IDE saves the bundle after applying its member install`)
 
 - Use the same compact rows and checkbox placement for installed members in the uninstall dialog. Hide groups with no installed members.
 - Select removable included plugins by default. Leave recommended plugins clear by default.

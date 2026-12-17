@@ -98,6 +98,7 @@ class LegacyPluginUiHost @RequiresEdt constructor(
     clearCallbacks = {
       model.setInvalidFixCallback(null)
       model.clearCancelInstallCallback()
+      model.applyBundleChangesOnRestart = null
       repositoryPlugins.set(emptyMap())
     },
     cancelUiWork = {
@@ -247,7 +248,7 @@ class LegacyPluginUiHost @RequiresEdt constructor(
     parentComponent: JComponent,
     restartStaging: MutableSet<PluginId>,
     finished: suspend (PluginManagerSession?) -> Unit,
-  ) {
+  ): Job {
     lifecycle.checkActive()
     val uiHandle = operationUiBridge.createHandle(parentComponent)
     val operationUi = uiHandle.captureContext(parentComponent)
@@ -272,6 +273,7 @@ class LegacyPluginUiHost @RequiresEdt constructor(
     job.invokeOnCompletion {
       uiScope.launch(Dispatchers.EDT + ModalityState.any().asContextElement()) { uiHandle.detach() }
     }
+    return job
   }
 
   @RequiresEdt
@@ -310,6 +312,12 @@ class LegacyPluginUiHost @RequiresEdt constructor(
   fun runRestartButton(parentComponent: JComponent) {
     lifecycle.checkActive()
     model.runRestartButton(parentComponent)
+  }
+
+  @RequiresEdt
+  internal fun setApplyBundleChangesOnRestart(apply: suspend () -> Boolean) {
+    lifecycle.checkActive()
+    model.applyBundleChangesOnRestart = apply
   }
 
   fun closeSession() {
@@ -467,9 +475,9 @@ class LegacyPluginUiHost @RequiresEdt constructor(
     failureCallback: Consumer<Throwable>,
     waitForBundleUninstalls: suspend () -> Unit,
     afterApply: suspend (ApplyPluginsStateResult) -> Unit,
-  ) {
+  ): Job {
     lifecycle.checkActive()
-    applyBridge.submit(parentComponent, successCallback, failureCallback) {
+    return applyBridge.submit(parentComponent, successCallback, failureCallback) {
       model.waitForSessionInitialization()
       waitForBundleUninstalls()
       model.applyAsync(it, afterApply)
@@ -513,6 +521,15 @@ private class LegacyPluginUiModel(
   eventSink: PluginModelEventSink,
   private val repositoryPlugins: () -> Map<String, List<PluginUiModel>>,
 ) : MyPluginModel(project, eventSink) {
+  var applyBundleChangesOnRestart: (suspend () -> Boolean)? = null
+
+  @RequiresEdt
+  override suspend fun applyBeforeRestart(parent: JComponent?) {
+    if (applyBundleChangesOnRestart?.invoke() != true) {
+      super.applyBeforeRestart(parent)
+    }
+  }
+
   override fun customRepoPluginsFor(target: PluginSource, plugin: PluginUiModel): Collection<PluginUiModel> {
     return selectCustomRepositoryPluginsForInstall(repositoryPlugins(), plugin, target)
   }

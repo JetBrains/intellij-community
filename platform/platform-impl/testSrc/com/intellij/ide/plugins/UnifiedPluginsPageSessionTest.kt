@@ -160,6 +160,7 @@ import javax.swing.JScrollPane
 import javax.swing.JTextArea
 import javax.swing.JToggleButton
 import javax.swing.SwingUtilities
+import kotlin.io.path.exists
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.time.Duration
@@ -2267,60 +2268,14 @@ internal class UnifiedPluginsPageSessionTest {
     uiTest {
       val pluginId = PluginId.getId("test.bundle.lifecycle.member")
       val bundleId = PluginBundleId("first-install")
-      val descriptorText = """
-        {"id":"first-install","name":"Lifecycle","vendor":"JetBrains","version":"1.0",
-         "description":"A fixture for the bundle lifecycle.","included":["${pluginId.idString}"]}
-      """.trimIndent()
-      val index = directory.resolve("repo.xml")
-      withContext(Dispatchers.IO) {
-        index.writeText("""
-          <plugin-repository>
-            <idea-plugin>
-              <id>${pluginId.idString}</id><name>Bundle Lifecycle Member</name><version>1.0</version>
-              <vendor>JetBrains</vendor><download-url>member.zip</download-url>
-            </idea-plugin>
-            <bundle id="first-install" name="Lifecycle" vendor="JetBrains"
-                    version="1.0" download-url="bundle.json"><included-plugin id="${pluginId.idString}"/></bundle>
-          </plugin-repository>
-        """.trimIndent())
-        directory.resolve("bundle.json").writeText(descriptorText)
-        plugin(pluginId.idString) {
-          name = "Bundle Lifecycle Member"
-          vendor = "JetBrains"
-          version = "1.0"
-          depends("com.intellij.modules.platform")
-        }.buildZip(directory.resolve("member.zip"))
-      }
       TestDialogManager.setTestDialog(TestDialog.OK, disposable)
       val sources = service<PluginBundleUpdateSources>()
-      val repository = CustomPluginRepository(index.toUri().toString(), PluginSource.LOCAL)
-      val provider = object : UnifiedPluginRepositoryDataProvider by DefaultUnifiedPluginRepositoryDataProvider(loadBundles = true) {
-        override suspend fun loadCatalog() = UnifiedPluginRepositoryCatalogResult(listOf(repository))
-      }
-      val session = UnifiedPluginsPageSession(
-        initialNavigation = null,
-        openSource = PluginManagerOpenSourceEnum.OTHER,
-        repositoryDataProviderFactory = { provider },
-        marketplaceDataProviderFactory = { _, _ -> FixedMarketplaceDataProvider() },
-        pluginUpdates = emptyFlow(),
-        updateCheckInProgress = flowOf(false),
-        recalculatePluginUpdates = {},
-        customizer = null,
-        internalGroupLoader = { null },
-        bundleRegistry = PluginBundleRegistry(directory),
-        bundleActionsAvailable = { true },
-      )
+      val session = createBundleInstallSession(directory, bundleId, pluginId)
       val content = session.getComponent()
-      showComponent(content)
       val installedFile = directory.resolve("plugin-bundles/first-install.json")
       fun bundleAction(text: String): JButton? = componentsOfType(content, JButton::class.java).firstOrNull { it.text == text }
       try {
-        waitUntilAssertSucceeds {
-          val row = componentsOfType(content, JToggleButton::class.java)
-            .firstOrNull { it.accessibleContext.accessibleName == "Lifecycle, JetBrains, 1 included plugin" }
-          assertThat(row).isNotNull()
-          checkNotNull(row).doClick()
-        }
+        selectLifecycleBundle(content)
         val install = checkNotNull(bundleAction("Install Bundle"))
         install.doClick()
         waitUntilAssertSucceeds {
@@ -2334,13 +2289,15 @@ internal class UnifiedPluginsPageSessionTest {
         waitUntilAssertSucceeds {
           assertThat(installedFile).exists()
           assertThat(PluginManagerCore.isPluginInstalled(pluginId)).isTrue()
-          assertThat(sources[bundleId]?.repositoryUrl).isEqualTo(repository.id)
+          assertThat(sources[bundleId]?.repositoryUrl).isEqualTo(directory.resolve("repo.xml").toUri().toString())
           assertThat(bundleAction("Uninstall Bundle")?.isEnabled).isTrue()
           assertThat(componentsOfType(content, JLabel::class.java).any {
-            it.isVisible && it.toolTipText == repository.id && it.text.startsWith("From ")
+            it.isVisible && it.toolTipText == sources[bundleId]?.repositoryUrl && it.text.startsWith("From ")
           }).isTrue()
         }
-        assertThat(withContext(Dispatchers.IO) { installedFile.readText() }).isEqualTo(descriptorText)
+        withContext(Dispatchers.IO) {
+          assertThat(installedFile.readText()).isEqualTo(directory.resolve("bundle.json").readText())
+        }
 
         checkNotNull(bundleAction("Uninstall Bundle")).doClick()
         waitUntilAssertSucceeds(timeout = 4.seconds) {
@@ -2368,6 +2325,105 @@ internal class UnifiedPluginsPageSessionTest {
         PluginManagerCore.getPluginSet().findInstalledPlugin(pluginId)?.let(PluginInstaller::uninstallDynamicPlugin)
       }
     }
+
+  // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
+  @Test
+  fun `Restart IDE saves the bundle after applying its member install`(@TempDir directory: Path, @TestDisposable disposable: Disposable): Unit =
+    uiTest {
+      val pluginId = PluginId.getId("test.bundle.restart.member")
+      val bundleId = PluginBundleId("restart-install")
+      val installedFile = directory.resolve("plugin-bundles/restart-install.json")
+      val sources = service<PluginBundleUpdateSources>()
+      val savedAtRestart = CompletableDeferred<Boolean>()
+      TestDialogManager.setTestDialog(TestDialog { Messages.YES }, disposable)
+      ApplicationManager.getApplication().addApplicationListener(object : ApplicationListener {
+        override fun canRestartApplication(): Boolean {
+          savedAtRestart.complete(installedFile.exists() && sources[bundleId]?.repositoryUrl == directory.resolve("repo.xml").toUri().toString())
+          return false
+        }
+      }, disposable)
+      val session = createBundleInstallSession(directory, bundleId, pluginId)
+      try {
+        val content = session.getComponent()
+        val restart = restartButton(session.getCenterComponent(Configurable.TopComponentController.EMPTY))
+        selectLifecycleBundle(content)
+        componentsOfType(content, JButton::class.java).single { it.text == "Install Bundle" }.doClick()
+        waitUntilAssertSucceeds {
+          assertThat(componentsOfType(content, JLabel::class.java).any { it.text == "Apply to finish installing." }).isTrue()
+        }
+        assertThat(installedFile).doesNotExist()
+
+        val member = componentsOfType(content, JScrollPane::class.java).single { it.accessibleContext.accessibleName == "Lifecycle bundle" }
+        val model = componentsOfType(member, ListPluginComponent::class.java).single().getModelFacade().getModel()
+        val restartPlugin = PluginDto("Plugin Requiring Restart", PluginId.getId("test.bundle.restart.other"))
+        val operation = PluginOperationContext.create(restartPlugin.pluginId, PluginSource.LOCAL, PluginOperationKind.INSTALL)
+        model.operationStarted(operation, restartPlugin)
+        model.operationTargetFinished(operation, PluginSource.LOCAL, PluginOperationTerminalResult.SUCCEEDED, restartRequired = true)
+        model.operationFinished(operation)
+        waitForButton(restart, "Restart IDE", enabled = true)
+        restart.doClick()
+
+        assertThat(savedAtRestart.await()).isTrue()
+        assertThat(PluginManagerCore.isPluginInstalled(pluginId)).isTrue()
+      }
+      finally {
+        Disposer.dispose(session)
+        sources.remove(bundleId)
+        PluginManagerCore.getPluginSet().findInstalledPlugin(pluginId)?.let(PluginInstaller::uninstallDynamicPlugin)
+      }
+    }
+
+  private suspend fun createBundleInstallSession(directory: Path, bundleId: PluginBundleId, pluginId: PluginId): UnifiedPluginsPageSession {
+    val index = directory.resolve("repo.xml")
+    withContext(Dispatchers.IO) {
+      index.writeText("""
+        <plugin-repository>
+          <idea-plugin>
+            <id>${pluginId.idString}</id><name>Bundle Lifecycle Member</name><version>1.0</version>
+            <vendor>JetBrains</vendor><download-url>member.zip</download-url>
+          </idea-plugin>
+          <bundle id="${bundleId.value}" name="Lifecycle" vendor="JetBrains"
+                  version="1.0" download-url="bundle.json"><included-plugin id="${pluginId.idString}"/></bundle>
+        </plugin-repository>
+      """.trimIndent())
+      directory.resolve("bundle.json").writeText("""
+        {"id":"${bundleId.value}","name":"Lifecycle","vendor":"JetBrains","version":"1.0",
+         "description":"A fixture for the bundle lifecycle.","included":["${pluginId.idString}"]}
+      """.trimIndent())
+      plugin(pluginId.idString) {
+        name = "Bundle Lifecycle Member"
+        vendor = "JetBrains"
+        version = "1.0"
+        depends("com.intellij.modules.platform")
+      }.buildZip(directory.resolve("member.zip"))
+    }
+    val repository = CustomPluginRepository(index.toUri().toString(), PluginSource.LOCAL)
+    val provider = object : UnifiedPluginRepositoryDataProvider by DefaultUnifiedPluginRepositoryDataProvider(loadBundles = true) {
+      override suspend fun loadCatalog() = UnifiedPluginRepositoryCatalogResult(listOf(repository))
+    }
+    return UnifiedPluginsPageSession(
+      initialNavigation = null,
+      openSource = PluginManagerOpenSourceEnum.OTHER,
+      repositoryDataProviderFactory = { provider },
+      marketplaceDataProviderFactory = { _, _ -> FixedMarketplaceDataProvider() },
+      pluginUpdates = emptyFlow(),
+      updateCheckInProgress = flowOf(false),
+      recalculatePluginUpdates = {},
+      customizer = null,
+      internalGroupLoader = { null },
+      bundleRegistry = PluginBundleRegistry(directory),
+      bundleActionsAvailable = { true },
+    ).also { showComponent(it.getComponent()) }
+  }
+
+  private suspend fun selectLifecycleBundle(content: JComponent) {
+    waitUntilAssertSucceeds {
+      val row = componentsOfType(content, JToggleButton::class.java)
+        .singleOrNull { it.accessibleContext.accessibleName == "Lifecycle, JetBrains, 1 included plugin" }
+      assertThat(row).isNotNull()
+      checkNotNull(row).doClick()
+    }
+  }
 
   // @spec platform/platform-impl/spec/plugin-manager/plugin-bundles.spec.md
   @Test

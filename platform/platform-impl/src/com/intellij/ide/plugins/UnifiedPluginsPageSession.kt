@@ -103,8 +103,10 @@ import com.intellij.util.ui.JBDimension
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.TextTransferable
 import com.intellij.util.ui.launchOnShow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -265,6 +267,7 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
   private val updateAllUpdatesCollectionJob: Job
   private val operationHeaderCollectionJob: Job
   private val applyState = UnifiedPluginsPageApplyState()
+  private var bundleApplyCompletion: Deferred<Unit>? = null
 
   private val callbackLock = Any()
   private var pendingSelection: PendingPluginSelection? = null
@@ -345,6 +348,9 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
       }) {
         if (!disposed) renderControllerState()
       }
+    }
+    if (bundleActions != null) {
+      host.setApplyBundleChangesOnRestart(::applyBundleChangesBeforeRestart)
     }
 
     val updateAllExecutor = updateAllExecutorFactory?.invoke(applicationScope, contentComponent)
@@ -519,13 +525,19 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
 
   @Throws(ConfigurationException::class)
   fun apply() {
+    applyChanges(restarting = false)
+  }
+
+  private fun applyChanges(restarting: Boolean): Deferred<Unit>? {
     check(!disposed) { "Unified plugins page is disposed" }
     actions.apply()
     val bundleActions = bundleActions
     val bundleBatch = bundleActions?.beginApply()
+    val completion = bundleBatch?.let { CompletableDeferred<Unit>() }
     fun finishBundleApply(failed: Boolean) {
       if (bundleBatch == null) return
       bundleActions.finishApply(failed)
+      bundleApplyCompletion = null
       bundleSource?.refreshInstalled()
       if (!disposed) renderControllerState()
     }
@@ -534,13 +546,14 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
       val restartRequired = !installedWithoutRestart
       try {
         finishBundleApply(failed = false)
-        if (restartRequired) {
+        if (restartRequired && !restarting) {
           installShutdownCallback()
         }
       }
       finally {
         finishApplyCallback(restartRequired)
       }
+      completion?.complete(Unit)
     }
     val failure = Consumer<Throwable> { error ->
       try {
@@ -551,13 +564,16 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
       }
       finally {
         finishApplyCallback(restartRequired = false)
+        completion?.completeExceptionally(error)
       }
     }
     try {
       if (bundleBatch == null) host.apply(contentComponent, success, failure)
       else {
         renderControllerState()
-        host.applyWithChanges(contentComponent, success, failure, bundleBatch::waitForPluginUninstalls, bundleBatch::commit)
+        bundleApplyCompletion = completion
+        val job = host.applyWithChanges(contentComponent, success, failure, bundleBatch::waitForPluginUninstalls, bundleBatch::commit)
+        job.invokeOnCompletion { error -> if (error != null) completion?.completeExceptionally(error) }
       }
     }
     catch (t: Throwable) {
@@ -565,6 +581,18 @@ internal class UnifiedPluginsPageSession @RequiresEdt constructor(
       finishApplyCallback(restartRequired = false)
       throw t
     }
+    return completion
+  }
+
+  @RequiresEdt
+  private suspend fun applyBundleChangesBeforeRestart(): Boolean {
+    val bundleActions = bundleActions ?: return false
+    bundleActions.waitForInstallation()
+    val currentApply = bundleApplyCompletion
+    currentApply?.await()
+    if (disposed || !bundleActions.isModified) return currentApply != null
+    checkNotNull(applyChanges(restarting = true)).await()
+    return true
   }
 
   fun reset() {

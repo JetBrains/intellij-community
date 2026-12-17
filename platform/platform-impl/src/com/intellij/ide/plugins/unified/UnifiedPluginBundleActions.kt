@@ -58,7 +58,7 @@ internal class UnifiedPluginBundleActions(
   private val pending = LinkedHashMap<PluginBundleId, PluginBundleChange>()
   private var preparing = false
   private var preparation: Job? = null
-  private var installing = false
+  private var installation: Job? = null
   private var keepPendingInstall = false
   private var applying: List<PluginBundleChange>? = null
   private val staged = ConcurrentHashMap.newKeySet<PluginId>()
@@ -67,7 +67,7 @@ internal class UnifiedPluginBundleActions(
   val isApplying: Boolean get() = applying != null
 
   fun presentation(id: PluginBundleId): PluginBundleActionState = when {
-    preparing || installing || isApplying -> PluginBundleActionState.WORKING
+    preparing || installation != null || isApplying -> PluginBundleActionState.WORKING
     pending[id] is PluginBundleChange.Install -> PluginBundleActionState.INSTALL_PENDING
     pending[id] is PluginBundleChange.Uninstall -> PluginBundleActionState.UNINSTALL_PENDING
     else -> PluginBundleActionState.READY
@@ -76,7 +76,7 @@ internal class UnifiedPluginBundleActions(
   @RequiresEdt
   fun request(item: UnifiedPluginBundleItem) {
     if (!checkAvailable()) return
-    if (preparing || installing || isApplying || item.id in pending) return
+    if (preparing || installation != null || isApplying || item.id in pending) return
     preparing = true
     changed()
     val modality = ModalityState.stateForComponent(parent)
@@ -96,8 +96,7 @@ internal class UnifiedPluginBundleActions(
           val change = reviewInstall(item) ?: return@launch
           ensureActive()
           if (!checkAvailable()) return@launch
-          host.startBundlePluginInstalls(change.plugins, parent, staged) { session -> finishInstall(change, session) }
-          installing = true
+          installation = host.startBundlePluginInstalls(change.plugins, parent, staged) { session -> finishInstall(change, session) }
           keepPendingInstall = true
         }
       }
@@ -175,7 +174,7 @@ internal class UnifiedPluginBundleActions(
         reportFailure(change, e)
       }
       finally {
-        installing = false
+        installation = null
         installedChanged()
         changed()
       }
@@ -184,11 +183,16 @@ internal class UnifiedPluginBundleActions(
 
   @RequiresEdt
   fun beginApply(): PluginBundleApplyBatch? {
-    if (isApplying || (pending.isEmpty() && !installing)) return null
+    if (isApplying || (pending.isEmpty() && installation == null)) return null
     val changes = pending.values.toList()
     applying = changes
     pending.clear()
     return PluginBundleApplyBatch(changes, registry, available, staged, ::takeInstallsCompletedDuringApply)
+  }
+
+  @RequiresEdt
+  suspend fun waitForInstallation() {
+    installation?.join()
   }
 
   @RequiresEdt

@@ -1123,12 +1123,22 @@ open class MyPluginModel @JvmOverloads constructor(
     val settings = DialogWrapper.findInstance(component)
     if (settings is SettingsDialog) {
       if (component is JComponent) {
-        applyAsync(component)
+        applyBeforeRestart(component)
         settings.close(DialogWrapper.CANCEL_EXIT_CODE)
       }
       else {
         settings.applyAndClose(false /* will be saved on app exit */)
       }
+    }
+    else {
+      applyBeforeRestart(null)
+    }
+  }
+
+  @RequiresEdt
+  protected open suspend fun applyBeforeRestart(parent: JComponent?) {
+    if (parent != null) {
+      applyAsync(parent)
     }
     else if (isModified()) {
       try {
