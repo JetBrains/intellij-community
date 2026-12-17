@@ -40,7 +40,7 @@ fun gitExecutable() = gitExecutable(eelApi = null)
 fun gitExecutable(eelApi: EelApi?): String {
   if (GitExecutorHolder.PathHolder.CACHED_TARGET != eelApi || GitExecutorHolder.PathHolder.GIT_EXECUTABLE == null) {
     val pathToGit = if (eelApi != null) {
-      GitExecutableDetector().getExecutable(null, eelApi.userInfo.home.asNioPath(), true)
+      GitExecutableDetector().getExecutablePathForDirectory(eelApi.userInfo.home.asNioPath(), true)
     }
     else ExecutableHelper.findGitExecutable()
     GitExecutorHolder.PathHolder.GIT_EXECUTABLE = assertNotNull(pathToGit)

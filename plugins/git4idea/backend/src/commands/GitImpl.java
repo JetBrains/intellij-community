@@ -23,7 +23,9 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.platform.eel.provider.utils.EelProjectUtils;
+import com.intellij.platform.eel.EelApi;
+import com.intellij.platform.eel.provider.EelProviderUtil;
+import com.intellij.platform.eel.provider.utils.EelFileSystemApiBlocking;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.vcs.log.Hash;
 import com.intellij.vcs.log.impl.HashImpl;
@@ -215,7 +217,7 @@ public class GitImpl extends GitImplBase {
     return runCommand(() -> {
       // do not use per-project executable for 'clone' command
       Project defaultProject = ProjectManager.getInstance().getDefaultProject();
-      GitExecutable executable = GitExecutableManager.getInstance().getExecutable(defaultProject, parentDirectory);
+      GitExecutable executable = GitExecutableManager.getInstance().getExecutableForDirectory(defaultProject, parentDirectory);
 
       List<String> configParameters = SystemInfo.isWindows ? List.of("core.longpaths=true") : emptyList();
       GitLineHandler handler = new GitLineHandler(defaultProject, parentDirectory, executable, GitCommand.CLONE, configParameters);
@@ -888,8 +890,8 @@ public class GitImpl extends GitImplBase {
 
   @Override
   public @NotNull GitCommandResult deleteWorkingTreeWithoutProject(@NotNull Path mainWorktreePath, @NotNull GitWorkingTree tree) {
-    GitLineHandler handler = new GitLineHandler(null, mainWorktreePath, GitExecutableManager.getInstance().getExecutable(null),
-                                                GitCommand.WORKTREE, emptyList());
+    GitExecutable executable = GitExecutableManager.getInstance().getExecutableForDirectory(null, mainWorktreePath);
+    GitLineHandler handler = new GitLineHandler(null, mainWorktreePath, executable, GitCommand.WORKTREE, emptyList());
     handler.setSilent(false);
     handler.setStdoutSuppressed(false);
     handler.setStderrSuppressed(false);
@@ -977,7 +979,8 @@ public class GitImpl extends GitImplBase {
     else {
       try {
         if (GitEelExecutableDetectionHelper.canUseEel()) {
-          stdinFile = EelProjectUtils.createTemporaryFile(repository.getProject(), HOOK_STDIN_FILE_PREFIX, HOOK_STDIN_FILE_SUFFIX, true);
+          EelApi eelApi = EelProviderUtil.toEelApiBlocking(EelProviderUtil.getEelDescriptor(repository.getRoot().toNioPath()));
+          stdinFile = EelFileSystemApiBlocking.createTemporaryFile(eelApi, HOOK_STDIN_FILE_PREFIX, HOOK_STDIN_FILE_SUFFIX, true);
         }
         else {
           stdinFile = Files.createTempFile(HOOK_STDIN_FILE_PREFIX, HOOK_STDIN_FILE_SUFFIX);
@@ -995,7 +998,7 @@ public class GitImpl extends GitImplBase {
       handler.setSilent(true);
       handler.addParameters("run");
       if (stdinFile != null) {
-        handler.addParameters("--to-stdin=" + stdinFile.toAbsolutePath());
+        handler.addParameters("--to-stdin=" + handler.getExecutable().convertFilePath(stdinFile));
       }
       handler.addParameters(hookName);
       if (!hookArgs.isEmpty()) {
@@ -1036,7 +1039,9 @@ public class GitImpl extends GitImplBase {
     }
 
     try {
-      GitExecutable gitExecutable = GitExecutableManager.getInstance().getExecutable(project);
+      GitExecutableManager executableManager = GitExecutableManager.getInstance();
+      GitExecutable gitExecutable =
+        project != null ? executableManager.getExecutableForProject(project) : executableManager.getLocalExecutable();
       GeneralCommandLine command = gitExecutable.createBundledCommandLine(project, args);
       command.setCharset(StandardCharsets.UTF_8);
 

@@ -196,7 +196,7 @@ internal class GitCommitTemplateTracker(
   }
 
   private fun resolvePathAsAbsolute(repository: GitRepository, gitCommitTemplatePath: String): String? {
-    val executable = GitExecutableManager.getInstance().getExecutable(repository.project)
+    val executable = GitExecutableManager.getInstance().getExecutableForDirectory(repository.project, repository.root.toNioPath())
     val localPath = executable.convertFilePathBack(gitCommitTemplatePath, Path(repository.root.path))
     if (localPath.exists()) {
       return localPath.pathString

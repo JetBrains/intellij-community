@@ -89,7 +89,7 @@ internal class GpgAgentConfigurationNotificator(private val project: Project) {
       "gpg.pinentry.configuration.proposal.message",
       when {
         AppMode.isRemoteDevHost() -> 0
-        GitExecutableManager.getInstance().getExecutable(project) is GitExecutable.Wsl -> 1
+        GitExecutableManager.getInstance().getExecutableForProject(project) is GitExecutable.Wsl -> 1
         else -> 2
       },
       ApplicationNamesInfo.getInstance().fullProductName,

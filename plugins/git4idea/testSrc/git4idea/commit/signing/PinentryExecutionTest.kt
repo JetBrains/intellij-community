@@ -58,7 +58,7 @@ class PinentryExecutionTest {
     context.git("config commit.gpgSign true")
     context.git("config user.signingkey 0A46826A!")
     GitProjectConfigurationCache.getInstance(project).clearCache()
-    val enabled = GpgAgentConfigurator.isEnabled(project, GitExecutableManager.getInstance().getExecutable(project))
+    val enabled = GpgAgentConfigurator.isEnabled(project, GitExecutableManager.getInstance().getExecutableForProject(project))
     assumeTrue(enabled, "GpgAgentConfigurator should be enabled")
   }
 
@@ -164,7 +164,7 @@ class PinentryExecutionTest {
     val config = GpgAgentConfig.readConfig(gpgAgentPaths.gpgAgentConf)
     runBlocking {
       GpgAgentConfigurator.getInstance(project).doConfigure(
-        GitExecutableManager.getInstance().getExecutable(project),
+        GitExecutableManager.getInstance().getExecutableForProject(project),
         gpgAgentPaths,
         config,
         pinetryFallback
@@ -251,7 +251,8 @@ class PinentryExecutionTest {
   }
   
   private fun createPathLocator() =
-    application.service<GpgAgentPathsLocatorFactory>().createPathLocator(project, GitExecutableManager.getInstance().getExecutable(project))
+    application.service<GpgAgentPathsLocatorFactory>()
+      .createPathLocator(project, GitExecutableManager.getInstance().getExecutableForProject(project))
   
   companion object {
     private val LOG = logger<PinentryExecutionTest>()

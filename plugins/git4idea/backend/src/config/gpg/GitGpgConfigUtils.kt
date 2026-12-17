@@ -37,7 +37,8 @@ private fun readAvailableSecretKeys(project: Project): SecretKeys {
   if (repository == null) return SecretKeys(emptyList(), emptyMap())
 
   try {
-    GitExecutableManager.getInstance().identifyVersion(project, GitExecutableManager.getInstance().getExecutable(project))
+    val executableManager = GitExecutableManager.getInstance()
+    executableManager.identifyVersion(project, executableManager.getExecutableForProject(project))
   }
   catch (e: GitNotInstalledException) {
     throw VcsException(GitBundle.message("executable.error.git.not.installed"), e)

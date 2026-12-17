@@ -118,7 +118,7 @@ private suspend fun stopDaemons(roots: List<VirtualFile>) {
               LOG.debug("Skipped the fsmonitor daemon in the untrusted location $rootPath")
               return@coroutineToIndicator
             }
-            val executable = executableManager.getExecutable(null, rootPath)
+            val executable = executableManager.getExecutableForDirectory(null, rootPath)
 
             val handler = GitLineHandler(null, rootPath, executable, GitCommand.FSMONITOR_DAEMON, emptyList()).apply {
               addParameters("stop")

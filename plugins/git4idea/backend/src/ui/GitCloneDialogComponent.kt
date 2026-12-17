@@ -109,7 +109,12 @@ class GitCloneDialogComponent(project: Project,
     val directory = runCatching { Paths.get(getDirectory()).toAbsolutePath() }.getOrNull()
     lastVersionCheckForDirectory = directory
     try {
-      val executable = executableManager.getExecutable(null, directory)
+      val executable = if (directory != null) {
+        executableManager.getExecutableForDirectory(null, directory)
+      }
+      else {
+        executableManager.getLocalExecutable()
+      }
       val gitVersion = executableManager.identifyVersion(project, executable)
 
       invokeAndWaitIfNeeded(modalityState) {

@@ -152,7 +152,7 @@ class GitExecutableDetectorWindowsTest {
       override fun getWinRootInTests(): File = testWinRoot
 
       override fun getPathEnv(): String = pathVariable.split(";").dropLastWhile { it.isEmpty() }.joinToString(";") { convertPath(it) }
-    }.getExecutable(null, null, true)
+    }.getLocalExecutablePath(true)
   }
 }
 

@@ -72,13 +72,12 @@ internal class GitEelUnavailableEnvironmentTest {
   fun `a lost connection is retried by the next blocking detection`() {
     val environment = TestEnvironment(disposable)
     val helper = GitEelExecutableDetectionHelper.getInstance()
-    val rootDir = tempDir.toString()
 
-    assertNull(helper.getExecutablePathBlocking(environment.descriptor, rootDir))
+    assertNull(helper.getExecutablePathBlocking(environment.descriptor))
     assertEquals(1, environment.connectionAttempts.get())
 
     environment.available = true
-    assertNotNull(helper.getExecutablePathBlocking(environment.descriptor, rootDir), "Git must be found once the environment is back")
+    assertNotNull(helper.getExecutablePathBlocking(environment.descriptor), "Git must be found once the environment is back")
     assertEquals(2, environment.connectionAttempts.get())
   }
 
@@ -86,12 +85,11 @@ internal class GitEelUnavailableEnvironmentTest {
   fun `a peek does not restart a failed detection`() {
     val environment = TestEnvironment(disposable)
     val helper = GitEelExecutableDetectionHelper.getInstance()
-    val rootDir = tempDir.toString()
 
-    assertNull(helper.getExecutablePathBlocking(environment.descriptor, rootDir))
+    assertNull(helper.getExecutablePathBlocking(environment.descriptor))
     environment.available = true
     repeat(3) {
-      assertNull(helper.getExecutablePathIfReady(environment.descriptor, rootDir))
+      assertNull(helper.getExecutablePathIfReady(environment.descriptor))
     }
     assertEquals(1, environment.connectionAttempts.get(), "A peek must not connect again")
   }
@@ -101,11 +99,10 @@ internal class GitEelUnavailableEnvironmentTest {
     val environment = TestEnvironment(disposable)
     environment.available = true
     val helper = GitEelExecutableDetectionHelper.getInstance()
-    val rootDir = tempDir.toString()
 
-    helper.getExecutablePathIfReady(environment.descriptor, rootDir)
-    timeoutRunBlocking { helper.getExecutablePathPromise(environment.descriptor, rootDir).await() }
-    assertNotNull(helper.getExecutablePathIfReady(environment.descriptor, rootDir))
+    helper.getExecutablePathIfReady(environment.descriptor)
+    timeoutRunBlocking { helper.getExecutablePathPromise(environment.descriptor).await() }
+    assertNotNull(helper.getExecutablePathIfReady(environment.descriptor))
     assertEquals(1, environment.connectionAttempts.get())
   }
 
@@ -113,12 +110,11 @@ internal class GitEelUnavailableEnvironmentTest {
   fun `an intended exit is not retried`() {
     val environment = TestEnvironment(disposable) { EelUnavailableException.IntendedExit("The user cancelled the authentication", null) }
     val helper = GitEelExecutableDetectionHelper.getInstance()
-    val rootDir = tempDir.toString()
 
-    assertNull(helper.getExecutablePathBlocking(environment.descriptor, rootDir))
+    assertNull(helper.getExecutablePathBlocking(environment.descriptor))
     environment.available = true
-    assertNull(helper.getExecutablePathBlocking(environment.descriptor, rootDir))
-    assertNull(helper.getExecutablePathIfReady(environment.descriptor, rootDir))
+    assertNull(helper.getExecutablePathBlocking(environment.descriptor))
+    assertNull(helper.getExecutablePathIfReady(environment.descriptor))
     assertEquals(1, environment.connectionAttempts.get(), "An intended exit must not connect again")
   }
 

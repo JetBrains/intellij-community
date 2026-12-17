@@ -41,7 +41,7 @@ internal class GitTroubleInfoCollector : TroubleInfoCollector, PluginAware {
 
   private fun StringBuilder.writePathAndVersion(project: Project) {
     val executableManager = GitExecutableManager.getInstance()
-    val pathToGit = executableManager.getPathToGit(project)
+    val pathToGit = executableManager.getPathToGitForProject(project)
     val version = executableManager.getVersion(project)
     section("Git executable") {
       appendLine("Path: $pathToGit")

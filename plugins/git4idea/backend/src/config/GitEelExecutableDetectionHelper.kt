@@ -33,7 +33,7 @@ private val LOG = logger<GitEelExecutableDetectionHelper>()
 @OptIn(ExperimentalCoroutinesApi::class)
 @Service(Service.Level.APP)
 internal class GitEelExecutableDetectionHelper private constructor(private val scope: CoroutineScope) {
-  private val myCache = mutableMapOf<String, Deferred<String?>>()
+  private val myCache = mutableMapOf<EelDescriptor, Deferred<String?>>()
   private val myLock = Any()
 
   /**
@@ -42,9 +42,9 @@ internal class GitEelExecutableDetectionHelper private constructor(private val s
    *
    * @return `null` if the detection is not finished yet, if it found no Git, or if it failed.
    */
-  fun getExecutablePathIfReady(eelDescriptor: EelDescriptor, rootDir: String): String? {
+  fun getExecutablePathIfReady(eelDescriptor: EelDescriptor): String? {
     val promise = synchronized(myLock) {
-      myCache.getOrPut(rootDir) { startDetection(eelDescriptor) }
+      myCache.getOrPut(eelDescriptor) { startDetection(eelDescriptor) }
     }
     return if (promise.isCompleted && promise.getCompletionExceptionOrNull() == null) promise.getCompleted() else null
   }
@@ -53,10 +53,10 @@ internal class GitEelExecutableDetectionHelper private constructor(private val s
    * @return `null` if Git is not found, or if the environment is unavailable, for example after a lost SSH connection.
    * @see getExecutablePathPromise
    */
-  fun getExecutablePathBlocking(eelDescriptor: EelDescriptor, rootDir: String): String? {
+  fun getExecutablePathBlocking(eelDescriptor: EelDescriptor): String? {
     return try {
       runBlockingMaybeCancellable {
-        getExecutablePathPromise(eelDescriptor, rootDir).await()
+        getExecutablePathPromise(eelDescriptor).await()
       }
     }
     catch (e: EelUnavailableException) {
@@ -70,15 +70,15 @@ internal class GitEelExecutableDetectionHelper private constructor(private val s
    * A detection that failed with [EelUnavailableException.IntendedExit], for example because the user cancelled
    * the SSH authentication, stays cached until [dropCache]: a new attempt could ask the user again.
    */
-  fun getExecutablePathPromise(eelDescriptor: EelDescriptor, rootDir: String): Deferred<String?> {
+  fun getExecutablePathPromise(eelDescriptor: EelDescriptor): Deferred<String?> {
     return synchronized(myLock) {
-      val existing = myCache[rootDir]
+      val existing = myCache[eelDescriptor]
       if (existing != null && !needsNewDetection(existing)) {
         existing
       }
       else {
         startDetection(eelDescriptor).also {
-          myCache[rootDir] = it
+          myCache[eelDescriptor] = it
         }
       }
     }
@@ -120,25 +120,41 @@ internal class GitEelExecutableDetectionHelper private constructor(private val s
     fun useEelForLocalProjects(): Boolean = Registry.`is`("git.use.eel.for.local.projects")
 
     /**
-     * @return the Git executable in the Eel environment of [project], or of [pathToGit] if it is an absolute path,
-     * or of [gitDirectory] otherwise. It is `null` if Git commands for them do not run through Eel.
-     * It is also `null` if the absolute [pathToGit] and [gitDirectory] are in different environments,
+     * @param pathToGit see [createEelExecutable] for the kinds of string that it accepts.
+     * @param gitDirectory the directory of the Git command. The method uses its Eel environment. The method does not read the directory.
+     * @return the Git executable in the Eel environment of [gitDirectory], or `null` if Git commands for it do not run through Eel.
+     * It is also `null` if an absolute [pathToGit] and [gitDirectory] are in different environments,
      * for example WSL Git and a directory on `C:\`.
      * @see createEelExecutable
      */
     @JvmStatic
-    fun tryGetEelExecutable(project: Project?, pathToGit: String, gitDirectory: Path?): GitExecutable? {
+    fun tryGetEelExecutableForDirectory(pathToGit: String, gitDirectory: Path): GitExecutable? {
       val absolutePathToGit = Path.of(pathToGit).takeIf { it.isAbsolute }
-      if (absolutePathToGit != null && gitDirectory != null &&
+      if (absolutePathToGit != null &&
           !absolutePathToGit.getEelDescriptor().equalsMayBeUsingMachine(gitDirectory.getEelDescriptor())) {
         return null
       }
-      return tryGetEelDescriptor(project, absolutePathToGit ?: gitDirectory)?.let { createEelExecutable(it, pathToGit) }
+      return tryGetEelDescriptorForDirectory(gitDirectory)?.let { createEelExecutable(it, pathToGit) }
+    }
+
+    /**
+     * @param pathToGit see [createEelExecutable] for the kinds of string that it accepts.
+     * @return the Git executable in the Eel environment of [project], or `null` if Git commands for it do not run through Eel.
+     * The [project] must not be the default project.
+     * @see createEelExecutable
+     */
+    @JvmStatic
+    fun tryGetEelExecutableForProject(pathToGit: String, project: Project): GitExecutable? {
+      return tryGetEelDescriptorForProject(project)?.let { createEelExecutable(it, pathToGit) }
     }
 
     /**
      * An unavailable environment, for example after a lost SSH connection, is not a bug. So it gives [GitExecutable.Unknown]:
      * a Git command with it fails with a normal error, and the next command connects again.
+     *
+     * @param pathToGit two kinds of string flow here. The first kind is an absolute path that [Path.of] accepts on the IDE machine.
+     * The method converts it with [asEelPath]. The second kind is each other string, for example a bare name such as `git`,
+     * or a path in the native format of the environment. The method passes it to the environment as is.
      */
     @VisibleForTesting
     fun createEelExecutable(descriptor: EelDescriptor, pathToGit: String): GitExecutable {
@@ -156,37 +172,73 @@ internal class GitEelExecutableDetectionHelper private constructor(private val s
     private const val UNAVAILABLE_EEL_ID = "eel-unavailable"
 
     /**
-     * @return `true` if git commands for [project] (or [gitDirectory]) run through Eel on a machine other than
-     * the one the IDE runs on, for example a Docker dev container. An application-wide setting, such as the
-     * saved "Path to Git executable", names a path on the IDE's own machine, so it must not apply here.
+     * @return `true` if Git commands for [gitDirectory] run through Eel on a machine other than the one the IDE runs on,
+     * for example a Docker dev container. An application-wide setting, such as the saved "Path to Git executable",
+     * names a path on the IDE's own machine, so it must not apply here.
      */
     @JvmStatic
-    fun isNonLocalEelEnvironment(project: Project?, gitDirectory: Path?): Boolean {
-      val descriptor = tryGetEelDescriptor(project, gitDirectory)
-      return descriptor != null && descriptor !== LocalEelDescriptor
+    fun isNonLocalEelEnvironmentOfDirectory(gitDirectory: Path): Boolean {
+      return isNonLocal(tryGetEelDescriptorForDirectory(gitDirectory))
     }
 
+    /**
+     * Same as [isNonLocalEelEnvironmentOfDirectory], for the environment of [project]. The [project] must not be the default project.
+     */
     @JvmStatic
-    fun tryGetEelDescriptor(project: Project?, gitDirectory: Path?): EelDescriptor? {
-      val canUseEelForLocal = useEelForLocalProjects()
-      val canUseEelForWsl = canUseEelForWsl()
-      val canUseEelForOther = canUseEel()
-      return if (!canUseEelForLocal && !canUseEelForOther && !canUseEelForWsl) {
-        null
-      } else {
-        val descriptor: EelDescriptor? =
-          project?.takeIf { !it.isDefault }?.getEelDescriptor() ?: gitDirectory?.getEelDescriptor()
-        val shouldUse = when {
-          descriptor === LocalEelDescriptor -> canUseEelForLocal
-          descriptor is EelDescriptorWithWslDistribution -> canUseEelForWsl
-          else -> canUseEelForOther
-        }
-        if (!shouldUse) {
-          null
-        } else {
-          descriptor
-        }
+    fun isNonLocalEelEnvironmentOfProject(project: Project): Boolean {
+      return isNonLocal(tryGetEelDescriptorForProject(project))
+    }
+
+    private fun isNonLocal(descriptor: EelDescriptor?): Boolean = descriptor != null && descriptor !== LocalEelDescriptor
+
+    /**
+     * @return the descriptor of the environment of [gitDirectory], or `null` if Git commands for it do not run through Eel.
+     */
+    @JvmStatic
+    fun tryGetEelDescriptorForDirectory(gitDirectory: Path): EelDescriptor? {
+      return applyRegistryGates(gitDirectory.getEelDescriptor())
+    }
+
+    /**
+     * @return the descriptor of the environment of [project], or `null` if Git commands for it do not run through Eel.
+     * The [project] must not be the default project.
+     */
+    @JvmStatic
+    fun tryGetEelDescriptorForProject(project: Project): EelDescriptor? {
+      return applyRegistryGates(project.getEelDescriptor())
+    }
+
+    private fun applyRegistryGates(descriptor: EelDescriptor): EelDescriptor? {
+      val shouldUse = when {
+        descriptor === LocalEelDescriptor -> useEelForLocalProjects()
+        descriptor is EelDescriptorWithWslDistribution -> canUseEelForWsl()
+        else -> canUseEel()
       }
+      return descriptor.takeIf { shouldUse }
+    }
+
+    /**
+     * @param pathToGit see [createEelExecutable] for the kinds of string that it accepts.
+     * @return the Git executable for the local machine, or `null` if Git commands for it do not run through Eel.
+     * @see createEelExecutable
+     */
+    @JvmStatic
+    fun tryGetEelExecutableForLocal(pathToGit: String): GitExecutable? {
+      return tryGetEelDescriptorForLocal()?.let { createEelExecutable(it, pathToGit) }
+    }
+
+    /**
+     * @return [LocalEelDescriptor], or `null` if Git commands for the local machine do not run through Eel.
+     */
+    @JvmStatic
+    fun tryGetEelDescriptorForLocal(): EelDescriptor? = applyRegistryGates(LocalEelDescriptor)
+
+    /**
+     * @return `true` if [gitDirectory] is in the environment of [project].
+     */
+    @JvmStatic
+    fun isInEnvironmentOfProject(gitDirectory: Path, project: Project): Boolean {
+      return gitDirectory.getEelDescriptor().equalsMayBeUsingMachine(project.getEelDescriptor())
     }
   }
 }

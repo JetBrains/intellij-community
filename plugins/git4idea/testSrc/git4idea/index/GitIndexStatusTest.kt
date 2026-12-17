@@ -36,7 +36,7 @@ class GitIndexStatusTest(private val eelHolder: EelHolder) {
     get() = _repository!!
 
   private val executable
-    get() = GitExecutableManager.getInstance().getExecutable(context.project)
+    get() = GitExecutableManager.getInstance().getExecutableForProject(context.project)
 
   @BeforeEach
   fun setUp(): Unit = with(context) {

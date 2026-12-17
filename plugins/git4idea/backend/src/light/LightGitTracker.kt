@@ -46,7 +46,7 @@ internal class LightGitTracker : Disposable {
   private val highlighterManager: LightGitEditorHighlighterManager
 
   val gitExecutable: GitExecutable
-    get() = GitExecutableManager.getInstance().getExecutable(null)
+    get() = GitExecutableManager.getInstance().getLocalExecutable()
 
   @Volatile
   private var hasGit: Boolean = false

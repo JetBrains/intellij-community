@@ -161,7 +161,7 @@ internal class GpgAgentConfigurator(private val project: Project, private val cs
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   private fun canBeConfiguredCalculation(): Boolean {
-    val executable = GitExecutableManager.getInstance().getExecutable(project)
+    val executable = GitExecutableManager.getInstance().getExecutableForProject(project)
     // Additional condition extending isEnabled check.
     // We want to show the configuration notification in Remote Development mode or in WSL only.
     // However, we have to preserve compatibility (updating launcher and enabling PinentryService) for those who
@@ -177,7 +177,7 @@ internal class GpgAgentConfigurator(private val project: Project, private val cs
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   fun isConfigured(): Boolean {
-    val executable = GitExecutableManager.getInstance().getExecutable(project)
+    val executable = GitExecutableManager.getInstance().getExecutableForProject(project)
     val gpgAgentPaths = resolveGpgAgentPaths(executable) ?: return false
     val config = GpgAgentConfig.readConfig(gpgAgentPaths.gpgAgentConf) ?: return false
 
@@ -191,7 +191,7 @@ internal class GpgAgentConfigurator(private val project: Project, private val cs
   fun configure() {
     cs.launch {
       configurationLock.withLock {
-        val executable = GitExecutableManager.getInstance().getExecutable(project)
+        val executable = GitExecutableManager.getInstance().getExecutableForProject(project)
         if (!isEnabled(project, executable)) return@launch
         try {
           val gpgAgentPaths = resolveGpgAgentPaths(executable) ?: throw ReadGpgAgentConfigException(null)
@@ -250,7 +250,7 @@ internal class GpgAgentConfigurator(private val project: Project, private val cs
   @VisibleForTesting
   internal suspend fun updateExistingPinentryLauncher() = configurationLock.withLock {
     withContext(Dispatchers.IO) {
-      val executable = GitExecutableManager.getInstance().getExecutable(project)
+      val executable = GitExecutableManager.getInstance().getExecutableForProject(project)
       if (isEnabled(project, executable)) {
         val gpgAgentPaths = resolveGpgAgentPaths(executable) ?: return@withContext
         val config = readConfig(gpgAgentPaths.gpgAgentConf) ?: return@withContext

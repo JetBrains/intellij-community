@@ -1691,6 +1691,7 @@ c:git4idea.config.GitExecutableDetector
 - s:getBashExecutablePath(com.intellij.openapi.project.Project,java.lang.String):java.lang.String
 - s:getDefaultExecutable():java.lang.String
 - getExecutable(com.intellij.openapi.project.Project,java.nio.file.Path,Z):java.lang.String
+- getExecutablePathForDirectory(java.nio.file.Path,Z):java.lang.String
 - s:getGitExecutable(com.intellij.openapi.project.Project,java.lang.String):git4idea.config.GitExecutable
 - s:getGitExecutable(com.intellij.openapi.project.Project,java.lang.String,java.nio.file.Path):git4idea.config.GitExecutable
 - p:getPathEnv():java.lang.String
@@ -1704,10 +1705,16 @@ c:git4idea.config.GitExecutableManager
 - dropVersionCache():V
 - dropVersionCache(git4idea.config.GitExecutable):V
 - getDetectedExecutable(com.intellij.openapi.project.Project,Z):java.lang.String
+- getDetectedExecutableForProject(com.intellij.openapi.project.Project,Z):java.lang.String
+- getDetectedLocalExecutable(Z):java.lang.String
 - getExecutable(com.intellij.openapi.project.Project,java.lang.String):git4idea.config.GitExecutable
 - getExecutable(com.intellij.openapi.project.Project,java.nio.file.Path):git4idea.config.GitExecutable
+- getExecutableForDirectory(com.intellij.openapi.project.Project,java.nio.file.Path):git4idea.config.GitExecutable
+- getExecutableForProject(com.intellij.openapi.project.Project):git4idea.config.GitExecutable
 - s:getInstance():git4idea.config.GitExecutableManager
+- getLocalExecutable():git4idea.config.GitExecutable
 - getPathToGit():java.lang.String
+- getPathToGitForProject(com.intellij.openapi.project.Project):java.lang.String
 - getVersion(git4idea.config.GitExecutable):git4idea.config.GitVersion
 - getVersionOrIdentifyIfNeeded(com.intellij.openapi.project.Project):git4idea.config.GitVersion
 - getVersionUnderModalProgressOrCancel(com.intellij.openapi.project.Project):git4idea.config.GitVersion

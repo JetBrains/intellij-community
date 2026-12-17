@@ -33,7 +33,7 @@ internal class GitExecutableManagerContainerTest(private val eelHolder: EelHolde
     val staleHostPath = "/opt/homebrew/bin/git"
     GitVcsApplicationSettings.getInstance().setPathToGit(staleHostPath)
 
-    val executable = GitExecutableManager.getInstance().getExecutable(context.project, context.projectNioRoot)
+    val executable = GitExecutableManager.getInstance().getExecutableForDirectory(context.project, context.projectNioRoot)
 
     when (eelHolder.type) {
       EelType.Local -> {

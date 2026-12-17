@@ -33,7 +33,7 @@ internal class GitExecutableManagerTrustCacheTest {
     TrustedProjectsTestUtil.enableTrustedProjectsCheck(testDisposable)
 
     val manager = GitExecutableManager.getInstance()
-    val executable = manager.getExecutable(project)
+    val executable = manager.getExecutableForProject(project)
 
     // The fixture's own setup already tested this executable and cached a success for it;
     // drop that entry so the call below genuinely re-tests under the trust state set here.
@@ -52,7 +52,7 @@ internal class GitExecutableManagerTrustCacheTest {
     assertFalse(TrustedProjects.isProjectTrusted(Path.of("").toAbsolutePath()))
 
     val manager = GitExecutableManager.getInstance()
-    val executable = manager.getExecutable(null)
+    val executable = manager.getLocalExecutable()
     manager.dropVersionCache(executable)
 
     val version = manager.identifyVersion(null, executable)
@@ -83,7 +83,7 @@ internal class GitExecutableManagerTrustCacheTest {
   }
 
   private fun runWithoutProject(directory: Path, command: GitCommand): Result<GitCommandResult> = runCatching {
-    val handler = GitLineHandler(null, directory, GitExecutableManager.getInstance().getExecutable(null), command, emptyList())
+    val handler = GitLineHandler(null, directory, GitExecutableManager.getInstance().getLocalExecutable(), command, emptyList())
     Git.getInstance().runCommand(handler)
   }
 }

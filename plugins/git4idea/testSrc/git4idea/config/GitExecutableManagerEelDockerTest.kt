@@ -64,7 +64,7 @@ internal class GitExecutableManagerEelDockerTest(private val eelHolder: EelHolde
     val defaultProject = ProjectManager.getInstance().defaultProject
     val gitDirectory = eelHolder.eel.fs.getPath("/").asNioPath()
 
-    val executable = GitExecutableManager.getInstance().getExecutable(defaultProject, gitDirectory)
+    val executable = GitExecutableManager.getInstance().getExecutableForDirectory(defaultProject, gitDirectory)
 
     assertInstanceOf(GitExecutable.Eel::class.java, executable)
   }

@@ -26,6 +26,7 @@ import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.system.OS;
 import git4idea.i18n.GitBundle;
 import git4idea.repo.GitConfigurationCache;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -46,6 +47,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -94,30 +97,63 @@ public class GitExecutableDetector {
     return SystemInfo.isWindows ? WIN_EXECUTABLE : UNIX_EXECUTABLE;
   }
 
-  private static @Nullable WSLDistribution findWslDistributionIfAny(@Nullable Project project, @Nullable Path gitDirectory) {
-    if (gitDirectory != null) {
-      return WslPath.getDistributionByWindowsUncPath(gitDirectory.toString());
-    }
-    if (project != null && project.getBasePath() != null) {
-      return WslPath.getDistributionByWindowsUncPath(project.getBasePath());
-    }
-    return null;
-  }
-
-  public static @NotNull GitExecutable getGitExecutable(@Nullable Project project, @NotNull String pathToGit) {
-    return getGitExecutable(project, pathToGit, null);
+  /**
+   * Picks the environment source of the obsolete methods that take a nullable project and a nullable directory.
+   * The order is: the directory, then a project that is not the default project, then the local machine.
+   */
+  static <T> T chooseEnvironmentSource(@Nullable Project project,
+                                       @Nullable Path gitDirectory,
+                                       @NotNull Function<Path, T> forDirectory,
+                                       @NotNull Function<Project, T> forProject,
+                                       @NotNull Supplier<T> forLocal) {
+    if (gitDirectory != null) return forDirectory.apply(gitDirectory);
+    if (project != null && !project.isDefault()) return forProject.apply(project);
+    return forLocal.get();
   }
 
   /**
-   * @param gitDirectory a directory that identifies the target machine when {@code pathToGit} is not an
-   * absolute path. Use this for a candidate repository root. For example, probe it before the project opens.
+   * @param pathToGit two kinds of string flow here. The first kind is an absolute path that {@link Path#of} accepts on the IDE machine.
+   * The second kind is each other string, for example a bare name such as {@code git},
+   * or a path in the native format of the environment.
+   * {@link GitEelExecutableDetectionHelper.Companion#createEelExecutable} tells them apart with {@link Path#isAbsolute()}.
+   * @param gitDirectory the directory of the Git command. The method uses its Eel environment to name the executable environment.
    * The method does not read the directory. It does not check that the directory holds a Git repository.
    * If {@code pathToGit} is an absolute path on another machine than the directory, Git does not run through Eel.
    */
-  public static @NotNull GitExecutable getGitExecutable(@Nullable Project project, @NotNull String pathToGit, @Nullable Path gitDirectory) {
-    GitExecutable eelExecutable = GitEelExecutableDetectionHelper.tryGetEelExecutable(project, pathToGit, gitDirectory);
-    if (eelExecutable != null) return eelExecutable;
+  static @NotNull GitExecutable getGitExecutableForDirectory(@NotNull String pathToGit, @NotNull Path gitDirectory) {
+    GitExecutable eelExecutable = GitEelExecutableDetectionHelper.tryGetEelExecutableForDirectory(pathToGit, gitDirectory);
+    return eelExecutable != null ? eelExecutable : getNonEelGitExecutable(pathToGit);
+  }
 
+  /**
+   * @param pathToGit two kinds of string flow here. The first kind is an absolute path that {@link Path#of} accepts on the IDE machine.
+   * The second kind is each other string, for example a bare name such as {@code git},
+   * or a path in the native format of the environment.
+   * {@link GitEelExecutableDetectionHelper.Companion#createEelExecutable} tells them apart with {@link Path#isAbsolute()}.
+   * @param project the project that names the environment of the executable. It must not be the default project.
+   */
+  static @NotNull GitExecutable getGitExecutableForProject(@NotNull String pathToGit, @NotNull Project project) {
+    GitExecutable eelExecutable = GitEelExecutableDetectionHelper.tryGetEelExecutableForProject(pathToGit, project);
+    return eelExecutable != null ? eelExecutable : getNonEelGitExecutable(pathToGit);
+  }
+
+  /**
+   * The local source: an absolute {@code pathToGit} names its own environment, else the local machine does.
+   * The registry gates of the environment apply.
+   *
+   * @param pathToGit two kinds of string flow here. The first kind is an absolute path that {@link Path#of} accepts on the IDE machine.
+   * The second kind is each other string, for example a bare name such as {@code git},
+   * or a path in the native format of the environment.
+   * {@link GitEelExecutableDetectionHelper.Companion#createEelExecutable} tells them apart with {@link Path#isAbsolute()}.
+   */
+  static @NotNull GitExecutable getLocalGitExecutable(@NotNull String pathToGit) {
+    Path pathToGitParsed = Path.of(pathToGit);
+    if (pathToGitParsed.isAbsolute()) return getGitExecutableForDirectory(pathToGit, pathToGitParsed);
+    GitExecutable eelExecutable = GitEelExecutableDetectionHelper.tryGetEelExecutableForLocal(pathToGit);
+    return eelExecutable != null ? eelExecutable : getNonEelGitExecutable(pathToGit);
+  }
+
+  private static @NotNull GitExecutable getNonEelGitExecutable(@NotNull String pathToGit) {
     WslPath wslPath = WslPath.parseWindowsUncPath(pathToGit);
     if (wslPath != null) {
       return new GitExecutable.Wsl(wslPath.getLinuxPath(), wslPath.getDistribution());
@@ -126,15 +162,93 @@ public class GitExecutableDetector {
     return new GitExecutable.Local(pathToGit);
   }
 
+  /**
+   * Gives the executable for the Git path {@code pathToGit}.
+   * A project that is not the default project names the environment. Without it, an absolute {@code pathToGit} names the environment.
+   * An absolute path is the last source: the Git path in the settings of a container project can be an absolute path on its machine.
+   */
+  public static @NotNull GitExecutable getGitExecutable(@Nullable Project project, @NotNull String pathToGit) {
+    if (project != null && !project.isDefault()) return getGitExecutableForProject(pathToGit, project);
+    return getLocalGitExecutable(pathToGit);
+  }
+
+  /**
+   * Use {@link #getGitExecutableForDirectory}, {@link #getGitExecutableForProject} or {@link #getLocalGitExecutable}.
+   * A real {@code gitDirectory} names the environment first. Then the rules of {@link #getGitExecutable(Project, String)} apply.
+   *
+   * @param gitDirectory a directory that identifies the target machine. Use this for a candidate repository root.
+   * For example, probe it before the project opens.
+   * The method does not read the directory. It does not check that the directory holds a Git repository.
+   */
+  @ApiStatus.Obsolete
+  public static @NotNull GitExecutable getGitExecutable(@Nullable Project project, @NotNull String pathToGit, @Nullable Path gitDirectory) {
+    if (gitDirectory != null) return getGitExecutableForDirectory(pathToGit, gitDirectory);
+    return getGitExecutable(project, pathToGit);
+  }
+
+  /**
+   * Use {@link #getExecutablePathForDirectory}, {@link #getExecutablePathForProject} or {@link #getLocalExecutablePath}.
+   */
+  @ApiStatus.Obsolete
   public @Nullable String getExecutable(@Nullable Project project, @Nullable Path gitDirectory, boolean detectIfNeeded) {
-    List<Detector> detectors = collectDetectors(project, gitDirectory);
+    return chooseEnvironmentSource(
+      project, gitDirectory,
+      directory -> getExecutablePathForDirectory(directory, detectIfNeeded),
+      nonDefaultProject -> getExecutablePathForProject(nonDefaultProject, detectIfNeeded),
+      () -> getLocalExecutablePath(detectIfNeeded));
+  }
+
+  /**
+   * @param gitDirectory the directory of the Git command. The method uses its Eel environment. The method does not read the directory.
+   * @return a path from the detection, or the bare name from {@link #getDefaultExecutable()} if the detection found no Git.
+   * The path is an absolute string that {@link Path#of} accepts. A bare name is not absolute.
+   * {@code null} means the detection is not finished.
+   */
+  public @Nullable String getExecutablePathForDirectory(@NotNull Path gitDirectory, boolean detectIfNeeded) {
+    var eelDescriptor = GitEelExecutableDetectionHelper.tryGetEelDescriptorForDirectory(gitDirectory);
+    if (eelDescriptor != null) {
+      return getExecutablePath(List.of(new EelBasedDetector(eelDescriptor)), detectIfNeeded);
+    }
+    return getExecutablePath(collectNonEelDetectors(WslPath.getDistributionByWindowsUncPath(gitDirectory.toString())), detectIfNeeded);
+  }
+
+  /**
+   * @param project the project that names the environment of the executable. It must not be the default project.
+   * @return a path from the detection, or the bare name from {@link #getDefaultExecutable()} if the detection found no Git.
+   * The path is an absolute string that {@link Path#of} accepts. A bare name is not absolute.
+   * {@code null} means the detection is not finished.
+   */
+  @Nullable String getExecutablePathForProject(@NotNull Project project, boolean detectIfNeeded) {
+    var eelDescriptor = GitEelExecutableDetectionHelper.tryGetEelDescriptorForProject(project);
+    if (eelDescriptor != null) {
+      return getExecutablePath(List.of(new EelBasedDetector(eelDescriptor)), detectIfNeeded);
+    }
+    String basePath = project.getBasePath();
+    WSLDistribution projectWslDistribution = basePath != null ? WslPath.getDistributionByWindowsUncPath(basePath) : null;
+    return getExecutablePath(collectNonEelDetectors(projectWslDistribution), detectIfNeeded);
+  }
+
+  /**
+   * @return a path from the detection, or the bare name from {@link #getDefaultExecutable()} if the detection found no Git.
+   * The path is an absolute string that {@link Path#of} accepts. A bare name is not absolute.
+   * {@code null} means the detection is not finished.
+   */
+  @Nullable String getLocalExecutablePath(boolean detectIfNeeded) {
+    var eelDescriptor = GitEelExecutableDetectionHelper.tryGetEelDescriptorForLocal();
+    if (eelDescriptor != null) {
+      return getExecutablePath(List.of(new EelBasedDetector(eelDescriptor)), detectIfNeeded);
+    }
+    return getExecutablePath(collectNonEelDetectors(null), detectIfNeeded);
+  }
+
+  private @Nullable String getExecutablePath(@NotNull List<Detector> detectors, boolean detectIfNeeded) {
     String detectedPath = getExecutable(detectors);
     if (detectedPath != null || !detectIfNeeded) {
       return detectedPath;
     }
     else {
       return runUnderProgressIfNeeded(null, GitBundle.message("git.executable.detect.progress.title"),
-                                        () -> detectExecutable(detectors));
+                                      () -> detectExecutable(detectors));
     }
   }
 
@@ -202,19 +316,9 @@ public class GitExecutableDetector {
     return WSLUtil.isSystemCompatible() && Experiments.getInstance().isFeatureEnabled("wsl.p9.show.roots.in.file.chooser");
   }
 
-  private @NotNull List<Detector> collectDetectors(@Nullable Project project, @Nullable Path gitDirectory) {
+  private @NotNull List<Detector> collectNonEelDetectors(@Nullable WSLDistribution projectWslDistribution) {
     List<Detector> detectors = new ArrayList<>();
 
-    var eelDescriptor = GitEelExecutableDetectionHelper.tryGetEelDescriptor(project, gitDirectory);
-    if (eelDescriptor != null) {
-      final var path = project != null && !project.isDefault() ? project.getBasePath() :
-                       gitDirectory != null ? gitDirectory.toString() : null;
-      assert path != null;
-      detectors.add(new EelBasedDetector(eelDescriptor, path));
-      return detectors;
-    }
-
-    var projectWslDistribution = findWslDistributionIfAny(project, gitDirectory);
     if (projectWslDistribution != null && supportWslExecutable()) {
       detectors.add(new WslDetector(projectWslDistribution));
     }
@@ -245,16 +349,14 @@ public class GitExecutableDetector {
 
   private static class EelBasedDetector implements Detector {
     private final EelDescriptor myEelDescriptor;
-    private final String myRootDir;
 
-    EelBasedDetector(@NotNull final EelDescriptor eelDescriptor, @NotNull final String path) {
+    EelBasedDetector(@NotNull final EelDescriptor eelDescriptor) {
       myEelDescriptor = eelDescriptor;
-      myRootDir = path;
     }
 
     @Override
     public @Nullable DetectionResult getPath() {
-      String detectedPath = GitEelExecutableDetectionHelper.getInstance().getExecutablePathIfReady(myEelDescriptor, myRootDir);
+      String detectedPath = GitEelExecutableDetectionHelper.getInstance().getExecutablePathIfReady(myEelDescriptor);
       if (detectedPath == null) return null;
       return new DetectionResult(detectedPath);
     }
@@ -262,7 +364,7 @@ public class GitExecutableDetector {
     @Override
     public void runDetection() {
       // start computing and wait
-      GitEelExecutableDetectionHelper.getInstance().getExecutablePathBlocking(myEelDescriptor, myRootDir);
+      GitEelExecutableDetectionHelper.getInstance().getExecutablePathBlocking(myEelDescriptor);
     }
   }
 

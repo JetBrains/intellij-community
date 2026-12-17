@@ -11,8 +11,9 @@ import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.VcsNotifier;
 import com.intellij.openapi.vfs.CharsetToolkit;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.platform.eel.provider.utils.EelPathUtils;
-import com.intellij.platform.eel.provider.utils.EelProjectUtils;
+import com.intellij.platform.eel.EelApi;
+import com.intellij.platform.eel.provider.EelProviderUtil;
+import com.intellij.platform.eel.provider.utils.EelFileSystemApiBlocking;
 import com.intellij.ui.DocumentAdapter;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.uiDesigner.core.GridConstraints;
@@ -287,7 +288,8 @@ public class GitTagDialog extends DialogWrapper {
     if (hasMessage) {
       try {
         if (GitEelExecutableDetectionHelper.canUseEel()) {
-          messageFile = EelProjectUtils.createTemporaryFile(myProject, MESSAGE_FILE_PREFIX, MESSAGE_FILE_SUFFIX, true);
+          EelApi eelApi = EelProviderUtil.toEelApiBlocking(EelProviderUtil.getEelDescriptor(getGitRoot().toNioPath()));
+          messageFile = EelFileSystemApiBlocking.createTemporaryFile(eelApi, MESSAGE_FILE_PREFIX, MESSAGE_FILE_SUFFIX, true);
         }
         else {
           var file = FileUtil.createTempFile(MESSAGE_FILE_PREFIX, MESSAGE_FILE_SUFFIX);
