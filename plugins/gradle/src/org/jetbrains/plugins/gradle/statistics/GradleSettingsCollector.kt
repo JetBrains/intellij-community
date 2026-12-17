@@ -68,7 +68,6 @@ internal class GradleSettingsCollector : ProjectUsagesCollector() {
 
   private fun collectGradleProjectSettingsMetrics(usages: MutableSet<MetricEvent>, project: Project, setting: GradleProjectSettings) {
     val projectPath = setting.externalProjectPath
-    usages.add(IS_USE_QUALIFIED_MODULE_NAMES.metric(setting.isUseQualifiedModuleNames))
     usages.add(CREATE_MODULE_PER_SOURCE_SET.metric(setting.isResolveModulePerSourceSet))
     val distributionType = setting.distributionType
     if (distributionType != null) {
@@ -125,7 +124,7 @@ internal class GradleSettingsCollector : ProjectUsagesCollector() {
     return Version.parseVersion(version.version)?.toCompactString() ?: "unknown"
   }
 
-  private val GROUP = EventLogGroup("build.gradle.state", 10)
+  private val GROUP = EventLogGroup("build.gradle.state", 11)
   private val HAS_GRADLE_PROJECT = GROUP.registerEvent("hasGradleProject", EventFields.Enabled)
   private val OFFLINE_WORK = GROUP.registerEvent("offlineWork", EventFields.Enabled)
   private val HAS_CUSTOM_SERVICE_DIRECTORY_PATH = GROUP.registerEvent("hasCustomServiceDirectoryPath", EventFields.Enabled)
@@ -133,7 +132,6 @@ internal class GradleSettingsCollector : ProjectUsagesCollector() {
   private val SHOW_SELECTIVE_IMPORT_DIALOG_ON_INITIAL_IMPORT = GROUP.registerEvent("showSelectiveImportDialogOnInitialImport",
                                                                                    EventFields.Enabled)
   private val STORE_PROJECT_FILES_EXTERNALLY = GROUP.registerEvent("storeProjectFilesExternally", EventFields.Enabled)
-  private val IS_USE_QUALIFIED_MODULE_NAMES = GROUP.registerEvent("isUseQualifiedModuleNames", EventFields.Enabled)
   private val CREATE_MODULE_PER_SOURCE_SET = GROUP.registerEvent("createModulePerSourceSet", EventFields.Enabled)
   private val IS_COMPOSITE_BUILDS = GROUP.registerEvent("isCompositeBuilds", EventFields.Enabled)
   private val DISABLE_WRAPPER_SOURCE_DISTRIBUTION_NOTIFICATION = GROUP.registerEvent("disableWrapperSourceDistributionNotification",
