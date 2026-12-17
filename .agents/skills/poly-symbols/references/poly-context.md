@@ -163,6 +163,7 @@ Each package manager defines its own version type, because a gem version is not 
 | `NODE_PACKAGES` (`node-packages`) | `NodePackageVersion` | `intellij.javascript.web.common` |
 | `RUBY_GEMS` (`ruby-gems`) | `GemPackageVersion` | `intellij.ruby.backend` |
 | `SYMFONY_BUNDLES` (`symfony-bundles`) | `SymfonyBundleVersion` | `intellij.symfony` |
+| `PYTHON_PACKAGES` (`python-packages`) | `PyDeclaredPackageVersion` | `intellij.python.templateLanguages` |
 
 A version has `rawVersion`, `isInstalled` and `isDirectDependency`. If a node package is declared
 but not installed, `rawVersion` is the declared range, and `NodePackageVersion.semVer` is its lower
