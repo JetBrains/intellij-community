@@ -92,6 +92,7 @@ public final class PyPackageUtil {
   public static @Nullable VirtualFile findSetupPyFile(@NotNull Module module) {
     var contentRoots = ModuleRootManager.getInstance(module).getContentRoots();
     for (VirtualFile root : contentRoots) {
+      if (!root.isValid()) continue;
       VirtualFile setupPy = VfsUtil.findRelativeFile(root, SETUP_PY);
       if (setupPy != null) {
         return setupPy;

@@ -43,7 +43,7 @@ object SetupPyHelpers {
 
   @JvmStatic
   fun detectSetupPyInModule(module: Module): PyFile? {
-    val file = ModuleRootManager.getInstance(module).contentRoots.firstNotNullOfOrNull {
+    val file = ModuleRootManager.getInstance(module).contentRoots.filter { it.isValid }.firstNotNullOfOrNull {
       it.findChild(SETUP_PY)
     } ?: return null
 

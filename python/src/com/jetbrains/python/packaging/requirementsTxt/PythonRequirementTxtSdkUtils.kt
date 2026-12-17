@@ -3,6 +3,7 @@ package com.jetbrains.python.packaging.requirementsTxt
 
 import com.intellij.python.sdk.backend.associatedModuleDir
 import com.intellij.python.sdk.backend.requirementsPath
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.edtWriteAction
@@ -121,11 +122,13 @@ object PythonRequirementTxtSdkUtils {
   }
 
   /**
-   * Should be used if sdk is not setup
+   * Should be used if sdk is not setup. The module can name a content root whose directory is gone, so an invalid root
+   * is skipped. A root stays valid during the read action of the caller.
    */
   @JvmStatic
+  @RequiresReadLock(generateAssertion = false)
   fun detectRequirementsTxtInModule(module: Module): VirtualFile? {
-    val requirementsPath = ModuleRootManager.getInstance(module).contentRoots.firstNotNullOfOrNull {
+    val requirementsPath = ModuleRootManager.getInstance(module).contentRoots.filter { it.isValid }.firstNotNullOfOrNull {
       it.findChild(PythonSdkAdditionalData.REQUIREMENT_TXT_DEFAULT.name)
     }
 
