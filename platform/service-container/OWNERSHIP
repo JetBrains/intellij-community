@@ -1,1 +1,9 @@
 owner 'IJPL'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL'
+
+# Backported from 'master' branch, community/platform/service-container/testFramework/src/com/intellij/serviceContainer/OWNERSHIP, rule "owner 'IJPL Unit Tests'"
+/testSrc/com/intellij/serviceContainer/TestComponentManager.kt
+owner 'IJPL Unit Tests'

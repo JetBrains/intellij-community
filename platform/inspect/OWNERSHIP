@@ -1,1 +1,5 @@
 owner 'IJPL Inspections'
+
+# review-class: ijpl-tests
+/test/**
+owner 'IJPL Inspections'

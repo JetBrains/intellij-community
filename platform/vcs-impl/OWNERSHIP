@@ -1,1 +1,11 @@
 owner 'IJPL Version Control Experience'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL Version Control Experience'
+
+# Backported from 'master' branch, community/platform/vcs-tests/src/com/intellij/testFramework/vcs/OWNERSHIP, rule '/MockChangeList.java'
+# Backported from 'master' branch, community/platform/vcs-tests/src/com/intellij/testFramework/vcs/OWNERSHIP, rule '/MockChangeListManager.kt'
+/testSrc/com/intellij/testFramework/vcs/MockChangeList.java
+/testSrc/com/intellij/testFramework/vcs/MockChangeListManager.kt
+owner 'IJPL Unit Tests'

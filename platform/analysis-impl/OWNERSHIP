@@ -1,1 +1,8 @@
 owner 'IJPL'
+
+# review-class: ijpl-tests
+/testSources/**
+owner 'IJPL'
+
+/src/com/intellij/openapi/editor/**
+owner 'IJPL Editor'

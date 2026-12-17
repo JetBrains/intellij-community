@@ -1,1 +1,2 @@
+# Keep OWNERSHIP files outside the test roots. The multiplatform build copies several roots into one source set.
 owner 'IJPL'

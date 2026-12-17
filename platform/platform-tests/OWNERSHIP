@@ -1,1 +1,45 @@
+owner 'IJPL Unit Tests'
+
+/testSrc/com/intellij/notification/**
+/testSrc/com/intellij/ui/**
+/testSrc/com/intellij/util/ui/tree/**
+owner 'IJPL UI'
+
+/testSrc/com/intellij/performance/**
+/testSrc/com/intellij/openapi/actionSystem/**
 owner 'IJPL'
+
+/testSrc/com/intellij/concurrency/**
+/testSrc/com/intellij/openapi/progress/**
+/testSrc/com/intellij/util/concurrency/**
+/testSrc/com/intellij/openapi/application/impl/**
+
+# Backported from 'master' branch, community/platform/platform-tests/lowLevelPerformance/testSrc/com/intellij/performance/OWNERSHIP, rule "owner 'IJPL Threading Model'"
+/testSrc/com/intellij/performance/CoroutinesIntegrationBenchmarkTest.kt
+owner 'IJPL Threading Model'
+
+/testSrc/com/intellij/psi/**
+/testSrc/com/intellij/workspaceModel/**
+/testSrc/com/intellij/openapi/roots/**
+/testSrc/com/intellij/openapi/vfs/**
+/testSrc/com/intellij/util/io/**
+/testSrc/com/intellij/ide/actions/searcheverywhere/**
+/testSrc/com/intellij/openapi/util/io/**
+owner 'IJPL Code Platform'
+
+/testSrc/com/intellij/codeStyle/**
+/testSrc/com/intellij/formatting/**
+/testSrc/com/intellij/codeInsight/actions/**
+/testSrc/com/intellij/psi/autodetect/**
+/testSrc/com/intellij/psi/codeStyle/**
+owner 'IJPL Code Style'
+
+/testSrc/com/intellij/codeInsight/hints/**
+/testSrc/com/intellij/openapi/editor/**
+owner 'IJPL Editor'
+
+/testSrc/com/intellij/ide/plugins/**
+owner 'IJPL Plugins Core'
+
+/testSrc/com/intellij/openapi/options/**
+owner 'IJPL Settings'

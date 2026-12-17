@@ -1,1 +1,10 @@
 owner 'IJPL'
+
+# review-class: ijpl-tests
+/testData/**
+/testSrc/**
+owner 'IJPL'
+
+/src/com/intellij/ui/**
+/src/com/intellij/util/ui/**
+owner 'IJPL UI'

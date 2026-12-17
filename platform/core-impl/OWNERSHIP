@@ -1,1 +1,20 @@
 owner 'IJPL'
+
+# review-class: ijpl-tests
+/testSrc/**
+owner 'IJPL'
+
+/src/com/intellij/openapi/application/TransactionGuardImpl.java
+/src/com/intellij/openapi/application/impl/**
+/src/com/intellij/psi/impl/source/tree/mvcc/**
+
+# Backported from 'master' branch, community/platform/platform-tests/concurrency/OWNERSHIP, rule "owner 'IJPL Threading Model'"
+/testSrc/com/intellij/concurrency/ConcurrencyUtilsTest.kt
+owner 'IJPL Threading Model'
+
+/src/com/intellij/ide/plugins/**
+owner 'IJPL Plugins Core'
+
+/src/com/intellij/openapi/command/**
+/src/com/intellij/openapi/editor/**
+owner 'IJPL Editor'

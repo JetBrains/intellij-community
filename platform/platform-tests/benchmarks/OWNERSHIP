@@ -1,1 +1,4 @@
 owner 'IJPL Code Platform'
+
+/src/com/intellij/openapi/editor/impl/**
+owner 'IJPL Editor'

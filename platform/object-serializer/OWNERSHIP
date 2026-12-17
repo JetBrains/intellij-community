@@ -1,1 +1,6 @@
 owner 'IJPL Settings'
+
+# review-class: ijpl-tests
+/testInternalSrc/**
+/testSrc/**
+owner 'IJPL Settings'
