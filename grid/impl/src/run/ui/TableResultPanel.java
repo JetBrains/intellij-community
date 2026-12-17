@@ -555,7 +555,13 @@ public class TableResultPanel extends UserDataHolderBase
       }
 
       @Override
+      public void requestStarted(@NotNull GridRequestSource source) {
+        ActivityTracker.getInstance().inc();
+      }
+
+      @Override
       public void requestFinished(@NotNull GridRequestSource source, boolean success) {
+        ActivityTracker.getInstance().inc();
         doRepaint(source);
         GridRequestSource.GridRequestPlace<?, ?> gridRequestPlace = ObjectUtils.tryCast(source.place, GridRequestSource.GridRequestPlace.class);
         if (gridRequestPlace == null || gridRequestPlace.getGrid() != TableResultPanel.this) return;
