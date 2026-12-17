@@ -11,7 +11,10 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
 import com.intellij.util.system.OS
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -46,6 +49,23 @@ internal class ShShellExecutableTest {
 
     assertThat(shell).isEqualTo(EelPath.parse(FAKE_DEFAULT_SHELL, LocalEelDescriptor))
     assertThat(provider.callsOnEdt.get()).describedAs("calls of the terminal shell on the EDT").isZero()
+  }
+
+  /** The run configuration producer waits in a read action, and a write action cancels that read action. */
+  @Test
+  fun `a cancel ends the blocking wait for the default shell at once, also when the lookup does not return`(): Unit = timeoutRunBlocking {
+    val provider = setTerminalShell(FAKE_DEFAULT_SHELL)
+    val answer = CompletableDeferred<Unit>()
+    provider.answer = answer
+    try {
+      val wait = launch(Dispatchers.Default) { getDefaultShellPathBlocking(project) }
+      provider.called.await()
+
+      wait.cancelAndJoin()
+    }
+    finally {
+      answer.complete(Unit)
+    }
   }
 
   @Test

@@ -8,6 +8,8 @@ import com.intellij.execution.actions.RunConfigurationProducer
 import com.intellij.execution.impl.callNewConfigurationCreated
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.progress.impl.CoreProgressManager
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
@@ -17,7 +19,9 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -57,6 +61,22 @@ internal class ShRunConfigurationTemplateTest {
 
     assertThat(configuration.interpreterPath).isEqualTo(FAKE_DEFAULT_SHELL)
     assertThat(defaultShell.callsOnEdt.get()).describedAs("calls of the default shell on the EDT").isZero()
+  }
+
+  @Test
+  fun `a cancel of the progress stops a new configuration at once, also when the lookup does not return`(): Unit = timeoutRunBlocking {
+    val answer = CompletableDeferred<Unit>()
+    defaultShell.answer = answer
+    try {
+      val creation = async(Dispatchers.EDT) { runCatching { createNewConfiguration() } }
+      defaultShell.called.await()
+      CoreProgressManager.getCurrentIndicators().single { it.isModal }.cancel()
+
+      assertThat(creation.await().exceptionOrNull()).isInstanceOf(ProcessCanceledException::class.java)
+    }
+    finally {
+      answer.complete(Unit)
+    }
   }
 
   @Test

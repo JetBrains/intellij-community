@@ -12,6 +12,7 @@ interface ShDefaultShellPathProvider {
    * The executable of the terminal shell for [eelDescriptor], without the startup arguments of the terminal.
    * The shell command line of the terminal settings gives it when its executable exists in [eelDescriptor], as a file or on `PATH`.
    * Else the default shell of the terminal for [eelDescriptor] gives it.
+   * Modal progress on the EDT can wait for the method, so the method must not need the EDT.
    *
    * @return the executable, or `null` when [eelDescriptor] has no file for the default shell of the terminal
    */

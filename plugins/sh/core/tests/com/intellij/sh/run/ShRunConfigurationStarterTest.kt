@@ -1471,6 +1471,7 @@ internal class ShRunConfigurationStarterTest {
     val file = scriptFixture.get()
     val producer = RunConfigurationProducer.EP_NAME.extensionList.single { it.configurationType == ShConfigurationType.getInstance() }
     val settings = starter.prepare(file)!!
+    val calls = defaultShell.calls.get()
 
     val existing = readAction {
       val context = ConfigurationContext.createEmptyContextForLocation(PsiLocation(file))
@@ -1478,7 +1479,7 @@ internal class ShRunConfigurationStarterTest {
     }
 
     assertThat(existing).isSameAs(settings)
-    assertThat(defaultShell.callsUnderReadLock.get()).isZero()
+    assertThat(defaultShell.calls.get()).describedAs("calls of the default shell").isEqualTo(calls)
   }
 
   @Test

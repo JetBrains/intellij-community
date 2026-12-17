@@ -17,7 +17,9 @@ import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.sh.ShBundle
 import com.intellij.util.concurrency.annotations.RequiresBlockingContext
+import kotlinx.coroutines.async
 import org.jetbrains.annotations.ApiStatus
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Returns the executable of the default shell for the [project], without startup arguments.
@@ -32,13 +34,13 @@ suspend fun getDefaultShellPath(project: Project): EelPath {
 
 /**
  * [getDefaultShellPath] for a caller that cannot suspend. The function shows modal progress on the EDT.
- * The user cannot cancel the progress.
+ * When the user cancels the progress, the function throws [com.intellij.openapi.progress.ProcessCanceledException].
  */
 @ApiStatus.Internal
 @RequiresBlockingContext
 fun getDefaultShellPathBlocking(project: Project): EelPath {
   val title = ShBundle.message("sh.run.shell.default.progress")
-  return runBlockingWithProgressOnEdt(project, title, canBeCanceled = false) { getDefaultShellPath(project) }
+  return runBlockingWithProgressOnEdt(project, title) { getDefaultShellPath(project) }
 }
 
 /**
@@ -68,23 +70,31 @@ internal suspend fun EelDescriptor.detectDefaultShell(): EelPath = toEelApi().ex
 @RequiresBlockingContext
 fun resolveShellExecutableBlocking(project: Project, eelDescriptor: EelDescriptor, shellName: String): String? {
   val title = ShBundle.message("sh.run.shell.resolve.progress", shellName)
-  return runBlockingWithProgressOnEdt(project, title, canBeCanceled = true) { resolveShellExecutable(project, eelDescriptor, shellName) }
+  return runBlockingWithProgressOnEdt(project, title) { resolveShellExecutable(project, eelDescriptor, shellName) }
 }
 
-/** Runs [action] and waits for its result. On the EDT, the wait shows modal progress with the [title]. */
-private fun <T> runBlockingWithProgressOnEdt(
-  project: Project,
-  title: @NlsContexts.DialogTitle String,
-  canBeCanceled: Boolean,
-  action: suspend () -> T,
-): T {
+/**
+ * Runs [action] and waits for its result. On the EDT, the wait shows modal progress with the [title], and the user can cancel it.
+ * A cancel ends the wait at once and cancels [action]. A call to the file system that does not return cannot be cancelled,
+ * so [action] runs in the scope of the [project], and the wait does not wait for its end.
+ */
+private fun <T> runBlockingWithProgressOnEdt(project: Project, title: @NlsContexts.DialogTitle String, action: suspend () -> T): T {
   val compute = ThrowableComputable<T, RuntimeException> {
-    runBlockingMaybeCancellable { action() }
+    runBlockingMaybeCancellable {
+      val result = ShRunFileScope.getInstance(project).coroutineScope.async { action() }
+      try {
+        result.await()
+      }
+      catch (e: CancellationException) {
+        result.cancel()
+        throw e
+      }
+    }
   }
   if (!ApplicationManager.getApplication().isDispatchThread) {
     return compute.compute()
   }
-  return ProgressManager.getInstance().runProcessWithProgressSynchronously(compute, title, canBeCanceled, project)
+  return ProgressManager.getInstance().runProcessWithProgressSynchronously(compute, title, true, project)
 }
 
 private suspend fun resolveShellExecutable(project: Project, eelDescriptor: EelDescriptor, shellName: String): String? {

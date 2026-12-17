@@ -87,6 +87,8 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   /**
    * Gives the configuration the default shell when the template has no interpreter.
    * The Add button of the run configuration dialog calls this method on the EDT, so the lookup shows modal progress.
+   * When the user cancels the progress, the method throws {@link com.intellij.openapi.progress.ProcessCanceledException},
+   * and the dialog adds no configuration.
    */
   @Override
   public void onNewConfigurationCreated() {

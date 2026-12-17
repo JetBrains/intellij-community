@@ -6,6 +6,9 @@ import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.util.system.OS
 import com.intellij.util.ui.EDT
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -14,7 +17,10 @@ internal fun fakeShellPath(name: String): String = if (OS.CURRENT == OS.Windows)
 
 internal val FAKE_DEFAULT_SHELL: String = fakeShellPath("fake-default-shell")
 
-/** Gives the [shell], records the requested environments, and counts the calls, the calls under a read lock and the calls on the EDT. */
+/**
+ * Gives the [shell], records the requested environments, and counts the calls, the calls under a read lock and the calls on the EDT.
+ * Each call completes [called]. When [answer] is set, a call waits for it and ignores a cancel, as a file system call that does not return.
+ */
 internal class FakeDefaultShellPathProvider : ShDefaultShellPathProvider {
   @Volatile
   var shell: String = FAKE_DEFAULT_SHELL
@@ -22,6 +28,9 @@ internal class FakeDefaultShellPathProvider : ShDefaultShellPathProvider {
   val callsUnderReadLock = AtomicInteger()
   val callsOnEdt = AtomicInteger()
   val environments = ConcurrentLinkedQueue<EelDescriptor>()
+  val called = CompletableDeferred<Unit>()
+  @Volatile
+  var answer: CompletableDeferred<Unit>? = null
 
   override suspend fun getDefaultShellPath(eelDescriptor: EelDescriptor): EelPath {
     calls.incrementAndGet()
@@ -32,6 +41,8 @@ internal class FakeDefaultShellPathProvider : ShDefaultShellPathProvider {
     if (EDT.isCurrentThreadEdt()) {
       callsOnEdt.incrementAndGet()
     }
+    called.complete(Unit)
+    answer?.let { withContext(NonCancellable) { it.await() } }
     return EelPath.parse(shell, eelDescriptor)
   }
 }
