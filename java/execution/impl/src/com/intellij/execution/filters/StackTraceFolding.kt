@@ -3,6 +3,7 @@ package com.intellij.execution.filters
 
 import com.intellij.execution.ConsoleFolding
 import com.intellij.execution.ExecutionBundle
+import com.intellij.execution.console.ConsoleFoldingSettings
 import com.intellij.execution.ui.ConsoleView
 import com.intellij.execution.ui.NoStackTraceFoldingPanel
 import com.intellij.openapi.project.Project
@@ -27,10 +28,15 @@ class StackTraceFolding : ConsoleFolding() {
 
   override fun prepareInBackground() {
     StackTraceFoldingSettings.getInstance()
+    ConsoleFoldingSettings.getSettings()
   }
 
   override fun shouldFoldLine(project: Project, line: String): Boolean {
     if (line.startsWith(STACK_TRACE_ELEMENT_PREFIX) || ENCLOSED_MORE_REGEX.matches(line)) {
+      // SubstringConsoleFolding often hides the first frames. Skip them to leave room for visible frames (IDEA-396800).
+      if (frameCount <= countToFold && ConsoleFoldingSettings.getSettings().shouldFoldLine(line)) {
+        return false
+      }
       // In case of "... 10 more" we still count it as
       frameCount++
       return frameCount > countToFold
