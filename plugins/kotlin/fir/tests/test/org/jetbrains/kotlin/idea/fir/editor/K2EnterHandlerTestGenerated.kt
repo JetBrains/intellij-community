@@ -1527,6 +1527,18 @@ abstract class K2EnterHandlerTestGenerated {
         @TestMetadata("../../idea/tests/testData/editor/enterHandler/kDocCodeFence")
         class KDocCodeFence : AbstractK2EnterHandlerTest() {
             @Test
+            @TestMetadata("AfterCodeLineWithBackticks.after.kt")
+            fun testAfterCodeLineWithBackticks() {
+                runTest("../../idea/tests/testData/editor/enterHandler/kDocCodeFence/AfterCodeLineWithBackticks.after.kt", ::doNewlineTest)
+            }
+
+            @Test
+            @TestMetadata("AfterCodeLineWithTildes.after.kt")
+            fun testAfterCodeLineWithTildes() {
+                runTest("../../idea/tests/testData/editor/enterHandler/kDocCodeFence/AfterCodeLineWithTildes.after.kt", ::doNewlineTest)
+            }
+
+            @Test
             @TestMetadata("ImplicitKotlinFenceCurlyBraces.after.kt")
             fun testImplicitKotlinFenceCurlyBraces() {
                 runTest("../../idea/tests/testData/editor/enterHandler/kDocCodeFence/ImplicitKotlinFenceCurlyBraces.after.kt", ::doNewlineTest)

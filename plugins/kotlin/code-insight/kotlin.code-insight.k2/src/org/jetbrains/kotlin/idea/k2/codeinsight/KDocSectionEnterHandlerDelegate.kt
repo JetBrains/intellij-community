@@ -31,9 +31,12 @@ internal class KDocSectionEnterHandlerDelegate: EnterHandlerDelegate {
         val hostDocument = hostEditor.getDocument()
 
         val caretModelHost = hostEditor.getCaretModel()
-        val caretOffsetHost = caretModelHost.offset + 1
-
         val text = hostDocument.text
+        val caretOffset = caretModelHost.offset
+        val caretLineStart = DocumentUtil.getLineStartOffset(caretOffset, hostDocument)
+        val caretLineContentStart = CharArrayUtil.shiftForward(text, caretLineStart, " \t")
+        val caretOffsetHost = caretOffset + if (text.getOrNull(caretLineContentStart) == '*') 1 else 0
+
         // at this point `\n` is already inserted
         val lineStartOffset = DocumentUtil.getLineStartOffset(caretOffsetHost, hostDocument)
         val firstNonWsLineOffset = CharArrayUtil.shiftForward(text, lineStartOffset, " \t")
