@@ -256,7 +256,8 @@ public class ProjectSdksModel implements SdkModel {
     }
     ArrayList<String> allNames = new ArrayList<>();
     Sdk itemWithError = null;
-    for (Sdk currItem : sdks.values()) {
+    for (Map.Entry<Sdk, Sdk> entry : sdks.entrySet()) {
+      Sdk currItem = entry.getValue();
       String currName = currItem.getName();
       if (currName.isEmpty()) {
         itemWithError = currItem;
@@ -266,6 +267,11 @@ public class ProjectSdksModel implements SdkModel {
       if (allNames.contains(currName)) {
         itemWithError = currItem;
         errorString[0] = ProjectBundle.message("sdk.list.unique.name.required.error");
+        break;
+      }
+      if (SdkUtils.isSdkHomeOnOtherMachine(entry.getKey().getHomePath(), currItem.getHomePath())) {
+        itemWithError = currItem;
+        errorString[0] = ProjectBundle.message("sdk.list.home.on.other.machine.error", currName);
         break;
       }
       final SdkAdditionalData sdkAdditionalData = currItem.getSdkAdditionalData();

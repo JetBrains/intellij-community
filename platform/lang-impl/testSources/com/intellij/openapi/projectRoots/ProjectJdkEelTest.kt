@@ -3,6 +3,8 @@ package com.intellij.openapi.projectRoots
 
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.options.ConfigurationException
+import com.intellij.openapi.project.ProjectBundle
 import com.intellij.openapi.roots.ui.configuration.projectRoot.ProjectSdksModel
 import com.intellij.openapi.roots.ui.configuration.testSdkFixture
 import com.intellij.platform.eel.EelPlatform
@@ -24,6 +26,7 @@ import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions
 import org.jetbrains.jps.util.JpsPathUtil
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.nio.file.Files
 
 
@@ -283,6 +286,50 @@ class ProjectJdkEelTest {
 
       Assertions.assertThat(getEelEntityHomePath(eelSdk)).isEqualTo(clone.homePath)
       Assertions.assertThat(eelSdk.homePath).isEqualTo(clone.homePath)
+    }
+  }
+
+  @Test
+  @RegistryKey("ide.workspace.model.per.environment.model.separation", "true")
+  fun `apply refuses an SDK home on another machine`() = timeoutRunBlocking {
+    val jdkTable = ProjectJdkTable.getInstance()
+    val sdkName = "eel sdk"
+
+    withAddedSdk(jdkTable, sdkName, EnvKind.Eel) {
+      val eelModel = getEelSdkModel()
+      val original = jdkTable.allJdks.single { it.name == sdkName }
+      val originalHome = original.homePath
+      setHome(eelModel.projectSdks.getValue(original), Files.createTempDirectory(sdkName).toString())
+
+      withContext(Dispatchers.EDT) {
+        repeat(2) {
+          val exception = assertThrows<ConfigurationException> { eelModel.apply() }
+          Assertions.assertThat(exception.message).isEqualTo(ProjectBundle.message("sdk.list.home.on.other.machine.error", sdkName))
+        }
+      }
+
+      Assertions.assertThat(eelModel.isModified).isTrue()
+      Assertions.assertThat(original.homePath).isEqualTo(originalHome)
+    }
+  }
+
+  @Test
+  @RegistryKey("ide.workspace.model.per.environment.model.separation", "false")
+  fun `apply changes an SDK home to another machine when separation is disabled`() = timeoutRunBlocking {
+    val jdkTable = ProjectJdkTable.getInstance()
+    val sdkName = "eel sdk"
+
+    withAddedSdk(jdkTable, sdkName, EnvKind.Eel) {
+      val eelModel = getEelSdkModel()
+      val original = jdkTable.allJdks.single { it.name == sdkName }
+      val localHome = Files.createTempDirectory(sdkName).toString()
+      setHome(eelModel.projectSdks.getValue(original), localHome)
+
+      withContext(Dispatchers.EDT) {
+        eelModel.apply()
+      }
+
+      Assertions.assertThat(jdkTable.allJdks.single { it.name == sdkName }.homePath).isEqualTo(localHome)
     }
   }
 
